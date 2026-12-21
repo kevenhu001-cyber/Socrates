@@ -1,0 +1,523 @@
+/* Topic-rooted mind map: a central topic connected by quiet branching lines to
+   compact concept nodes. Selecting a node reveals its details below the map.
+   Motion is restrained and disabled under prefers-reduced-motion. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-sp-4);
+  min-width: 0;
+}
+
+.map {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+  padding: var(--sc-sp-6) var(--sc-sp-4);
+  border-radius: var(--sc-radius-figure);
+  background: var(--sc-soft);
+}
+
+.side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-sp-2);
+  min-width: 0;
+}
+
+.leftSide {
+  align-items: flex-end;
+  padding-inline-end: var(--sc-sp-4);
+}
+
+.rightSide {
+  align-items: flex-start;
+  padding-inline-start: var(--sc-sp-4);
+}
+
+/* Vertical spine with a short connector stub for each concept. */
+.leftSide::before,
+.rightSide::before {
+  position: absolute;
+  inset-block: 1.25rem;
+  width: 1px;
+  background: var(--sc-line-strong);
+  content: '';
+}
+
+.leftSide::before {
+  inset-inline-end: 0;
+}
+
+.rightSide::before {
+  inset-inline-start: 0;
+}
+
+.leftBranch::after,
+.rightBranch::after {
+  position: absolute;
+  top: 50%;
+  width: var(--sc-sp-4);
+  height: 1px;
+  background: var(--sc-line-strong);
+  content: '';
+}
+
+.leftBranch::after {
+  inset-inline-start: 100%;
+  transform-origin: left center;
+}
+
+.rightBranch::after {
+  inset-inline-end: 100%;
+  transform-origin: right center;
+}
+
+.center {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  padding-inline: var(--sc-sp-4);
+}
+
+.center::before {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--sc-line-strong);
+  content: '';
+  transform-origin: center;
+}
+
+.topicNode {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 14rem;
+  min-width: 7rem;
+  padding: var(--sc-sp-2-5) var(--sc-sp-4);
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-panel);
+  box-shadow: var(--sc-shadow-compact-control);
+  text-align: center;
+}
+
+.topicTitle {
+  min-width: 0;
+  color: var(--sc-text);
+  font-size: var(--sc-fs-base);
+  font-weight: var(--sc-weight-medium);
+  line-height: var(--sc-leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.topicMeta {
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  line-height: var(--sc-leading-snug);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.branch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-sp-2);
+  max-width: 100%;
+  min-width: 0;
+  min-height: var(--sc-control-small);
+  padding: var(--sc-sp-1-5) var(--sc-sp-3);
+  border: 0;
+  border-radius: var(--sc-radius-pill);
+  background: transparent;
+  color: var(--sc-text);
+  font: inherit;
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-regular);
+  line-height: var(--sc-leading-snug);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    box-shadow var(--sc-motion-fast) var(--sc-ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.branch:hover {
+  background: var(--sc-hover);
+}
+
+.branch[data-related] {
+  background: color-mix(in srgb, var(--sc-text) 5%, transparent);
+}
+
+.branch[aria-current='true'] {
+  background: var(--sc-panel);
+  box-shadow: var(--sc-shadow-compact-control);
+  font-weight: var(--sc-weight-medium);
+}
+
+.branch:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
+}
+
+.branchName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statusDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--sc-radius-circle);
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--sc-line-strong);
+}
+
+.statusDot[data-status='internalized'] {
+  background: var(--sc-text);
+  box-shadow: none;
+}
+
+.statusDot[data-status='fuzzy'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--sc-text);
+}
+
+/* ---- Selected concept detail ---- */
+
+.detail {
+  display: grid;
+  gap: var(--sc-sp-2);
+  min-width: 0;
+  padding-block-start: var(--sc-sp-4);
+  border-block-start: 1px solid var(--sc-line-soft);
+}
+
+.detailHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-sp-1-5) var(--sc-sp-2-5);
+  min-width: 0;
+}
+
+.detailTitle {
+  min-width: 0;
+  margin: 0;
+  color: var(--sc-text);
+  font-size: var(--sc-fs-base);
+  font-weight: var(--sc-weight-medium);
+  line-height: var(--sc-leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.detailMeta {
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  line-height: var(--sc-leading-snug);
+  font-variant-numeric: tabular-nums;
+}
+
+.detailBody {
+  color: var(--sc-text);
+  font-size: var(--sc-fs-md);
+  line-height: var(--sc-leading-prose);
+  overflow-wrap: anywhere;
+}
+
+.detailBody :where(p) {
+  margin: 0;
+}
+
+.detailBody :where(p + p) {
+  margin-block-start: var(--sc-sp-2);
+}
+
+.detailNote,
+.detailEvidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-sp-1) var(--sc-sp-2);
+  margin: 0;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.detailNote strong,
+.detailEvidence strong {
+  color: var(--sc-text);
+  font-weight: var(--sc-weight-medium);
+}
+
+.relations {
+  display: grid;
+  gap: var(--sc-sp-1);
+  min-width: 0;
+}
+
+.relation {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.relationButton {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  padding: var(--sc-sp-1-5) var(--sc-sp-2);
+  border: 0;
+  border-radius: var(--sc-radius-row);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.relationButton:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--sc-hover);
+}
+
+.relationButton:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 1px;
+}
+
+.relationButton:disabled {
+  cursor: default;
+}
+
+.relationHead {
+  color: var(--sc-text);
+  font-size: var(--sc-fs-sm);
+  font-weight: var(--sc-weight-medium);
+  line-height: var(--sc-leading-snug);
+}
+
+.relationKind {
+  color: var(--sc-dimmed);
+  font-weight: var(--sc-weight-regular);
+}
+
+.relationWhy {
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  line-height: var(--sc-leading-snug);
+}
+
+.detailActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-sp-2);
+  padding-block-start: var(--sc-sp-1);
+}
+
+.detailLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-sp-1);
+  min-height: var(--sc-control-small);
+  padding-inline: var(--sc-sp-2);
+  border-radius: var(--sc-radius-row);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  text-decoration: none;
+}
+
+.detailLink:hover {
+  background: var(--sc-hover);
+  color: var(--sc-text);
+}
+
+@media (max-width: 47.999em) {
+  .map {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sc-sp-2);
+    padding: var(--sc-sp-4);
+  }
+
+  .center {
+    order: -1;
+    padding-inline: 0;
+    padding-block-end: var(--sc-sp-2);
+  }
+
+  .center::before,
+  .leftSide::before,
+  .rightSide::before,
+  .leftBranch::after,
+  .rightBranch::after {
+    display: none;
+  }
+
+  .side {
+    align-items: stretch;
+    padding-inline: 0;
+  }
+
+  .topicNode {
+    max-width: none;
+  }
+
+  .branch {
+    min-height: var(--sc-control-touch);
+    padding-inline: var(--sc-sp-3);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .leftSide::before,
+  .rightSide::before {
+    animation: mindmap-spine var(--sc-motion-reveal) var(--sc-ease-out) backwards;
+  }
+
+  .center::before {
+    animation: mindmap-line var(--sc-motion-standard) var(--sc-ease-out) backwards;
+  }
+
+  .topicNode {
+    animation: mindmap-topic var(--sc-motion-standard) var(--sc-ease-out) backwards;
+  }
+
+  .leftBranch {
+    animation: mindmap-branch-left var(--sc-motion-standard) var(--sc-ease-out) backwards;
+  }
+
+  .rightBranch {
+    animation: mindmap-branch-right var(--sc-motion-standard) var(--sc-ease-out) backwards;
+  }
+
+  .leftBranch::after,
+  .rightBranch::after {
+    animation: mindmap-line var(--sc-motion-standard) var(--sc-ease-out) backwards;
+  }
+
+  .side .branch:nth-child(1),
+  .side .branch:nth-child(1)::after {
+    animation-delay: calc(var(--sc-motion-source-stagger) * 2);
+  }
+
+  .side .branch:nth-child(2),
+  .side .branch:nth-child(2)::after {
+    animation-delay: calc(var(--sc-motion-source-stagger) * 3);
+  }
+
+  .side .branch:nth-child(3),
+  .side .branch:nth-child(3)::after {
+    animation-delay: calc(var(--sc-motion-source-stagger) * 4);
+  }
+
+  .side .branch:nth-child(4),
+  .side .branch:nth-child(4)::after {
+    animation-delay: calc(var(--sc-motion-source-stagger) * 5);
+  }
+
+  .detail {
+    animation: mindmap-detail var(--sc-motion-standard) var(--sc-ease-out) backwards;
+  }
+}
+
+@keyframes mindmap-spine {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes mindmap-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes mindmap-topic {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes mindmap-branch-left {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--sc-sp-2)));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes mindmap-branch-right {
+  from {
+    opacity: 0;
+    transform: translateX(var(--sc-sp-2));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes mindmap-detail {
+  from {
+    opacity: 0;
+    transform: translateY(var(--sc-sp-1));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .branch,
+  .relationButton {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .leftSide::before,
+  .rightSide::before,
+  .center::before,
+  .leftBranch::after,
+  .rightBranch::after {
+    background: GrayText;
+  }
+
+  .branch[aria-current='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

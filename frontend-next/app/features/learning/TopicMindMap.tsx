@@ -1,0 +1,294 @@
+import { Button } from '@mantine/core';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
+import { useLanguage } from '../../lib/language';
+import { RichText } from '../chat/RichText';
+import { ChatIcon } from '../../ui/icons';
+import styles from './topicMindMap.module.css';
+
+export type TopicMindMapNode = {
+  sessionId?: string;
+  sessionTitle?: string | null;
+  evidenceMessageId?: string | null;
+  nodeName: string | null;
+  status: string;
+  questions: number;
+  confidenceScore: number;
+  definition: string | null;
+  systemNote: string | null;
+  userNote: string | null;
+  lastEvidence: string | null;
+  lastAssessedAt?: string | null;
+  lastReviewedAt?: string | null;
+  verifiedCount?: number;
+  links: Array<{ target: string; relation: string; why: string }>;
+};
+
+function statusLabel(status: string, t: ReturnType<typeof useLanguage>): string {
+  if (status === 'internalized') return t({ en: 'Mastered', zh: '已掌握' });
+  if (status === 'fuzzy') return t({ en: 'Developing', zh: '待巩固' });
+  return t({ en: 'Not assessed', zh: '未评估' });
+}
+
+function nodeKey(value: string | null | undefined) {
+  return (value ?? '').trim().toLocaleLowerCase();
+}
+
+function ConceptBranch({
+  node,
+  selected,
+  related,
+  side,
+  onSelect,
+}: {
+  node: TopicMindMapNode;
+  selected: boolean;
+  related: boolean;
+  side: 'left' | 'right';
+  onSelect: () => void;
+}) {
+  const t = useLanguage();
+  const label = node.nodeName || t({ en: 'Untitled concept', zh: '未命名知识点' });
+  return (
+    <button
+      type="button"
+      className={`${styles.branch} ${side === 'left' ? styles.leftBranch : styles.rightBranch}`}
+      data-status={node.status}
+      data-related={related && !selected ? 'true' : undefined}
+      aria-current={selected ? 'true' : undefined}
+      aria-label={`${label}, ${statusLabel(node.status, t)}`}
+      onClick={onSelect}
+    >
+      <span className={styles.statusDot} data-status={node.status} aria-hidden="true" />
+      <span className={styles.branchName}>
+        <RichText inline text={label} />
+      </span>
+    </button>
+  );
+}
+
+/** Topic-rooted mind map: the selected topic sits in the middle and every
+ *  concept branches out on either side. Selecting a branch reveals its
+ *  definition, evidence and AI-recorded relationships below the canvas. */
+export function TopicMindMap({
+  title,
+  nodes,
+  onPractice,
+  onEvidence,
+}: {
+  title: string;
+  nodes: TopicMindMapNode[];
+  onPractice: (node: TopicMindMapNode) => void;
+  onEvidence: (node: TopicMindMapNode, button: HTMLButtonElement) => void;
+}) {
+  const t = useLanguage();
+  const [selectedName, setSelectedName] = useState<string | null>(null);
+  const mapKey = `${title}\u0000${nodes.map((node) => node.nodeName ?? '').join('\u0001')}`;
+  useEffect(() => {
+    setSelectedName(null);
+  }, [mapKey]);
+  const selected =
+    nodes.find((node) => (node.nodeName ?? '') === (selectedName ?? '')) ?? nodes[0] ?? null;
+  const selectedLabel =
+    selected?.nodeName || t({ en: 'Untitled concept', zh: '未命名知识点' });
+  const selectedKey = (selected?.nodeName ?? '').trim().toLocaleLowerCase();
+
+  const relations = useMemo(() => {
+    if (!selected) return [];
+    const seen = new Set<string>();
+    return nodes
+      .flatMap((source) =>
+        source.links
+          .filter(
+            (link) =>
+              (source.nodeName ?? '').trim().toLocaleLowerCase() === selectedKey ||
+              link.target.trim().toLocaleLowerCase() === selectedKey,
+          )
+          .map((link) => ({ source: source.nodeName || '', ...link })),
+      )
+      .filter((relation) => {
+        const relationKey =
+          [relation.source, relation.target].sort().join('⇔').toLocaleLowerCase() +
+          `:${relation.relation.toLocaleLowerCase()}`;
+        if (seen.has(relationKey)) return false;
+        seen.add(relationKey);
+        return true;
+      });
+  }, [nodes, selected, selectedKey]);
+
+  const relatedKeys = useMemo(
+    () =>
+      new Set(
+        relations.flatMap((relation) => [nodeKey(relation.source), nodeKey(relation.target)]),
+      ),
+    [relations],
+  );
+  const nodeByKey = useMemo(
+    () => new Map(nodes.map((node) => [nodeKey(node.nodeName), node])),
+    [nodes],
+  );
+  const left = nodes.filter((_, index) => index % 2 === 0);
+  const right = nodes.filter((_, index) => index % 2 === 1);
+  const mastered = nodes.filter((node) => node.status === 'internalized').length;
+  const renderBranch = (node: TopicMindMapNode, side: 'left' | 'right') => {
+    const isSelected = node === selected;
+    return (
+      <ConceptBranch
+        key={`${side}:${node.nodeName ?? ''}`}
+        node={node}
+        side={side}
+        selected={isSelected}
+        related={relatedKeys.has(nodeKey(node.nodeName))}
+        onSelect={() => setSelectedName(node.nodeName ?? '')}
+      />
+    );
+  };
+
+  return (
+    <div className={styles.root}>
+      <div
+        className={styles.map}
+        role="group"
+        aria-label={t({
+          en: `Mind map for ${title}`,
+          zh: `「${title}」主题思维导图`,
+        })}
+      >
+        {left.length > 0 && (
+          <div className={`${styles.side} ${styles.leftSide}`}>
+            {left.map((node) => renderBranch(node, 'left'))}
+          </div>
+        )}
+        <div className={styles.center}>
+          <div className={styles.topicNode}>
+            <span className={styles.topicTitle}>
+              <RichText inline text={title} />
+            </span>
+            <span className={styles.topicMeta}>
+              {t({
+                en: `${mastered}/${nodes.length} mastered`,
+                zh: `${mastered}/${nodes.length} 已掌握`,
+              })}
+            </span>
+          </div>
+        </div>
+        {right.length > 0 && (
+          <div className={`${styles.side} ${styles.rightSide}`}>
+            {right.map((node) => renderBranch(node, 'right'))}
+          </div>
+        )}
+      </div>
+
+      {selected && (
+        <div
+          key={`${selected.nodeName ?? ''}:${selected.status}:${selected.confidenceScore}`}
+          className={styles.detail}
+          aria-live="polite"
+        >
+          <div className={styles.detailHead}>
+            <span className={styles.statusDot} data-status={selected.status} aria-hidden="true" />
+            <h3 className={styles.detailTitle}>
+              <RichText inline text={selectedLabel} />
+            </h3>
+            <span className={styles.detailMeta}>
+              {statusLabel(selected.status, t)}
+              {selected.confidenceScore > 0
+                ? ` · ${t({ en: `Mastery ${selected.confidenceScore}/5`, zh: `掌握 ${selected.confidenceScore}/5` })}`
+                : ''}
+            </span>
+          </div>
+          {(selected.definition || selected.systemNote) && (
+            <div className={styles.detailBody}>
+              <RichText text={selected.definition || selected.systemNote || ''} />
+            </div>
+          )}
+          {selected.userNote && (
+            <p className={styles.detailNote}>
+              <strong>{t({ en: 'My note', zh: '我的笔记' })}</strong>
+              <RichText inline text={selected.userNote} />
+            </p>
+          )}
+          {selected.lastEvidence && (
+            <p className={styles.detailEvidence}>
+              <strong>{t({ en: 'Recent evidence', zh: '近期依据' })}</strong>
+              <RichText inline text={selected.lastEvidence} />
+            </p>
+          )}
+          {relations.length > 0 && (
+            <div
+              className={styles.relations}
+              role="list"
+              aria-label={t({ en: 'Concept relationships', zh: '概念关联' })}
+            >
+              {relations.map((relation, index) => {
+                const sourceKey = nodeKey(relation.source);
+                const targetKey = nodeKey(relation.target);
+                const otherKey = sourceKey === selectedKey ? targetKey : sourceKey;
+                const other = nodeByKey.get(otherKey);
+                return (
+                  <div
+                    key={`${relation.source}:${relation.target}:${relation.relation}:${index}`}
+                    className={styles.relation}
+                    role="listitem"
+                  >
+                    <button
+                      type="button"
+                      className={styles.relationButton}
+                      disabled={!other}
+                      title={
+                        other
+                          ? t({ en: 'Show this concept', zh: '查看这个知识点' })
+                          : undefined
+                      }
+                      onClick={() => other && setSelectedName(other.nodeName ?? '')}
+                    >
+                      <span className={styles.relationHead}>
+                        <RichText inline text={relation.source} />
+                        <span aria-hidden="true"> → </span>
+                        <span className={styles.relationKind}>
+                          <RichText
+                            inline
+                            text={relation.relation || t({ en: 'related to', zh: '关联' })}
+                          />
+                        </span>
+                        <span aria-hidden="true"> → </span>
+                        <RichText inline text={relation.target} />
+                      </span>
+                      <span className={styles.relationWhy}>
+                        <RichText inline text={relation.why} />
+                      </span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <div className={styles.detailActions}>
+            <Button size="compact-sm" variant="light" onClick={() => onPractice(selected)}>
+              {t({ en: 'Practice with AI', zh: '让 AI 练习这个知识点' })}
+            </Button>
+            {selected.evidenceMessageId && selected.sessionId && (
+              <Button
+                size="compact-sm"
+                variant="subtle"
+                aria-haspopup="dialog"
+                onClick={(event) => onEvidence(selected, event.currentTarget)}
+              >
+                {t({ en: 'View this explanation', zh: '查看这次解释' })}
+              </Button>
+            )}
+            {selected.sessionId && (
+              <Link
+                className={styles.detailLink}
+                to={`/chat/${encodeURIComponent(selected.sessionId)}`}
+              >
+                <ChatIcon size={15} aria-hidden="true" />
+                {t({ en: 'Source chat', zh: '原对话' })}
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

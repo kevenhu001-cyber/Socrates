@@ -273,6 +273,19 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   carries a 24px role glyph, a 19px title, a 17.5px inline hint in a dimmed
   ink and the upload shortcut pill; selected tools keep a `#383838` fill and
   a checkmark.
+- The learning center is a learning dashboard, not a second chat: never add a
+  prompt composer, input box or docked chat entry. It shows summary metrics, an
+  AI-suggested next step with quiet AI action pills, focus-topic cards grouped
+  from tutor sessions, a topic-rooted mind map (central topic connected to
+  concept branches, with a detail panel for definition, evidence and
+  relationships), and AI-generated exercise cards with show/hide reference
+  answers and redo/favorite/delete actions. Tutor interactions hand off to the
+  main chat with a prepared prompt. Avoid manual topic forms, self-rating
+  controls and configuration panels — the AI chooses the next step from
+  server-injected learning records. Connected plugins are discovered by the
+  server when relevant, while the composer's Connected apps picker and the
+  Workbench's "Use in next message" list stay available as optional, quiet
+  shortcuts for the next turn.
 - Icon-only controls use circular touch targets (`--sc-radius-circle`): the
   shared `IconButton` behind header actions, tab close, the Workbench ellipsis
   and composer ends are all round at rest, hover and active. The desktop

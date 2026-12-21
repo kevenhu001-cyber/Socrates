@@ -138,9 +138,9 @@ subset (`scripts/build-frontend-cjk-subset.py`) as the self-hosted fallback for 
 | Area | Integrated in `frontend-next/` | Remaining parity gaps |
 | --- | --- | --- |
 | Shell and account | Nested workspace, recent sessions (time or project groups), move between projects, section/message search, pin/rename/delete, email and GitHub/Google sign-in, email codes, passkeys, TOTP MFA, verification and password recovery, `/admin` operator console | Legacy `/profile` redirects to `/settings/account`. The creation surfaces (`/assistants`, `/sites`, `/images`) are intentionally not ported. Verify browser-login handoffs and mobile web session compatibility. |
-| Chat | SSE send/stop, reasoning and model selection, tutor mode, Markdown/GFM/math, attachment drop and library-file context, source links, history paging/virtual rows, in-conversation find, dictation, read-aloud, message feedback, copy, regenerate and edit into a new branch; keyboard prompt templates, previous-prompt recall, and connected-app context for the next message | Remaining extension workflows and rich Canvas editing are not equivalent to the legacy implementation. Verify branch metadata and preservation of older history against live storage. |
+| Chat | SSE send/stop, reasoning and model selection, tutor mode, Markdown/GFM/math, attachment drop and library-file context, source links, history paging/virtual rows, in-conversation find, dictation, read-aloud, message feedback, copy, regenerate and edit into a new branch; keyboard prompt templates, previous-prompt recall, and optional connected-app context for the next message (connected plugins are also discovered server-side when relevant) | Remaining extension workflows and rich Canvas editing are not equivalent to the legacy implementation. Verify branch metadata and preservation of older history against live storage. |
 | Sharing | Conversation links, shared chat and exam readers, and published artifact links (`/a/:token`) with HTML/SVG/Mermaid/Markdown rendering and a source fallback; the Library artifact menu publishes or revokes a read-only link | Artifact links are unlisted only; there is no public artifact directory or private-link reader. |
-| Learning | Exam generation/saved answers, shared grading, tutor learning-mode selection, conversational evidence-based diagnosis, AI-maintained concept definitions and relationships, interactive knowledge-network map with node-level practice, quiz/flashcard/practice/example/proof/derivation cards, automatic persistence of incorrect tutor quiz answers, selectable exercise center with redo/favorites/deletion, cross-session review/resolution, knowledge-boundary confidence and notes | Local progress snapshots exist; cross-device snapshot history and the classroom workflow remain gaps. |
+| Learning | Learning dashboard (no second chat composer): summary metrics, AI-suggested next step and AI action shortcuts (review, Feynman, blind spots, recall, new exercises); focus topics grouped from tutor sessions; topic-rooted mind map with concept detail, definition, evidence and relationships; AI-generated exercise cards with show/hide answers, redo with AI, favorites and deletion; AI-maintained concept definitions and relationships; automatic persistence of incorrect tutor quiz answers; cross-session review/resolution; knowledge-boundary confidence and notes; exam generation/saved answers and shared grading | Tutor actions hand off to the main chat with a prepared prompt, and the tutor opens with the learner's unresolved mistake book and knowledge map injected by the server. Local progress snapshots exist; cross-device snapshot history and the classroom workflow remain gaps. |
 | Workspaces and files | Projects, scheduled tasks with direct form creation, plugin connectors, library uploads, image/video/audio/text previews and a lazy PDF.js viewer with page and zoom controls, local DOCX/PPTX/XLSX rendering engines (legacy `.doc`/`.ppt`/`.xls` still fall back to server-extracted text) | Custom plugin flows and directory-history parity need review. |
 | Tool output | Dedicated visualization and interactive-surface renderers, learning cards, citations/source chips, code and generic tool activity; committed surfaces restore from saved turns; execution files support preview and download through the shared library viewer (generated markup renders static and script-free) | Approval UI is not ported. |
 | Settings | Account, models, personalization, memory, notifications, data and permissions | Restore settings-search shortcuts to preset providers and review permissions with a live test account. |
@@ -197,10 +197,14 @@ link. The public reader receives those associations only for URLs already presen
 web-search results, not private runtime or connector data.
 
 Public search tools are available to the model automatically when relevant.
-Connected-app chips ask the model to use connected apps when relevant to the
+Connected apps with chat actions are discovered by the server's connector
+catalog (`search_connectors` / `get_connector_spec`) whenever they are relevant.
+The composer's Connected apps picker and the Workbench's "Use in next message"
+list remain as optional shortcuts that ask the model to use chosen apps for the
 next message; they do not change permissions or restrict the account's tool
-registry. The selection is not replayed from saved history on regeneration.
-Do not add approval UI without a live server contract.
+registry, and the selection is not replayed from saved history on regeneration.
+Plugin sign-in in `/plugins` is what grants access. Do not add approval UI
+without a live server contract.
 
 Check keyboard focus, phone hit areas, dark and light themes, and changes to the original flow
 when migrating controls. Do not treat app screenshots as verification of live authentication,

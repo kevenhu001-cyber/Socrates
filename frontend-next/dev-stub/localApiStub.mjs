@@ -375,6 +375,182 @@ function stubReplyFor(body) {
 
 export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypass = false } = {}) {
   const sessions = seedSessions();
+  /* Sample learning data so the local learning-center dashboard shows its
+     topics, mind map and AI exercises without a real backend. */
+  const localKnowledgeNodes = [
+    {
+      nodeName: '品质因数 Q',
+      status: 'fuzzy',
+      sessionId: 'local-stub-rlc',
+      sessionTitle: '品质因数与带宽',
+      evidenceMessageId: null,
+      nodeIndex: 0,
+      questions: 3,
+      verifiedCount: 1,
+      confidenceScore: 3,
+      definition: '谐振时储能与每周期耗能之比，衡量谐振电路的选频能力。',
+      lastEvidence: 'Q 越大，电流曲线越尖锐。',
+      lastAssessedAt: '2026-12-20T09:30:00.000Z',
+      lastReviewedAt: '2026-12-20T09:35:00.000Z',
+      links: [
+        {
+          target: '带宽',
+          relation: '决定',
+          why: '带宽等于谐振频率除以 Q，Q 越大带宽越窄。',
+        },
+      ],
+      systemNote: null,
+      userNote: null,
+    },
+    {
+      nodeName: '带宽',
+      status: 'fuzzy',
+      sessionId: 'local-stub-rlc',
+      sessionTitle: '品质因数与带宽',
+      evidenceMessageId: null,
+      nodeIndex: 1,
+      questions: 2,
+      verifiedCount: 0,
+      confidenceScore: 2,
+      definition: '两个半功率点之间的频率差，表示电路能通过的频率范围。',
+      lastEvidence: '把 Q 从 10 调到 5，半功率点距离变大。',
+      lastAssessedAt: '2026-12-19T14:10:00.000Z',
+      lastReviewedAt: null,
+      links: [
+        {
+          target: '谐振频率',
+          relation: '围绕',
+          why: '带宽以谐振频率为中心向两侧展开。',
+        },
+      ],
+      systemNote: null,
+      userNote: null,
+    },
+    {
+      nodeName: '谐振频率',
+      status: 'internalized',
+      sessionId: 'local-stub-rlc',
+      sessionTitle: '品质因数与带宽',
+      evidenceMessageId: null,
+      nodeIndex: 2,
+      questions: 4,
+      verifiedCount: 3,
+      confidenceScore: 5,
+      definition: '电感与电容电抗相互抵消、阻抗呈纯阻性的频率。',
+      lastEvidence: '固定 L 和 C 时，增大 R 不改变谐振频率。',
+      lastAssessedAt: '2026-12-18T10:00:00.000Z',
+      lastReviewedAt: '2026-12-20T09:40:00.000Z',
+      links: [],
+      systemNote: null,
+      userNote: null,
+    },
+    {
+      nodeName: '导数',
+      status: 'fuzzy',
+      sessionId: 'local-stub-derivative',
+      sessionTitle: 'Understanding derivatives',
+      evidenceMessageId: null,
+      nodeIndex: 0,
+      questions: 3,
+      verifiedCount: 1,
+      confidenceScore: 2,
+      definition: '函数在一点的瞬时变化率，等于切线斜率。',
+      lastEvidence: '对 $f(x)=x^2$，在任意点的斜率是 $2x$。',
+      lastAssessedAt: '2026-12-21T08:00:00.000Z',
+      lastReviewedAt: null,
+      links: [
+        {
+          target: '链式法则',
+          relation: '结合使用',
+          why: '复合函数求导时，用链式法则把外层与内层导数相乘。',
+        },
+      ],
+      systemNote: null,
+      userNote: null,
+    },
+    {
+      nodeName: '链式法则',
+      status: 'fuzzy',
+      sessionId: 'local-stub-derivative',
+      sessionTitle: 'Understanding derivatives',
+      evidenceMessageId: null,
+      nodeIndex: 1,
+      questions: 2,
+      verifiedCount: 0,
+      confidenceScore: 3,
+      definition: '复合函数求导：先对外层求导，再乘以内层的导数。',
+      lastEvidence: '对 $\sin(x^2)$ 求导需要先用链式法则。',
+      lastAssessedAt: '2026-12-20T16:20:00.000Z',
+      lastReviewedAt: null,
+      links: [],
+      systemNote: null,
+      userNote: null,
+    },
+    {
+      nodeName: '切线',
+      status: 'internalized',
+      sessionId: 'local-stub-derivative',
+      sessionTitle: 'Understanding derivatives',
+      evidenceMessageId: null,
+      nodeIndex: 2,
+      questions: 2,
+      verifiedCount: 2,
+      confidenceScore: 4,
+      definition: '在曲线某点处与曲线局部最接近的直线。',
+      lastEvidence: '导数就是切线的斜率。',
+      lastAssessedAt: '2026-12-17T11:00:00.000Z',
+      lastReviewedAt: '2026-12-19T11:00:00.000Z',
+      links: [],
+      systemNote: null,
+      userNote: null,
+    },
+  ];
+  const localMistakes = [
+    {
+      id: 'local-mistake-sin2x',
+      sessionId: 'local-stub-derivative',
+      nodeName: '链式法则',
+      questionContent: '求 $f(x) = \sin(x^2)$ 的导数。',
+      userAnswer: '$\cos(x^2)$',
+      correctAnswer: '$f′(x) = 2x\cos(x^2)$',
+      source: 'quiz',
+      isResolved: false,
+      isFavorite: false,
+      collectedAt: '2026-12-20T16:25:00.000Z',
+    },
+    {
+      id: 'local-mistake-bandwidth',
+      sessionId: 'local-stub-rlc',
+      nodeName: '带宽',
+      questionContent: '串联 RLC 电路中，谐振频率不变、电阻增大时，带宽如何变化？',
+      userAnswer: '带宽变小',
+      correctAnswer: '带宽变大。Q 随电阻增大而减小，而带宽 $= f_0 / Q$。',
+      source: 'practice',
+      isResolved: false,
+      isFavorite: true,
+      collectedAt: '2026-12-19T14:30:00.000Z',
+    },
+    {
+      id: 'local-mistake-tangent',
+      sessionId: 'local-stub-derivative',
+      nodeName: '切线',
+      questionContent: '导数 $f′(2)=4$ 在几何上表示什么？',
+      userAnswer: '曲线在 $x=2$ 处的切线斜率',
+      correctAnswer: '正确：曲线在 $x=2$ 处切线的斜率是 4。',
+      source: 'quiz',
+      isResolved: true,
+      isFavorite: false,
+      collectedAt: '2026-12-18T09:10:00.000Z',
+    },
+  ];
+  const learningSummary = () => {
+    const summary = { total: 0, fuzzy: 0, internalized: 0, blank: 0 };
+    for (const node of localKnowledgeNodes) {
+      summary.total += 1;
+      if (summary[node.status] !== undefined) summary[node.status] += 1;
+    }
+    return summary;
+  };
   const turns = new Map();
   const files = [];
   const studioArtifacts = new Map();
@@ -1139,6 +1315,31 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     }
     if (pathOnly.startsWith('/api/v2/memory/')) {
       return void readBody(req).then(() => send(res, 200, { ok: true }));
+    }
+    if (pathOnly === '/api/mistakes' && method === 'GET') {
+      return send(res, 200, { items: localMistakes, total: localMistakes.length });
+    }
+    const mistakeMatch = pathOnly.match(/^\/api\/mistakes\/([^/]+)$/);
+    if (mistakeMatch) {
+      const id = decodeURIComponent(mistakeMatch[1]);
+      const index = localMistakes.findIndex((item) => item.id === id);
+      if (method === 'PATCH') {
+        return void readJson(req).then((body) => {
+          if (index < 0) return send(res, 404, { message: 'Not found' });
+          localMistakes[index] = { ...localMistakes[index], ...body };
+          return send(res, 200, localMistakes[index]);
+        });
+      }
+      if (method === 'DELETE') {
+        if (index >= 0) localMistakes.splice(index, 1);
+        return send(res, 200, { deleted: index >= 0 ? 1 : 0 });
+      }
+    }
+    if (pathOnly === '/api/knowledge-boundary' && method === 'GET') {
+      return send(res, 200, {
+        items: localKnowledgeNodes,
+        summary: learningSummary(),
+      });
     }
 
     /* Catch-all: keep hydration reads quiet when the real API is absent,

@@ -732,7 +732,9 @@ function Navigation({
   const historyCloseTimer = useRef<number | undefined>(undefined);
   const historyTriggerRef = useRef<HTMLButtonElement>(null);
   const primaryNavigation = [tutorNavigation, libraryNavigation, pluginNavigation];
-  const menuNavigation = secondaryNavigation.filter((item) => item !== pluginNavigation);
+  const menuNavigation = [projectNavigation, ...secondaryNavigation].filter(
+    (item) => item !== pluginNavigation,
+  );
   const settingsLinkState = { settingsFrom: location.pathname + location.search };
   const newChat = t({ en: 'New chat', zh: '新对话' });
   const search = t({ en: 'Search chats', zh: '搜索对话' });
@@ -1684,7 +1686,7 @@ function ConversationListOptions({
 type RecentGroup = 'pinned' | 'today' | 'yesterday' | 'week' | 'month' | 'older';
 
 const recentLabels = {
-  pinned: { en: 'Pinned', zh: '置顶' },
+  pinned: { en: 'Priorities', zh: '优先事项' },
   today: { en: 'Today', zh: '今天' },
   yesterday: { en: 'Yesterday', zh: '昨天' },
   week: { en: 'Previous 7 days', zh: '过去 7 天' },
@@ -1733,6 +1735,10 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
   const label = t(projectNavigation.title);
   const items = projects.data?.projects ?? [];
   const ordered = byName ? [...items].sort((a, b) => a.name.localeCompare(b.name)) : items;
+  /* An empty project shelf is configuration noise: until the learner has a
+     project, the sidebar stays focused on chats and projects remain one click
+     away under More. */
+  if (projects.isSuccess && !ordered.length) return null;
   return (
     <nav className={styles.recents} aria-label={label}>
       <div className={`${styles.drawerHeading} ${styles.sectionHead}`}>
@@ -1793,9 +1799,6 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
         <UnstyledButton className={styles.showMore} onClick={() => void projects.refetch()}>
           {t({ en: 'Retry projects', zh: '重新加载项目' })}
         </UnstyledButton>
-      )}
-      {!projects.isPending && !projects.isError && !ordered.length && (
-        <p className={styles.sidebarEmpty}>{t({ en: 'No projects', zh: '没有项目' })}</p>
       )}
       {ordered.map((project) => {
         const chats = rows.filter((row) => row.projectId === project.id).slice(0, 3);
@@ -1922,7 +1925,7 @@ function RecentConversations({
         gap="xs"
         className={`${styles.drawerHeading} ${styles.sectionHead}`}
       >
-        <p className={styles.sectionLabel}>
+        <p className={`${styles.sectionLabel} ${mobile || byProject ? '' : styles.srOnly}`}>
           {mobile || byProject ? label : t({ en: 'Recent', zh: '最近' })}
         </p>
         {user && !mobile && (
@@ -2017,9 +2020,7 @@ function RecentConversations({
             if (!items?.length) return null;
             return (
               <section key={group} className={styles.recentGroup} aria-label={groupLabel(group)}>
-                {(byProject || groups.size > 1 || group === 'pinned') && (
-                  <p title={groupLabel(group)}>{groupLabel(group)}</p>
-                )}
+                <p title={groupLabel(group)}>{groupLabel(group)}</p>
                 {items.map((row) => (
                   <RecentLink key={row.id} row={row} user={user} close={close} mobile={mobile} />
                 ))}

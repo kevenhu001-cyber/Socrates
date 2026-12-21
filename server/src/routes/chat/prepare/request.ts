@@ -33,6 +33,7 @@ import {
   buildLearningModeTurn,
   buildReplyLanguageTurn,
   estimateToolSchemaTokens,
+  resolveLearnerMistakesContext,
   resolveRedoMistakeContext,
   resolveTutorKnowledgeMapContext,
   resolveMemoryContext,
@@ -137,6 +138,10 @@ export async function prepareChatRequest(
     mode === 'tutor' && parsed.ephemeral !== true
       ? resolveRedoMistakeContext(sessionId, req.userId ?? undefined, parsed.redoMistakeId)
       : Promise.resolve(null);
+  const learnerMistakesPromise =
+    mode === 'tutor' && parsed.ephemeral !== true
+      ? resolveLearnerMistakesContext(req.userId ?? undefined)
+      : Promise.resolve(null);
   const teacherPromise = mode === 'tutor' ? getTeacherModePrompt() : Promise.resolve(null);
   const assistantPromise = resolveAssistantInstructions(
     parsed.assistantId,
@@ -161,6 +166,7 @@ export async function prepareChatRequest(
     learningTurn,
     memoryBlock,
     tutorMap,
+    learnerMistakesBlock,
     redoMistakeBlock,
     teacherPrompt,
     assistantPrompt,
@@ -172,6 +178,7 @@ export async function prepareChatRequest(
     learningPromise.catch(() => null),
     memoryPromise,
     tutorMapPromise,
+    learnerMistakesPromise,
     redoMistakePromise,
     teacherPromise,
     assistantPromise,
@@ -210,7 +217,13 @@ export async function prepareChatRequest(
     reasoningEffort: reasoning_effort,
     teacherPrompt,
     assistantPrompt,
-    recall: [ragBlock?.prompt, memoryBlock?.prompt, tutorMap, redoMistakeBlock],
+    recall: [
+      ragBlock?.prompt,
+      memoryBlock?.prompt,
+      tutorMap,
+      learnerMistakesBlock,
+      redoMistakeBlock,
+    ],
     clientTimeZone: parsed.clientTimeZone,
     learningTurn:
       [learningTurn, buildReplyLanguageTurn(parsed.replyLanguage)].filter(Boolean).join('\n\n') ||

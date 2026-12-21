@@ -95,6 +95,8 @@ async function fixture(
         webSearch?: boolean;
         sessionId?: string;
         ephemeral?: boolean;
+        mode?: string;
+        redoMistakeId?: string;
         clientTurn?: unknown;
         turnId?: unknown;
         messages: { role: string; content: string }[];
@@ -587,7 +589,7 @@ test('library first use keeps direct upload visible across phone and desktop', a
   expect(errors).toEqual([]);
 });
 
-test('learning diagnosis topic control stays usable across narrow and desktop widths', async ({
+test('learning dashboard shows empty learning states across narrow and desktop widths', async ({
   page,
 }, testInfo) => {
   const { errors } = await fixture(page);
@@ -602,28 +604,25 @@ test('learning diagnosis topic control stays usable across narrow and desktop wi
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
     await page.goto('/learning/knowledge');
-    const input = page.getByLabel('Topic');
-    const start = page.getByRole('button', { name: 'Start diagnosis' });
-    await expect(input).toBeVisible();
-    await expect(start).toBeVisible();
-    await input.fill('Limits');
-    await expect(start).toBeEnabled();
-    const startStyles = await start.evaluate((element) => {
-      const styles = getComputedStyle(element);
-      return { backgroundColor: styles.backgroundColor, color: styles.color };
-    });
-    expect(startStyles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
-    expect(startStyles.color).not.toBe(startStyles.backgroundColor);
-    const inputBox = await input.boundingBox();
-    const startBox = await start.boundingBox();
-    expect(inputBox!.width).toBeGreaterThan(width === 1440 ? 500 : 200);
-    if (width === 320) expect(startBox!.y).toBeGreaterThan(inputBox!.y + inputBox!.height - 1);
-    if (width === 1440) expect(startBox!.y).toBe(inputBox!.y);
+    await expect(page.getByRole('heading', { name: 'Learning', exact: true })).toBeVisible();
+    await expect(page.getByText('No learning records yet', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Focus topics' })).toContainText(
+      'No focus topics yet',
+    );
+    await expect(page.getByRole('region', { name: 'Topic mind map' })).toContainText(
+      'No mind map yet',
+    );
+    await expect(page.getByRole('region', { name: 'AI generated exercises' })).toContainText(
+      'No AI exercises yet',
+    );
+    /* The learning center is a dashboard, not a second chat composer. */
+    await expect(page.locator('main [data-composer-root]')).toHaveCount(0);
+    await expect(page.getByRole('textbox')).toHaveCount(0);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
     await page.screenshot({
-      path: testInfo.outputPath(`learning-diagnosis-${width}.png`),
+      path: testInfo.outputPath(`learning-dashboard-empty-${width}.png`),
       animations: 'disabled',
     });
   }
@@ -3152,8 +3151,13 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   expect(
     Math.abs(inputBox!.y + inputBox!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)),
   ).toBeLessThan(2);
-  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
-  await expect(page.getByText('No projects', { exact: true })).toBeVisible();
+  /* No empty project shelf: with zero projects the sidebar stays about chats,
+     and Projects remains reachable from More. */
+  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toHaveCount(0);
+  await expect(page.getByText('No projects', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: 'Projects', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   /* Capability capsules stay out of the composer plane; modes remain reachable
      from the tools menu. */
   await expect(page.getByRole('group', { name: 'Quick actions' })).toHaveCount(0);
@@ -7676,8 +7680,9 @@ test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({
   expect(errors).toEqual([]);
 });
 
-test('learning focus round uses the weakest concepts first', async ({ page }, testInfo) => {
-  const { errors } = await fixture(page);
+test('learning dashboard shows focus topics, a mind map and exercises', async ({ page }, testInfo) => {
+  const { errors, wasSent, request } = await fixture(page);
+  await seedMediumEffort(page);
   const items = ['Chain rule', 'Derivative', 'Tangent line'].map((nodeName, nodeIndex) => ({
     nodeName,
     nodeIndex,
@@ -7696,7 +7701,24 @@ test('learning focus round uses the weakest concepts first', async ({ page }, te
     userNote: 'Check examples',
   }));
   await page.route('**/api/mistakes**', (route) =>
-    route.fulfill({ json: { items: [], total: 0 } }),
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: 'm1',
+            sessionId: 'calculus',
+            nodeName: 'Derivative',
+            questionContent: 'Differentiate 2x.',
+            correctAnswer: '2',
+            source: 'quiz',
+            isResolved: false,
+            isFavorite: false,
+            collectedAt: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        total: 1,
+      },
+    }),
   );
   await page.route('**/api/knowledge-boundary**', (route) =>
     route.fulfill({
@@ -7706,65 +7728,66 @@ test('learning focus round uses the weakest concepts first', async ({ page }, te
       },
     }),
   );
-  const scores: number[] = [];
-  await page.route('**/api/knowledge-boundary/node', (route) => {
-    const body = route.request().postDataJSON();
-    expect(body.userNote).toBe('Check examples');
-    scores.push(body.confidenceScore);
-    if (scores.length === 1) return route.fulfill({ status: 400, json: { error: 'Try again' } });
-    items[body.nodeIndex].confidenceScore = body.confidenceScore;
-    return route.fulfill({ json: items[body.nodeIndex] });
-  });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/learning');
-  await expect(page.getByText('Today’s review')).toBeVisible();
-  await expect(page.getByText(/2 concepts · Try from memory/)).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('today-desktop.png'), animations: 'disabled' });
-  await page.goto('/learning/knowledge');
-  const start = page.getByRole('button', { name: 'Start review (2)' });
-  await expect(start).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('overview.png'), animations: 'disabled' });
-  await start.click();
-  const dialog = page.getByRole('dialog');
-  const press = async (name: string) => dialog.getByRole('button', { name, exact: true }).click();
-  await expect(dialog.getByText('Derivative', { exact: true })).toBeVisible();
-  await expect(dialog.getByText(items[1].definition)).toHaveCount(0);
-  await dialog.getByRole('textbox').fill('Slope');
-  await press('Compare answer');
-  await page.setViewportSize({ width: 320, height: 844 });
-  await page.screenshot({ path: testInfo.outputPath('score.png'), animations: 'disabled' });
-  await press('Hard');
-  await expect(dialog.getByText(/Could not save/)).toBeVisible();
-  await expect(dialog.getByRole('textbox')).toHaveValue('Slope');
-  await press('Hard');
-  await expect(dialog.getByText('Chain rule', { exact: true })).toBeVisible();
-  await press('Compare answer');
-  await press('Got it');
-  await press('Retry missed cards');
-  await expect(dialog.getByText('Derivative', { exact: true })).toBeVisible();
-  await press('Compare answer');
-  await press('Got it');
-  await press('Done');
-  expect(scores).toEqual([3, 3, 5, 5]);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: testInfo.outputPath('mobile.png'), animations: 'disabled' });
-  await start.click();
-  await press('Compare answer');
-  await press('Again');
-  await press('Compare answer');
-  await press('Got it');
-  await dialog.getByRole('link', { name: 'Create a follow-up exam' }).click();
-  await expect(page).toHaveURL(/\/exam$/);
-  await expect(page.getByText('From your focused review')).toBeVisible();
-  await expect(page.getByLabel('Topic')).toHaveValue('Chain rule');
-  await expect(page.getByLabel('Instructions')).toHaveValue(/Chain rule/);
-  await expect(page.getByLabel('Instructions')).not.toHaveValue(/Derivative|Differentiate/);
-  await page.screenshot({ path: testInfo.outputPath('exam.png'), animations: 'disabled' });
+  await expect(page.getByRole('heading', { name: 'Learning', exact: true })).toBeVisible();
+  await expect(
+    page.getByText('1 topic · 1/3 concepts mastered · 1 to review', { exact: true }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('learning-dashboard-desktop.png'),
+    animations: 'disabled',
+  });
+
+  const topics = page.getByRole('region', { name: 'Focus topics' });
+  const calculus = topics.getByRole('button', { name: /Calculus/ });
+  await expect(calculus).toBeVisible();
+  await expect(calculus).toHaveAttribute('aria-pressed', 'true');
+  await expect(calculus).toContainText('33%');
+
+  const map = page.getByRole('group', { name: 'Mind map for Calculus' });
+  await expect(map).toBeVisible();
+  const derivativeBranch = map.getByRole('button', { name: /Derivative/ });
+  await expect(derivativeBranch).toBeVisible();
+  await derivativeBranch.click();
+  await expect(page.getByRole('heading', { name: 'Derivative', exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Instantaneous rate of change.', { exact: true }).first(),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Practice with AI' })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('learning-dashboard-mind-map.png'),
+    animations: 'disabled',
+  });
+
+  const exercises = page.getByRole('region', { name: 'AI generated exercises' });
+  await expect(exercises.getByText('Differentiate 2x.')).toBeVisible();
+  await expect(exercises.getByText('Reference answer')).toHaveCount(0);
+  await exercises.getByRole('button', { name: 'Show answer' }).click();
+  await expect(exercises.getByText('Reference answer')).toBeVisible();
+  await expect(exercises.getByText('2', { exact: true })).toBeVisible();
+  await exercises.getByRole('button', { name: 'Hide answer' }).click();
+  await expect(exercises.getByText('Reference answer')).toHaveCount(0);
+
+  const review = page.getByRole('button', { name: 'Review with AI' });
+  await expect(review).toBeVisible();
+  await review.click();
+  await expect.poll(wasSent).toBe(true);
+  await expect(page).toHaveURL(`/chat/${newId}`);
+  const body = request()!;
+  expect(body.mode).toBe('tutor');
+  const prompt = body.messages.at(-1)?.content ?? '';
+  expect(prompt).toContain('focused review');
+  expect(prompt).toContain('Derivative');
+  expect(prompt).toContain('Chain rule');
+  expect(prompt).not.toContain('Tangent line');
+  await expect(page.getByText('The slope is')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('learning focus on exercises hides answers until comparison', async ({ page }, testInfo) => {
-  const { errors } = await fixture(page);
+test('learning mistake redo starts a tutor retry with the mistake id', async ({ page }, testInfo) => {
+  const { errors, wasSent, request } = await fixture(page);
+  await seedMediumEffort(page);
   await page.addInitScript(() => {
     localStorage.setItem('socrates-theme', 'light');
     localStorage.setItem(
@@ -7774,39 +7797,150 @@ test('learning focus on exercises hides answers until comparison', async ({ page
   });
   const item = {
     id: 'q1',
+    sessionId: 'calculus',
+    nodeName: '导数与连续性',
     questionContent: '函数在某一点可导，能否推出它在该点连续？',
     correctAnswer: '可以。可导一定连续，反之不成立。',
-    nodeName: '导数与连续性',
-    collectedAt: '2026-01-02',
+    source: 'quiz',
     isResolved: false,
     isFavorite: false,
+    collectedAt: '2026-01-02T08:00:00.000Z',
   };
-  await page.route('**/api/mistakes**', (route) => {
-    if (route.request().method() === 'PATCH') {
-      item.isResolved = route.request().postDataJSON().isResolved;
-      return route.fulfill({ json: item });
-    }
-    return route.fulfill({ json: { items: [item], total: 1 } });
-  });
+  await page.route('**/api/mistakes**', (route) =>
+    route.fulfill({ json: { items: [item], total: 1 } }),
+  );
   await page.route('**/api/knowledge-boundary**', (route) =>
-    route.fulfill({ json: { items: [] } }),
+    route.fulfill({
+      json: { items: [], summary: { total: 0, fuzzy: 0, internalized: 0, blank: 0 } },
+    }),
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/learning/mistakes');
-  const start = page.getByRole('button', { name: /开始复习/ });
-  await expect(start).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('exercises.png'), animations: 'disabled' });
-  await start.click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText(item.correctAnswer)).toHaveCount(0);
-  await dialog.getByRole('textbox').fill('可以，因为差商极限存在。');
-  await dialog.getByText('对照答案').click();
-  await expect(dialog.getByText(item.correctAnswer)).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('compare.png'), animations: 'disabled' });
-  await dialog.getByText('掌握了').click();
-  await dialog.getByText('结束复习').click();
-  await expect(start).toHaveCount(0);
-  expect(item.isResolved).toBe(true);
+  await expect(page.getByRole('heading', { name: '学习中心', exact: true })).toBeVisible();
+  const topicCard = page
+    .getByRole('region', { name: '关注的主题' })
+    .getByRole('button', { name: /导数与连续性/ });
+  await expect(topicCard).toBeVisible();
+  await expect(topicCard).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: '主题思维导图' })).toContainText(
+    '「导数与连续性」还没有思维导图',
+  );
+
+  const exercises = page.getByRole('region', { name: 'AI 生成的习题' });
+  await expect(exercises.getByText(item.questionContent)).toBeVisible();
+  await expect(exercises.getByText('AI 测验 · 导数与连续性 · 待复习')).toBeVisible();
+  await expect(exercises.getByText(item.correctAnswer)).toHaveCount(0);
+  await exercises.getByRole('button', { name: '查看答案' }).click();
+  await expect(exercises.getByText('参考答案', { exact: true })).toBeVisible();
+  await expect(exercises.getByText(item.correctAnswer)).toBeVisible();
+  await exercises.getByRole('button', { name: '收起答案' }).click();
+  await expect(exercises.getByText(item.correctAnswer)).toHaveCount(0);
+  await page.screenshot({
+    path: testInfo.outputPath('learning-dashboard-zh-mobile.png'),
+    animations: 'disabled',
+  });
+
+  const redo = exercises.getByRole('button', { name: '和 AI 重做' });
+  await expect(redo).toBeVisible();
+  await redo.click();
+  await expect.poll(wasSent).toBe(true);
+  await expect(page).toHaveURL(`/chat/${newId}`);
+  const body = request()!;
+  expect(body.mode).toBe('tutor');
+  expect(body.redoMistakeId).toBe(item.id);
+  const prompt = body.messages.at(-1)?.content ?? '';
+  expect(prompt).toContain('重做');
+  expect(prompt).not.toContain(item.correctAnswer);
+  expect(prompt).not.toContain(item.questionContent);
+  expect(errors).toEqual([]);
+});
+
+test('learning dashboard filters exercises by selected topic', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  const nodes = [
+    {
+      nodeName: 'Derivative',
+      nodeIndex: 0,
+      sessionId: 'calculus',
+      sessionTitle: 'Calculus',
+      status: 'fuzzy',
+      confidenceScore: 2,
+      definition: 'Rate of change.',
+      questions: 2,
+      verifiedCount: 1,
+      links: [],
+    },
+    {
+      nodeName: 'Momentum',
+      nodeIndex: 0,
+      sessionId: 'physics',
+      sessionTitle: 'Physics',
+      status: 'fuzzy',
+      confidenceScore: 3,
+      definition: 'Mass times velocity.',
+      questions: 1,
+      verifiedCount: 0,
+      links: [],
+    },
+  ];
+  await page.route('**/api/knowledge-boundary**', (route) =>
+    route.fulfill({
+      json: { items: nodes, summary: { total: 2, fuzzy: 2, internalized: 0, blank: 0 } },
+    }),
+  );
+  await page.route('**/api/mistakes**', (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: 'm-calc',
+            sessionId: 'calculus',
+            nodeName: 'Derivative',
+            questionContent: 'Differentiate x squared.',
+            correctAnswer: '2x',
+            source: 'quiz',
+            isResolved: false,
+            isFavorite: false,
+            collectedAt: '2026-12-03T10:00:00.000Z',
+          },
+          {
+            id: 'm-phys',
+            sessionId: 'physics',
+            nodeName: 'Momentum',
+            questionContent: 'What is the momentum of a 2 kg ball at 3 m/s?',
+            correctAnswer: '6',
+            source: 'practice',
+            isResolved: false,
+            isFavorite: false,
+            collectedAt: '2026-12-02T10:00:00.000Z',
+          },
+        ],
+        total: 2,
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/learning');
+  const exercises = page.getByRole('region', { name: 'AI generated exercises' });
+  await expect(exercises.getByText('Differentiate x squared.')).toBeVisible();
+  await expect(exercises.getByText(/momentum of a 2 kg ball/)).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Mind map for Calculus' })).toBeVisible();
+
+  await page
+    .getByRole('region', { name: 'Focus topics' })
+    .getByRole('button', { name: /Physics/ })
+    .click();
+  await expect(page.getByRole('group', { name: 'Mind map for Physics' })).toBeVisible();
+  await expect(exercises.getByText(/momentum of a 2 kg ball/)).toBeVisible();
+  await expect(exercises.getByText('Differentiate x squared.')).toHaveCount(0);
+  await page.screenshot({
+    path: testInfo.outputPath('learning-dashboard-topic-filter.png'),
+    animations: 'disabled',
+  });
+
+  await exercises.getByRole('button', { name: /^All · 2$/ }).click();
+  await expect(exercises.getByText('Differentiate x squared.')).toBeVisible();
+  await expect(exercises.getByText(/momentum of a 2 kg ball/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -7886,19 +8020,21 @@ test('surface walkthrough', async ({ page }, testInfo) => {
   expect(errors).toEqual([]);
 });
 
-test('learning radar links an open question to a Feynman draft', async ({ page }, testInfo) => {
-  const { errors, wasSent } = await fixture(page);
+test('learning AI action buttons start direct tutor prompts', async ({ page }, testInfo) => {
+  const { errors, wasSent, request } = await fixture(page);
+  await seedMediumEffort(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const node = {
     nodeName: 'Derivative',
     sessionId: 'calculus',
-    nodeIndex: 0,
     sessionTitle: 'Calculus',
+    nodeIndex: 0,
     confidenceScore: 5,
     status: 'internalized',
     links: [],
     questions: 3,
     verifiedCount: 2,
+    definition: 'Instantaneous rate of change.',
   };
   await page.route('**/api/mistakes**', (route) =>
     route.fulfill({
@@ -7909,6 +8045,7 @@ test('learning radar links an open question to a Feynman draft', async ({ page }
             id: 'q1',
             questionContent: 'Find the slope at x = 2.',
             correctAnswer: 'Secret reference',
+            source: 'quiz',
             isResolved: false,
             collectedAt: '2026-10-01',
           },
@@ -7923,31 +8060,51 @@ test('learning radar links an open question to a Feynman draft', async ({ page }
     }),
   );
   await page.goto('/learning');
-  await page.getByRole('button', { name: 'Blind spots · 1' }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('Find the slope at x = 2.')).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('radar.png'), animations: 'disabled' });
-  await dialog.getByText('Self-test').click();
-  await expect(page.getByRole('button', { name: 'Compare answer' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-  await page.getByRole('button', { name: 'Blind spots · 1' }).click();
-  await dialog.getByText('Teach this concept').click();
-  await expect(dialog.getByLabel('What will you teach?')).toHaveValue('Derivative');
-  await expect(dialog.getByText('Continue in Tutor')).toBeDisabled();
-  await dialog.getByLabel('Explain in your own words').fill('It measures instantaneous change.');
-  await dialog.getByLabel('Everyday example').fill('Speed on a bike');
-  await page.screenshot({ path: testInfo.outputPath('feynman.png'), animations: 'disabled' });
-  await dialog.getByText('Back to blind spots').click();
-  await dialog.getByText('Teach this concept').click();
-  await expect(dialog.getByLabel('Everyday example')).toHaveValue('Speed on a bike');
-  await dialog.getByText('Continue in Tutor').click();
-  const composer = page.locator('[data-composer-root] textarea');
-  await expect(composer).toHaveValue(
-    /Feynman challenge.*Derivative.*instantaneous change.*Speed on a bike/s,
-  );
-  await expect(composer).not.toHaveValue(/Secret reference/);
-  expect(wasSent()).toBe(false);
+  await expect(page.locator('main [data-composer-root]')).toHaveCount(0);
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  const openActions = async () => {
+    await page.getByRole('button', { name: 'More AI learning actions' }).click();
+  };
+  await openActions();
+  await page.getByRole('menuitem', { name: 'Blind spots · 1' }).click();
+  await expect.poll(wasSent).toBe(true);
+  await expect(page).toHaveURL(`/chat/${newId}`);
+  expect(request()?.mode).toBe('tutor');
+  const prompt = request()?.messages.at(-1)?.content ?? '';
+  expect(prompt).toMatch(/blind spots/i);
+  expect(prompt).toContain('Derivative');
+  expect(prompt).not.toContain('Secret reference');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.goto('/learning');
+  await openActions();
+  await page.getByRole('menuitem', { name: 'Feynman challenge' }).click();
+  await expect
+    .poll(() => request()?.messages.at(-1)?.content ?? '')
+    .toMatch(/Feynman challenge/i);
+  expect(request()?.mode).toBe('tutor');
+
+  await page.goto('/learning');
+  await openActions();
+  await page.getByRole('menuitem', { name: 'New AI exercises' }).click();
+  await expect
+    .poll(() => request()?.messages.at(-1)?.content ?? '')
+    .toMatch(/Generate a few progressive exercises/i);
+  expect(request()?.mode).toBe('tutor');
+
+  await page.goto('/learning/knowledge');
+  await expect(page.getByRole('group', { name: 'Mind map for Calculus' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Derivative', exact: true })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('learning-dashboard-mobile.png'),
+    animations: 'disabled',
+  });
+  await page.getByRole('button', { name: 'Practice with AI' }).click();
+  await expect
+    .poll(() => request()?.messages.at(-1)?.content ?? '')
+    .toMatch(/focused practice round.*Derivative/s);
+  expect(request()?.mode).toBe('tutor');
+  await expect(page).toHaveURL(`/chat/${newId}`);
   expect(errors).toEqual([]);
 });
 
@@ -8000,7 +8157,7 @@ test('review surfaces keep selections scoped and locate actual settings', async 
         await expect(page.getByRole('menu', { name: '工具与附件' })).toBeVisible();
       } else if (path === 'library') {
         await expect(page.getByRole('button', { name: '上传文件' })).toBeInViewport();
-      } else await expect(page.getByLabel('主题', { exact: true })).toBeVisible();
+      } else await expect(page.getByRole('heading', { name: '学习中心', exact: true })).toBeVisible();
       for (const colorScheme of ['dark', 'light'] as const) {
         await page.emulateMedia({ colorScheme });
         await expect(page.locator('html')).toHaveAttribute(
@@ -8084,3 +8241,4 @@ test('phone generating composer keeps the two-row reference shell', async ({
   finishResponse();
   expect(errors).toEqual([]);
 });
+

@@ -91,7 +91,7 @@ import { TemplatesManager, useSlashTemplates } from './composerTools';
 import { ResearchTimeline } from './ResearchExperience';
 import { isResearchDirective, RESEARCH_MODE } from './researchMode';
 import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
-import { learningModes, useConversation, type QueuedPrompt } from './useConversation';
+import { useConversation, type QueuedPrompt } from './useConversation';
 import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
 import { fetchProjects } from '../projects/api';
@@ -102,7 +102,6 @@ import {
   TrashIcon,
   MoreActionsIcon,
   BranchIcon,
-  BulbIcon,
   CameraIcon,
   CheckIcon,
   ChevronDownIcon,
@@ -112,10 +111,8 @@ import {
   FileTextIcon,
   ImageIcon,
   IncognitoIcon,
-  LearningIcon,
   LinkIcon,
   ListIcon,
-  MemoryIcon,
   MoreAppsIcon,
   NewChatIcon,
   NotebookIcon,
@@ -913,7 +910,13 @@ function ConversationBody({
               cite={(text) => {
                 const root = dock.current?.querySelector('[data-composer-root]') ?? null;
                 const current = root?.querySelector('textarea')?.value;
-                setComposerText(root, current ? current + '\n\n' + text : text);
+                const next = current ? current + '\n\n' + text : text;
+                setComposerText(root, next);
+                requestAnimationFrame(() => {
+                  const input = root?.querySelector('textarea');
+                  input?.focus({ preventScroll: true });
+                  input?.setSelectionRange(next.length, next.length);
+                });
               }}
             />
           </Suspense>
@@ -1261,33 +1264,7 @@ function ConversationComposer({
 }>) {
   const t = useLanguage();
   const aui = useAui();
-  const {
-    mode,
-    learningMode,
-    setLearningMode,
-    addLibraryFile,
-    selectedConnectors,
-    toggleConnector,
-  } = conversation;
-  const tutor = mode === 'tutor';
-  /* The chip collapses over one transition before unmounting; its slot must
-     stay mounted until then, or the control row jumps while it is shrinking. */
-  const [chipExiting, setChipExiting] = useState(false);
-  /* Adjust during render (not in an effect) so the slot never unmounts for a
-     frame: the same element receives data-hidden and its collapse transition
-     can play before the motion.base unmount timer below fires. */
-  const [prevTutor, setPrevTutor] = useState(tutor);
-  if (tutor !== prevTutor) {
-    setPrevTutor(tutor);
-    // Native transitions retain the outgoing chip in the old snapshot.
-    setChipExiting(!tutor && !document.documentElement.dataset.chatMotion);
-  }
-  useEffect(() => {
-    if (!chipExiting) return undefined;
-    const id = setTimeout(() => setChipExiting(false), motion.base);
-    return () => clearTimeout(id);
-  }, [chipExiting]);
-  const chipMounted = tutor || chipExiting;
+  const { addLibraryFile, selectedConnectors, toggleConnector } = conversation;
   const root = useRef<HTMLFormElement | null>(null);
   const incognito = useIncognito((state) => state.on);
   const sendBlocked = useAuiState((state) => state.thread.isSendDisabled);
@@ -1701,17 +1678,6 @@ function ConversationComposer({
             />
           </div>
           <div className={styles.composerContext}>
-            {chipMounted && (
-              <span
-                ref={markModeEntrance}
-                className={styles.chipSlot}
-                data-hidden={!tutor || undefined}
-                inert={!tutor}
-                aria-hidden={!tutor || undefined}
-              >
-                <LearningModeChip value={learningMode} onChange={setLearningMode} />
-              </span>
-            )}
             {selectedConnectors.map((connector) => (
               <Button
                 size="compact-sm"
@@ -1837,149 +1803,6 @@ function ConversationComposer({
         </Anchor>
       ) : null}
     </div>
-  );
-}
-
-const learningModeDetails: Record<
-  string,
-  {
-    Icon: typeof BulbIcon;
-    sub: { en: string; zh: string };
-  }
-> = {
-  think: { Icon: BulbIcon, sub: { en: 'Guided questions', zh: '一次一个引导问题' } },
-  recall: { Icon: MemoryIcon, sub: { en: 'Flashcards', zh: '闪卡自测记忆' } },
-  connect: { Icon: DiagramIcon, sub: { en: 'Concept links', zh: '梳理概念关系' } },
-  diagnose: { Icon: SearchIcon, sub: { en: 'Find gaps', zh: '测出理解漏洞' } },
-  mistakes: { Icon: ReloadIcon, sub: { en: 'Error causes', zh: '追踪错误根源' } },
-  practice: { Icon: PencilIcon, sub: { en: 'Targeted quiz', zh: '生成针对练习' } },
-};
-
-function LearningModeChip({
-  value,
-  onChange,
-}: Readonly<{
-  value: string | null;
-  onChange: (value: string | null) => void;
-}>) {
-  const t = useLanguage();
-  const mobile = useMediaQuery('(max-width: 47.999em)');
-  const reduceMotion = useMotionSuppressed();
-  const [open, setOpen] = useState(false);
-  const [showAllModes, setShowAllModes] = useState(false);
-  const items = [
-    {
-      id: null,
-      Icon: LearningIcon,
-      label: { en: 'Standard tutoring', zh: '标准辅导' },
-      sub: { en: 'Default', zh: '跟随当前课程节奏' },
-    },
-    ...learningModes.map((item) => {
-      const detail = learningModeDetails[item.value] ?? {
-        Icon: LearningIcon,
-        sub: { en: 'Guided learning', zh: '引导式学习' },
-      };
-      return { id: item.value, label: item.label, ...detail };
-    }),
-  ];
-  const primaryModeIds = new Set(['think', 'recall', 'diagnose']);
-  const primaryItems = items.filter((item) => item.id === null || primaryModeIds.has(item.id));
-  const extraItems = items.filter((item) => item.id !== null && !primaryModeIds.has(item.id));
-  const visibleItems = showAllModes
-    ? items
-    : [...primaryItems, ...extraItems.filter((item) => item.id === value)];
-  const current = items.find((item) => item.id === value) ?? items[0];
-  return (
-    <Menu
-      position="bottom-start"
-      withinPortal
-      floatingStrategy="fixed"
-      opened={open}
-      onChange={setOpen}
-      offset={6}
-      transitionProps={{
-        transition: toolsTransition,
-        duration: reduceMotion ? 0 : motion.overlay,
-        exitDuration: reduceMotion ? 0 : 120,
-        timingFunction: 'var(--sc-ease-out)',
-      }}
-      middlewares={{
-        flip: true,
-        shift: { padding: 16 },
-        size: {
-          padding: mobile ? { top: 52, bottom: 12 } : 12,
-          apply: ({ availableHeight, elements }) => {
-            elements.floating.style.setProperty(
-              '--tool-menu-available',
-              `${Math.max(0, availableHeight)}px`,
-            );
-          },
-        },
-      }}
-      width="min(15.5rem, calc(100vw - 2rem))"
-      classNames={{ dropdown: styles.learningMenu }}
-    >
-      <Menu.Target>
-        <Button
-          size="compact-sm"
-          variant="subtle"
-          color="gray"
-          className={`${styles.composerChip} ${styles.learningChip}`}
-          data-active={value ? true : undefined}
-          rightSection={<ChevronDownIcon size={14} />}
-          aria-label={t({ en: 'Learning mode', zh: '学习模式' })}
-        >
-          {value ? t(current.label) : t({ en: 'Learning mode', zh: '学习模式' })}
-        </Button>
-      </Menu.Target>
-      <Menu.Dropdown
-        inert={!open}
-        data-composer-popup
-        aria-label={t({ en: 'Learning mode', zh: '学习模式' })}
-      >
-        {visibleItems.map((item) => {
-          const active = item.id === value;
-          return (
-            <Menu.Item
-              key={item.id ?? 'default'}
-              aria-current={active ? 'true' : undefined}
-              aria-description={t(item.sub)}
-              rightSection={active ? <CheckIcon size={14} aria-hidden /> : null}
-              onClick={() => onChange(item.id)}
-            >
-              <span className={styles.learningModeRow}>
-                <span className={styles.learningModeIcon} aria-hidden>
-                  <item.Icon size={16} />
-                </span>
-                <span className={styles.learningModeText}>
-                  <span className={styles.learningModeTitle}>{t(item.label)}</span>
-                  <span className={styles.learningModeSub}>{t(item.sub)}</span>
-                </span>
-              </span>
-            </Menu.Item>
-          );
-        })}
-        {extraItems.length > 0 && (
-          <Menu.Item
-            closeMenuOnClick={false}
-            leftSection={
-              <span className={styles.learningModeIcon} aria-hidden>
-                <ChevronDownIcon
-                  size={16}
-                  className={styles.learningMoreIcon}
-                  data-open={showAllModes || undefined}
-                />
-              </span>
-            }
-            onClick={() => setShowAllModes((shown) => !shown)}
-          >
-            {showAllModes
-              ? t({ en: 'Show fewer modes', zh: '收起更多模式' })
-              : t({ en: 'More modes', zh: '更多模式' })}
-          </Menu.Item>
-        )}
-      </Menu.Dropdown>
-    </Menu>
   );
 }
 
