@@ -15,7 +15,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { useNavigate, useParams } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { EmptyState } from '../../ui/EmptyState';
-import { AlertIcon, CalendarIcon, FileTextIcon, LearningIcon, PlusIcon, ProjectsIcon, ScheduledIcon, SearchIcon } from '../../ui/icons';
+import { AlertIcon, CalendarCheckIcon, FileTextIcon, LearningIcon, PlusIcon, ProjectsIcon, ScheduledIcon, SearchIcon } from '../../ui/icons';
 import { TaskFormModal } from './TaskFormModal';
 import { TaskRow } from './TaskRow';
 import { TASK_TEMPLATES, type TaskTemplate } from './taskTemplates';
@@ -235,7 +235,7 @@ export default function TasksPage() {
             <EmptyState
               size={showStarters ? 'page' : 'panel'}
               headingLevel={showStarters ? 1 : 2}
-              icon={showStarters ? <CalendarIcon size={46} /> : <ScheduledIcon size={24} />}
+              icon={showStarters ? <CalendarCheckIcon size={46} /> : <ScheduledIcon size={24} />}
               title={t({ en: 'Plan a recurring task', zh: showStarters ? '安排任务' : '安排周期任务' })}
               description={showStarters
                 ? t({ en: 'Socrates can handle recurring tasks for you.', zh: 'Socrates 可以帮你处理持续性任务，省去重复操作。' })
@@ -249,7 +249,9 @@ export default function TasksPage() {
               return <Paper key={preset.id} component="button" type="button" onClick={() => openCreate(preset)}
                 className={directory.starter} radius={0}>
                 <Group wrap="nowrap">
-                  <span className={directory.starterIcon} aria-hidden="true"><TemplateIcon size={19} /></span>
+                  <span className={showStarters ? directory.starterEmoji : directory.starterIcon} aria-hidden="true">
+                    {showStarters ? preset.emoji : <TemplateIcon size={19} />}
+                  </span>
                   <Stack gap={3} flex={1} className={directory.starterText}>
                     <Text fw={600}>{t(preset.title)}</Text>
                     <Text size="sm" c="dimmed">{t(preset.description)}</Text>

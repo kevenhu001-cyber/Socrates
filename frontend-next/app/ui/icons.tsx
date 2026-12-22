@@ -195,6 +195,80 @@ export function ProjectScopeIcon({ size = 20, ...props }: IconProps) {
     </svg>
   );
 }
+/** Reference menu artwork: the multicolor image-creation glyph — light-blue
+   sky tile, pale sun and golden hills — drawn as data artwork, not a control. */
+export function ImageCreateColorIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden
+      focusable="false"
+      {...props}
+    >
+      <defs>
+        <clipPath id="sc-image-tile">
+          <rect x="4" y="4" width="16" height="16" rx="4.4" />
+        </clipPath>
+      </defs>
+      <rect x="4" y="4" width="16" height="16" rx="4.4" fill="#73c4e9" />
+      <g clipPath="url(#sc-image-tile)">
+        <circle cx="15.4" cy="9.1" r="2.5" fill="#f6f7e2" />
+        <path d="M2 20.4v-4.1c2.6-3.5 5-5.9 7.2-3.9l3.2 3.1c1.9 1.9 4.7 2 9.6 1.2v3.7z" fill="#f8de8e" />
+        <path d="M11.4 20.4c1.5-2.6 3.2-4.7 5.1-3.4l5.5 3.4z" fill="#eed084" />
+      </g>
+    </svg>
+  );
+}
+/** Reference menu artwork: the solid-blue deep-research telescope. */
+export function ResearchTelescopeColorIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden
+      focusable="false"
+      {...props}
+    >
+      <g transform="rotate(-32 12 11)">
+        <rect x="5.1" y="8.8" width="11.9" height="4.5" rx="2.25" fill="#4890f0" />
+        <rect x="15.4" y="8.2" width="3.5" height="5.7" rx="1.75" fill="#78c0f0" />
+        <rect x="3.7" y="9.9" width="2.1" height="2.3" rx="1.05" fill="#4890f0" />
+      </g>
+      <circle cx="12.2" cy="13.9" r="1.3" fill="#4890f0" />
+      <path
+        d="M12.2 14.6v1.1m0 0-3 4.5m3-4.5 3 4.5m-3-4.5v4.7"
+        stroke="#4890f0"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+/** Reference menu artwork: the teal drawing scribble. */
+export function CanvasScribbleColorIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#58c9a2"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable="false"
+      {...props}
+    >
+      <path d="M5.6 8.2c.8-2.3 3-3.6 5-3.1 2.2.6 2.3 2.8.7 4.4-2 2-5.6 3-6.5 5.6-.7 2 .5 3.9 2.6 4.2 2.5.3 4.6-1.2 5.6-2.9.8-1.4 1.9-3.4 3.9-3.7 1.5-.2 2.9.8 2.9 2.4 0 2-2.1 3.2-3.9 3" />
+    </svg>
+  );
+}
 export const NewChatIcon = icon(ComposeEditSquare);
 export const SidebarCollapseIcon = icon(SidebarCollapseLeft);
 export const SearchIcon = icon(Search);
@@ -241,6 +315,30 @@ export const NotificationIcon = icon(Bell);
 export const NotificationOffIcon = icon(NotificationOffBell);
 export const MemoryIcon = icon(Brain);
 export const CalendarIcon = icon(Calendar);
+/** Outline calendar with a check: the scheduled-tasks empty-state glyph from
+   the signed-in phone reference (the filled library Calendar reads wrong at
+   empty-state sizes). */
+export function CalendarCheckIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable="false"
+      {...props}
+    >
+      <rect x="3.75" y="5.25" width="16.5" height="15" rx="4" />
+      <path d="M8.25 2.75v4M15.75 2.75v4" />
+      <path d="m8.7 12.9 2.3 2.3 4.3-4.7" />
+    </svg>
+  );
+}
 export const CameraIcon = icon(Camera);
 export const ChatIcon = icon(Chat);
 export const CheckCircleIcon = icon(CheckCircle);

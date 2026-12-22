@@ -4,14 +4,12 @@ import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedContro
 import { useQuery } from '@tanstack/react-query';
 import { ProviderMark } from '../../ui/ProviderMark';
 import { Link } from 'react-router';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { shouldReduceMotion } from '../../lib/motionPreference';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import {
-  MemoryIcon,
-  ScheduledIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   CheckIcon,
@@ -93,11 +91,12 @@ function applyEffortOption(
 const pickerStyles = {
   dropdown: {
     backgroundColor: 'var(--sc-float)',
-    borderColor: 'var(--sc-line-soft)',
+    borderColor: 'transparent',
     borderRadius: 'var(--sc-radius-dialog)',
   },
 };
-const MOBILE_PICKER_WIDTH = 260;
+const MOBILE_PICKER_WIDTH = 248;
+const PICKER_WIDTH = 280;
 
 function modelName(item: Model) {
   const name = item.label.trim();
@@ -388,7 +387,13 @@ export function changeMode(next: 'chat' | 'tutor') {
   void transition.finished.then(finish, finish);
 }
 
-export function ChatModeSwitch({ className }: { className: string }) {
+export function ChatModeSwitch({
+  className,
+  onSelect,
+}: {
+  className: string;
+  onSelect?: () => void;
+}) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
   return (
@@ -399,7 +404,9 @@ export function ChatModeSwitch({ className }: { className: string }) {
       className={className}
       value={mode}
       onChange={(next) => {
-        if (next === 'chat' || next === 'tutor') changeMode(next);
+        if (next !== 'chat' && next !== 'tutor') return;
+        changeMode(next);
+        onSelect?.();
       }}
       aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
     >
@@ -415,14 +422,15 @@ export function ChatModeSwitch({ className }: { className: string }) {
 
 type PickerView = 'model' | 'effort';
 
-/* The shadcn Model Selector separates the model and effort choices. Here
-   they share one anchored surface rather than stacking popovers on mobile. */
+/* The model entry sits inside the message box, like ChatGPT's unified
+   composer: the trigger opens a thinking-effort slider card whose value pill
+   switches to the model list. Exam entry keeps the direct model menu. */
 function ModelPicker({
   entry,
   mobile = false,
   docked = false,
 }: {
-  entry: 'composer' | 'exam' | 'header';
+  entry: 'composer' | 'exam';
   mobile?: boolean;
   docked?: boolean;
 }) {
@@ -436,14 +444,14 @@ function ModelPicker({
   const composer = entry === 'composer';
   const withEffort = entry !== 'exam';
   const above = mobile || (composer && docked);
-  const initialView: PickerView =
-    entry === 'header' || (composer && (mobile || !docked)) ? 'effort' : 'model';
+  const initialView: PickerView = composer ? 'effort' : 'model';
   const [view, setView] = useState<PickerView>(initialView);
   const [opened, setOpened] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState({ mainAxis: 6, crossAxis: 0 });
   const activeEffort = effortOptionId(reasoning, speed);
+  const activeEffortIndex = effortOptions.findIndex((option) => option.id === activeEffort);
   const effort = t(effortOptions.find((option) => option.id === activeEffort)!.label);
   const effortLabel = t({ en: 'Reasoning effort', zh: '思考强度' });
   const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
@@ -452,20 +460,20 @@ function ModelPicker({
   function toggle(next: boolean) {
     if (next) {
       setView(initialView);
-      // Keep menus outside the draft, including on phones with attachments
-      // and a multiline input above the action row.
+      // Open beside the composer field, not the trigger: the slider card
+      // aligns to the field's left edge (22px inset on phones) above docked
+      // and phone composers, and beneath the field on the desktop home page.
       const button = trigger.current?.getBoundingClientRect();
       const field = composer
         ? trigger.current?.closest('[data-composer-root]')?.getBoundingClientRect()
         : undefined;
-      if (button && field)
+      if (button && field) {
         setOffset({
           mainAxis:
             (above ? button.top - field.top : field.bottom - button.bottom) + (mobile ? 2 : 4),
-          // Phone pickers sit above the composer, inset 22px from its left
-          // edge, matching the reference instead of hugging the trigger.
-          crossAxis: mobile ? field.left + 22 + MOBILE_PICKER_WIDTH - button.right : 0,
+          crossAxis: field.left + (mobile ? 22 : 0) - button.left,
         });
+      }
     }
     setOpened(next);
   }
@@ -536,8 +544,8 @@ function ModelPicker({
       opened={opened}
       onChange={toggle}
       onDismiss={() => toggle(false)}
-      position={above ? 'top-end' : entry === 'header' ? 'bottom-start' : 'bottom-end'}
-      width={mobile ? MOBILE_PICKER_WIDTH : entry === 'header' ? 304 : 280}
+      position={above ? 'top-start' : entry === 'composer' ? 'bottom-start' : 'bottom-end'}
+      width={mobile ? MOBILE_PICKER_WIDTH : PICKER_WIDTH}
       offset={offset}
       floatingStrategy="fixed"
       trapFocus
@@ -560,18 +568,8 @@ function ModelPicker({
             <span className={styles.composerModelText}>
               <span className={styles.composerModelName}>{modelTitle}</span>
               <span className={styles.composerModelMode}>{effort}</span>
+              <ChevronDownIcon size={14} aria-hidden className={styles.composerModelChevron} />
             </span>
-          </UnstyledButton>
-        ) : entry === 'header' ? (
-          <UnstyledButton
-            {...triggerProps}
-            type="button"
-            className={styles.headerModelTrigger}
-            title={triggerTitle}
-          >
-            <span className={styles.composerModelName}>{modelTitle}</span>
-            <span className={styles.headerModelEffort}>{effort}</span>
-            <ChevronDownIcon size={14} aria-hidden />
           </UnstyledButton>
         ) : (
           <Button
@@ -593,13 +591,14 @@ function ModelPicker({
         className={`${styles.modelSettingsPanel} ${composerUi.picker}`}
         data-slot="model-selector"
         data-composer-popup
+        data-view={view}
         data-mobile={mobile || undefined}
       >
         {view === 'model' ? (
           <>
             {!mobile && (
               <div className={styles.modelPickerHeading}>
-                {t({ en: 'Choose a model', zh: '选择模型' })}
+                {t({ en: 'Select model', zh: '选择模型' })}
               </div>
             )}
             <ModelChoices
@@ -609,7 +608,8 @@ function ModelPicker({
               loadFailure={loadFailure}
               onSelect={(id) => {
                 select(id);
-                closeToTrigger();
+                if (withEffort) show('effort');
+                else closeToTrigger();
               }}
             />
             {withEffort && (
@@ -640,51 +640,56 @@ function ModelPicker({
           <>
             <UnstyledButton
               type="button"
-              className={`${styles.modelManageRow} ${styles.pickerModelRow}`}
+              className={styles.effortValuePill}
+              title={triggerTitle}
               aria-label={`${modelLabel}: ${modelTitle}`}
               data-picker-choice
               onClick={() => show('model')}
             >
-              {model && <ProviderMark providerId={model.providerId} size={17} />}
-              <span className={styles.pickerModelName}>{modelTitle}</span>
-              <span className={styles.modelMenuTrail}>
-                <span className={composerUi.pickerValue}>{t({ en: 'Change', zh: '更换' })}</span>
-                <ChevronRightIcon size={13} aria-hidden />
-              </span>
+              {model?.providerId && <ProviderMark providerId={model.providerId} size={16} />}
+              <span className={styles.effortValueLabel}>{effort}</span>
+              <ChevronRightIcon size={14} aria-hidden />
             </UnstyledButton>
-            <div className={composerUi.pickerDivider} />
-            <div className={styles.modelSettingsLabel}>{effortLabel}</div>
-            <div role="group" aria-label={effortLabel}>
-              {effortOptions.map(({ id, label }) => (
-                <UnstyledButton
-                  key={id}
-                  type="button"
-                  className={styles.pickerStep}
-                  title={t(effortOptions.find((option) => option.id === id)!.hint)}
-                  data-picker-choice
-                  data-autofocus={activeEffort === id || undefined}
-                  aria-pressed={activeEffort === id}
-                  onClick={() => applyEffortOption(id, setReasoning, setSpeed)}
-                >
-                  {id === 'auto' ? (
-                    <MemoryIcon size={17} aria-hidden />
-                  ) : id === 'fast' ? (
-                    <ScheduledIcon size={17} aria-hidden />
-                  ) : (
-                    <span
-                      aria-hidden
-                      className={styles.effortBars}
-                      data-level={id === 'balanced' ? 'medium' : 'high'}
-                    >
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  )}
-                  <span>{t(label)}</span>
-                  {activeEffort === id && <CheckIcon size={16} aria-hidden />}
-                </UnstyledButton>
-              ))}
+            <div
+              className={styles.effortSlider}
+              style={
+                {
+                  '--effort-ratio': activeEffortIndex / (effortOptions.length - 1),
+                } as CSSProperties
+              }
+            >
+              <div className={styles.effortTrack} aria-hidden="true">
+                <span className={styles.effortFill} />
+                {effortOptions.map((option, index) => (
+                  <span
+                    key={option.id}
+                    className={styles.effortDot}
+                    data-active={index <= activeEffortIndex || undefined}
+                    style={
+                      {
+                        '--effort-ratio': index / (effortOptions.length - 1),
+                      } as CSSProperties
+                    }
+                  />
+                ))}
+                <span className={styles.effortThumb} />
+              </div>
+              <input
+                type="range"
+                className={styles.effortInput}
+                min={0}
+                max={effortOptions.length - 1}
+                step={1}
+                value={activeEffortIndex}
+                aria-label={effortLabel}
+                aria-valuetext={effort}
+                title={t(effortOptions.find((option) => option.id === activeEffort)!.hint)}
+                data-autofocus
+                onChange={(event) => {
+                  const option = effortOptions[Number(event.currentTarget.value)];
+                  if (option) applyEffortOption(option.id, setReasoning, setSpeed);
+                }}
+              />
             </div>
           </>
         )}
@@ -705,12 +710,6 @@ export function ComposerModelControls({
   docked?: boolean;
 }) {
   return <ModelPicker entry="composer" mobile={mobile} docked={docked} />;
-}
-
-/* Desktop home puts the model and effort picker at the start of the top bar,
-   leaving the greeting composer a single clean input row. */
-export function HeaderModelControls() {
-  return <ModelPicker entry="header" />;
 }
 
 export function ProfileAvatar({ name, size = 'sm' }: { name: string; size?: number | 'sm' }) {

@@ -71,13 +71,14 @@ html[data-show-grid='true'] .main {
 }
 
 .header {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  height: calc(var(--sc-topbar-height, 56px) + env(safe-area-inset-top));
+  height: calc(var(--sc-topbar-height, 61px) + env(safe-area-inset-top));
   padding-block-start: env(safe-area-inset-top);
-  padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
   background: var(--mantine-color-body);
   color: var(--mantine-color-text);
 }
@@ -748,29 +749,30 @@ html[data-show-grid='true'] .main {
   padding-inline-start: 0;
 }
 .nav[data-collapsed] .navHeaderActions .chromeButton {
-  width: 36px;
-  height: 36px;
+  width: var(--sc-control-touch);
+  height: var(--sc-control-touch);
   border-radius: var(--sc-radius-circle);
 }
 .nav[data-collapsed] .navHeaderActions .chromeButton::before,
 .nav[data-collapsed] .navHeaderActions .chromeButton::after {
+  inset: 6px;
   border-radius: var(--sc-radius-circle);
 }
 .nav[data-collapsed] :is(.navRows, .navFooter) {
-  width: 52px;
+  width: var(--sc-rail-collapsed);
 }
 .nav[data-collapsed] .navRows {
   padding-inline: 0;
 }
 .nav[data-collapsed] .navLink,
 .nav[data-collapsed] .newChat {
-  width: 36px;
-  height: 36px;
+  width: var(--sc-control-touch);
+  height: var(--sc-control);
   margin-inline: auto;
   padding: 0;
   gap: 0;
   justify-content: center;
-  border-radius: var(--sc-radius-circle);
+  border-radius: var(--sc-radius-control);
 }
 .nav[data-collapsed] .navLink > span,
 .nav[data-collapsed] .newChat > span {
@@ -788,8 +790,8 @@ html[data-show-grid='true'] .main {
   justify-content: center;
 }
 .nav[data-collapsed] .accountTrigger {
-  width: 40px;
-  height: 40px;
+  width: var(--sc-control-touch);
+  height: var(--sc-control-touch);
   padding: 0;
   gap: 0;
   justify-content: center;
@@ -996,7 +998,10 @@ html[data-show-grid='true'] .main {
 @media (max-width: 47.999em) {
   :global([data-mantine-color-scheme='dark']) .drawer.drawer {
     --sc-nav-hover: color-mix(in srgb, var(--sc-phone-drawer-ink) 7%, var(--sc-phone-drawer-base));
-    --sc-nav-active: var(--sc-phone-selected);
+    /* Signed-in reference: the open conversation row is a #303030 pill. */
+    /* Signed-in reference: the open conversation row shares the floating
+       control fill (#303030). */
+    --sc-nav-active: var(--sc-phone-control);
     --sc-sidebar-muted: var(--sc-phone-dimmed);
   }
   .main[data-shell-header] {
@@ -1004,11 +1009,11 @@ html[data-show-grid='true'] .main {
   }
 
   .shell[data-reference-chrome] {
-    --sc-topbar-height: 52px;
+    --sc-topbar-height: 61px;
   }
   .shell[data-reference-chrome] .header,
   .header[data-chat-header] {
-    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
   }
 
   .header[data-chat-header] {
@@ -1038,7 +1043,7 @@ html[data-show-grid='true'] .main {
   }
 
   .navScroll {
-    padding: var(--sc-sp-3) var(--sc-sp-3) var(--sc-sp-2);
+    padding: var(--sc-sp-3) var(--sc-sp-4) var(--sc-sp-2);
     gap: var(--sc-sp-2);
     scrollbar-width: none;
   }
@@ -1049,18 +1054,6 @@ html[data-show-grid='true'] .main {
     display: grid;
     padding-block-end: var(--sc-sp-2);
     border-block-end: 1px solid var(--sc-line-soft);
-  }
-  .phoneBrandRow {
-    display: flex;
-    align-items: center;
-    gap: var(--sc-sp-1);
-  }
-  .phoneBrandRow .brand {
-    flex: 1;
-    min-height: var(--sc-control-touch);
-    padding-inline: var(--sc-sp-3);
-    border-radius: var(--sc-radius-pill);
-    font-size: var(--sc-fs-base);
   }
   .phoneDirectory .navLink {
     height: auto;
@@ -1074,6 +1067,46 @@ html[data-show-grid='true'] .main {
     width: 20px;
     height: 20px;
     color: inherit;
+  }
+  /* ChatGPT's mobile home header centers the chat/work segmented control:
+     a 36px pill track (#1b1b1b dark, 3% ink light) with a #212121/#fff thumb
+     (measured from the signed-in reference, 2026-12-21). */
+  .mobileModeCenter {
+    position: absolute;
+    inset-block-start: calc(50% + env(safe-area-inset-top) / 2);
+    inset-inline-start: 50%;
+    translate: -50% -50%;
+    display: flex;
+    align-items: center;
+    pointer-events: auto;
+  }
+  .phoneModeSwitch.phoneModeSwitch {
+    --segmented-control-background: var(--sc-phone-track);
+    --segmented-control-thumb-background: var(--sc-phone-segment-thumb);
+    --segmented-control-thumb-shadow: none;
+    --segmented-control-gutter: 0px;
+    width: 186px;
+    height: 36px;
+    padding: 0;
+    white-space: nowrap;
+  }
+  .phoneModeSwitch.phoneModeSwitch [role='radio'] {
+    position: relative;
+    flex: 1;
+    padding-inline: 0;
+    font-weight: var(--sc-weight-medium);
+    font-size: var(--sc-fs-base);
+  }
+  .phoneModeSwitch.phoneModeSwitch [role='radio']::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--sc-sp-0-5)) 0;
+  }
+  .phoneModeSwitch.phoneModeSwitch [role='radio'][data-state='off'] {
+    color: var(--sc-mode-off, var(--sc-dimmed));
+  }
+  .phoneModeSwitch.phoneModeSwitch [role='radio'][data-state='on'] {
+    color: var(--sc-text);
   }
   /* In the phone drawer the filled selection belongs to the open conversation
      row; section shortcuts stay quiet even when they are the current route. */
@@ -1101,7 +1134,7 @@ html[data-show-grid='true'] .main {
     min-height: var(--sc-control-touch);
     text-decoration: none;
     padding-inline: var(--sc-sp-3);
-    color: var(--sc-sidebar-muted);
+    color: var(--sc-nav-text);
     font-weight: var(--sc-weight-medium);
   }
   .drawerHeading a.sectionLabel {
@@ -1135,7 +1168,7 @@ html[data-show-grid='true'] .main {
     background: var(--sc-nav-active);
   }
   .recents .recentRow {
-    min-height: var(--sc-control-touch);
+    min-height: 41px;
     border-radius: var(--sc-radius-pill);
   }
   .recents .recentRow .recentLink[aria-current] {
@@ -1148,9 +1181,15 @@ html[data-show-grid='true'] .main {
   .recents .recentLink {
     padding-inline: var(--sc-sp-3) var(--sc-sp-1);
     gap: var(--sc-sp-2);
-    min-height: var(--sc-control-touch);
+    min-height: 41px;
     border-radius: var(--sc-radius-pill);
     font-size: var(--sc-fs-base);
+    color: var(--sc-nav-text);
+  }
+  /* Reference rows are clean text: the overflow action stays reachable for
+     keyboard and press-and-hold, but paints only when it is used. */
+  .drawer .recents .recentAction:not(:is(:focus-visible, [aria-expanded='true'])) {
+    opacity: 0;
   }
   .recents .recentLink > svg {
     flex: none;
@@ -1183,7 +1222,7 @@ html[data-show-grid='true'] .main {
   .navFooter {
     justify-content: space-between;
     gap: var(--sc-sp-2);
-    padding: var(--sc-sp-1-5) var(--sc-sp-3) calc(var(--sc-sp-1-5) + env(safe-area-inset-bottom));
+    padding: var(--sc-sp-1-5) var(--sc-sp-4) calc(var(--sc-sp-1-5) + env(safe-area-inset-bottom));
     border-block-start: 0;
   }
   .phoneNewChat.phoneNewChat {
@@ -1277,7 +1316,7 @@ html[data-show-grid='true'] .main {
     background: var(--sc-phone-well);
   }
   .shell:is([data-phone-chat], [data-reference-chrome]) {
-    --sc-topbar-height: 50px;
+    --sc-topbar-height: 61px;
     --sc-phone-sheet: var(--sc-phone-chat);
     --sc-phone-backdrop: var(--sc-phone-chat);
     --sc-phone-well: transparent;
@@ -1289,9 +1328,7 @@ html[data-show-grid='true'] .main {
     gap: 4px;
     background: var(--sc-phone-chat);
   }
-  .shell[data-reference-chrome] .header .chromeButton {
-    color: var(--sc-dimmed);
-  }
+
   /* The More launcher drops the stage/sheet split: backdrop, header and
      main share the sheet tone, so the header wells flip to the control
      tone to stay visible on it. */
@@ -1311,15 +1348,13 @@ html[data-show-grid='true'] .main {
     backdrop-filter: none;
   }
   .shell:is([data-phone-chat], [data-reference-chrome]) .header {
-    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
   }
   .shell[data-phone-chat] .header {
     background: linear-gradient(var(--sc-phone-chat), transparent);
     pointer-events: none;
   }
-  /* Reference parity: on the home/chat canvas the chrome floats as plain
-     icons — no pill well behind the controls. */
-  .shell[data-phone-chat] .header :is(.chromeButton, .headerSlot) {
+  .shell[data-phone-chat] .header .headerSlot {
     pointer-events: auto;
     color: var(--sc-dimmed);
     background: transparent;
@@ -1330,17 +1365,14 @@ html[data-show-grid='true'] .main {
     flex: 1;
     min-width: 0;
     height: 100%;
+    justify-content: flex-end;
     gap: 4px;
   }
-  .shell[data-phone-chat] .header:has([data-thread-actions]) .headerSlot {
-    justify-content: flex-start;
-  }
   .shell[data-phone-chat]:has([data-thread-actions]) {
-    --sc-topbar-height: 56px;
+    --sc-topbar-height: 61px;
   }
   .shell[data-phone-chat] .header:has([data-thread-actions]) {
-    padding-inline: max(var(--sc-sp-3-5), env(safe-area-inset-left))
-      max(var(--sc-sp-3-5), env(safe-area-inset-right));
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
     background: linear-gradient(
       var(--sc-phone-chat),
       color-mix(in srgb, var(--sc-phone-chat) 65%, transparent) 55%,
@@ -1355,17 +1387,22 @@ html[data-show-grid='true'] .main {
   .shell[data-phone-chat] .headerSlot > [data-thread-actions] {
     pointer-events: auto;
   }
-  /* Conversation chrome floats like the reference: a filled round menu
-     trigger on the left and a matching control pill beside the title. */
-  .shell[data-phone-chat] .header:has([data-thread-actions]) .chromeButton {
+  /* ChatGPT's signed-in mobile chrome is a bare glyph: no disc, edge or
+     shadow — a 24px icon inside the 44px touch target (2026-12-21 reference). */
+  .shell .header[data-chat-header] .chromeButton {
     border-radius: var(--sc-radius-circle);
-    background: var(--sc-pill);
-    box-shadow: var(--sc-pill-shadow);
-    color: var(--sc-phone-text, var(--sc-text));
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--sc-text);
+    pointer-events: auto;
+  }
+  .shell .header[data-chat-header] .chromeButton:is(:hover, :focus-visible, :active) {
+    background: var(--sc-hover);
   }
   .shell[data-phone-chat] .header:has([data-thread-actions]) .chromeButton svg {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
   }
   .shell[data-phone-chat] .headerSlot:empty {
     display: none;
@@ -1537,16 +1574,16 @@ html[data-show-grid='true'] .main {
   .rail {
     --sc-nav-hover: var(--sc-sidebar-hover, color-mix(in srgb, var(--sc-text) 6%, transparent));
     --sc-nav-active: var(--sc-sidebar-fill, color-mix(in srgb, var(--sc-text) 6%, transparent));
-    /* Reference rail geometry (369px wide at 2000px): 43px rows, 21.7px
-       labels and 18px glyphs, all shrinking together with --sc-ref-w. */
-    --sc-side-row: calc(var(--sc-ref-w) * 43 / 2000);
-    --sc-side-gap: calc(var(--sc-ref-w) * 2 / 2000);
-    --sc-side-edge: calc(var(--sc-ref-w) * 7 / 2000);
-    --sc-side-edge-end: calc(var(--sc-ref-w) * 25 / 2000);
-    --sc-side-pad: calc(var(--sc-ref-w) * 14 / 2000);
-    --sc-side-icon: calc(var(--sc-ref-w) * 24 / 2000);
-    --sc-side-font: calc(var(--sc-ref-w) * 21.7 / 2000);
-    --sc-side-radius: calc(var(--sc-ref-w) * 15 / 2000);
+    /* Fixed ChatGPT rail geometry (measured 2026-12-21): 260px rail, 36px
+       rows, 14/20 labels, 20px glyphs, 10px row radius, 6/7px gutters. */
+    --sc-side-row: 36px;
+    --sc-side-gap: 0px;
+    --sc-side-edge: 6px;
+    --sc-side-edge-end: 7px;
+    --sc-side-pad: 10px;
+    --sc-side-icon: 20px;
+    --sc-side-font: var(--sc-fs-md);
+    --sc-side-radius: var(--sc-radius-control);
     background: var(--sc-sidebar);
   }
   :global([data-mantine-color-scheme='dark']) .rail {
@@ -1559,32 +1596,43 @@ html[data-show-grid='true'] .main {
     --sc-nav-text: var(--sc-text);
   }
   .rail .brand {
-    font-size: calc(var(--sc-ref-w) * 30 / 2000);
+    font-size: var(--sc-fs-2xl);
     letter-spacing: -0.035em;
   }
   .rail .navHeader {
-    height: calc(var(--sc-ref-w) * 78 / 2000);
-    padding-inline: calc(var(--sc-ref-w) * 22 / 2000) calc(var(--sc-ref-w) * 10 / 2000);
+    height: 60px;
+    padding-inline: 16px 6px;
   }
   .rail .navHeaderActions {
-    gap: calc(var(--sc-ref-w) * 8 / 2000);
+    gap: 2px;
+  }
+  .rail .navHeaderActions .chromeButton {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    border-radius: var(--sc-radius-circle);
+  }
+  .rail .navHeaderActions .chromeButton::before,
+  .rail .navHeaderActions .chromeButton::after {
+    inset: 6px;
+    border-radius: var(--sc-radius-circle);
   }
   .rail .navHeaderActions svg {
-    width: calc(var(--sc-ref-w) * 26 / 2000);
-    height: calc(var(--sc-ref-w) * 26 / 2000);
+    width: 20px;
+    height: 20px;
   }
   .rail .navRows {
     padding: 0 var(--sc-side-edge-end) 0 var(--sc-side-edge);
     gap: var(--sc-side-gap);
   }
   .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
-    gap: calc(var(--sc-ref-w) * 8 / 2000);
+    gap: 6px;
     height: var(--sc-side-row);
     min-height: var(--sc-side-row);
     padding-inline: var(--sc-side-pad);
     border-radius: var(--sc-side-radius);
     font-size: var(--sc-side-font);
-    line-height: 1.3;
+    line-height: 1.43;
+    letter-spacing: -0.01em;
   }
   .rail .recentLink {
     min-height: var(--sc-side-row);
@@ -1592,21 +1640,22 @@ html[data-show-grid='true'] .main {
     border-radius: var(--sc-side-radius);
     color: var(--sc-nav-text);
     font-size: var(--sc-side-font);
+    letter-spacing: -0.01em;
   }
   .rail .recentLink > svg {
-    width: calc(var(--sc-ref-w) * 24 / 2000);
-    height: calc(var(--sc-ref-w) * 24 / 2000);
+    width: var(--sc-side-icon);
+    height: var(--sc-side-icon);
   }
   .rail .projectChat {
     min-height: var(--sc-side-row);
-    padding-inline: calc(var(--sc-ref-w) * 53 / 2000) var(--sc-side-pad);
+    padding-inline: 38px var(--sc-side-pad);
     border-radius: var(--sc-side-radius);
     color: var(--sc-nav-text);
     font-size: var(--sc-side-font);
+    letter-spacing: -0.01em;
   }
   .rail .projectEmpty {
-    padding: calc(var(--sc-ref-w) * 8 / 2000) var(--sc-side-pad)
-      calc(var(--sc-ref-w) * 14 / 2000) calc(var(--sc-ref-w) * 53 / 2000);
+    padding: 8px var(--sc-side-pad) 14px 38px;
     font-size: var(--sc-side-font);
   }
   .rail .navRows svg {
@@ -1615,11 +1664,10 @@ html[data-show-grid='true'] .main {
     color: inherit;
   }
   .rail .navScroll {
-    padding: calc(var(--sc-ref-w) * 25 / 2000) var(--sc-side-edge-end)
-      calc(var(--sc-ref-w) * 9 / 2000) var(--sc-side-edge);
+    padding: 18px var(--sc-side-edge-end) 8px var(--sc-side-edge);
   }
   .rail .navScroll > .recents + .recents {
-    margin-block-start: calc(var(--sc-ref-w) * 40 / 2000);
+    margin-block-start: 28px;
   }
   .rail .recents,
   .rail .projectChats,
@@ -1627,35 +1675,35 @@ html[data-show-grid='true'] .main {
     gap: var(--sc-side-gap);
   }
   .rail .drawerHeading {
-    min-height: calc(var(--sc-ref-w) * 42 / 2000);
+    min-height: 32px;
   }
   .rail .drawerHeading .sectionLabel {
     padding-inline: var(--sc-side-pad);
   }
   .rail .sectionLabel {
     height: auto;
-    font-size: calc(var(--sc-ref-w) * 19.5 / 2000);
+    font-size: var(--sc-fs-md);
     font-weight: var(--sc-weight-medium);
   }
   .rail .navFooter {
-    min-height: calc(var(--sc-ref-w) * 86 / 2000);
-    padding: calc(var(--sc-ref-w) * 9 / 2000) calc(var(--sc-ref-w) * 10 / 2000);
+    min-height: 60px;
+    padding: 6px 10px;
   }
   .rail .accountTrigger {
-    min-height: calc(var(--sc-ref-w) * 62 / 2000);
-    padding-inline: calc(var(--sc-ref-w) * 8 / 2000) calc(var(--sc-ref-w) * 6 / 2000);
-    gap: calc(var(--sc-ref-w) * 7 / 2000);
-    font-size: calc(var(--sc-ref-w) * 20 / 2000);
+    min-height: 48px;
+    padding-inline: 8px 6px;
+    gap: 8px;
+    font-size: var(--sc-fs-md);
   }
   .rail .accountTrigger :global(.mantine-Avatar-root) {
-    width: calc(var(--sc-ref-w) * 30 / 2000);
-    height: calc(var(--sc-ref-w) * 30 / 2000);
-    min-width: calc(var(--sc-ref-w) * 30 / 2000);
-    min-height: calc(var(--sc-ref-w) * 30 / 2000);
-    font-size: calc(var(--sc-ref-w) * 14 / 2000);
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    font-size: var(--sc-fs-xs);
   }
   .rail .accountChevron {
-    width: calc(var(--sc-ref-w) * 15 / 2000);
-    height: calc(var(--sc-ref-w) * 15 / 2000);
+    width: 14px;
+    height: 14px;
   }
 }

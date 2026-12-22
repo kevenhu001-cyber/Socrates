@@ -18,7 +18,7 @@
   z-index: var(--sc-z-header);
   flex: none;
   min-height: var(--sc-topbar-height);
-  padding-inline: 12px;
+  padding: 8px 12px;
 }
 .composerIconButton svg {
   transition: transform var(--sc-motion-fast) var(--sc-ease-out);
@@ -26,79 +26,10 @@
 .composerIconButton[aria-expanded='true'] svg {
   transform: rotate(45deg);
 }
-.homeMode {
-  --segmented-control-gutter: 0px;
-  --segmented-control-thumb-background: var(--sc-segment-selected, var(--sc-panel));
-}
-/* The selected segment keeps full ink; only the resting label is dimmed. */
-.homeMode :is([role='radio'][data-state='off']) {
-  color: color-mix(in srgb, var(--sc-desktop-ink, var(--sc-text)) 74%, transparent);
-}
-.homeMode :is([role='radio'][data-state='on']) {
-  color: var(--sc-text);
-}
-/* Dark desktop: keep the selected thumb one step above the track instead of
-   the brighter shared segmented fill. Phone home keeps its own track/thumb. */
-:global([data-mantine-color-scheme='dark']) .homeMode {
-  --segmented-control-thumb-background: color-mix(
-    in srgb,
-    var(--sc-segment-selected) 50%,
-    var(--sc-desktop-track)
-  );
-}
-
-.threadStart {
-  grid-column: 1;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
 .threadActions {
   grid-column: 3;
   min-width: 0;
   justify-self: end;
-}
-
-/* Home top-bar model trigger: quiet text that opens the shared model/effort
-   picker, so the greeting composer carries only the editor and its actions. */
-.headerModelTrigger {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sc-sp-1-5);
-  min-width: 0;
-  max-width: min(22rem, 42vw);
-  min-height: var(--sc-control);
-  padding-inline: var(--sc-sp-2-5);
-  border: 0;
-  border-radius: var(--sc-radius-control);
-  background: transparent;
-  color: var(--chat-ink, var(--sc-text));
-  font: inherit;
-  font-size: var(--sc-fs-base);
-  line-height: var(--sc-leading-snug);
-  cursor: pointer;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
-}
-
-.headerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) {
-  background: var(--sc-hover);
-}
-
-.headerModelTrigger > svg {
-  flex: none;
-  color: var(--sc-dimmed);
-  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
-}
-
-.headerModelTrigger[aria-expanded='true'] > svg {
-  transform: rotate(180deg);
-}
-
-.headerModelEffort {
-  flex: none;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-md);
 }
 
 .threadHeader .threadTitle {
@@ -113,12 +44,12 @@
 .threadTitleButton {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   max-width: 100%;
-  min-height: var(--sc-control);
-  padding-inline: var(--sc-sp-2);
+  min-height: var(--sc-control-touch);
+  padding-inline: var(--sc-sp-2-5);
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--sc-radius-control);
   background: transparent;
   color: var(--sc-text);
   font: inherit;
@@ -246,6 +177,8 @@
   overscroll-behavior-y: contain;
   scroll-padding-block: 1rem 7rem;
   scrollbar-gutter: stable both-edges;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--sc-text) 16%, transparent) transparent;
 }
 
 .viewport:not([data-empty]) {
@@ -299,10 +232,9 @@
 }
 
 .homeGreeting {
-  /* ChatGPT's invitation is one 28/36 line on desktop and 24/32 on the
-     phone; the wide-viewport clamp keeps it at 24 near the breakpoint. */
-  --greeting-size: clamp(1.5rem, 3.2vw, 1.75rem);
-  --greeting-leading: 1.286;
+  /* ChatGPT's invitation is 24/28 at every viewport (measured 2026-12-21). */
+  --greeting-size: var(--sc-fs-2xl);
+  --greeting-leading: 1.1667;
   position: relative;
   display: flex;
   align-items: center;
@@ -329,8 +261,8 @@
   margin: 0;
   text-align: center;
   font-size: var(--greeting-size);
-  line-height: var(--greeting-leading, 1.286);
-  letter-spacing: -0.02em;
+  line-height: var(--greeting-leading, 1.1667);
+  letter-spacing: 0.07px;
   font-family: var(--sc-font-display);
   font-weight: var(--sc-weight-regular);
   color: var(--sc-text);
@@ -355,9 +287,10 @@
   width: 100%;
   min-height: 96px;
   padding: 15px 4px 9px;
-  /* Borderless like the reference: the fill alone separates the composer,
-     while the transparent 1px edge keeps its measured 58px geometry. */
-  border: 1px solid transparent;
+  /* ChatGPT composer material: #212121 with a 15% white edge in dark, white
+     with a 10% ink edge and layered shadow in light. The 1px edge keeps the
+     measured 52px single-row geometry. */
+  border: 1px solid var(--sc-composer-border, transparent);
   border-radius: var(--sc-radius-composer);
   background: var(--sc-composer-bg, var(--sc-panel));
   box-shadow: var(--sc-shadow-composer, none);
@@ -570,8 +503,8 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  padding: var(--sc-sp-2);
-  border-radius: var(--sc-radius-dialog);
+  padding: var(--sc-sp-1-5);
+  border-radius: var(--sc-radius-menu);
   --chat-glass-base: var(--sc-composer-bg);
 }
 .toolsMenu[data-overflow] {
@@ -581,8 +514,11 @@
   --tool-menu-nudge: 4px;
 }
 .composerMenu :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio']) {
-  min-height: var(--sc-control);
-  border-radius: var(--sc-radius-pill);
+  min-height: var(--sc-control-touch);
+  padding: 6px 10px;
+  border-radius: var(--sc-radius-control);
+  font-size: var(--sc-fs-md);
+  line-height: var(--sc-leading-snug);
 }
 .composerMenu [aria-checked='true'] {
   background-color: var(--sc-active);
@@ -602,32 +538,37 @@
 .menuRow {
   display: flex;
   align-items: center;
-  gap: var(--sc-sp-2-5);
-  min-width: 0;
-}
-.menuText {
-  display: flex;
   flex: 1;
-  align-items: baseline;
-  gap: var(--sc-sp-3);
+  gap: var(--sc-sp-2);
   min-width: 0;
 }
-.menuRowTitle {
+.menuIcon {
+  display: inline-grid;
+  place-items: center;
   flex: none;
-  max-width: 65%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: var(--sc-weight-medium);
+  width: 20px;
+  height: 20px;
+  color: inherit;
+}
+.menuIcon svg {
+  width: 20px;
+  height: 20px;
 }
 .menuRowHint {
-  flex: 1;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sc-phone-muted, var(--sc-dimmed));
+  font-size: var(--sc-fs-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menuRowTitle {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
   font-weight: var(--sc-weight-regular);
 }
 /* The menu's selected row is a plain gray fill. Keyboard focus remains
@@ -865,63 +806,22 @@
 }
 .menuKbd {
   flex: none;
-  padding: var(--sc-sp-0-5) var(--sc-sp-2);
-  border-radius: var(--sc-radius-control);
-  border: 1px solid var(--sc-composer-line);
-  background: var(--sc-active);
+  margin-inline-start: auto;
+  padding: 2px var(--sc-sp-1);
+  border: 0;
+  border-radius: var(--sc-radius-compact);
+  background: var(--sc-hover);
   color: var(--sc-dimmed);
   font-family: inherit;
-  font-size: var(--sc-fs-xs);
+  font-size: var(--sc-fs-2xs);
   line-height: var(--sc-leading-snug);
 }
-.toolsMenu .menuRow > svg {
-  flex: none;
-}
-/* Capability glyphs use the shared categorical tint order. File/system rows
-   remain neutral; color is reserved for the creation and study verbs. */
-.toolsMenu [data-preset='research'] .menuRow > svg,
-.toolsMenu [data-preset='explore'] .menuRow > svg,
-.toolsMenu [data-preset='image'] .menuRow > svg {
-  color: var(--sc-data-1);
-}
-.toolsMenu [data-preset='analyze'] .menuRow > svg {
-  color: var(--sc-data-2);
-}
-.toolsMenu [data-preset='site'] .menuRow > svg,
-.toolsMenu [data-tool='apps'] :global(.mantine-Menu-itemSection) svg {
-  color: var(--sc-data-3);
-}
-.toolsMenu [data-preset='study'] .menuRow > svg,
-.toolsMenu [data-tool='canvas'] :global(.mantine-Menu-itemSection) svg {
-  color: var(--sc-data-4);
-}
-.toolsMenu [data-tool='exam'] :global(.mantine-Menu-itemSection) svg {
-  color: var(--sc-data-5);
-}
-.toolsMenu [data-preset='write'] .menuRow > svg,
-.toolsMenu [data-tool='templates'] :global(.mantine-Menu-itemSection) svg {
-  color: var(--sc-data-6);
+.toolsMenu .menuChecked {
+  color: inherit;
 }
 .toolsMenu .menuChecked svg {
   width: var(--sc-sp-4);
   height: var(--sc-sp-4);
-}
-.toolsMenu .menuRow,
-.toolsMenu .menuText {
-  gap: var(--sc-sp-2);
-}
-.toolsMenu .menuRow {
-  flex: 1;
-}
-.toolsMenu .menuRowTitle {
-  flex: 0 1 auto;
-  max-inline-size: 100%;
-}
-.toolsMenu .menuRowHint {
-  font-size: var(--sc-fs-sm);
-}
-.toolsMenu .menuChecked {
-  color: var(--sc-link);
 }
 .shareVisibility :global(.mantine-RadioGroup-label) {
   font-weight: var(--sc-weight-medium);
@@ -991,7 +891,7 @@
 /* Reference parity: once a draft exists, the trailing pair gives priority
    to Send and the microphone leaves the composer. Voice input can still
    start from an empty draft. */
-.composer[data-draft]:not([data-voice]) [data-dictation-trigger] {
+.composer[data-draft]:not([data-voice]) :is([data-dictation-trigger], [data-voice-shortcut]) {
   display: none;
 }
 
@@ -1094,6 +994,27 @@
   min-height: 36px;
 }
 
+/* Voice shortcut: the blue waveform disc mirroring the reference composer's
+   trailing voice control. It shares the send button's disc geometry but keeps
+   the action blue at rest instead of the monochrome send ink. */
+.voiceShortcut.voiceShortcut {
+  color: var(--sc-action-text);
+  background: transparent;
+}
+.voiceShortcut.voiceShortcut::before {
+  inset: 4.5px;
+  border-radius: var(--sc-radius-circle);
+  background: var(--sc-action);
+  opacity: 1;
+}
+.voiceShortcut.voiceShortcut:is(:hover, :focus-visible)::before {
+  filter: brightness(1.08);
+}
+.voiceShortcut svg {
+  width: 19px;
+  height: 19px;
+}
+
 /* Borderless transparent pills, matching the shipped composer rail. */
 .composerChip {
   /* Explicit padding, not --button-pl/pr: Mantine's size sets those vars
@@ -1187,30 +1108,34 @@
   background: color-mix(in srgb, var(--sc-composer-bg) 92%, var(--sc-text));
 }
 
-/* The composer model trigger is plain text: white model name, muted effort,
-   and no chrome or chevron until hover/focus exposes the control. */
+/* Composer model entry inside the message box: a quiet pill showing the
+   model name and current thinking level, opening the slider card. */
 .composerModelTrigger {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 0;
   max-width: 100%;
   min-height: 32px;
   padding: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--sc-radius-pill);
+  background: transparent;
   color: var(--sc-composer-icon);
-  font-size: var(--sc-fs-ui);
-  font-weight: var(--sc-weight-regular);
-  line-height: 1.625rem;
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-medium);
+  line-height: var(--sc-leading-snug);
   white-space: nowrap;
 }
 .composerModelText {
   display: inline-flex;
-  align-items: baseline;
-  gap: var(--sc-sp-1-5);
+  align-items: center;
+  gap: var(--sc-sp-1);
   min-width: 0;
-  padding-inline: 2px;
+  min-height: 32px;
+  padding-inline: 10px;
   border-radius: inherit;
+  background: var(--sc-hover);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .composerModelName {
   min-width: 0;
@@ -1224,8 +1149,16 @@
   color: var(--sc-phone-muted, var(--sc-dimmed));
   font-weight: var(--sc-weight-regular);
 }
+.composerModelChevron {
+  flex: none;
+  color: var(--sc-dimmed);
+  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+}
+.composerModelTrigger[aria-expanded='true'] .composerModelChevron {
+  transform: rotate(180deg);
+}
 .composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) .composerModelText {
-  background: var(--sc-hover);
+  background: var(--sc-active);
 }
 .modelSettingsPanel:is(.modelSettingsPanel) {
   border-radius: var(--sc-radius-dialog);
@@ -1235,6 +1168,106 @@
   flex: none;
   max-block-size: none;
   overflow: visible;
+}
+.modelSettingsPanel[data-view='effort'] {
+  align-items: center;
+  gap: var(--sc-sp-3);
+  padding: var(--sc-sp-3-5) var(--sc-sp-4) var(--sc-sp-4);
+}
+.effortValuePill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sc-sp-1);
+  min-height: var(--sc-control);
+  padding-inline: var(--sc-sp-3);
+  border-radius: var(--sc-radius-control);
+  background: var(--sc-hover);
+  color: var(--picker-ink);
+  font-size: var(--sc-fs-base);
+  font-weight: var(--sc-weight-medium);
+  line-height: var(--sc-leading-snug);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.effortValuePill:is(:hover, :focus-visible) {
+  background: var(--sc-active);
+}
+.effortValuePill > svg {
+  flex: none;
+  color: var(--picker-muted);
+}
+.effortSlider {
+  position: relative;
+  width: 100%;
+  height: 28px;
+}
+.effortTrack {
+  position: absolute;
+  inset: 4px 0;
+  border-radius: var(--sc-radius-pill);
+  background: color-mix(in srgb, var(--sc-text) 14%, transparent);
+}
+.effortFill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: calc(13px + (100% - 26px) * var(--effort-ratio, 0));
+  border-radius: inherit;
+  background: var(--sc-action);
+}
+.effortDot {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: calc(13px + (100% - 26px) * var(--effort-ratio, 0));
+  width: 4px;
+  height: 4px;
+  translate: -50% -50%;
+  border-radius: var(--sc-radius-circle);
+  background: color-mix(in srgb, var(--sc-text) 32%, transparent);
+}
+.effortDot[data-active] {
+  background: color-mix(in srgb, var(--sc-on-saturated) 55%, transparent);
+}
+.effortThumb {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: calc(13px + (100% - 26px) * var(--effort-ratio, 0));
+  width: 26px;
+  height: 26px;
+  translate: -50% -50%;
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-circle);
+  background: var(--sc-slider-thumb);
+  box-shadow: var(--sc-shadow-compact-control);
+  pointer-events: none;
+  transition: box-shadow var(--sc-motion-fast) var(--sc-ease-out);
+}
+.effortInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  opacity: 0;
+  cursor: pointer;
+}
+.effortInput::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 26px;
+  height: 26px;
+}
+.effortInput::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border: 0;
+}
+.effortSlider:has(.effortInput:focus-visible) .effortThumb {
+  box-shadow:
+    0 0 0 2px var(--sc-focus),
+    var(--sc-shadow-compact-control);
 }
 .modelSettingsLabel {
   padding: var(--sc-sp-2) 9px var(--sc-sp-1);
@@ -1276,9 +1309,9 @@
   --color-background-primary-solid: var(--sc-composer-send);
   --color-background-primary-solid-hover: var(--sc-composer-send-hover);
   --color-background-primary-solid-active: var(--sc-composer-send-active);
-  --color-text-primary-solid: var(--sc-action-text);
+  --color-text-primary-solid: var(--sc-composer-send-ink);
   --color-background-disabled: var(--sc-composer-send);
-  --color-text-disabled: var(--sc-action-text);
+  --color-text-disabled: var(--sc-composer-send-ink);
 }
 .sendControl .sendButton {
   width: 32px;
@@ -1407,8 +1440,18 @@
 .transcript {
   display: flex;
   flex-direction: column;
-  gap: var(--sc-sp-6);
-  padding-block: clamp(var(--sc-sp-4), 3.5dvh, var(--sc-sp-10)) var(--sc-sp-4);
+  gap: 0;
+  padding-block: var(--sc-sp-4);
+}
+/* ChatGPT's measured turn rhythm (2026-12-21): 44px from a user turn's action
+   row to the reply, 60px from a reply's action row to the next user turn. */
+.transcript > .message ~ .message[data-author='assistant'],
+.virtualRow:not([data-index='0']) .message[data-author='assistant'] {
+  margin-block-start: calc(var(--sc-sp-10) + var(--sc-sp-1));
+}
+.transcript > .message ~ .message[data-author='user'],
+.virtualRow:not([data-index='0']) .message[data-author='user'] {
+  margin-block-start: calc(var(--sc-sp-12) + var(--sc-sp-3));
 }
 
 /* Floating single-row pill in the browser-find mold: it rides the top edge
@@ -1636,8 +1679,11 @@
 .markdown a:not(.citationLink):is(:hover, :focus-visible) {
   text-decoration-color: currentColor;
 }
-.markdown :where(p, ul, ol, blockquote, pre, .tableScroll) {
-  margin-block: 1em;
+.markdown :where(p, ul, ol) {
+  margin-block: var(--sc-sp-2) 0;
+}
+.markdown :where(blockquote, .tableScroll) {
+  margin-block: var(--sc-sp-4) 0;
 }
 /* Keep earlier lines fixed when a streamed paragraph gains another word. */
 .markdown p {
@@ -1660,44 +1706,50 @@
   background: color-mix(in srgb, var(--sc-action) 18%, transparent);
   color: var(--sc-text);
 }
+/* Live ChatGPT markdown (measured 2026-12-21): H2 18/28 at 600, 16/26 body
+   headings below it, lists 32px from the reading edge with no marker dimming. */
 .markdown :where(h1, h2, h3, h4, h5, h6) {
-  margin-block: 1.35em 0.5em;
+  margin-block: var(--sc-sp-6) 0;
   color: var(--sc-text);
   font-weight: var(--sc-weight-bold);
-  letter-spacing: -0.015em;
+  letter-spacing: 0;
   scroll-margin-block-start: var(--sc-sp-8);
   text-wrap: balance;
 }
 .markdown h1 {
-  font-size: 1.45em;
-  line-height: var(--sc-leading-tight);
-}
-.markdown h2 {
-  font-size: 1.24em;
-  line-height: var(--sc-leading-tight);
-}
-.markdown h3 {
-  font-size: 1.1em;
+  font-size: var(--sc-fs-xl);
   line-height: var(--sc-leading-snug);
 }
+.markdown h2 {
+  font-size: var(--sc-fs-lg);
+  line-height: var(--sc-leading-heading);
+}
+.markdown h3 {
+  font-size: var(--sc-fs-base);
+  line-height: var(--sc-leading-prose);
+}
 .markdown :where(h4, h5, h6) {
-  font-size: 1em;
-  line-height: var(--sc-leading-normal);
+  font-size: var(--sc-fs-base);
+  line-height: var(--sc-leading-prose);
 }
 .markdown :where(ol, ul) {
-  padding-inline-start: 1.45em;
+  padding-inline-start: var(--sc-sp-8);
 }
 .markdown li {
-  padding-inline-start: 0.12em;
+  padding-inline-start: var(--sc-sp-1);
+  margin-inline-start: calc(-1 * var(--sc-sp-1));
 }
 .markdown li + li {
-  margin-top: 0.32em;
+  margin-top: 0;
 }
-.markdown li > :where(p, ul, ol) {
-  margin-block: 0.25em;
+.markdown li > p {
+  margin-block: 0;
+}
+.markdown li > :where(ul, ol) {
+  margin-block: var(--sc-sp-1) 0;
 }
 .markdown li::marker {
-  color: var(--sc-dimmed);
+  color: inherit;
 }
 .markdown li:has(> input[type='checkbox']) {
   list-style: none;
@@ -1708,10 +1760,19 @@
   vertical-align: -0.08em;
 }
 .markdown blockquote {
+  position: relative;
   margin-inline: 0;
-  padding: var(--sc-sp-0-5) 0 var(--sc-sp-0-5) var(--sc-sp-4);
-  border-inline-start: 2px solid var(--sc-line-strong);
-  color: var(--sc-dimmed);
+  padding: 0 0 0 var(--sc-sp-4);
+  border: 0;
+  color: inherit;
+}
+.markdown blockquote::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 4px;
+  border-inline: 2px solid var(--sc-quote-bar, var(--sc-line));
 }
 .markdown blockquote > :first-child {
   margin-block-start: 0;
@@ -1815,32 +1876,34 @@
   line-height: 1.6;
 }
 .markdown :not(pre) > code {
-  padding: 0.08em 0.38em;
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-compact);
-  background: var(--sc-soft);
+  padding: 0.05em 0.28em;
+  border: 0;
+  border-radius: var(--sc-radius-inline-code);
+  background: var(--sc-inline-code-bg, var(--sc-soft));
+  color: inherit;
   font-family: var(--sc-font-mono);
-  font-size: 0.875em;
+  font-size: 0.93em;
+  font-weight: var(--sc-weight-medium);
   overflow-wrap: anywhere;
+}
+.markdown .tableScroll {
+  scrollbar-gutter: auto;
 }
 .markdown table {
   width: 100%;
   border-collapse: collapse;
   border-spacing: 0;
+  font-size: var(--sc-fs-md);
+  line-height: var(--sc-leading-table);
 }
 .markdown :where(th, td) {
-  padding: var(--sc-sp-2-5) var(--sc-sp-3);
-  border-block-end: 1px solid var(--sc-line-soft);
+  padding: var(--sc-sp-2);
+  border-block-end: 1px solid var(--sc-table-rule, var(--sc-line-soft));
   text-align: start;
   vertical-align: top;
 }
 .markdown th {
-  border-block-end-color: var(--sc-line-strong);
   font-weight: var(--sc-weight-bold);
-  white-space: nowrap;
-}
-.markdown td {
-  font-variant-numeric: tabular-nums;
 }
 .markdown tbody tr:last-child td {
   border-block-end: 0;
@@ -1922,15 +1985,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .edit {
     animation: greeting-in var(--sc-motion-fast) var(--sc-ease-out);
-  }
-}
-@media (min-width: 48em) {
-  /* On desktop the user toolbar already occupies most of the turn gap. */
-  .message[data-author='user'] .bottom {
-    margin-block-end: calc(-1 * var(--sc-sp-4));
-  }
-  .message[data-author='user'] .bottom button {
-    border-radius: var(--sc-radius-control);
   }
 }
 
@@ -2121,6 +2175,7 @@
 .earlierButton {
   align-self: center;
   margin-inline: auto;
+  margin-block-end: var(--sc-sp-4);
 }
 @media (hover: hover) {
   .sourceLink:hover {
@@ -2180,14 +2235,16 @@
 
 /* Reserve an action row while generating so its arrival does not shift the scrollport. */
 .bottom {
-  --turn-action-size: 28px;
-  --turn-action-glyph: 16px;
+  /* Measured ChatGPT action row: 32px visual targets with 20px glyphs and a
+     4px gap on desktop; phones keep 44px touch targets. */
+  --turn-action-size: var(--sc-control-small);
+  --turn-action-glyph: 20px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0;
-  padding-block: 6px 2px;
-  color: var(--sc-dimmed);
+  gap: var(--sc-sp-1);
+  padding-block: 0;
+  color: var(--sc-message-action-ink, var(--sc-dimmed));
   opacity: 1;
   transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
@@ -2203,12 +2260,13 @@
 }
 /* Keep glyphs quiet and aligned to the prose edge, not a toolbar panel. */
 .message[data-author='assistant'] .bottom {
-  --turn-action-ink: var(--sc-dimmed);
+  --turn-action-ink: var(--sc-message-action-ink, var(--sc-dimmed));
   position: relative;
-  margin-inline-start: calc((var(--turn-action-glyph) - var(--turn-action-size)) / 2);
-  min-block-size: calc(var(--turn-action-size) + 8px);
+  margin-inline-start: calc(-1 * var(--sc-sp-1));
+  margin-block-start: var(--sc-sp-1);
+  min-block-size: var(--turn-action-size);
 }
-.message[data-author='assistant'] .bottom > output {
+.bottom > output {
   position: absolute;
 }
 .bottom .inlineTurnShare {
@@ -2242,15 +2300,23 @@
   display: inline-flex;
   flex: none;
   align-items: center;
+  gap: var(--sc-sp-1);
 }
 .bottom button {
   --button-size: var(--turn-action-size);
   min-width: var(--turn-action-size);
   min-height: var(--turn-action-size);
+  border-radius: var(--sc-radius-row);
   --color-text-secondary-ghost: var(--turn-action-ink, var(--sc-dimmed));
   --color-background-secondary-ghost-hover: var(--sc-hover);
   --color-background-secondary-ghost-active: var(--sc-active);
   --color-ring-secondary-ghost: var(--sc-focus);
+}
+.bottom button.inlineTurnShare {
+  border-radius: var(--sc-radius-pill);
+}
+.message[data-author='user'] .bottom button {
+  border-radius: var(--sc-radius-control);
 }
 .bottom button[aria-expanded='true'],
 .bottom button[aria-pressed='true'] {
@@ -2322,7 +2388,8 @@
 
 .message[data-author='user'] .bottom {
   justify-content: end;
-  padding-block: 6px 0;
+  padding-block: 0;
+  margin-block-start: var(--sc-sp-1);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -2371,7 +2438,6 @@
     padding-block-end: max(22px, env(safe-area-inset-bottom));
   }
   .threadHeader {
-    min-height: 52px;
     padding-inline: var(--sc-sp-4);
   }
   .footer:not([data-empty]) .composer :is(.composerIconButton, .dictationButton, .sendButton) {
@@ -2395,6 +2461,11 @@
     margin-block-start: var(--sc-sp-3);
   }
   .threadActions button {
+    --sc-icon-target: var(--sc-control-touch);
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     color: var(--chat-ink);
   }
   .threadActions button[aria-pressed='false'] {
@@ -2405,49 +2476,44 @@
     height: 20px;
   }
 
-  /* Keep the invitation and empty composer together as one group, matching
-     the reference rhythm: 30px apart and lifted clear of the bottom edge. */
+  /* Keep the invitation and empty composer together: 32px apart (measured
+     ChatGPT 24/28 heading to 52px field) and lifted clear of the bottom edge. */
   .viewport[data-empty] {
-    gap: calc(var(--sc-ref-w) * 30 / 2000);
-    padding-block: var(--sc-sp-3)
-      calc(var(--sc-ref-w) * 203 / 2000 + env(safe-area-inset-bottom));
-  }
-  .homeGreeting {
-    --greeting-size: calc(var(--sc-ref-w) * 40 / 2000);
+    gap: var(--sc-sp-8);
+    padding-block: var(--sc-sp-3) calc(9rem + env(safe-area-inset-bottom));
   }
   .homeTitle {
     color: var(--sc-text);
   }
   .composer {
     border-radius: var(--sc-radius-composer);
-    border-color: transparent;
     box-shadow: var(--sc-shadow-composer, none);
   }
-  /* Desktop home: one borderless pill mirroring the reference — 920x63 at
-     2000, 662x45 at 1440, with 42px circular touch targets centered in both
-     round ends and a bare plus glyph on the left. The model/effort picker
-     lives in the top bar; the docked conversation composer keeps its second
-     control row below. */
+  /* Desktop home: ChatGPT's single-row composer — 768x52 with a 28px radius,
+     3/6px hit padding, 17px editor text and 44px hit targets with 32px visual
+     discs. The model/thinking-level entry sits inside the message box. */
   .composer.composerCompact {
-    --composer-height: calc(var(--sc-ref-w) * 63 / 2000);
-    --composer-pad: calc(var(--sc-ref-w) * 10.5 / 2000);
-    --composer-action: calc(var(--sc-ref-w) * 42 / 2000);
-    --composer-gap: calc(var(--sc-ref-w) * 9 / 2000);
-    --composer-font: calc(var(--sc-ref-w) * 21 / 2000);
-    grid-template-areas: 'add input context options send';
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    --composer-height: 52px;
+    /* 3px block padding + 44px hit target + 1px border = 52px; the 32px visual
+       disc sits 6px inside the hit target, matching ChatGPT's 7/10 field
+       padding at the optical edge. */
+    --composer-pad: 3px 6px;
+    --composer-action: var(--sc-control-touch);
+    --composer-gap: 6px;
+    --composer-font: var(--sc-fs-composer);
+    grid-template-areas: 'add model input context options send';
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
     align-items: center;
     gap: 0 var(--composer-gap);
     min-height: var(--composer-height);
     padding: var(--composer-pad);
-    border: 0;
-    border-radius: var(--sc-radius-pill);
+    border-radius: var(--sc-radius-composer);
   }
   .composer.composerCompact:has([data-align='block-start']) {
     grid-template-areas:
-      'files files files files files'
-      'add input context options send';
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+      'files files files files files files'
+      'add model input context options send';
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
   }
   .composer.composerCompact .input {
     align-self: center;
@@ -2460,7 +2526,9 @@
     line-height: 1.4;
   }
   .composer.composerCompact .composerModel {
-    display: none;
+    align-self: center;
+    min-height: 0;
+    margin-inline-start: 0;
   }
   .composer.composerCompact :is(.addControl, .sendControl, .composerOptions, .composerContext) {
     align-self: center;
@@ -2478,32 +2546,31 @@
     height: var(--composer-action);
     min-width: var(--composer-action);
   }
-  .composer.composerCompact .sendButton {
-    --color-background-primary-solid: var(--sc-composer-disc);
-    --color-background-primary-solid-hover: var(--sc-composer-disc-hover);
-    --color-background-primary-solid-active: var(--sc-composer-disc-active);
-    --color-text-primary-solid: var(--sc-composer-disc-ink);
-    --color-background-disabled: var(--sc-composer-disc);
-    --color-text-disabled: var(--sc-composer-disc-ink);
-  }
   .composer.composerCompact .composerIconButton svg {
-    width: calc(var(--sc-ref-w) * 24 / 2000);
-    height: calc(var(--sc-ref-w) * 24 / 2000);
+    width: 24px;
+    height: 24px;
   }
   .composer.composerCompact .dictationButton svg {
-    width: calc(var(--sc-ref-w) * 23 / 2000);
-    height: calc(var(--sc-ref-w) * 23 / 2000);
+    width: 23px;
+    height: 23px;
   }
   .composer.composerCompact .sendButton svg {
-    width: calc(var(--sc-ref-w) * 22 / 2000);
-    height: calc(var(--sc-ref-w) * 22 / 2000);
+    width: 22px;
+    height: 22px;
+  }
+  /* 44px hit target, 32px visible disc, like the live ChatGPT composer. */
+  .composer.composerCompact :is(.composerIconButton, .dictationButton, .sendButton)::before,
+  .composer.composerCompact :is(.composerIconButton, .dictationButton, .sendButton)::after {
+    inset: 6px;
+    border-radius: var(--sc-radius-circle);
   }
   .composer .input textarea {
-    font-size: var(--sc-fs-base);
+    font-size: var(--sc-fs-composer);
+    line-height: 1.5rem;
     color: var(--chat-ink);
   }
   .composer .input textarea::placeholder {
-    color: var(--sc-desktop-subtle, var(--sc-placeholder));
+    color: var(--sc-placeholder);
   }
   .addControl,
   .sendControl,
@@ -2548,19 +2615,15 @@
   }
 
   .composerMenu.toolsMenu {
-    --chat-glass-base: var(--sc-desktop-menu, var(--sc-panel));
+    --chat-glass-base: var(--sc-desktop-menu, var(--sc-float));
     --chat-glass-strength: 100%;
-    /* Reference menu: composer-width, a compact viewport scrolling behind
-       the bottom fade with no outline. */
-    --tools-hint: color-mix(in srgb, var(--sc-desktop-ink, var(--sc-text)) 50%, var(--sc-desktop-menu, var(--sc-panel)));
-    max-height: min(
-      var(--tool-menu-available, calc(var(--sc-ref-w) * 458 / 2000)),
-      calc(var(--sc-ref-w) * 458 / 2000)
-    );
+    /* ChatGPT's compact card: a 260px floating surface with 44px rows,
+       10px row corners, 20px monochrome glyphs and no inline hints. */
+    max-height: min(var(--tool-menu-available, 25rem), 25rem);
     border: 1px solid transparent;
-    border-radius: calc(var(--sc-ref-w) * 22 / 2000);
-    box-shadow: var(--sc-shadow-menu-compact);
-    padding: calc(var(--sc-ref-w) * 10 / 2000) calc(var(--sc-ref-w) * 11 / 2000);
+    border-radius: var(--sc-radius-menu);
+    box-shadow: var(--sc-shadow-menu-card);
+    padding: var(--sc-sp-1-5);
     scrollbar-color: color-mix(in srgb, var(--sc-text) 24%, transparent) transparent;
   }
   .composerMenu.toolsMenu > [data-autofocus] {
@@ -2571,60 +2634,27 @@
   }
   .composerMenu .desktopToolsList {
     display: grid;
-    gap: calc(var(--sc-ref-w) * 2.5 / 2000);
+    gap: 0;
     min-width: 0;
   }
   .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: calc(var(--sc-ref-w) * 40 / 2000);
-    padding: calc(var(--sc-ref-w) * 6.5 / 2000) calc(var(--sc-ref-w) * 13 / 2000);
-    border-radius: calc(var(--sc-ref-w) * 11 / 2000);
+    min-height: var(--sc-control-touch);
+    padding: var(--sc-sp-1-5) var(--sc-sp-2-5);
+    border-radius: var(--sc-radius-control);
     color: var(--sc-desktop-ink, var(--sc-text));
-    font-size: calc(var(--sc-ref-w) * 19 / 2000);
+    font-size: var(--sc-fs-md);
     line-height: var(--sc-leading-snug);
     transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
   }
   .toolsMenu :global(.mantine-Menu-item:is(:hover, :focus-visible, [data-hovered])) {
-    background: var(--sc-desktop-edge, var(--sc-active));
-  }
-  .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
-    inline-size: calc(var(--sc-ref-w) * 24 / 2000);
-    margin-inline-end: calc(var(--sc-ref-w) * 6 / 2000);
-    color: inherit;
-  }
-  .toolsMenu svg {
-    width: calc(var(--sc-ref-w) * 24 / 2000);
-    height: calc(var(--sc-ref-w) * 24 / 2000);
+    background: var(--sc-hover);
   }
   .toolsMenu .menuRow {
-    gap: calc(var(--sc-ref-w) * 13 / 2000);
-  }
-  .toolsMenu .menuText {
-    flex-direction: row;
-    align-items: baseline;
-    gap: calc(var(--sc-ref-w) * 8 / 2000);
-    overflow: hidden;
-  }
-  .toolsMenu .menuRowTitle {
-    flex: 0 1 auto;
-    max-inline-size: none;
-    font-weight: var(--sc-weight-regular);
-  }
-  .toolsMenu .menuRowHint {
-    display: block;
-    flex: 1;
-    min-inline-size: 0;
-    color: var(--tools-hint);
-    font-size: max(12px, calc(var(--sc-ref-w) * 17.5 / 2000));
+    gap: var(--sc-sp-2);
   }
   .toolsMenu .menuKbd {
     display: inline-flex;
     align-items: center;
-    padding: calc(var(--sc-ref-w) * 2 / 2000) calc(var(--sc-ref-w) * 9 / 2000);
-    border-color: var(--sc-desktop-edge, var(--sc-line));
-    border-radius: calc(var(--sc-ref-w) * 6.5 / 2000);
-    background: transparent;
-    color: var(--tools-hint);
-    font-size: max(12px, calc(var(--sc-ref-w) * 15.5 / 2000));
   }
   .toolsMenu [aria-checked='true']:not(:hover, :focus-visible, [data-hovered]) {
     background: var(--sc-desktop-edge, var(--sc-active));
@@ -2643,10 +2673,6 @@
 }
 
 @media (forced-colors: none) {
-  :global([data-mantine-color-scheme='dark']) .footer[data-empty] .composer:not([data-voice]) {
-    --sc-shadow-composer: none;
-  }
-
   .footer:not([data-empty])::before {
     content: '';
     position: absolute;
@@ -2658,26 +2684,37 @@
 }
 
 .footer[data-empty] .composer .composerIconButton:not([data-generating]) svg {
+  width: 24px;
+  height: 24px;
+}
+.footer[data-empty] .composer .dictationButton:not([data-generating]) svg {
+  width: 23px;
+  height: 23px;
+}
+.footer[data-empty] .composer .sendButton:not([data-generating]) svg {
   width: 22px;
   height: 22px;
 }
-.footer[data-empty] .composer .dictationButton:not([data-generating]) svg {
-  width: 21px;
-  height: 21px;
-}
-.footer[data-empty] .composer .sendButton:not([data-generating]) svg {
-  width: 20px;
-  height: 20px;
-}
 
 @media (max-width: 47.999em) {
+  .composer {
+    min-height: 84px;
+    /* Reference insets: the outer 44px targets centre ~25px inside the card
+       edge — 3px side padding — and the trailing pair sits flush right, so
+       column gaps collapse; the flexible model column absorbs the slack. */
+    padding: 9px 3px 7px;
+    gap: 4px 0;
+  }
+  .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut) {
+    margin-block: -4px;
+  }
   /* Compact paint with the original 44px touch target and matching focus ring. */
   .footer[data-empty]
     .composer
-    :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])::before,
+    :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating], .voiceShortcut)::before,
   .footer[data-empty]
     .composer
-    :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])::after {
+    :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating], .voiceShortcut)::after {
     inset: 6px;
   }
 }
@@ -2763,9 +2800,6 @@
   .footer:not([data-empty]) .composer .sendButton[data-generating]::before {
     inset: var(--sc-sp-1-5);
   }
-  .thread .assistantMessage .markdown > p + p {
-    margin-block-start: 1.25em;
-  }
   .thread .assistantMessage .markdown:has(+ [data-activity-id]) {
     margin-block-end: var(--sc-sp-1);
   }
@@ -2780,6 +2814,7 @@
     inset-inline-end: 0;
     inset-block-start: calc(100% + var(--sc-sp-1));
     z-index: 2;
+    margin-block-start: 0;
     padding: var(--sc-sp-1);
     background: var(--sc-pill);
     box-shadow: var(--sc-shadow-float);
@@ -2815,7 +2850,7 @@
     width: min(calc(100% - 2 * var(--sc-sp-4)), var(--sc-content-width));
   }
   .footer {
-    width: min(calc(100% - 14px), var(--sc-content-width));
+    width: min(calc(100% - 32px), var(--sc-content-width));
   }
   .footer {
     padding-block-end: max(var(--sc-sp-4), env(safe-area-inset-bottom));
@@ -2848,52 +2883,13 @@
   }
   .homeGreeting {
     --greeting-size: var(--sc-fs-2xl);
-    --greeting-leading: 1.333;
+    --greeting-leading: 1.1667;
     max-width: 100%;
   }
   .homeTitle {
     max-width: 100%;
     overflow-wrap: anywhere;
     font-family: inherit;
-  }
-  .homeMode.homeMode {
-    --segmented-control-background: var(--sc-phone-track, var(--sc-group));
-    --segmented-control-thumb-shadow: none;
-    margin: 4px auto;
-    flex: 0 1 min(48vw, 13.25rem);
-    min-width: 0;
-    /* Reference pill is 40px tall; the option pseudo-element keeps the
-       44px touch target without growing the visible control. */
-    height: calc(var(--sc-control-touch) - var(--sc-sp-1));
-    padding: 0;
-    white-space: nowrap;
-  }
-  .homeMode.homeMode [role='radio'] {
-    position: relative;
-  }
-  .homeMode.homeMode [role='radio']::after {
-    content: '';
-    position: absolute;
-    inset: calc(-1 * var(--sc-sp-0-5)) 0;
-  }
-  .homeMode.homeMode [role='radio'] {
-    flex: 1;
-    padding-inline: 0;
-    font-weight: var(--sc-weight-medium);
-    font-size: var(--sc-fs-md);
-  }
-  .homeMode.homeMode [role='radio'][data-state='off'] {
-    color: var(--sc-dimmed);
-  }
-  .homeMode.homeMode [role='radio']:first-of-type {
-    flex-grow: 1.2;
-  }
-  :global([data-mantine-color-scheme='dark']) .homeMode.homeMode {
-    --segmented-control-background: var(--sc-phone-track);
-    --segmented-control-thumb-background: var(--sc-phone-segment-thumb);
-    --segmented-control-thumb-shadow: none;
-    --sc-dimmed: var(--sc-phone-mode-muted);
-    --sc-text: var(--sc-on-saturated);
   }
   .thread:has(.composerIconButton[aria-expanded='true']) .homeGreeting {
     visibility: hidden;
@@ -2902,81 +2898,74 @@
     transform: none;
   }
   .composerMenu.toolsMenu {
-    max-width: calc(100vw - 14px);
+    max-width: calc(100vw - 32px);
     max-height: min(var(--tool-menu-available, 60dvh), 27rem);
-    --chat-glass-base: var(--sc-phone-menu, var(--sc-panel));
+    --chat-glass-base: var(--sc-phone-menu, var(--sc-float));
     --chat-glass-filter: none;
+    padding: var(--sc-sp-1-5);
+    border-radius: var(--sc-radius-dialog);
     color: var(--sc-text);
   }
-  .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control-touch);
-    padding: var(--sc-sp-1-5) var(--sc-sp-2);
-    font-size: var(--sc-fs-md);
-    border-radius: var(--sc-radius-pill);
-  }
-  /* Phone tools menu: one flat list like the reference — 22px icons, pill
-     rows with title and inline hint on one line. */
-  .toolsMenu .mobileToolsList {
+  /* Phone tools menu: the signed-in reference surface — as wide as the
+     composer it grows from, 40px rows, bare 24px glyphs, inline hints. */
+  .toolsMenu .mobileToolsList,
+  .toolsMenu .desktopToolsList {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
+    gap: 0;
     min-width: 0;
   }
   .toolsMenu
     .mobileToolsList
     :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control-touch);
-    padding: var(--sc-sp-1) var(--sc-sp-2);
-    border-radius: var(--sc-radius-pill);
-    font-size: var(--sc-fs-base);
-    line-height: var(--sc-leading-snug);
+    min-height: 40px;
+    padding: var(--sc-sp-1) var(--sc-sp-2-5);
+    border-radius: var(--sc-radius-menu-item);
+    font-size: var(--sc-fs-ui);
+    line-height: var(--sc-leading-normal);
     color: var(--sc-text);
   }
   .toolsMenu .mobileToolsList .menuRow {
     gap: var(--sc-sp-3);
   }
-  .toolsMenu .mobileToolsList .menuText {
-    flex-direction: row;
-    align-items: baseline;
-    gap: var(--sc-sp-3-5);
-  }
-  .toolsMenu .mobileToolsList .menuRowTitle {
-    flex: none;
-    max-inline-size: 62%;
-    font-weight: var(--sc-weight-regular);
-  }
-  .toolsMenu .mobileToolsList .menuRowHint {
-    display: block;
-    flex: 1;
-    min-inline-size: 0;
-    max-inline-size: none;
-    font-size: var(--sc-fs-base);
-    line-height: inherit;
-    color: var(--sc-phone-muted, var(--sc-dimmed));
-  }
-  .toolsMenu .mobileToolsList :global(.mantine-Menu-itemSection[data-position='left']) {
-    inline-size: 22px;
-    margin-inline-end: var(--sc-sp-3);
-  }
-  .toolsMenu .mobileToolsList svg {
-    width: 22px;
-    height: 22px;
-  }
-  .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
-    margin-inline-end: var(--sc-sp-2-5);
-  }
-  .toolsMenu svg {
+  /* Reference rows carry a bare 20px glyph — no filled well. Capability rows
+     keep ChatGPT's tinted tool icons; utility rows stay monochrome. The
+     image, research and canvas rows swap in multicolor artwork whose hues
+     are baked into the glyph, so no tint applies to them. */
+  .toolsMenu .mobileToolsList .menuIcon {
     width: 20px;
     height: 20px;
-    flex: none;
+    color: var(--sc-phone-text, var(--sc-text));
   }
-  .toolsMenu .menuRow {
-    gap: var(--sc-sp-2-5);
+  .toolsMenu .mobileToolsList .menuIcon[data-tint='write'] {
+    color: var(--sc-phone-tint-write);
   }
-  .toolsMenu .menuRowTitle {
-    font-weight: var(--sc-weight-regular);
+  .toolsMenu .mobileToolsList .menuIcon[data-tint='site'] {
+    color: var(--sc-phone-tint-site);
   }
-  .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus)),
+  .toolsMenu .mobileToolsList .menuIcon[data-tint='study'] {
+    color: var(--sc-phone-tint-study);
+  }
+  .toolsMenu .mobileToolsList .menuIcon[data-tint='analyze'] {
+    color: var(--sc-phone-tint-analyze);
+  }
+  .toolsMenu .mobileToolsList .menuIcon[data-tint='explore'] {
+    color: var(--sc-phone-tint-explore);
+  }
+  .toolsMenu .mobileToolsList .menuIcon svg {
+    width: 20px;
+    height: 20px;
+  }
+  .toolsMenu .mobileToolsList .menuRowTitle {
+    flex: 0 1 auto;
+    font-weight: var(--sc-weight-medium);
+  }
+  .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus, :hover)) {
+    background: var(--sc-phone-selected, var(--sc-hover));
+  }
+  .toolsMenu [aria-checked='true']:not(:hover, :focus-visible, [data-hovered]) {
+    background: var(--sc-phone-selected, var(--sc-active));
+  }
   .composerIconButton[aria-expanded='true']::before {
     background: var(--sc-phone-selected, var(--sc-active));
   }
@@ -2984,13 +2973,24 @@
     padding-block: var(--sc-sp-4);
   }
   .transcript {
-    padding-block-start: var(--sc-sp-3);
+    padding-block-start: var(--sc-sp-4);
+  }
+  .transcript > .message ~ .message[data-author='assistant'],
+  .virtualRow:not([data-index='0']) .message[data-author='assistant'] {
+    margin-block-start: calc(var(--sc-sp-4) + var(--sc-sp-1));
+  }
+  .transcript > .message ~ .message[data-author='user'],
+  .virtualRow:not([data-index='0']) .message[data-author='user'] {
+    margin-block-start: var(--sc-sp-10);
   }
   :global([data-mantine-color-scheme='dark']) .footer:not([data-empty]) {
     --sc-composer-bg: var(--sc-phone-editor);
   }
   .userMessage {
     font-size: var(--sc-fs-base);
+  }
+  .composer {
+    border-color: var(--sc-phone-editor-edge, var(--sc-composer-border));
   }
   /* Centered day/time divider between message groups: the divider lives
      inside the right-aligned fit-content message box, so it asks its own
@@ -3009,45 +3009,17 @@
   }
   .message[data-author='user']:has(> .dayDivider) .userMessage {
     width: fit-content;
-    max-width: min(85%, 42rem);
+    max-width: min(70%, 42rem);
     margin-inline-start: auto;
   }
   .assistantMessage .markdown:not([data-rich-text]) {
     font-size: var(--sc-fs-base);
-  }
-  .assistantMessage .markdown :not(pre) > code {
-    padding: 0;
-    background: transparent;
-    color: var(--sc-dimmed);
-  }
-  .assistantMessage .markdown h2:not(:first-child) {
-    margin-block: 1.1em 0.55em;
-  }
-  .assistantMessage .markdown :where(h1, h2, h3) {
-    line-height: var(--sc-leading-snug);
-  }
-  .assistantMessage .markdown .tableScroll {
-    font-size: 0.875em;
-    line-height: var(--sc-leading-normal);
-  }
-  .assistantMessage .markdown .tableScroll :where(th, td) {
-    padding-block: 0.65em;
-    padding-inline: var(--sc-sp-2-5);
-  }
-  .assistantMessage .markdown .tableScroll :where(th, td):first-child {
-    padding-inline-start: 0;
-  }
-  .assistantMessage .markdown .tableScroll :is(th, td):last-child {
-    padding-inline-end: 0;
   }
   .message[data-author='user'] .bottom {
     padding-block: 0;
   }
   .assistantMessage .markdown :global(.katex-display) {
     padding-block: 0.25em;
-  }
-  .message[data-author='user'] {
-    max-width: 85%;
   }
   .waiting {
     min-height: var(--sc-control-touch);
@@ -3140,15 +3112,19 @@
   }
   .composerOptions {
     align-self: end;
-    gap: 4px;
+    /* Reference rows park the mic and voice disc in adjacent 44px targets —
+       no separating gap inside the trailing pair. */
+    gap: 0;
     flex-wrap: nowrap;
     overflow: visible;
   }
   /* Give the glyphs the same optical weight without moving their 44px targets. */
   /* The SDK paints its surface and focus ring on separate pseudo-elements.
      Inset them inside the 44px hit area instead of shrinking the button. */
-  :is(.composerIconButton, .dictationButton, .sendButton)::before,
-  :is(.composerIconButton, .dictationButton, .sendButton)::after {
+  /* The voice disc keeps its own larger inset (the base .voiceShortcut rule):
+     the reference disc spans ~35px inside the 44px target, not the 32px well. */
+  :is(.composerIconButton, .dictationButton, .sendButton):not(.voiceShortcut)::before,
+  :is(.composerIconButton, .dictationButton, .sendButton):not(.voiceShortcut)::after {
     inset: 6px;
     pointer-events: none;
   }
@@ -3169,31 +3145,31 @@
     background: var(--sc-hover);
   }
   /* Composer glyphs use the reference's optical ink extents inside the 44px
-     touch targets: an 18px plus, a 17×21px microphone and a 13×15px arrow;
+     touch targets: a ~15px plus, a 13×17px microphone and a small arrow;
      their SVG canvases are larger because the paths do not fill the viewBox. */
   .composer .composerIconButton svg {
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
   }
   .composer .dictationButton svg {
-    width: 23px;
-    height: 23px;
+    width: 19px;
+    height: 19px;
   }
   .composer .sendButton svg {
-    width: 21px;
-    height: 21px;
+    width: 18px;
+    height: 18px;
   }
   .footer[data-empty] .composer .composerIconButton:not([data-generating]) svg {
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
   }
   .footer[data-empty] .composer .dictationButton:not([data-generating]) svg {
-    width: 23px;
-    height: 23px;
+    width: 19px;
+    height: 19px;
   }
   .footer[data-empty] .composer .sendButton:not([data-generating]) svg {
-    width: 21px;
-    height: 21px;
+    width: 18px;
+    height: 18px;
   }
   .addControl,
   .sendControl {
@@ -3203,22 +3179,54 @@
     grid-auto-flow: column;
   }
   .mobileSettingsTrigger {
-    min-width: 60px;
+    min-width: 0;
     max-width: min(12rem, 42vw);
     min-height: var(--sc-control-touch);
     margin-block: -6px;
-    justify-content: flex-start;
+    justify-content: center;
     color: var(--sc-composer-icon);
-    font-size: var(--sc-fs-ui);
-    font-weight: var(--sc-weight-regular);
+    font-size: var(--sc-fs-base);
+    font-weight: var(--sc-weight-medium);
   }
   .mobileSettingsTrigger > span {
     min-width: 0;
     color: inherit;
   }
+  .mobileSettingsTrigger .composerModelText {
+    min-height: 36px;
+    padding-inline: 12px;
+    background: transparent;
+  }
+  .mobileSettingsTrigger .composerModelMode {
+    color: var(--sc-composer-icon);
+    font-weight: var(--sc-weight-medium);
+  }
+  /* Reference rows park the effort chip right of center, balanced against
+     the mic + voice-disc pair trailing the row. */
+  .mobileSettingsTrigger.composerModelTrigger {
+    translate: 59px 0;
+  }
+  /* Reference parity: the phone composer chip reads as the effort level only
+     ("Medium ⌄") — the model name stays in the picker and the aria label. */
+  .mobileSettingsTrigger .composerModelName {
+    display: none;
+  }
   .mobileSettingsTrigger:is(:focus-visible, [aria-expanded='true']) > span {
     background: var(--sc-phone-selected, var(--sc-phone-control));
     color: inherit;
+  }
+  /* Empty state swaps the disabled send arrow for the blue voice disc. */
+  .composer:not([data-draft]) .sendControl .sendButton:disabled {
+    display: none;
+  }
+  /* The effort chip floats near the middle of the row: the flexible model
+     column centers it between the bare plus and the trailing voice pair. */
+  .composer {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  }
+  .composerModel {
+    justify-content: center;
+    margin-inline-start: 0;
   }
   .footer[data-empty] {
     padding-block: 0 max(var(--sc-sp-6), env(safe-area-inset-bottom));
@@ -3316,16 +3324,71 @@
 .codeHeader .codeAction[data-compact]:hover {
   background: var(--sc-hover);
 }
+/* ChatGPT's live transcript code card (measured 2026-12-21): one 24px-radius
+   surface (#303030 dark / #f3f3f3 light) with a 1px 5% edge, a 48px header
+   carrying only a 12px language label, and a 44px copy target inset 8px from
+   the top-right; the source body is 16/26 with 0/16/16 padding. */
+.markdown .codeHeader {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  margin-block: var(--sc-sp-4) 0;
+  padding: 0 104px 0 var(--sc-sp-4);
+  border: 1px solid var(--sc-code-border, var(--sc-line-soft));
+  border-block-end: 0;
+  border-radius: var(--sc-radius-code-block) var(--sc-radius-code-block) 0 0;
+  background: var(--sc-code-surface, var(--sc-code));
+  color: var(--sc-code-header-ink, var(--sc-dimmed));
+  font-size: var(--sc-fs-xs);
+  font-weight: var(--sc-weight-regular);
+  line-height: var(--sc-leading-normal);
+}
+.markdown .codeHeader > div {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  gap: 0;
+}
+.markdown .codeHeader .codeLanguage {
+  gap: 0;
+  color: var(--sc-code-header-ink, var(--sc-dimmed));
+  font-size: var(--sc-fs-xs);
+  font-weight: var(--sc-weight-regular);
+}
+.markdown .codeHeader .codeLanguage svg {
+  display: none;
+}
+.markdown .codeHeader .codeAction[data-compact] {
+  --sc-icon-target: var(--sc-control-touch);
+  min-inline-size: var(--sc-control-touch);
+  min-block-size: var(--sc-control-touch);
+  padding-inline: 0;
+  border-radius: var(--sc-radius-pill);
+  color: var(--sc-code-header-ink, var(--sc-dimmed));
+}
+.markdown .codeHeader .codeAction[data-compact]:hover {
+  background: var(--sc-hover);
+}
+.markdown > .codeHeader:first-child {
+  margin-block-start: 0;
+}
 .markdown .codeHeader + pre {
   white-space: pre;
   margin-block-start: 0;
-  padding-block-start: var(--sc-sp-1-5);
-  border: 1px solid var(--sc-line-soft);
+  padding: 0 var(--sc-sp-4) var(--sc-sp-4);
+  border: 1px solid var(--sc-code-border, var(--sc-line-soft));
   border-block-start: 0;
   border-start-start-radius: 0;
   border-start-end-radius: 0;
-  border-end-start-radius: var(--sc-radius-figure);
-  border-end-end-radius: var(--sc-radius-figure);
+  border-end-start-radius: var(--sc-radius-code-block);
+  border-end-end-radius: var(--sc-radius-code-block);
+  background: var(--sc-code-surface, var(--sc-code));
+  font-size: var(--sc-fs-base);
+  line-height: var(--sc-leading-prose);
+}
+.markdown .codeHeader + pre:not(:last-child) {
+  margin-block-end: var(--sc-sp-4);
 }
 .markdown .codeHeader[data-wrap] + pre,
 .expandedCode[data-wrap] {
@@ -6332,7 +6395,7 @@
   min-height: 0;
 }
 .chatFrame[data-canvas='workspace'] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, min(calc(var(--sc-ref-w, 1440px) * 611 / 2000), 40%));
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(var(--sc-workbench-width), 40%));
 }
 .chatFrame[data-canvas='draft'] {
   grid-template-columns: minmax(0, 1fr) minmax(0, min(29rem, 48%));

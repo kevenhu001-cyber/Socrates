@@ -3,6 +3,8 @@ import type { Localized } from '../../lib/language';
 export interface TaskTemplate {
   id: string;
   icon: 'document' | 'reminder' | 'study' | 'project';
+  /* Phone starters present a colour emoji glyph like the reference cards. */
+  emoji: string;
   title: Localized;
   description: Localized;
   prompt: Localized;
@@ -15,6 +17,7 @@ export const TASK_TEMPLATES: readonly TaskTemplate[] = [
   {
     id: 'daily-briefing',
     icon: 'document',
+    emoji: '📰',
     title: { en: 'Daily briefing', zh: '每日简报' },
     description: {
       en: 'Start each morning with a plan for the goals I provide.',
@@ -29,6 +32,7 @@ export const TASK_TEMPLATES: readonly TaskTemplate[] = [
   {
     id: 'review-reminder',
     icon: 'reminder',
+    emoji: '⏰',
     title: { en: 'Review reminder', zh: '回顾提醒' },
     description: {
       en: 'Remind me to review anything I still need to finish.',
@@ -43,6 +47,7 @@ export const TASK_TEMPLATES: readonly TaskTemplate[] = [
   {
     id: 'weekly-study-plan',
     icon: 'study',
+    emoji: '📚',
     title: { en: 'Weekly study plan', zh: '每周学习计划' },
     description: {
       en: 'Review the week and plan what to study next.',
@@ -57,6 +62,7 @@ export const TASK_TEMPLATES: readonly TaskTemplate[] = [
   {
     id: 'project-review',
     icon: 'project',
+    emoji: '📋',
     title: { en: 'Project review', zh: '项目回顾' },
     description: {
       en: 'Check progress, blockers, and the next milestone.',

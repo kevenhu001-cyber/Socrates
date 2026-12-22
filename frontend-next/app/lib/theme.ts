@@ -113,7 +113,7 @@ export const theme = createTheme({
   components: {
     Button: {
       defaultProps: { radius: 'xl' },
-      styles: { root: { fontWeight: 'var(--sc-weight-medium)' } },
+      styles: { root: { fontWeight: 'var(--sc-weight-bold)' } },
     },
     Input: { defaultProps: { radius: 'sm' } },
     Menu: {

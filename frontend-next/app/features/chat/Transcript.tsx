@@ -122,7 +122,6 @@ const turnAction = {
   size: 'sm',
   iconSize: 'sm',
   uniform: true,
-  pill: true,
 } as const;
 
 function TurnActionButton({
@@ -2193,7 +2192,7 @@ function VirtualTranscript({
     count: ids.length,
     estimateSize: () => 110,
     overscan: 8,
-    gap: 20,
+    gap: 0,
   });
   return (
     <div
