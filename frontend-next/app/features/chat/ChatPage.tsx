@@ -1473,6 +1473,7 @@ function ConversationComposer({
   const composerFlipFrame = useRef<number | null>(null);
   const composerFlipAt = useRef(new Map<HTMLElement, { x: number; y: number }>());
   const composerFlipRuns = useRef(new Map<HTMLElement, Animation>());
+  const composerFlipShape = useRef<string | null>(null);
   const lineProbe = useRef<HTMLDivElement | null>(null);
   const inlineEditorWidth = useRef(0);
   const [multilineDraft, setMultilineDraft] = useState(false);
@@ -1521,17 +1522,23 @@ function ConversationComposer({
   /* Positional continuity while the composer reshapes: when the draft wraps
      and the capsule morphs into the stacked shape (or back), the editor track
      and every control slide to their new row instead of teleporting, in time
-     with the frame's height easing. Positions are measured relative to the
-     composer frame, so transcript scrolling or a shifting page never reads as
-     internal movement; the running transform is subtracted back out so a
-     keystroke mid-slide chains from the true layout position. */
+     with the frame's height easing. Compensation only fires when the grid
+     structure itself changes — growing the composer line by line is not a
+     rearrangement, and the bottom-anchored controls do not move at all, so
+     animating them would be a ghost bounce. Positions are measured in
+     absolute viewport coordinates: relative-to-frame measurement mistakes
+     the frame's own growth for child movement, which read as exactly that
+     bounce. The running transform is subtracted back out so a keystroke
+     mid-slide chains from the true layout position. */
   useLayoutEffect(() => {
     const rootEl = root.current;
     if (!rootEl || composerFlipFrame.current != null) return;
     composerFlipFrame.current = requestAnimationFrame(() => {
       composerFlipFrame.current = null;
       if (!rootEl.isConnected) return;
-      const frame = rootEl.getBoundingClientRect();
+      const shape = getComputedStyle(rootEl).gridTemplateAreas;
+      const reshaped = composerFlipShape.current !== null && shape !== composerFlipShape.current;
+      composerFlipShape.current = shape;
       const previous = composerFlipAt.current;
       const next = new Map<HTMLElement, { x: number; y: number }>();
       const reduce = shouldReduceMotion();
@@ -1546,10 +1553,10 @@ function ConversationComposer({
           liftX = values[4] || 0;
           liftY = values[5] || 0;
         }
-        const at = { x: rect.x - liftX - frame.x, y: rect.y - liftY - frame.y };
+        const at = { x: rect.x - liftX, y: rect.y - liftY };
         if (rect.width && rect.height) next.set(part, at);
         const before = previous.get(part);
-        if (!before || reduce || !rect.width || !rect.height) continue;
+        if (!before || reduce || !reshaped || !rect.width || !rect.height) continue;
         const moveX = before.x - at.x;
         const moveY = before.y - at.y;
         if (Math.abs(moveX) < 0.5 && Math.abs(moveY) < 0.5) continue;
