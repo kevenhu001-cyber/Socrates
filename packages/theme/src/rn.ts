@@ -49,9 +49,8 @@ const darkHex: ThemePaletteHex = {
     surface: '#1f1f1f',
   },
   bg: {
-    /* Four-step ladder, projected from four consecutive steps of the Geist
-     * surface ramp: L1 #0d0d0d → L2 #171717 → L3 #212121 → L4 #2a2a2a (ChatGPT).
-     * The canvas is a near-black, never pure #000. */
+    /* Four-step neutral surface ladder. The canvas is near-black, never
+     * pure #000. */
     page: '#0d0d0d',
     raised: '#212121',
     overlay: '#2a2a2a',

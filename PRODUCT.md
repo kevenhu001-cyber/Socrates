@@ -51,12 +51,12 @@ Open or variable facts:
 
 The product name is **Socrates**. The core promise is **“Understanding begins with a question.”** The voice is plain, calm, intellectually honest, and precise: uncertainty should be stated plainly rather than hidden behind fluent language.
 
-Existing brand assets live in `assets/brand/`; production raster aliases and usage rules are documented in `DESIGN.md`. The NASA/space imagery used by the public site is established marketing imagery, not a license to invent unrelated imagery or claims. Do not fabricate testimonials, credentials, employee identities, partnerships, benchmarks, or customer evidence.
+Existing brand assets live in `assets/brand/`; application raster aliases use the existing repository logo/favicon assets and the byte-copy rule in `AGENTS.md`. The NASA/space imagery used by the public site is established marketing imagery, not a license to invent unrelated imagery or claims. Do not fabricate testimonials, credentials, employee identities, partnerships, benchmarks, or customer evidence.
 
 ## Evidence on Hand
 
 - Product and marketing copy in `site/`, including the product, principles, guide, privacy, and research pages, in English and Chinese.
-- Actual application captures in `docs/assets/parity-2026-10-19/` used for visual-regression reference.
+- Dated application captures in `docs/assets/parity-2026-10-19/`; they are historical evidence, not current visual authority.
 - The production frontend and API implementation in `frontend-next/`, `server/`, `packages/`, and `apps/socrates-android/`.
 - Brand source artwork in `assets/brand/` and font assets in `assets/font/`.
 

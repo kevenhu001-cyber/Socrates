@@ -192,7 +192,7 @@
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  /* ChatGPT-quiet shimmer: a soft highlight sweeps through the running
+  /* Quiet shimmer: a soft highlight sweeps through the running
      label on the shared shimmer cadence, so a long think still reads alive
      without a spinner. Base ink drops to dimmed; the sweep carries text. */
   .runTrace .runTitleText {

@@ -1,5 +1,5 @@
 /* Socrates surface roles for the application and Mantine's portaled controls. */
-/* The web UI follows ChatGPT's system sans/mono stack below; Chinese falls
+/* The web UI uses the platform system sans/mono stack; Chinese falls
    back to the platform CJK faces and the bundled GB2312-coverage Noto subset.
    Inter, JetBrains Mono and Newsreader stay loaded as document/slide artwork
    fonts for the library studio, not as the application UI face. */
@@ -45,17 +45,17 @@
   --sc-font-cjk:
     'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Noto Sans SC',
     SimHei;
-  /* Measured ChatGPT web stack (2026-12-21): system sans with the platform
-     CJK faces kept ahead of the generic sans fallback. */
+  /* Bundled CJK is listed first; its unicode-range keeps Latin on the system UI stack. */
   --sc-font-ui:
-    -apple-system-body, ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica, Arial,
-    var(--sc-font-cjk), 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', sans-serif;
+    'Noto Sans SC', -apple-system-body, ui-sans-serif, -apple-system, system-ui, 'Segoe UI',
+    Helvetica, Arial, var(--sc-font-cjk), 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+    sans-serif;
   --sc-font-mono:
-    ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, var(--sc-font-cjk),
-    'Liberation Mono', monospace;
+    ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Noto Sans SC',
+    var(--sc-font-cjk), 'Liberation Mono', monospace;
   --sc-font-display: var(--sc-font-ui);
   /* Type ladder: UI font-size rungs; --sc-fs-body is reading prose (16px,
-     matching ChatGPT's --text-base). --sc-fs-composer is the 17px editor text. */
+     reading text). --sc-fs-composer is the 17px editor text. */
   --sc-fs-2xs: 0.6875rem; /* 11px */
   --sc-fs-xs: 0.75rem; /* 12 */
   --sc-fs-sm: 0.8125rem; /* 13 */
@@ -73,8 +73,8 @@
   --sc-leading-snug: 1.4;
   --sc-leading-normal: 1.5;
   --sc-leading-prose: 1.625;
-  /* Measured fixed line boxes for transcript markdown: 18px H2 at 28px and
-     14px table rows at 20px (ChatGPT live probe, 2026-12-21). */
+  /* Fixed line boxes for transcript markdown: 18px H2 at 28px and
+     14px table rows at 20px. */
   --sc-leading-heading: 28px;
   --sc-leading-table: 20px;
   /* Weight roles: regular text, medium emphasis, bold labels, strong display. */
@@ -118,17 +118,17 @@
   --sc-radius-composer: 28px;
   --sc-radius-chat-field: 26px;
   --sc-radius-figure: 20px;
-  /* ChatGPT's measured conversation user bubble is 22px with 10/16 padding;
+  /* The conversation user bubble is 22px with 10/16 padding;
      the inline code pill uses a 0.25em corner and code fences 24px corners. */
   --sc-radius-bubble: 22px;
   --sc-radius-code-block: 24px;
   --sc-radius-inline-code: 0.25em;
   --sc-radius-pill: 999px;
-  /* Phone menu rows use ChatGPT's 14px corner (desktop compact rows use the
+  /* Phone menu rows use a 14px corner (desktop compact rows use the
      10px --sc-radius-control). Consumer: chat.module.css mobile tools list. */
   --sc-radius-menu-item: 14px;
   /* The thinking-effort slider thumb stays white in both schemes, matching
-     ChatGPT's blue/gray track with a light floating thumb. Consumer:
+     the blue/gray track with a light floating thumb. Consumer:
      chat.module.css effortThumb. */
   --sc-slider-thumb: #ffffff;
   /* Motion baseline. Duration tiers carry every one-shot transition;
@@ -225,7 +225,7 @@
   --sc-media-download: rgb(0 0 0 / 55%);
   --sc-media-download-hover: rgb(0 0 0 / 75%);
   --sc-shadow-menu-compact: 0 8px 24px rgb(0 0 0 / 14%);
-  /* ChatGPT compact tools card (measured 2026-12-21): light ring/ambient
+  /* Compact tools card: light ring/ambient
      pair, dark inset highlight with deeper cast shadow. */
   --sc-shadow-menu-card: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 62%);
   --sc-shadow-phone-menu: 0 8px 32px rgb(0 0 0 / 12%);
@@ -256,9 +256,8 @@
    owns mode selection and mirrors it to the SDK's data-theme attribute. */
 :root[data-mantine-color-scheme] {
   --sc-canvas: var(--gray-25);
-  /* ChatGPT keeps the sidebar on the same surface as the canvas and separates
-     it with a 1px edge (light 10% ink, dark 15% white); scheme blocks set the
-     measured sidebar-line and composer-border values. */
+  /* The sidebar stays on the canvas surface and separates with a 1px edge;
+     scheme blocks set sidebar-line and composer-border values. */
   --sc-sidebar: var(--sc-canvas);
   --sc-soft: var(--color-surface-tertiary);
   --sc-group: var(--sc-soft);
@@ -270,10 +269,10 @@
   --sc-action: #3e66bf;
   --sc-action-hover: color-mix(in srgb, #3e66bf 88%, white);
   --sc-action-text: #ffffff;
-  /* OpenAI's switch keeps the bright blue-400 track in both themes. */
+  /* Selected switches use the blue-400 track in both themes. */
   --switch-track-color-checked: var(--blue-400);
   --sc-composer-line: var(--color-border);
-  /* Composer surface and action roles measured from ChatGPT (2026-12-21).
+  /* Composer surface and action roles.
      Send is monochrome in both schemes (scheme blocks define the ink pair);
      blue stays on focus, links and real voice controls. */
   --sc-composer-border: var(--sc-line);
@@ -298,7 +297,7 @@
      soft well sinks below the raised canvas there. */
   --sc-skeleton-base: var(--sc-soft);
   --sc-skeleton-hi: var(--sc-panel);
-  /* OpenAI's focus border (#3a83f7) in both themes. */
+  /* Focus border in both themes. */
   --sc-focus: #3a83f7;
   --sc-link: var(--color-text-info);
   --sc-brand-fill: var(--color-background-primary-solid);
@@ -307,7 +306,7 @@
   --sc-accent: var(--sc-action);
   --sc-shadow-float: var(--shadow-200);
   --sc-shadow-dialog: var(--shadow-400);
-  /* ChatGPT's phone header menu disc: 44px round control lifting 4px over
+  /* The phone header menu disc: 44px round control lifting 4px over
      the canvas with a tight 5% shadow in both schemes. Consumer:
      workspace.module.css mobile header chrome. */
   --sc-shadow-chrome-disc: 0 4px 16px rgb(0 0 0 / 5%);
@@ -317,7 +316,6 @@
      floating sheet, the sheet itself, inset control wells, raised cards and
      the navigation drawer. */
   --sc-phone-chat: var(--sc-canvas);
-  --sc-phone-new: var(--sc-action);
   --sc-phone-backdrop: var(--sc-sidebar);
   --sc-phone-sheet: var(--sc-panel);
   --sc-phone-control: var(--sc-group);
@@ -330,8 +328,7 @@
   --sc-phone-drawer-ink: #000;
   --sc-phone-track: rgb(13 13 13 / 3%);
   --sc-phone-segment-thumb: #ffffff;
-  /* Capability glyphs in the phone tools sheet are tinted (measured on the
-     signed-in reference); utility rows stay monochrome. Image, research and
+  /* Capability glyphs in the phone tools sheet are tinted; utility rows stay monochrome. Image, research and
      canvas rows draw multicolor glyphs instead, so their hues live in the
      icon artwork itself. */
   --sc-phone-tint-image: #77c9f7;
@@ -391,12 +388,10 @@
 }
 
 :root[data-mantine-color-scheme='light'] {
-  /* Measured ChatGPT web light tokens (2026-12-22): #e8f3fe user bubble with
-     #0c274a ink, 10% ink edges, white composer with its layered shadow,
-     monochrome black send disc and #8f8f8f placeholder. Conversation prose
-     and markdown surfaces below come from the live chat transcript probe. */
-  --sc-bubble: #e8f3fe;
-  --sc-bubble-text: #0c274a;
+  /* Light tokens: neutral user bubble, 10% ink edges, white composer with a
+     layered shadow, monochrome black send disc and muted placeholder. */
+  --sc-bubble: #ececea;
+  --sc-bubble-text: #212121;
   --sc-sidebar-line: rgb(0 0 0 / 10%);
   --sc-code-surface: #f3f3f3;
   --sc-code-border: rgb(0 0 0 / 5%);
@@ -428,8 +423,8 @@
   --sc-phone-card: var(--sc-soft);
   --sc-phone-well: var(--gray-0);
   --sc-code: #f3f3f3;
-  /* Neutral SDK soft-secondary avatar: monochrome like the rest of the
-     OpenAI surface ladder, no decorative hue. */
+  /* Neutral soft-secondary avatar: monochrome like the rest of the surface
+     ladder, with no decorative hue. */
   --sc-avatar: var(--gray-100);
   --sc-avatar-text: var(--gray-1000);
   /* Success ink for a confirmed outcome: the SDK green steps, not the Mantine
@@ -456,18 +451,17 @@
      on the light canvas and 2.9:1 on the bubble. This step measures 4.9:1 /
      4.5:1 and stays distinct from --sc-dimmed (6.4:1). */
   --sc-faint: #6f6f6f;
-  /* Layered paper shadows measured on the legacy surfaces: a tight contact
-     edge plus a wide ambient bloom, instead of the SDK's single tight step. */
+  /* Layered paper shadows: a tight contact edge plus a wide ambient bloom,
+     instead of a single tight shadow step. */
   --shadow-200: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
   --shadow-400: 0 18px 48px rgb(0 0 0 / 12%);
   --sc-shadow-composer:
     0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%);
-  /* Live ChatGPT chrome (measured 2026-12-22 on the signed-in web app). */
+  /* Light chrome roles. */
   --sc-side-text-muted: rgb(13 13 13 / 80%);
   --sc-side-section: #8f8f8f;
   --sc-side-new: rgb(0 0 0 / 5%);
   --sc-composer-icon-muted: #8f8f8f;
-  --sc-composer-voice: #2c67c5;
   --sc-tool-menu-bg: #ffffff;
   --sc-tool-menu-border: rgb(0 0 0 / 10%);
   --sc-tool-menu-shadow: 0 8px 24px rgb(0 0 0 / 8%);
@@ -479,12 +473,10 @@
 }
 
 :root[data-mantine-color-scheme='dark'] {
-  /* Measured ChatGPT web dark tokens (2026-12-22): #173e76 user bubble with
-     #f6fafe ink, 15% white edges, #1b1b1b composer with an inset highlight,
-     monochrome white send disc and #cdcdcd placeholder. Conversation prose
-     and markdown surfaces below come from the live chat transcript probe. */
-  --sc-bubble: #173e76;
-  --sc-bubble-text: #f6fafe;
+  /* Dark tokens: neutral user bubble, 15% white edges, raised composer with
+     an inset highlight, monochrome white send disc and muted placeholder. */
+  --sc-bubble: #353533;
+  --sc-bubble-text: #f5f5f3;
   --sc-sidebar-line: rgb(255 255 255 / 15%);
   --sc-code-surface: #303030;
   --sc-code-border: rgb(255 255 255 / 5%);
@@ -538,12 +530,11 @@
      rows borrow the content plane and sweep toward the overlay plane. */
   --sc-skeleton-base: var(--sc-panel);
   --sc-skeleton-hi: var(--sc-float);
-  /* Live ChatGPT dark chrome (measured 2026-12-22 on the signed-in web app). */
+  /* Dark chrome roles. */
   --sc-side-text-muted: rgb(237 237 237 / 80%);
   --sc-side-section: #afafaf;
   --sc-side-new: rgb(255 255 255 / 10%);
   --sc-composer-icon-muted: #afafaf;
-  --sc-composer-voice: #2c67c5;
   --sc-tool-menu-bg: #303030;
   --sc-tool-menu-border: rgb(255 255 255 / 15%);
   --sc-tool-menu-shadow: none;
@@ -554,12 +545,11 @@
   --sc-menu-row-hover: rgb(255 255 255 / 10%);
 }
 
-/* The default dark stage is pinned to ChatGPT's measured 2026-12-21 values:
-   #000 canvas and sidebar, #212121 composer, #303030 tools menu, #383838
-   selected row and the neutral 85% user bubble. */
+/* The default dark stage uses a softened graphite canvas, a raised composer,
+   quiet menu surfaces and a neutral user bubble. */
 :root[data-mantine-color-scheme='dark'] {
-  --sc-canvas: #000000;
-  --sc-sidebar: #000000;
+  --sc-canvas: #171716;
+  --sc-sidebar: #171716;
   /* Keep row highlights quieter than a selected switch. White alpha adapts
      to both the black drawer and the raised desktop/settings rails. */
   --sc-sidebar-hover: var(--alpha-08);
@@ -572,21 +562,18 @@
   --sc-desktop-ink: #ffffff;
   --sc-desktop-subtle: var(--gray-700);
   --sc-dark-inset-surface: #212121;
-  /* Dark phone reference: #000 conversation canvas, #212121 composer,
+  /* Dark phone roles: graphite conversation canvas, raised composer,
      #1b1b1b segmented track with a #212121 thumb, #383838 selected row,
      #303030 floating controls, #cdcdcd muted chrome labels, #afafaf input
      placeholder and the neutral user bubble. */
-  --sc-phone-send: var(--sc-action);
+  --sc-voice-confirm: var(--sc-action);
   --sc-composer-token: #b6c8f6;
   --sc-composer-icon: #ffffff;
   --sc-phone-mode-muted: #cdcdcd;
-  /* Signed-in mobile web reference (2026-12-21 captures): the conversation
-     canvas is a lifted #0e0e0e, not pure black. */
-  --sc-phone-chat: #0e0e0e;
-  --sc-phone-editor: #1b1b1b;
-  --sc-phone-chat-stage: #000000;
+  --sc-phone-chat: #171716;
+  --sc-phone-editor: #242423;
   --sc-phone-editor-edge: transparent;
-  --sc-phone-menu: #212121;
+  --sc-phone-menu: #2a2a29;
   --sc-phone-text: #ededed;
   --sc-phone-muted: #afafaf;
   --sc-phone-dimmed: #afafaf;
@@ -596,10 +583,9 @@
   /* Plugins directory tabs ride the canvas as quiet #272727 pills. */
   --sc-phone-tab-thumb: #272727;
   --sc-phone-selected: #383838;
-  --sc-phone-new: #3e66bf;
-  --sc-phone-backdrop: #0b0b0b;
-  /* The sheet sits one step above the pure-black stage behind it; depth comes
-     from the raised cards and control wells. */
+  --sc-phone-backdrop: #111110;
+  /* Sheet depth comes from the raised cards and control wells rather than a
+     separate black stage. */
   --sc-phone-sheet: var(--sc-canvas);
   --sc-phone-control: #303030;
   --sc-pill: var(--sc-phone-control);
@@ -607,7 +593,7 @@
   --sc-phone-drawer: #212121;
   --sc-phone-drawer-base: #212121;
   --sc-phone-drawer-ink: #fff;
-  /* The composer fill sits one step above the pure-black canvas. */
+  /* The composer fill sits one step above the conversation canvas. */
   --sc-composer-bg: var(--sc-panel);
 }
 
@@ -615,31 +601,31 @@
    reader-chosen canvas. Custom canvases continue through --sc-canvas,
    --sc-panel and --sc-composer-bg instead. */
 :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
-  --sc-desktop-chat: #000000;
-  --sc-desktop-field: #1b1b1b;
+  --sc-desktop-chat: #171716;
+  --sc-desktop-field: #242423;
   --sc-desktop-chat-ink: #ededed;
   --sc-chat-rail-line: rgb(255 255 255 / 8%);
-  /* Wide tools menu: fill alone lifts it off the canvas, no outline. */
+  /* Compact tools menu: fill alone lifts it off the canvas, no heavy outline. */
   --sc-desktop-menu: #303030;
   --sc-desktop-edge: #383838;
 }
 
 @media (min-width: 48em) {
   :root {
-    --sc-rail-width: 309px;
+    --sc-rail-width: 280px;
     --sc-chat-width: 48rem;
   }
 }
 
 @media (max-width: 47.999em) {
   :root {
-    /* ChatGPT's mobile chat header is 61px (measured 2026-12-21). */
+    /* The mobile chat header is compact. */
     --sc-topbar-height: 61px;
   }
   :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
-    /* Signed-in phone captures measure every page canvas — chat, plugins,
-       scheduled tasks — at a lifted #0e0e0e, not the desktop's pure black. */
-    --sc-canvas: #0e0e0e;
+    /* Every phone page canvas — chat, plugins, scheduled tasks — shares the
+       softened graphite conversation stage. */
+    --sc-canvas: #171716;
   }
 }
 

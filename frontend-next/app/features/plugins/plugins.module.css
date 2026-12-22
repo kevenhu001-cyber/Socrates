@@ -327,8 +327,8 @@
     --segmented-control-size: 36px;
     gap: 6px;
   }
-  /* Signed-in reference: the active directory tab is a quiet #272727 pill
-     on the #0e0e0e canvas, not the desktop switch's brighter thumb. */
+  /* The active directory tab is a quiet raised pill on the phone canvas,
+     not the desktop switch's brighter thumb. */
   :global([data-mantine-color-scheme='dark']) .page [role='radiogroup'] {
     --segmented-control-thumb-background: var(--sc-phone-tab-thumb);
   }

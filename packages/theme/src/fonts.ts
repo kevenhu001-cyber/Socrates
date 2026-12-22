@@ -1,19 +1,11 @@
 /**
- * Typography families for hosts that consume `@socrates/theme`. They mirror
- * the production web `--font-sans` stack (`@fontsource/inter` +
- * `@fontsource/noto-sans-sc`).
- *
- * Components must never hardcode a platform font (Roboto / San Francisco /
- * System): every text style picks its family from here. The RN-side family
- * names below mirror the fontsource faces the SPA bundles, so shared RN
- * components measure identically whether rendered on Web or a native client.
- *
- * `front(family)` mirrors the SPA's CSS stack behaviour (`Inter` first,
- * `Noto Sans SC` for CJK) by language, because React Native cannot fall
- * back per glyph the way a font stack does.
+ * Typography families for hosts that consume `@socrates/theme`. Components
+ * must not hardcode a platform font: every text style picks its family here.
+ * Native renderers cannot fall back per glyph the way CSS does, so language
+ * selects the Latin or CJK face explicitly.
  */
 
-/** Latin face — Inter, the exact font the SPA ships. */
+/** Latin face for shared/native components. */
 export const FONT_FAMILY = {
   regular: 'Inter_400Regular',
   medium: 'Inter_500Medium',
@@ -21,7 +13,7 @@ export const FONT_FAMILY = {
   bold: 'Inter_700Bold',
 } as const;
 
-/** CJK face — Noto Sans SC, preferred CJK entry of the SPA's `--font-sans`. */
+/** CJK face for shared/native components. */
 export const CJK_FONT_FAMILY = {
   regular: 'NotoSansSC_400Regular',
   medium: 'NotoSansSC_500Medium',

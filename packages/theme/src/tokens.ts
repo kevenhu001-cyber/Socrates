@@ -188,13 +188,13 @@ export const breakpoints = {
 export type BreakpointToken = keyof typeof breakpoints;
 
 export const easing = {
-  out: [0.2, 0.8, 0.2, 1] as const, // ChatGPT curve (Dembrandt 2026-12-07)
+  out: [0.2, 0.8, 0.2, 1] as const, // gentle deceleration
   spring: [0.34, 1.3, 0.64, 1] as const,
 };
 
 export const borderAlpha = 0.25;
 
-/** Universal dark neutral palette, projected from the Geist scale. */
+/** Universal dark neutral palette owned by Socrates. */
 export const darkPalette: ThemePalette = {
   mode: 'dark',
   accent: {
@@ -203,10 +203,9 @@ export const darkPalette: ThemePalette = {
     surface: '0 0% 12.16%',
   },
   bg: {
-    /* Four-step ladder, projected from four consecutive steps of the Geist
-     * surface ramp: the ChatGPT canvas (#0d0d0d) →
-     * gray-100 → gray-200 → gray-300. */
-    page: '0 0% 5.1%', // #0d0d0d  L1 — ChatGPT canvas
+    /* Four-step neutral surface ladder for canvas, cards, overlays and
+     * selection. The canvas is near-black rather than pure black. */
+    page: '0 0% 5.1%', // #0d0d0d  L1 — canvas
     raised: '0 0% 12.94%', // #212121  L3 — cards on the canvas
     overlay: '0 0% 16.47%', // #2a2a2a  L4 — floating bars, menus
     hover: '0 0% 21.18%', // #363636  selected/hover tint (off-ladder)

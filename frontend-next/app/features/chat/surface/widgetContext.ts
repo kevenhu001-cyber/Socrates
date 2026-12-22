@@ -24,7 +24,7 @@ export function unpublishWidgetContext(id: string) {
   entries.delete(id);
 }
 
-/** Hidden just-in-time context for the next provider turn, mirroring ChatGPT's
+/** Hidden just-in-time context for the next provider turn, using the existing
  * widget-state contract without putting implementation noise into the user's draft. */
 export function widgetContextInstruction(): string {
   if (!entries.size) return '';
