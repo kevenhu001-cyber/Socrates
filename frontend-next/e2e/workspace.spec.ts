@@ -3561,8 +3561,13 @@ test('desktop tools use a compact menu anchored to the field and settings previe
   );
   expect(uploadPadding).toBeGreaterThanOrEqual(6);
   expect(uploadPadding).toBeLessThanOrEqual(12);
-  /* Inline hints moved to title tooltips so rows stay single-line. */
-  await expect(page.getByText('Detailed report', { exact: true })).toHaveCount(0);
+  /* Compact rows stay quiet at rest, but keyboard focus exposes the same
+     contextual hint a pointer user can discover. */
+  const research = page.getByRole('menuitemcheckbox', { name: /Deep research/ });
+  const researchHint = research.getByText('Get a detailed report', { exact: true });
+  await expect(researchHint).toBeHidden();
+  await research.focus();
+  await expect(researchHint).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('desktop-tools-home.png'),
     animations: 'disabled',
