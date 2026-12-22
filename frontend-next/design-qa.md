@@ -9,11 +9,12 @@ For a material UI change, inspect the real running app at the affected sizes. De
 Check in this order:
 
 1. **Purpose:** the first thing visible is the learner's current task, not chrome or promotion.
-2. **Workflow:** input, submit, loading, result, error, retry, cancel, empty, and return paths work with real state.
-3. **Reading:** mixed Chinese/English, long words, formulas, tables, code, and generated content wrap or scroll only in their own containers.
-4. **Input access:** keyboard order, visible focus where needed, focus return, labels for icon buttons, and 44px touch targets on coarse pointers.
-5. **Preferences:** light/dark, reduced motion, forced colors, text zoom, narrow viewports, safe areas, and soft-keyboard resizing as relevant.
-6. **Stability:** drafts, scroll position, attachments, generated-surface state, and navigation context survive the interaction.
+2. **Density:** the first viewport has one main task and one primary action; secondary controls are visually quiet or progressively disclosed. Phone toolbars should not need more than two rows.
+3. **Workflow:** input, submit, loading, result, error, retry, cancel, empty, and return paths work with real state.
+4. **Reading:** mixed Chinese/English, long words, formulas, tables, code, and generated content wrap or scroll only in their own containers.
+5. **Input access:** keyboard order, visible focus where needed, focus return, labels for icon buttons, and 44px touch targets on coarse pointers.
+6. **Preferences:** light/dark, reduced motion, forced colors, text zoom, narrow viewports, safe areas, and soft-keyboard resizing as relevant.
+7. **Stability:** drafts, scroll position, attachments, generated-surface state, and navigation context survive the interaction.
 
 ## Evidence
 

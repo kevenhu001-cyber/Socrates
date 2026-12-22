@@ -1,6 +1,6 @@
 # Native mobile visual reference
 
-> Historical evidence for one completed native pass, not a binding current design contract. The current cross-product visual authority is the repository `DESIGN.md`; Android should use these notes only as background and should prefer platform-native accessibility, motion, and component behavior.
+> Historical evidence for one completed native pass, not a binding current design contract. The current cross-product visual authority is `docs/design/README.md`; the repository `DESIGN.md` is the Web implementation contract. Android should use these notes only as background and should prefer platform-native accessibility, motion, and component behavior.
 
 This pass followed the supplied light/dark home, effort control, and account-entry
 references. The screenshot pixels are visual anchors, not claims about ChatGPT's

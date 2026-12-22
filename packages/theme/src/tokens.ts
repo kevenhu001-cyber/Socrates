@@ -1,8 +1,11 @@
 /**
- * @socrates/theme — cross-client design tokens.
+ * @socrates/theme — shared-package design tokens.
  *
- * Socrates Universal uses an original, cross-client neutral theme with product-owned
- * semantic roles. These tokens support the Universal App and shared packages.
+ * Product-owned semantic roles for the shared TS primitives in `packages/ui`.
+ * The retired Universal App is gone; the production `frontend-next` shell and
+ * native Android client currently own their platform token implementations.
+ * Do not treat this package as the cross-product source of truth unless it is
+ * deliberately wired into those clients.
  */
 
 export type ThemeMode = 'light' | 'dark';
