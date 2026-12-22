@@ -127,6 +127,9 @@ import {
   TextIcon,
   WorkspaceIcon,
   XmarkIcon,
+  ImageCreateColorIcon,
+  ResearchTelescopeColorIcon,
+  CanvasScribbleColorIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 import composerUi from './composerUi.module.css';
@@ -2040,7 +2043,7 @@ function AttachmentMenu({
         onClick={() => selectToolMode(active ? null : instruction)}
       >
         {menuRow(
-          <item.Icon size={20} />,
+          mobile && item.id === 'image' ? <ImageCreateColorIcon size={20} /> : <item.Icon size={20} />,
           t(item.label),
           'hint' in item ? t(item.hint) : undefined,
           undefined,
@@ -2069,7 +2072,7 @@ function AttachmentMenu({
       onChange={(checked) => selectToolMode(checked ? t(RESEARCH_MODE) : null)}
     >
       {menuRow(
-        <ResearchIcon size={20} />,
+        mobile ? <ResearchTelescopeColorIcon size={20} /> : <ResearchIcon size={20} />,
         t({ en: 'Deep research', zh: '深度调研' }),
         t({ en: 'Get a detailed report', zh: '获取详细报告' }),
         undefined,
@@ -2089,7 +2092,7 @@ function AttachmentMenu({
   const canvasItem = (
     <Menu.Item data-tool="canvas" onClick={() => onOpenCanvas(toolsTrigger.current)}>
       {menuRow(
-        <FileTextIcon size={20} />,
+        mobile ? <CanvasScribbleColorIcon size={20} /> : <FileTextIcon size={20} />,
         t({ en: 'Canvas', zh: '草稿画布' }),
         t({ en: 'Scratchpad', zh: '草稿纸' }),
       )}
@@ -2256,8 +2259,8 @@ function AttachmentMenu({
           onScroll={syncMenuOverflow}
         >
           {mobile ? (
-            /* Phone tools menu: one compact card like ChatGPT — 44px rows,
-               36px circular icon wells and 16px labels. */
+            /* Phone tools menu: one compact card like ChatGPT — 40px rows,
+               bare 20px glyphs (multicolor on capability rows) and 15px labels. */
             <div
               className={styles.mobileToolsList}
               role="group"

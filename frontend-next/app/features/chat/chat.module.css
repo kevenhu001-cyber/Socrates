@@ -2699,8 +2699,11 @@
 @media (max-width: 47.999em) {
   .composer {
     min-height: 84px;
-    padding: 9px 4px 7px;
-    gap: 4px 4px;
+    /* Reference insets: the outer 44px targets centre ~25px inside the card
+       edge — 3px side padding — and the trailing pair sits flush right, so
+       column gaps collapse; the flexible model column absorbs the slack. */
+    padding: 9px 3px 7px;
+    gap: 4px 0;
   }
   .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut) {
     margin-block: -4px;
@@ -2708,10 +2711,10 @@
   /* Compact paint with the original 44px touch target and matching focus ring. */
   .footer[data-empty]
     .composer
-    :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])::before,
+    :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating], .voiceShortcut)::before,
   .footer[data-empty]
     .composer
-    :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])::after {
+    :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating], .voiceShortcut)::after {
     inset: 6px;
   }
 }
@@ -2918,29 +2921,40 @@
     min-height: 40px;
     padding: var(--sc-sp-1) var(--sc-sp-2-5);
     border-radius: var(--sc-radius-menu-item);
-    font-size: var(--sc-fs-base);
+    font-size: var(--sc-fs-ui);
     line-height: var(--sc-leading-normal);
     color: var(--sc-text);
   }
   .toolsMenu .mobileToolsList .menuRow {
     gap: var(--sc-sp-3);
   }
-  /* Reference rows carry a bare 24px glyph — no filled well. Capability rows
-     keep ChatGPT's tinted tool icons; utility rows stay monochrome. */
+  /* Reference rows carry a bare 20px glyph — no filled well. Capability rows
+     keep ChatGPT's tinted tool icons; utility rows stay monochrome. The
+     image, research and canvas rows swap in multicolor artwork whose hues
+     are baked into the glyph, so no tint applies to them. */
   .toolsMenu .mobileToolsList .menuIcon {
-    width: 24px;
-    height: 24px;
+    width: 20px;
+    height: 20px;
     color: var(--sc-phone-text, var(--sc-text));
   }
-  .toolsMenu .mobileToolsList .menuIcon[data-tint='image'] {
-    color: var(--sc-phone-tint-image);
+  .toolsMenu .mobileToolsList .menuIcon[data-tint='write'] {
+    color: var(--sc-phone-tint-write);
   }
-  .toolsMenu .mobileToolsList .menuIcon[data-tint='research'] {
-    color: var(--sc-phone-tint-research);
+  .toolsMenu .mobileToolsList .menuIcon[data-tint='site'] {
+    color: var(--sc-phone-tint-site);
+  }
+  .toolsMenu .mobileToolsList .menuIcon[data-tint='study'] {
+    color: var(--sc-phone-tint-study);
+  }
+  .toolsMenu .mobileToolsList .menuIcon[data-tint='analyze'] {
+    color: var(--sc-phone-tint-analyze);
+  }
+  .toolsMenu .mobileToolsList .menuIcon[data-tint='explore'] {
+    color: var(--sc-phone-tint-explore);
   }
   .toolsMenu .mobileToolsList .menuIcon svg {
-    width: 24px;
-    height: 24px;
+    width: 20px;
+    height: 20px;
   }
   .toolsMenu .mobileToolsList .menuRowTitle {
     flex: 0 1 auto;
@@ -3098,15 +3112,19 @@
   }
   .composerOptions {
     align-self: end;
-    gap: 4px;
+    /* Reference rows park the mic and voice disc in adjacent 44px targets —
+       no separating gap inside the trailing pair. */
+    gap: 0;
     flex-wrap: nowrap;
     overflow: visible;
   }
   /* Give the glyphs the same optical weight without moving their 44px targets. */
   /* The SDK paints its surface and focus ring on separate pseudo-elements.
      Inset them inside the 44px hit area instead of shrinking the button. */
-  :is(.composerIconButton, .dictationButton, .sendButton)::before,
-  :is(.composerIconButton, .dictationButton, .sendButton)::after {
+  /* The voice disc keeps its own larger inset (the base .voiceShortcut rule):
+     the reference disc spans ~35px inside the 44px target, not the 32px well. */
+  :is(.composerIconButton, .dictationButton, .sendButton):not(.voiceShortcut)::before,
+  :is(.composerIconButton, .dictationButton, .sendButton):not(.voiceShortcut)::after {
     inset: 6px;
     pointer-events: none;
   }
@@ -3127,31 +3145,31 @@
     background: var(--sc-hover);
   }
   /* Composer glyphs use the reference's optical ink extents inside the 44px
-     touch targets: an 18px plus, a 17×21px microphone and a 13×15px arrow;
+     touch targets: a ~15px plus, a 13×17px microphone and a small arrow;
      their SVG canvases are larger because the paths do not fill the viewBox. */
   .composer .composerIconButton svg {
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
   }
   .composer .dictationButton svg {
-    width: 23px;
-    height: 23px;
+    width: 19px;
+    height: 19px;
   }
   .composer .sendButton svg {
-    width: 21px;
-    height: 21px;
+    width: 18px;
+    height: 18px;
   }
   .footer[data-empty] .composer .composerIconButton:not([data-generating]) svg {
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
   }
   .footer[data-empty] .composer .dictationButton:not([data-generating]) svg {
-    width: 23px;
-    height: 23px;
+    width: 19px;
+    height: 19px;
   }
   .footer[data-empty] .composer .sendButton:not([data-generating]) svg {
-    width: 21px;
-    height: 21px;
+    width: 18px;
+    height: 18px;
   }
   .addControl,
   .sendControl {
@@ -3186,7 +3204,7 @@
   /* Reference rows park the effort chip right of center, balanced against
      the mic + voice-disc pair trailing the row. */
   .mobileSettingsTrigger.composerModelTrigger {
-    translate: 40px 0;
+    translate: 59px 0;
   }
   /* Reference parity: the phone composer chip reads as the effort level only
      ("Medium ⌄") — the model name stays in the picker and the aria label. */

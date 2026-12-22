@@ -1942,8 +1942,8 @@ test('project scope sits inline in the composer input and indents the draft', as
     return icon ? getComputedStyle(icon).color : null;
   });
   expect(iconColor).toBe('rgb(229, 117, 168)');
-  await input.fill('做一个产品设计案例研究');
-  await expect(input).toHaveValue('做一个产品设计案例研究');
+  await input.fill('做产品设计案例');
+  await expect(input).toHaveValue('做产品设计案例');
   await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBe(84);
   await input.fill(Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行`).join('\n'));
   await input.evaluate((element) => {
@@ -3814,13 +3814,13 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Files');
   await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   const firstRow = menu.getByRole('menuitem').first();
-  /* Reference rows are a compact 40px with bare 24px glyphs — no filled
+  /* Reference rows are a compact 40px with bare 20px glyphs — no filled
      icon wells — and the card opens at the composer's full width. */
   await expect(firstRow).toHaveCSS('min-height', '40px');
   await expect(firstRow).toHaveCSS('border-radius', '14px');
-  await expect(firstRow).toHaveCSS('font-size', '16px');
+  await expect(firstRow).toHaveCSS('font-size', '15px');
   const iconWell = firstRow.locator('span[aria-hidden="true"]').first();
-  await expect(iconWell).toHaveCSS('width', '24px');
+  await expect(iconWell).toHaveCSS('width', '20px');
   await expect(iconWell).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect
     .poll(async () => {

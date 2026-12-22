@@ -327,9 +327,16 @@
   --sc-phone-track: rgb(13 13 13 / 3%);
   --sc-phone-segment-thumb: #ffffff;
   /* Capability glyphs in the phone tools sheet are tinted (measured on the
-     signed-in reference); utility rows stay monochrome. */
+     signed-in reference); utility rows stay monochrome. Image, research and
+     canvas rows draw multicolor glyphs instead, so their hues live in the
+     icon artwork itself. */
   --sc-phone-tint-image: #77c9f7;
   --sc-phone-tint-research: #4b9af9;
+  --sc-phone-tint-write: #e564a8;
+  --sc-phone-tint-site: #77c9f7;
+  --sc-phone-tint-study: #f0c14e;
+  --sc-phone-tint-analyze: #58c9a2;
+  --sc-phone-tint-explore: #4b9af9;
 
   --sc-rail: var(--sc-sidebar);
   --sc-sidebar-line: var(--sc-line);
