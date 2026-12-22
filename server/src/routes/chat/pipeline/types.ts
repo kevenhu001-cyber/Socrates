@@ -78,6 +78,7 @@ export type StreamMessage = { role: string; content?: unknown; [key: string]: un
 
 /** A call after canonical-name resolution + argument repair. */
 export interface PreparedCall {
+  summary?: string;
   call: ToolCall;
   /** Canonical registry name when resolved, else the requested name. */
   toolName: string;

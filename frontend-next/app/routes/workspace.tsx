@@ -323,7 +323,7 @@ function WorkspaceNavigationShell({
       onClose={close}
       position="left"
       size="min(81vw, 330px)"
-      styles={{ content: { backgroundColor: 'var(--sc-phone-drawer-base)' } }}
+      styles={{ content: { backgroundColor: 'var(--sc-sidebar)' } }}
       keepMounted
       closeOnEscape={false}
       transitionProps={{
@@ -874,20 +874,68 @@ function Navigation({
       <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
     </>
   );
+  const header = (
+    <div className={styles.navHeader}>
+      <NavLink
+        className={styles.brand}
+        to="/"
+        end
+        aria-label={mobile ? t({ en: 'Home', zh: '主页' }) : undefined}
+        onClick={onNavigate}
+      >
+        <BrandMark size={20} />
+        <span>Socrates</span>
+      </NavLink>
+      <div className={styles.navHeaderActions}>
+        {!collapsed && (
+          <ActionHint label={searchHint} side="bottom">
+            <SdkButton
+              color="secondary"
+              variant="ghost"
+              uniform
+              size="md"
+              className={styles.chromeButton}
+              onClick={onOpenSearch}
+              aria-label={search}
+              aria-keyshortcuts="Control+K Meta+K"
+              title={searchHint}
+            >
+              <SearchIcon size={20} />
+            </SdkButton>
+          </ActionHint>
+        )}
+        <ActionHint label={collapseHint} side="bottom">
+          <SdkButton
+            color="secondary"
+            variant="ghost"
+            uniform
+            size="md"
+            className={styles.chromeButton}
+            data-rail-toggle
+            onClick={mobile ? onNavigate : onToggle}
+            aria-label={collapseLabel}
+            aria-keyshortcuts="Control+\\ Meta+\\"
+            aria-expanded={mobile ? undefined : !collapsed}
+            title={collapseHint}
+          >
+            <SidebarIcon size={20} />
+          </SdkButton>
+        </ActionHint>
+      </div>
+    </div>
+  );
   if (mobile) {
     const more = t({ en: 'More', zh: '更多' });
     return (
       <div className={styles.nav} data-workspace-rail>
+        {header}
         <div className={styles.navScroll}>
-          <div className={styles.drawerModes}>
-            <ChatModeSwitch className={styles.phoneModeSwitch} onSelect={onNavigate} />
-          </div>
           <nav className={styles.phoneDirectory} aria-label={t({ en: 'Sections', zh: '栏目' })}>
             <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
-              <HomeIcon />
-              <span>{t({ en: 'Home', zh: '主页' })}</span>
+              <NewChatIcon />
+              <span>{newChat}</span>
             </NavLink>
-            {[tutorNavigation, libraryNavigation].map(({ path, title, Icon }) => (
+            {primaryNavigation.map(({ path, title, Icon }) => (
               <NavLink
                 key={path}
                 to={path}
@@ -910,95 +958,15 @@ function Navigation({
           )}
         </div>
         <div className={styles.navFooter}>
-          <ButtonLink
-            as={Link}
-            to="/"
-            onClick={onNavigate}
-            color="primary"
-            size="md"
-            className={styles.phoneNewChat}
-            aria-label={t({ en: 'New chat', zh: '新建对话' })}
-          >
-            <NewChatIcon size={20} />
-            <span>{t({ en: 'New', zh: '新建' })}</span>
-          </ButtonLink>
-          <div className={styles.phoneUtilities}>
-            <SdkButton
-              color="secondary"
-              variant="ghost"
-              uniform
-              size="md"
-              className={styles.footerAction}
-              onClick={onOpenSearch}
-              aria-label={search}
-              aria-keyshortcuts="Control+K Meta+K"
-              title={searchHint}
-            >
-              <SearchIcon size={20} />
-            </SdkButton>
-            <ButtonLink
-              as={Link}
-              to="/settings"
-              prefetch="intent"
-              state={settingsLinkState}
-              onClick={onNavigate}
-              color="secondary"
-              variant="ghost"
-              size="md"
-              className={styles.footerAction}
-              aria-label={settings}
-            >
-              <GearIcon size={20} />
-            </ButtonLink>
-          </div>
+          <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} mobile />
+          <ChatModeSwitch className={styles.phoneModeSwitch} onSelect={onNavigate} />
         </div>
       </div>
     );
   }
   return (
     <div className={styles.nav} data-workspace-rail data-collapsed={collapsed || undefined}>
-      <div className={styles.navHeader}>
-        <Link className={styles.brand} to="/" onClick={onNavigate}>
-          <BrandMark size={20} />
-          <span>Socrates</span>
-        </Link>
-        <div className={styles.navHeaderActions}>
-          {!collapsed && (
-            <ActionHint label={searchHint} side="bottom">
-              <SdkButton
-                color="secondary"
-                variant="ghost"
-                uniform
-                size="md"
-                className={styles.chromeButton}
-                onClick={onOpenSearch}
-                aria-label={search}
-                aria-keyshortcuts="Control+K Meta+K"
-                title={searchHint}
-              >
-                <SearchIcon size={20} />
-              </SdkButton>
-            </ActionHint>
-          )}
-          <ActionHint label={collapseHint} side="bottom">
-            <SdkButton
-              color="secondary"
-              variant="ghost"
-              uniform
-              size="md"
-              className={styles.chromeButton}
-              data-rail-toggle
-              onClick={onToggle}
-              aria-label={collapseLabel}
-              aria-keyshortcuts="Control+\\ Meta+\\"
-              aria-expanded={!collapsed}
-              title={collapseHint}
-            >
-              <SidebarIcon size={20} />
-            </SdkButton>
-          </ActionHint>
-        </div>
-      </div>
+      {header}
       <div className={styles.navRows}>
         {rowTip(
           newChatHint,
@@ -1703,12 +1671,14 @@ function RecentLoading() {
   );
 }
 
+const projectPreviewLimit = 5;
+
 function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => void }>) {
   const t = useLanguage();
   const projects = useQuery(sidebarProjects(user));
-  /* Project rows carry their three most recent chats, like a folder with a
-     short preview. The recent list shares this query cache, so nesting adds
-     no request of its own. */
+  // Folders and Recent share the same paginated history.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const location = useLocation();
   const sessions = useInfiniteQuery({ ...recentSessions(user), enabled: Boolean(user) });
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
   const [byName, setByName] = useState(false);
@@ -1779,7 +1749,12 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
         </UnstyledButton>
       )}
       {ordered.map((project) => {
-        const chats = rows.filter((row) => row.projectId === project.id).slice(0, 3);
+        const chats = rows.filter((row) => row.projectId === project.id);
+        const open = expanded.has(project.id);
+        const preview = chats.slice(0, projectPreviewLimit);
+        // Keep a selected older chat visible even after collapsing its folder.
+        const active = chats.find((row) => sessionHref(row) === location.pathname);
+        if (active && !preview.includes(active)) preview[projectPreviewLimit - 1] = active;
         return (
           <div key={project.id} className={styles.projectGroup}>
             <NavLink
@@ -1795,7 +1770,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
             </NavLink>
             {chats.length > 0 ? (
               <div className={styles.projectChats}>
-                {chats.map((row) => (
+                {(open ? chats : preview).map((row) => (
                   <NavLink
                     key={row.id}
                     className={styles.projectChat}
@@ -1813,6 +1788,23 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
                     </span>
                   </NavLink>
                 ))}
+                {chats.length > projectPreviewLimit && (
+                  <button
+                    type="button"
+                    className={`${styles.projectChat} ${styles.projectToggle}`}
+                    aria-expanded={open}
+                    onClick={() =>
+                      setExpanded((previous) => {
+                        const next = new Set(previous);
+                        if (next.has(project.id)) next.delete(project.id);
+                        else next.add(project.id);
+                        return next;
+                      })
+                    }
+                  >
+                    {open ? t({ en: 'Show less', zh: '收起' }) : t({ en: 'Show more', zh: '展开显示' })}
+                  </button>
+                )}
               </div>
             ) : (
               sessions.isSuccess && (
@@ -1904,7 +1896,7 @@ function RecentConversations({
         className={`${styles.drawerHeading} ${styles.sectionHead}`}
       >
         <p className={styles.sectionLabel}>
-          {mobile || byProject ? label : t({ en: 'Recent', zh: '最近' })}
+          {byProject ? label : t({ en: 'Recent', zh: '最近' })}
         </p>
         {user && !mobile && (
           <Group gap={mobile ? 0 : 2} className={styles.sectionActions}>
@@ -2459,15 +2451,11 @@ function AccountTriggerContent({
   return (
     <>
       {account ? <ProfileAvatar name={initials} size={mobile ? 24 : 32} /> : <AccountIcon />}
-      {!mobile && (
-        <>
-          <span className={styles.accountIdentity}>
-            <strong>{name}</strong>
-            {account?.tier && <span className={styles.accountPlan}>{account.tier}</span>}
-          </span>
-          <ChevronDownIcon className={styles.accountChevron} size={14} />
-        </>
-      )}
+      <span className={styles.accountIdentity}>
+        <strong title={name}>{name}</strong>
+        {!mobile && account?.tier && <span className={styles.accountPlan}>{account.tier}</span>}
+      </span>
+      {!mobile && <ChevronDownIcon className={styles.accountChevron} size={14} />}
     </>
   );
 }
@@ -2525,9 +2513,10 @@ function AccountMenu({
       <Menu
         opened={opened}
         onChange={setOpened}
-        position={mobile ? 'top-end' : 'top-start'}
+        position="top-start"
         width={224}
         offset={8}
+        middlewares={{ flip: true, shift: { padding: 8 }, size: actionMenuSize }}
         withinPortal={false}
       >
         <Menu.Target>

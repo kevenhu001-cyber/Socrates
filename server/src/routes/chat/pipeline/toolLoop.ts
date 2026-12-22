@@ -11,7 +11,7 @@ import type { TurnRuntime } from '@socrates/contracts';
 import { normalizeTurnSource } from '@socrates/core/turnEvidence';
 import { createToolMarkupFilter } from '@socrates/core/turnRuntimeText';
 import { requestMessages as clientMessages } from './requestBody.js';
-import { getAnswerRecoveryPrompt, getToolProtocolRecoveryPrompt } from '../../../lib/prompts.js';
+import { getToolActivityCaptionPrompt, getAnswerRecoveryPrompt, getToolProtocolRecoveryPrompt } from '../../../lib/prompts.js';
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import {
   estimateTokens,
@@ -30,7 +30,7 @@ import {
   sanitizeToolCallForProtocol,
   wrapUntrustedToolResult,
 } from '../../../services/tools/toolCallSafety.js';
-import { prepareToolBatch } from './prepareToolBatch.js';
+import { prepareToolBatch, withActivityCaptions } from './prepareToolBatch.js';
 import { planToolHop } from './toolHopPlan.js';
 import { dispatchToolCalls } from '../../../services/tools/toolScheduler.js';
 import {
@@ -307,6 +307,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
        ("no more calls, write the answer") travels in the ephemeral tail
        note and the continuation user-notes instead, and compliant upstreams
        enforce it through tool_choice 'none'. */
+    const captionPrompt = toolCtx.toolDefs.length ? await getToolActivityCaptionPrompt() : null;
     let offeredSurface: {
       names: string[];
       defs: typeof toolCtx.toolDefs;
@@ -320,11 +321,12 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     ) {
       const {
         toolsAllowed,
-        definitions: activeToolDefs,
+        definitions,
         names: activeToolNames,
         roundCallLimit,
         limits,
       } = planToolHop(toolCtx, iter, continuingAnswer, state.turnRuntime);
+      const activeToolDefs = withActivityCaptions(definitions, captionPrompt);
       const proseOnly = continuingAnswer;
       const citationSealedHop = citationSealed && !proseOnly;
       continuingAnswer = false;
@@ -683,6 +685,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           id: entry.call.id,
           name: entry.toolName,
           input: entry.args,
+          ...(entry.summary ? { summary: entry.summary } : {}),
           textOffset,
         })),
       );
@@ -813,6 +816,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           id: prepCall.call.id,
           name: prepCall.toolName,
           input: prepCall.args,
+          ...(prepCall.summary ? { summary: prepCall.summary } : {}),
           textOffset,
           /* The caption usually resolves while the next hop streams — a
              resolved one is stamped here, a still-flying one stamps the

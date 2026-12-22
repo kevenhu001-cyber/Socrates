@@ -1,16 +1,12 @@
 import type { ComponentType, SVGProps } from 'react';
 import {
   Home,
-  Grid,
   SidebarMenuMobile,
   DotsVertical,
   Sidebar,
   ComposeEditSquare,
   SidebarCollapseLeft,
   Search,
-  Folder,
-  BookOpen,
-  Plugin,
   GraduationCap,
   Clock,
   Settings,
@@ -20,17 +16,12 @@ import {
   ChevronDown,
   DotsHorizontal,
   Paperclip,
-  Share,
   Stop,
-  Copy,
-  ArrowRotateCw,
   EditPencil,
   X,
   Check,
   ChevronRight,
   ArrowDown,
-  Globe,
-  Terminal,
   SettingsWrench,
   Document,
   ExclamationMarkCircle,
@@ -67,7 +58,6 @@ import {
   FileZip,
   Help,
   ImageSquare,
-  ImageSquarePictureLibrary,
   InfoCircle,
   Key,
   Language,
@@ -100,7 +90,6 @@ import {
   Text as TextGlyph,
   PinFilled,
   SettingsSlider,
-  ArrowUpRight,
   Filter,
   Branch,
   Lightbulb,
@@ -122,6 +111,43 @@ function icon(Component: ComponentType<SVGProps<SVGSVGElement>>): UiIcon {
     return <Component width={size} height={size} {...props} aria-hidden focusable="false" />;
   };
 }
+
+// A common 20-unit grid keeps the small transcript glyphs legible at 14–20px.
+function outline(path: string): UiIcon {
+  return function OutlineIcon({ size = 20, ...props }: IconProps) {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={size < 17 ? 1.75 : 1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        {...props}
+        aria-hidden
+        focusable="false"
+      >
+        <path d={path} />
+      </svg>
+    );
+  };
+}
+
+export const ArrowUpRightIcon = outline('M5 15 15 5M5.5 5H15v9.5');
+export const GlobeIcon = outline(
+  'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM2 10h16M10 2c-4.4 4-4.4 12 0 16 4.4-4 4.4-12 0-16Z',
+);
+export const CopyIcon = outline(
+  'M6.5 9A2.5 2.5 0 0 1 9 6.5h6A2.5 2.5 0 0 1 17.5 9v6a2.5 2.5 0 0 1-2.5 2.5H9A2.5 2.5 0 0 1 6.5 15ZM3 12.5a3 3 0 0 1-.5-1.7V5A2.5 2.5 0 0 1 5 2.5h5.8a3 3 0 0 1 1.7.5',
+);
+export const ShareIcon = outline(
+  'M10 12V2m-4 4 4-4 4 4M3 10v5a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 17 15v-5',
+);
+export const ReloadIcon = outline(
+  'M17 3v5h-5M17 8a7.2 7.2 0 1 0-.5 5',
+);
 
 export const SidebarIcon = icon(Sidebar);
 /** Outlined panel toggle used by the mobile chat header. */
@@ -272,9 +298,15 @@ export function CanvasScribbleColorIcon({ size = 20, ...props }: IconProps) {
 export const NewChatIcon = icon(ComposeEditSquare);
 export const SidebarCollapseIcon = icon(SidebarCollapseLeft);
 export const SearchIcon = icon(Search);
-export const ProjectsIcon = icon(Folder);
-export const LibraryIcon = icon(BookOpen);
-export const PluginsIcon = icon(Plugin);
+export const ProjectsIcon = outline(
+  'M2 15V5a2 2 0 0 1 2-2h3l2.5 2.5H15a2 2 0 0 1 2 2v1M2 15l2.5-5a2 2 0 0 1 1.8-1.1h11a1.3 1.3 0 0 1 1.2 1.9l-2.4 5a2 2 0 0 1-1.8 1.1H4A2 2 0 0 1 2 15Z',
+);
+export const LibraryIcon = outline(
+  'M7 4a2 2 0 0 1 2-2l6.5.4A2 2 0 0 1 17.4 4.5l-.5 8a2 2 0 0 1-1.6 1.9M4 6l5.6-.4 4.1 3.5.5 6.1a2 2 0 0 1-1.9 2.2l-7.2.5A2 2 0 0 1 3 16l-.7-7.9A2 2 0 0 1 4 6ZM9.6 5.6l.2 2.6a1.3 1.3 0 0 0 1.4 1.2l2.5-.3',
+);
+export const PluginsIcon = outline(
+  'M15.2 16a8 8 0 1 1 2.6-7.7c.9 4.7-2.9 6.7-5.3 4.3M6 8.5l2 2m1-5 2 2M6.7 13.4a3 3 0 0 1 0-4.2l2.8-2.8 4.2 4.2-2.8 2.8a3 3 0 0 1-4.2 0Z',
+);
 export const ExamsIcon = icon(GraduationCap);
 export const ScheduledIcon = icon(Clock);
 export const GearIcon = icon(Settings);
@@ -284,18 +316,16 @@ export const SendIcon = icon(ArrowUpLg);
 export const ChevronDownIcon = icon(ChevronDown);
 export const EllipsisIcon = icon(DotsHorizontal);
 export const PaperclipIcon = icon(Paperclip);
-export const ShareIcon = icon(Share);
 export const ShareNetworkIcon = icon(Nodes);
 export const StopIcon = icon(Stop);
-export const CopyIcon = icon(Copy);
-export const ReloadIcon = icon(ArrowRotateCw);
 export const PencilIcon = icon(EditPencil);
 export const XmarkIcon = icon(X);
 export const CheckIcon = icon(Check);
 export const ChevronRightIcon = icon(ChevronRight);
 export const ArrowDownIcon = icon(ArrowDown);
-export const GlobeIcon = icon(Globe);
-export const TerminalIcon = icon(Terminal);
+export const TerminalIcon = outline(
+  'M5 2.5h10A2.5 2.5 0 0 1 17.5 5v10a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 15V5A2.5 2.5 0 0 1 5 2.5ZM6 7.5 8.5 10 6 12.5m4.5 0H14',
+);
 export const WrenchIcon = icon(SettingsWrench);
 export const FileTextIcon = icon(Document);
 export const AlertIcon = icon(ExclamationMarkCircle);
@@ -384,7 +414,9 @@ export const FileArchiveIcon = icon(FileZip);
 export const UploadIcon = icon(FileUpload);
 export const HelpIcon = icon(Help);
 export const ImageIcon = icon(ImageSquare);
-export const PhotosIcon = icon(ImageSquarePictureLibrary);
+export const PhotosIcon = outline(
+  'M7.5 5.8 8 3.5a2 2 0 0 1 2.3-1.6l6.2 1A2 2 0 0 1 18 5.2l-1.1 7a2 2 0 0 1-2.3 1.6l-.9-.2M3.6 6.5l6.5-1a2 2 0 0 1 2.3 1.7l1.1 7a2 2 0 0 1-1.7 2.3l-6.5 1A2 2 0 0 1 3 15.8l-1.1-7a2 2 0 0 1 1.7-2.3ZM3 15l2.4-3.2q.8-1 1.8-.3l5.3 4M9.5 9h.01',
+);
 export const InfoIcon = icon(InfoCircle);
 export const KeyIcon = icon(Key);
 export const LanguageIcon = icon(Language);
@@ -417,7 +449,6 @@ export const LearningIcon = icon(NotebookCheck);
 export const ExpandIcon = icon(Expand);
 export const UndoIcon = icon(ArrowRotateCcw);
 export const SecurityIcon = icon(ShieldCheck);
-export const ArrowUpRightIcon = icon(ArrowUpRight);
 export const ReadAloudIcon = icon(SoundOnReadOutLoudSpeaker);
 export const StopReadingIcon = icon(SoundOffSpeaker);
 export const StackIcon = icon(Stack);
@@ -433,7 +464,9 @@ export const ZoomInIcon = icon(Plus);
 export const ZoomOutIcon = icon(Minus);
 
 export const HomeIcon = icon(Home);
-export const MoreAppsIcon = icon(Grid);
+export const MoreAppsIcon = outline(
+  'M8 5.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM17 5.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM8 14.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM17 14.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z',
+);
 export const MobileMenuIcon = icon(SidebarMenuMobile);
 export const MoreActionsIcon = icon(DotsVertical);
 export const BranchIcon = icon(Branch);

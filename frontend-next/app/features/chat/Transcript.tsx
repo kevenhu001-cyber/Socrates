@@ -45,6 +45,7 @@ import {
   EllipsisIcon,
   GlobeIcon,
   PencilIcon,
+  PhotosIcon,
   ReadAloudIcon,
   ReloadIcon,
   ShareIcon,
@@ -77,7 +78,7 @@ import { useLanguage, usePreferences } from '../../lib/language';
 import { useMotionSuppressed } from '../../lib/motionPreference';
 import { toolMark, toolMarkIsMono } from '../plugins/connectorMarks';
 import { PendingFigure } from './PendingFigure';
-import { prioritizeCitedSources, stripCitationMarkers, webSourceKey } from './citations';
+import { prioritizeCitedSources, webSourceKey } from './citations';
 import { ResearchReportActions } from './ResearchExperience';
 import { useChatOptions } from './models';
 import { isResearchDirective } from './researchMode';
@@ -172,7 +173,7 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
   /* Search markers are model noise in an answer; a user's own brackets stay. */
   return (
     <Suspense fallback={null}>
-      <Markdown preprocess={role === 'assistant' ? stripCitationMarkers : undefined} />
+      <Markdown assistant={role === 'assistant'} />
     </Suspense>
   );
 }
@@ -275,7 +276,7 @@ function SiteMark({ source }: Readonly<{ source: SourceCardView }>) {
   return (
     <span className={styles.siteMark} aria-hidden>
       {failed || !source.favicon ? (
-        source.monogram
+        <GlobeIcon size={14} data-no-autosize />
       ) : (
         <img
           src={source.favicon}
@@ -537,6 +538,8 @@ const RUNNING_TITLES = {
 } as const;
 
 function glyphForTool(toolName: string, web: boolean, visualTool: boolean): { Glyph: UiIcon } {
+  if (toolName === 'image_search') return { Glyph: PhotosIcon };
+  if (toolName === 'web_search') return { Glyph: SearchIcon };
   if (toolName === 'start_deep_research') return { Glyph: ResearchIcon };
   if (web) return { Glyph: GlobeIcon };
   if (visualTool) return { Glyph: DiagramIcon };
@@ -567,6 +570,11 @@ const TOOL_RUN_CARD_EXCLUDED = new Set([
 
 function isCodeTool(name: string) {
   return /code_interpreter|bash|terminal|shell|execute/.test(name);
+}
+
+function activityCaption(record: unknown) {
+  const summary = inputOf(record)?.summary;
+  return typeof summary === 'string' ? summary.trim().replace(/\s+/g, ' ').slice(0, 80) : '';
 }
 
 function pastVerbForTool(name: string, t: Translate) {
@@ -673,6 +681,7 @@ function LiveActivity() {
   const surfaces = useContext(SurfaceIndexContext);
   const previews = useContext(StreamingSurfaceContext);
   const records = useContext(MessageToolRecordsContext).get(id);
+  if (status?.type !== 'running') return null;
   const current = [...content].reverse().find((part) => {
     if (part.type !== 'tool-call') return false;
     const key = stepKey(id, part.toolCallId);
@@ -774,6 +783,11 @@ function LiveActivity() {
         en: sites.size === 1 ? '1 site found' : `${sites.size} sites found`,
         zh: `已找到 ${sites.size} 个网站`,
       });
+  }
+  const caption = tool && activityCaption(records?.find((record) => toolId(record) === tool.toolCallId));
+  if (caption) {
+    title = caption;
+    target = '';
   }
   const line = (
     <TraceLine status="running" className={activityStyles.runHeader}>
@@ -892,7 +906,22 @@ function ToolVisualDetails({
   );
 }
 
-function ToolRow({ toolName, toolCallId, args, result, isError }: ToolCallMessagePartProps) {
+function ToolRow(props: ToolCallMessagePartProps) {
+  const run = useContext(ToolRuns).get(props.toolCallId);
+  return (
+    <>
+      {run && (
+        <ToolRunTrace
+          run={run}
+          fileId={props.toolName === 'read_attachment' ? inputOf(props.args)?.fileId : undefined}
+        />
+      )}
+      <ToolResult {...props} />
+    </>
+  );
+}
+
+function ToolResult({ toolName, toolCallId, args, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
   const queryClient = useQueryClient();
   const { id, status, content } = useAuiState((state) => state.message);
@@ -1202,14 +1231,14 @@ function MessageActions({
   else if (status === 'failed') copyLabel = t({ en: 'Copy failed', zh: '复制失败' });
   const copyGlyph =
     status === 'copied' ? (
-      <CheckIcon size={16} data-no-autosize />
+      <CheckIcon size={18} data-no-autosize />
     ) : (
-      <CopyIcon size={16} data-no-autosize />
+      <CopyIcon size={18} data-no-autosize />
     );
   const speechGlyph = speech.playing ? (
-    <StopReadingIcon size={16} data-no-autosize />
+    <StopReadingIcon size={18} data-no-autosize />
   ) : (
-    <ReadAloudIcon size={16} data-no-autosize />
+    <ReadAloudIcon size={18} data-no-autosize />
   );
   const reading = assistant && speech.available;
   const history = !assistant && touch && !latest;
@@ -1264,7 +1293,7 @@ function MessageActions({
     >
       <Menu.Target>
         <TurnActionButton aria-label={more}>
-          <EllipsisIcon size={16} data-no-autosize />
+          <EllipsisIcon size={18} data-no-autosize />
         </TurnActionButton>
       </Menu.Target>
       <Menu.Dropdown
@@ -1366,13 +1395,13 @@ function MessageActions({
             aria-label={previous}
             onClick={() => switchVariant(variant.parentKey, -1)}
           >
-            <ChevronLeftIcon size={16} data-no-autosize />
+            <ChevronLeftIcon size={18} data-no-autosize />
           </TurnActionButton>
           <span aria-live="polite">
             {variant.index}/{variant.total}
           </span>
           <TurnActionButton aria-label={next} onClick={() => switchVariant(variant.parentKey, 1)}>
-            <ChevronRightIcon size={16} data-no-autosize />
+            <ChevronRightIcon size={18} data-no-autosize />
           </TurnActionButton>
         </div>
       )}
@@ -1389,7 +1418,7 @@ function MessageActions({
       )}
       {!assistant && showShare && (
         <TurnActionButton aria-label={share} onClick={showShare}>
-          <ShareIcon size={16} data-no-autosize />
+          <ShareIcon size={18} data-no-autosize />
         </TurnActionButton>
       )}
       {assistant && !incognito && actions?.saveFeedback && (
@@ -1405,7 +1434,7 @@ function MessageActions({
             aria-pressed={rating.accepted === 'up'}
             onClick={() => void rating.vote('up')}
           >
-            <ThumbsUpIcon size={16} data-no-autosize />
+            <ThumbsUpIcon size={18} data-no-autosize />
           </TurnActionButton>
           <TurnActionButton
             aria-label={down}
@@ -1414,14 +1443,14 @@ function MessageActions({
             aria-pressed={rating.accepted === 'down'}
             onClick={() => void rating.vote('down')}
           >
-            <ThumbsDownIcon size={16} data-no-autosize />
+            <ThumbsDownIcon size={18} data-no-autosize />
           </TurnActionButton>
         </div>
       )}
       {canRegenerate && (
         <ActionBarPrimitive.Reload asChild>
           <TurnActionButton aria-label={retry}>
-            <ReloadIcon size={16} data-no-autosize />
+            <ReloadIcon size={18} data-no-autosize />
           </TurnActionButton>
         </ActionBarPrimitive.Reload>
       )}
@@ -1432,7 +1461,7 @@ function MessageActions({
             data-edit-trigger
             onClickCapture={() => rememberEdit(false)}
           >
-            <PencilIcon size={16} data-no-autosize />
+            <PencilIcon size={18} data-no-autosize />
           </TurnActionButton>
         </ActionBarPrimitive.Edit>
       )}
@@ -1667,11 +1696,90 @@ function useOrderedResponsePages() {
   }, [content, id, metadata?.custom, status, steps, records]);
 }
 
-/** Completed tool work settles into one quiet line in the answer's own column.
- *  The line keeps the public verb and timing; raw arguments, diagnostics and
- *  output stay local to the renderer. A turn with any unfinished step keeps the
- *  execution notice instead of claiming a clean run. */
-function useSettledToolRun(): ToolRunView | null {
+type TraceCall = {
+  id: string;
+  name: string;
+  web: ReturnType<typeof webActivityKind>;
+  sites: Set<string>;
+  pageCount: number;
+  caption: string;
+  target: string;
+  durationMs: number | undefined;
+};
+
+function describeRun(calls: TraceCall[], t: Translate): ToolRunView {
+  const siteCount = new Set(calls.flatMap((call) => [...call.sites])).size;
+  const allWeb = calls.every((call) => call.web);
+  let title: string;
+  if (allWeb) {
+    const searches = calls.some((call) => call.web === 'search');
+    const reads = calls.some((call) => call.web === 'read');
+    if (searches) {
+      title = reads
+        ? t({ en: 'Researched the web', zh: '已检索并阅读网页' })
+        : t({ en: 'Searched the web', zh: '已搜索网页' });
+    } else {
+      const pages = calls.reduce((total, call) => total + call.pageCount, 0);
+      title =
+        pages <= 1
+          ? t({ en: 'Read a web page', zh: '已阅读网页' })
+          : t({ en: `Read ${pages} pages`, zh: `已阅读 ${pages} 个网页` });
+    }
+  } else if (calls.every((call) => isCodeTool(call.name))) {
+    title = t({ en: 'Ran code', zh: '已运行代码' });
+  } else if (calls.length === 1) {
+    title = pastVerbForTool(calls[0].name, t);
+  } else {
+    title = t({ en: `Used ${calls.length} tools`, zh: `使用了 ${calls.length} 个工具` });
+  }
+  const detailParts: string[] = [];
+  if (siteCount) {
+    detailParts.push(
+      t({
+        en: `${siteCount} ${siteCount === 1 ? 'site' : 'sites'}`,
+        zh: `${siteCount} 个网站`,
+      }),
+    );
+  } else if (calls.length > 1) {
+    detailParts.push(t({ en: `${calls.length} steps`, zh: `${calls.length} 个步骤` }));
+  }
+  const duration = formatDurationMs(sumDurations(calls.map((call) => call.durationMs)));
+  if (duration) detailParts.push(duration);
+  return {
+    title: calls[0].caption || title,
+    detail: detailParts.join(' · '),
+    steps: calls.map((call) => {
+      const meta: string[] = [];
+      if (call.web === 'search' && call.sites.size) {
+        meta.push(
+          t({
+            en: `${call.sites.size} ${call.sites.size === 1 ? 'site' : 'sites'}`,
+            zh: `${call.sites.size} 个网站`,
+          }),
+        );
+      }
+      const stepDuration = formatDurationMs(call.durationMs);
+      if (stepDuration) meta.push(stepDuration);
+      return {
+        id: call.id,
+        Icon: glyphForTool(call.name, Boolean(call.web), false).Glyph,
+        title: call.caption || (
+          call.web === 'read' && call.pageCount > 1
+            ? t({ en: `Read ${call.pageCount} pages`, zh: `已阅读 ${call.pageCount} 个网页` })
+            : pastVerbForTool(call.name, t)
+        ),
+        target: call.caption === call.target ? '' : call.target,
+        meta: meta.join(' · '),
+      };
+    }),
+  };
+}
+
+const ToolRuns = createContext<ReadonlyMap<string, ToolRunView>>(new Map());
+
+// Use the Markdown-safe order from messages.ts. Only adjacent calls share a
+// disclosure. Prose, media and individual attachment reads keep their positions.
+function useToolRuns() {
   const t = useLanguage();
   const readOnly = useContext(TranscriptReadOnlyContext);
   const { content, id, status } = useAuiState((state) => state.message);
@@ -1680,21 +1788,25 @@ function useSettledToolRun(): ToolRunView | null {
   const surfaces = useContext(SurfaceIndexContext);
   const previews = useContext(StreamingSurfaceContext);
   return useMemo(() => {
-    if (readOnly || status?.type !== 'complete') return null;
+    const runs = new Map<string, ToolRunView>();
+    if (readOnly || status?.type === 'incomplete') return runs;
+    let calls: TraceCall[] = [];
+    function flush() {
+      if (calls.length) runs.set(calls[0].id, describeRun(calls, t));
+      calls = [];
+    }
     const recordsById = new Map(records.map((record) => [toolId(record), inputOf(record)]));
-    const calls: Array<{
-      id: string;
-      name: string;
-      web: ReturnType<typeof webActivityKind>;
-      sites: Set<string>;
-      pageCount: number;
-      target: string;
-      durationMs: number | undefined;
-    }> = [];
     for (const part of content) {
-      if (part.type !== 'tool-call') continue;
+      if (part.type !== 'tool-call') {
+        if (part.type === 'text' && part.text.trim()) flush();
+        continue;
+      }
       const name = part.toolName;
-      if (TOOL_RUN_CARD_EXCLUDED.has(name)) continue;
+      if (TOOL_RUN_CARD_EXCLUDED.has(name)) {
+        flush();
+        continue;
+      }
+      if (name === 'read_attachment') flush();
       const key = stepKey(id, part.toolCallId);
       const state = displayedToolState(
         name,
@@ -1705,7 +1817,10 @@ function useSettledToolRun(): ToolRunView | null {
         status,
         surfaces.has(key) && !previews.has(key),
       );
-      if (state !== 'done') return null;
+      if (state !== 'done') {
+        flush();
+        continue;
+      }
       const record = recordsById.get(part.toolCallId);
       const input = inputOf(part.args) ?? record;
       const web = webActivityKind(name);
@@ -1734,73 +1849,14 @@ function useSettledToolRun(): ToolRunView | null {
           ? toolTargetOf(name, input)
           : '';
       const durationMs = typeof record?.durationMs === 'number' ? record.durationMs : undefined;
-      calls.push({ id: part.toolCallId, name, web, sites, pageCount, target, durationMs });
+      calls.push({
+        id: part.toolCallId, name, web, sites, pageCount, target, durationMs,
+        caption: activityCaption(record),
+      });
+      if (name === 'read_attachment') flush();
     }
-    if (!calls.length) return null;
-    const siteCount = new Set(calls.flatMap((call) => [...call.sites])).size;
-    const allWeb = calls.every((call) => call.web);
-    let title: string;
-    if (allWeb) {
-      const searches = calls.some((call) => call.web === 'search');
-      const reads = calls.some((call) => call.web === 'read');
-      if (searches) {
-        title = reads
-          ? t({ en: 'Researched the web', zh: '已检索并阅读网页' })
-          : t({ en: 'Searched the web', zh: '已搜索网页' });
-      } else {
-        const pages = calls.reduce((total, call) => total + call.pageCount, 0);
-        title =
-          pages <= 1
-            ? t({ en: 'Read a web page', zh: '已阅读网页' })
-            : t({ en: `Read ${pages} pages`, zh: `已阅读 ${pages} 个网页` });
-      }
-    } else if (calls.every((call) => isCodeTool(call.name))) {
-      title = t({ en: 'Ran code', zh: '已运行代码' });
-    } else if (calls.length === 1) {
-      title = pastVerbForTool(calls[0].name, t);
-    } else {
-      title = t({ en: `Used ${calls.length} tools`, zh: `使用了 ${calls.length} 个工具` });
-    }
-    const detailParts: string[] = [];
-    if (siteCount) {
-      detailParts.push(
-        t({
-          en: `${siteCount} ${siteCount === 1 ? 'site' : 'sites'}`,
-          zh: `${siteCount} 个网站`,
-        }),
-      );
-    } else if (calls.length > 1) {
-      detailParts.push(t({ en: `${calls.length} steps`, zh: `${calls.length} 个步骤` }));
-    }
-    const duration = formatDurationMs(sumDurations(calls.map((call) => call.durationMs)));
-    if (duration) detailParts.push(duration);
-    return {
-      title,
-      detail: detailParts.join(' · '),
-      steps: calls.map((call) => {
-        const meta: string[] = [];
-        if (call.web === 'search' && call.sites.size) {
-          meta.push(
-            t({
-              en: `${call.sites.size} ${call.sites.size === 1 ? 'site' : 'sites'}`,
-              zh: `${call.sites.size} 个网站`,
-            }),
-          );
-        }
-        const stepDuration = formatDurationMs(call.durationMs);
-        if (stepDuration) meta.push(stepDuration);
-        return {
-          id: call.id,
-          Icon: glyphForTool(call.name, Boolean(call.web), false).Glyph,
-          title:
-            call.web === 'read' && call.pageCount > 1
-              ? t({ en: `Read ${call.pageCount} pages`, zh: `已阅读 ${call.pageCount} 个网页` })
-              : pastVerbForTool(call.name, t),
-          target: call.target,
-          meta: meta.join(' · '),
-        };
-      }),
-    };
+    flush();
+    return runs;
   }, [content, id, previews, readOnly, records, status, steps, surfaces, t]);
 }
 
@@ -1915,22 +1971,18 @@ function ExecutionHistory() {
 function AssistantParts() {
   const { content, status } = useAuiState((state) => state.message);
   const running = status?.type === 'running';
-  const settledRun = useSettledToolRun();
+  const runs = useToolRuns();
   const partsRoot = useRef<HTMLDivElement>(null);
   const outlineCandidate =
     !running && content.some((part) => part.type === 'text' && /^ {0,3}#{1,3}\s/m.test(part.text));
   return (
     <>
-      {/* One quiet meta line above the prose: the settled tool trace and the
-          answer outline share a row instead of stacking two chrome rows.
-          The container collapses when neither disclosure exists. */}
-      <div className={activityStyles.metaLine}>
-        {settledRun && <ToolRunTrace run={settledRun} />}
-        {outlineCandidate && <AnswerOutline parts={partsRoot} />}
-      </div>
+      {outlineCandidate && <AnswerOutline parts={partsRoot} />}
       <div ref={partsRoot} className={activityStyles.parts}>
-        {running && <LiveActivity />}
-        <MessagePrimitive.Parts components={parts} />
+        <ToolRuns.Provider value={runs}>
+          <MessagePrimitive.Parts components={parts} />
+          {running && <LiveActivity />}
+        </ToolRuns.Provider>
         <ExecutionHistory />
       </div>
     </>

@@ -181,12 +181,28 @@ function CitationAnchor({
   if (!citation && isFileReference(href))
     return <TranscriptFileLink href={href}>{children}</TranscriptFileLink>;
   const snippet = typeof citationSnippet === 'string' ? citationSnippet : '';
-  if (citation && href)
+  if (citation && href) {
+    // React Markdown joins array props into strings. Read the original verified arrays.
+    const urls = node?.properties.citationUrls;
+    const titles = node?.properties.citationTitles;
+    const group = Array.isArray(urls) && Array.isArray(titles)
+      ? urls.map((url, i) => ({ url: String(url), title: String(titles[i]) }))
+      : undefined;
     return (
-      <EvidenceCitation href={href} className={className} description={snippet} {...rest}>
+      <EvidenceCitation
+        href={href}
+        className={className}
+        description={snippet}
+        group={group}
+        title={rest.title}
+        aria-label={rest['aria-label']}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         {children}
       </EvidenceCitation>
     );
+  }
   const external = typeof href === 'string' && /^https?:\/\//i.test(href);
   const childText =
     typeof children === 'string'
@@ -291,9 +307,7 @@ function retrievedSourceKeyText(content: unknown): string {
   return [...keys].sort().join('\n');
 }
 
-export default function Markdown({
-  preprocess,
-}: Readonly<{ preprocess?: (text: string) => string }>) {
+export default function Markdown({ assistant }: Readonly<{ assistant: boolean }>) {
   const showMath = useDisplayPrefs((state) => state.showMath);
   const streaming = useAuiState(
     (state) =>
@@ -320,12 +334,11 @@ export default function Markdown({
   const { plugins: katex, pending } = useKatexPlugins(wantsMath);
   const mathReady = wantsMath && katex != null;
   const prepare = useCallback(
-    (raw: string) => {
-      const text = !part && preprocess ? preprocess(raw) : raw;
+    (text: string) => {
       if (pending && streaming) return text.slice(0, text.search(MATH_HINT)) + '⋯';
       return showMath ? mathText(text, streaming) : text;
     },
-    [part, pending, preprocess, showMath, streaming],
+    [pending, showMath, streaming],
   );
   const plugins = useMemo<
     NonNullable<Parameters<typeof MarkdownTextPrimitive>[0]['remarkPlugins']>
@@ -333,6 +346,7 @@ export default function Markdown({
     const syntax = mathReady ? mathRemarkPlugins : plainRemarkPlugins;
     let plugins: NonNullable<Parameters<typeof MarkdownTextPrimitive>[0]['remarkPlugins']> =
       streaming ? [...syntax, deferIncompleteFigures] : [...syntax];
+    if (assistant && !part) plugins.push([remarkVerifiedCitations, [], styles.citationLink]);
     if (part) {
       const normalized = prepare(part.text);
       const ranges =
@@ -351,7 +365,7 @@ export default function Markdown({
     if (retrievedSourceKeys.size)
       plugins = [...plugins, [remarkRedundantSourceList, retrievedSourceKeys]];
     return plugins;
-  }, [part, mathReady, streaming, prepare, retrievedSourceKeys]);
+  }, [assistant, part, mathReady, streaming, prepare, retrievedSourceKeys]);
   if (pending && !streaming) return <Skeleton data-typesetting className={styles.proseSkeleton} />;
   /* Reveal pacing lives upstream in streamPaint (adaptive backlog drain);
      assistant-ui's own smoothing would double-meter the text. */

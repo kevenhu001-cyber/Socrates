@@ -46,8 +46,11 @@ dropping it discards explicit `project-only` preferences.
 
 ## Tool activity captions
 
-The chat client labels tool rows from execution data by default. Set
-`CHAT_TOOL_SUMMARY=1` to generate a caption for each successful tool instead.
+For search, web reading, file reading and code execution, the chat model supplies
+a short public activitySummary with the call. The server separates it from the
+executable arguments and saves it as summary. Missing captions fall back to
+localized tool labels. Set `CHAT_TOOL_SUMMARY=1` to replace these captions with
+result-based summaries after successful execution.
 This sends an extra request to the conversation provider with excerpts of
 the user message, tool arguments and result. `CHAT_TOOL_SUMMARY_MODEL`
 overrides the model for these requests but does not enable them on its own.

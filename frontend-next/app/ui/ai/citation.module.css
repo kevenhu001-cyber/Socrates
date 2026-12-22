@@ -22,7 +22,7 @@ button[data-slot='citation-trigger'] {
 .mark img {
   inline-size: 100%;
   block-size: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 .preview {
   position: relative;
@@ -30,6 +30,8 @@ button[data-slot='citation-trigger'] {
   display: grid;
   gap: var(--sc-sp-2-5);
   inline-size: max-content;
+  max-block-size: calc(100dvh - 24px);
+  overflow-y: auto;
   max-inline-size: min(19rem, calc(100vw - 24px));
   padding: var(--sc-sp-3);
   overflow-wrap: anywhere;
@@ -80,8 +82,40 @@ button[data-slot='citation-trigger'] {
 .open svg {
   color: var(--sc-dimmed);
 }
+@media (pointer: coarse) {
+  .open {
+    min-block-size: var(--sc-control-touch);
+  }
+}
 @media (hover: hover) {
   .open:hover {
     text-decoration: underline;
   }
+}
+
+.sources {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sources li + li {
+  border-block-start: 1px solid var(--sc-line-soft);
+}
+.sources a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sc-sp-2);
+  min-block-size: var(--sc-control-touch);
+  padding-block: var(--sc-sp-2);
+  color: inherit;
+  text-decoration: none;
+}
+.sources a:is(:hover, :focus-visible) .label {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.sources a > svg {
+  color: var(--sc-dimmed);
 }

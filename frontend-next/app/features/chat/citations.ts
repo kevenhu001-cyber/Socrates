@@ -260,6 +260,8 @@ function insertCitations(
           result.push({ type: 'text', value: child.value.slice(cursor - from, offset - from) });
       } else if (child.type !== 'text' || cursor === from) result.push(child);
       else result.push({ type: 'text', value: child.value.slice(cursor - from) });
+      // One trigger per claim boundary. PDF pages keep their own viewer controls.
+      const web = [...links.values()].filter((link) => link.kind !== 'pdf-page');
       for (const source of links.values()) {
         if (source.kind === 'pdf-page') {
           result.push({
@@ -272,6 +274,7 @@ function insertCitations(
           });
           continue;
         }
+        if (source !== web[0]) continue;
         const title = source.title.replace(/\s+/g, ' ').trim() || source.host;
         result.push({
           type: 'link',
@@ -284,6 +287,12 @@ function insertCitations(
               target: '_blank',
               rel: ['noopener', 'noreferrer'],
               ariaLabel: title === source.host ? source.host : `${title} · ${source.host}`,
+              ...(web.length > 1
+                ? {
+                    citationUrls: web.map((link) => link.url),
+                    citationTitles: web.map((link) => link.title || link.host),
+                  }
+                : {}),
               ...(source.snippet ? { citationSnippet: source.snippet } : {}),
             },
           },
@@ -395,11 +404,16 @@ export const remarkVerifiedCitations: Plugin<[CitationPart['ranges'], string], R
     const text = String(file.value);
     const visit = (node: Root | RootContent) => {
       if (node.type === 'link' || node.type === 'linkReference') return;
-      if (node.type === 'paragraph') insertCitations(node, text, ranges, className);
+      if (ranges.length && node.type === 'paragraph') insertCitations(node, text, ranges, className);
       if (node.type === 'text') node.value = stripCitationMarkers(node.value);
       if ('children' in node) for (const child of node.children) visit(child as RootContent);
     };
     visit(tree);
+    tree.children = tree.children.filter(
+      (node) =>
+        node.type !== 'paragraph' ||
+        node.children.some((child) => child.type !== 'text' || child.value.trim()),
+    );
   };
 
 /**
@@ -407,14 +421,11 @@ export const remarkVerifiedCitations: Plugin<[CitationPart['ranges'], string], R
  * prose. The prompt forbids them, but models add them anyway and the reader
  * sees raw bracket noise; the sources themselves stay in the search tool row.
  *
- * Protected content is stashed first: fenced and inline code, `\(…\)`, `\[…\]`
- * and `$…$` math (a[1] indexing must survive), markdown links `[1](url)` and
- * reference definitions `[1]: url` (a following `(`/`:` cancels the strip).
- *
- * Ported from `frontend/src/render/text.ts`; idempotent, so the streaming
- * preprocessor can call it every frame.
+ * Run on prose nodes after insertion so Markdown offsets stay exact. The
+ * tree visitor skips links, code and math. Keep raw math protected as well
+ * when typesetting is disabled.
  */
-export function stripCitationMarkers(value: string): string {
+function stripCitationMarkers(value: string): string {
   let text = String(value ?? '');
   if (text.indexOf('[') === -1 && text.indexOf('【') === -1) return text;
   const stash: string[] = [];
@@ -427,6 +438,12 @@ export function stripCitationMarkers(value: string): string {
   text = text.replace(/\\\[[\s\S]+?\\\]/g, keep);
   text = text.replace(/\\\([\s\S]+?\\\)/g, keep);
   text = text.replace(/\$[^$\n]+\$/g, keep);
+  // Remove the envelope first, including nested [1], [2] and empty slots.
+  // A real page title or URL is reader content and must survive.
+  text = text.replace(
+    /[ \t]?\[referenced[ \t]+pages?[ \t]*[:：](?:[ \t,，;；\d–~-]|\[[\d ,，–~-]+\]|【[\d ,，–~-]+】)*\](?!\s*[(：:])/gi,
+    '',
+  );
   text = text.replace(
     /[ \t]?((?:[[【]\d{1,3}(?:\s*[,，\-–~]\s*\d{1,3}){0,3}[\]】])+)(?!\s*[(（:[])/g,
     (match, run: string) => {

@@ -170,6 +170,10 @@ export function getWebSearchRoutingPrompt() {
   return loadPrompt(path.resolve(REPO_ROOT, 'prompts/web-search-routing.md'));
 }
 
+export function getToolActivityCaptionPrompt() {
+  return loadPrompt(path.resolve(REPO_ROOT, 'prompts/tool-activity-caption.md'));
+}
+
 export function getAnswerRecoveryPrompt() {
   return loadPrompt(path.resolve(REPO_ROOT, 'prompts/answer-recovery.md'));
 }

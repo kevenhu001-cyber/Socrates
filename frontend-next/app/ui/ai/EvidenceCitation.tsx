@@ -3,24 +3,24 @@ import { useMediaQuery } from '@mantine/hooks';
 import { useState, type ComponentPropsWithoutRef } from 'react';
 import { faviconUrlOf } from '@socrates/core/toolCardModel';
 import { useLanguage } from '../../lib/language';
-import { ArrowUpRightIcon } from '../icons';
+import { ArrowUpRightIcon, GlobeIcon } from '../icons';
 import styles from './citation.module.css';
 
-type CitationProps = ComponentPropsWithoutRef<'a'> & { href: string; description?: string };
+type CitationProps = ComponentPropsWithoutRef<'a'> & {
+  href: string;
+  description?: string;
+  group?: { url: string; title: string }[];
+};
 
 export function CitationMark({ href, className }: Readonly<{ href: string; className?: string }>) {
   const [broken, setBroken] = useState(false);
   const url = faviconUrlOf(href);
-  const { hostname } = new URL(href);
   return (
     <span className={className ?? styles.mark} data-citation-mark aria-hidden>
       {url && !broken ? (
         <img src={url} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
       ) : (
-        hostname
-          .replace(/^www\./, '')
-          .slice(0, 1)
-          .toUpperCase()
+        <GlobeIcon size={14} />
       )}
     </span>
   );
@@ -35,12 +35,31 @@ export function EvidenceCitation({
   className,
   title,
   description,
+  group,
   ...anchor
 }: CitationProps) {
   const t = useLanguage();
   const touch = useMediaQuery('(hover: none), (pointer: coarse)');
   const domain = new URL(href).hostname.replace(/^www\./, '');
-  const preview = (
+  const label = group
+    ? t({ en: `${domain} and ${group.length - 1} more`, zh: `${domain} 等 ${group.length} 个来源` })
+    : anchor['aria-label'];
+  const preview = group ? (
+    <ul className={styles.sources}>
+      {group.map((source) => (
+        <li key={source.url}>
+          <a href={source.url} target="_blank" rel="noopener noreferrer">
+            <CitationMark href={source.url} />
+            <span className={styles.headingCopy}>
+              <span className={styles.label}>{source.title}</span>
+              <span className={styles.domain}>{new URL(source.url).hostname.replace(/^www\./, '')}</span>
+            </span>
+            <ArrowUpRightIcon size={16} />
+          </a>
+        </li>
+      ))}
+    </ul>
+  ) : (
     <>
       <div className={styles.sourceHeading}>
         <CitationMark key={href} href={href} />
@@ -52,7 +71,7 @@ export function EvidenceCitation({
       {description && <p className={styles.snippet}>{description}</p>}
       <a className={styles.open} href={href} target="_blank" rel="noopener noreferrer">
         <span>{t({ en: 'Open source', zh: '打开来源' })}</span>
-        <ArrowUpRightIcon size={14} />
+        <ArrowUpRightIcon size={16} />
       </a>
     </>
   );
@@ -63,18 +82,19 @@ export function EvidenceCitation({
     align: 'start' as const,
   };
   const chip = (
-    <>
+    <span data-citation-pill>
       <CitationMark key={href} href={href} />
       <span data-citation-label>{children}</span>
-    </>
+      {group && <span data-citation-count>+{group.length - 1}</span>}
+    </span>
   );
-  return touch ? (
+  return touch || group ? (
     <Popover.Root>
       <Popover.Trigger asChild>
         <button
           type="button"
           className={className}
-          aria-label={anchor['aria-label']}
+          aria-label={label}
           data-slot="citation-trigger"
         >
           {chip}
@@ -89,7 +109,7 @@ export function EvidenceCitation({
   ) : (
     <HoverCard.Root openDelay={220} closeDelay={160}>
       <HoverCard.Trigger asChild>
-        <a {...anchor} href={href} title={title} className={className} data-slot="citation-trigger">
+        <a {...anchor} href={href} className={className} data-slot="citation-trigger">
           {chip}
         </a>
       </HoverCard.Trigger>

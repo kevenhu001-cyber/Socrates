@@ -46,6 +46,30 @@ function sourceListChildren(text: string, urls: readonly string[]) {
   return tree.children;
 }
 
+describe('assistant page markers', () => {
+  it('removes empty and numbered wrappers without shifting verified claims', () => {
+    const children = citedChildren(
+      '前文 [Referenced pages:,,] 后文。 [Referenced pages: [1], [2], 【3】]',
+      '后文',
+    );
+    expect(children[0]).toMatchObject({ type: 'text', value: '前文 后文。' });
+    expect(children[1]).toMatchObject({ type: 'link', url: 'https://nodejs.org/blog/release/0' });
+    expect(children.slice(2).some((node) => node.type === 'text' && node.value)).toBe(false);
+  });
+
+  it('preserves examples, links and named pages without inventing sources', () => {
+    const marker = '[Referenced pages:,,]';
+    const children = citedChildren(
+      'Answer ' + marker + ' `' + marker + '` ' + marker + '(https://example.org) [Referenced pages: Appendix]',
+      [],
+    );
+    expect(children[0]).toMatchObject({ type: 'text', value: 'Answer ' });
+    expect(children[1]).toMatchObject({ type: 'inlineCode', value: marker });
+    expect(children.filter((node) => node.type === 'link')).toHaveLength(1);
+    expect(children.at(-1)).toMatchObject({ value: ' [Referenced pages: Appendix]' });
+  });
+});
+
 describe('compactBareUrlLabel', () => {
   it('keeps a bare source URL readable without its scheme', () => {
     expect(

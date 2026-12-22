@@ -11,10 +11,45 @@ import {
   truncatedArgumentsHint,
   validateToolArguments,
 } from '../../../services/tools/toolCallSafety.js';
+import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
+import { normalizeSummary } from '../../../services/turnSummary.js';
+import type { JsonSchemaNode } from '../../../services/tools/toolCallSafety.js';
 import { toolArgumentPolicy } from '../../../services/tools/toolArgumentPolicy.js';
 import { hashToolArguments } from '../../../services/tools/toolTurnPolicy.js';
 import type { StreamToolContext } from './toolContext.js';
 import type { PreparedCall, ToolCall } from './types.js';
+
+const captionedTools = new Set<string>([
+  TOOL_NAMES.webSearch,
+  TOOL_NAMES.webFetch,
+  TOOL_NAMES.codeInterpreter,
+  TOOL_NAMES.readAttachment,
+  TOOL_NAMES.imageSearch,
+]);
+
+// The model supplies a public caption alongside the executable arguments.
+// Keep the registry and executor schemas unchanged, including duplicate identity.
+function captionSchema(schema: JsonSchemaNode, description: string): JsonSchemaNode {
+  return {
+    ...schema,
+    properties: {
+      activitySummary: { type: 'string', description },
+      ...schema.properties,
+    },
+  };
+}
+
+export function withActivityCaptions(
+  definitions: StreamToolContext['toolDefs'],
+  description: string | null,
+): StreamToolContext['toolDefs'] {
+  if (!description) return definitions;
+  return definitions.map((definition) => {
+    const fn = definition.function;
+    if (!fn?.name || !captionedTools.has(fn.name) || !fn.parameters) return definition;
+    return { ...definition, function: { ...fn, parameters: captionSchema(fn.parameters, description) } };
+  });
+}
 
 export function prepareToolBatch(
   calls: ToolCall[],
@@ -93,7 +128,9 @@ export function prepareToolBatch(
      tool-specific validator run it here instead of the generic schema
      pass. */
     const argumentPolicy = toolArgumentPolicy(resolved.name);
-    const repaired = repairToolArguments(call.function?.arguments, schema || undefined, {
+    const captioned = captionedTools.has(toolName);
+    const repairSchema = schema && captioned ? captionSchema(schema, '') : schema;
+    const repaired = repairToolArguments(call.function?.arguments, repairSchema || undefined, {
       dropUnknown: argumentPolicy.dropUnknown,
       toolName: resolved.name || undefined,
     });
@@ -108,6 +145,11 @@ export function prepareToolBatch(
       );
     }
     const args = (repaired.ok ? repaired.value : {}) as Record<string, unknown>;
+    const caption = captioned ? args.activitySummary : undefined;
+    if (captioned) delete args.activitySummary;
+    const summary = typeof caption === 'string' && !/https?:\/\/|`|[<>]/i.test(caption)
+      ? normalizeSummary(caption, 80)
+      : null;
     /* Persist the repaired arguments back onto the call so the
      assistant-message echo below replays the same canonical JSON the
      executor consumed rather than the raw (possibly malformed)
@@ -193,6 +235,9 @@ export function prepareToolBatch(
         }
       }
     }
-    return { call, toolName, registryEntry, args, rejection, registeredArgumentsHash };
+    return {
+      call, toolName, registryEntry, args, rejection, registeredArgumentsHash,
+      ...(summary && !rejection ? { summary } : {}),
+    };
   });
 }

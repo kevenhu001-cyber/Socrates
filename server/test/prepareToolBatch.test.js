@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { prepareToolBatch } from '../src/routes/chat/pipeline/prepareToolBatch.js';
+import { prepareToolBatch, withActivityCaptions } from '../src/routes/chat/pipeline/prepareToolBatch.js';
 import { createToolTurnPolicy } from '../src/services/tools/toolTurnPolicy.js';
 import { createConnectorActivation } from '../src/services/integrations/connectorCatalog.js';
 
@@ -91,4 +91,34 @@ test('fuzzy resolution cannot authorize an effectful tool', () => {
   assert.equal(prepared.rejection.code, 'unknown_tool');
   assert.equal(prepared.registeredArgumentsHash, null);
   assert.equal(ctx.toolPolicy.snapshot().callsUsed, 0);
+});
+
+test('model caption travels outside execution, validation, replay arguments and duplicate keys', () => {
+  const ctx = makeContext();
+  const schema = { type: 'object', properties: { query: { type: 'string' } }, additionalProperties: false };
+  ctx.schemaForTool = () => schema;
+  const defs = [{ function: { name: 'web_search', parameters: schema } }];
+  const [offered] = withActivityCaptions(defs, 'Public activity caption');
+  assert.equal(offered.function.parameters.properties.activitySummary.type, 'string');
+  assert.equal(schema.properties.activitySummary, undefined);
+  const [first, repeat] = prepareToolBatch([
+    call('a', 'web_search', { query: 'orbit', activitySummary: '查找月球轨道参数。' }),
+    call('b', 'web_search', { query: 'orbit', activitySummary: '核对月球轨道' }),
+  ], ctx, ['web_search']);
+  assert.equal(first.summary, '查找月球轨道参数');
+  assert.deepEqual(first.args, { query: 'orbit' });
+  assert.deepEqual(JSON.parse(first.call.function.arguments), first.args);
+  assert.equal(repeat.rejection.code, 'duplicate_tool_call');
+  assert.equal(repeat.summary, undefined);
+});
+
+test('code captions never become executable input, even when unsuitable for display', () => {
+  const [first, second] = prepareToolBatch([
+    call('a', 'code_interpreter', { code: 'print(2)', activitySummary: 'Calculate the mean' }),
+    call('b', 'code_interpreter', { code: 'print(3)', activitySummary: 'https://example.org/private' }),
+  ], makeContext(), ['code_interpreter']);
+  assert.equal(first.summary, 'Calculate the mean');
+  assert.deepEqual(first.args, { code: 'print(2)' });
+  assert.equal(second.summary, undefined);
+  assert.deepEqual(second.args, { code: 'print(3)' });
 });

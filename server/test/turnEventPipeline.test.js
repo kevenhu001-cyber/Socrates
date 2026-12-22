@@ -291,9 +291,14 @@ test(
       if (providerRequests === 1) {
         assert.ok(body.tools.some((tool) => tool.function.name === 'render_intelligent_ui'));
         assert.ok(!body.tools.some((tool) => tool.function.name === 'patch_intelligent_ui'));
+        const fetchTool = body.tools.find((tool) => tool.function.name === 'web_fetch');
+        assert.match(fetchTool.function.parameters.properties.activitySummary.description, /caption/);
         return response({
           tool_calls: [
-            call(0, 'fetch', 'web_fetch', { url: 'https://evidence.test/guide' }),
+            call(0, 'fetch', 'web_fetch', {
+              url: 'https://evidence.test/guide',
+              activitySummary: 'Check the official result in the guide',
+            }),
             call(1, 'ui', 'render_intelligent_ui', { version: 1, nodes: [node] }),
           ],
         });
@@ -353,6 +358,10 @@ test(
       .map((text) => JSON.parse(text.split('data: ')[1]));
     const runtime = events.reduce(reduceTurnEvent, null);
     assert.equal(providerRequests, 3);
+    const use = frames.find((text) => text.startsWith('event: tool_use'));
+    const [fetchCall] = JSON.parse(use.split('data: ')[1]);
+    assert.equal(fetchCall.summary, 'Check the official result in the guide');
+    assert.equal(fetchCall.input.activitySummary, undefined);
     assert.equal(runtime.lifecycle, 'done');
     assert.equal(runtime.sources[0].url, 'https://evidence.test/guide');
     assert.equal(runtime.claims[0].quote, 'The official result is 42.');

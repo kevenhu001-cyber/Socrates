@@ -11,12 +11,9 @@
 .entry [data-slot='trace-line'] {
   min-block-size: var(--sc-control-small);
 }
-.entry [data-slot='trace-icon'] {
-  inline-size: var(--sc-sp-4);
-}
-.entry [data-slot='trace-icon'] > :is(svg, img) {
-  width: var(--sc-sp-4);
-  height: var(--sc-sp-4);
+.runTrace .runIcon > :is(svg, img) {
+  width: 18px;
+  height: 18px;
 }
 .entry .title,
 .entry .target {
@@ -62,29 +59,6 @@
     color: var(--sc-text);
   }
 }
-/* Settled trace + outline share one meta line above the prose (trace left,
-   outline right) instead of stacking two chrome rows. The expanded step
-   list flows inside the trace's flex item, under its trigger. */
-.metaLine {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--sc-sp-2);
-  margin-block-end: var(--sc-sp-1-5);
-}
-.metaLine:empty {
-  display: none;
-}
-.metaLine .runTrace {
-  flex: 1 1 auto;
-  margin-block: 0;
-}
-.metaLine .runTitle {
-  flex: 0 1 auto;
-}
-.metaLine .outline {
-  flex: none;
-  margin-block-end: 0;
-}
 .parts {
   display: contents;
 }
@@ -120,7 +94,54 @@
    The disclosure opens into a thin inline step list with a single rule. */
 .runTrace {
   min-inline-size: 0;
-  margin-block: 0 var(--sc-sp-1-5);
+  margin-block: var(--sc-sp-4);
+  color: var(--sc-dimmed);
+}
+.runTrace:first-child {
+  margin-block-start: 0;
+}
+.runTrace:last-child {
+  margin-block-end: 0;
+}
+.runTrace + .runTrace {
+  margin-block-start: var(--sc-sp-2);
+}
+.runTrace .imageDetail,
+.runTrace .targetDetail {
+  margin: var(--sc-sp-1) 0 var(--sc-sp-2) var(--sc-sp-2);
+  padding-block: var(--sc-sp-1);
+  padding-inline-start: var(--sc-sp-4);
+  border-inline-start: 1px solid var(--sc-line-soft);
+}
+.targetDetail {
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  overflow-wrap: anywhere;
+}
+.thumbnail {
+  display: block;
+  min-inline-size: var(--sc-control-touch);
+  min-block-size: var(--sc-control-touch);
+  max-inline-size: 100%;
+  padding: 0;
+  background: transparent;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  overflow-wrap: anywhere;
+  border: 0;
+  border-radius: var(--sc-radius-control);
+  cursor: zoom-in;
+}
+.thumbnail img {
+  display: block;
+  max-inline-size: min(9rem, 100%);
+  max-block-size: 6rem;
+  border-radius: inherit;
+  border: 1px solid var(--sc-line);
+}
+.thumbnail:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
 }
 .runTrigger {
   display: flex;
@@ -136,7 +157,10 @@
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-snug);
 }
-.runTrace .runTrigger:is(:hover, :focus-visible, [aria-expanded='true']) {
+.runTrace .runTrigger[aria-expanded='true'] {
+  color: var(--sc-dimmed);
+}
+.runTrace .runTrigger:is(:hover, :focus-visible) {
   background: transparent;
   color: var(--sc-text);
 }
@@ -153,15 +177,15 @@
   flex: 1;
   padding-block: 0;
   gap: var(--sc-sp-2);
-  font-size: var(--sc-fs-md);
-  line-height: var(--sc-leading-table);
+  font-size: var(--sc-fs-body);
+  line-height: var(--sc-leading-normal);
   color: inherit;
 }
 .runTrace .runIcon {
   color: inherit;
 }
 .entry[data-status='running'] .runIcon {
-  color: var(--sc-text);
+  color: var(--sc-dimmed);
 }
 .runDot {
   flex: none;
@@ -172,7 +196,7 @@
   flex: 0 1 auto;
   min-inline-size: 0;
   overflow: hidden;
-  font-weight: var(--sc-weight-medium);
+  font-weight: var(--sc-weight-regular);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -231,7 +255,7 @@
 }
 .runTrace .runHeader .runDetail {
   margin-inline-start: 0;
-  flex: 0 1 auto;
+  flex: 0 3 auto;
   min-inline-size: 0;
   overflow: hidden;
   color: var(--sc-dimmed);
@@ -290,19 +314,11 @@
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .runTrace .runTrigger,
-  .entry [data-slot='trace-line'] {
+  .runTrace .runTrigger {
     min-block-size: var(--sc-control-touch);
   }
 }
 @media (max-width: 30em) {
-  .metaLine {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-  .metaLine .runTrace {
-    flex-basis: max-content;
-  }
   .runStep {
     grid-template-columns: var(--sc-sp-4) minmax(0, 1fr);
     row-gap: var(--sc-sp-0-5);

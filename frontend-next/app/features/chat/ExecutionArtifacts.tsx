@@ -44,6 +44,19 @@ type ImageSelection = {
   origin: HTMLElement;
   closing?: boolean;
 };
+const UploadedImages = createContext<ReadonlyMap<string, SentImage>>(new Map());
+
+export function useViewedImage(fileId: unknown) {
+  const images = useContext(UploadedImages);
+  const select = useContext(PreviewImages);
+  const image = typeof fileId === 'string' ? images.get(fileId) : undefined;
+  if (!image || !select) return null;
+  return {
+    image,
+    open: (origin: HTMLElement) => select({ images: [image], index: 0, origin }),
+  };
+}
+
 const PreviewImages = createContext<((selection: ImageSelection) => void) | null>(null);
 
 export function TranscriptFilesProvider({
@@ -57,13 +70,27 @@ export function TranscriptFilesProvider({
 }) {
   const t = useLanguage();
   const index = useMemo(() => new Map(messages?.map((row) => [messageId(row), row])), [messages]);
+  // Match reads only against uploaded images in this conversation. Never
+  // construct a preview URL from an arbitrary model-provided file ID.
+  const images = useMemo(() => {
+    const uploaded = new Map<string, SentImage>();
+    for (const row of messages ?? []) {
+      if (row.role !== 'user' || !row.attachments?.length) continue;
+      for (const image of sentImages(row, messageFiles(row))) {
+        if (image.key.startsWith('file:')) uploaded.set(image.key.slice(5), image);
+      }
+    }
+    return uploaded;
+  }, [messages]);
   const [selected, select] = useState<ConversationFile | null>(null);
   const [gallery, setGallery] = useState<ImageSelection | null>(null);
   // Read-only shares don't mount a workspace. Keep their preview in a modal.
   return (
     <StoredTurns.Provider value={index}>
       <PreviewFile.Provider value={onPreview ?? select}>
-        <PreviewImages.Provider value={setGallery}>{children}</PreviewImages.Provider>
+        <PreviewImages.Provider value={setGallery}>
+          <UploadedImages.Provider value={images}>{children}</UploadedImages.Provider>
+        </PreviewImages.Provider>
       </PreviewFile.Provider>
       {gallery && (
         <SentImageLightbox

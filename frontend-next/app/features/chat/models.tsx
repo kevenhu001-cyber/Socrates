@@ -10,6 +10,8 @@ import { shouldReduceMotion } from '../../lib/motionPreference';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import {
+  ChatIcon,
+  ExamsIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   CheckIcon,
@@ -420,11 +422,17 @@ export function ChatModeSwitch({
       }}
       aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
     >
-      <SegmentedControl.Option value="chat">
-        {t({ en: 'Chat', zh: '聊天' })}
+      <SegmentedControl.Option
+        value="chat"
+        aria-label={t({ en: 'Chat', zh: '聊天' })}
+      >
+        <ChatIcon size={22} />
       </SegmentedControl.Option>
-      <SegmentedControl.Option value="tutor">
-        {t({ en: 'Tutor', zh: '辅导' })}
+      <SegmentedControl.Option
+        value="tutor"
+        aria-label={t({ en: 'Tutor', zh: '辅导' })}
+      >
+        <ExamsIcon size={23} />
       </SegmentedControl.Option>
     </SegmentedControl>
   );
