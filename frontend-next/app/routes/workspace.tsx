@@ -593,7 +593,7 @@ export default function Workspace() {
       inert={(mobile && drawerOpened) || undefined}
       withBorder={false}
       disabled={settingsPage}
-      data-reference-chrome={homePage || pluginsPage || tasksPage || undefined}
+      data-quiet-chrome={homePage || pluginsPage || tasksPage || undefined}
       data-flat-chrome={morePage || undefined}
       data-tabbed={tabbed || undefined}
       data-phone-chat={(keyboardAware && tabbed) || undefined}
@@ -616,19 +616,6 @@ export default function Workspace() {
           data-chat-header={homePage || activeThread || undefined}
           data-thread={activeThread || undefined}
         >
-          {activeThread && account.data && (
-            <ButtonLink
-              as={Link}
-              to="/"
-              color="secondary"
-              variant="ghost"
-              size="md"
-              className={styles.chromeButton}
-              aria-label={t({ en: 'New chat', zh: '新对话' })}
-            >
-              <NewChatIcon size={20} />
-            </ButtonLink>
-          )}
           <IconButton
             className={styles.chromeButton}
             onClick={open}
@@ -2084,7 +2071,7 @@ function RecentLink({
   const returnToRow = useRef(false);
   const renameDone = useRef(false);
   /* Press-and-hold opens the row menu on touch devices, where the overflow
-     button stays hidden to keep the reference's clean rows. */
+     button stays hidden to keep the rows quiet. */
   const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const holdFired = useRef(false);
   const holdStart = useRef<{ x: number; y: number } | null>(null);

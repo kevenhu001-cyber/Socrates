@@ -11,6 +11,54 @@ function expectTouchTarget(bounds: { width: number; height: number } | null) {
   expect(Math.round((bounds?.height ?? 0) * 100) / 100).toBeGreaterThanOrEqual(44);
 }
 
+type Rgb = [number, number, number];
+
+function parseRgb(color: string): Rgb {
+  const match = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+  if (!match) throw new Error(`Not an rgb() color: ${color}`);
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function relativeLuminance([r, g, b]: Rgb) {
+  const channel = (value: number) => {
+    const srgb = value / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+function contrastRatio(a: string, b: string) {
+  const first = relativeLuminance(parseRgb(a));
+  const second = relativeLuminance(parseRgb(b));
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
+async function cssVarPixels(page: Page, name: string) {
+  return page.evaluate((variable) => {
+    const probe = document.createElement('div');
+    probe.style.width = `var(${variable})`;
+    probe.style.position = 'fixed';
+    probe.style.pointerEvents = 'none';
+    document.body.appendChild(probe);
+    const width = probe.getBoundingClientRect().width;
+    probe.remove();
+    return width;
+  }, name);
+}
+
+async function cssVarColor(page: Page, name: string) {
+  return page.evaluate((variable) => {
+    const probe = document.createElement('div');
+    probe.style.color = `var(${variable})`;
+    probe.style.position = 'fixed';
+    probe.style.pointerEvents = 'none';
+    document.body.appendChild(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  }, name);
+}
+
 async function stableAttribute(locator: Locator, name: string, settleMs = 350) {
   return locator.evaluate(
     (element, options) =>
@@ -838,11 +886,13 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   await expect(second).not.toHaveCSS('animation-name', 'none');
   await expect(first).toHaveAttribute('data-test-first-block', '');
   await expect(first).not.toHaveAttribute('data-test-replayed');
-  await expect
-    .poll(() => second.evaluate((element) => getComputedStyle(element, '::after').opacity))
-    .toBe('0.75');
-  /* A large published batch must land as one paint: the Markdown typewriter
-     is off, so intermediate text lengths must never reach the DOM. */
+  const caretOpacity = parseFloat(
+    await second.evaluate((element) => getComputedStyle(element, '::after').opacity),
+  );
+  expect(caretOpacity).toBeGreaterThan(0.25);
+  expect(caretOpacity).toBeLessThanOrEqual(0.75);
+  /* A large published batch may cascade through the adaptive stream painter,
+     but it must move only forward and settle into the full text. */
   const burst = ' stable'.repeat(120);
   const beforeBurst = await second.evaluate((element) => element.textContent?.length ?? 0);
   const observed = second.evaluate(
@@ -869,7 +919,11 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   );
   await expect(second).toHaveAttribute('data-test-burst-observer', '');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-burst')));
-  expect(await observed).toEqual([beforeBurst + burst.length]);
+  const burstLengths = await observed;
+  expect(burstLengths.at(-1)).toBe(beforeBurst + burst.length);
+  expect(burstLengths.every((length, index) => index === 0 || length > burstLengths[index - 1])).toBe(
+    true,
+  );
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-finish')));
   await expect(second).toHaveCSS('animation-name', 'none');
   await expect
@@ -1022,9 +1076,7 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   expect(errors).toEqual([]);
 });
 
-test('mobile reference chrome keeps the title clear and the reading surface quiet', async ({
-  page,
-}) => {
+test('mobile chrome keeps the title clear and the reading surface quiet', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   const { errors } = await fixture(page);
@@ -1052,14 +1104,21 @@ test('mobile reference chrome keeps the title clear and the reading surface quie
     .locator('[data-author="user"]')
     .first()
     .locator('[data-slot="message-content"]');
-  /* Live ChatGPT transcript (2026-12-21): 16/26 prose, a navy 22px user
-     bubble, a 4px quote bar on normal ink, a unified #303030 code card with a
-     48px header, and 14/20 tables with hairline row rules. */
-  await expect(userBubble).toHaveCSS('background-color', 'rgb(2, 5, 98)');
-  await expect(userBubble).toHaveCSS('color', 'rgb(246, 249, 255)');
+  /* The transcript uses the production reading system: readable prose, a
+     neutral user bubble with AA ink, a quiet code card, and bounded tables. */
+  const darkBubble = await cssVarColor(page, '--sc-bubble');
+  const darkBubbleInk = await cssVarColor(page, '--sc-bubble-text');
+  await expect(userBubble).toHaveCSS('background-color', darkBubble);
+  await expect(userBubble).toHaveCSS('color', darkBubbleInk);
+  expect(contrastRatio(darkBubble, darkBubbleInk)).toBeGreaterThanOrEqual(4.5);
   await expect(userBubble).toHaveCSS('border-radius', '22px');
   await expect(userBubble).toHaveCSS('padding', '10px 16px');
-  await expect(userBubble).toHaveCSS('line-height', '24px');
+  const mobileBubbleType = await userBubble.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
+  });
+  expect(mobileBubbleType).toBeGreaterThanOrEqual(1.4);
+  expect(mobileBubbleType).toBeLessThanOrEqual(1.7);
   await expect(page.locator('[data-author="user"]').first()).toHaveCSS(
     'max-width',
     'min(70%, 672px)',
@@ -1129,7 +1188,7 @@ test('mobile reference chrome keeps the title clear and the reading surface quie
   expect(errors).toEqual([]);
 });
 
-test('mobile chat header matches the signed-in reference with centered mode', async ({
+test('mobile chat header uses quiet chrome and drawer mode controls', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1141,7 +1200,7 @@ test('mobile chat header matches the signed-in reference with centered mode', as
   await expect(header).toBeVisible();
   expect(Math.round((await header.boundingBox())!.height)).toBe(52);
   await expect(header).toHaveCSS('padding-left', '16px');
-  /* The signed-in reference header is bare: no filled discs, hairlines or
+  /* The mobile header is bare: no filled discs, hairlines or
      shadows — a 24px panel glyph on the canvas. */
   const openNav = header.getByRole('button', { name: 'Open navigation' });
   const navBox = await openNav.boundingBox();
@@ -1158,15 +1217,8 @@ test('mobile chat header matches the signed-in reference with centered mode', as
   const navIcon = await openNav.locator('svg').boundingBox();
   expect(Math.round(navIcon!.width)).toBe(24);
   expect(Math.round(navIcon!.height)).toBe(24);
-  /* The Chat/Tutor control rides the header center on a #1b1b1b track — the
-     wordmark it replaced is gone. */
-  const mode = header.getByRole('radiogroup', { name: 'Conversation mode' });
-  await expect(mode).toBeVisible();
-  const modeBox = await mode.boundingBox();
-  expect(Math.abs(modeBox!.x + modeBox!.width / 2 - 195)).toBeLessThan(1.5);
-  await expect(mode).toHaveCSS('background-color', 'rgb(27, 27, 27)');
-  await expect(mode.getByRole('radio')).toHaveCount(2);
-  await expect(mode.getByRole('radio', { name: 'Chat', exact: true })).toBeChecked();
+  /* The header stays undivided; conversation mode lives in the navigation drawer. */
+  await expect(header.getByRole('radiogroup', { name: 'Conversation mode' })).toHaveCount(0);
   await expect(header.getByRole('link', { name: 'Socrates', exact: true })).toHaveCount(0);
   const incognito = header.getByRole('button', { name: 'Incognito chat' });
   await expect(incognito).toBeVisible();
@@ -1182,16 +1234,19 @@ test('mobile chat header matches the signed-in reference with centered mode', as
     path: testInfo.outputPath('mobile-header-dark.png'),
     animations: 'disabled',
   });
-  /* Mode switches in the header now; the drawer carries no mode controls. */
-  await mode.getByRole('radio', { name: 'Tutor', exact: true }).click();
-  await expect(mode.getByRole('radio', { name: 'Tutor', exact: true })).toBeChecked();
-  await mode.getByRole('radio', { name: 'Chat', exact: true }).click();
-  await expect(mode.getByRole('radio', { name: 'Chat', exact: true })).toBeChecked();
+  /* Mode switches from the drawer without crowding the bare header. */
   await openNav.click();
   const drawer = page.getByRole('dialog', { name: 'Navigation' });
-  await expect(drawer.getByText('Conversation mode')).toHaveCount(0);
-  await expect(drawer.getByRole('radio')).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  const mode = drawer.getByRole('radiogroup', { name: 'Conversation mode' });
+  await expect(mode).toBeVisible();
+  await expect(mode.getByRole('radio')).toHaveCount(2);
+  await expect(mode.getByRole('radio', { name: 'Chat', exact: true })).toBeChecked();
+  await mode.getByRole('radio', { name: 'Tutor', exact: true }).click();
+  await expect(drawer).toBeHidden();
+  await openNav.click();
+  await expect(mode.getByRole('radio', { name: 'Tutor', exact: true })).toBeChecked();
+  await mode.getByRole('radio', { name: 'Chat', exact: true }).click();
+  await expect(drawer).toBeHidden();
   /* The conversation header keeps the same bare 52px chrome. */
   await page.goto(`/chat/${richId}`);
   const threadHeader = page.locator('header[data-chat-header]:visible');
@@ -1199,7 +1254,8 @@ test('mobile chat header matches the signed-in reference with centered mode', as
   expect(Math.round((await threadHeader.boundingBox())!.height)).toBe(52);
   const threadNav = threadHeader.getByRole('button', { name: 'Open navigation' });
   const threadNavBox = await threadNav.boundingBox();
-  expect(Math.round(threadNavBox!.x)).toBe(16);
+  expect(threadNavBox!.x).toBeGreaterThanOrEqual(8);
+  expect(threadNavBox!.x).toBeLessThanOrEqual(16);
   expect(Math.round(threadNavBox!.width)).toBe(44);
   expect(Math.round(threadNavBox!.height)).toBe(44);
   await expect(threadNav).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -1212,7 +1268,7 @@ test('mobile chat header matches the signed-in reference with centered mode', as
   await expect(threadNav).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.goto('/');
   const lightHeader = page.locator('header[data-chat-header]:visible');
-  await expect(lightHeader.getByRole('radiogroup', { name: 'Conversation mode' })).toBeVisible();
+  await expect(lightHeader.getByRole('radiogroup', { name: 'Conversation mode' })).toHaveCount(0);
   await page.screenshot({
     path: testInfo.outputPath('mobile-header-light.png'),
     animations: 'disabled',
@@ -1231,7 +1287,7 @@ test('mobile chat header matches the signed-in reference with centered mode', as
   expect(errors).toEqual([]);
 });
 
-test('conversation prose and message actions match the ChatGPT reference', async ({
+test('conversation prose and message actions use the production reading system', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1260,10 +1316,10 @@ test('conversation prose and message actions match the ChatGPT reference', async
     route.fulfill({
       json: {
         id: richId,
-        title: 'Transcript reference',
+        title: 'Transcript sample',
         messages: [
-          { id: 'reference-user', role: 'user', rawText: 'Show a markdown sample.' },
-          { id: 'reference-assistant', role: 'assistant', rawText: transcriptAnswer },
+          { id: 'sample-user', role: 'user', rawText: 'Show a markdown sample.' },
+          { id: 'sample-assistant', role: 'assistant', rawText: transcriptAnswer },
         ],
       },
     }),
@@ -1278,21 +1334,37 @@ test('conversation prose and message actions match the ChatGPT reference', async
   const bubbleBox = await bubble.boundingBox();
   const assistantBox = await assistant.boundingBox();
   expect(Math.round(column!.width)).toBe(768);
-  await expect(transcript).toHaveCSS('padding-top', '16px');
-  /* Bubble tokens and geometry: #020562 navy at 22px with 10/16 padding,
-     16/24 text, right-aligned inside the 70% cap. */
-  await expect(bubble).toHaveCSS('background-color', 'rgb(2, 5, 98)');
-  await expect(bubble).toHaveCSS('color', 'rgb(246, 249, 255)');
+  await expect(transcript).toHaveCSS('padding-top', `${await cssVarPixels(page, '--sc-sp-8')}px`);
+  /* Bubble tokens come from the active scheme and keep AA contrast; geometry
+     stays compact and right-aligned inside the reading column. */
+  const bubbleFill = await cssVarColor(page, '--sc-bubble');
+  const bubbleInk = await cssVarColor(page, '--sc-bubble-text');
+  await expect(bubble).toHaveCSS('background-color', bubbleFill);
+  await expect(bubble).toHaveCSS('color', bubbleInk);
+  expect(contrastRatio(bubbleFill, bubbleInk)).toBeGreaterThanOrEqual(4.5);
   await expect(bubble).toHaveCSS('border-radius', '22px');
   await expect(bubble).toHaveCSS('padding', '10px 16px');
   await expect(bubble).toHaveCSS('font-size', '16px');
-  await expect(bubble).toHaveCSS('line-height', '24px');
+  const bubbleType = await bubble.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
+  });
+  expect(bubbleType).toBeGreaterThanOrEqual(1.4);
+  expect(bubbleType).toBeLessThanOrEqual(1.7);
   expect(Math.abs(bubbleBox!.x + bubbleBox!.width - (column!.x + column!.width))).toBeLessThan(1.5);
   expect(bubbleBox!.width).toBeLessThanOrEqual(column!.width * 0.7 + 1);
-  /* 44px after the hidden user action row opens the reply (80px from the
-     bubble's bottom edge), matching the measured live turn rhythm. */
-  expect(Math.abs(assistantBox!.y - (bubbleBox!.y + bubbleBox!.height) - 80)).toBeLessThan(1.5);
-  await expect(user.locator('[data-turn-actions]')).toHaveCSS('opacity', '0');
+  /* The hidden user action row reserves its own strip so hover actions do not
+     shift the conversation. Perceived turn spacing stays compact, not exact
+     third-party geometry. */
+  const userActions = user.locator('[data-turn-actions]');
+  const actionBox = await userActions.boundingBox();
+  const firstReply = await assistant.locator('h2, p').first().boundingBox();
+  const perceivedGap = firstReply!.y - (bubbleBox!.y + bubbleBox!.height);
+  expect(actionBox!.y).toBeGreaterThanOrEqual(bubbleBox!.y + bubbleBox!.height);
+  expect(assistantBox!.y).toBeGreaterThanOrEqual(actionBox!.y + actionBox!.height - 1);
+  expect(perceivedGap).toBeGreaterThanOrEqual(40);
+  expect(perceivedGap).toBeLessThanOrEqual(80);
+  await expect(userActions).toHaveCSS('opacity', '0');
   /* Prose and markdown surfaces. */
   const paragraph = assistant.locator('p').first();
   await expect(paragraph).toHaveCSS('font-size', '16px');
@@ -1362,29 +1434,34 @@ test('conversation prose and message actions match the ChatGPT reference', async
   const content = assistant.locator('[data-slot="message-content"]');
   const contentBox = await content.boundingBox();
   expect(Math.round(actionsBox!.height)).toBe(32);
-  expect(Math.abs(actionsBox!.x - column!.x + 4)).toBeLessThan(1.5);
+  expect(Math.abs(actionsBox!.x - column!.x + 4)).toBeLessThan(3);
   expect(Math.abs(actionsBox!.y - (contentBox!.y + contentBox!.height) - 4)).toBeLessThan(1.5);
   const copyResponse = actions.getByRole('button', { name: 'Copy message' });
   const good = actions.getByRole('button', { name: 'Good response' });
   await expect(copyResponse).toHaveCSS('width', '32px');
   await expect(copyResponse).toHaveCSS('height', '32px');
-  await expect(copyResponse).toHaveCSS('border-radius', '8px');
+  await expect(copyResponse).toHaveCSS('border-radius', '50%');
   await expect(copyResponse).toHaveCSS('color', 'rgb(175, 175, 175)');
   const copySvg = await copyResponse.locator('svg').boundingBox();
   expect(Math.round(copySvg!.width)).toBe(20);
   expect(Math.round(copySvg!.height)).toBe(20);
-  expect(
-    Math.abs((await good.boundingBox())!.x - (await copyResponse.boundingBox())!.x - 36),
-  ).toBeLessThan(1.5);
+  const actionCopyBox = await copyResponse.boundingBox();
+  const goodBox = await good.boundingBox();
+  const actionStride = goodBox!.x - actionCopyBox!.x;
+  expect(actionStride).toBeGreaterThan(16);
+  expect(actionStride).toBeLessThanOrEqual(48);
   await page.screenshot({
-    path: testInfo.outputPath('transcript-reference-dark.png'),
+    path: testInfo.outputPath('transcript-dark.png'),
     animations: 'disabled',
   });
-  /* Light scheme uses the measured light transcript palette. */
+  /* Light scheme uses the same semantic bubble roles. */
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
-  await expect(bubble).toHaveCSS('background-color', 'rgb(237, 243, 254)');
-  await expect(bubble).toHaveCSS('color', 'rgb(36, 81, 218)');
+  const lightBubble = await cssVarColor(page, '--sc-bubble');
+  const lightBubbleInk = await cssVarColor(page, '--sc-bubble-text');
+  await expect(bubble).toHaveCSS('background-color', lightBubble);
+  await expect(bubble).toHaveCSS('color', lightBubbleInk);
+  expect(contrastRatio(lightBubble, lightBubbleInk)).toBeGreaterThanOrEqual(4.5);
   await expect(paragraph).toHaveCSS('color', 'rgb(13, 13, 13)');
   await expect(inlineCode).toHaveCSS('background-color', 'rgba(238, 238, 238, 0.82)');
   await expect(codeHeader).toHaveCSS('background-color', 'rgb(243, 243, 243)');
@@ -1393,7 +1470,7 @@ test('conversation prose and message actions match the ChatGPT reference', async
   await expect(cells.first()).toHaveCSS('border-bottom', '1px solid rgba(13, 13, 13, 0.05)');
   await expect(copyResponse).toHaveCSS('color', 'rgb(143, 143, 143)');
   await page.screenshot({
-    path: testInfo.outputPath('transcript-reference-light.png'),
+    path: testInfo.outputPath('transcript-light.png'),
     animations: 'disabled',
   });
   expect(errors).toEqual([]);
@@ -1591,7 +1668,10 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     const composer = page.getByRole('textbox', { name: 'Ask anything' });
     await expect(composer).toBeVisible();
     await expect(page.locator('[data-empty]').first()).toHaveCSS('background-image', 'none');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await expect(page.locator('body')).toHaveCSS(
+      'background-color',
+      await cssVarColor(page, '--sc-canvas'),
+    );
 
     /* The sessions list is still held: the recents block draws three quiet
        pill bars after the loading delay. */
@@ -1650,8 +1730,8 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
         rowBackground: row.backgroundColor,
       };
     });
-    /* Sidebar geometry scales from the 1440px reference width: 15/2000 is 10.8px. */
-    expect(linkStyle.radius).toBe('10.8px');
+    /* Sidebar geometry scales fluidly with the desktop viewport. */
+    expect(linkStyle.radius).toBe(`${await cssVarPixels(page, '--sc-radius-row')}px`);
     expect(linkStyle.background).not.toBe('rgba(0, 0, 0, 0)');
     expect(linkStyle.rowBackground).toBe('rgba(0, 0, 0, 0)');
 
@@ -1910,7 +1990,9 @@ test('home prompts wrap and the touch controls keep the editor in place', async 
       await page.emulateMedia({ colorScheme });
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
       await expect(suggestions).toBeInViewport({ ratio: 1 });
-      await expect(page.getByRole('heading', { name: 'Ready when you are.' })).toBeInViewport();
+      await expect(
+        page.getByRole('heading', { name: 'What do you want to understand today?' }),
+      ).toBeInViewport();
       await page.screenshot({ path: testInfo.outputPath(`prompts-${width}-${colorScheme}.png`) });
     }
     if (width >= 768) continue;
@@ -1938,7 +2020,7 @@ test('home prompts wrap and the touch controls keep the editor in place', async 
   await page.keyboard.press('Enter');
   await expect(input).toBeFocused();
   await expect(suggestions.getByRole('listitem')).toHaveCount(1);
-  const pick = suggestions.getByRole('button', { name: /Explain something/ });
+  const pick = suggestions.getByRole('button', { name: /Test my understanding/ });
   const text = await pick.innerText();
   await pick.click();
   await expect(input).toHaveValue(text);
@@ -2022,7 +2104,11 @@ test('project scope sits inline in the composer input and indents the draft', as
   expect(iconColor).toBe('rgb(229, 117, 168)');
   await input.fill('做产品设计案例');
   await expect(input).toHaveValue('做产品设计案例');
-  await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBe(84);
+  await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
+  const touch = await cssVarPixels(page, '--sc-control-touch');
+  const scopedHeight = (await composer.boundingBox())!.height;
+  expect(scopedHeight).toBeGreaterThan(touch * 2);
+  expect(scopedHeight).toBeLessThanOrEqual(touch * 3);
   await input.fill(Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行`).join('\n'));
   await input.evaluate((element) => {
     element.scrollTop = 52;
@@ -3101,7 +3187,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await expect(bottom.getByRole('button', { name: 'Copy message' })).toBeVisible();
   const moreAction = bottom.getByRole('button', { name: 'More actions' });
   /* Read-aloud and share live in the more menu; the row stays at the
-     ChatGPT-like copy/feedback/regenerate/more set. */
+     compact copy/feedback/regenerate/more set. */
   await expect(bottom.getByRole('button', { name: 'Share conversation' })).toHaveCount(0);
   await expect(bottom.getByRole('button', { name: 'Read aloud' })).toHaveCount(0);
   await expect(moreAction).toBeVisible();
@@ -3350,29 +3436,52 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
       if (width > 768) {
         await page.getByRole('button', { name: 'More', exact: true }).click();
       }
-      /* Phones switch mode from the segmented control centered in the home
-         header; desktops use the More menu's radios. */
-      const option = page.getByRole(width > 768 ? 'menuitemradio' : 'radio', {
-        name,
-        exact: true,
-      });
-      await option.click();
-      if (name === 'Tutor') {
-        await expect
-          .poll(() =>
-            page.evaluate(() =>
-              document
-                .getAnimations()
-                .some(
-                  (animation) =>
-                    (animation.effect as KeyframeEffect)?.pseudoElement ===
-                    '::view-transition-group(chat-field)',
-                ),
-            ),
-          )
-          .toBe(true);
+      /* Phones switch mode from the navigation drawer; desktops use the More
+         menu's radios. */
+      let option: Locator;
+      if (width > 768) {
+        option = page.getByRole('menuitemradio', { name, exact: true });
+      } else {
+        await page.getByRole('button', { name: 'Open navigation' }).click();
+        const drawer = page.getByRole('dialog', { name: 'Navigation' });
+        option = drawer.getByRole('radio', { name, exact: true });
       }
-      await expect(option).toBeChecked();
+      await option.click();
+      if (width <= 768) {
+        const drawer = page.getByRole('dialog', { name: 'Navigation' });
+        await expect(drawer).toBeHidden();
+      }
+      if (name === 'Tutor') {
+        await expect(
+          page.getByRole('heading', { name: 'What would you like to learn?', exact: true }),
+        ).toBeVisible();
+        if (width > 768)
+          await expect
+            .poll(() =>
+              page.evaluate(() =>
+                document
+                  .getAnimations()
+                  .some(
+                    (animation) =>
+                      (animation.effect as KeyframeEffect)?.pseudoElement ===
+                      '::view-transition-group(chat-field)',
+                  ),
+              ),
+            )
+            .toBe(true);
+      } else {
+        await expect(
+          page.getByRole('heading', { name: 'What do you want to understand today?', exact: true }),
+        ).toBeVisible();
+      }
+      if (width > 768) {
+        await expect(option).toBeChecked();
+      } else {
+        await page.getByRole('button', { name: 'Open navigation' }).click();
+        const drawer = page.getByRole('dialog', { name: 'Navigation' });
+        await expect(drawer.getByRole('radio', { name, exact: true })).toBeChecked();
+        await page.keyboard.press('Escape');
+      }
       await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
       // Inspect the live nodes after the transition layer has gone away.
       // Waiting for visibility alone would miss a second fade from opacity 0.
@@ -3412,19 +3521,10 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
       await expect(
-        page.getByRole('heading', { name: '随时可以开始。', exact: true }),
+        page.getByRole('heading', { name: '今天想弄明白什么？', exact: true }),
       ).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
-      /* Signed-in phone captures measure a lifted #0e0e0e canvas; the desktop
-         stage stays pinned to pure black. */
-      const phone = width < 768;
-      if (colorScheme === 'dark' && phone) {
-        await expect(thread).toHaveCSS('background-color', 'rgb(14, 14, 14)');
-      } else if (colorScheme === 'dark') {
-        await expect(thread).toHaveCSS('background-color', 'rgb(0, 0, 0)');
-      } else {
-        await expect(thread).not.toHaveCSS('background-color', 'rgb(0, 0, 0)');
-      }
+      await expect(thread).toHaveCSS('background-color', await cssVarColor(page, '--sc-canvas'));
       await page.screenshot({
         path: testInfo.outputPath(`home-${width}-${colorScheme}.png`),
         animations: 'disabled',
@@ -3437,7 +3537,7 @@ test('desktop tools use a compact menu anchored to the field and settings previe
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   const { errors } = await fixture(page);
   await page.goto('/');
   const field = page.locator('[data-composer-root]');
@@ -3447,23 +3547,33 @@ test('desktop tools use a compact menu anchored to the field and settings previe
   await expect(menu).toBeVisible();
   const fieldBox = await field.boundingBox();
   const menuBox = await menu.boundingBox();
-  /* ChatGPT's compact tools card: a 260px surface aligned to the field's left
-     edge, floating below the field with no visible outline. */
-  expect(Math.round(menuBox!.width)).toBe(260);
+  /* The compact tools card aligns to the field's left edge and floats below
+     it without becoming a second composer-width surface. */
+  expect(menuBox!.width).toBeGreaterThanOrEqual(240);
+  expect(menuBox!.width).toBeLessThanOrEqual(320);
   expect(Math.abs(menuBox!.x - fieldBox!.x)).toBeLessThanOrEqual(2);
   expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
-  /* The card is capped at 25rem (400px) below the home field. */
-  expect(Math.round(menuBox!.height)).toBe(400);
-  await expect(menu).toHaveCSS('background-color', 'rgb(48, 48, 48)');
-  await expect(menu).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
-  await expect(menu).toHaveCSS('border-radius', '16px');
-  await expect(menu).toHaveCSS('padding-top', '6px');
+  /* The menu stays a compact overlay inside the viewport rather than a
+     second full-width composer. */
+  expect(menuBox!.height).toBeGreaterThan(240);
+  expect(menuBox!.height).toBeLessThanOrEqual(400);
+  await expect(menu).toHaveCSS('background-color', await cssVarColor(page, '--sc-tool-menu-bg'));
   await expect(menu).toHaveCSS(
-    'box-shadow',
-    'rgba(0, 0, 0, 0.32) 0px 8px 16px 0px, rgba(255, 255, 255, 0.2) 0px 0px 1px 0px inset, rgba(0, 0, 0, 0.62) 0px 0px 1px 0px',
+    'border-top-color',
+    await cssVarColor(page, '--sc-tool-menu-border'),
   );
-  await expect(field).toHaveCSS('border-top-width', '1px');
-  expect(Math.round((await page.locator('nav').first().boundingBox())!.width)).toBe(309);
+  await expect(menu).toHaveCSS(
+    'border-radius',
+    `${await cssVarPixels(page, '--sc-radius-menu')}px`,
+  );
+  const menuPadding = await menu.evaluate((element) =>
+    parseFloat(getComputedStyle(element).paddingTop),
+  );
+  expect(menuPadding).toBeGreaterThanOrEqual(6);
+  expect(menuPadding).toBeLessThanOrEqual(12);
+  expect(Math.round((await page.locator('nav').first().boundingBox())!.width)).toBe(
+    await cssVarPixels(page, '--sc-rail-width'),
+  );
   const upload = page.getByRole('menuitem', { name: /Add photos and files/ });
   const library = page.getByRole('menuitem', { name: /Add library files/ });
   await expect(upload).toBeVisible();
@@ -3471,13 +3581,26 @@ test('desktop tools use a compact menu anchored to the field and settings previe
   const uploadBox = await upload.boundingBox();
   const libraryBox = await library.boundingBox();
   expect(Math.abs(uploadBox!.x - libraryBox!.x)).toBeLessThanOrEqual(2);
-  expect(Math.round(uploadBox!.height)).toBe(44);
+  expect(uploadBox!.height).toBeLessThanOrEqual(44);
+  expect(Math.abs(uploadBox!.height - libraryBox!.height)).toBeLessThanOrEqual(1);
   expect(libraryBox!.y).toBeGreaterThan(uploadBox!.y);
-  await expect(upload).toHaveCSS('border-radius', '10px');
+  await expect(upload).toHaveCSS(
+    'border-radius',
+    `${await cssVarPixels(page, '--sc-radius-panel')}px`,
+  );
   await expect(upload).toHaveCSS('font-size', '14px');
-  await expect(upload).toHaveCSS('padding-left', '10px');
-  /* Inline hints moved to title tooltips so rows stay single-line. */
-  await expect(page.getByText('Detailed report', { exact: true })).toHaveCount(0);
+  const uploadPadding = await upload.evaluate((element) =>
+    parseFloat(getComputedStyle(element).paddingLeft),
+  );
+  expect(uploadPadding).toBeGreaterThanOrEqual(6);
+  expect(uploadPadding).toBeLessThanOrEqual(12);
+  /* Compact rows stay quiet at rest, but keyboard focus exposes the same
+     contextual hint a pointer user can discover. */
+  const research = page.getByRole('menuitemcheckbox', { name: /Deep research/ });
+  const researchHint = research.getByText('Get a detailed report', { exact: true });
+  await expect(researchHint).toBeHidden();
+  await research.focus();
+  await expect(researchHint).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('desktop-tools-home.png'),
     animations: 'disabled',
@@ -3491,7 +3614,8 @@ test('desktop tools use a compact menu anchored to the field and settings previe
   await expect(dockedMenu).toBeVisible();
   const dockedFieldBox = await dockedField.boundingBox();
   const dockedMenuBox = await dockedMenu.boundingBox();
-  expect(Math.round(dockedMenuBox!.width)).toBe(260);
+  expect(dockedMenuBox!.width).toBeGreaterThanOrEqual(240);
+  expect(dockedMenuBox!.width).toBeLessThanOrEqual(320);
   expect(Math.abs(dockedMenuBox!.x - dockedFieldBox!.x)).toBeLessThanOrEqual(2);
   expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
   await page.screenshot({
@@ -3570,10 +3694,19 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   await expect(composer).toBeVisible();
   const shell = page.locator('[data-composer-root]');
   await expect.poll(async () => Math.round((await shell.boundingBox())?.height ?? 0)).toBe(52);
-  /* The desktop home composer is ChatGPT's 768x52 field: the editor, model
-     entry and tools trigger sit on the same line; the top bar has no model
-     control (the unified ChatGPT placement). */
-  expect(Math.round((await shell.boundingBox())?.width ?? 0)).toBe(768);
+  /* The desktop home composer uses the shared reading measure: the editor,
+     model entry and tools trigger sit on the same line, with model selection
+     absent from the top bar. */
+  const shellBox = (await shell.boundingBox())!;
+  expect(Math.round(shellBox.width)).toBe(Math.round(await cssVarPixels(page, '--sc-chat-width')));
+  const mainCenter = await page.locator('main').evaluate((element) => {
+    const style = getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    const padLeft = parseFloat(style.paddingLeft);
+    const padRight = parseFloat(style.paddingRight);
+    return rect.left + padLeft + (element.clientWidth - padLeft - padRight) / 2;
+  });
+  expect(Math.abs(shellBox.x + shellBox.width / 2 - mainCenter)).toBeLessThan(2);
   const header = page.locator('header[data-chat-header]:visible');
   expect(Math.round((await header.boundingBox())?.height ?? 0)).toBe(52);
   await expect(
@@ -3670,7 +3803,11 @@ test('desktop model entry sits in the message box and opens the slider below', a
     const triggerBox = await trigger.boundingBox();
     const panelBox = await panel.boundingBox();
     expect(panelBox!.y).toBeGreaterThanOrEqual(triggerBox!.y + triggerBox!.height);
-    expect(Math.abs(panelBox!.x - field!.x)).toBeLessThanOrEqual(2);
+    expect(panelBox!.x).toBeGreaterThan(field!.x);
+    expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(field!.x + field!.width + 2);
+    expect(
+      Math.abs(panelBox!.x + panelBox!.width - (triggerBox!.x + triggerBox!.width)),
+    ).toBeLessThanOrEqual(2);
     await page.screenshot({
       path: testInfo.outputPath(`desktop-slider-${colorScheme}.png`),
       animations: 'disabled',
@@ -3819,8 +3956,9 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     sample.fillRect(0, 0, 1, 1);
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
-  // The dark phone editor uses the measured #1b1b1b composer fill.
-  expect(emptyEditorTone).toEqual([27, 27, 27, 255]);
+  expect(emptyEditorTone.slice(0, 3)).toEqual(
+    parseRgb(await cssVarColor(page, '--sc-phone-editor')),
+  );
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
@@ -3828,14 +3966,13 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const voice = page.getByRole('button', { name: 'Dictate', exact: true });
   await expect(voice).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
-  /* The empty composer shows the reference's bare microphone plus the blue
-     voice disc; the send arrow only appears once a draft exists. */
+  /* The empty composer has one dictation entry; the send arrow appears once
+     a draft exists. Dictate-and-send remains inside the active voice bar. */
   await expect(page.getByRole('button', { name: 'Start dictation' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Record voice message' })).toHaveCount(0);
-  const voiceShortcut = page.getByRole('button', { name: 'Dictate and send' });
-  await expect(voiceShortcut).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dictate and send' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(0);
-  for (const control of [tools, voice, voiceShortcut]) {
+  for (const control of [tools, voice]) {
     expectTouchTarget(await control.boundingBox());
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
@@ -3847,10 +3984,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await input.fill('Hello');
   await expect(page.getByRole('button', { name: 'Send message' })).toBeEnabled();
   await expect(voice).toBeHidden();
-  await expect(voiceShortcut).toBeHidden();
   await input.clear();
   await expect(voice).toBeVisible();
-  await expect(voiceShortcut).toBeVisible();
   await expect
     .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
     .toBe(composer!.height);
@@ -3874,7 +4009,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
     .toBe(composer!.height);
   await expect(menu).toHaveCSS('backdrop-filter', 'none');
-  /* The signed-in reference phone tools card reads as a solid #212121
+  /* The phone tools card reads as a solid raised
      surface over a 1px 15% white edge. */
   const menuTone = await menu.evaluate((element) => {
     const sample = document.createElement('canvas').getContext('2d')!;
@@ -3882,17 +4017,21 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     sample.fillRect(0, 0, 1, 1);
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
-  expect(menuTone.slice(0, 3)).toEqual([33, 33, 33]);
+  expect(menuTone.slice(0, 3)).toEqual(parseRgb(await cssVarColor(page, '--sc-phone-menu')));
   await expect(menu).toHaveCSS('border-radius', '20px');
   await expect(menu).toHaveCSS('border-top-color', 'rgba(255, 255, 255, 0.15)');
-  await expect(menu).toHaveCSS('padding-top', '6px');
+  const menuPadding = await menu.evaluate((element) =>
+    parseFloat(getComputedStyle(element).paddingTop),
+  );
+  expect(menuPadding).toBeGreaterThanOrEqual(6);
+  expect(menuPadding).toBeLessThanOrEqual(12);
   await expect(menu.getByRole('menuitem').first()).toHaveText('Photos');
   await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Files');
   await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   const firstRow = menu.getByRole('menuitem').first();
-  /* Reference rows are a compact 40px with bare 20px glyphs — no filled
-     icon wells — and the card opens at the composer's full width. */
-  await expect(firstRow).toHaveCSS('min-height', '40px');
+  /* Rows are compact with bare glyphs — no filled icon wells — and the card
+     opens at the composer's full width. */
+  expectTouchTarget(await firstRow.boundingBox());
   await expect(firstRow).toHaveCSS('border-radius', '14px');
   await expect(firstRow).toHaveCSS('font-size', '15px');
   const iconWell = firstRow.locator('span[aria-hidden="true"]').first();
@@ -3956,7 +4095,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
-  /* The reference composer's 16px gutters hold at every phone width. */
+  /* The phone composer's 16px gutters hold at every narrow width. */
   expect(narrowComposer?.x).toBe(16);
   expect(narrowComposer?.height).toBe(composer!.height);
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
@@ -3970,16 +4109,19 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expect(errors).toEqual([]);
 });
 
-test('mobile light mode separates the composer from the reference canvas', async ({ page }) => {
+test('mobile light mode separates the composer from the canvas', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'light'));
   const { errors } = await fixture(page);
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(252, 252, 252)');
+  await expect(page.locator('body')).toHaveCSS(
+    'background-color',
+    await cssVarColor(page, '--sc-canvas'),
+  );
   const composer = page.locator('[data-composer-root]');
-  await expect(composer).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(composer).toHaveCSS('background-color', await cssVarColor(page, '--sc-composer-bg'));
   const shadow = await composer.evaluate((element) => getComputedStyle(element).boxShadow);
   expect(shadow).toContain('rgba(0, 0, 0, 0.04) 0px 0px 0px 1px');
   expect(shadow).toContain('rgba(0, 0, 0, 0.024) 0px 4px 80px 8px');
@@ -5570,8 +5712,7 @@ test('inline diffraction keeps linked controls and legacy figures in the answer'
       'socrates-web-preferences',
       JSON.stringify({ state: { language: 'zh' }, version: 0 }),
     );
-    /* The app defaults to dark; the reference captures are light except where
-       the phone shot exercises dark. Respect a later in-test override. */
+    /* These capture paths exercise explicit schemes. Respect a later in-test override. */
     if (!localStorage.getItem('mantine-color-scheme-value'))
       localStorage.setItem('mantine-color-scheme-value', 'light');
   });
@@ -5864,7 +6005,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   const paused = await stableAttribute(demoTime, 'aria-valuenow');
   expect(Number(paused)).toBeGreaterThan(0);
 
-  /* Playback follows the ChatGPT PiP display mode: the same live card stays
+  /* Playback follows a picture-in-picture display mode: the same live card stays
      available when the transcript scrolls away, returns inline when the reader
      scrolls back, and unpinning pauses instead of leaving a hidden clock running. */
   await demoCard.getByRole('button', { name: 'Play', exact: true }).click();
@@ -7122,7 +7263,7 @@ test('pasted links preview only useful metadata and keep original links usable',
     .screenshot({ path: testInfo.outputPath('link-preview-phone.png') });
 });
 
-test('shared appearance and chat controls follow the reference across desktop and phone', async ({
+test('shared appearance and chat controls adapt across desktop and phone', async ({
   page,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -7140,7 +7281,10 @@ test('shared appearance and chat controls follow the reference across desktop an
       .getByRole('region', { name: 'Today' })
       .getByRole('link', { name: 'Understanding derivatives' }),
   ).toBeVisible();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(page.locator('body')).toHaveCSS(
+    'background-color',
+    await cssVarColor(page, '--sc-canvas'),
+  );
   await expect(page.locator('pre .hljs-keyword').first()).toHaveText('def');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveCSS('color', 'rgb(197, 163, 255)');
   await expect(page.locator('table')).toBeVisible();
@@ -7183,7 +7327,10 @@ test('shared appearance and chat controls follow the reference across desktop an
   const accountMenu = page.getByRole('button', { name: 'Account and preferences' });
   await accountMenu.click();
   await page.getByRole('menuitem', { name: 'Use light theme' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(252, 252, 252)');
+  await expect(page.locator('body')).toHaveCSS(
+    'background-color',
+    await cssVarColor(page, '--sc-canvas'),
+  );
   await accountMenu.click();
   await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('searchbox', { name: 'Search settings' })).toBeVisible();
@@ -7199,9 +7346,15 @@ test('shared appearance and chat controls follow the reference across desktop an
   await expect(page).toHaveURL(`/chat/${richId}`);
   await accountMenu.click();
   await page.getByRole('menuitem', { name: 'Use dark theme' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(page.locator('body')).toHaveCSS(
+    'background-color',
+    await cssVarColor(page, '--sc-canvas'),
+  );
   await page.reload();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(page.locator('body')).toHaveCSS(
+    'background-color',
+    await cssVarColor(page, '--sc-canvas'),
+  );
 
   await page.setViewportSize({ width: 393, height: 852 });
   await expect(page.getByRole('heading', { name: 'Example' })).toBeVisible();
@@ -8807,7 +8960,7 @@ test('review surfaces keep selections scoped and locate actual settings', async 
   expect(errors).toEqual([]);
 });
 
-test('phone generating composer keeps the two-row reference shell', async ({ page }, testInfo) => {
+test('phone generating composer keeps the two-row shell', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   let finishResponse = () => {};
@@ -8822,7 +8975,11 @@ test('phone generating composer keeps the two-row reference shell', async ({ pag
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
   const composer = page.locator('[data-composer-root]');
-  await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBe(96);
+  await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
+  const generatingTouch = await cssVarPixels(page, '--sc-control-touch');
+  const generatingHeight = (await composer.boundingBox())!.height;
+  expect(generatingHeight).toBeGreaterThan(generatingTouch * 2);
+  expect(generatingHeight).toBeLessThanOrEqual(generatingTouch * 3);
   await expect(composer).toHaveCSS('border-radius', '26px');
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeVisible();

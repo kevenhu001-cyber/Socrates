@@ -218,8 +218,8 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <html
       {...mantineHtmlProps}
-      data-theme="dark"
-      data-mantine-color-scheme="dark"
+      data-theme="light"
+      data-mantine-color-scheme="light"
       lang={language === 'zh' ? 'zh-CN' : 'en'}
     >
       <head>
@@ -232,19 +232,24 @@ export function Layout({ children }: { children: ReactNode }) {
         <link rel="icon" type="image/png" href="/favicon.png" />
         <script
           dangerouslySetInnerHTML={{
-            /* One script tag: the migration must finish before Mantine reads
-               the stored scheme, and the data-theme observer picks up the
-               attribute Mantine then writes. */
-            __html: appearanceBootstrap + sdkThemeBootstrap,
+            /* The legacy-key migration must finish before Mantine reads the
+               stored scheme. */
+            __html: appearanceBootstrap,
           }}
         />
-        <ColorSchemeScript defaultColorScheme="dark" localStorageKey={colorSchemeStorageKey} />
+        <ColorSchemeScript defaultColorScheme="auto" localStorageKey={colorSchemeStorageKey} />
+        <script
+          dangerouslySetInnerHTML={{
+            /* After Mantine resolves the scheme, mirror it for SDK overlays. */
+            __html: sdkThemeBootstrap,
+          }}
+        />
         <script dangerouslySetInnerHTML={{ __html: dataBootstrap }} />
         <Meta />
         <Links />
       </head>
       <body>
-        <MantineProvider theme={theme} defaultColorScheme="dark">
+        <MantineProvider theme={theme} defaultColorScheme="auto">
           <AppsSDKUIProvider linkComponent="a">
             <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
             <CookieConsent />

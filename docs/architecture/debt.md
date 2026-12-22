@@ -8,53 +8,26 @@
 
 ## 生产前端 UI 设计债务（frontend-next）
 
-此表单独跟踪 [DESIGN.md](../../DESIGN.md) 的设计守卫，不能与下方 legacy 双栈指标相加。
-以 #353 已合并的 282 处为起点；前一轮通过同值 token、语义颜色与共享图标收口。
-legacy 退役轮进一步把聊天气泡、编辑器、菜单和入口的孤立圆角归并到现有语义
-radius 角色；这会按设计契约消除 24/26px 等局部偏离，而不是提高基线。mask
-渐变只使用 alpha 通道，半透明停点改用 black 的 color-mix，不改变呈现颜色。
+2026-12-22 设计债务重置后，视觉字面值不再作为机器债务计数。颜色、字号、圆角、
+间距与动效是产品判断，由根目录 [DESIGN.md](../../DESIGN.md)、组件审查和聚焦浏览器
+验证约束；把它们全部塞进 token 或基线只会制造间接层，不会自动产生好设计。
 
-| 守卫规则 | 初始 | 当前 / 新基线 | 消解 |
-|---|---:|---:|---:|
-| icon-provenance | 5 | 0 | 5 |
-| literal-color | 100 | 8 | 92 |
-| literal-font-size | 259 | 2 | 257 |
-| literal-font-weight | 61 | 0 | 61 |
-| literal-motion | 35 | 3 | 32 |
-| literal-radius | 142 | 2 | 140 |
-| 合计 | 602 | 15 | 587 |
+当前机器守卫只保留三类会造成工程故障的硬性问题：
 
-复核：`cd frontend-next && npm run lint:design`。用
-`node scripts/check-design.mjs --print-baseline` 对照 `design/design-debt.baseline.json`；
-CI 对照 PR base SHA，既禁止新增违规也禁止扩大基线。
+| 守卫规则 | 目标 | 复核 |
+|---|---:|---|
+| transition-all | 0 | `cd frontend-next && npm run lint:design` |
+| 页面级硬编码 z-index | 0 | 同上 |
+| 平行图标系统 import | 0 | 同上 |
 
-剩余项不等于 77 个视觉缺陷：图片查看器固定深色、文档演示/封面/品牌标识的色彩，
-媒体相关几何、自适应与 rem 圆角保留原设计。非统一圆角中仍有普通 UI 变体，
-后续应先评估组件用途与视觉效果，再合并语义角色；不得机械地将所有值移入主题。
-本轮新守卫：literal-font-size / literal-font-weight 只标记裸 px/rem 字面量与三位数字
-字重；calc()/clamp() 等函数式流体式尺寸视为几何而非字阶，不纳入消解。
-`app/features/library/studio/**` 的文档纸面、封面与演示舞台使用固定媒体角色，
-不随明暗翻转；本轮只把演示舞台的固定色收进 `app/theme.css` 的
-`--sc-presenter-*`（舞台、墨色、控件、分隔线、弱化墨色），工作室 UI 铬件
-（页脚、控件行、缩略图元信息、计数、AI 提示）改用 `--sc-fs-xs`
-字阶，选择手柄与色板圆点改用派生的紧凑圆角与 `--sc-radius-circle`。
-剩余非工作室残留为 1.625rem/1.75rem/2px 等距最近字阶超过约 1px 的显示尺寸，后续单独评估。
-既有规则只随实际减少而下调（literal-color 24→19、literal-font-size 34→27、
-literal-font-weight 3→2），未为提高基线消解任何一条。
-2026-12-16 复核：`npm run lint:design` 与 `--print-baseline` 当前合计 15；本轮
-在上一轮 77 的基础上继续收敛：新增 JSX 内联 `style` 字面量守卫规则（初始零
-债务），将灯箱固定色收进 `--sc-media-viewer-*`、连接器近白衬底收进
-`--sc-mark-tile`、缩略图阴影收进 `--sc-shadow-thumbnail`，把文档预览、目录、
-插件、工作台搜索、工作室、查看器与灯箱的语义圆角/字阶统一到既有角色，并
-删除 `semantic.tsx` 全部内联字面量；基线按实际减少逐项下调 77→15，未增加
-例外或提高基线。剩余 15 处均为已登记例外：资料库封面与马赛克艺术色 8、
-ChecklistEditor 22px 显示字阶 1、library 预览占位 2px 字号 1、启动恢复与
-减少动态效果时间字面量 3、连接器标记 22% 圆角 1、行内查找标记 2px 圆角 1。
-编辑器上下文 chips（LearningModeChip、directive/connector chips）仍用 Mantine
-Button，随 chip 重设计一并迁移到 SDK 按钮。
-三个时间字面量是启动恢复的 12s 延迟及减少动态效果下的 0.01ms 非零时长，
-属于功能与无障碍边界，不应替换为正常交互动画 token。
-本轮未通过增加例外、修改守卫口径或提高基线消解债务。
+设计守卫没有发生次数基线，也没有 PR base 对照。`frontend-next/scripts/check-design.mjs`
+的配套测试由 `npm run test:design` 复核。历史 602→15 的字面值消解记录保留在 Git
+历史中，不再是当前验收口径；2026-12-22 的审计与处理见
+[docs/design/2026-12-22-design-debt-reset.md](../design/2026-12-22-design-debt-reset.md)。
+
+仍然真实存在、但不能用字面值计数表达的债务是：`chat.module.css` 与部分
+`workspace.module.css` 的覆盖时代顺序和重复块。后续应按 owning surface 小块拆分或
+合并，并用现有行为测试证明无回归；不要为了“清理”再叠加最后一个覆盖层。
 
 ## Legacy Vite tree retirement（当前机器口径）
 

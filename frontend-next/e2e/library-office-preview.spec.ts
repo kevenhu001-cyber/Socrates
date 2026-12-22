@@ -338,6 +338,24 @@ for (const width of [390, 1280]) {
   });
 }
 
+
+test('office editors follow the resolved system appearance', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
+  const errors = await fixture(page);
+  await page.route('**/api/v2/studio/resolve/docx-1', (route) =>
+    route.fulfill({
+      json: {
+        kind: 'file',
+        file: { id: 'docx-1', name: 'report.docx', mimeType: DOCX_MIME, kind: 'document', size: 100 },
+      },
+    }),
+  );
+  await page.goto('/library/studio/docx-1');
+  await expect(page.locator('.docx-editor.dark').first()).toBeVisible({ timeout: 15000 });
+  expect(errors).toEqual([]);
+});
+
 test('Office keeps edits made while an earlier save is in flight', async ({ page }) => {
   await fixture(page);
   await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));

@@ -57,8 +57,7 @@ body {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--sc-text) 16%, transparent) transparent;
 }
-/* Phones use overlay/hidden scrollbars like the reference (measured
-   scrollbar-width: none on mobile); desktop keeps the thin 16% bar. */
+/* Phones use overlay/hidden scrollbars; desktop keeps the thin 16% bar. */
 @media (max-width: 47.999em) {
   html,
   body {
@@ -132,18 +131,12 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Reference focus: controls do not draw a box or ring in normal appearance.
-   Hover/active fills and the text caret carry feedback; forced colors below
-   restores an OS outline for keyboard users. */
+/* Keyboard focus is a product requirement, not visual noise. Keep one
+   consistent shape-following outline; component-local treatments may refine
+   offset or color but must not remove the affordance. */
 :focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-/* The apps-sdk Button paints its focus ring on ::after; keep that
-   pseudo-element quiet in normal appearance too. */
-:is(button, a, [role='link'])[data-color][data-variant]:focus-visible::after {
-  outline: 0;
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
   box-shadow: none;
 }
 

@@ -72,10 +72,9 @@ export const theme = createTheme({
   fontFamilyMonospace: 'var(--sc-font-mono)',
   defaultRadius: 'sm',
   respectReducedMotion: true,
-  /* Mantine's stock focus class draws a rectangular outline 2px outside the
-     control — it cannot follow pill/circle radii and doubles up with the
-     app's inset ring. The global :focus-visible box-shadow (styles.css) is
-     the single, shape-following ring for every control. */
+  /* Mantine's stock focus class draws a second rectangular outline outside
+     the control. The global :focus-visible outline in styles.css is the
+     single keyboard-focus baseline; component CSS may refine its shape. */
   focusClassName: 'mantine-focus-never',
   radius: {
     xs: '6px',

@@ -237,8 +237,8 @@ html[data-show-grid='true'] .main {
     color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
 }
 
-/* The primary command stays filled at rest like the reference sidebar;
-   hover and the current route step the same neutral fill up one level. */
+/* The primary command stays filled at rest; hover and the current route step
+   the same neutral fill up one level. */
 .newChat {
   background: var(--sc-nav-hover);
   font-weight: var(--sc-weight-medium);
@@ -460,7 +460,7 @@ html[data-show-grid='true'] .main {
 }
 
 /* Section-level utilities stay out of the reading column until the heading
-   is hovered or focused, like the reference's quiet folder header. */
+   is hovered or focused. */
 @media (hover: hover) and (pointer: fine) {
   .rail .sectionHead > .drawerAction,
   .rail .sectionHead .sectionActions {
@@ -997,9 +997,7 @@ html[data-show-grid='true'] .main {
 @media (max-width: 47.999em) {
   :global([data-mantine-color-scheme='dark']) .drawer.drawer {
     --sc-nav-hover: color-mix(in srgb, var(--sc-phone-drawer-ink) 7%, var(--sc-phone-drawer-base));
-    /* Signed-in reference: the open conversation row is a #303030 pill. */
-    /* Signed-in reference: the open conversation row shares the floating
-       control fill (#303030). */
+    /* The open conversation row shares the quiet floating-control fill. */
     --sc-nav-active: var(--sc-phone-control);
     --sc-sidebar-muted: var(--sc-phone-dimmed);
   }
@@ -1007,10 +1005,10 @@ html[data-show-grid='true'] .main {
     padding-block-start: calc(var(--sc-topbar-height, 56px) + env(safe-area-inset-top));
   }
 
-  .shell[data-reference-chrome] {
+  .shell[data-quiet-chrome] {
     --sc-topbar-height: 61px;
   }
-  .shell[data-reference-chrome] .header,
+  .shell[data-quiet-chrome] .header,
   .header[data-chat-header] {
     padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
   }
@@ -1067,9 +1065,8 @@ html[data-show-grid='true'] .main {
     height: 20px;
     color: inherit;
   }
-  /* ChatGPT's mobile home header centers the chat/work segmented control:
-     a 36px pill track (#1b1b1b dark, 3% ink light) with a #212121/#fff thumb
-     (measured from the signed-in reference, 2026-12-21). */
+  /* The mobile home header centers the chat/work segmented control as a
+     compact quiet track with a raised selected thumb. */
   .mobileModeCenter {
     position: absolute;
     inset-block-start: calc(50% + env(safe-area-inset-top) / 2);
@@ -1185,8 +1182,8 @@ html[data-show-grid='true'] .main {
     font-size: var(--sc-fs-base);
     color: var(--sc-nav-text);
   }
-  /* Reference rows are clean text: the overflow action stays reachable for
-     keyboard and press-and-hold, but paints only when it is used. */
+  /* Rows are clean text: the overflow action stays reachable for keyboard
+     and press-and-hold, but paints only when it is used. */
   .drawer .recents .recentAction:not(:is(:focus-visible, [aria-expanded='true'])) {
     opacity: 0;
   }
@@ -1225,18 +1222,10 @@ html[data-show-grid='true'] .main {
     border-block-start: 0;
   }
   .phoneNewChat.phoneNewChat {
-    --button-background-color: var(--sc-phone-new, var(--sc-action));
-    --button-background-color-hover: color-mix(
-      in srgb,
-      var(--sc-phone-new, var(--sc-action)) 86%,
-      white
-    );
-    --button-background-color-active: color-mix(
-      in srgb,
-      var(--sc-phone-new, var(--sc-action)) 80%,
-      white
-    );
-    --button-text-color: var(--sc-action-text);
+    --button-background-color: var(--sc-composer-send);
+    --button-background-color-hover: var(--sc-composer-send-hover);
+    --button-background-color-active: var(--sc-composer-send-active);
+    --button-text-color: var(--sc-composer-send-ink);
     min-height: 46px;
     flex: none;
     gap: var(--sc-sp-2);
@@ -1316,16 +1305,16 @@ html[data-show-grid='true'] .main {
     min-height: var(--sc-control-touch);
     background: var(--sc-phone-well);
   }
-  .shell:is([data-phone-chat], [data-reference-chrome]) {
+  .shell:is([data-phone-chat], [data-quiet-chrome]) {
     --sc-topbar-height: 61px;
     --sc-phone-sheet: var(--sc-phone-chat);
     --sc-phone-backdrop: var(--sc-phone-chat);
     --sc-phone-well: transparent;
   }
-  .shell[data-reference-chrome] .main {
+  .shell[data-quiet-chrome] .main {
     border-radius: 0;
   }
-  .shell[data-reference-chrome] .header {
+  .shell[data-quiet-chrome] .header {
     gap: 4px;
     background: var(--sc-phone-chat);
   }
@@ -1348,17 +1337,13 @@ html[data-show-grid='true'] .main {
   .shell[data-phone-chat] {
     --sc-topbar-height: var(--sc-chat-bar-height);
   }
-  :global([data-mantine-color-scheme='dark']:not([data-custom-canvas='true']))
-    .shell[data-phone-chat] {
-    --sc-phone-chat: var(--sc-phone-chat-stage);
-  }
   .shell[data-phone-chat] .main[data-shell-header] {
     padding-block-start: 0;
   }
   .shell[data-phone-chat] .header:not([data-thread]) {
     backdrop-filter: none;
   }
-  .shell:is([data-phone-chat], [data-reference-chrome]) .header {
+  .shell:is([data-phone-chat], [data-quiet-chrome]) .header {
     padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
   }
   .shell[data-phone-chat] .header {
@@ -1395,8 +1380,8 @@ html[data-show-grid='true'] .main {
   .shell[data-phone-chat] .headerSlot > [data-thread-actions] {
     pointer-events: auto;
   }
-  /* ChatGPT's signed-in mobile chrome is a bare glyph: no disc, edge or
-     shadow — a 24px icon inside the 44px touch target (2026-12-21 reference). */
+  /* Mobile chrome uses a bare glyph: no disc, edge or shadow — a 24px icon
+     inside the 44px touch target. */
   .shell .header[data-chat-header] .chromeButton {
     border-radius: var(--sc-radius-circle);
     border: 0;
@@ -1716,7 +1701,7 @@ html[data-show-grid='true'] .main {
 }
 
 /* -------------------------------------------------------------------------
-   Live ChatGPT chrome — measured 2026-12-22 from the signed-in web app.
+   Quiet workspace chrome.
    These declarations sit last so the earlier layout ladder stays intact.
    ------------------------------------------------------------------------- */
 @media (min-width: 48em) {
@@ -1834,9 +1819,8 @@ html[data-show-grid='true'] .main {
   .rail .recentRow:is(:hover, :focus-within) .recentLink {
     color: var(--sc-nav-text);
   }
-  /* ChatGPT's sidebar reads as one flow under "Recent": no date headings,
-     36px rows separated by 1px, first row at y=397 on a 900px viewport.
-     The grouped <section>s stay for screen-reader labels only. */
+  /* The sidebar reads as one flow under "Recent": no visible date headings,
+     just compact rows. The grouped <section>s stay for screen-reader labels. */
   .rail .recentGroup > p {
     display: none;
   }
@@ -1896,25 +1880,23 @@ html[data-show-grid='true'] .main {
 }
 
 @media (max-width: 47.999em) {
-  /* Phone conversation header, measured 2026-12-22 from the live app: new
-     chat 36px at x=8, sidebar 36px at x=52, title control from x=104, share
-     36px at x=346. Uses the data attributes because this rule has to outrank
-     the shell-wide header padding and gap sets. */
+  /* Phone conversation header uses compact edge controls and a flexible title.
+     Data attributes outrank the shell-wide header padding and gap sets. */
   .shell .header[data-chat-header][data-thread] {
     gap: 8px;
     padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
   }
   .shell .header[data-chat-header][data-thread] > a,
   .shell .header[data-chat-header][data-thread] > button {
-    width: var(--sc-control);
-    height: var(--sc-control);
-    min-width: var(--sc-control);
-    min-height: var(--sc-control);
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     margin: 0;
   }
   .shell .header[data-chat-header][data-thread] > :is(a, button) svg {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
   }
   .shell .header[data-chat-header][data-thread] > div {
     flex: 1;

@@ -1,30 +1,28 @@
-# Production frontend design contract
+# Production frontend contract
 
-Read the repository [AGENTS.md](../AGENTS.md), [DESIGN.md](../DESIGN.md), and
-[component registry](design/COMPONENTS.md) before any frontend task.
+Read the repository [AGENTS.md](../AGENTS.md), [DESIGN.md](../DESIGN.md), and the
+[component registry](design/COMPONENTS.md) before frontend work.
 
-- Work in `frontend-next/app/` (not the legacy Vite SPA). Read the owning component and CSS module
-  first. Follow the existing Socrates design identity and OpenAI's linked public UI guidance.
-- Use existing SDK UI primitives, Mantine layout/overlays, and the shared icon vocabulary by role.
-  Do not invent parallel controls, a second palette, a second component library, or an alternative
-  renderer for the same feature. Add a reusable component only when a real shared need exists.
-- Structural colors, radius, type, control size, spacing and motion use the canonical theme roles.
-  Data artwork and brand assets are not standard controls. A design exception must be narrow,
-  documented, reviewed and must not weaken keyboard, contrast, focus, or motion behavior.
-- Treat a feature as a full workflow: real input and actions, relevant validation/loading/empty/
-  result/failure/retry states, editable drafts and appropriate return/close behavior. Inline
-  outcomes should stay focused; expand only for complex work.
-- Verify responsive layout, text wrapping, CJK/English, keyboard, focus return, safe areas,
-  reduced motion, forced colors, and dark/light themes as relevant. By product-owner decision
-  (2026-12-21), reproducing a third-party reference interface (including a close 1:1 ChatGPT
-  match of layout, tokens and interaction) is allowed; keep Socrates' own brand name and
-  product-specific pages, and do not present third-party brand marks or assets as Socrates
-  branding.
-- Run `npm run lint:design`, `npm run lint`, `npm run typecheck` and relevant focused tests
-  under the root verification budget. New shared UI needs an isolated Storybook story. Inspect
-  actual screenshots in both desktop and mobile views for changed UI; keep evidence in PR/CI
-  artifacts, not generated files in Git. If blocked, report it explicitly.
-- Never increase the grandfathered design-debt baseline, bypass the CI gate, or label untested
-  states as passing. For a necessary exception, document its exact declaration and reason in a separately reviewed guard change, not a raised baseline.
+- Work in `frontend-next/app/`. Read the owning component and CSS module first.
+- Follow the current Socrates design system, not historical ChatGPT parity notes. External
+  interfaces may inform familiarity and craft, but their measurements, colors, layouts, and
+  interactions are not binding requirements.
+- Reuse the existing owner for a control or workflow when one exists. Do not create a parallel
+  palette, icon set, component library, preference store, renderer, or composer. A departure is
+  allowed when it is product-motivated, accessible, narrow, and explained in the PR.
+- Structural color, type, spacing, radius, motion, and layering belong in shared theme roles when
+  they are reused. Feature-specific values may stay local when they are genuinely specific; do not
+  invent tokens to satisfy a mechanical checker.
+- Treat every feature as a workflow: real input and actions, validation/loading/empty/result/
+  failure/retry states, editable drafts, and appropriate close/return behavior.
+- Verify responsive layout, CJK/English text, keyboard access, focus return, safe areas,
+  reduced motion, forced colors, and light/dark schemes as relevant. Appearance defaults to the
+  operating system.
+- Run `npm run lint:design`, `npm run lint`, `npm run typecheck`, and focused tests for the
+  touched behavior. Inspect real screenshots at affected desktop/mobile sizes; evidence belongs in
+  PR/CI artifacts, not generated files in Git.
+- Do not weaken or delete valid functional/accessibility tests to make a redesign convenient.
+  Update visual assertions when they freeze superseded third-party measurements rather than
+  product behavior.
 
-The design contract is part of the implementation, not an optional aesthetic suggestion.
+The design contract guides judgment; it is not a pixel ratchet.

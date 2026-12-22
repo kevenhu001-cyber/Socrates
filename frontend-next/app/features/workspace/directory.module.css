@@ -304,7 +304,7 @@
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  /* Slim capsule in the ChatGPT mold: wide horizontal targets carry the
+  /* Slim capsule: wide horizontal targets carry the
      touch affordance, so the track itself stays lean instead of 44px tall. */
   .segmented.segmented {
     --segmented-control-size: 34px;

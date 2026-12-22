@@ -15,7 +15,7 @@
         "rule": "overused-font",
         "value": "inter",
         "createdAt": "2026-12-21T12:19:25.935Z",
-        "reason": "Inter is kept only as a bundled document/slide artwork face for the Library studio; the application UI uses the ChatGPT system sans stack."
+        "reason": "Inter is kept only as a bundled document/slide artwork face for the Library studio; the application UI uses the platform system sans stack."
       }
     ]
   }

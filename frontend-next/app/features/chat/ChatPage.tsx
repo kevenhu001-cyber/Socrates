@@ -248,7 +248,7 @@ function HomeTitle({ incognito = false }: Readonly<{ incognito?: boolean }>) {
   const greeting = chat
     ? incognito
       ? t({ en: 'How can I help?', zh: '今天想聊点什么？' })
-      : t({ en: 'Ready when you are.', zh: '随时可以开始。' })
+      : t({ en: 'What do you want to understand today?', zh: '今天想弄明白什么？' })
     : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
   return (
     <div className={styles.homeGreeting}>
@@ -262,14 +262,14 @@ function HomeTitle({ incognito = false }: Readonly<{ incognito?: boolean }>) {
 const HOME_PROMPTS = {
   chat: [
     {
-      id: 'plan',
+      id: 'stuck',
       Icon: NotebookIcon,
-      prompt: { en: 'Help me plan my day', zh: '帮我规划今天的安排' },
+      prompt: { en: 'Explain a concept I’m stuck on', zh: '讲清一个我卡住的概念' },
     },
     {
-      id: 'explain',
+      id: 'test',
       Icon: SearchIcon,
-      prompt: { en: 'Explain something I’m curious about', zh: '解释一个我好奇的问题' },
+      prompt: { en: 'Test my understanding', zh: '检验我的理解' },
     },
   ],
   tutor: [
@@ -495,7 +495,7 @@ function ThreadHeader({
           >
             <IncognitoIcon size={20} />
           </IconButton>
-          {workspaceOpen && workspaceButton}
+          {workspaceButton}
           {outputsButton}
         </Group>
       )}
@@ -1784,7 +1784,6 @@ function ConversationComposer({
           <div className={styles.composerOptions}>
             <DictationButton
               composer={root}
-              voiceShortcut
               onSend={
                 disabled || sendBlocked || rejectedAttachments || preparingSend
                   ? undefined
@@ -2015,7 +2014,7 @@ function presetForDirective(directive: string | null) {
   );
 }
 
-const TOOLS_MENU_FALLBACK_WIDTH = 768;
+const TOOLS_MENU_COMPACT_WIDTH = 280;
 
 const toolsTransition = {
   in: { opacity: 1, transform: 'none' },
@@ -2057,7 +2056,7 @@ function AttachmentMenu({
   const [toolsOpen, setToolsOpen] = useState(false);
   const [menuOverflow, setMenuOverflow] = useState(false);
   const [menuOffset, setMenuOffset] = useState({ mainAxis: 6, crossAxis: 0 });
-  const [menuWidth, setMenuWidth] = useState(mobile ? 358 : TOOLS_MENU_FALLBACK_WIDTH);
+  const [menuWidth, setMenuWidth] = useState(mobile ? 358 : TOOLS_MENU_COMPACT_WIDTH);
   const syncMenuOverflow = useCallback(() => {
     const node = dropdownRef.current;
     if (!node) return;
@@ -2316,9 +2315,9 @@ function AttachmentMenu({
               mainAxis: (openBelow ? field.bottom - button.bottom : button.top - field.top) + 4,
               crossAxis: field.left - button.left,
             });
-            /* Phone reference: the tools surface is exactly as wide as the
-               composer field it grows out of. */
-            setMenuWidth(field.width);
+            /* The phone surface grows out of the composer field; desktop keeps
+               a compact command menu. */
+            setMenuWidth(mobile ? field.width : TOOLS_MENU_COMPACT_WIDTH);
           }
         }}
         middlewares={{

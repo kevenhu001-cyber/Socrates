@@ -232,7 +232,7 @@
 }
 
 .homeGreeting {
-  /* ChatGPT's invitation is 24/28 at every viewport (measured 2026-12-21). */
+  /* The invitation is 24/28 at every viewport. */
   --greeting-size: var(--sc-fs-2xl);
   --greeting-leading: 1.2;
   position: relative;
@@ -481,7 +481,7 @@
 .sendControl {
   grid-area: send;
 }
-/* Reference icon ink: the trailing controls use the composer foreground, not the dimmed rung. */
+/* Trailing controls use the composer foreground, not the dimmed rung. */
 .composerIconButton,
 .dictationButton {
   --button-ring-color: var(--sc-focus);
@@ -504,6 +504,11 @@
   padding: var(--sc-sp-1-5);
   border-radius: var(--sc-radius-menu);
   --chat-glass-base: var(--sc-composer-bg);
+}
+.composerMenu.composerMenu {
+  background-color: var(--sc-tool-menu-bg, var(--chat-glass-base));
+  border-color: var(--sc-tool-menu-border, var(--sc-line));
+  box-shadow: var(--sc-tool-menu-shadow, var(--sc-shadow-menu-card));
 }
 .toolsMenu[data-overflow] {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
@@ -579,7 +584,7 @@
   outline: none;
   box-shadow: none;
 }
-/* ChatGPT-style two-line rows: title over a dimmed description, so each
+/* Two-line rows: title over a dimmed description, so each
    item expands downward instead of squeezing the hint beside the title. */
 .menuColumn {
   display: flex;
@@ -886,10 +891,10 @@
   overflow: visible;
 }
 
-/* Reference parity: once a draft exists, the trailing pair gives priority
+/* Once a draft exists, the trailing pair gives priority
    to Send and the microphone leaves the composer. Voice input can still
    start from an empty draft. */
-.composer[data-draft]:not([data-voice]) :is([data-dictation-trigger], [data-voice-shortcut]) {
+.composer[data-draft]:not([data-voice]) [data-dictation-trigger] {
   display: none;
 }
 
@@ -947,7 +952,7 @@
 }
 .voiceBar .voiceBarConfirm {
   color: var(--sc-action-text);
-  background: var(--sc-phone-send, var(--sc-action));
+  background: var(--sc-voice-confirm, var(--sc-action));
 }
 .voiceBar .voiceBarConfirm::before {
   background: transparent;
@@ -992,26 +997,6 @@
   min-height: 36px;
 }
 
-/* Voice shortcut: the blue waveform disc mirroring the reference composer's
-   trailing voice control. It shares the send button's disc geometry but keeps
-   the action blue at rest instead of the monochrome send ink. */
-.voiceShortcut.voiceShortcut {
-  color: var(--sc-action-text);
-  background: transparent;
-}
-.voiceShortcut.voiceShortcut::before {
-  inset: 4.5px;
-  border-radius: var(--sc-radius-circle);
-  background: var(--sc-action);
-  opacity: 1;
-}
-.voiceShortcut.voiceShortcut:is(:hover, :focus-visible)::before {
-  filter: brightness(1.08);
-}
-.voiceShortcut svg {
-  width: 19px;
-  height: 19px;
-}
 
 /* Borderless transparent pills, matching the shipped composer rail. */
 .composerChip {
@@ -1441,7 +1426,7 @@
   gap: 0;
   padding-block: var(--sc-sp-4);
 }
-/* ChatGPT's measured turn rhythm (2026-12-21): 44px from a user turn's action
+/* Turn rhythm: 44px from a user turn's action
    row to the reply, 60px from a reply's action row to the next user turn. */
 .transcript > .message ~ .message[data-author='assistant'],
 .virtualRow:not([data-index='0']) .message[data-author='assistant'] {
@@ -1560,11 +1545,11 @@
   max-width: 100%;
   margin-inline-start: auto;
   padding: var(--sc-sp-2-5) var(--sc-sp-4);
+  line-height: var(--sc-leading-prose);
   border-radius: var(--sc-radius-bubble);
   background: var(--sc-bubble, var(--sc-soft));
   color: var(--sc-bubble-text, inherit);
   font-size: var(--sc-fs-body);
-  line-height: var(--sc-leading-normal);
   white-space: pre-wrap;
 }
 
@@ -1717,7 +1702,7 @@
   background: color-mix(in srgb, var(--sc-action) 18%, transparent);
   color: var(--sc-text);
 }
-/* Live ChatGPT markdown (measured 2026-12-21): H2 18/28 at 600, 16/26 body
+/* Transcript markdown: H2 18/28 at 600, 16/26 body
    headings below it, lists 32px from the reading edge with no marker dimming. */
 .markdown :where(h1, h2, h3, h4, h5, h6) {
   margin-block: var(--sc-sp-6) 0;
@@ -2268,7 +2253,7 @@
 
 /* Reserve an action row while generating so its arrival does not shift the scrollport. */
 .bottom {
-  /* Measured ChatGPT action row: 32px visual targets with 20px glyphs and a
+  /* Message action row: 32px visual targets with 20px glyphs and a
      4px gap on desktop; phones keep 44px touch targets. */
   --turn-action-size: var(--sc-control-small);
   --turn-action-glyph: 20px;
@@ -2295,8 +2280,9 @@
 .message[data-author='assistant'] .bottom {
   --turn-action-ink: var(--sc-message-action-ink, var(--sc-dimmed));
   position: relative;
-  margin-inline-start: calc(-1 * var(--sc-sp-1));
+  margin-inline-start: calc(-1 * var(--sc-sp-1-5));
   margin-block-start: var(--sc-sp-1);
+  gap: 0;
   min-block-size: var(--turn-action-size);
 }
 .bottom > output {
@@ -2336,14 +2322,11 @@
   --button-size: var(--turn-action-size);
   min-width: var(--turn-action-size);
   min-height: var(--turn-action-size);
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--sc-radius-circle);
   --color-text-secondary-ghost: var(--turn-action-ink, var(--sc-dimmed));
   --color-background-secondary-ghost-hover: var(--sc-hover);
   --color-background-secondary-ghost-active: var(--sc-active);
   --color-ring-secondary-ghost: var(--sc-focus);
-}
-.message[data-author='user'] .bottom button {
-  border-radius: var(--sc-radius-control);
 }
 .bottom button[aria-expanded='true'],
 .bottom button[aria-pressed='true'] {
@@ -2513,7 +2496,7 @@
     .composer {
       --composer-height: 52px;
       /* 3px block padding + 44px hit target + 1px border = 52px; the 32px visual
-         disc sits 6px inside the hit target, matching ChatGPT's 7/10 field
+         disc sits 6px inside the hit target, matching the composer's 7/10 field
          padding at the optical edge. */
       --composer-pad: 3px;
       --composer-action: var(--sc-control-touch);
@@ -2573,7 +2556,7 @@
       width: 22px;
       height: 22px;
     }
-    /* 44px hit target, 32px visible disc, like the live ChatGPT composer. */
+    /* 44px hit target, 32px visible disc. */
     .composer :is(.composerIconButton, .dictationButton, .sendButton)::before,
     .composer :is(.composerIconButton, .dictationButton, .sendButton)::after {
       inset: 6px;
@@ -2630,8 +2613,8 @@
   .composerMenu.toolsMenu {
     --chat-glass-base: var(--sc-desktop-menu, var(--sc-float));
     --chat-glass-strength: 100%;
-    /* ChatGPT's compact card: a 260px floating surface with 44px rows,
-       10px row corners, 20px monochrome glyphs and no inline hints. */
+    /* The compact desktop card uses quiet rows, rounded controls and
+       monochrome glyphs; hints move to tooltips. */
     max-height: min(var(--tool-menu-available, 25rem), 25rem);
     border: 1px solid transparent;
     border-radius: var(--sc-radius-menu);
@@ -2712,13 +2695,13 @@
 @media (max-width: 47.999em) {
   .composer {
     min-height: 84px;
-    /* Reference insets: the outer 44px targets centre ~25px inside the card
+    /* Control insets: the outer 44px targets centre ~25px inside the card
        edge — 3px side padding — and the trailing pair sits flush right, so
        column gaps collapse; the flexible model column absorbs the slack. */
     padding: 9px 3px 7px;
     gap: 4px 0;
   }
-  .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut) {
+  .composer :is(.composerIconButton, .dictationButton, .sendButton) {
     margin-block: -4px;
   }
 }
@@ -2903,7 +2886,10 @@
   .composerMenu.toolsMenu {
     max-width: calc(100vw - 32px);
     max-height: min(var(--tool-menu-available, 60dvh), 27rem);
+    --sc-tool-menu-bg: var(--sc-phone-menu, var(--sc-float));
+    --sc-tool-menu-border: var(--sc-phone-menu-border, var(--sc-line));
     --chat-glass-base: var(--sc-phone-menu, var(--sc-float));
+    --chat-glass-strength: 100%;
     --chat-glass-filter: none;
     padding: var(--sc-sp-1-5);
     border-radius: var(--sc-radius-dialog);
@@ -2930,8 +2916,8 @@
   .toolsMenu .mobileToolsList .menuRow {
     gap: var(--sc-sp-3);
   }
-  /* Reference rows carry a bare 20px glyph — no filled well. Capability rows
-     keep ChatGPT's tinted tool icons; utility rows stay monochrome. The
+  /* Rows carry a bare 20px glyph — no filled well. Capability rows
+     keep tinted tool icons; utility rows stay monochrome. The
      image, research and canvas rows swap in multicolor artwork whose hues
      are baked into the glyph, so no tint applies to them. */
   .toolsMenu .mobileToolsList .menuIcon {
@@ -3026,7 +3012,7 @@
   .waiting {
     min-height: var(--sc-control-touch);
   }
-  /* The phone composer keeps the reference's 96px two-row shell; only the
+  /* The phone composer keeps a 96px two-row shell; only the
      shadow joins the phone chrome here. */
   :global([data-mantine-color-scheme='dark']) .composer {
     --sc-shadow-composer: var(--sc-shadow-phone-composer);
@@ -3114,8 +3100,7 @@
   }
   .composerOptions {
     align-self: end;
-    /* Reference rows park the mic and voice disc in adjacent 44px targets —
-       no separating gap inside the trailing pair. */
+    /* Rows park composer actions in adjacent 44px targets. */
     gap: 0;
     flex-wrap: nowrap;
     overflow: visible;
@@ -3123,10 +3108,8 @@
   /* Give the glyphs the same optical weight without moving their 44px targets. */
   /* The SDK paints its surface and focus ring on separate pseudo-elements.
      Inset them inside the 44px hit area instead of shrinking the button. */
-  /* The voice disc keeps its own larger inset (the base .voiceShortcut rule):
-     the reference disc spans ~35px inside the 44px target, not the 32px well. */
-  :is(.composerIconButton, .dictationButton, .sendButton):not(.voiceShortcut)::before,
-  :is(.composerIconButton, .dictationButton, .sendButton):not(.voiceShortcut)::after {
+  :is(.composerIconButton, .dictationButton, .sendButton)::before,
+  :is(.composerIconButton, .dictationButton, .sendButton)::after {
     inset: 6px;
     pointer-events: none;
   }
@@ -3135,7 +3118,7 @@
     --button-icon-size: 24px;
     color: var(--sc-composer-icon);
   }
-  /* Reference parity: the attachment glyph is bare at rest; the SDK's ghost
+  /* The attachment glyph is bare at rest; the SDK's ghost
      well appears only on hover, focus or press. */
   .addControl .composerIconButton::before {
     opacity: 0;
@@ -3146,7 +3129,7 @@
     transform: none;
     background: var(--sc-hover);
   }
-  /* Composer glyphs use the reference's optical ink extents inside the 44px
+  /* Composer glyphs use consistent optical ink extents inside the 44px
      touch targets: a ~15px plus, a 13×17px microphone and a small arrow;
      their SVG canvases are larger because the paths do not fill the viewBox. */
   .composer .composerIconButton svg {
@@ -3316,7 +3299,7 @@
 .codeHeader .codeAction[data-compact]:hover {
   background: var(--sc-hover);
 }
-/* ChatGPT's live transcript code card (measured 2026-12-21): one 24px-radius
+/* The transcript code card: one 24px-radius
    surface (#303030 dark / #f3f3f3 light) with a 1px 5% edge, a 48px header
    carrying only a 12px language label, and a 44px copy target inset 8px from
    the top-right; the source body is 16/26 with 0/16/16 padding. */
@@ -4333,7 +4316,7 @@
 .surfaceMetricRow {
   display: grid;
   /* Narrow enough that a three-metric strip stays three-across on a phone;
-     the labels wrap to two lines there, as they do in the reference. */
+     the labels wrap to two lines there. */
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.25rem), 1fr));
   gap: var(--sc-sp-3-5) var(--sc-sp-5);
 }
@@ -4347,7 +4330,7 @@
 }
 
 /* A demonstration's computed answers are the experiment's result, read at
-   display scale like the reference instruments rather than as list data. */
+   display scale like instruments rather than as list data. */
 .surfaceMetricRow[data-demonstration] .surfaceMetricValue {
   font-size: var(--sc-fs-3xl);
   font-weight: var(--sc-weight-bold);
@@ -6097,7 +6080,7 @@
   }
 }
 
-/* Data and source views preserve the measured stage. */
+/* Data and source views preserve the stage. */
 .figureViews {
   position: relative;
   min-width: 0;
@@ -6375,7 +6358,7 @@
 
 /* Canvas side panel: the chat frame is a two-track grid whose second track
    animates 0fr → a share of the width, so opening the canvas pushes the
-   transcript instead of covering it (ChatGPT-style docked panel). On phone
+   transcript instead of covering it (a docked panel). On phone
    widths the track stays collapsed and the Drawer takes over. */
 .chatFrame {
   display: grid;
@@ -6617,29 +6600,30 @@
   }
 }
 
-/* ==========================================================================
-   Live ChatGPT parity — measured 2026-12-22 on the signed-in web app.
-   Geometry below comes from getBoundingClientRect() and computed styles:
-   desktop rail 309, chat column 768, composer 52 (pad 8, controls 36),
-   home suggestions 2 × 52 below/above the composer, phone composer 127.
-   ========================================================================== */
-
+/* Home prompts stay subordinate to the composer: compact pills, centered as
+   a group, with dismissal available without turning each prompt into a card. */
 .homeSuggestions {
   position: absolute;
   inset-inline: 0;
-  top: calc(100% + 24px);
-  display: grid;
+  top: calc(100% + var(--sc-sp-4));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sc-sp-2);
 }
 .homeSuggestionRow {
   display: flex;
   align-items: center;
   min-width: 0;
-  min-height: 52px;
-  padding-inline-end: var(--sc-sp-1);
-  border-radius: var(--sc-radius-menu);
+  min-height: var(--sc-control-touch);
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-panel);
   color: var(--sc-dimmed);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
+    border-color var(--sc-motion-fast) var(--sc-ease-out),
     color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .homeSuggestion,
@@ -6649,7 +6633,6 @@
   align-self: stretch;
   padding: 0;
   border: 0;
-  border-radius: inherit;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -6658,16 +6641,17 @@
 .homeSuggestion {
   flex: 1;
   min-width: 0;
-  gap: var(--sc-sp-3);
-  padding: var(--sc-sp-2);
-  font-size: var(--sc-fs-base);
+  gap: var(--sc-sp-2);
+  padding: var(--sc-sp-1) var(--sc-sp-1-5) var(--sc-sp-1) var(--sc-sp-3);
+  border-radius: var(--sc-radius-pill);
+  font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
   text-align: start;
 }
 .homeSuggestion > svg {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
 }
 .homeSuggestionText {
   overflow-wrap: anywhere;
@@ -6677,8 +6661,9 @@
   justify-content: center;
   align-self: center;
   flex: none;
-  width: var(--sc-control);
-  height: var(--sc-control);
+  width: var(--sc-control-small);
+  height: var(--sc-control-small);
+  margin-inline-end: var(--sc-sp-1);
   border-radius: var(--sc-radius-circle);
   transition:
     opacity var(--sc-motion-fast) var(--sc-ease-out),
@@ -6689,17 +6674,14 @@
     opacity: 0;
     pointer-events: none;
   }
-  .homeSuggestionRow:hover {
-    background: var(--sc-home-suggestion-hover);
-    color: var(--sc-text);
-  }
 }
-.homeSuggestionRow:is(:active, :focus-within) {
-  background: var(--sc-home-suggestion-hover);
+.homeSuggestionRow:is(:hover, :active, :focus-within) {
+  border-color: var(--sc-line);
+  background: var(--sc-hover);
   color: var(--sc-text);
 }
 .homeSuggestionDismiss:is(:hover, :active, :focus-visible) {
-  background: var(--sc-hover);
+  background: var(--sc-active);
 }
 .homeSuggestion:focus-visible,
 .homeSuggestionDismiss:focus-visible {
@@ -6714,7 +6696,6 @@
   .homeSuggestionRow + .homeSuggestionRow {
     animation-delay: var(--sc-motion-source-stagger);
   }
-  .composerOptions [data-voice-shortcut],
   .sendControl .sendButton:not(:disabled, [data-generating]) {
     animation: action-in var(--sc-motion-fast) var(--sc-ease-out);
   }
@@ -6726,9 +6707,8 @@
   }
 }
 
-/* The composer trigger mirrors ChatGPT's quiet effort label. The model name
-   lives in the picker card; keeping only the level lets the editor take the
-   measured 552px on desktop. */
+/* The composer trigger uses a quiet effort label. The model name
+   lives in the picker card; keeping only the level leaves more room for the editor. */
 .composer {
   border: 0;
 }
@@ -6773,49 +6753,16 @@
   background: var(--sc-hover);
 }
 
-/* The resting voice action is a full blue disc (live: rgb(44,103,197)). */
-.voiceShortcut.voiceShortcut {
-  color: var(--sc-action-text);
-  background: transparent;
-}
-.voiceShortcut.voiceShortcut::before {
-  inset: 0;
-  border-radius: var(--sc-radius-circle);
-  background: var(--sc-composer-voice);
-  opacity: 1;
-}
-.voiceShortcut.voiceShortcut:is(:hover, :focus-visible)::before {
-  filter: brightness(1.08);
-}
 .composer:not([data-draft]) .sendControl .sendButton:disabled {
   display: none;
 }
 
-/* Transcript message details that use the same measured values. */
-.userMessage {
-  line-height: var(--sc-leading-prose);
-}
-.message[data-author='assistant'] .bottom {
-  gap: 0;
-  margin-inline-start: calc(-1 * var(--sc-sp-1-5));
-}
-.message[data-author='assistant'] .bottom .ratingGroup {
-  gap: 0;
-}
-.message .bottom button {
-  border-radius: var(--sc-radius-circle);
-}
-.message[data-author='user'] .bottom button {
-  border-radius: var(--sc-radius-circle);
-}
-
-/* Tools menu: a composer-width sheet with 36px rows, 14/20 type and the
-   description inline after the title. */
+/* Tools menu: compact desktop command surface / phone-width sheet. */
 .composerMenu.toolsMenu {
   container: tools / inline-size;
   max-height: min(var(--tool-menu-available, 23.625rem), 23.625rem);
   padding: 8px;
-  border-radius: var(--sc-radius-dialog);
+  border-radius: var(--sc-radius-menu);
 }
 .composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
   min-height: var(--sc-control);
@@ -6865,10 +6812,20 @@
   background: var(--sc-menu-row-hover);
 }
 
-/* At split-screen widths prioritize the command and its shortcut. */
+@media (max-width: 47.999em) {
+  .composerMenu.toolsMenu {
+    border-radius: var(--sc-radius-dialog);
+  }
+}
+
+/* Compact menus stay quiet at rest, but the active row must expose its
+   context to pointer and keyboard users alike. */
 @container tools (max-width: 29rem) {
   .toolsMenu .menuRowHint {
     display: none;
+  }
+  .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus, :focus-within)) .menuRowHint {
+    display: block;
   }
   .composerMenu.toolsMenu .menuRowTitle {
     flex: 0 1 auto;
@@ -7003,7 +6960,7 @@
     padding-block: var(--sc-sp-3) 8rem;
   }
   .homeGreeting {
-    /* ChatGPT's 42px greeting box pins the 24/28.8 line to its top edge
+    /* The 42px greeting box pins the 24/28.8 line to its top edge
        (glyph top y=359 in a 900px viewport), so the pair sits 22px above
        the composer rather than centring inside the box. */
     align-items: flex-start;
@@ -7051,16 +7008,16 @@
   .composer .composerContext:not(:empty) {
     margin-inline-end: 8px;
   }
-  .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut) {
+  .composer :is(.composerIconButton, .dictationButton, .sendButton) {
     --button-size: var(--sc-control);
     width: var(--sc-control);
     height: var(--sc-control);
     min-width: var(--sc-control);
     margin-block: 0;
   }
-  /* The older docked-field rule shrinks controls to 32px; ChatGPT keeps the
+  /* The older docked-field rule shrinks controls to 32px; the composer keeps the
      same 36px buttons once a conversation is docked at the bottom. */
-  .footer:not([data-empty]) .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut) {
+  .footer:not([data-empty]) .composer :is(.composerIconButton, .dictationButton, .sendButton) {
     --button-size: var(--sc-control);
     width: var(--sc-control);
     height: var(--sc-control);
@@ -7078,8 +7035,7 @@
   }
   .composer .composerIconButton svg,
   .composer .dictationButton svg,
-  .composer .sendButton svg,
-  .composer .voiceShortcut svg {
+  .composer .sendButton svg {
     width: 20px;
     height: 20px;
   }
@@ -7154,7 +7110,7 @@
     color: var(--sc-composer-icon-muted);
   }
 
-  /* Phone conversation header, measured 2026-12-22: new chat 36px at x=8,
+  /* Phone conversation header: new chat 36px at x=8,
      sidebar 36px at x=52, title control 36px from x=104 (15/20 medium),
      share 36px at x=346. The title sits left of centre next to the leading
      buttons instead of floating in the middle of the bar. */
@@ -7195,16 +7151,15 @@
     height: 20px;
   }
 
-  /* ChatGPT leaves 24px under the docked phone composer, the same as home. */
+  /* Leave 24px under the docked phone composer, the same as home. */
   .thread .footer:not([data-empty]) {
     padding-block-end: max(var(--sc-sp-6), env(safe-area-inset-bottom));
   }
 }
 
-/* ChatGPT draws every 36px composer control with a 20px glyph, on the empty
-   home and in the docked conversation field alike. The state-scoped legacy
-   rules (24/23/22) outrank the parity block on specificity, so restate the
-   measured size here at equal specificity. */
+/* Every 36px composer control uses a 20px glyph, on the empty
+   home and in the docked conversation field alike. Restate the size
+   here at equal specificity so state-scoped legacy rules do not win. */
 .thread .footer .composer .composerIconButton:not([data-generating]) svg,
 .thread .footer .composer .dictationButton:not([data-generating]) svg,
 .thread .footer .composer .sendButton:not([data-generating]) svg {

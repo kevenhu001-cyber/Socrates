@@ -12,8 +12,9 @@ Everything else under `docs/` is **history**, not specification:
 | `docs/adr/` | Architecture Decision Records | **Why** a decision was made (and what was rejected) |
 | `docs/audits/` | Dated, immutable review snapshots | History and rationale only — see `docs/audits/README.md` |
 | `docs/plans/` | Dated plans and handoff notes | History and intent only |
-| `docs/reviews/`, `docs/ref/` | Point-in-time UI reviews and reference captures | The specific measurement they record, at its date |
-| `docs/design/` | Design audits, reference captures and superseded specs | Dated snapshots plus legacy-tree documents — banners mark which is which. The current contract is the root [`DESIGN.md`](../../DESIGN.md) and `frontend-next/` |
+| `docs/reviews/` | Point-in-time UI reviews | The specific observation they record, at its date |
+| `docs/ref/` | External references and operations manuals | Durable reference material; never a current visual specification |
+| `docs/design/` | Dated design-review records | History and rationale only. The current contract is the root [`DESIGN.md`](../../DESIGN.md) and `frontend-next/` |
 
 **Rule:** for current behaviour read this directory and the root `AGENTS.md`.
 For the reasoning behind a decision read `docs/adr/`. For "what did we used to
@@ -24,7 +25,7 @@ describe structures that no longer exist.
 ## Which frontend is current (read first)
 
 `frontend-next/` is the **only production frontend tree** (React Router + Mantine).
-Its architecture, conventions, and remaining parity gaps are documented in
+Its architecture, conventions, and known feature gaps are documented in
 [`frontend-next/README.md`](../../frontend-next/README.md); its design contract is
 [`frontend-next/AGENTS.md`](../../frontend-next/AGENTS.md) and the root
 [`DESIGN.md`](../../DESIGN.md).
@@ -49,12 +50,9 @@ still exists. Do not resurrect legacy paths from them.
 - [`guards.md`](./guards.md) — the catalog of `check-*.mjs` architecture
   guards that run inside each tree's `npm run lint`, what each enforces, and
   the baseline/`--update` conventions.
-- [`design-system.md`](./design-system.md) — historical legacy-SPA design
-  language and migration context (Chinese). It is not the production contract;
-  use the root `DESIGN.md` and `frontend-next/AGENTS.md` for current work.
-- [`ui-structure.md`](./ui-structure.md) — historical legacy-SPA UI
-  architecture and migration context (Chinese). Current frontend ownership is
-  documented in `frontend-next/README.md` and `frontend-next/AGENTS.md`.
+Legacy-SPA design and UI-structure documents were removed from the current
+tree in the December 2026 design-debt reset. Git history retains them for
+archaeology; they are not migration guidance for `frontend-next/`.
 
 ## Related entry points
 
@@ -75,8 +73,6 @@ still exists. Do not resurrect legacy paths from them.
 ## A note on language
 
 `mental-model.md` and `naming.md` are written in English and are current.
-`ui-structure.md` and `design-system.md` are written in Chinese and retained
-as clearly marked legacy context.
 
 ## Keeping this directory truthful
 

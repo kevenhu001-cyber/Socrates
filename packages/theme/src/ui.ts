@@ -2,9 +2,9 @@
  * New UI tokens — the white / grey minimal system shared by `packages/ui`
  * React DOM primitives.
  *
- * Direction: white canvas, pale grey fills, hairline borders, pill
- * buttons, rounded cards, Inter + native CJK / Noto Sans SC. Blue actions and teal
- * identity accents sit on neutral surfaces; no dotted decoration.
+ * Direction: quiet neutral surfaces, hairline borders, pill buttons,
+ * rounded cards, platform system type with first-class CJK fallback. Color is
+ * used sparingly for interactive meaning; no decorative noise.
  *
  * This file is the single source: `scripts/gen-ui-tokens.mjs` reads the
  * exported objects below and writes CSS custom properties. Never hand-edit
@@ -12,7 +12,7 @@
  *
  * RN-7: cards and overlays are the white paper, separated from the canvas
  * by a 1px hairline plus a very soft shadow. The light canvas itself is a
- * one-percent tint under the paper (#fcfcfc), as the phone reference measures.
+ * one-percent tint under the paper (#fcfcfc), a product-owned quiet reading surface.
  *
  * The background ladder (page / rail / panel / elevated) is not redefined
  * here: canvas and card reuse the ladder rungs in `rn.ts` / `tokens.ts`, so
@@ -43,8 +43,8 @@ export interface UiColors {
   readonly inkHover: string;
   /** Foreground on an `ink` fill (primary button label). */
   readonly onInk: string;
-  /** Primary composer action; independent from neutral text ink. The phone
-   *  measured CTA blue is #3a83f7 (Dembrandt, chatgpt.com filled 新聊天). */
+  /** Interactive action accent used by shared primitives; individual product
+   *  surfaces may choose a quieter monochrome primary action. */
   readonly action: string;
   readonly onAction: string;
   /** RN-7 (site `--site-color-copy`): long-form body copy, one step under ink. */
@@ -138,13 +138,10 @@ export const uiColorsCssVars: UiColors = Object.freeze(
 );
 
 /**
- * Font stacks — ChatGPT's own system stack (chatgpt.com computed
- * `font-family`, Dembrandt 2026-12-07: `-apple-system-body, ui-sans-serif,
- * -apple-system, system-ui, "Segoe UI", Helvetica, "Apple Color Emoji",
- * Arial, sans-serif`). No web font is downloaded for Latin UI text; CJK
- * uses bundled Noto Sans SC first, with CJK-only unicode ranges; PingFang
- * and YaHei remain fallbacks. Latin glyphs still use the system UI stack.
- * Code uses ChatGPT's `ui-monospace` stack.
+ * Font stacks — platform UI type for Latin text, bundled Noto Sans SC for
+ * first-class CJK coverage, and the platform monospace family for code. The
+ * shared package does not treat any third-party product's computed font stack
+ * as an authority.
  */
 export const uiFont = {
   sans: '"Noto Sans SC", ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, "PingFang SC", "Microsoft YaHei", "Noto Sans SC Symbols", "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol"',
@@ -166,16 +163,13 @@ export interface UiTypeStep {
 export const uiType = {
   display: { size: 52, lineHeight: 56, weight: '500', tracking: -1.82 },
   displayCompact: { size: 34, lineHeight: 40, weight: '500', tracking: -0.85 },
-  /** Home greeting: the reference measures 28/36 at regular weight. Size
-   *  carries the moment; the regular weight keeps the composer, not the
-   *  headline, as the page's strongest object. */
-  /* ChatGPT home greeting, desktop and phone: 24 / 28 @400, +0.07px. */
+  /** Home greeting: large enough to orient the empty page, regular enough
+   *  that the composer remains the strongest object. */
   greeting: { size: 24, lineHeight: 28, weight: '400', tracking: 0.07 },
   greetingCompact: { size: 24, lineHeight: 28, weight: '400', tracking: 0.07 },
   title: { size: 20, lineHeight: 28, weight: '500', tracking: -0.3 },
   titleSm: { size: 17, lineHeight: 24, weight: '500', tracking: -0.17 },
   body: { size: 16, lineHeight: 28, weight: '400', tracking: -0.1 },
-  /* ChatGPT UI text (sidebar rows, buttons): 14 / 20. */
   bodySm: { size: 14, lineHeight: 20, weight: '400', tracking: 0 },
   label: { size: 15, lineHeight: 22, weight: '500', tracking: 0 },
   labelSm: { size: 13, lineHeight: 18, weight: '500', tracking: 0 },
@@ -348,11 +342,11 @@ export const uiFocus = { width: 2, offset: 2 } as const;
  */
 export const uiMotion = {
   fast: 150,
-  /* ChatGPT: 0.22s for layout moves, 0.24s for block-size / drawers. */
+  /* Layout movement uses a brief 220ms product standard. */
   medium: 220,
   slow: 400,
   enter: 500,
   press: 0.98,
-  /* ChatGPT's custom curve (chatgpt.com motion, Dembrandt 2026-12-07). */
+  /* Gentle deceleration; motion should never call attention to itself. */
   easeOut: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
 } as const;

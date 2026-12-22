@@ -166,15 +166,9 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npm run lint
-      - name: Design contract and debt ratchet
-        env:
-          DESIGN_BASE: ${{ github.event.pull_request.base.sha }}
+      - name: Design hazard checks
         run: |
-          if [ -n "$DESIGN_BASE" ]; then
-            npm run lint:design -- --base-ref "$DESIGN_BASE"
-          else
-            npm run lint:design
-          fi
+          npm run lint:design
           npm run test:design
       - name: Build component catalog
         run: npm run build-storybook

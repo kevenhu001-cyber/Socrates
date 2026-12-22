@@ -1,6 +1,6 @@
 import { Alert, Center, Modal, UnstyledButton } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
-import { useMantineColorScheme } from '@mantine/core';
+import { useComputedColorScheme } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
@@ -52,7 +52,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
   const t = useLanguage();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const { colorScheme } = useMantineColorScheme();
+  const colorScheme = useComputedColorScheme('light');
   const docx = isDocxMime(file.mimeType);
   const ext = EXT[file.mimeType as keyof typeof EXT] ?? '';
 

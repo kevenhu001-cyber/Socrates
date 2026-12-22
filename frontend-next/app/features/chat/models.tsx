@@ -86,8 +86,7 @@ function applyEffortOption(
   setReasoning(id === 'auto' ? 'auto' : id === 'balanced' ? 'medium' : 'high');
 }
 
-/* Elevated surface like the reference picker (#303030 in dark, white in
-   light), with the dialog radius rather than a compact menu box. */
+/* Elevated picker surface with the dialog radius rather than a compact menu box. */
 const pickerStyles = {
   dropdown: {
     backgroundColor: 'var(--sc-model-card-bg)',
@@ -423,7 +422,7 @@ export function ChatModeSwitch({
 
 type PickerView = 'model' | 'effort';
 
-/* The model entry sits inside the message box, like ChatGPT's unified
+/* The model entry sits inside the message box as a unified
    composer: the trigger opens a thinking-effort slider card whose value pill
    switches to the model list. Exam entry keeps the direct model menu. */
 function ModelPicker({

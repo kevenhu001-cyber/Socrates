@@ -14,7 +14,6 @@ import {
   PanelIcon,
   IncognitoIcon,
   ComposerMicIcon,
-  WaveformIcon,
 } from '../app/ui/icons';
 import {
   DirectoryEmpty,
@@ -65,9 +64,6 @@ export const Actions: Story = {
       </IconButton>
       <IconButton aria-label="Dictate">
         <ComposerMicIcon />
-      </IconButton>
-      <IconButton aria-label="Dictate and send">
-        <WaveformIcon />
       </IconButton>
     </Group>
   ),

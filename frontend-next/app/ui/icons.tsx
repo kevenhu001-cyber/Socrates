@@ -195,7 +195,7 @@ export function ProjectScopeIcon({ size = 20, ...props }: IconProps) {
     </svg>
   );
 }
-/** Reference menu artwork: the multicolor image-creation glyph — light-blue
+/** Capability menu artwork: the multicolor image-creation glyph — light-blue
    sky tile, pale sun and golden hills — drawn as data artwork, not a control. */
 export function ImageCreateColorIcon({ size = 20, ...props }: IconProps) {
   return (
@@ -222,7 +222,7 @@ export function ImageCreateColorIcon({ size = 20, ...props }: IconProps) {
     </svg>
   );
 }
-/** Reference menu artwork: the solid-blue deep-research telescope. */
+/** Capability menu artwork: the solid-blue deep-research telescope. */
 export function ResearchTelescopeColorIcon({ size = 20, ...props }: IconProps) {
   return (
     <svg
@@ -249,7 +249,7 @@ export function ResearchTelescopeColorIcon({ size = 20, ...props }: IconProps) {
     </svg>
   );
 }
-/** Reference menu artwork: the teal drawing scribble. */
+/** Capability menu artwork: the teal drawing scribble. */
 export function CanvasScribbleColorIcon({ size = 20, ...props }: IconProps) {
   return (
     <svg
@@ -316,7 +316,7 @@ export const NotificationOffIcon = icon(NotificationOffBell);
 export const MemoryIcon = icon(Brain);
 export const CalendarIcon = icon(Calendar);
 /** Outline calendar with a check: the scheduled-tasks empty-state glyph from
-   the signed-in phone reference (the filled library Calendar reads wrong at
+   mobile directory usage (the filled library Calendar reads wrong at
    empty-state sizes). */
 export function CalendarCheckIcon({ size = 20, ...props }: IconProps) {
   return (
@@ -349,8 +349,7 @@ export const ResearchIcon = icon(DeepSearchTelescope);
 export const DownloadIcon = icon(Download);
 export const ExternalLinkIcon = icon(ExternalLink);
 export const PreviewIcon = icon(Eye);
-/* Incognito: a fedora and glasses, matching the reference temporary-chat
-   glyph rather than the SDK's dotted-circle marker. */
+/* Incognito: a fedora and glasses rather than the SDK's dotted-circle marker. */
 export function IncognitoIcon({ size = 20, ...props }: IconProps) {
   return (
     <svg
@@ -432,26 +431,6 @@ export const ThumbsDownIcon = icon(ThumbDown);
 export const SpinnerIcon = icon(Spin);
 export const ZoomInIcon = icon(Plus);
 export const ZoomOutIcon = icon(Minus);
-
-/** Voice-mode waveform shown on the empty composer action disc. */
-export function WaveformIcon({ size = 20, ...props }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      aria-hidden
-      focusable="false"
-      {...props}
-    >
-      <path d="M4 10v4M8 6v12M12 3v18M16 8v8M20 10v4" />
-    </svg>
-  );
-}
 
 export const HomeIcon = icon(Home);
 export const MoreAppsIcon = icon(Grid);
