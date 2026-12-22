@@ -495,7 +495,7 @@ function ThreadHeader({
           >
             <IncognitoIcon size={20} />
           </IconButton>
-          {workspaceOpen && workspaceButton}
+          {workspaceButton}
           {outputsButton}
         </Group>
       )}
