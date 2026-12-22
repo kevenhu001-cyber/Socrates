@@ -1469,6 +1469,10 @@ function ConversationComposer({
   };
   const composerLayout = useRef<number | null>(null);
   const composerMorph = useRef<Animation[]>([]);
+  const composerMorphFrame = useRef<number | null>(null);
+  const composerFlipFrame = useRef<number | null>(null);
+  const composerFlipAt = useRef(new Map<HTMLElement, { x: number; y: number }>());
+  const composerFlipRuns = useRef(new Map<HTMLElement, Animation>());
   const lineProbe = useRef<HTMLDivElement | null>(null);
   const inlineEditorWidth = useRef(0);
   const [multilineDraft, setMultilineDraft] = useState(false);
@@ -1476,35 +1480,101 @@ function ConversationComposer({
      it. The DOM already sits at the target layout; the container's used height
      interpolates back from the previous height. Re-renders from textarea
      sizing never cancel a running morph; once it settles, any height that
-     changed during the animation catches up. */
+     changed during the animation catches up. Measuring is deferred to the end
+     of the frame so a cascading render — the draft wrap flipping the composer
+     into its stacked shape in the same commit window — produces one motion to
+     the final height instead of a two-legged correction that visibly slows
+     down mid-way. */
   useLayoutEffect(() => {
     const rootEl = root.current;
-    if (!rootEl) return;
-    if (composerMorph.current.some((animation) => animation.playState === 'running')) return;
-    const next = composerHeight(rootEl);
-    const previous = composerLayout.current;
-    composerLayout.current = next;
-    if (previous === null || shouldReduceMotion()) return;
-    if (Math.abs(previous - next) <= 0.5) return;
-    const startHeight = (from: number, to: number) => {
-      rootEl.dataset.morphing = 'true';
-      const animation = rootEl.animate([{ height: `${from}px` }, { height: `${to}px` }], {
-        duration: motion.editor,
-        easing: getComputedStyle(rootEl).getPropertyValue('--sc-ease-editor').trim(),
-      });
-      composerMorph.current.push(animation);
-      const settle = () => {
-        composerMorph.current = composerMorph.current.filter((item) => item !== animation);
-        if (composerMorph.current.length) return;
-        delete rootEl.dataset.morphing;
-        if (shouldReduceMotion()) return;
-        const latest = composerHeight(rootEl);
-        composerLayout.current = latest;
-        if (Math.abs(latest - to) > 0.5) startHeight(to, latest);
+    if (!rootEl || composerMorphFrame.current != null) return;
+    composerMorphFrame.current = requestAnimationFrame(() => {
+      composerMorphFrame.current = null;
+      if (!rootEl.isConnected) return;
+      if (composerMorph.current.some((animation) => animation.playState === 'running')) return;
+      const next = composerHeight(rootEl);
+      const previous = composerLayout.current;
+      composerLayout.current = next;
+      if (previous === null || shouldReduceMotion()) return;
+      if (Math.abs(previous - next) <= 0.5) return;
+      const startHeight = (from: number, to: number) => {
+        rootEl.dataset.morphing = 'true';
+        const animation = rootEl.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+          duration: motion.editor,
+          easing: getComputedStyle(rootEl).getPropertyValue('--sc-ease-editor').trim(),
+        });
+        composerMorph.current.push(animation);
+        const settle = () => {
+          composerMorph.current = composerMorph.current.filter((item) => item !== animation);
+          if (composerMorph.current.length) return;
+          delete rootEl.dataset.morphing;
+          if (shouldReduceMotion()) return;
+          const latest = composerHeight(rootEl);
+          composerLayout.current = latest;
+          if (Math.abs(latest - to) > 0.5) startHeight(to, latest);
+        };
+        animation.finished.then(settle, () => {});
       };
-      animation.finished.then(settle, () => {});
-    };
-    startHeight(previous, next);
+      startHeight(previous, next);
+    });
+  });
+  /* Positional continuity while the composer reshapes: when the draft wraps
+     and the capsule morphs into the stacked shape (or back), the editor track
+     and every control slide to their new row instead of teleporting, in time
+     with the frame's height easing. Positions are measured relative to the
+     composer frame, so transcript scrolling or a shifting page never reads as
+     internal movement; the running transform is subtracted back out so a
+     keystroke mid-slide chains from the true layout position. */
+  useLayoutEffect(() => {
+    const rootEl = root.current;
+    if (!rootEl || composerFlipFrame.current != null) return;
+    composerFlipFrame.current = requestAnimationFrame(() => {
+      composerFlipFrame.current = null;
+      if (!rootEl.isConnected) return;
+      const frame = rootEl.getBoundingClientRect();
+      const previous = composerFlipAt.current;
+      const next = new Map<HTMLElement, { x: number; y: number }>();
+      const reduce = shouldReduceMotion();
+      for (const part of rootEl.children) {
+        if (!(part instanceof HTMLElement)) continue;
+        const rect = part.getBoundingClientRect();
+        let liftX = 0;
+        let liftY = 0;
+        const transform = getComputedStyle(part).transform;
+        if (transform.startsWith('matrix(')) {
+          const values = transform.slice(7, -1).split(',').map(Number);
+          liftX = values[4] || 0;
+          liftY = values[5] || 0;
+        }
+        const at = { x: rect.x - liftX - frame.x, y: rect.y - liftY - frame.y };
+        if (rect.width && rect.height) next.set(part, at);
+        const before = previous.get(part);
+        if (!before || reduce || !rect.width || !rect.height) continue;
+        const moveX = before.x - at.x;
+        const moveY = before.y - at.y;
+        if (Math.abs(moveX) < 0.5 && Math.abs(moveY) < 0.5) continue;
+        /* Chain from wherever the previous slide visibly reached: the running
+           transform still applies on top of the new layout position. */
+        const dx = moveX + liftX;
+        const dy = moveY + liftY;
+        composerFlipRuns.current.get(part)?.cancel();
+        const animation = part.animate(
+          [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }],
+          {
+            duration: motion.editor,
+            easing:
+              getComputedStyle(rootEl).getPropertyValue('--sc-ease-editor').trim() || 'ease-out',
+          },
+        );
+        composerFlipRuns.current.set(part, animation);
+        const settle = () => {
+          if (composerFlipRuns.current.get(part) === animation)
+            composerFlipRuns.current.delete(part);
+        };
+        animation.finished.then(settle, settle);
+      }
+      composerFlipAt.current = next;
+    });
   });
   /* textarea-autosize listens to window resizing, not grid-track resizing.
      Reissue that signal when the sidebar or viewport changes the editor track. */
