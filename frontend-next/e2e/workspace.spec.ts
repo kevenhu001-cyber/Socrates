@@ -8923,6 +8923,17 @@ test('settings search keeps neutral border states', async ({ page }) => {
     expect(blue - Math.max(red, green)).toBeLessThanOrEqual(1);
   };
 
+  /* The container shadow is only half of the story: the inner input itself
+     must not carry the global blue focus ring either — text entry shows
+     focus through the caret. */
+  const expectNoInnerRing = async (search: Locator) => {
+    const outline = await search.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { style: style.outlineStyle, color: style.outlineColor };
+    });
+    expect(outline.style).toBe('none');
+  };
+
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/settings');
   const desktopSearch = page.getByRole('searchbox', { name: 'Search settings' });
@@ -8930,12 +8941,14 @@ test('settings search keeps neutral border states', async ({ page }) => {
   expectNeutral(await borderShadow(desktopSearch));
   await desktopSearch.focus();
   expectNeutral(await borderShadow(desktopSearch));
+  await expectNoInnerRing(desktopSearch);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/settings');
   const mobileSearch = page.getByRole('searchbox', { name: 'Search settings' });
   await mobileSearch.focus();
   expectNeutral(await borderShadow(mobileSearch));
+  await expectNoInnerRing(mobileSearch);
   expect(errors).toEqual([]);
 });
 
