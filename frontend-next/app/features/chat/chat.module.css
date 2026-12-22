@@ -7200,6 +7200,29 @@
   }
 }
 
+/* At 320px a textual model state no longer leaves enough room for the
+   draft. Give that non-default state a second row instead of squeezing
+   the input into a decorative remnant. */
+@media (max-width: 22em) {
+  .composer:not([data-voice]):has(.mobileSettingsTrigger:not([data-idle])) {
+    min-height: 96px;
+    grid-template-areas:
+      'input input input input input input'
+      'add model context context options send';
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+  }
+  .composer:not([data-voice]):has([data-align='block-start']):has(.mobileSettingsTrigger:not([data-idle])) {
+    grid-template-areas:
+      'files files files files files files'
+      'input input input input input input'
+      'add model context context options send';
+  }
+  .composer:not([data-voice]):has(.mobileSettingsTrigger:not([data-idle])) .input {
+    align-items: start;
+    padding: 10px var(--sc-sp-2) 8px;
+  }
+}
+
 /* Every 36px composer control uses a 20px glyph, on the empty
    home and in the docked conversation field alike. Restate the size
    here at equal specificity so state-scoped legacy rules do not win. */

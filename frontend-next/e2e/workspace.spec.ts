@@ -8994,6 +8994,11 @@ test('phone generating composer keeps the compact shell', async ({ page }, testI
   await expect(composer).toHaveCSS('border-radius', '26px');
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect
+    .poll(async () => (await composer.boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(88);
+  expect((await composer.boundingBox())!.height).toBeLessThanOrEqual(104);
   await page.screenshot({
     path: testInfo.outputPath('mobile-generating.png'),
     animations: 'disabled',
