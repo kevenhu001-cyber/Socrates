@@ -696,7 +696,7 @@
     gap: 4px;
   }
   .tabs {
-    gap: 4px;
+    display: none;
   }
   .tab {
     font-size: var(--sc-fs-md);
@@ -866,16 +866,6 @@
   .firstUseCard .firstUseSheet {
     gap: var(--sc-sp-2);
     padding-block: var(--sc-sp-3);
-  }
-}
-@media (max-width: 32em) {
-  .tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .tab {
-    padding: 0;
-    font-size: var(--sc-fs-sm);
   }
 }
 @media (forced-colors: active) {

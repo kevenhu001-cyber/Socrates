@@ -15,8 +15,14 @@ type Rgb = [number, number, number];
 
 function parseRgb(color: string): Rgb {
   const match = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-  if (!match) throw new Error(`Not an rgb() color: ${color}`);
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
+  if (match) return [Number(match[1]), Number(match[2]), Number(match[3])];
+  const srgb = color.match(/color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/);
+  if (srgb) {
+    return [Number(srgb[1]), Number(srgb[2]), Number(srgb[3])].map((channel) =>
+      Math.round(channel * 255),
+    ) as Rgb;
+  }
+  throw new Error(`Not an rgb() color: ${color}`);
 }
 
 function relativeLuminance([r, g, b]: Rgb) {
@@ -2014,7 +2020,7 @@ test('home prompts wrap and the touch controls keep the editor in place', async 
   await expect(field).toBeInViewport({ ratio: 1 });
   await expect(suggestions).toBeInViewport({ ratio: 1 });
   const before = await field.boundingBox();
-  await field.click({ position: { x: 100, y: 56 } });
+  await field.click({ position: { x: 100, y: 28 } });
   await expect(input).toBeFocused();
   await dismiss.focus();
   await page.keyboard.press('Enter');
@@ -2046,27 +2052,42 @@ test('home prompts wrap and the touch controls keep the editor in place', async 
   expect(errors).toEqual([]);
 });
 
-test('empty mobile composer keeps two rows and grows only after the first line wraps', async ({
+test('empty mobile composer rests as one compact row and grows after the first line wraps', async ({
   page,
 }) => {
   await fixture(page);
   await page.setViewportSize({ width: 539, height: 728 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   const composer = page.locator('[data-composer-root]');
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
-  /* The separate editor and controls total 127px at rest. */
-  await expect.poll(height).toBe(127);
+  await expect.poll(height).toBe(56);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
-  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  const inputCenter = inputBox!.y + inputBox!.height / 2;
+  const toolsCenter = toolsBox!.y + toolsBox!.height / 2;
+  expect(Math.abs(inputCenter - toolsCenter)).toBeLessThanOrEqual(2);
+  expect(inputBox!.x).toBeGreaterThanOrEqual(toolsBox!.x + toolsBox!.width);
   const empty = await height();
   await input.fill('第一行');
   await expect.poll(height).toBe(empty);
   await input.fill('第一行\n第二行\n第三行');
   await expect.poll(height).toBeGreaterThan(empty);
+  const alignment = await composer.evaluate((root) => {
+    const editor = root.querySelector('textarea')!.getBoundingClientRect();
+    const editorCenter = editor.y + editor.height / 2;
+    return Array.from(root.querySelectorAll('button'))
+      .map((button) => {
+        const box = button.getBoundingClientRect();
+        return box.width && box.height ? box.y + box.height / 2 - editorCenter : null;
+      })
+      .filter((offset): offset is number => offset !== null);
+  });
+  expect(alignment.length).toBeGreaterThan(0);
+  for (const offset of alignment) expect(Math.abs(offset)).toBeLessThanOrEqual(2);
   await input.fill('');
   await expect.poll(height).toBe(empty);
 });
@@ -2107,8 +2128,8 @@ test('project scope sits inline in the composer input and indents the draft', as
   await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
   const touch = await cssVarPixels(page, '--sc-control-touch');
   const scopedHeight = (await composer.boundingBox())!.height;
-  expect(scopedHeight).toBeGreaterThan(touch * 2);
-  expect(scopedHeight).toBeLessThanOrEqual(touch * 3);
+  expect(scopedHeight).toBeGreaterThanOrEqual(56);
+  expect(scopedHeight).toBeLessThanOrEqual(touch * 2);
   await input.fill(Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行`).join('\n'));
   await input.evaluate((element) => {
     element.scrollTop = 52;
@@ -2173,12 +2194,15 @@ test('mobile attachment does not stretch the user bubble or collapse the compose
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   // A sent image is transcript content, not draft context. The phone composer
-  // keeps its editor row above the control row.
+  // keeps its resting editor and controls on one compact row.
   await expect(input).toBeInViewport();
   await expect(tools).toBeInViewport();
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
-  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  const inputCenter = inputBox!.y + inputBox!.height / 2;
+  const toolsCenter = toolsBox!.y + toolsBox!.height / 2;
+  expect(Math.abs(inputCenter - toolsCenter)).toBeLessThanOrEqual(2);
+  expect(inputBox!.x).toBeGreaterThanOrEqual(toolsBox!.x + toolsBox!.width);
   await page.screenshot({
     path: testInfo.outputPath('mobile-attachment-bubble-composer.png'),
     animations: 'disabled',
@@ -3546,12 +3570,16 @@ test('desktop tools use a compact menu anchored to the field and settings previe
   const menu = page.getByRole('menu');
   await expect(menu).toBeVisible();
   const fieldBox = await field.boundingBox();
+  /* Floating-ui positions the menu a frame after it becomes visible; poll
+     the anchored edge rather than measuring that first unsettled frame. */
+  await expect
+    .poll(async () => Math.abs((await menu.boundingBox())!.x - fieldBox!.x))
+    .toBeLessThanOrEqual(2);
   const menuBox = await menu.boundingBox();
   /* The compact tools card aligns to the field's left edge and floats below
      it without becoming a second composer-width surface. */
   expect(menuBox!.width).toBeGreaterThanOrEqual(240);
   expect(menuBox!.width).toBeLessThanOrEqual(320);
-  expect(Math.abs(menuBox!.x - fieldBox!.x)).toBeLessThanOrEqual(2);
   expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
   /* The menu stays a compact overlay inside the viewport rather than a
      second full-width composer. */
@@ -3976,7 +4004,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     expectTouchTarget(await control.boundingBox());
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
-  /* The phone composer keeps its input and control rows while focus changes. */
+  /* The phone composer keeps its compact input row while focus changes. */
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   await input.click();
   await expect(input).toBeFocused();
@@ -7819,11 +7847,15 @@ test('library pagination keeps loaded rows and skips an exhausted source', async
   await expect(page.getByText('Older.txt', { exact: true })).toBeVisible();
   await expect(page.getByText('Loaded artifact', { exact: true })).toHaveCount(1);
   expect(artifactRequests).toBe(initialArtifactRequests);
-  const filters = page.getByRole('radiogroup', { name: 'Library filter' });
-  await expect(filters.getByRole('radio', { name: /Images/ })).toHaveCSS('height', '30px');
-  expect(await filters.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
-    1,
+  await expect(page.getByRole('radiogroup', { name: 'Library filter' })).toBeHidden();
+  await page.getByRole('button', { name: 'Filter library' }).click();
+  await expect(page.getByRole('menuitemradio', { name: /Images/ })).toBeVisible();
+  await expect(page.getByRole('menuitemradio', { name: 'Grid', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitemradio', { name: 'List', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
   );
+  await page.keyboard.press('Escape');
   expect(errors).toEqual([]);
 });
 
@@ -8736,7 +8768,10 @@ test('surface walkthrough', async ({ page }, testInfo) => {
         '': page.locator('[data-composer-root] textarea'),
         projects: page.getByText('No projects yet'),
         plugins: page.getByText(/· Connected/),
-        library: page.getByText('Start from a template'),
+        library:
+          width === 390
+            ? page.getByRole('heading', { name: 'Library', exact: true })
+            : page.getByText('Start from a template'),
         scheduled: page.getByText('Daily briefing'),
         more: page
           .getByRole('navigation', { name: 'More sections' })
@@ -8753,7 +8788,11 @@ test('surface walkthrough', async ({ page }, testInfo) => {
         animations: 'disabled',
       });
       if (path === 'library') {
-        const search = page.getByLabel('Search library');
+        if (width === 390) {
+          await page.getByRole('button', { name: 'Search library', exact: true }).click();
+        }
+        const search = page.getByRole('searchbox', { name: 'Search library' });
+        if (width === 390) await expect(search).toBeFocused();
         await search.fill('Calculus');
         await page.getByRole('button', { name: 'Clear search', exact: true }).click();
         await expect(search).toHaveValue('');
@@ -8869,6 +8908,50 @@ test('project creation from search keeps the entered name editable', async ({ pa
   );
 });
 
+test('settings search keeps neutral border states', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const borderShadow = async (search: Locator) =>
+    search.evaluate((element) => getComputedStyle(element.parentElement!).boxShadow);
+  const expectNeutral = (shadow: string) => {
+    const oklab = /oklab\([\d.]+\s+(-?[\d.]+)\s+(-?[\d.]+)/.exec(shadow);
+    if (oklab) {
+      expect(Math.hypot(Number(oklab[1]), Number(oklab[2]))).toBeLessThan(0.01);
+      return;
+    }
+    const [red, green, blue] = parseRgb(shadow);
+    expect(blue - Math.max(red, green)).toBeLessThanOrEqual(1);
+  };
+
+  /* The container shadow is only half of the story: the inner input itself
+     must not carry the global blue focus ring either — text entry shows
+     focus through the caret. */
+  const expectNoInnerRing = async (search: Locator) => {
+    const outline = await search.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { style: style.outlineStyle, color: style.outlineColor };
+    });
+    expect(outline.style).toBe('none');
+  };
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/settings');
+  const desktopSearch = page.getByRole('searchbox', { name: 'Search settings' });
+  await desktopSearch.hover();
+  expectNeutral(await borderShadow(desktopSearch));
+  await desktopSearch.focus();
+  expectNeutral(await borderShadow(desktopSearch));
+  await expectNoInnerRing(desktopSearch);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/settings');
+  const mobileSearch = page.getByRole('searchbox', { name: 'Search settings' });
+  await mobileSearch.focus();
+  expectNeutral(await borderShadow(mobileSearch));
+  await expectNoInnerRing(mobileSearch);
+  expect(errors).toEqual([]);
+});
+
 test('review surfaces keep selections scoped and locate actual settings', async ({
   page,
 }, testInfo) => {
@@ -8953,16 +9036,17 @@ test('review surfaces keep selections scoped and locate actual settings', async 
   await page.goto('/library');
   await page.getByLabel('选择 notes.pdf').check();
   await expect(page.getByText('已选 1 项')).toBeVisible();
-  await page.getByText('图像', { exact: true }).click();
+  await page.getByRole('button', { name: '筛选资料空间' }).click();
+  await page.getByRole('menuitemradio', { name: '图像', exact: true }).click();
   await expect(page.getByText('已选 1 项')).toHaveCount(0);
-  await page.getByText('全部', { exact: true }).click();
+  await page.getByRole('button', { name: '图像', exact: true }).click();
   await expect(page.getByLabel('选择 notes.pdf')).not.toBeChecked();
   expect(errors).toEqual([]);
 });
 
-test('phone generating composer keeps the two-row shell', async ({ page }, testInfo) => {
+test('phone generating composer keeps the compact shell', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   let finishResponse = () => {};
   const holdResponse = new Promise<void>((resolve) => {
     finishResponse = resolve;
@@ -8976,13 +9060,16 @@ test('phone generating composer keeps the two-row shell', async ({ page }, testI
   await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
   const composer = page.locator('[data-composer-root]');
   await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
-  const generatingTouch = await cssVarPixels(page, '--sc-control-touch');
   const generatingHeight = (await composer.boundingBox())!.height;
-  expect(generatingHeight).toBeGreaterThan(generatingTouch * 2);
-  expect(generatingHeight).toBeLessThanOrEqual(generatingTouch * 3);
+  expect(generatingHeight).toBeLessThanOrEqual(60);
   await expect(composer).toHaveCSS('border-radius', '26px');
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect
+    .poll(async () => (await composer.boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(88);
+  expect((await composer.boundingBox())!.height).toBeLessThanOrEqual(104);
   await page.screenshot({
     path: testInfo.outputPath('mobile-generating.png'),
     animations: 'disabled',

@@ -16,6 +16,7 @@ import {
   GearIcon,
   ImageIcon,
   SearchIcon,
+  SlidersIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 import composerUi from './composerUi.module.css';
@@ -70,6 +71,15 @@ function effortOptionId(reasoning: ReasoningLevel, speed: 'standard' | 'fast'): 
   if (reasoning === 'high') return 'deep';
   if (reasoning === 'medium' || reasoning === 'low') return 'balanced';
   return 'auto';
+}
+
+export function compactModelIdle(
+  mobile: boolean,
+  modelId: string | null | undefined,
+  reasoning: ReasoningLevel,
+  speed: 'standard' | 'fast',
+) {
+  return mobile && modelId == null && effortOptionId(reasoning, speed) === 'auto';
 }
 
 function applyEffortOption(
@@ -436,6 +446,7 @@ function ModelPicker({
 }) {
   const t = useLanguage();
   const { model, models, pending, loadFailure } = useModels();
+  const selectedModelId = useChatOptions((state) => state.modelId);
   const select = useChatOptions((state) => state.setModel);
   const reasoning = useChatOptions((state) => state.reasoning);
   const setReasoning = useChatOptions((state) => state.setReasoning);
@@ -453,6 +464,7 @@ function ModelPicker({
   const activeEffort = effortOptionId(reasoning, speed);
   const activeEffortIndex = effortOptions.findIndex((option) => option.id === activeEffort);
   const effort = t(effortOptions.find((option) => option.id === activeEffort)!.label);
+  const compactIdle = compactModelIdle(mobile, selectedModelId, reasoning, speed);
   const effortLabel = t({ en: 'Reasoning effort', zh: '思考强度' });
   const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
   const modelTitle = model ? modelName(model) : t({ en: 'Choose a model', zh: '选择模型' });
@@ -560,12 +572,19 @@ function ModelPicker({
             {...triggerProps}
             type="button"
             className={`${mobile ? styles.mobileSettingsTrigger : styles.effortButton} ${styles.composerModelTrigger}`}
+            data-idle={compactIdle || undefined}
             title={triggerTitle}
           >
             <span className={styles.composerModelText}>
-              <span className={styles.composerModelName}>{modelTitle}</span>
-              <span className={styles.composerModelMode}>{effort}</span>
-              <ChevronDownIcon size={14} aria-hidden className={styles.composerModelChevron} />
+              {compactIdle ? (
+                <SlidersIcon size={18} aria-hidden />
+              ) : (
+                <>
+                  <span className={styles.composerModelName}>{modelTitle}</span>
+                  <span className={styles.composerModelMode}>{effort}</span>
+                  <ChevronDownIcon size={14} aria-hidden className={styles.composerModelChevron} />
+                </>
+              )}
             </span>
           </UnstyledButton>
         ) : (

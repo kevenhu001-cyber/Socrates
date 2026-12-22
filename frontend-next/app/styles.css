@@ -140,6 +140,25 @@ html {
   box-shadow: none;
 }
 
+/* Caret-bearing text entry already shows focus through the caret, so the
+   ring is reserved for controls with no caret. The SDK input styles live in
+   a cascade layer and lose to the unlayered global rule above; without this
+   exemption every text input flashes the blue ring on keyboard focus. */
+:is(
+    textarea,
+    input:not([type]),
+    input[type='text'],
+    input[type='search'],
+    input[type='email'],
+    input[type='password'],
+    input[type='url'],
+    input[type='tel'],
+    input[type='number']
+  ):not([readonly]):focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 /* Mantine's stock press feedback translates the control 1px downward, which
    reads as the button jittering out from under the pointer. Press feedback
    stays on color alone. */
@@ -173,6 +192,23 @@ samp {
     outline: 2px solid Highlight;
     outline-offset: -2px;
     box-shadow: none;
+  }
+  /* Forced colors has no reliable caret contrast guarantee, so text entry
+     keeps an explicit inset outline there even though the caret carries
+     focus in the regular schemes. */
+  :is(
+      textarea,
+      input:not([type]),
+      input[type='text'],
+      input[type='search'],
+      input[type='email'],
+      input[type='password'],
+      input[type='url'],
+      input[type='tel'],
+      input[type='number']
+    ):not([readonly]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
   /* mantine-focus-never suppresses every outline, and box-shadow is
      invisible in forced colors — restore a real outline for the ring. */
