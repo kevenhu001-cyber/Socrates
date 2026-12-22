@@ -6,10 +6,10 @@ import {
   Button,
   Divider,
   Group,
-  Modal,
   Stack,
   Text,
 } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Input } from '@openai/apps-sdk-ui/components/Input';
 import { Textarea } from '@openai/apps-sdk-ui/components/Textarea';

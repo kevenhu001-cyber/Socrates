@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Group, Modal, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Group, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { AlertIcon } from '../../ui/icons';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';

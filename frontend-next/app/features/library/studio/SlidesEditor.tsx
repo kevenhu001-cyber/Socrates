@@ -1,4 +1,5 @@
-import { Menu, Modal, Popover } from '@mantine/core';
+import { Menu, Popover } from '@mantine/core';
+import { Modal } from '../../../ui/Modal';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import {
   useEffect,

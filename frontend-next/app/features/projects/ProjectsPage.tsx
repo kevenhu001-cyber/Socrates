@@ -14,7 +14,6 @@ import {
   Button,
   Group,
   Menu,
-  Modal,
   Paper,
   Skeleton,
   Stack,
@@ -22,6 +21,7 @@ import {
   ThemeIcon,
   Title,
 } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Link,

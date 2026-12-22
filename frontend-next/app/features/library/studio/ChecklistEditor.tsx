@@ -1,4 +1,5 @@
-import { Menu, Modal } from '@mantine/core';
+import { Menu } from '@mantine/core';
+import { Modal } from '../../../ui/Modal';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { Checkbox } from '@openai/apps-sdk-ui/components/Checkbox';
 import { useAutoGrowTextarea } from '@openai/apps-sdk-ui/hooks/useAutoGrowTextarea';

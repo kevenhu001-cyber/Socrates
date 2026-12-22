@@ -3,7 +3,6 @@ import {
   Button,
   Divider,
   Group,
-  Modal,
   Progress,
   SimpleGrid,
   Stack,
@@ -11,6 +10,7 @@ import {
   Table,
   Text,
 } from '@mantine/core';
+import { Modal } from '../../../ui/Modal';
 import {
   Component,
   lazy,

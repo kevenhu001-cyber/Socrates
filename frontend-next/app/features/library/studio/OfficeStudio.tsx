@@ -1,4 +1,5 @@
-import { Alert, Center, Modal, UnstyledButton } from '@mantine/core';
+import { Alert, Center, UnstyledButton } from '@mantine/core';
+import { Modal } from '../../../ui/Modal';
 import { useHotkeys } from '@mantine/hooks';
 import { useComputedColorScheme } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';

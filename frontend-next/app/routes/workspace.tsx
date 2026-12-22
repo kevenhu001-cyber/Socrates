@@ -5,7 +5,6 @@ import {
   Drawer,
   Group,
   Menu,
-  Modal,
   Popover,
   Stack,
   Text,
@@ -14,6 +13,7 @@ import {
   useComputedColorScheme,
   useMantineColorScheme,
 } from '@mantine/core';
+import { Modal } from '../ui/Modal';
 import {
   useClipboard,
   useDisclosure,
@@ -2517,7 +2517,6 @@ function AccountMenu({
         width={224}
         offset={8}
         middlewares={{ flip: true, shift: { padding: 8 }, size: actionMenuSize }}
-        withinPortal={false}
       >
         <Menu.Target>
           <UnstyledButton

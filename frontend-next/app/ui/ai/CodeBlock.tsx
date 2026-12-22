@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Group, Modal, VisuallyHidden } from '@mantine/core';
+import { Group, VisuallyHidden } from '@mantine/core';
+import { Modal } from '../Modal';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import hljs from 'highlight.js/lib/common';

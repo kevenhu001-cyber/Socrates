@@ -14,13 +14,13 @@ import {
   Button,
   Group,
   Menu,
-  Modal,
   Stack,
   Text,
   TextInput,
   Title,
   UnstyledButton,
 } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router';

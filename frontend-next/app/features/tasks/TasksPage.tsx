@@ -6,11 +6,11 @@ import {
   Alert,
   Button,
   Group,
-  Modal,
   Paper,
   Stack,
   Text,
 } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { useMediaQuery } from '@mantine/hooks';
 import { useNavigate, useParams } from 'react-router';
 import { useLanguage } from '../../lib/language';

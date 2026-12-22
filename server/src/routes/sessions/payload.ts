@@ -228,6 +228,26 @@ function clipArr<T>(v: unknown, max: number, keep: 'first' | 'last' = 'first'): 
   if (v.length <= max) return v as T[];
   return (keep === 'last' ? v.slice(v.length - max) : v.slice(0, max)) as T[];
 }
+/** Keep UI-producing calls when a long tool batch is clipped, so a forked or
+ *  saved turn can still rebuild its rendered surfaces from the tool record. */
+function clipToolCalls(calls: unknown[], max: number): unknown[] {
+  if (calls.length <= max) return calls;
+  const entries = calls.map((call, index) => ({ call, index }));
+  const ui = ({ call }: { call: unknown }) => {
+    if (!call || typeof call !== 'object') return false;
+    const name = (call as Record<string, unknown>).name;
+    return name === 'render_intelligent_ui' || name === 'patch_intelligent_ui';
+  };
+  const keep = new Set<number>();
+  for (const entry of entries) {
+    if (!ui(entry)) continue;
+    if (keep.size < max) keep.add(entry.index);
+  }
+  for (let index = entries.length - 1; index >= 0 && keep.size < max; index -= 1) {
+    keep.add(index);
+  }
+  return entries.filter((entry) => keep.has(entry.index)).map((entry) => entry.call);
+}
 
 export function sanitizeSessionPayload(body: unknown): unknown {
   if (!body || typeof body !== 'object') return body;
@@ -278,7 +298,7 @@ export function sanitizeSessionPayload(body: unknown): unknown {
         });
       }
       if (Array.isArray(c.toolCalls)) {
-        c.toolCalls = (clipArr<unknown>(c.toolCalls, 20) || []).map((t: unknown) => {
+        c.toolCalls = clipToolCalls(c.toolCalls, 20).map((t: unknown) => {
           if (!t || typeof t !== 'object') return { id: '', name: 'tool' };
           const x: Record<string, unknown> = { ...(t as Record<string, unknown>) };
           x.id = clipStr(x.id, 200) || '';

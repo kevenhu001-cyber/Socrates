@@ -3,13 +3,13 @@ import {
   Alert,
   Button,
   Group,
-  Modal,
   Select,
   Stack,
   Text,
   Textarea,
   TextInput,
 } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertIcon } from '../../ui/icons';
 import { saveProject } from './api';

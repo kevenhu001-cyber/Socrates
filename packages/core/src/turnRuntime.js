@@ -9,6 +9,11 @@ const id = (value) => typeof value === 'string' && value.length > 0 && value.len
 const time = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const offset = (value) => Number.isSafeInteger(value) && value >= 0;
 
+/* A turn may commit several large surfaces (each up to 60 KB of nodes) plus
+   sources and claims. The snapshot has to stay bounded, but a valid commit
+   must never vanish silently because earlier surfaces filled the budget. */
+const RUNTIME_JSON_LIMIT = 500000;
+
 function activityOf(value) {
   if (
     !record(value) ||
@@ -218,35 +223,57 @@ export function reduceTurnEvent(previous, input) {
     ];
   } else {
     const surface = state.uiSurfaces.find((entry) => entry.id === event.surfaceId);
-    if (!surface || surface.phase !== 'streaming') return previous;
-    let nodes = surface.nodes;
-    let phase = surface.phase;
-    if (event.type === 'ui.abort') {
-      nodes = [];
-      phase = 'aborted';
-    }
-    if (event.type === 'ui.add') nodes = [...nodes, event.node];
-    if (event.type === 'ui.patch') {
-      if (
-        !nodes.some((node) => node.id === event.nodeId) ||
-        ['id', 'type', 'parent'].some((key) => key in event.props)
-      )
-        return previous;
-      nodes = nodes.map((node) => (node.id === event.nodeId ? { ...node, ...event.props } : node));
-    }
+    if (!surface) return previous;
+    /* A streaming preview can abort on a node shape that argument repair fixes
+       before the executor runs. The final validated commit is authoritative,
+       so let it replace an aborted preview instead of staying invisible. */
     if (event.type === 'ui.commit') {
-      nodes = event.nodes;
-      phase = 'committed';
+      if (!validateIntelligentUi({ version: 1, nodes: event.nodes }).ok) return previous;
+      next.uiSurfaces = state.uiSurfaces.map((entry) =>
+        entry === surface ? { ...entry, nodes: event.nodes, phase: 'committed' } : entry,
+      );
+    } else {
+      if (surface.phase !== 'streaming') return previous;
+      let nodes = surface.nodes;
+      let phase = surface.phase;
+      if (event.type === 'ui.abort') {
+        nodes = [];
+        phase = 'aborted';
+      }
+      if (event.type === 'ui.add') nodes = [...nodes, event.node];
+      if (event.type === 'ui.patch') {
+        if (
+          !nodes.some((node) => node.id === event.nodeId) ||
+          ['id', 'type', 'parent'].some((key) => key in event.props)
+        )
+          return previous;
+        nodes = nodes.map((node) =>
+          node.id === event.nodeId ? { ...node, ...event.props } : node,
+        );
+      }
+      if (phase !== 'aborted' && !validateIntelligentUi({ version: 1, nodes }).ok) return previous;
+      next.uiSurfaces = state.uiSurfaces.map((entry) =>
+        entry === surface ? { ...entry, nodes, phase } : entry,
+      );
     }
-    if (phase !== 'aborted' && !validateIntelligentUi({ version: 1, nodes }).ok) return previous;
-    next.uiSurfaces = state.uiSurfaces.map((entry) =>
-      entry === surface ? { ...entry, nodes, phase } : entry,
-    );
   }
-  // Bound the complete snapshot as well as individual surfaces.
-  return JSON.stringify(next).length <= (next.lifecycle === 'live' ? 150000 : 160000)
-    ? next
-    : previous;
+  // Bound the complete snapshot as well as individual surfaces. When a new
+  // commit exceeds the budget, retire the oldest committed surfaces (clients
+  // can rebuild them from the persisted tool call) rather than dropping the
+  // newest usable UI.
+  if (JSON.stringify(next).length <= RUNTIME_JSON_LIMIT) return next;
+  if (event.type === 'ui.commit' && next.uiSurfaces.length > 1) {
+    let trimmed = next;
+    for (const surface of next.uiSurfaces) {
+      if (surface.id === event.surfaceId || surface.phase !== 'committed') continue;
+      trimmed = {
+        ...trimmed,
+        uiSurfaces: trimmed.uiSurfaces.filter((entry) => entry.id !== surface.id),
+      };
+      if (JSON.stringify(trimmed).length <= RUNTIME_JSON_LIMIT) return trimmed;
+    }
+  }
+  return previous;
 }
 
 /** Used for local stop/failure too, when no terminal server frame arrives. */
@@ -283,7 +310,7 @@ export function normalizeTurnRuntime(value) {
     (value.durationMs !== undefined && !time(value.durationMs))
   )
     return null;
-  if (JSON.stringify(value).length > 160000) return null;
+  if (JSON.stringify(value).length > RUNTIME_JSON_LIMIT) return null;
   const evidence = {};
   for (const [key, normalize, limit] of [
     ['sources', normalizeTurnSource, 80],

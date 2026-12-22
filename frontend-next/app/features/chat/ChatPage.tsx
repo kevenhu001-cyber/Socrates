@@ -6,6 +6,7 @@ import {
   useAui,
   useAuiEvent,
   useAuiState,
+  useThreadViewportStore,
 } from '@assistant-ui/react';
 import {
   Alert,
@@ -14,7 +15,6 @@ import {
   Center,
   Drawer,
   Group,
-  Modal,
   Menu,
   Radio,
   Stack,
@@ -22,6 +22,7 @@ import {
   Textarea,
   Title,
 } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { Collapsible } from 'radix-ui';
 import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
@@ -40,6 +41,7 @@ import {
   type CSSProperties,
   type ReactNode,
   type Ref,
+  type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -92,6 +94,7 @@ import { ResearchTimeline } from './ResearchExperience';
 import { isResearchDirective, RESEARCH_MODE } from './researchMode';
 import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
 import { useConversation, type QueuedPrompt } from './useConversation';
+import { useSendAnchor } from './useSendAnchor';
 import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
 import { fetchProjects } from '../projects/api';
@@ -605,6 +608,23 @@ function Conversation({
   );
 }
 
+/** Publish the viewport store's own scrollToBottom so the send anchor can hand
+ *  follow-bottom back to assistant-ui once the answer fills the reserved space. */
+function ViewportScrollBridge({
+  target,
+}: Readonly<{ target: RefObject<((behavior?: ScrollBehavior) => void) | null> }>) {
+  const store = useThreadViewportStore();
+  useEffect(() => {
+    target.current = (behavior: ScrollBehavior = 'smooth') => {
+      store.getState().scrollToBottom({ behavior });
+    };
+    return () => {
+      target.current = null;
+    };
+  }, [store, target]);
+  return null;
+}
+
 function ConversationBody({
   session,
   userId,
@@ -626,6 +646,7 @@ function ConversationBody({
 }>) {
   const incognito = useIncognito((state) => state.on);
   const viewport = useRef<HTMLDivElement>(null);
+  const viewportScrollToBottom = useRef<((behavior?: ScrollBehavior) => void) | null>(null);
   const dock = useRef<HTMLDivElement>(null);
   const homeDockTop = useRef<number | null>(null);
   const isEmpty = useAuiState((state) => state.thread.isEmpty);
@@ -634,6 +655,14 @@ function ConversationBody({
   const draftKey =
     session?.id ?? conversation.activeSessionId ?? (projectId ? `project:${projectId}` : 'new');
   const findButtonRef = useRef<HTMLButtonElement | null>(null);
+  const sendAnchorHolding = useSendAnchor({
+    viewport,
+    messages: conversation.visibleMessages,
+    running: conversation.running,
+    scrollToBottom: viewportScrollToBottom,
+  });
+
+
   const findReturnFocus = useRef<HTMLElement | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [shareOpen, { open: showShare, close: closeShare }] = useDisclosure(false);
@@ -886,7 +915,10 @@ function ConversationBody({
               className={styles.viewport}
               data-chat-viewport
               data-empty={home || undefined}
+              autoScroll={sendAnchorHolding ? false : undefined}
+              scrollToBottomOnRunStart={false}
             >
+              <ViewportScrollBridge target={viewportScrollToBottom} />
               {isEmpty ? (
                 home && (
                   <div className={styles.home}>

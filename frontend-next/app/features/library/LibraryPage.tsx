@@ -10,13 +10,13 @@ import {
   FileButton,
   Group,
   Menu,
-  Modal,
   Stack,
   Text,
   Textarea,
   TextInput,
   UnstyledButton,
 } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
 import { useNavigate } from 'react-router';

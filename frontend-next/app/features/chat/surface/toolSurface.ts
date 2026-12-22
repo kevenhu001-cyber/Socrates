@@ -101,7 +101,6 @@ export function toolSurfaceIndex(messages: StoredMessage[] | undefined): Map<str
     const runtime = new Set<string>();
     for (const surface of message.turnRuntime?.uiSurfaces ?? []) {
       if (!surface?.toolCallId) continue;
-      runtime.add(surface.toolCallId);
       const preview = message.state === 'working' && surface.phase === 'streaming';
       if (
         (preview || surface.phase === 'committed') &&
@@ -109,6 +108,10 @@ export function toolSurfaceIndex(messages: StoredMessage[] | undefined): Map<str
         surface.nodes.length
       ) {
         current.set(surface.toolCallId, surface.nodes);
+        // Only a surface that actually supplies nodes replaces the persisted
+        // tool-call record. An aborted/dropped/empty runtime entry must leave
+        // the recovery path open or the whole card silently disappears.
+        runtime.add(surface.toolCallId);
       }
     }
     // Shares already carry completed tool records. Rebuild their surfaces from

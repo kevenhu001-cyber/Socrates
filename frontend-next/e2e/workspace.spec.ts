@@ -462,6 +462,65 @@ test('desktop keeps the composer while docking and sends the selected context', 
   expect(errors).toEqual([]);
 });
 
+test('sending anchors the prompt below the header with reserved space on desktop and phone', async ({
+  context,
+}, testInfo) => {
+  for (const width of [1440, 390]) {
+    const page = await context.newPage();
+    let finishResponse = () => {};
+    const holdResponse = new Promise<void>((resolve) => {
+      finishResponse = resolve;
+    });
+    const { errors } = await fixture(page, holdResponse, chatId);
+    await seedMediumEffort(page);
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto(`/chat/${chatId}`);
+    const composer = page.getByRole('textbox', { name: 'Follow up' });
+    const viewport = page.locator('[data-chat-viewport]');
+    const user = page.locator('[data-author="user"]').last();
+    const offset = () =>
+      page.evaluate(() => {
+        const scrollport = document.querySelector('[data-chat-viewport]');
+        const rows = [...document.querySelectorAll('[data-author="user"]')];
+        const bubble = rows.at(-1);
+        if (!scrollport || !bubble) return 9999;
+        const target = parseFloat(getComputedStyle(scrollport).scrollPaddingBlockStart) || 0;
+        return Math.abs(
+          bubble.getBoundingClientRect().top - scrollport.getBoundingClientRect().top - target,
+        );
+      });
+    try {
+      await composer.fill('Anchor this prompt at the top.');
+      await page.getByRole('button', { name: 'Send message' }).click();
+      await expect(user).toContainText('Anchor this prompt at the top.');
+      await expect.poll(offset, { timeout: 4000 }).toBeLessThanOrEqual(4);
+      const reserved = await page.evaluate(() =>
+        parseFloat(
+          getComputedStyle(document.querySelector('[data-chat-transcript]')!).paddingBottom,
+        ),
+      );
+      expect(reserved).toBeGreaterThan(80);
+    } finally {
+      finishResponse();
+    }
+    await expect(page.getByText('The slope is')).toBeVisible();
+    await expect.poll(offset, { timeout: 4000 }).toBeLessThanOrEqual(4);
+    const remaining = await page.evaluate(() =>
+      parseFloat(getComputedStyle(document.querySelector('[data-chat-transcript]')!).paddingBottom),
+    );
+    expect(remaining).toBeGreaterThan(80);
+    expect(await viewport.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(
+      true,
+    );
+    expect(errors).toEqual([]);
+    await page.screenshot({
+      path: testInfo.outputPath(`send-anchor-${width}.png`),
+      animations: 'disabled',
+    });
+    await page.close();
+  }
+});
+
 test('surfaces the response-speed fallback notice', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { errors } = await fixture(page);
@@ -4757,6 +4816,43 @@ test('the phone plugin directory searches, filters and opens connection details'
     path: testInfo.outputPath('mobile-plugins-forced-colors.png'),
     animations: 'disabled',
   });
+  expect(errors).toEqual([]);
+});
+
+test('phone plugin confirmations stack above the detail sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { errors } = await fixture(page);
+  await page.route('**/api/v2/project-connectors', (route) =>
+    route.fulfill({
+      json: {
+        configured: true,
+        connectors: [
+          {
+            id: 'gmail',
+            name: 'Gmail',
+            description: 'Search and read mail',
+            chatActions: [{ name: 'gmail.search_threads', description: 'Search threads' }],
+            connection: { status: 'connected' },
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/plugins');
+  await page.getByRole('button', { name: 'Manage Gmail' }).click();
+  const detail = page.getByRole('dialog', { name: 'Gmail' });
+  await expect(detail).toBeVisible();
+  await detail.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Disconnect this app?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Cancel' }).click({ timeout: 3000 });
+  await expect(confirm).toBeHidden();
+  await expect(detail).toBeVisible();
+  await detail.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(confirm).toBeHidden();
+  await expect(detail).toBeVisible();
   expect(errors).toEqual([]);
 });
 

@@ -1,4 +1,5 @@
-import { Menu, Modal, VisuallyHidden } from '@mantine/core';
+import { Menu, VisuallyHidden } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { useReducedMotion } from '@mantine/hooks';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../lib/language';

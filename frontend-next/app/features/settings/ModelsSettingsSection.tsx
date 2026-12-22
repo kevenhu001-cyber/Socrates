@@ -1,7 +1,8 @@
 import { settingFields } from './settingFields';
 import styles from './settings.module.css';
 import { useState } from 'react';
-import { Badge, Button, Group, Modal, Stack, Text } from '@mantine/core';
+import { Badge, Button, Group, Stack, Text } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { Input } from '@openai/apps-sdk-ui/components/Input';

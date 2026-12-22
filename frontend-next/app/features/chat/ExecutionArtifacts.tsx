@@ -1,4 +1,4 @@
-import { Modal } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import {
   createContext,
   lazy,

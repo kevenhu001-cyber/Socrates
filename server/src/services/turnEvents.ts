@@ -372,11 +372,13 @@ export function createTurnEventController(
       }
       if (input !== undefined) {
         const surface = beginSurface(id, textOffset);
-        if (!surface || surface.aborted) return;
+        if (!surface) return;
         const normalized = normalizeIntelligentUiArgs(input) as { nodes?: TurnUiNode[] };
         if (ok && validateIntelligentUi(normalized).ok && Array.isArray(normalized?.nodes)) {
           // The event reducer validates a copy of these nodes; publish that
           // canonical representation rather than the unnormalized model input.
+          // Even if the provisional stream preview aborted on a rough node,
+          // the executor's repaired, validated document is authoritative.
           publish({
             type: 'ui.commit',
             surfaceId: id,

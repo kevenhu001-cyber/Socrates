@@ -1,4 +1,5 @@
-import { Alert, Button, Menu, Modal } from '@mantine/core';
+import { Alert, Button, Menu } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';

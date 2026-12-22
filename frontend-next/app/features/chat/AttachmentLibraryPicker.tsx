@@ -1,4 +1,5 @@
-import { Alert, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Group, Stack, Text, TextInput } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { useDebouncedValue } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useInfiniteQuery } from '@tanstack/react-query';

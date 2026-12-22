@@ -9,11 +9,11 @@ import {
   Code,
   CopyButton,
   Group,
-  Modal,
   Stack,
   Text,
   TextInput,
 } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
 import { AlertIcon, CheckIcon, CopyIcon, KeyIcon, PlusIcon, TrashIcon } from '../../ui/icons';

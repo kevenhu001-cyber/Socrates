@@ -1,4 +1,5 @@
-import { Alert, Center, Menu, Modal } from '@mantine/core';
+import { Alert, Center, Menu } from '@mantine/core';
+import { Modal } from '../../../ui/Modal';
 import { useHotkeys } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';

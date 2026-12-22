@@ -1,4 +1,5 @@
-import { Alert, Group, Modal, Stack, Text } from '@mantine/core';
+import { Alert, Group, Stack, Text } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { RadioGroup } from '@openai/apps-sdk-ui/components/RadioGroup';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';

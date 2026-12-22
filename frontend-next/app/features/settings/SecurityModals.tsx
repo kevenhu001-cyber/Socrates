@@ -7,11 +7,11 @@ import {
   Code,
   CopyButton,
   Group,
-  Modal,
   Stack,
   Text,
   TextInput,
 } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { CheckIcon, CopyIcon } from '../../ui/icons';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';

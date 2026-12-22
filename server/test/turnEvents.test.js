@@ -436,3 +436,17 @@ test('malformed explicit IDs are never silently regenerated', async () => {
   const legacy = { node: { type: 'text', text: 'Compact single node' } };
   assert.equal(normalizeIntelligentUiArgs(legacy).nodes[0].id, 'n1');
 });
+
+test('a final validated commit recovers a surface whose preview aborted', () => {
+  const bad = { nodes: [{ ...root, html: '<script/>' }] };
+  const f = fixture();
+  f.ctl.toolArguments(
+    { id: 'ui', name: 'render_intelligent_ui', arguments: JSON.stringify(bad) },
+    0,
+  );
+  assert.equal(f.runtime().uiSurfaces[0].phase, 'aborted');
+  f.ctl.toolResult('ui', true, JSON.parse(args));
+  const surface = f.runtime().uiSurfaces[0];
+  assert.equal(surface.phase, 'committed');
+  assert.deepEqual(surface.nodes, [root, child]);
+});

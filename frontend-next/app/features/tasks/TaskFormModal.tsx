@@ -3,7 +3,6 @@ import {
   Alert,
   Button,
   Group,
-  Modal,
   Select,
   Stack,
   Switch,
@@ -11,6 +10,7 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { AlertIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { useProjectsQuery, useUpdateTaskMutation } from './tasks.queries';

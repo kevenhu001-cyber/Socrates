@@ -1,4 +1,5 @@
-import { Alert, Modal, TextInput } from '@mantine/core';
+import { Alert, TextInput } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { useMediaQuery } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useMutation, useQueryClient } from '@tanstack/react-query';

@@ -2271,7 +2271,7 @@ export function Transcript({
                       <StreamingSurfaceContext.Provider value={streamingSurfaces}>
                         <MessageToolRecordsContext.Provider value={toolRecords}>
                           <TranscriptFilesProvider messages={storedMessages} onPreview={onPreview}>
-                            <div className={styles.transcript} ref={rootRef}>
+                            <div className={styles.transcript} data-chat-transcript ref={rootRef}>
                               {findOpen && onFindClose && (
                                 <FindInConversation
                                   open={findOpen}

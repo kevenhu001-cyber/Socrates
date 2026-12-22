@@ -416,6 +416,10 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
     return;
   }
 
+  /* The live stream settles its runtime on `turn.done`; a completed message
+     persisted while the runtime is still `live` would keep aborted streams as
+     `streaming` on reload and could keep dropped surfaces out of display. */
+  turnRuntime = settleTurnRuntime(turnRuntime, 'done');
   let persistenceFailure: unknown;
   //  & backend persistence — save completed assistant message to messages table
   if (sessionIdFromQuery && req.userId && (fullText || executedToolCalls.length > 0)) {
@@ -451,7 +455,6 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
 
   if (!persistenceFailure && turnId) {
     clearTurnTimer();
-    checkpointTurn();
     try {
       await setChatTurnStatus(turnId, 'completed', {
         fullText: fullText || null,

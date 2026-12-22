@@ -1,5 +1,6 @@
 import { useLanguage } from '../../lib/language';
-import { Modal, VisuallyHidden } from '@mantine/core';
+import { VisuallyHidden } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { useMediaQuery, useReducedMotion } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';

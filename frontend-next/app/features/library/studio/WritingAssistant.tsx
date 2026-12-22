@@ -1,4 +1,5 @@
-import { Alert, Modal, Textarea, Text, Stack, Group } from '@mantine/core';
+import { Alert, Textarea, Text, Stack, Group } from '@mantine/core';
+import { Modal } from '../../../ui/Modal';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../../lib/api';

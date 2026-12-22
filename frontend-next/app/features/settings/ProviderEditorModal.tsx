@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Group, Modal, PasswordInput, Select, Stack, Text } from '@mantine/core';
+import { Group, PasswordInput, Select, Stack, Text } from '@mantine/core';
+import { Modal } from '../../ui/Modal';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { ChevronDownIcon, KeyIcon, LinkIcon } from '../../ui/icons';
