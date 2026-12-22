@@ -139,13 +139,13 @@ export const uiColorsCssVars: UiColors = Object.freeze(
 );
 
 /**
- * Font stacks — platform UI type for Latin text, bundled Noto Sans SC for
- * first-class CJK coverage, and the platform monospace family for code. The
- * shared package does not treat any third-party product's computed font stack
- * as an authority.
+ * Font stacks — OpenAI Sans for Latin text where the host registers it,
+ * bundled Noto Sans SC for first-class CJK coverage, and the platform
+ * monospace family for code. The shared package does not treat any
+ * third-party product's computed font stack as an authority.
  */
 export const uiFont = {
-  sans: '"Noto Sans SC", ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, "PingFang SC", "Microsoft YaHei", "Noto Sans SC Symbols", "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol"',
+  sans: '"OpenAI Sans", "OpenAI Sans SC", "Noto Sans SC", ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, "PingFang SC", "Microsoft YaHei", "Noto Sans SC Symbols", "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol"',
   mono: '"Noto Sans SC", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "PingFang SC", "Microsoft YaHei", "Noto Sans SC Symbols", monospace',
 } as const;
 

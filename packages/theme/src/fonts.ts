@@ -25,7 +25,7 @@ export type FontWeight = keyof typeof FONT_FAMILY;
 
 /** The web adapter registers the bundled faces with their real weights. */
 export const WEB_FONT_FAMILY =
-  '"Noto Sans SC", "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans SC Symbols", sans-serif';
+  '"OpenAI Sans", "OpenAI Sans SC", "Noto Sans SC", "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans SC Symbols", sans-serif';
 const WEB_FONT_WEIGHT: Readonly<Record<FontWeight, '400' | '500' | '600' | '700'>> = {
   regular: '400',
   medium: '500',

@@ -305,10 +305,10 @@ function formatNumericTick(value: number): string {
 }
 
 /* Canvas/SVG renderers need a concrete family list. Keep it aligned with
-   theme.css so chart labels use the same system sans, platform-CJK and Noto
+   theme.css so chart labels use the same OpenAI Sans, platform-CJK and Noto
    faces as the UI. */
 export const VIZ_FONT_FAMILY =
-  'ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC","Noto Sans SC",SimHei,sans-serif';
+  '"OpenAI Sans","OpenAI Sans SC",ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC","Noto Sans SC",SimHei,sans-serif';
 
 function legendOptions(
   series: readonly unknown[],

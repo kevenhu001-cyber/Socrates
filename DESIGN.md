@@ -42,7 +42,7 @@ Custom canvas preferences remain user-controlled reading preferences. They must 
 
 ## Typography and language
 
-- UI uses the platform system sans stack; mono uses the platform mono stack. Platform CJK faces and the bundled Noto Sans SC fallback keep Chinese first-class.
+- UI uses OpenAI Sans for Latin text and OpenAI Sans SC (a GB2312-coverage variable subset) for Chinese; the two register as separate families in one chain (`--sc-font-ui`) because a shared family name lets the static Latin faces win CJK weight matching and drops Chinese to the system fallback. Noto Sans SC and platform CJK faces remain deep fallbacks. Mono uses the platform mono stack.
 - Inter, JetBrains Mono, and Newsreader are document/artwork faces only, not a competing application UI voice.
 - Transcript prose is optimized for sustained reading. Keep line length comfortable, permit wrapping and zoom, and test mixed Chinese/English, punctuation, formulas, tables, and code.
 - Hierarchy comes from size, weight, spacing, and placement. Do not use decorative display type for ordinary product controls.

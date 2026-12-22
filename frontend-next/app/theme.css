@@ -1,8 +1,110 @@
 /* Socrates surface roles for the application and Mantine's portaled controls. */
-/* The web UI uses the platform system sans/mono stack; Chinese falls
-   back to the platform CJK faces and the bundled GB2312-coverage Noto subset.
-   Inter, JetBrains Mono and Newsreader stay loaded as document/slide artwork
-   fonts for the library studio, not as the application UI face. */
+/* The web UI uses OpenAI Sans for Latin text and the bundled GB2312-coverage
+   OpenAI Sans SC subset for Chinese; the two faces are separate families in
+   one --sc-font-ui chain. Inter, JetBrains Mono and Newsreader stay loaded as
+   document/slide artwork fonts for the library studio, not as the application
+   UI face. OpenAI Sans ships static Latin weights only, so each weight/style
+   gets its own @font-face; the SC face is a single variable font (wght 300-700). */
+@font-face {
+  font-family: 'OpenAI Sans';
+  src: url('../../assets/font/openai-sans-regular.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 400;
+  font-style: normal;
+  unicode-range:
+    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
+}
+
+@font-face {
+  font-family: 'OpenAI Sans';
+  src: url('../../assets/font/openai-sans-regular-italic.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 400;
+  font-style: italic;
+  unicode-range:
+    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
+}
+
+@font-face {
+  font-family: 'OpenAI Sans';
+  src: url('../../assets/font/openai-sans-medium.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 500;
+  font-style: normal;
+  unicode-range:
+    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
+}
+
+@font-face {
+  font-family: 'OpenAI Sans';
+  src: url('../../assets/font/openai-sans-medium-italic.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 500;
+  font-style: italic;
+  unicode-range:
+    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
+}
+
+@font-face {
+  font-family: 'OpenAI Sans';
+  src: url('../../assets/font/openai-sans-semibold.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 600;
+  font-style: normal;
+  unicode-range:
+    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
+}
+
+@font-face {
+  font-family: 'OpenAI Sans';
+  src: url('../../assets/font/openai-sans-semibold-italic.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 600;
+  font-style: italic;
+  unicode-range:
+    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
+}
+
+@font-face {
+  font-family: 'OpenAI Sans';
+  src: url('../../assets/font/openai-sans-bold.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 700;
+  font-style: normal;
+  unicode-range:
+    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
+}
+
+@font-face {
+  font-family: 'OpenAI Sans';
+  src: url('../../assets/font/openai-sans-bold-italic.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 700;
+  font-style: italic;
+  unicode-range:
+    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
+}
+
+/* OpenAI Sans SC Variable (wght 300-700) carries the GB2312 ideograph set,
+   CJK punctuation and the app's localized copy, subset like the Noto face
+   below. It registers as its own family, not under 'OpenAI Sans': the static
+   Latin faces win the weight match for CJK codepoints and the renderer then
+   falls through to the next family instead of retrying the SC face, so a
+   shared family name would leave Chinese on the system fallback. Noto Sans
+   SC stays as the deep fallback for characters outside the subset. */
+@font-face {
+  font-family: 'OpenAI Sans SC';
+  src: url('../../assets/font/openai-sans-sc-cjk.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 300 700;
+  font-style: normal;
+  unicode-range:
+    U+00AC, U+00B1, U+00B7, U+00D7, U+00F7, U+0391-03A1, U+03A3-03A9, U+03B1-03C1, U+03C3-03C9,
+    U+2014, U+2018-2019, U+201C-201D, U+2026, U+2103, U+2160-2169, U+2190-2193, U+2200, U+2202-2203,
+    U+2207-2209, U+220F, U+2211, U+221A, U+221E, U+2227-222B, U+2234-2235, U+2248, U+2260,
+    U+2264-2265, U+2282-2283, U+2286-2287, U+2460-2469, U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
+}
+
 @font-face {
   font-family: 'Inter';
   src: url('../../assets/font/inter-variable.woff2') format('woff2');
@@ -45,14 +147,17 @@
   --sc-font-cjk:
     'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Noto Sans SC',
     SimHei;
-  /* Bundled CJK is listed first; its unicode-range keeps Latin on the system UI stack. */
+  /* 'OpenAI Sans' covers Latin; 'OpenAI Sans SC' covers Chinese. The SC face
+     must stay a separate family — see the @font-face note above. Noto Sans SC
+     and the platform CJK faces stay behind them for characters outside the
+     subset. */
   --sc-font-ui:
-    'Noto Sans SC', -apple-system-body, ui-sans-serif, -apple-system, system-ui, 'Segoe UI',
-    Helvetica, Arial, var(--sc-font-cjk), 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-    sans-serif;
+    'OpenAI Sans', 'OpenAI Sans SC', -apple-system-body, ui-sans-serif, -apple-system, system-ui,
+    'Segoe UI', Helvetica, Arial, 'Noto Sans SC', var(--sc-font-cjk), 'Apple Color Emoji',
+    'Segoe UI Emoji', 'Segoe UI Symbol', sans-serif;
   --sc-font-mono:
-    ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Noto Sans SC',
-    var(--sc-font-cjk), 'Liberation Mono', monospace;
+    ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Noto Sans SC', var(--sc-font-cjk),
+    'Liberation Mono', monospace;
   --sc-font-display: var(--sc-font-ui);
   /* Type ladder: UI font-size rungs; --sc-fs-body is reading prose (16px,
      reading text). --sc-fs-composer is the 17px editor text. */
@@ -466,8 +571,7 @@
   --sc-tool-menu-border: rgb(0 0 0 / 10%);
   --sc-tool-menu-shadow: 0 8px 24px rgb(0 0 0 / 8%);
   --sc-model-card-bg: #ffffff;
-  --sc-model-card-shadow:
-    inset 0 0 0 0.5px rgb(0 0 0 / 8%), 0 8px 16px -4px rgb(0 0 0 / 8%);
+  --sc-model-card-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 8%), 0 8px 16px -4px rgb(0 0 0 / 8%);
   --sc-home-suggestion-hover: rgb(0 0 0 / 4%);
   --sc-menu-row-hover: rgb(0 0 0 / 5%);
 }
