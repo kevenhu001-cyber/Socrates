@@ -1469,6 +1469,9 @@ function ConversationComposer({
   };
   const composerLayout = useRef<number | null>(null);
   const composerMorph = useRef<Animation[]>([]);
+  const lineProbe = useRef<HTMLDivElement | null>(null);
+  const inlineEditorWidth = useRef(0);
+  const [multilineDraft, setMultilineDraft] = useState(false);
   /* Animate the composer's height as the draft, attachments and chips change
      it. The DOM already sits at the target layout; the container's used height
      interpolates back from the previous height. Re-renders from textarea
@@ -1616,6 +1619,38 @@ function ConversationComposer({
     const textarea = root.current?.querySelector('textarea');
     if (textarea) syncInlineContextScroll(textarea);
   }, [draft, directive, project, syncInlineContextScroll]);
+  /* A draft that wraps past one line in the inline capsule needs the stacked
+     layout: the editor takes the full width and the controls drop to their own
+     row instead of squeezing wrapped text between the buttons. Measuring in
+     the current layout would oscillate — text that wraps in the narrow inline
+     track can fit on one full-width line once stacked — so the line count is
+     always measured at the inline width in a hidden probe, which makes the
+     layout decision independent of the layout itself. */
+  useLayoutEffect(() => {
+    if (!mobile) {
+      if (multilineDraft) setMultilineDraft(false);
+      return;
+    }
+    const textarea = root.current?.querySelector('textarea');
+    const probe = lineProbe.current;
+    if (!textarea || !probe) return;
+    if (root.current?.dataset.layout !== 'stacked') {
+      inlineEditorWidth.current = textarea.clientWidth;
+    }
+    const width = inlineEditorWidth.current;
+    if (!width) {
+      if (multilineDraft) setMultilineDraft(false);
+      return;
+    }
+    const lineHeight = parseFloat(getComputedStyle(textarea).lineHeight) || 26;
+    probe.style.width = `${width}px`;
+    probe.style.lineHeight = `${lineHeight}px`;
+    probe.style.textIndent = `${directiveIndent}px`;
+    probe.textContent = draft ? `${draft}\u200b` : '';
+    const height = probe.getBoundingClientRect().height;
+    const next = Boolean(draft) && height > lineHeight * 1.5;
+    if (next !== multilineDraft) setMultilineDraft(next);
+  }, [mobile, directiveIndent, draft, multilineDraft]);
 
   return (
     <div className={styles.composeArea}>
@@ -1652,7 +1687,9 @@ function ConversationComposer({
           ref={root}
           data-draft={Boolean(draft.trim() || attachmentCount) || undefined}
           data-layout={
-            selectedConnectors.length > 0 || (mobile && narrowMobile && !compactModel)
+            selectedConnectors.length > 0 ||
+            (mobile && narrowMobile && !compactModel) ||
+            (mobile && multilineDraft)
               ? 'stacked'
               : undefined
           }
@@ -1771,6 +1808,7 @@ function ConversationComposer({
                 setComposerText(root.current, textOf(last));
               }}
             />
+            <div ref={lineProbe} aria-hidden className={styles.lineProbe} />
           </div>
           <div className={styles.composerModel}>
             <ComposerModelControls

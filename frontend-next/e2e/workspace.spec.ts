@@ -2076,20 +2076,28 @@ test('empty mobile composer rests as one compact row and grows after the first l
   await expect.poll(height).toBe(empty);
   await input.fill('第一行\n第二行\n第三行');
   await expect.poll(height).toBeGreaterThan(empty);
-  const alignment = await composer.evaluate((root) => {
+  /* Once the draft wraps, the composer morphs: the editor takes the full
+     width on its own row and the controls drop into a row underneath it. */
+  await expect(composer).toHaveAttribute('data-layout', 'stacked');
+  const geometry = await composer.evaluate((root) => {
     const editor = root.querySelector('textarea')!.getBoundingClientRect();
-    const editorCenter = editor.y + editor.height / 2;
-    return Array.from(root.querySelectorAll('button'))
-      .map((button) => {
-        const box = button.getBoundingClientRect();
-        return box.width && box.height ? box.y + box.height / 2 - editorCenter : null;
-      })
-      .filter((offset): offset is number => offset !== null);
+    const box = root.getBoundingClientRect();
+    const buttons = Array.from(root.querySelectorAll('button'))
+      .map((button) => button.getBoundingClientRect())
+      .filter((rect) => rect.width && rect.height);
+    return {
+      editorX: editor.x - box.x,
+      editorWidth: editor.width,
+      boxWidth: box.width,
+      buttonsBelow: buttons.every((rect) => rect.y >= editor.y + editor.height - 1),
+    };
   });
-  expect(alignment.length).toBeGreaterThan(0);
-  for (const offset of alignment) expect(Math.abs(offset)).toBeLessThanOrEqual(2);
+  expect(geometry.editorX).toBeLessThan(24);
+  expect(geometry.editorWidth).toBeGreaterThan(geometry.boxWidth * 0.7);
+  expect(geometry.buttonsBelow).toBe(true);
   await input.fill('');
   await expect.poll(height).toBe(empty);
+  await expect(composer).not.toHaveAttribute('data-layout', 'stacked');
 });
 
 test('project scope sits inline in the composer input and indents the draft', async ({ page }) => {
@@ -2126,10 +2134,12 @@ test('project scope sits inline in the composer input and indents the draft', as
   await input.fill('做产品设计案例');
   await expect(input).toHaveValue('做产品设计案例');
   await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
-  const touch = await cssVarPixels(page, '--sc-control-touch');
+  /* The scope prefix consumes most of the inline first line at this width, so
+     even a short draft wraps — and a wrapped draft moves the composer into
+     its stacked shape with the editor on a full-width row. */
+  await expect(composer).toHaveAttribute('data-layout', 'stacked');
   const scopedHeight = (await composer.boundingBox())!.height;
-  expect(scopedHeight).toBeGreaterThanOrEqual(56);
-  expect(scopedHeight).toBeLessThanOrEqual(touch * 2);
+  expect(scopedHeight).toBeGreaterThanOrEqual(96);
   await input.fill(Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行`).join('\n'));
   await input.evaluate((element) => {
     element.scrollTop = 52;

@@ -332,6 +332,7 @@
 .input {
   cursor: text;
   grid-area: input;
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
@@ -340,6 +341,23 @@
   padding-inline: 12px;
   align-self: start;
   overflow: hidden;
+}
+
+/* Hidden mirror of the textarea used to count wrapped lines at the inline
+   width while the composer sits in either layout. Width, line-height and
+   first-line indent are written from React; the font inherits the composer
+   chain like the textarea does. */
+.lineProbe {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: var(--sc-fs-base);
 }
 
 .input > textarea {
