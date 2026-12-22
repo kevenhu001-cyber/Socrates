@@ -112,18 +112,18 @@ test('every enabled native core tool is attached on the first hop', async () => 
   assert.equal(ctx.connectorCatalog.byTool.size, 0);
 });
 
-test('the requested reasoning effort reaches the turn tool budget', async () => {
+test('the requested reasoning effort reaches the stream tool context without error', async () => {
+  /* There is no effort-scaled budget anymore — the policy carries no call
+     volume limits — but the context builder still accepts the effort
+     argument, so every tier constructs cleanly. */
   const request = {
     body: { messages: [{ role: 'user', content: '2 + 2 是多少？' }] },
   };
-  const low = await createStreamToolContext(request, 'chat', 'low');
-  assert.equal(low.toolPolicy.maxIterations, 4);
-
-  const medium = await createStreamToolContext(request, 'chat', 'medium');
-  assert.equal(medium.toolPolicy.maxIterations, 8);
-
-  const defaulted = await createStreamToolContext(request, 'chat');
-  assert.equal(defaulted.toolPolicy.maxIterations, 12);
+  for (const effort of ['low', 'medium', undefined]) {
+    const ctx = await createStreamToolContext(request, 'chat', effort);
+    assert.ok(ctx.toolPolicy, `effort ${effort}`);
+    assert.equal(typeof ctx.toolPolicy.registerCall, 'function');
+  }
 });
 
 test('core tools stay attached regardless of prompt intent', async () => {

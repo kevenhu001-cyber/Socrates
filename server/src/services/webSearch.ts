@@ -12,7 +12,7 @@ export { WebSearchUnavailableError } from './searchEngines/tinyfish.js';
    anti-patterns the numbered results themselves invite, plus the Markdown
    fallback the cite_sources contract does not cover. */
 export const WEB_SEARCH_CITATION_GUIDANCE =
-  'Cite with cite_sources using the Source IDs above — never invent IDs or write numerical reference markers yourself. Link results without a Source ID as Markdown; do not append a separate bibliography.';
+  'Cite with cite_sources using the Source IDs above — the bracketed numbers are retrieval order only, never a citation format. Write a sentence grounded in a result, then call cite_sources with a short phrase from that sentence immediately. Never invent IDs or write numerical reference markers yourself. Link results without a Source ID as Markdown; do not append a separate bibliography.';
 
 export const WEB_SEARCH_TOOL = {
   type: 'function',
@@ -38,7 +38,7 @@ export const WEB_SEARCH_TOOL = {
       '- Bad:  "what is the latest version of python and when was it released"\n' +
       '- Good: "Python latest version release date"\n\n' +
       '## Output format\n' +
-      'Results are numbered [1], [2], … and sorted by relevance to the query. The order is a heuristic, not ground truth — judge each result by its title, URL, and snippet before deciding what to open with web_fetch. Results carry Source IDs for cite_sources.' +
+      'Results are numbered [1], [2], … purely as retrieval order for your scanning convenience — these numbers are NOT citation markers and must never appear in your answer. Order is a heuristic, not ground truth — judge each result by its title, URL, and snippet before deciding what to open with web_fetch. Results carry Source IDs for cite_sources.' +
       '\n\n' +
       '## Caching\n' +
       'Identical queries within the same session are cached for 5 minutes. Re-running the same query does NOT refresh pages and will not surface fresher results — wait 5 minutes or change the query wording if you need a refresh.',

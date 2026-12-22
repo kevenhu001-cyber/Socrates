@@ -187,21 +187,18 @@ export async function prependCodeInterpreterPrompt<T extends { role: string; con
  *
  * The appendix is regenerated on every provider hop from the untouched
  * conversation. It carries only byte-stable content — the availability line,
- * protocol rules, static budget caps and one canonical example per callable
+ * protocol rules, the failure-withdrawal rule and one canonical example per callable
  * tool — so upstream prompt caching keeps its hit across hops. The per-hop
  * mutable state (live counters, withdrawals, dropped calls) travels in the
- * ephemeral tail note instead; see renderTurnBudgetNote. Callers must keep
+ * ephemeral tail note instead; see renderTurnNote. Callers must keep
  * passing the original messages array — appendAppendix returns a clone, so
  * the running conversation is never mutated. */
 const NATIVE_TOOL_CONTRACT_MARKER = '[Server policy: native-tool-contract]';
 
 export interface NativeToolContractOptions {
-  /** Live budget for this turn, from `toolTurnPolicy.snapshot()`. */
+  /** Live policy snapshot for this turn, from `toolTurnPolicy.snapshot()`. */
   limits?: {
-    maxIterations?: number;
     iterationsUsed?: number;
-    maxCallsPerIteration?: number;
-    maxTotalCalls?: number;
     callsUsed?: number;
     perToolFailureLimit?: number;
   } | null;
@@ -242,7 +239,7 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
     NATIVE_TOOL_CONTRACT_MARKER,
     `The native tools available for this turn are exactly: ${availability}.`,
     'Invoke a tool only through the provider\'s native function-calling channel, one argument object matching the supplied schema exactly. Never emit a legacy text marker, Markdown tool block or `{"tool":...}` object; if no native tool is supplied, do not invent or imitate one.',
-    'Reassess outstanding deliverables after every tool result; do not repeat successful work. Treat tool errors as internal feedback: correct retryable arguments within budget; do not narrate errors or ask the user to retry, and never auto-repeat an uncertain side-effecting action. If recovery is exhausted, answer with verified results and state a material limitation.',
+    'Reassess outstanding deliverables after every tool result; do not repeat successful work. Treat tool errors as internal feedback: correct retryable arguments one at a time; do not narrate errors or ask the user to retry, and never auto-repeat an uncertain side-effecting action. If recovery is exhausted, answer with verified results and state a material limitation.',
   ];
 
   const examples = options.examples || null;
@@ -260,65 +257,41 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
   /* Only byte-stable facts belong in this system-prompt appendix: the live
      counters, withdrawals and dropped-call notices change on every hop and
      would move the upstream cache divergence point ahead of the whole
-     conversation. They are rendered by renderTurnBudgetNote into the
+     conversation. They are rendered by renderTurnNote into the
      ephemeral tail of the request instead. */
   const limits = options.limits || null;
-  if (limits) {
-    const budget: string[] = [];
-    if (limits.maxIterations) {
-      budget.push(`This turn allows up to ${limits.maxIterations} tool rounds.`);
-    }
-    if (limits.maxCallsPerIteration)
-      budget.push(`Emit at most ${limits.maxCallsPerIteration} tool calls per round.`);
-    if (limits.perToolFailureLimit) {
-      budget.push(
-        `A tool that fails ${limits.perToolFailureLimit} times in a row becomes unavailable for the rest of this turn, so make each corrected call materially different.`,
-      );
-    }
-    if (budget.length > 0) sections.push(budget.join(' '));
+  if (limits?.perToolFailureLimit) {
+    /* There is no call volume budget — the only hard rule is the failure
+       withdrawal, because that one targets abuse instead of recovery. */
+    sections.push(
+      `A tool that fails ${limits.perToolFailureLimit} times in a row becomes unavailable for the rest of this turn, so make each corrected call materially different.`,
+    );
   }
 
   return appendAppendix(messages, NATIVE_TOOL_CONTRACT_MARKER, sections.join('\n'));
 }
 
-/* Render the per-hop mutable budget state as a note for the tail of the
-   request. Everything in it — the remaining counters, the withdrawn-tool
-   list, the dropped-call notice — can change on every hop, so it must live
-   behind the conversation (appended ephemerally to the last tool message),
-   never inside the system prompt: a divergence there would invalidate the
+/* Render the per-hop mutable policy state as a note for the tail of the
+   request. Everything in it — the withdrawn-tool list, the dropped-call
+   notice — can change on every hop, so it must live behind the
+   conversation (appended ephemerally to the last tool message), never
+   inside the system prompt: a divergence there would invalidate the
    upstream prompt cache for the entire conversation on every hop. Returns
-   null when nothing has been spent or withdrawn yet. */
-export function renderTurnBudgetNote(options: {
-  limits?: {
-    maxIterations?: number;
-    iterationsUsed?: number;
-    maxTotalCalls?: number;
-    callsUsed?: number;
-  } | null;
+   null when nothing has been withdrawn yet. */
+export function renderTurnNote(options: {
   disabledTools?: Array<{ name?: string; reason?: string }>;
   droppedCalls?: number;
-  /* Set on the budget-exhausted synthesis hop: the tool surface stays in
-     the request for cache stability, so the hop's no-calls intent must be
-     explicit here. */
+  /* Set on the final synthesis hop: the tool surface stays in the request
+     for cache stability, so the hop's no-calls intent must be explicit
+     here. */
   finalAnswer?: boolean;
 }): string | null {
   const parts: string[] = [];
   if (options.finalAnswer) {
     parts.push(
-      'The tool budget for this turn is exhausted. Complete the answer now using verified results already available; do not invent tool calls or claim unverified actions succeeded. State any material remaining limitation.',
+      'Complete the answer now using verified results already available; do not invent tool calls or claim unverified actions succeeded. State any material remaining limitation.',
     );
   }
-  const limits = options.limits || null;
-  let counters = '';
-  if (limits) {
-    if (limits.maxIterations != null && limits.iterationsUsed != null && limits.iterationsUsed > 0) {
-      counters += `Tool rounds remaining including this round: ${Math.max(0, limits.maxIterations - limits.iterationsUsed + 1)}.`;
-    }
-    if (limits.maxTotalCalls != null && limits.callsUsed != null && limits.callsUsed > 0) {
-      counters += `${counters ? ' ' : ''}Total tool calls remaining: ${Math.max(0, limits.maxTotalCalls - limits.callsUsed)}.`;
-    }
-  }
-  if (counters) parts.push(`${counters} Prioritize calls needed to complete the task.`);
 
   const disabled = (options.disabledTools || []).filter((entry) => entry && entry.name);
   if (disabled.length > 0) {
@@ -332,13 +305,13 @@ export function renderTurnBudgetNote(options: {
 
   if (options.droppedCalls && options.droppedCalls > 0) {
     parts.push(
-      `Your previous round emitted ${options.droppedCalls} tool call(s) over the per-round limit; ` +
-        'those calls were discarded and never ran. Re-issue only the calls that still matter, within the per-round limit.',
+      `Your previous round emitted ${options.droppedCalls} tool call(s) that were discarded and never ran. ` +
+        'Re-issue only the calls that still matter.',
     );
   }
 
   if (parts.length === 0) return null;
-  return `[Server turn budget]\n${parts.join('\n')}`;
+  return `[Server turn note]\n${parts.join('\n')}`;
 }
 
 /* Append a server note ephemerally to the last message of a request when

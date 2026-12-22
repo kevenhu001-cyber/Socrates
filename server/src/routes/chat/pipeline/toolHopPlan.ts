@@ -3,9 +3,13 @@ import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import type { StreamToolContext } from './toolContext.js';
 
 /**
- * Plan one upstream hop from the live turn state. A synthesis/continuation
- * hop never advertises tools, and only a callable hop uses a tool round.
- * The same plan drives the native schemas, prompt and execution cap.
+ * Plan one upstream hop from the live turn state. The names returned here
+ * are the EXECUTABLE set for this hop: a synthesis/continuation hop offers
+ * nothing, and patch_intelligent_ui joins only once a surface is committed,
+ * because it rejects any surface that is not committed in this turn. The
+ * wire `tools` array is NOT built from this list — it is frozen at the
+ * first tools-on hop in toolLoop so the upstream cacheable prefix stays
+ * byte-identical across hops; availability is enforced here at execution.
  */
 export function planToolHop(
   context: Pick<
@@ -34,19 +38,10 @@ export function planToolHop(
   const names = definitions.map((tool) => tool.function?.name || '');
   const toolsAllowed = names.length > 0;
   if (toolsAllowed) toolPolicy.noteIteration();
-  const budget = toolPolicy.snapshot();
-  const roundCallLimit = toolsAllowed
-    ? Math.max(0, Math.min(budget.maxCallsPerIteration, budget.maxTotalCalls - budget.callsUsed))
-    : 0;
-  /* The prompt budget must carry the static configured caps, not the
-     shrinking per-round remainder: roundCallLimit drops as calls are spent
-     and would make the system-prompt appendix differ on every hop, breaking
-     upstream prompt caching. The execution cap uses roundCallLimit directly. */
   return {
     toolsAllowed,
     definitions,
     names,
-    roundCallLimit,
-    limits: toolsAllowed ? { ...budget } : null,
+    limits: toolsAllowed ? { ...toolPolicy.snapshot() } : null,
   };
 }

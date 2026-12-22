@@ -6,41 +6,41 @@ import { createConnectorActivation } from '../src/services/integrations/connecto
 
 function context() {
   return {
-    toolPolicy: createToolTurnPolicy({
-      maxIterations: 2,
-      maxTotalCalls: 3,
-      maxCallsPerIteration: 2,
-    }),
+    toolPolicy: createToolTurnPolicy(),
     toolDefs: ['z_search', 'a_read', 'deferred'].map((name) => ({ function: { name } })),
     initialToolNames: ['z_search', 'a_read'],
     connectorActivation: createConnectorActivation(),
   };
 }
 
-test('tool plan uses only real enabled schema and the remaining call budget', () => {
+test('tool plan uses only real enabled schema, and spent calls never shrink the surface', () => {
   const ctx = context();
   ctx.connectorActivation.activate('deferred');
   ctx.connectorActivation.activate('missing');
   const first = planToolHop(ctx, 0, false);
   assert.deepEqual(first.names, ['a_read', 'deferred', 'z_search']);
-  assert.equal(first.roundCallLimit, 2);
   assert.equal(first.limits.iterationsUsed, 1);
-  ctx.toolPolicy.registerCall('a_read', 'first');
-  ctx.toolPolicy.registerCall('a_read', 'second');
+  /* There is no call budget to spend down: after many registered calls the
+     offered surface and iteration counting continue unchanged. */
+  for (let i = 0; i < 20; i++) ctx.toolPolicy.registerCall('a_read', `call-${i}`);
   const second = planToolHop(ctx, 1, false);
-  /* The execution cap shrinks as calls are spent; the prompt budget keeps
-     the static configured cap so the system-prompt appendix stays
-     byte-stable across hops. */
-  assert.equal(second.roundCallLimit, 1);
-  assert.equal(second.limits.maxCallsPerIteration, 2);
-  assert.deepEqual(planToolHop(ctx, 2, false).names, []);
+  assert.deepEqual(second.names, ['a_read', 'deferred', 'z_search']);
+  assert.equal(second.limits.callsUsed, 20);
+});
+
+test('a withdrawn tool leaves the offered surface', () => {
+  const ctx = context();
+  ctx.toolPolicy.recordResult('a_read', false, 'x');
+  ctx.toolPolicy.recordResult('a_read', false, 'x');
+  ctx.toolPolicy.recordResult('a_read', false, 'x');
+  const hop = planToolHop(ctx, 0, false);
+  assert.deepEqual(hop.names, ['z_search']);
 });
 
 test('text continuation and unavailable tools do not consume tool rounds', () => {
   const ctx = context();
   const plan = planToolHop(ctx, 0, true);
   assert.equal(plan.toolsAllowed, false);
-  assert.equal(plan.roundCallLimit, 0);
   assert.equal(plan.limits, null);
   assert.equal(ctx.toolPolicy.snapshot().iterationsUsed, 0);
   ctx.toolDefs = [];

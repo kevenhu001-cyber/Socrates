@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Group, Modal, PasswordInput, Select, Stack, Text } from '@mantine/core';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { ChevronDownIcon, KeyIcon } from '../../ui/icons';
+import { ChevronDownIcon, KeyIcon, LinkIcon } from '../../ui/icons';
 import { Input } from '@openai/apps-sdk-ui/components/Input';
 import { Switch } from '@openai/apps-sdk-ui/components/Switch';
 import { PreferenceRow } from './SettingsShared';
@@ -18,6 +18,8 @@ import type {
   InstantEncoding,
   ProviderPreset,
 } from './settings.types';
+
+const CUSTOM_VALUE = 'custom';
 
 const INSTANT_ENCODINGS: ReadonlyArray<{ value: string; label: string }> = [
   { value: '', label: 'Provider default' },
@@ -41,7 +43,12 @@ function ProviderEditorForm({
   const t = useLanguage();
   const createKey = useCreateApiKeyMutation();
   const updateKey = useUpdateApiKeyMutation();
-  const [presetId, setPresetId] = useState(() => provider?.providerId ?? presets[0]?.id ?? '');
+  const [presetId, setPresetId] = useState(
+    () => provider?.providerId ?? presets[0]?.id ?? CUSTOM_VALUE,
+  );
+  const [baseUrl, setBaseUrl] = useState(() =>
+    provider?.providerId === CUSTOM_VALUE ? provider.url : '',
+  );
   const [label, setLabel] = useState(() => provider?.label ?? '');
   const [model, setModel] = useState(() => provider?.model ?? '');
   const [key, setKey] = useState('');
@@ -52,6 +59,7 @@ function ProviderEditorForm({
 
   const mutation = mode === 'create' ? createKey : updateKey;
   const pending = mutation.isPending;
+  const isCustom = presetId === CUSTOM_VALUE;
 
   const submit = async () => {
     setFormError(null);
@@ -60,14 +68,25 @@ function ProviderEditorForm({
       setFormError(t({ en: 'Enter the model ID.', zh: '请输入模型 ID。' }));
       return;
     }
-    if (mode === 'create' && (!presetId || !key.trim())) {
-      setFormError(
-        t({
-          en: 'Choose a provider and enter its API key.',
-          zh: '请选择服务商并输入 API 密钥。',
-        }),
-      );
-      return;
+    if (mode === 'create') {
+      if (!presetId || !key.trim()) {
+        setFormError(
+          t({
+            en: 'Choose a provider and enter its API key.',
+            zh: '请选择服务商并输入 API 密钥。',
+          }),
+        );
+        return;
+      }
+      if (isCustom && !/^https:\/\/.+/.test(baseUrl.trim())) {
+        setFormError(
+          t({
+            en: 'Enter the base URL of the endpoint, starting with https://',
+            zh: '请输入以 https:// 开头的接口地址。',
+          }),
+        );
+        return;
+      }
     }
 
     try {
@@ -80,6 +99,7 @@ function ProviderEditorForm({
           isMultimodal,
           instantEncoding: (instantEncoding || null) as InstantEncoding | null,
         };
+        if (isCustom) input.url = baseUrl.trim();
         await createKey.mutateAsync(input);
       } else if (provider) {
         const patch: ApiKeyUpdateInput = {
@@ -112,32 +132,62 @@ function ProviderEditorForm({
     >
       <Stack gap="md">
         {mode === 'create' ? (
-          <Select
-            label={t({ en: 'Provider', zh: '服务商' })}
-            description={t({
-              en: 'Only supported provider presets are accepted; custom base URLs are not allowed.',
-              zh: '仅支持列表中的服务商预设，不接受自定义基础地址。',
-            })}
-            data={presets.map((preset) => ({ value: preset.id, label: preset.label }))}
-            leftSection={<ProviderMark providerId={presetId} />}
-            renderOption={({ option }) => (
-              <Group gap="sm" wrap="nowrap">
-                <ProviderMark providerId={option.value} />
-                {option.label}
-              </Group>
-            )}
-            value={presetId}
-            onChange={(value) => setPresetId(value ?? '')}
-            allowDeselect={false}
-            required
-            searchable
-          />
+          <>
+            <Select
+              label={t({ en: 'Provider', zh: '服务商' })}
+              data={[
+                ...presets.map((preset) => ({ value: preset.id, label: preset.label })),
+                {
+                  value: CUSTOM_VALUE,
+                  label: t({ en: 'Custom (OpenAI-compatible)', zh: '自定义（OpenAI 兼容）' }),
+                },
+              ]}
+              leftSection={<ProviderMark providerId={presetId} />}
+              renderOption={({ option }) => (
+                <Group gap="sm" wrap="nowrap">
+                  <ProviderMark
+                    providerId={option.value === CUSTOM_VALUE ? null : option.value}
+                  />
+                  {option.label}
+                </Group>
+              )}
+              value={presetId}
+              onChange={(value) => setPresetId(value ?? '')}
+              allowDeselect={false}
+              required
+              searchable
+            />
+            {isCustom ? (
+              <div className={styles.field}>
+                <label htmlFor="provider-base-url">
+                  {t({ en: 'Base URL', zh: '接口地址' })}
+                </label>
+                <Input
+                  id="provider-base-url"
+                  startAdornment={<LinkIcon size={15} />}
+                  placeholder="https://your-endpoint.example.com/v1"
+                  inputMode="url"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={baseUrl}
+                  required
+                  onChange={(event) => setBaseUrl(event.currentTarget.value)}
+                />
+                <Text size="xs" c="dimmed">
+                  {t({
+                    en: 'Any public endpoint that speaks the OpenAI chat completions API.',
+                    zh: '任何兼容 OpenAI 对话接口的公开服务地址。',
+                  })}
+                </Text>
+              </div>
+            ) : null}
+          </>
         ) : provider ? (
           <Stack gap={4}>
             <Text size="sm" fw={600}>
               {t({ en: 'Provider', zh: '服务商' })}
             </Text>
-            <Text size="sm" c="dimmed">
+            <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
               {provider.url ||
                 provider.providerId ||
                 t({ en: 'Unknown provider', zh: '未知服务商' })}

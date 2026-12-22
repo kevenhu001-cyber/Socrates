@@ -84,31 +84,230 @@ export function isCitableTurnRange(text, start, end) {
   );
 }
 
+/* A model cannot reproduce its own streamed prose character-for-character:
+     it remembers what it wrote semantically, not verbatim. Strictly exact
+     matching therefore failed citations the model had genuinely anchored in
+     its answer — whitespace differences, full/half-width punctuation, a
+     retyped comma. The match ladder below stays strict where strictness is
+     free (exact bytes first) and relaxes only along dimensions that carry no
+     meaning: case, width, whitespace and punctuation. Anchoring integrity is
+     preserved because the relaxed form still pins the quote's token sequence
+     inside the answer — a page excerpt pasted into a citation call differs in
+     wording, not just typography, so it still cannot match. */
+
+const CJK =
+  '\u2e80-\u2eff\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef';
+const CJK_RE = new RegExp(`[${CJK}]`);
+/* Full-width ASCII forms live inside the CJK typography block but fold back
+   to plain letters/digits through NFKC. They must never classify as CJK:
+   classifying before folding would turn a full-width digit into a single-char
+   token and break the word it belongs to. */
+const FULLWIDTH_FOLDABLE_RE = /[\uff01-\uff5e]/;
+
+function foldingClass(char) {
+  if (/\s/.test(char)) return 'ws';
+  if (CJK_RE.test(char) && !FULLWIDTH_FOLDABLE_RE.test(char)) return 'cjk';
+  if (/[\p{L}\p{N}]/u.test(char)) return 'alnum';
+  return 'punct';
+}
+
+/* Fold one character into its comparison form. Width-fold FIRST through
+   NFKC so a full-width letter or digit rejoins its ASCII class, and only
+   then classify: the CJK ranges above cover full-width forms because those
+   codepoints are typography for CJK text, but once folded they are plain
+   ASCII again. Folding happens before classification everywhere, so this
+   helper is the single width-canonicalization point. */
+function foldChar(char) {
+  return char.normalize('NFKC').toLowerCase();
+}
+
+function foldedClass(char) {
+  const folded = char.normalize('NFKC');
+  if (folded.length === 1 && folded !== char) return foldingClass(folded);
+  return foldingClass(char);
+}
+
+/** Tokenize into the comparison stream: alnum tokens, single CJK chars, whitespace. */
+function foldTokens(input) {
+  const tokens = [];
+  let current = '';
+  const flush = () => {
+    if (current) tokens.push(current);
+    current = '';
+  };
+  for (const char of input) {
+    const cls = foldedClass(char);
+    if (cls === 'alnum') {
+      current += foldChar(char);
+    } else if (cls === 'cjk') {
+      flush();
+      tokens.push(char);
+    } else if (cls === 'ws') {
+      flush();
+      // Consecutive whitespace folds into ONE boundary token: the stream is
+      // a word sequence, and the number of spaces between two words is a
+      // typographical accident, not meaning.
+      if (tokens.at(-1) !== ' ') tokens.push(' ');
+    }
+    // punctuation: dropped entirely
+  }
+  flush();
+  return tokens;
+}
+
+function buildFoldedText(text) {
+  const tokens = [];
+  const spans = [];
+  let current = '';
+  let currentStart = 0;
+  let currentEnd = 0;
+  const flush = () => {
+    if (!current) return;
+    tokens.push(current);
+    spans.push([currentStart, currentEnd]);
+    current = '';
+  };
+  let pendingWs = -1;
+  for (let i = 0; i < text.length; i++) {
+    const cls = foldedClass(text[i]);
+    if (cls === 'ws') {
+      flush();
+      if (pendingWs < 0 && tokens.at(-1) !== ' ') pendingWs = i;
+      continue;
+    }
+    if (pendingWs >= 0) {
+      tokens.push(' ');
+      spans.push([pendingWs, i]);
+      pendingWs = -1;
+    }
+    if (cls === 'alnum') {
+      if (!current) currentStart = i;
+      current += foldChar(text[i]);
+      currentEnd = i + 1;
+    } else if (cls === 'cjk') {
+      flush();
+      tokens.push(text[i]);
+      spans.push([i, i + 1]);
+    }
+    // punctuation: skipped without flushing and WITHOUT extending the token
+    // span — a comma inside a word ("1,024") must not split the token, but
+    // the raw anchor ends at the last character the stream actually counted.
+    // Interior punctuation still rides along because the span is contiguous
+    // from the token's first to its last counted character.
+  }
+  flush();
+  return { tokens, spans, joined: tokens.join('') };
+}
+
+/* Advance over exactly `count` stream characters (alnum/cjk/ws) starting at
+   raw position `from`, skipping punctuation without counting it. Returns the
+   raw position just past the last consumed character. Used to resolve a
+   partial-token match edge back to raw prose. */
+function advanceRaw(text, from, count) {
+  let scan = from;
+  let remaining = count;
+  while (scan < text.length && remaining > 0) {
+    const cls = foldingClass(text[scan]);
+    if (cls !== 'punct') remaining -= 1;
+    scan += 1;
+  }
+  return scan;
+}
+
+/** Exact byte-level matches come back as {start,end,exact:true}; fold
+ *  matches as exact:false with the canonical prose span already resolved.
+ *  The end is the authoritative anchor: it was computed from the token span
+ *  that produced the match, never re-derived, so a claim written against it
+ *  is always consistent with what the matcher saw. */
 export function citableTurnMatches(text, quote) {
   if (!quote) return [];
   const protectedRanges = protectedTurnRanges(text);
-  const findMatches = (needle) => {
+  const unprotected = (start, end) =>
+    !protectedRanges.some(([from, to]) => start < to && end > from);
+  const findExact = (needle) => {
     const positions = [];
     for (
       let at = text.indexOf(needle);
       at >= 0 && positions.length <= 1000;
       at = text.indexOf(needle, at + 1)
     ) {
-      if (!protectedRanges.some(([from, to]) => at < to && at + needle.length > from))
-        positions.push(at);
+      if (unprotected(at, at + needle.length))
+        positions.push({ start: at, end: at + needle.length, exact: true });
     }
     return positions;
   };
-  const exact = findMatches(quote);
-  if (exact.length > 0) return exact;
+  const exactMatches = findExact(quote);
+  if (exactMatches.length > 0) return exactMatches;
 
-  // Fallback: trimmed surrounding quotes or sentence punctuation
   const trimmed = quote.replace(/^["'“”‘’.,;:!?()[\]{}]+|["'“”‘’.,;:!?()[\]{}]+$/g, '').trim();
   if (trimmed && trimmed.length >= 4 && trimmed !== quote) {
-    const fallback = findMatches(trimmed);
-    if (fallback.length > 0) return fallback;
+    const trimmedMatches = findExact(trimmed);
+    if (trimmedMatches.length > 0) return trimmedMatches;
   }
-  return [];
+
+  return findFolded(text, quote, trimmed, protectedRanges);
+}
+
+function findFolded(text, quote, trimmed, protectedRanges) {
+  const unprotected = (start, end) =>
+    !protectedRanges.some(([from, to]) => start < to && end > from);
+  const quoteTokens = foldTokens(trimmed || quote);
+  if (!quoteTokens.length || quoteTokens.join('').length < 8) return [];
+  const { tokens, spans, joined } = buildFoldedText(text);
+  if (!tokens.length) return [];
+  const needle = quoteTokens.join('');
+  const foldedStarts = [];
+  {
+    let acc = 0;
+    for (const token of tokens) {
+      foldedStarts.push(acc);
+      acc += token.length;
+    }
+  }
+  const positions = [];
+  for (
+    let at = joined.indexOf(needle);
+    at >= 0 && positions.length <= 1000;
+    at = joined.indexOf(needle, at + 1)
+  ) {
+    const startOffset = at;
+    const endOffset = at + needle.length;
+    let startIndex = -1;
+    let endIndex = -1;
+    for (let t = 0; t < tokens.length; t++) {
+      const tokenEnd = foldedStarts[t] + tokens[t].length;
+      if (startIndex < 0 && startOffset < tokenEnd) startIndex = t;
+      if (startIndex >= 0 && endOffset <= tokenEnd) {
+        endIndex = t;
+        break;
+      }
+    }
+    if (startIndex < 0 || endIndex < 0) continue;
+    const tokenEndAt = (t) => foldedStarts[t] + tokens[t].length;
+    const firstFull = startOffset === foldedStarts[startIndex];
+    const lastFull = endOffset === tokenEndAt(endIndex);
+    // A fully matched token contributes its raw span unchanged ONLY for an
+    // alnum token whose span already ends at its last counted character —
+    // which it always does, since trailing punctuation never extends the
+    // span. advanceRaw is still correct for those, but the span end is
+    // cheaper and exact. A whitespace or CJK token is a single stream
+    // character, so first/lastFull always covers it.
+    const originalStart = firstFull
+      ? spans[startIndex][0]
+      : advanceRaw(text, spans[startIndex][0], startOffset - foldedStarts[startIndex]);
+    const originalEnd = lastFull
+      ? spans[endIndex][1]
+      : advanceRaw(text, spans[endIndex][0], endOffset - foldedStarts[endIndex]);
+    if (
+      originalEnd > originalStart &&
+      unprotected(originalStart, originalEnd) &&
+      originalEnd - originalStart <= 2000 &&
+      positions.every((pos) => pos.start !== originalStart)
+    ) {
+      positions.push({ start: originalStart, end: originalEnd, exact: false });
+    }
+  }
+  return positions;
 }
 
 /** Insert only app-authored links; numerical model markers are never a source ID. */

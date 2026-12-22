@@ -1,6 +1,9 @@
 import { eq, and, isNotNull, sql } from 'drizzle-orm';
 import { findProviderPresetByUrl } from '@socrates/contracts/provider-presets';
-import { resolveUserProviderPreset } from '../../lib/userProviderPolicy.js';
+import {
+  normalizeCustomProviderUrl,
+  resolveUserProviderEndpoint,
+} from '../../lib/userProviderPolicy.js';
 import { getDb, type Database } from '../../db/index.js';
 import { apiKeys } from '../../db/schema/index.js';
 import { encrypt, decrypt, encryptionKey } from '../../lib/crypto.js';
@@ -147,7 +150,9 @@ export async function getActiveApiKey(userId: string | null) {
         ),
       )
       .orderBy(apiKeys.createdAt);
-    const key = keys.find((row) => findProviderPresetByUrl(row.url));
+    const key = keys.find(
+      (row) => findProviderPresetByUrl(row.url) || normalizeCustomProviderUrl(row.url),
+    );
     if (key) result = decryptProvider(key);
 
     if (!result) {
@@ -175,8 +180,11 @@ export async function getActiveApiKey(userId: string | null) {
 
 function decryptProvider(key: ApiKeyRow) {
   // Check legacy BYOK rows before decrypting; an unsupported URL must never
-  // receive a request or old credentials. Operator-managed Beagle is separate.
-  const url = key.isBuiltIn ? key.url : findProviderPresetByUrl(key.url)?.baseUrl;
+  // receive a request or old credentials. Custom endpoints are valid as long
+  // as the SSRF guard still passes them. Operator-managed Beagle is separate.
+  const url = key.isBuiltIn
+    ? key.url
+    : (findProviderPresetByUrl(key.url)?.baseUrl ?? normalizeCustomProviderUrl(key.url) ?? undefined);
   if (!url) return null;
   let keyPlaintext = null;
   if (key.keyCiphertext) {
@@ -211,7 +219,9 @@ export async function countSupportedApiKeys(userId: string, db = getDb()): Promi
     .select({ url: apiKeys.url })
     .from(apiKeys)
     .where(and(eq(apiKeys.userId, userId), eq(apiKeys.isBuiltIn, false)));
-  return rows.filter((row) => findProviderPresetByUrl(row.url) !== undefined).length;
+  return rows.filter(
+    (row) => findProviderPresetByUrl(row.url) !== undefined || normalizeCustomProviderUrl(row.url),
+  ).length;
 }
 
 /** Serialize first-time bootstrap and admin writes, including when no row exists. */
@@ -346,7 +356,7 @@ export async function createApiKey(
     isMultimodal?: boolean;
   },
 ) {
-  const preset = resolveUserProviderPreset({ providerId, url });
+  const endpoint = resolveUserProviderEndpoint({ providerId, url });
   const keyCiphertext = key ? encrypt(key, encryptionKey()) : null;
   const keyHint = key ? keyHintFor(key) : null;
 
@@ -355,8 +365,8 @@ export async function createApiKey(
     .insert(apiKeys)
     .values({
       userId,
-      label: label || preset.label,
-      url: preset.baseUrl,
+      label: label || endpoint.label,
+      url: endpoint.baseUrl,
       model: model || 'gpt-4o',
       keyCiphertext,
       keyHint,

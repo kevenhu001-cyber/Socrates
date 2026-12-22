@@ -42,14 +42,14 @@ test('the citation contract is owned once by cite_sources, not duplicated across
    * when web_search is — so repeating it in the search description would be
    * a second copy paid on every hop whether or not anything is searched. */
   const cite = CITE_SOURCES_TOOL.function.description;
-  assert.match(cite, /Do not write numerical citation markers yourself/);
+  assert.match(cite, /Never write numerical citation markers like \[1\] yourself/);
   assert.match(cite, /Sources list/);
   const description = WEB_SEARCH_TOOL.function.description;
   assert.doesNotMatch(description, /numerical reference markers/);
   assert.doesNotMatch(description, /cite material claims inline/i);
   /* The search-result footer keeps only the data-adjacent anti-patterns and
      the Markdown fallback the cite_sources contract does not cover. */
-  assert.match(WEB_SEARCH_CITATION_GUIDANCE, /never invent IDs or write numerical reference markers/);
+  assert.match(WEB_SEARCH_CITATION_GUIDANCE, /Never invent IDs or write numerical reference markers/);
   assert.match(WEB_SEARCH_CITATION_GUIDANCE, /Link results without a Source ID as Markdown/);
 });
 

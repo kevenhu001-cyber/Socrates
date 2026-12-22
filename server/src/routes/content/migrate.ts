@@ -4,7 +4,7 @@ import { getDb } from '../../db/index.js';
 import { sessions, messages, apiKeys } from '../../db/schema/index.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { encrypt, encryptionKey } from '../../lib/crypto.js';
-import { resolveUserProviderPreset } from '../../lib/userProviderPolicy.js';
+import { resolveUserProviderEndpoint } from '../../lib/userProviderPolicy.js';
 import { countSupportedApiKeys, invalidateApiKeyCache } from '../../services/core/apiKey.js';
 
 import { Forbidden } from '../../lib/errors.js';
@@ -20,12 +20,12 @@ router.post('/', async (req, res, next) => {
     const { localSessions, localApi } = req.body;
     // Older clients clear their local data after any success, so reject
     // unsupported provider imports before copying any other local data.
-    const preset =
+    const endpoint =
       typeof localApi?.key === 'string' && localApi.key
-        ? resolveUserProviderPreset(localApi)
+        ? resolveUserProviderEndpoint(localApi)
         : null;
     if (
-      preset &&
+      endpoint &&
       (await countSupportedApiKeys(req.userId!, db)) >= getApiKeyLimit(req.user?.tier)
     ) {
       throw new Forbidden('FORBIDDEN', 'API key limit reached for your plan.');
@@ -72,13 +72,13 @@ router.post('/', async (req, res, next) => {
       }
     }
 
-    if (preset) {
+    if (endpoint) {
       await db
         .insert(apiKeys)
         .values({
           userId: req.userId!,
-          label: localApi.label || preset.label,
-          url: preset.baseUrl,
+          label: localApi.label || endpoint.label,
+          url: endpoint.baseUrl,
           model: localApi.model || 'gpt-4o',
           keyCiphertext: encrypt(localApi.key, encryptionKey()),
           keyHint: localApi.key.slice(0, 8),
@@ -87,7 +87,7 @@ router.post('/', async (req, res, next) => {
         .onConflictDoNothing();
       invalidateApiKeyCache(req.userId);
     }
-    return res.json({ ok: true, providerMigration: preset ? 'saved' : 'none' });
+    return res.json({ ok: true, providerMigration: endpoint ? 'saved' : 'none' });
   } catch (err) {
     next(err);
   }

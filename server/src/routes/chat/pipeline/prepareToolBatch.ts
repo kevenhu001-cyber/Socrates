@@ -174,8 +174,19 @@ export function prepareToolBatch(
         /* An enabled connector that resolved but was never offered is a
            discovery step, not a tool failure: keep the rejection retryable
            so repeated misspellings cannot spend the connector's failure
-           budget before search_connectors/get_connector_spec run. */
-        retryable: connectorCatalog.byTool.has(resolved.name),
+           budget before search_connectors/get_connector_spec run.
+           patch_intelligent_ui is retryable for the same shape of reason:
+           the wire surface is frozen for the whole turn, so the model can
+           see the schema before any surface exists — a call that arrives
+           ahead of the first commit becomes valid later and must invite
+           the correction instead of a dead end. */
+        retryable:
+          connectorCatalog.byTool.has(resolved.name) || resolved.name === TOOL_NAMES.patchIntelligentUi,
+        ...(resolved.name === TOOL_NAMES.patchIntelligentUi
+          ? {
+              hint: '`patch_intelligent_ui` only accepts a surface committed earlier in this turn. Commit one with `render_intelligent_ui` first, then patch it by its tool-call id.',
+            }
+          : {}),
       };
     } else if (!repaired.ok) {
       /* Distinct codes: an oversized payload needs a smaller call, a

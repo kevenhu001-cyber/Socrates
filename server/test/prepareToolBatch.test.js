@@ -14,7 +14,7 @@ function makeContext() {
   return {
     toolRegistry: entries,
     toolNames: [...entries.keys()],
-    toolPolicy: createToolTurnPolicy({ maxTotalCalls: 4 }),
+    toolPolicy: createToolTurnPolicy(),
     schemaForTool: () => null,
     connectorCatalog: { byTool: new Map([['web_fetch', {}]]) },
     connectorActivation: createConnectorActivation(),

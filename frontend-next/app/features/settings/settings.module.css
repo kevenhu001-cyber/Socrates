@@ -208,6 +208,49 @@
   border-radius: var(--sc-radius-menu);
   background: var(--sc-group);
 }
+/* One calm list: the active connection first, then every saved provider,
+   separated by hairlines instead of cards-in-cards. */
+.providerList {
+  border-block-start: 1px solid var(--sc-line-soft);
+}
+.providerRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-sp-2-5);
+  padding-block: var(--sc-sp-2-5);
+  border-block-end: 1px solid var(--sc-line-soft);
+}
+.providerRow[data-current] {
+  background: var(--sc-group);
+  margin-inline: calc(-1 * var(--sc-sp-2-5));
+  padding-inline: var(--sc-sp-2-5);
+  border-radius: var(--sc-radius-row);
+}
+.providerCopy {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: grid;
+  gap: 1px;
+}
+.providerCopy p {
+  margin: 0;
+}
+.providerBadges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sc-sp-1);
+  margin-block-start: 2px;
+}
+.providerBadges:empty {
+  display: none;
+}
+.providerActions {
+  flex: none;
+}
+.providerEmpty {
+  padding-block: var(--sc-sp-3);
+  max-inline-size: 52ch;
+}
 .modelCard[data-preferences] {
   padding-block: 0;
   gap: 0;
@@ -222,37 +265,14 @@
 .modelCard[data-preferences] > .status {
   padding-block-end: var(--sc-sp-2-5);
 }
-.activeModel {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--sc-sp-1-5) var(--sc-sp-2-5);
-}
-.activeModelCopy {
-  flex: 1 1 8rem;
-  min-inline-size: 0;
-}
 .modelMark {
   display: grid;
   place-items: center;
   flex: none;
-  inline-size: 2.25rem;
-  block-size: 2.25rem;
+  inline-size: 2rem;
+  block-size: 2rem;
   border-radius: var(--sc-radius-row);
   background: var(--sc-panel);
-}
-.modelCapabilities {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sc-sp-1-5);
-}
-.modelCapabilities:empty {
-  display: none;
-}
-.modelFooter {
-  display: flex;
-  justify-content: flex-end;
-  padding-block-start: var(--sc-sp-1-5);
 }
 .preferenceOption.preferenceOption {
   min-block-size: var(--sc-control);
@@ -798,12 +818,12 @@
     flex: 1 0 auto;
     --segmented-control-option-gutter: var(--control-gutter-xs);
   }
-  .record.providerRecord {
-    flex-direction: column;
-    gap: var(--sc-sp-1-5);
+  .providerRow {
+    flex-wrap: wrap;
   }
-  .providerRecord > :last-child {
-    align-self: flex-end;
+  .providerRow .providerActions,
+  .providerRow > [data-pill] {
+    margin-inline-start: calc(2rem + var(--sc-sp-2-5));
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {

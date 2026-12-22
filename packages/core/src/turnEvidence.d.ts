@@ -9,4 +9,12 @@ export function annotateTurnProse(
   runtime?: TurnRuntime | null,
 ): string;
 
-export function citableTurnMatches(text: string, quote: string): number[];
+export interface CitableTurnMatch {
+  start: number;
+  end: number;
+  /** true when the quote matched the prose byte-for-byte; false when the
+   *  match came through the case/width/whitespace/punctuation fold and
+   *  start/end describe the canonical prose span (not the quote's length). */
+  exact: boolean;
+}
+export function citableTurnMatches(text: string, quote: string): CitableTurnMatch[];

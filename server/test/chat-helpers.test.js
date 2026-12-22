@@ -32,7 +32,7 @@ import {
   appendEphemeralTailNote,
   appendNativeToolContract,
   appendToolRoutingHints,
-  renderTurnBudgetNote,
+  renderTurnNote,
 } from '../src/routes/chat/prepare/prompts.js';
 import {
   sanitizeExtraBody,
@@ -935,16 +935,13 @@ describe('appendNativeToolContract', () => {
     assert.deepEqual(appendNativeToolContract(once, []), once);
   });
 
-  test('renders the live budget, per-tool examples and withdrawn tools', () => {
+  test('renders the failure-withdrawal rule, per-tool examples and withdrawn tools', () => {
     const out = appendNativeToolContract(
       appendFinalOutputConstraints([{ role: 'system', content: 'base' }]),
       ['web_search', 'code_interpreter'],
       {
         limits: {
-          maxIterations: 12,
           iterationsUsed: 3,
-          maxCallsPerIteration: 8,
-          maxTotalCalls: 24,
           callsUsed: 11,
           perToolFailureLimit: 3,
         },
@@ -956,14 +953,9 @@ describe('appendNativeToolContract', () => {
       },
     );
     assert.match(out[0].content, /- web_search: \{"query":"Python 3\.13 release date","count":5\}/);
-    assert.match(out[0].content, /up to 12 tool rounds/);
-    assert.match(out[0].content, /at most 8 tool calls per round/);
     assert.match(out[0].content, /fails 3 times in a row becomes unavailable/);
-    /* The mutable half — live counters, withdrawals, dropped calls — must
-       not live in the system prompt: it would move the upstream cache
-       divergence point ahead of the whole conversation on every hop. It is
-       rendered into the ephemeral tail note instead. */
-    assert.doesNotMatch(out[0].content, /rounds remaining|calls remaining/);
+    /* No volume budget is ever rendered: there is none. */
+    assert.doesNotMatch(out[0].content, /tool rounds|tool calls per round|calls remaining/);
     assert.doesNotMatch(out[0].content, /Withdrawn for the rest/);
     assert.ok(
       out[0].content.trimEnd().endsWith(FINAL_OUTPUT_CONSTRAINTS.trimEnd().slice(-40)),
@@ -971,22 +963,15 @@ describe('appendNativeToolContract', () => {
     );
   });
 
-  test('renders live counters and withdrawals into the ephemeral tail note', () => {
-    const note = renderTurnBudgetNote({
-      limits: { maxIterations: 12, iterationsUsed: 3, maxTotalCalls: 24, callsUsed: 11 },
+  test('renders withdrawals into the ephemeral tail note', () => {
+    const note = renderTurnNote({
       disabledTools: [{ name: 'render_intelligent_ui', reason: 'invalid_tool_arguments' }],
     });
-    assert.match(note, /^\[Server turn budget\]/);
-    assert.match(note, /Tool rounds remaining including this round: 10/);
-    assert.match(note, /Total tool calls remaining: 13/);
+    assert.match(note, /^\[Server turn note\]/);
     assert.match(note, /Withdrawn for the rest of this turn/);
     assert.match(note, /- render_intelligent_ui \(invalid_tool_arguments\)/);
-    /* Nothing spent or withdrawn yet → no note, nothing injected anywhere. */
-    assert.equal(
-      renderTurnBudgetNote({ limits: { maxIterations: 12, iterationsUsed: 0, maxTotalCalls: 24, callsUsed: 0 } }),
-      null,
-    );
-    assert.equal(renderTurnBudgetNote({}), null);
+    /* Nothing withdrawn yet → no note, nothing injected anywhere. */
+    assert.equal(renderTurnNote({}), null);
   });
 
   test('appends the tail note ephemerally to the last tool message only', () => {
@@ -994,8 +979,8 @@ describe('appendNativeToolContract', () => {
       { role: 'user', content: 'question' },
       { role: 'tool', tool_call_id: 'a', name: 'web_search', content: 'result' },
     ];
-    const out = appendEphemeralTailNote(conversation, '[Server turn budget]\nnote');
-    assert.equal(out[out.length - 1].content, 'result\n\n[Server turn budget]\nnote');
+    const out = appendEphemeralTailNote(conversation, '[Server turn note]\nnote');
+    assert.equal(out[out.length - 1].content, 'result\n\n[Server turn note]\nnote');
     assert.equal(conversation[conversation.length - 1].content, 'result', 'input never mutates');
     /* Hop zero ends on the user question: no tool message, no injection. */
     const hopZero = appendEphemeralTailNote([{ role: 'user', content: 'question' }], 'note');
@@ -1011,20 +996,18 @@ describe('appendNativeToolContract', () => {
     const before = conversation[0].content;
 
     const hopOne = appendNativeToolContract(conversation, ['web_search'], {
-      limits: { maxIterations: 12, iterationsUsed: 0 },
+      limits: { iterationsUsed: 0 },
     });
     assert.equal(conversation[0].content, before, 'hop 1 must not mutate the conversation');
 
     const hopTwo = appendNativeToolContract(conversation, ['web_search'], {
-      limits: { maxIterations: 12, iterationsUsed: 4 },
+      limits: { iterationsUsed: 4 },
       disabledTools: [{ name: 'code_interpreter', reason: 'execution_failed' }],
     });
     assert.equal(conversation[0].content, before, 'hop 2 must not mutate the conversation');
-    assert.match(hopOne[0].content, /up to 12 tool rounds/);
-    assert.match(hopTwo[0].content, /up to 12 tool rounds/);
-    /* Withdrawals no longer enter the system prompt at all — they are
+    /* Withdrawals never enter the system prompt at all — they are
        mutable per-hop state and live in the ephemeral tail note. */
-    const withdrawalNote = renderTurnBudgetNote({
+    const withdrawalNote = renderTurnNote({
       disabledTools: [{ name: 'code_interpreter', reason: 'execution_failed' }],
     });
     assert.match(withdrawalNote, /code_interpreter \(execution_failed\)/);
@@ -1040,14 +1023,13 @@ describe('appendNativeToolContract', () => {
     assert.doesNotMatch(out[0].content, /discarded/);
   });
 
-  test('tells the model when calls were dropped by the per-round cap', () => {
-    /* Calls over the per-iteration limit are truncated before protocol
-       echo, so without this notice the model would wait forever for
-       tool results that will never arrive. Being per-hop mutable state,
-       it is part of the ephemeral tail note, not the system contract. */
-    const note = renderTurnBudgetNote({ droppedCalls: 2 });
-    assert.match(note, /2 tool call\(s\) over the per-round limit/);
-    assert.match(note, /discarded and never ran/);
+  test('tells the model when calls were dropped before execution', () => {
+    /* Dropped calls never reach protocol echo, so without this notice the
+       model would wait forever for tool results that will never arrive.
+       Being per-hop mutable state, it is part of the ephemeral tail note,
+       not the system contract. */
+    const note = renderTurnNote({ droppedCalls: 2 });
+    assert.match(note, /2 tool call\(s\) that were discarded and never ran/);
     const contract = appendNativeToolContract([{ role: 'system', content: 'base' }], ['web_search'], {
       droppedCalls: 2,
     });

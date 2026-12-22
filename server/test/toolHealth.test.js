@@ -38,7 +38,6 @@ test('a code names a broken tool, not a bad call', () => {
     'unknown_tool',
     'tool_not_available',
     'duplicate_tool_call',
-    'tool_budget_exhausted',
     'tool_cancelled',
     '',
   ]) {

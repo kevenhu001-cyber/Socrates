@@ -148,11 +148,11 @@ export function createTurnEventController(
           (!Number.isSafeInteger(occurrence) || occurrence < 0 || occurrence > 1000)
         )
           return fail('Invalid quote occurrence');
-        const start = positions[occurrence ?? 0];
+        const match = positions[occurrence ?? 0];
         // The model recovers from a citation rejection only when the reply
         // says which way it failed: a quote copied from the page never
         // matches, and a repeated one needs an occurrence to pick from.
-        if (start === undefined || (positions.length !== 1 && occurrence === undefined)) {
+        if (match === undefined || (positions.length !== 1 && occurrence === undefined)) {
           if (!positions.length)
             return fail(
               'This quote does not appear in the answer text you have written so far. Quote a phrase from your own prose, never text copied from a page or snippet.',
@@ -165,6 +165,13 @@ export function createTurnEventController(
             `This quote appears ${positions.length} times in your prose; occurrence ${occurrence} is out of range.`,
           );
         }
+        const start = match.start;
+        /* A fold match (exact:false) already resolved the canonical prose
+           span: quote anchors to the exact substring at start..end, so the
+           renderer's slice(start, end) === quote invariant holds regardless
+           of case/width/whitespace/punctuation drift in the model's input.
+           An exact match keeps the model's own bytes — they are identical. */
+        const exactQuote = match.exact ? input.quote : text.slice(start, match.end);
         const citations: TurnCitation[] = [...new Set<string>(input.sourceIds)].map((sourceId) => ({
           id: `citation-${sourceId}`,
           sourceId,
@@ -172,8 +179,8 @@ export function createTurnEventController(
         const claim: TurnClaim = {
           id: `claim-${claimSeq + pending.length + 1}`,
           start,
-          end: start + input.quote.length,
-          quote: input.quote,
+          end: start + exactQuote.length,
+          quote: exactQuote,
           citationIds: citations.map((citation) => citation.id),
         };
         pending.push({ claim, citations });

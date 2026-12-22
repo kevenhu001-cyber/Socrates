@@ -153,6 +153,8 @@ export interface ApiKeyListResponse {
 
 export interface ApiKeyCreateInput {
   providerId: string;
+  /** Base URL of the endpoint; required when providerId is 'custom'. */
+  url?: string;
   label: string;
   model: string;
   key: string;

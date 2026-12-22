@@ -50,8 +50,6 @@ const CALLER_FAULT_CODES: ReadonlySet<string> = new Set([
   'tool_not_available',
   'tool_not_declared',
   'duplicate_tool_call',
-  'tool_budget_exhausted',
-  'tool_time_budget_exhausted',
   'tool_cancelled',
   'daily_execution_limit_reached',
 ]);

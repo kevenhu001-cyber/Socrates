@@ -43,7 +43,6 @@ export const settingFields = {
   },
   recognitionLanguage: { section: 'models', label: { en: 'Recognition language', zh: '识别语言' } },
   chatModel: { section: 'models', label: { en: 'Chat model', zh: '对话模型' } },
-  modelProviders: { section: 'models', label: { en: 'Model providers', zh: '模型服务商' } },
   imageVoice: { section: 'models', label: { en: 'Image & voice', zh: '图片与语音' } },
   imageModel: { section: 'models', label: { en: 'Image model', zh: '图片模型' } },
   agentAccess: { section: 'permissions', label: { en: 'Agent access', zh: '代理访问' } },

@@ -271,11 +271,42 @@ function searchSources(result: unknown) {
   );
 }
 
+/* The load outcome of each favicon is shared through a tiny module-level map
+   keyed by icon URL: the stacked trigger reorders itself so icons that
+   actually loaded lead the stack, and repeat renders (same site cited again)
+   skip straight to the known outcome instead of flashing the fallback. */
+const faviconOutcomes = new Map<string, 'ok' | 'failed'>();
+const faviconListeners = new Set<() => void>();
+
+function noteFaviconOutcome(url: string, outcome: 'ok' | 'failed') {
+  if (faviconOutcomes.get(url) === outcome) return;
+  faviconOutcomes.set(url, outcome);
+  faviconListeners.forEach((listener) => listener());
+}
+
+function useFaviconVersion() {
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const listener = () => setVersion((v) => v + 1);
+    faviconListeners.add(listener);
+    return () => {
+      faviconListeners.delete(listener);
+    };
+  }, []);
+  return version;
+}
+
+function faviconOutcome(url: string | null): 'ok' | 'failed' | 'pending' {
+  if (!url) return 'failed';
+  return faviconOutcomes.get(url) ?? 'pending';
+}
+
 function SiteMark({ source }: Readonly<{ source: SourceCardView }>) {
-  const [failed, setFailed] = useState(false);
+  useFaviconVersion();
+  const outcome = faviconOutcome(source.favicon);
   return (
-    <span className={styles.siteMark} aria-hidden>
-      {failed || !source.favicon ? (
+    <span className={styles.siteMark} aria-hidden data-loaded={outcome === 'ok' || undefined}>
+      {outcome === 'failed' || !source.favicon ? (
         <GlobeIcon size={14} data-no-autosize />
       ) : (
         <img
@@ -283,7 +314,8 @@ function SiteMark({ source }: Readonly<{ source: SourceCardView }>) {
           loading="lazy"
           decoding="async"
           alt=""
-          onError={() => setFailed(true)}
+          onLoad={() => noteFaviconOutcome(source.favicon!, 'ok')}
+          onError={() => noteFaviconOutcome(source.favicon!, 'failed')}
         />
       )}
     </span>
@@ -371,6 +403,9 @@ function ResponseSources({
     if (!sites.has(page.host)) sites.set(page.host, page);
     if (sites.size === 3) break;
   }
+  /* Subscribing here (not only inside each SiteMark) guarantees the stack
+     re-sorts when an outcome lands even if every mark memoizes. */
+  useFaviconVersion();
   const count =
     pages.length === 1
       ? t({ en: '1 source', zh: '1 个来源' })
@@ -386,9 +421,19 @@ function ResponseSources({
       onKeyDown={panelMode ? undefined : directSourceKeys}
     >
       <span className={activityStyles.sites} aria-hidden>
-        {[...sites.values()].map((site) => (
-          <SiteMark source={site} key={site.host} />
-        ))}
+        {/* Loaded icons lead the stack: a globe fallback in front would hide
+            the real favicons behind it. Pending icons keep their place until
+            the outcome arrives, then the stable sort settles the order. */}
+        {[...sites.values()]
+          .map((site, index) => ({ site, index }))
+          .sort((a, b) => {
+            const rank = (entry: { site: LinkedSource }) =>
+              entry.site.favicon && faviconOutcomes.get(entry.site.favicon) === 'ok' ? 0 : 1;
+            return rank(a) - rank(b) || a.index - b.index;
+          })
+          .map(({ site }) => (
+            <SiteMark source={site} key={site.host} />
+          ))}
       </span>
       <span aria-hidden={compact || undefined}>{compact ? pages.length : count}</span>
     </button>

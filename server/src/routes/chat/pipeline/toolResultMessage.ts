@@ -128,7 +128,7 @@ export function formatToolResultContent(toolName: string, result: ToolResult): s
   }
 
   if (result.status !== 'completed' && toolName === 'cite_sources') {
-    return `[status: failed]\n[error_code: ${result.errorCode || 'invalid_tool_arguments'}]\n[retryable: ${retryable ? 'yes' : 'no'}]\n[error: ${result.errorMessage || result.error || result.status || 'Citation failed.'}]\nIf the answer is not written yet, write it first from the available evidence. Do not repeat or rewrite any answer text already shown. To recover, send one corrected cite_sources call: every quote must be copied verbatim from the answer already written in this turn, never text copied from a source page or search snippet. If a quote repeats, supply its zero-based occurrence. If you cannot cite an exact quote, omit the citation, not the answer.`;
+    return `[status: failed]\n[error_code: ${result.errorCode || 'invalid_tool_arguments'}]\n[retryable: ${retryable ? 'yes' : 'no'}]\n[error: ${result.errorMessage || result.error || result.status || 'Citation failed.'}]\nThe quote must come from your own answer prose — a phrase you wrote yourself, never text copied from a source page or search snippet. Matching tolerates small case/punctuation/whitespace differences, but different wording never matches. To recover: pick a shorter distinctive fragment (5–10 consecutive words) from a sentence you wrote, or cite a sentence you are about to write right after this recovery — write the sentence first in prose, then cite it immediately while the wording is fresh. If a quote repeats, supply its zero-based occurrence. If you cannot anchor any quote, omit the citation, not the answer.`;
   }
 
   if (result.status !== 'completed' && toolName === 'web_search') {

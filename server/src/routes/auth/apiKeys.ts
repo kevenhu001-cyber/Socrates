@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { PROVIDER_PRESETS, findProviderPresetByUrl } from '@socrates/contracts/provider-presets';
 import {
-  resolveUserProviderPreset,
+  normalizeCustomProviderUrl,
+  resolveUserProviderEndpoint,
   validateUserProviderPatch,
 } from '../../lib/userProviderPolicy.js';
 import { eq, and, ne, isNotNull, sql } from 'drizzle-orm';
@@ -30,11 +31,16 @@ function withProviderMetadata<T extends { url: string; isActive: boolean; model?
   row: T,
 ) {
   const preset = findProviderPresetByUrl(row.url);
+  /* A non-preset row is a custom endpoint — usable as long as the SSRF guard
+     still passes its URL. Retired rows (neither preset nor valid custom URL)
+     report no endpoint and cannot be active. */
+  const customBase = preset ? null : normalizeCustomProviderUrl(row.url);
+  const endpoint = preset?.baseUrl ?? customBase;
   return {
     ...row,
-    url: preset?.baseUrl ?? '',
-    providerId: preset?.id ?? null,
-    isActive: Boolean(preset && row.isActive),
+    url: endpoint ?? '',
+    providerId: preset?.id ?? (customBase ? ('custom' as const) : null),
+    isActive: Boolean(endpoint && row.isActive),
     capabilities: summarizeModelCapabilities(row.model || ''),
   };
 }
@@ -163,7 +169,7 @@ router.post(
   async (req, res, next) => {
     try {
       const { label, model, key } = req.body;
-      const preset = resolveUserProviderPreset(req.body);
+      const endpoint = resolveUserProviderEndpoint(req.body);
       if (typeof model !== 'string' || !model.trim() || typeof key !== 'string' || !key.trim()) {
         throw new BadRequest('Model and API key are required.');
       }
@@ -202,8 +208,8 @@ router.post(
         .insert(apiKeys)
         .values({
           userId: req.userId!,
-          label: typeof label === 'string' && label.trim() ? label.trim() : preset.label,
-          url: preset.baseUrl,
+          label: typeof label === 'string' && label.trim() ? label.trim() : endpoint.label,
+          url: endpoint.baseUrl,
           model: model.trim(),
           keyCiphertext,
           keyHint: key.slice(0, 8),

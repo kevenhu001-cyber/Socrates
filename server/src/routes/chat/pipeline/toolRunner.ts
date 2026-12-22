@@ -181,13 +181,8 @@ export function createToolRunner(deps: ToolRunnerDeps): ToolRunner {
          not a failure of the tool; counting it withdrew a healthy connector
          after three honest discovery nudges. */
       const recoverableDiscovery = code === 'tool_not_available' && retryable;
-      /* Duplicate and exhausted-budget rejections are not executor failures. */
-      if (
-        !recoverableDiscovery &&
-        code !== 'duplicate_tool_call' &&
-        code !== 'tool_budget_exhausted' &&
-        code !== 'tool_time_budget_exhausted'
-      ) {
+      /* A duplicate rejection is not an executor failure. */
+      if (!recoverableDiscovery && code !== 'duplicate_tool_call') {
         deps.toolPolicy.recordResult(toolName, false, code);
       }
       recordToolOutcome({

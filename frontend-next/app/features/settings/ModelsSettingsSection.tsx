@@ -80,8 +80,6 @@ export function ModelsSettingsSection() {
     provider: ApiKeyRow | null;
   } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ApiKeyRow | null>(null);
-  const [confirmClear, setConfirmClear] = useState(false);
-  const [clearing, setClearing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [imageDraft, setImageDraft] = useState<string | null>(null);
   const preferences = account.data?.user.preferences;
@@ -89,7 +87,7 @@ export function ModelsSettingsSection() {
   const imageModel = imageDraft ?? savedImage;
   const currentImageSave = saveImage.variables?.imageModel === imageModel.trim();
   const imageSaved = currentImageSave && saveImage.isSuccess;
-  const savedImageLabel = t({ en:'Image model saved.', zh:'图片模型已保存。' });
+  const savedImageLabel = t({ en: 'Image model saved.', zh: '图片模型已保存。' });
   const voice = preferences?.voiceLanguage;
   const voiceLabel = t(settingFields.recognitionLanguage.label);
   const providers = keysQuery.data?.providers ?? [];
@@ -156,35 +154,17 @@ export function ModelsSettingsSection() {
     }
   };
 
-  const clearProviders = async () => {
-    setClearing(true);
-    setActionError(null);
-    try {
-      await Promise.all(providers.map((provider) => deleteKey.mutateAsync(provider.id)));
-      setConfirmClear(false);
-    } catch (error) {
-      setActionError(
-        readErrorMessage(
-          error,
-          t({
-            en: 'Some providers could not be deleted.',
-            zh: '部分服务商未能删除。',
-          }),
-        ),
-      );
-    } finally {
-      setClearing(false);
-    }
-  };
-
   const saveImageModel = () => {
     saveImage.mutate({ imageModel: imageModel.trim() }, { onSuccess: () => setImageDraft(null) });
   };
 
   const providerName = (provider: ApiKeyRow) =>
-    presets.find((preset) => preset.id === provider.providerId)?.label ??
-    provider.providerId ??
-    t({ en: 'Unknown provider', zh: '未知服务商' });
+    provider.providerId === 'custom'
+      ? provider.url || t({ en: 'Custom endpoint', zh: '自定义接口' })
+      : (presets.find((preset) => preset.id === provider.providerId)?.label ??
+        provider.providerId ??
+        provider.url ??
+        t({ en: 'Unknown provider', zh: '未知服务商' }));
 
   return (
     <Stack className={styles.modelSettings} gap="lg">
@@ -194,63 +174,8 @@ export function ModelsSettingsSection() {
         onRetry={() => void keysQuery.refetch()}
         loadingLabel={t({ en: 'Loading model providers', zh: '正在加载模型服务商' })}
       >
-        <SettingsSection title={t(settingFields.chatModel.label)}>
-          <div className={styles.modelCard}>
-            <div className={styles.activeModel}>
-              <span className={styles.modelMark}>
-                <ProviderMark providerId={activeProvider?.providerId} size={22} />
-              </span>
-              <div className={styles.activeModelCopy}>
-                <Text component="p" size="sm" fw={600}>
-                  {activeProvider
-                    ? activeProvider.label && activeProvider.label !== 'Default'
-                      ? activeProvider.label
-                      : activeProvider.model
-                    : t({ en: 'Built-in model', zh: '内置模型' })}
-                </Text>
-                <Text component="p" size="xs" c="dimmed">
-                  {activeProvider
-                    ? [
-                        providerName(activeProvider),
-                        activeProvider.label &&
-                          activeProvider.label !== 'Default' &&
-                          activeProvider.model,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : t({ en: 'Currently used for chats', zh: '当前用于对话' })}
-                </Text>
-              </div>
-              {activeProvider && (
-                <SdkButton
-                  size="sm"
-                  pill
-                  color="secondary"
-                  variant="ghost"
-                  loading={updateKey.isPending}
-                  onClick={useBuiltIn}
-                >
-                  {t({ en: 'Use built-in model', zh: '切回内置' })}
-                </SdkButton>
-              )}
-            </div>
-            <div className={styles.modelCapabilities}>
-              {activeProvider?.isMultimodal && (
-                <Badge size="xs" variant="light" color="gray">
-                  {t({ en: 'Vision', zh: '视觉' })}
-                </Badge>
-              )}
-              <CapabilityBadges
-                capabilities={
-                  activeProvider ? activeProvider.capabilities : keysQuery.data?.builtInCapabilities
-                }
-              />
-            </div>
-          </div>
-        </SettingsSection>
-
         <SettingsSection
-          title={t(settingFields.modelProviders.label)}
+          title={t(settingFields.chatModel.label)}
           action={
             <SdkButton
               size="sm"
@@ -265,112 +190,149 @@ export function ModelsSettingsSection() {
             </SdkButton>
           }
         >
-          {!confirmDelete && !confirmClear && actionError && (
+          {!confirmDelete && actionError && (
             <Alert color="danger" variant="soft" description={actionError} />
           )}
-          <div className={styles.modelCard}>
-            {providers.length === 0 ? (
-              <Text size="sm" c="dimmed">
-                {t({ en: 'No personal providers yet', zh: '还没有个人服务商' })}
-              </Text>
-            ) : (
-              <Stack gap="xs">
-                {providers.map((provider) => (
-                  <Group
-                    key={provider.id}
-                    justify="space-between"
-                    align="flex-start"
-                    wrap="nowrap"
-                    className={`${styles.record} ${styles.providerRecord}`}
-                  >
-                    <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
-                      <Group gap="xs">
-                        <ProviderMark providerId={provider.providerId} size={18} />
-                        <Text fw={600}>
-                          {provider.label && provider.label !== 'Default'
-                            ? provider.label
-                            : provider.model}
-                        </Text>
-                        {provider.isActive ? (
-                          <Badge size="xs" color="teal" leftSection={<CheckCircleIcon size={12} />}>
-                            {t({ en: 'Active', zh: '当前' })}
-                          </Badge>
-                        ) : null}
-                        {provider.isMultimodal ? (
-                          <Badge size="xs" variant="light" color="gray">
-                            {t({ en: 'Vision', zh: '视觉' })}
-                          </Badge>
-                        ) : null}
-                        {!provider.hasKey ? (
-                          <Badge size="xs" variant="light" color="red">
-                            {t({ en: 'No key', zh: '无密钥' })}
-                          </Badge>
-                        ) : null}
-                      </Group>
-                      <Text size="sm" c="dimmed">
-                        {providerName(provider)}
-                        {provider.model ? ` · ${provider.model}` : ''}
+          <div className={styles.providerList}>
+            {/* The current connection — built-in or personal — heads the list so
+                "what am I using" is answered without cross-referencing sections. */}
+            <div className={styles.providerRow} data-current>
+              <span className={styles.modelMark}>
+                <ProviderMark providerId={activeProvider?.providerId ?? null} size={20} />
+              </span>
+              <div className={styles.providerCopy}>
+                <Group gap={6} wrap="nowrap">
+                  <Text component="p" size="sm" fw={600} truncate>
+                    {activeProvider
+                      ? activeProvider.label && activeProvider.label !== 'Default'
+                        ? activeProvider.label
+                        : activeProvider.model
+                      : t({ en: 'Built-in model', zh: '内置模型' })}
+                  </Text>
+                  <Badge size="xs" color="teal" leftSection={<CheckCircleIcon size={12} />}>
+                    {t({ en: 'Active', zh: '当前' })}
+                  </Badge>
+                </Group>
+                <Text component="p" size="xs" c="dimmed" truncate>
+                  {activeProvider
+                    ? [
+                        providerName(activeProvider),
+                        activeProvider.label &&
+                          activeProvider.label !== 'Default' &&
+                          activeProvider.model,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : t({ en: 'Currently used for chats', zh: '当前用于对话' })}
+                </Text>
+                <span className={styles.providerBadges}>
+                  {activeProvider?.isMultimodal && (
+                    <Badge size="xs" variant="light" color="gray">
+                      {t({ en: 'Vision', zh: '视觉' })}
+                    </Badge>
+                  )}
+                  <CapabilityBadges
+                    capabilities={
+                      activeProvider
+                        ? activeProvider.capabilities
+                        : keysQuery.data?.builtInCapabilities
+                    }
+                  />
+                </span>
+              </div>
+              {activeProvider && (
+                <SdkButton
+                  size="sm"
+                  pill
+                  color="secondary"
+                  variant="ghost"
+                  loading={updateKey.isPending}
+                  onClick={useBuiltIn}
+                >
+                  {t({ en: 'Use built-in', zh: '切回内置' })}
+                </SdkButton>
+              )}
+            </div>
+
+            {providers
+              .filter((provider) => !provider.isActive)
+              .map((provider) => (
+                <div key={provider.id} className={styles.providerRow}>
+                  <span className={styles.modelMark}>
+                    <ProviderMark providerId={provider.providerId} size={20} />
+                  </span>
+                  <div className={styles.providerCopy}>
+                    <Group gap={6} wrap="nowrap">
+                      <Text component="p" size="sm" fw={600} truncate>
+                        {provider.label && provider.label !== 'Default'
+                          ? provider.label
+                          : provider.model}
                       </Text>
-                      <Text size="xs" c="dimmed">
-                        <KeyIcon size={12} style={{ verticalAlign: -1, marginInlineEnd: 4 }} />
-                        {provider.keyHint || '—'}…
-                      </Text>
-                    </Stack>
-                    <Group gap={4} wrap="nowrap">
-                      {!provider.isActive ? (
-                        <ActionHint label={t({ en: 'Use this provider', zh: '使用此服务商' })}>
-                          <IconButton
-                            compact
-                            aria-label={t({ en: 'Use this provider', zh: '使用此服务商' })}
-                            onClick={() => activate(provider)}
-                          >
-                            <CheckCircleIcon size={16} />
-                          </IconButton>
-                        </ActionHint>
+                      {provider.isMultimodal ? (
+                        <Badge size="xs" variant="light" color="gray">
+                          {t({ en: 'Vision', zh: '视觉' })}
+                        </Badge>
                       ) : null}
-                      <ActionHint label={t({ en: 'Edit provider', zh: '编辑服务商' })}>
-                        <IconButton
-                          compact
-                          aria-label={t({ en: 'Edit provider', zh: '编辑服务商' })}
-                          onClick={() => setEditor({ mode: 'edit', provider })}
-                        >
-                          <PencilIcon size={16} />
-                        </IconButton>
-                      </ActionHint>
-                      <ActionHint label={t({ en: 'Delete provider', zh: '删除服务商' })}>
-                        <IconButton
-                          compact
-                          color="red"
-                          aria-label={t({ en: 'Delete provider', zh: '删除服务商' })}
-                          onClick={() => {
-                            setActionError(null);
-                            setConfirmDelete(provider);
-                          }}
-                        >
-                          <TrashIcon size={16} />
-                        </IconButton>
-                      </ActionHint>
+                      {!provider.hasKey ? (
+                        <Badge size="xs" variant="light" color="red">
+                          {t({ en: 'No key', zh: '无密钥' })}
+                        </Badge>
+                      ) : null}
                     </Group>
+                    <Text component="p" size="xs" c="dimmed" truncate>
+                      {providerName(provider)}
+                      {provider.model ? ` · ${provider.model}` : ''}
+                    </Text>
+                    <Text component="p" size="xs" c="dimmed" truncate>
+                      <KeyIcon size={12} style={{ verticalAlign: -1, marginInlineEnd: 4 }} />
+                      {provider.keyHint || '—'}…
+                    </Text>
+                  </div>
+                  <Group gap={4} wrap="nowrap" className={styles.providerActions}>
+                    <ActionHint label={t({ en: 'Use this provider', zh: '使用此服务商' })}>
+                      <IconButton
+                        compact
+                        aria-label={t({ en: 'Use this provider', zh: '使用此服务商' })}
+                        onClick={() => activate(provider)}
+                      >
+                        <CheckCircleIcon size={16} />
+                      </IconButton>
+                    </ActionHint>
+                    <ActionHint label={t({ en: 'Edit provider', zh: '编辑服务商' })}>
+                      <IconButton
+                        compact
+                        aria-label={t({ en: 'Edit provider', zh: '编辑服务商' })}
+                        onClick={() => setEditor({ mode: 'edit', provider })}
+                      >
+                        <PencilIcon size={16} />
+                      </IconButton>
+                    </ActionHint>
+                    <ActionHint label={t({ en: 'Delete provider', zh: '删除服务商' })}>
+                      <IconButton
+                        compact
+                        color="red"
+                        aria-label={t({ en: 'Delete provider', zh: '删除服务商' })}
+                        onClick={() => {
+                          setActionError(null);
+                          setConfirmDelete(provider);
+                        }}
+                      >
+                        <TrashIcon size={16} />
+                      </IconButton>
+                    </ActionHint>
                   </Group>
-                ))}
-              </Stack>
+                </div>
+              ))}
+
+            {providers.length === 0 && (
+              <Text size="sm" c="dimmed" className={styles.providerEmpty}>
+                {t({
+                  en: 'The built-in model is ready out of the box. Add your own provider to use another service or model.',
+                  zh: '内置模型开箱即用。添加自己的服务商即可使用其他服务或模型。',
+                })}
+              </Text>
             )}
           </div>
-          {providers.length > 0 && (
-            <div className={styles.modelFooter}>
-              <Button
-                size="xs"
-                color="red"
-                variant="subtle"
-                onClick={() => {
-                  setActionError(null);
-                  setConfirmClear(true);
-                }}
-              >
-                {t({ en: 'Clear API settings', zh: '清除 API 设置' })}
-              </Button>
-            </div>
-          )}
         </SettingsSection>
       </QueryBoundary>
 
@@ -503,31 +465,6 @@ export function ModelsSettingsSection() {
             </Button>
             <Button color="red" loading={deleteKey.isPending} onClick={() => void removeProvider()}>
               {t({ en: 'Delete', zh: '删除' })}
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
-
-      <Modal
-        opened={confirmClear}
-        onClose={() => setConfirmClear(false)}
-        title={t({ en: 'Clear API settings?', zh: '清除 API 设置？' })}
-        centered
-      >
-        <Stack gap="md">
-          <Text size="sm">
-            {t({
-              en: 'Every personal provider and saved API key will be deleted. The built-in model stays available.',
-              zh: '所有个人服务商及已保存的 API 密钥都会被删除；内置模型仍然可用。',
-            })}
-          </Text>
-          {actionError && <Alert color="danger" variant="soft" description={actionError} />}
-          <Group justify="flex-end">
-            <Button variant="light" onClick={() => setConfirmClear(false)}>
-              {t({ en: 'Cancel', zh: '取消' })}
-            </Button>
-            <Button color="red" loading={clearing} onClick={() => void clearProviders()}>
-              {t({ en: 'Clear API settings', zh: '清除 API 设置' })}
             </Button>
           </Group>
         </Stack>

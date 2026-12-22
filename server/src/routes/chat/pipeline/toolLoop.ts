@@ -3,7 +3,7 @@
  *
  * Owns upstream hops, canonical tool-name/argument repair, concurrent
  * dispatch, usage accumulation, length-continue retries, the empty-answer
- * repair hop and the per-turn iteration/call budgets. The mutable state
+ * repair hop and the per-turn tool degradation policy. The mutable state
  * object receives the answer, reasoning, runtime and usage when the loop
  * unwinds.
  */
@@ -38,7 +38,7 @@ import {
   appendNativeToolContract,
   appendToolRoutingHints,
   prependCodeInterpreterPrompt,
-  renderTurnBudgetNote,
+  renderTurnNote,
 } from '../prepare/prompts.js';
 import { SseEmitter } from './sseEmitter.js';
 import { createToolRunner } from './toolRunner.js';
@@ -205,13 +205,12 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
      *   4. Append the tool result as a `role:'tool'` message and
      *      stream another chat completion that wraps up the answer.
      *
-     * createToolTurnPolicy owns every limit for the turn: the iteration
-     * budget, the per-round call cap, the absolute call and wall-clock
-     * ceilings, the duplicate-call guard, and per-tool failure
-     * accounting. A failing tool now only withdraws itself — the turn
-     * keeps the rest of its toolset, which is the behaviour users
-     * previously lost whenever one malformed argument object appeared
-     * twice. Every threshold is environment-tunable.
+     * createToolTurnPolicy owns the degradation policy for the turn:
+     * the duplicate-call guard and per-tool failure accounting. There is
+     * no call budget — hard volume caps mostly truncated legitimate
+     * recovery. A failing tool only withdraws itself; the turn keeps the
+     * rest of its toolset, which is the behaviour users previously lost
+     * whenever one malformed argument object appeared twice.
      * ───────────────────────────────────────────────────────────── */
     const toolCtx = await toolCtxPromise;
     timing.mark('tools_ready');
@@ -313,25 +312,55 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       defs: typeof toolCtx.toolDefs;
       limits: Record<string, unknown> | null;
     } | null = null;
-    for (
-      let iter = 0;
-      iter <= toolPolicy.maxIterations + MAX_LENGTH_CONTINUES + MAX_EMPTY_ANSWER_REPAIRS &&
-      !abortController.signal.aborted;
-      iter++
-    ) {
+    /* No iteration ceiling: the loop ends when a hop emits no tool calls
+       (the natural stop), when the client disconnects, or when every tool
+       the model keeps calling has withdrawn itself after consecutive
+       failures. Length-continue and empty-answer repairs stay separately
+       bounded because they re-ask for prose, not tool work. */
+    for (let iter = 0; !abortController.signal.aborted; iter++) {
       const {
         toolsAllowed,
         definitions,
         names: activeToolNames,
-        roundCallLimit,
         limits,
       } = planToolHop(toolCtx, iter, continuingAnswer, state.turnRuntime);
       const activeToolDefs = withActivityCaptions(definitions, captionPrompt);
       const proseOnly = continuingAnswer;
       const citationSealedHop = citationSealed && !proseOnly;
       continuingAnswer = false;
-      if (toolsAllowed && activeToolDefs.length > 0) {
-        offeredSurface = { names: activeToolNames, defs: activeToolDefs, limits };
+      /* The wire surface is the full enabled initial set — including
+         patch_intelligent_ui, which the per-hop plan keeps out of the
+         EXECUTABLE set until a surface is committed — frozen at the first
+         tools-on hop, then extended ONLY when search_connectors activates a
+         connected-app tool: that schema has to reach the model or the
+         discovery hop was wasted. Everything else that changes mid-turn
+         (withdrawals, the patch unlock) is enforced at execution time and
+         rides the ephemeral tail note, so the cacheable prefix stays
+         byte-identical across the hops where nothing genuinely new was
+         discovered. */
+      const activated = toolCtx.connectorActivation.active();
+      const surfaceNames0 = offeredSurface?.names ?? [];
+      const surfaceStale =
+        offeredSurface !== null && activated.some((name) => !surfaceNames0.includes(name));
+      if (toolsAllowed && activeToolDefs.length > 0 && (!offeredSurface || surfaceStale)) {
+        const wireNames = new Set([
+          ...toolCtx.initialToolNames,
+          ...activated,
+          ...(offeredSurface?.names ?? []),
+        ]);
+        const wireDefs = withActivityCaptions(
+          toolCtx.toolDefs
+            .filter((tool) => wireNames.has(tool.function?.name || ''))
+            .sort((a, b) =>
+              String(a.function?.name || '').localeCompare(String(b.function?.name || ''), 'en'),
+            ),
+          captionPrompt,
+        );
+        offeredSurface = {
+          names: wireDefs.map((tool) => tool.function?.name || ''),
+          defs: wireDefs,
+          limits,
+        };
       }
       /* Appendix inputs come from the frozen surface, not this hop's active
          set: identical bytes on tools-on and tools-off hops alike. On a
@@ -370,14 +399,13 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
          dropped-call notices — rides ephemerally on the last tool message so
          the system prompt stays byte-stable across hops and upstream prompt
          caching keeps its hit for the whole conversation. */
-      const turnBudgetNote = renderTurnBudgetNote({
-        limits,
+      const turnNote = renderTurnNote({
         disabledTools: toolPolicy.disabledTools(),
         droppedCalls: lastDroppedCalls,
         finalAnswer: !toolsAllowed && !proseOnly && offeredSurface !== null,
       });
-      if (turnBudgetNote) {
-        requestMessages = appendEphemeralTailNote(requestMessages, turnBudgetNote);
+      if (turnNote) {
+        requestMessages = appendEphemeralTailNote(requestMessages, turnNote);
       }
       let iterFinishReason: string | null = null;
       const toolCallsThisTurn: ToolCall[] = [];
@@ -449,26 +477,31 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
                 speedFallbackEmitted = true;
                 emitter.event('preference_fallback', detail);
               },
-              ...(toolsAllowed && activeToolDefs.length > 0
+              ...(offeredSurface
                 ? {
-                    tools: activeToolDefs,
+                    /* The wire tools array is the frozen first-hop surface on
+                       every hop, so the cacheable prefix stays byte-identical
+                       for the whole turn — even when this hop's executable set
+                       has shrunk (a withdrawn tool) or grown (patch unlocking
+                       after a commit). What the model may actually run is
+                       enforced server-side at execution time; the no-calls
+                       intent of a synthesis/continuation hop is carried by
+                       tool_choice 'none' and the ephemeral tail note. */
+                    tools: offeredSurface.defs,
                     tool_choice:
                       iter === 0 && searchPreset && activeToolNames.includes(TOOL_NAMES.webSearch)
                         ? { type: 'function', function: { name: TOOL_NAMES.webSearch } }
-                        : 'auto',
+                        : toolsAllowed
+                          ? 'auto'
+                          : 'none',
                   }
-                : offeredSurface
+                : toolsAllowed && activeToolDefs.length > 0
                   ? {
-                      /* A synthesis/continuation hop used to drop the tools
-                         array outright — which invalidated the upstream cache
-                         for the longest conversation state of the turn. The
-                         frozen array plus tool_choice 'none' keeps the prefix
-                         byte-identical while compliant upstreams still enforce
-                         the no-calls hop; a gateway that 400s the explicit
-                         choice falls back through the compatibility chain, and
-                         execution stays server-gated regardless. */
-                      tools: offeredSurface.defs,
-                      tool_choice: 'none',
+                      tools: activeToolDefs,
+                      tool_choice:
+                        iter === 0 && searchPreset && activeToolNames.includes(TOOL_NAMES.webSearch)
+                          ? { type: 'function', function: { name: TOOL_NAMES.webSearch } }
+                          : 'auto',
                     }
                   : {}),
             } as Parameters<typeof streamChatCompletion>[0],
@@ -587,9 +620,12 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           ? { reasoning_content: iterReasoning }
           : {};
 
+      /* No per-round call cap: every call the model emitted is normalized
+         and dispatched. The duplicate guard and per-tool failure withdrawal
+         are the runaway protections, not volume. */
       const boundedToolCalls = normalizeToolCalls(toolCallsThisTurn, {
         iteration: iter,
-        maxCalls: roundCallLimit,
+        maxCalls: Number.MAX_SAFE_INTEGER,
       }) as ToolCall[];
 
       // No tool call → done — unless the answer was truncated by the output
@@ -660,19 +696,8 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
        * one canonical argument object. Anything that cannot be explained
        * becomes a structured rejection carrying the tool's schema and a
        * copy-ready example. */
-      /* Count the calls the per-iteration cap just dropped so the next
-       * contract appendix can tell the model they never ran. */
       const droppedCalls = Math.max(0, toolCallsThisTurn.length - boundedToolCalls.length);
       lastDroppedCalls = droppedCalls;
-      if (droppedCalls > 0) {
-        console.warn(
-          '[chat/stream] dropped tool calls over per-iteration cap',
-          JSON.stringify({
-            dropped: droppedCalls,
-            cap: roundCallLimit,
-          }),
-        );
-      }
 
       const prepared = prepareToolBatch(boundedToolCalls, toolCtx, activeToolNames);
 
@@ -852,8 +877,8 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       displayOutputs.clear();
       executionResults.clear();
 
-      // The policy withholds tools on the next hop when its budget is spent.
-      // That hop can still write the answer, so no terminal error is emitted here.
+      // A hop whose calls all fail can still write the answer on the next
+      // hop, so no terminal error is emitted here.
     }
   } finally {
     Object.assign(state, {

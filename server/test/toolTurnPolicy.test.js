@@ -5,46 +5,15 @@ import { createToolTurnPolicy, hashToolArguments } from '../src/services/tools/t
 
 const ALL_TOOLS = ['web_search', 'code_interpreter', 'render_intelligent_ui', 'create_document'];
 
-test('default budget offers tools for twelve hops', () => {
+test('tools stay offered on every iteration — there is no volume budget', () => {
+  /* The loop used to stop offering tools after a fixed hop count or a
+     total-call ceiling. Both caps mostly truncated legitimate recovery,
+     so the only remaining stop conditions are the model writing no tool
+     call and the per-tool failure withdrawal. */
   const policy = createToolTurnPolicy();
-  assert.equal(policy.maxIterations, 12);
   assert.equal(policy.toolsAllowed(0), true);
   assert.equal(policy.toolsAllowed(11), true);
-  assert.equal(policy.toolsAllowed(12), false);
-});
-
-test('reasoning effort scales the tool budget down for quick answers', () => {
-  const instant = createToolTurnPolicy({ reasoningEffort: 'none' });
-  assert.equal(instant.maxIterations, 3);
-  assert.equal(instant.maxCallsPerIteration, 4);
-  assert.equal(instant.snapshot().maxTotalCalls, 4);
-
-  const low = createToolTurnPolicy({ reasoningEffort: 'low' });
-  assert.equal(low.maxIterations, 4);
-  assert.equal(low.maxCallsPerIteration, 6);
-  assert.equal(low.snapshot().maxTotalCalls, 8);
-  assert.equal(low.toolsAllowed(3), true);
-  assert.equal(low.toolsAllowed(4), false);
-
-  const medium = createToolTurnPolicy({ reasoningEffort: 'medium' });
-  assert.equal(medium.maxIterations, 8);
-  assert.equal(medium.snapshot().maxTotalCalls, 16);
-
-  const high = createToolTurnPolicy({ reasoningEffort: 'high' });
-  assert.equal(high.maxIterations, 12);
-  assert.equal(high.snapshot().maxTotalCalls, 24);
-});
-
-test('an explicit environment budget wins over the effort default', () => {
-  const previous = process.env.CHAT_MAX_TOOL_ITERATIONS;
-  process.env.CHAT_MAX_TOOL_ITERATIONS = '9';
-  try {
-    const low = createToolTurnPolicy({ reasoningEffort: 'low' });
-    assert.equal(low.maxIterations, 9);
-  } finally {
-    if (previous === undefined) delete process.env.CHAT_MAX_TOOL_ITERATIONS;
-    else process.env.CHAT_MAX_TOOL_ITERATIONS = previous;
-  }
+  assert.equal(policy.toolsAllowed(40), true);
 });
 
 test('two malformed calls no longer disable the toolset', () => {
@@ -116,12 +85,22 @@ test('a failed call releases its duplicate slot so an identical retry can run', 
   assert.equal(policy.isDuplicate('web_search', hash), true);
   policy.unmarkCall('web_search', hash);
   assert.equal(policy.isDuplicate('web_search', hash), false);
-  /* The call still counted against the budget — unmarking only frees
-     the seen-pair, it is not a refund. */
   assert.equal(policy.snapshot().callsUsed, 1);
   /* Unmarking an unknown pair is a no-op, not an error. */
   policy.unmarkCall('web_search', 'never-registered');
   assert.equal(policy.isDuplicate('web_search', 'never-registered'), false);
+});
+
+test('there is no total-call ceiling — legitimate retries never exhaust a budget', () => {
+  /* Regression coverage for the removed cap: a turn that needs thirty
+     distinct calls gets thirty distinct calls. Volume is not abuse; the
+     duplicate guard and the per-tool failure withdrawal are. */
+  const policy = createToolTurnPolicy();
+  for (let i = 0; i < 30; i++) {
+    assert.equal(policy.registerCall('web_search', `unique-${i}`), null);
+  }
+  assert.equal(policy.toolsAllowed(30), true);
+  assert.equal(policy.snapshot().callsUsed, 30);
 });
 
 test('hashToolArguments ignores key order but not values', () => {
@@ -161,60 +140,25 @@ test('hashToolArguments distinguishes same-length edits in the middle of long ar
   assert.equal(policy.isDuplicate('code_interpreter', first), true);
 });
 
-test('the absolute call ceiling stops tools even with iterations left', () => {
-  const policy = createToolTurnPolicy({ maxTotalCalls: 2 });
-  policy.registerCall('web_search', 'a');
-  assert.equal(policy.budgetExhausted(), null);
-  policy.registerCall('web_search', 'b');
-  const exhausted = policy.budgetExhausted();
-  assert.equal(exhausted?.code, 'tool_budget_exhausted');
-  assert.equal(policy.toolsAllowed(1), false);
-  assert.equal(policy.registerCall('web_search', 'c')?.code, 'tool_budget_exhausted');
-  assert.equal(policy.snapshot().callsUsed, 2);
-  assert.equal(policy.isDuplicate('web_search', 'c'), false);
-});
-
-test('the wall-clock ceiling stops tools', () => {
-  let clock = 1_000;
-  const policy = createToolTurnPolicy({ wallClockMs: 60_000, now: () => clock });
-  assert.equal(policy.toolsAllowed(0), true);
-  clock += 60_001;
-  assert.equal(policy.budgetExhausted()?.code, 'tool_time_budget_exhausted');
-  assert.equal(policy.toolsAllowed(0), false);
-  assert.equal(policy.registerCall('web_search', 'late')?.code, 'tool_time_budget_exhausted');
-  assert.equal(policy.snapshot().callsUsed, 0);
-});
-
-test('snapshot reports the live budget for prompt generation', () => {
-  const policy = createToolTurnPolicy({
-    maxIterations: 5,
-    maxTotalCalls: 9,
-    perToolFailureLimit: 2,
-  });
+test('snapshot reports the live policy state', () => {
+  const policy = createToolTurnPolicy({ perToolFailureLimit: 2 });
   policy.noteIteration();
   policy.registerCall('web_search', 'a');
   policy.recordResult('web_search', false, 'invalid_tool_arguments');
   policy.recordResult('web_search', false, 'invalid_tool_arguments');
   assert.deepEqual(policy.snapshot(), {
-    maxIterations: 5,
     iterationsUsed: 1,
-    maxCallsPerIteration: policy.maxCallsPerIteration,
-    maxTotalCalls: 9,
     callsUsed: 1,
     perToolFailureLimit: 2,
     disabled: [{ name: 'web_search', reason: 'invalid_tool_arguments' }],
   });
 });
 
-test('environment variables tune the budget', () => {
+test('environment variables tune the failure limit', () => {
   const previous = { ...process.env };
-  process.env.CHAT_MAX_TOOL_ITERATIONS = '6';
-  process.env.CHAT_MAX_TOOL_CALLS_PER_TURN = '3';
   process.env.CHAT_TOOL_FAILURE_LIMIT = '1';
   try {
     const policy = createToolTurnPolicy();
-    assert.equal(policy.maxIterations, 6);
-    assert.equal(policy.maxCallsPerIteration, 3);
     policy.recordResult('web_search', false, 'invalid_tool_arguments');
     assert.deepEqual(policy.disabledTools(), [
       { name: 'web_search', reason: 'invalid_tool_arguments' },

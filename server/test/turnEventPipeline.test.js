@@ -21,13 +21,7 @@ const frame = (value) => `data: ${JSON.stringify(value)}\n\n`;
 test(
   'pipeline publishes the first validated node before upstream arguments finish, then commits and resumes prose',
   { timeout: 15000 },
-  async (t) => {
-    const previousBudget = process.env.CHAT_MAX_TOOL_CALLS_TOTAL;
-    process.env.CHAT_MAX_TOOL_CALLS_TOTAL = '1';
-    t.after(() => {
-      if (previousBudget === undefined) delete process.env.CHAT_MAX_TOOL_CALLS_TOTAL;
-      else process.env.CHAT_MAX_TOOL_CALLS_TOTAL = previousBudget;
-    });
+  async () => {
     const details = [
       { type: 'reasoning.summary', summary: 'Checked the inputs.', index: 0 },
       { type: 'reasoning.encrypted', data: 'opaque-token', index: 1 },
@@ -121,11 +115,11 @@ test(
         hopOneSystem = body.messages[0].content;
       }
       if (requests > 1) {
-        /* The budget-exhausted synthesis hop keeps the frozen tool surface
-           byte-identical so the upstream cache survives the longest
-           conversation state of the turn; the no-calls intent is enforced
-           through tool_choice 'none' instead of dropping the array. */
-        assert.equal(body.tool_choice, 'none', 'the last hop answers within the tool budget');
+        /* There is no call budget any more: a post-tool synthesis hop keeps
+           the full surface offered and simply answers. The frozen tools array
+           and byte-identical system prompt are still the cache contract across
+           hops, so they are asserted here. */
+        assert.equal(body.tool_choice, 'auto', 'the synthesis hop still offers the tool surface');
         assert.equal(
           JSON.stringify(body.tools),
           JSON.stringify(hopOneTools),
@@ -136,12 +130,8 @@ test(
           hopOneSystem,
           'the system prompt stays byte-identical across the synthesis boundary',
         );
-        /* The hop's no-calls intent travels in the ephemeral tail note on the
-           last tool message — not in the cacheable prefix. */
         const lastMessage = body.messages[body.messages.length - 1];
         assert.equal(lastMessage.role, 'tool');
-        assert.match(lastMessage.content, /tool budget for this turn is exhausted/);
-        assert.match(lastMessage.content, /Complete the answer now using verified results/);
         assert.deepEqual(body.messages.find((m) => m.tool_calls)?.reasoning_details, details);
         return new Response(
           frame({ choices: [{ delta: { content: 'The completed result.' } }] }) +
@@ -290,7 +280,10 @@ test(
       const body = JSON.parse(init.body);
       if (providerRequests === 1) {
         assert.ok(body.tools.some((tool) => tool.function.name === 'render_intelligent_ui'));
-        assert.ok(!body.tools.some((tool) => tool.function.name === 'patch_intelligent_ui'));
+        /* The wire surface is frozen for the whole turn, so patch_intelligent_ui
+           is visible from the first hop even though execution rejects it until
+           a surface is committed — availability is server-gated, not hidden. */
+        assert.ok(body.tools.some((tool) => tool.function.name === 'patch_intelligent_ui'));
         const fetchTool = body.tools.find((tool) => tool.function.name === 'web_fetch');
         assert.match(fetchTool.function.parameters.properties.activitySummary.description, /caption/);
         return response({
@@ -457,8 +450,8 @@ test(
           (message) => message.role === 'tool' && message.tool_call_id === 'cite-bad',
         );
         assert.match(correction.content, /\[retryable: yes\]/);
-        assert.match(correction.content, /If the answer is not written yet, write it first/);
-        assert.match(correction.content, /copied verbatim from the answer already written/);
+        assert.match(correction.content, /The quote must come from your own answer prose/);
+        assert.match(correction.content, /never text copied from a source page or search snippet/);
         return new Response(
           frame({ choices: [{ delta: { content: originalAnswer.slice(0, 14) } }] }) +
             frame({
@@ -843,7 +836,7 @@ for (const scenario of ['same ID', 'distinct IDs', 'refusal']) {
 }
 
 test(
-  'the system prompt is byte-identical across hops and the live budget rides the tail of the request',
+  'the system prompt and tools array are byte-identical across hops and no note rides the tail when nothing changed',
   { timeout: 15000 },
   async () => {
     const requests = [];
@@ -936,23 +929,23 @@ test(
     assert.equal(requests.length, 2);
     const [hopOne, hopTwo] = requests;
     /* The cache contract at integration level: byte-identical system prompts
-       across hops, so the upstream cache divergence point never moves ahead
-       of the conversation. */
+       and byte-identical tools arrays across hops, so the upstream cache
+       divergence point never moves ahead of the conversation. The wire
+       surface is frozen at the first tools-on hop — mid-turn unlocks
+       (patch_intelligent_ui) and withdrawals must not disturb it. */
     assert.equal(hopTwo.messages[0].content, hopOne.messages[0].content);
-    assert.doesNotMatch(hopOne.messages[0].content, /Server turn budget/);
-    assert.doesNotMatch(hopTwo.messages[0].content, /Server turn budget/);
+    assert.equal(JSON.stringify(hopTwo.tools), JSON.stringify(hopOne.tools));
+    assert.doesNotMatch(hopOne.messages[0].content, /Server turn note/);
+    assert.doesNotMatch(hopTwo.messages[0].content, /Server turn note/);
 
-    /* Hop one ends on the user question — no note. Hop two's last tool
-       message carries the ephemeral budget note, outside the untrusted
-       tool-data wrapper. */
+    /* Hop one ends on the user question — no note. Nothing is withdrawn and
+       no calls were dropped on hop two either, so the mutable tail note does
+       not render at all: per-hop state is only attached when it exists. */
     const hopOneLast = hopOne.messages[hopOne.messages.length - 1];
     assert.equal(hopOneLast.role, 'user');
-    assert.doesNotMatch(hopOneLast.content, /Server turn budget/);
     const hopTwoLast = hopTwo.messages[hopTwo.messages.length - 1];
     assert.equal(hopTwoLast.role, 'tool');
-    assert.match(hopTwoLast.content, /<\/tool_data>\n\n\[Server turn budget\]/);
-    assert.match(hopTwoLast.content, /Tool rounds remaining including this round: \d+/);
-    assert.match(hopTwoLast.content, /Total tool calls remaining: \d+/);
+    assert.doesNotMatch(hopTwoLast.content, /Server turn note/);
     assert.equal(frames.some((text) => text.startsWith('event: error')), false);
   },
 );
