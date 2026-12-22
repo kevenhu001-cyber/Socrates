@@ -77,32 +77,21 @@ function pptxBytes(): Uint8Array {
 }
 
 function pdfBytes() {
-  const pageText = (text: string) => 'BT /F1 8 Tf 40 750 Td (' + text + ') Tj ET';
-  const pageStream = (text: string) =>
-    '<< /Length ' + pageText(text).length + ' >>\nstream\n' + pageText(text) + '\nendstream';
+  const pageText = (text: string) => "BT /F1 8 Tf 40 750 Td (" + text + ") Tj ET";
+  const pageStream = (text: string) => "<< /Length " + pageText(text).length +
+    " >>\nstream\n" + pageText(text) + "\nendstream";
   const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    pageStream('Fine print at eight points: 1+2=3.'),
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 7 0 R >>',
-    pageStream('Second page'),
+    "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>", pageStream("Fine print at eight points: 1+2=3."),
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 7 0 R >>",
+    pageStream("Second page")
   ];
-  let pdf = '%PDF-1.7\n';
-  const offsets = objects.map((obj, i) => {
-    const off = pdf.length;
-    pdf += i + 1 + ' 0 obj\n' + obj + '\nendobj\n';
-    return off;
-  });
+  let pdf = "%PDF-1.7\n";
+  const offsets = objects.map((obj, i) => {const off=pdf.length;pdf+=(i+1)+" 0 obj\n"+obj+"\nendobj\n";return off;});
   const xref = pdf.length;
-  pdf +=
-    'xref\n0 8\n0000000000 65535 f \n' +
-    offsets.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('') +
-    'trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n' +
-    xref +
-    '\n%%EOF';
-  return Buffer.from(pdf, 'ascii');
+  pdf+="xref\n0 8\n0000000000 65535 f \n"+offsets.map((o)=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF";
+  return Buffer.from(pdf,"ascii");
 }
 
 const FILES = [
@@ -217,13 +206,9 @@ test('library renders docx, xlsx and pptx through the office preview engines', a
   expect(errors).toEqual([]);
 });
 
+
 test.describe('PDF on a high-density mobile screen', () => {
-  test.use({
-    viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 3,
-    isMobile: true,
-    hasTouch: true,
-  });
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 
   test('library PDF stays sharp and jumps to an entered page', async ({ page }) => {
     const errors = await fixture(page);
@@ -231,12 +216,9 @@ test.describe('PDF on a high-density mobile screen', () => {
     await page.goto('/library');
     await page.getByText('small-print.pdf', { exact: true }).click();
     const canvas = page.getByRole('region', { name: 'PDF page' }).locator('canvas');
-    const pixels = () =>
-      canvas.evaluate((node: HTMLCanvasElement) => ({
-        width: node.width,
-        height: node.height,
-        cssWidth: node.clientWidth,
-      }));
+    const pixels = () => canvas.evaluate((node: HTMLCanvasElement) => ({
+      width: node.width, height: node.height, cssWidth: node.clientWidth
+    }));
     await expect(canvas).toBeVisible();
     const fit = await pixels();
     expect(fit.width / fit.cssWidth).toBeGreaterThan(2.9);
@@ -276,53 +258,33 @@ test.describe('PDF on a high-density mobile screen', () => {
 });
 
 for (const width of [390, 1280]) {
-  test(`cited PDF returns from a missing source and retries a temporary failure at ${width}px`, async ({
-    page,
-  }) => {
+  test(`cited PDF returns from a missing source and retries a temporary failure at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
     const errors = await fixture(page);
     const sessionId = 'dafaaace-4212-4e79-9355-c910c6cf6ee8';
     const quote = 'The second page is the evidence.';
     const reference = 'fixture-private-pdf-reference';
-    await page.route(
-      (url) => url.pathname === `/api/v2/sessions/${sessionId}`,
-      (route) =>
-        route.fulfill({
-          json: {
-            id: sessionId,
-            title: 'PDF evidence',
-            messages: [
-              { id: 'pdf-question', role: 'user', rawText: 'Where is the evidence?' },
-              {
-                id: 'pdf-answer',
-                role: 'assistant',
-                rawText: quote,
-                turnRuntime: {
-                  sources: [
-                    {
-                      id: 'pdf-source',
-                      kind: 'pdf-page',
-                      title: 'Evidence PDF',
-                      page: 2,
-                      reference,
-                    },
-                  ],
-                  citations: [{ id: 'pdf-citation', sourceId: 'pdf-source' }],
-                  claims: [
-                    {
-                      id: 'pdf-claim',
-                      quote,
-                      start: 0,
-                      end: quote.length,
-                      citationIds: ['pdf-citation'],
-                    },
-                  ],
-                },
+    await page.route((url) => url.pathname === `/api/v2/sessions/${sessionId}`, (route) =>
+      route.fulfill({
+        json: {
+          id: sessionId,
+          title: 'PDF evidence',
+          messages: [
+            { id: 'pdf-question', role: 'user', rawText: 'Where is the evidence?' },
+            {
+              id: 'pdf-answer',
+              role: 'assistant',
+              rawText: quote,
+              turnRuntime: {
+                sources: [{ id: 'pdf-source', kind: 'pdf-page', title: 'Evidence PDF', page: 2, reference }],
+                citations: [{ id: 'pdf-citation', sourceId: 'pdf-source' }],
+                claims: [{ id: 'pdf-claim', quote, start: 0, end: quote.length, citationIds: ['pdf-citation'] }],
               },
-            ],
-          },
-        }),
+            },
+          ],
+        },
+      }),
     );
     const attempts: number[] = [];
     await page.route('**/api/v2/files/citation/pdf-bytes', (route) => {
@@ -332,12 +294,8 @@ for (const width of [390, 1280]) {
       expect(request.headers()['x-pdf-page']).toBe('2');
       const status = [404, 503][attempts.length] ?? 200;
       attempts.push(status);
-      if (status === 200)
-        return route.fulfill({ contentType: 'application/pdf', body: pdfBytes() });
-      return route.fulfill({
-        status,
-        json: { code: status === 404 ? 'NOT_FOUND' : 'PDF_UNAVAILABLE' },
-      });
+      if (status === 200) return route.fulfill({ contentType: 'application/pdf', body: pdfBytes() });
+      return route.fulfill({ status, json: { code: status === 404 ? 'NOT_FOUND' : 'PDF_UNAVAILABLE' } });
     });
 
     await page.goto(`/chat/${sessionId}`);
@@ -355,9 +313,7 @@ for (const width of [390, 1280]) {
     expect(attempts).toEqual([404]);
 
     await citation.press('Enter');
-    await expect(
-      preview.getByText('PDF source temporarily unavailable', { exact: true }),
-    ).toBeVisible();
+    await expect(preview.getByText('PDF source temporarily unavailable', { exact: true })).toBeVisible();
     await preview.getByRole('button', { name: 'Retry', exact: true }).click();
     const reader = preview.getByRole('region', { name: 'PDF page' });
     await expect(reader).toHaveAttribute('aria-busy', 'false');
@@ -367,9 +323,7 @@ for (const width of [390, 1280]) {
     const canvas = reader.locator('canvas');
     const fitted = await canvas.evaluate((element) => element.clientWidth);
     await preview.getByRole('button', { name: 'Zoom in' }).click();
-    await expect
-      .poll(() => canvas.evaluate((element) => element.clientWidth))
-      .toBeGreaterThan(fitted);
+    await expect.poll(() => canvas.evaluate((element) => element.clientWidth)).toBeGreaterThan(fitted);
     await preview.getByRole('button', { name: 'Previous page' }).click();
     await expect(reader).toContainText('Fine print at eight points');
     await preview.getByRole('button', { name: 'Close preview' }).click();
@@ -384,6 +338,7 @@ for (const width of [390, 1280]) {
   });
 }
 
+
 test('office editors follow the resolved system appearance', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
@@ -396,37 +351,26 @@ test('office editors follow the resolved system appearance', async ({ page }) =>
 test('Office keeps edits made while an earlier save is in flight', async ({ page }) => {
   await fixture(page);
   await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
-  let file = {
-    id: 'docx-1',
-    name: 'report.docx',
-    mimeType: DOCX_MIME,
-    kind: 'document',
-    size: 100,
-  };
+  let file = { id: 'docx-1', name: 'report.docx', mimeType: DOCX_MIME, kind: 'document', size: 100 };
   let stored: Buffer<ArrayBuffer> = Buffer.from(docxBytes());
   let writes = 0;
   let finishFirst!: () => void;
-  const firstResponse = new Promise<void>((resolve) => {
-    finishFirst = resolve;
-  });
+  const firstResponse = new Promise<void>((resolve) => { finishFirst = resolve; });
 
   await page.route('**/api/v2/studio/resolve/docx-1', (route) =>
-    route.fulfill({ json: { kind: 'file', file } }),
-  );
+    route.fulfill({ json: { kind: 'file', file } }));
   await page.route('**/api/v2/files/docx-1/raw', (route) =>
-    route.fulfill({ contentType: DOCX_MIME, body: stored }),
-  );
+    route.fulfill({ contentType: DOCX_MIME, body: stored }));
   await page.route('**/api/v2/files/docx-1/content', async (route) => {
     const request = route.request();
     if (request.method() !== 'PUT') return route.fulfill({ json: {} });
     const body = request.postDataBuffer();
-    if (!body) return route.fulfill({ status: 400, json: { error: 'Missing body' } });
+    if (!body) return route.fulfill({status: 400, json: {error:'Missing body'}});
     const parts = await new Response(new Uint8Array(body), {
       headers: { 'content-type': request.headers()['content-type'] },
     }).formData();
     const snapshot = parts.get('file');
-    if (!(snapshot instanceof Blob))
-      return route.fulfill({ status: 400, json: { error: 'Missing file' } });
+    if (!(snapshot instanceof Blob)) return route.fulfill({status: 400, json: {error:'Missing file'}});
     if (++writes === 1) await firstResponse;
     stored = Buffer.from(await snapshot.arrayBuffer());
     file = { ...file, name: String(parts.get('name')), size: stored.byteLength };
@@ -436,10 +380,8 @@ test('Office keeps edits made while an earlier save is in flight', async ({ page
   await page.goto('/library/studio/docx-1');
   const studio = page.locator('[data-studio-kind=office]');
   const name = studio.locator('header').getByRole('textbox', { name: 'Document name' }).first();
-  const editor = studio
-    .locator('[contenteditable=true]')
-    .filter({ hasText: 'Office preview works' });
-  await expect(editor.first()).toBeVisible({ timeout: 15000 });
+  const editor = studio.locator('[contenteditable=true]').filter({ hasText: 'Office preview works' });
+  await expect(editor.first()).toBeVisible({timeout:15000});
   const save = studio.locator('header').getByRole('button', { name: 'Save', exact: true }).first();
   await name.fill('Snapshot A');
   await save.click();
@@ -457,10 +399,10 @@ test('Office keeps edits made while an earlier save is in flight', async ({ page
   expect(file.name).toBe('Snapshot A.docx');
   await studio.getByRole('link', { name: 'Back to library' }).click();
   await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toBeVisible();
-  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await page.getByRole('button', {name:'Keep editing'}).click();
   await save.click();
   await expect.poll(() => file.name).toBe('Revision B.docx');
-  await expect(studio.getByLabel('Saved', { exact: true })).toBeVisible();
+  await expect(studio.getByLabel('Saved', {exact:true})).toBeVisible();
   await page.reload();
   await expect(name).toHaveValue('Revision B');
   await expect(editor.first()).toContainText('plus a later edit');
