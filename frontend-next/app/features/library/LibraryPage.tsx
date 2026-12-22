@@ -3,7 +3,7 @@ import directory from '../workspace/directory.module.css';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { Input } from '@openai/apps-sdk-ui/components/Input';
 import styles from './library.module.css';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Alert,
   Checkbox,
@@ -285,6 +285,28 @@ const DATE_FILTERS: { value: LibraryDateFilter; en: string; zh: string }[] = [
   { value: '30d', en: 'Last 30 days', zh: '近 30 天' },
   { value: 'month', en: 'This month', zh: '本月' },
 ];
+
+function MenuRadioItem({
+  checked,
+  children,
+  ...props
+}: {
+  checked: boolean;
+  children: ReactNode;
+  rightSection?: ReactNode;
+  onClick?: () => void;
+}) {
+  return (
+    <Menu.Item
+      {...props}
+      renderRoot={(rootProps) => (
+        <button {...rootProps} role="menuitemradio" aria-checked={checked} />
+      )}
+    >
+      {children}
+    </Menu.Item>
+  );
+}
 
 function readableError(error: unknown, t: Translate): string {
   return error instanceof Error && error.message
@@ -995,41 +1017,45 @@ function LibraryScreen() {
                   {TYPE_FILTERS.filter(
                     (item) => mobile || item.value === 'all' || !TABS.includes(item),
                   ).map((option) => (
-                    <Menu.Item
+                    <MenuRadioItem
                       key={option.value}
+                      checked={tab === option.value}
                       rightSection={tab === option.value && <CheckIcon size={16} />}
                       onClick={() => setTab(option.value)}
                     >
                       {t(option)}
-                    </Menu.Item>
+                    </MenuRadioItem>
                   ))}
                   <Menu.Divider />
                   <Menu.Label>{t({ en: 'Date', zh: '日期' })}</Menu.Label>
                   {DATE_FILTERS.map((option) => (
-                    <Menu.Item
+                    <MenuRadioItem
                       key={option.value}
+                      checked={dateFilter === option.value}
                       rightSection={dateFilter === option.value && <CheckIcon size={16} />}
                       onClick={() => setDateFilter(option.value)}
                     >
                       {t(option)}
-                    </Menu.Item>
+                    </MenuRadioItem>
                   ))}
                   {mobile && (
                     <>
                       <Menu.Divider />
                       <Menu.Label>{t({ en: 'Layout', zh: '布局' })}</Menu.Label>
-                      <Menu.Item
+                      <MenuRadioItem
+                        checked={view === 'grid'}
                         rightSection={view === 'grid' && <CheckIcon size={16} />}
                         onClick={() => setView('grid')}
                       >
                         {t({ en: 'Grid', zh: '网格' })}
-                      </Menu.Item>
-                      <Menu.Item
+                      </MenuRadioItem>
+                      <MenuRadioItem
+                        checked={view === 'list'}
                         rightSection={view === 'list' && <CheckIcon size={16} />}
                         onClick={() => setView('list')}
                       >
                         {t({ en: 'List', zh: '列表' })}
-                      </Menu.Item>
+                      </MenuRadioItem>
                     </>
                   )}
                 </Menu.Dropdown>

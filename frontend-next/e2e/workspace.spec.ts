@@ -7826,8 +7826,12 @@ test('library pagination keeps loaded rows and skips an exhausted source', async
   expect(artifactRequests).toBe(initialArtifactRequests);
   await expect(page.getByRole('radiogroup', { name: 'Library filter' })).toBeHidden();
   await page.getByRole('button', { name: 'Filter library' }).click();
-  await expect(page.getByRole('menuitem', { name: /Images/ })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Grid', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitemradio', { name: /Images/ })).toBeVisible();
+  await expect(page.getByRole('menuitemradio', { name: 'Grid', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitemradio', { name: 'List', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await page.keyboard.press('Escape');
   expect(errors).toEqual([]);
 });
@@ -8966,7 +8970,7 @@ test('review surfaces keep selections scoped and locate actual settings', async 
   await page.getByLabel('选择 notes.pdf').check();
   await expect(page.getByText('已选 1 项')).toBeVisible();
   await page.getByRole('button', { name: '筛选资料空间' }).click();
-  await page.getByRole('menuitem', { name: '图像', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: '图像', exact: true }).click();
   await expect(page.getByText('已选 1 项')).toHaveCount(0);
   await page.getByRole('button', { name: '图像', exact: true }).click();
   await expect(page.getByLabel('选择 notes.pdf')).not.toBeChecked();
