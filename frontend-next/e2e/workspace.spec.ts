@@ -3021,15 +3021,15 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   const bottom = assistant.locator('[data-turn-actions]');
   await expect(bottom.getByRole('button', { name: 'Copy message' })).toBeVisible();
   const moreAction = bottom.getByRole('button', { name: 'More actions' });
-  const inlineShare = bottom.getByRole('button', { name: 'Share conversation' });
-  await expect(inlineShare).toBeVisible();
-  const speechAction = bottom.getByRole('button', { name: 'Read aloud' });
+  /* Read-aloud and share live in the more menu; the row stays at the
+     ChatGPT-like copy/feedback/regenerate/more set. */
+  await expect(bottom.getByRole('button', { name: 'Share conversation' })).toHaveCount(0);
+  await expect(bottom.getByRole('button', { name: 'Read aloud' })).toHaveCount(0);
   await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
   await expect(bottom).toBeVisible();
   const before = await bottom.boundingBox();
   const moreX = (await moreAction.boundingBox())!.x;
-  const speechX = (await speechAction.count()) ? (await speechAction.boundingBox())!.x : null;
   const up = bottom.getByRole('button', { name: 'Good response' });
   const down = bottom.getByRole('button', { name: 'Poor response' });
   /* Activate directly: locator.click() performs its own reveal scroll behind
@@ -3057,18 +3057,18 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   expect((await bottom.boundingBox())!.y).toBe(before!.y);
   expect((await bottom.boundingBox())!.height).toBe(before!.height);
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
-  if (speechX != null) expect((await speechAction.boundingBox())!.x).toBe(speechX);
 
-  await inlineShare.click();
+  await moreAction.click();
+  const replyMenu = page.getByRole('menu', { name: 'More actions' });
+  await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
+  await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeVisible();
+  await replyMenu.getByRole('menuitem', { name: 'Share conversation' }).click();
   const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
   await expect(shareDialog).toBeVisible();
   expect(shareVisibility()).toBeNull();
   await page.keyboard.press('Escape');
   await moreAction.click();
-  const replyMenu = page.getByRole('menu', { name: 'More actions' });
-  await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
-  await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCount(0);
-  await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeVisible();
+  await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(moreAction).toBeFocused();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

@@ -332,10 +332,14 @@ function ResponseSources({
   pages,
   origin,
   setOrigin,
+  compact = false,
 }: Readonly<{
   pages: LinkedSource[];
   origin: SourcesOrigin;
   setOrigin: (origin: SourcesOrigin) => void;
+  /** Action-row form: favicon stack + bare count; the full label stays the
+      accessible name and the popover title. Read-only shares keep the words. */
+  compact?: boolean;
 }>) {
   const t = useLanguage();
   const phone = useMediaQuery('(max-width: 47.999em)');
@@ -385,7 +389,7 @@ function ResponseSources({
           <SiteMark source={site} key={site.host} />
         ))}
       </span>
-      <span>{count}</span>
+      <span aria-hidden={compact || undefined}>{compact ? pages.length : count}</span>
     </button>
   );
   if (panelMode)
@@ -617,6 +621,49 @@ function displayedToolState(
   return toolState(committed || legacy ? null : result, isError, step, turn);
 }
 
+/* The running label crossfades when the activity changes ("Thinking" ->
+   "Drawing the chart") instead of hard-cutting on a key remount. The leaving
+   layer is aria-hidden so the status region announces only the new label;
+   reduced motion renders the label directly. */
+function RunningTitle({ title }: { title: string }) {
+  const motionSuppressed = useMotionSuppressed();
+  const [layers, setLayers] = useState(() => [{ id: 0, title }]);
+  const nextId = useRef(1);
+  useEffect(() => {
+    if (motionSuppressed) {
+      setLayers([{ id: nextId.current++, title }]);
+      return;
+    }
+    setLayers((previous) => {
+      if (previous[previous.length - 1]?.title === title) return previous;
+      return [...previous.slice(-1), { id: nextId.current++, title }];
+    });
+    const timer = setTimeout(() => {
+      setLayers((previous) => previous.slice(-1));
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [title, motionSuppressed]);
+  return (
+    <TraceTitle className={activityStyles.runTitle}>
+      <span className={activityStyles.runTitleStack}>
+        {layers.map((layer, index) => (
+          <span
+            key={layer.id}
+            aria-hidden={index < layers.length - 1 || undefined}
+            className={
+              index < layers.length - 1
+                ? `${activityStyles.runTitleText} ${activityStyles.runTitleLeaving}`
+                : activityStyles.runTitleText
+            }
+          >
+            {layer.title}
+          </span>
+        ))}
+      </span>
+    </TraceTitle>
+  );
+}
+
 // The transcript owns a single status line. Calls can overlap or finish out of
 // order, so prefer the newest still-running call, never the last saved receipt.
 function LiveActivity() {
@@ -746,9 +793,7 @@ function LiveActivity() {
           <Glyph size={16} className={styles.toolGlyphRunning} />
         )}
       </TraceIcon>
-      <TraceTitle key={title} className={activityStyles.runTitle}>
-        {title}
-      </TraceTitle>
+      <RunningTitle title={title} />
       {target && (
         <>
           <span className={activityStyles.runDot} aria-hidden>
@@ -1169,7 +1214,8 @@ function MessageActions({
   const reading = assistant && speech.available;
   const history = !assistant && touch && !latest;
   const hasMenu = assistant
-    ? !recovery || Boolean(actions?.branch || actions?.reExplain || actions?.remove)
+    ? !recovery ||
+      Boolean(actions?.branch || actions?.reExplain || actions?.remove || reading || showShare)
     : touch || Boolean(actions?.branch || actions?.remove);
   const editOrigin = useContext(EditOriginContext);
   const rememberEdit = (fromMenu: boolean) => {
@@ -1256,6 +1302,20 @@ function MessageActions({
             {reExplainLabel}
           </Menu.Item>
         )}
+        {reading && (
+          <Menu.Item
+            leftSection={speechGlyph}
+            aria-pressed={speech.playing}
+            onClick={speech.toggle}
+          >
+            {speech.label}
+          </Menu.Item>
+        )}
+        {assistant && showShare && (
+          <Menu.Item leftSection={<ShareNetworkIcon size={16} />} onClick={showShare}>
+            {share}
+          </Menu.Item>
+        )}
 
         {!assistant && hasRevisionActions && actions?.branch && <Menu.Divider />}
         {actions?.branch && (
@@ -1273,7 +1333,9 @@ function MessageActions({
         )}
         {actions?.remove && (
           <>
-            {(hasRevisionActions || actions.branch || hasResponseSources) && <Menu.Divider />}
+            {(hasRevisionActions || actions.branch || hasResponseSources || reading || showShare) && (
+              <Menu.Divider />
+            )}
             <Menu.Item
               leftSection={<TrashIcon size={16} />}
               color={assistant ? undefined : 'red'}
@@ -1363,21 +1425,6 @@ function MessageActions({
           </TurnActionButton>
         </ActionBarPrimitive.Reload>
       )}
-      {reading && (
-        <TurnActionButton
-          selected={speech.playing}
-          aria-pressed={speech.playing}
-          aria-label={speech.label}
-          onClick={speech.toggle}
-        >
-          {speechGlyph}
-        </TurnActionButton>
-      )}
-      {assistant && showShare && (
-        <TurnActionButton className={styles.inlineTurnShare} aria-label={share} onClick={showShare}>
-          <ShareNetworkIcon size={16} data-no-autosize />
-        </TurnActionButton>
-      )}
       {!assistant && (
         <ActionBarPrimitive.Edit asChild>
           <TurnActionButton
@@ -1395,6 +1442,7 @@ function MessageActions({
           pages={responsePages}
           origin={sourcesOrigin}
           setOrigin={setSourcesOrigin}
+          compact
         />
       )}
       {!touch && !assistant && !hasMenu && timeLabel && (
@@ -1873,9 +1921,14 @@ function AssistantParts() {
     !running && content.some((part) => part.type === 'text' && /^ {0,3}#{1,3}\s/m.test(part.text));
   return (
     <>
-      {outlineCandidate && <AnswerOutline parts={partsRoot} />}
-      <div ref={partsRoot} className={activityStyles.parts}>
+      {/* One quiet meta line above the prose: the settled tool trace and the
+          answer outline share a row instead of stacking two chrome rows.
+          The container collapses when neither disclosure exists. */}
+      <div className={activityStyles.metaLine}>
         {settledRun && <ToolRunTrace run={settledRun} />}
+        {outlineCandidate && <AnswerOutline parts={partsRoot} />}
+      </div>
+      <div ref={partsRoot} className={activityStyles.parts}>
         {running && <LiveActivity />}
         <MessagePrimitive.Parts components={parts} />
         <ExecutionHistory />

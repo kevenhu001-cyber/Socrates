@@ -353,6 +353,8 @@ export default function Markdown({
     return plugins;
   }, [part, mathReady, streaming, prepare, retrievedSourceKeys]);
   if (pending && !streaming) return <Skeleton data-typesetting className={styles.proseSkeleton} />;
+  /* Reveal pacing lives upstream in streamPaint (adaptive backlog drain);
+     assistant-ui's own smoothing would double-meter the text. */
   return (
     <MarkdownTextPrimitive
       className={styles.markdown}
