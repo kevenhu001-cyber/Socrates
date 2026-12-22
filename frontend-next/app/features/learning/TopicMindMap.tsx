@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { RichText } from '../chat/RichText';
@@ -39,18 +39,21 @@ function ConceptBranch({
   selected,
   related,
   side,
+  branchRef,
   onSelect,
 }: {
   node: TopicMindMapNode;
   selected: boolean;
   related: boolean;
   side: 'left' | 'right';
+  branchRef: (element: HTMLButtonElement | null) => void;
   onSelect: () => void;
 }) {
   const t = useLanguage();
   const label = node.nodeName || t({ en: 'Untitled concept', zh: '未命名知识点' });
   return (
     <button
+      ref={branchRef}
       type="button"
       className={`${styles.branch} ${side === 'left' ? styles.leftBranch : styles.rightBranch}`}
       data-status={node.status}
@@ -130,13 +133,71 @@ export function TopicMindMap({
   const left = nodes.filter((_, index) => index % 2 === 0);
   const right = nodes.filter((_, index) => index % 2 === 1);
   const mastered = nodes.filter((node) => node.status === 'internalized').length;
+  const mapRef = useRef<HTMLDivElement | null>(null);
+  const centerRef = useRef<HTMLDivElement | null>(null);
+  const branchRefs = useRef(new Map<string, HTMLButtonElement>());
+  const [connectors, setConnectors] = useState<string[]>([]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const center = centerRef.current;
+        if (!center) return;
+        const mapRect = map.getBoundingClientRect();
+        const centerRect = center.getBoundingClientRect();
+        const next: string[] = [];
+        for (const [key, element] of branchRefs.current) {
+          const side = key.startsWith('left:') ? 'left' : 'right';
+          const rect = element.getBoundingClientRect();
+          const startX = (side === 'left' ? centerRect.left : centerRect.right) - mapRect.left;
+          const centerY = centerRect.top + centerRect.height / 2 - mapRect.top;
+          const endX = (side === 'left' ? rect.right : rect.left) - mapRect.left;
+          const endY = rect.top + rect.height / 2 - mapRect.top;
+          const spread = Math.max(
+            -centerRect.height * 0.32,
+            Math.min(centerRect.height * 0.32, (endY - centerY) * 0.45),
+          );
+          const startY = centerY + spread;
+          const delta = endX - startX;
+          const controlOne = startX + delta * 0.58;
+          const controlTwo = endX - delta * 0.58;
+          next.push(
+            `M ${startX} ${startY} C ${controlOne} ${startY}, ${controlTwo} ${endY}, ${endX} ${endY}`,
+          );
+        }
+        setConnectors(next);
+      });
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(map);
+    if (centerRef.current) observer.observe(centerRef.current);
+    for (const element of branchRefs.current.values()) observer.observe(element);
+    window.addEventListener('resize', update);
+    void document.fonts?.ready.then(update);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, [mapKey]);
+
   const renderBranch = (node: TopicMindMapNode, side: 'left' | 'right') => {
     const isSelected = node === selected;
+    const key = `${side}:${nodeKey(node.nodeName)}`;
     return (
       <ConceptBranch
-        key={`${side}:${node.nodeName ?? ''}`}
+        key={key}
         node={node}
         side={side}
+        branchRef={(element) => {
+          if (element) branchRefs.current.set(key, element);
+          else branchRefs.current.delete(key);
+        }}
         selected={isSelected}
         related={relatedKeys.has(nodeKey(node.nodeName))}
         onSelect={() => setSelectedName(node.nodeName ?? '')}
@@ -146,40 +207,47 @@ export function TopicMindMap({
 
   return (
     <div className={styles.root}>
-      <div
-        className={styles.map}
-        role="group"
-        aria-label={t({
-          en: `Mind map for ${title}`,
-          zh: `「${title}」主题思维导图`,
-        })}
-      >
-        {left.length > 0 && (
-          <div className={`${styles.side} ${styles.leftSide}`}>
-            {left.map((node) => renderBranch(node, 'left'))}
+      <div className={styles.board}>
+        <div
+          ref={mapRef}
+          className={styles.map}
+          role="group"
+          aria-label={t({
+            en: `Mind map for ${title}`,
+            zh: `「${title}」主题思维导图`,
+          })}
+        >
+          <svg className={styles.connectors} aria-hidden="true">
+            {connectors.map((path, index) => (
+              <path key={`${index}:${path}`} d={path} />
+            ))}
+          </svg>
+          {left.length > 0 && (
+            <div className={`${styles.side} ${styles.leftSide}`}>
+              {left.map((node) => renderBranch(node, 'left'))}
+            </div>
+          )}
+          <div className={styles.center}>
+            <div ref={centerRef} className={styles.topicNode}>
+              <span className={styles.topicTitle}>
+                <RichText inline text={title} />
+              </span>
+              <span className={styles.topicMeta}>
+                {t({
+                  en: `${mastered}/${nodes.length} mastered`,
+                  zh: `${mastered}/${nodes.length} 已掌握`,
+                })}
+              </span>
+            </div>
           </div>
-        )}
-        <div className={styles.center}>
-          <div className={styles.topicNode}>
-            <span className={styles.topicTitle}>
-              <RichText inline text={title} />
-            </span>
-            <span className={styles.topicMeta}>
-              {t({
-                en: `${mastered}/${nodes.length} mastered`,
-                zh: `${mastered}/${nodes.length} 已掌握`,
-              })}
-            </span>
-          </div>
+          {right.length > 0 && (
+            <div className={`${styles.side} ${styles.rightSide}`}>
+              {right.map((node) => renderBranch(node, 'right'))}
+            </div>
+          )}
         </div>
-        {right.length > 0 && (
-          <div className={`${styles.side} ${styles.rightSide}`}>
-            {right.map((node) => renderBranch(node, 'right'))}
-          </div>
-        )}
-      </div>
 
-      {selected && (
+        {selected && (
         <div
           key={`${selected.nodeName ?? ''}:${selected.status}:${selected.confidenceScore}`}
           className={styles.detail}
@@ -264,11 +332,17 @@ export function TopicMindMap({
             </div>
           )}
           <div className={styles.detailActions}>
-            <Button size="compact-sm" variant="light" onClick={() => onPractice(selected)}>
+            <Button
+              className={styles.detailAction}
+              size="compact-sm"
+              variant="light"
+              onClick={() => onPractice(selected)}
+            >
               {t({ en: 'Practice with AI', zh: '让 AI 练习这个知识点' })}
             </Button>
             {selected.evidenceMessageId && selected.sessionId && (
               <Button
+                className={styles.detailAction}
                 size="compact-sm"
                 variant="subtle"
                 aria-haspopup="dialog"
@@ -287,8 +361,9 @@ export function TopicMindMap({
               </Link>
             )}
           </div>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
