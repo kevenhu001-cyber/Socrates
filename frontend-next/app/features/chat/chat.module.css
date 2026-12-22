@@ -7104,26 +7104,30 @@
     align-self: stretch;
     align-items: center;
     min-height: 0;
-    padding: 0 var(--sc-sp-2);
+    padding: 4px var(--sc-sp-2);
   }
   .composer:not([data-voice]) :is(.addControl, .sendControl, .composerOptions, .composerModel, .composerContext) {
     align-self: center;
     min-height: 0;
   }
-  .composer:not([data-voice]):has(.composerContext:not(:empty)) {
+  /* Stacked layout: connector context chips, or a narrow screen whose
+     non-default model state no longer leaves room for the draft inline. The
+     root state comes from React so this stays one rule instead of a matrix
+     of width x state selectors. */
+  .composer:not([data-voice])[data-layout='stacked'] {
     min-height: 96px;
     grid-template-areas:
       'input input input input input input'
       'add model context context options send';
     grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
   }
-  .composer:not([data-voice]):has([data-align='block-start']):has(.composerContext:not(:empty)) {
+  .composer:not([data-voice])[data-layout='stacked']:has([data-align='block-start']) {
     grid-template-areas:
       'files files files files files files'
       'input input input input input input'
       'add model context context options send';
   }
-  .composer:not([data-voice]):has(.composerContext:not(:empty)) .input {
+  .composer:not([data-voice])[data-layout='stacked'] .input {
     align-items: start;
     padding: 10px var(--sc-sp-2) 8px;
   }
@@ -7197,29 +7201,6 @@
   /* Leave 24px under the docked phone composer, the same as home. */
   .thread .footer:not([data-empty]) {
     padding-block-end: max(var(--sc-sp-6), env(safe-area-inset-bottom));
-  }
-}
-
-/* At 320px a textual model state no longer leaves enough room for the
-   draft. Give that non-default state a second row instead of squeezing
-   the input into a decorative remnant. */
-@media (max-width: 22em) {
-  .composer:not([data-voice]):has(.mobileSettingsTrigger:not([data-idle])) {
-    min-height: 96px;
-    grid-template-areas:
-      'input input input input input input'
-      'add model context context options send';
-    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
-  }
-  .composer:not([data-voice]):has([data-align='block-start']):has(.mobileSettingsTrigger:not([data-idle])) {
-    grid-template-areas:
-      'files files files files files files'
-      'input input input input input input'
-      'add model context context options send';
-  }
-  .composer:not([data-voice]):has(.mobileSettingsTrigger:not([data-idle])) .input {
-    align-items: start;
-    padding: 10px var(--sc-sp-2) 8px;
   }
 }
 

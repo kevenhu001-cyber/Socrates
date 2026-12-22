@@ -73,6 +73,15 @@ function effortOptionId(reasoning: ReasoningLevel, speed: 'standard' | 'fast'): 
   return 'auto';
 }
 
+export function compactModelIdle(
+  mobile: boolean,
+  modelId: string | null | undefined,
+  reasoning: ReasoningLevel,
+  speed: 'standard' | 'fast',
+) {
+  return mobile && modelId == null && effortOptionId(reasoning, speed) === 'auto';
+}
+
 function applyEffortOption(
   id: EffortOptionId,
   setReasoning: (level: ReasoningLevel) => void,
@@ -455,7 +464,7 @@ function ModelPicker({
   const activeEffort = effortOptionId(reasoning, speed);
   const activeEffortIndex = effortOptions.findIndex((option) => option.id === activeEffort);
   const effort = t(effortOptions.find((option) => option.id === activeEffort)!.label);
-  const compactIdle = mobile && selectedModelId == null && activeEffort === 'auto';
+  const compactIdle = compactModelIdle(mobile, selectedModelId, reasoning, speed);
   const effortLabel = t({ en: 'Reasoning effort', zh: '思考强度' });
   const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
   const modelTitle = model ? modelName(model) : t({ en: 'Choose a model', zh: '选择模型' });

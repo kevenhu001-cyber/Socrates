@@ -15,8 +15,14 @@ type Rgb = [number, number, number];
 
 function parseRgb(color: string): Rgb {
   const match = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-  if (!match) throw new Error(`Not an rgb() color: ${color}`);
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
+  if (match) return [Number(match[1]), Number(match[2]), Number(match[3])];
+  const srgb = color.match(/color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/);
+  if (srgb) {
+    return [Number(srgb[1]), Number(srgb[2]), Number(srgb[3])].map((channel) =>
+      Math.round(channel * 255),
+    ) as Rgb;
+  }
+  throw new Error(`Not an rgb() color: ${color}`);
 }
 
 function relativeLuminance([r, g, b]: Rgb) {
@@ -2051,6 +2057,7 @@ test('empty mobile composer rests as one compact row and grows after the first l
 }) => {
   await fixture(page);
   await page.setViewportSize({ width: 539, height: 728 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   const composer = page.locator('[data-composer-root]');
@@ -2069,6 +2076,18 @@ test('empty mobile composer rests as one compact row and grows after the first l
   await expect.poll(height).toBe(empty);
   await input.fill('第一行\n第二行\n第三行');
   await expect.poll(height).toBeGreaterThan(empty);
+  const alignment = await composer.evaluate((root) => {
+    const editor = root.querySelector('textarea')!.getBoundingClientRect();
+    const editorCenter = editor.y + editor.height / 2;
+    return Array.from(root.querySelectorAll('button'))
+      .map((button) => {
+        const box = button.getBoundingClientRect();
+        return box.width && box.height ? box.y + box.height / 2 - editorCenter : null;
+      })
+      .filter((offset): offset is number => offset !== null);
+  });
+  expect(alignment.length).toBeGreaterThan(0);
+  for (const offset of alignment) expect(Math.abs(offset)).toBeLessThanOrEqual(2);
   await input.fill('');
   await expect.poll(height).toBe(empty);
 });
@@ -8885,6 +8904,37 @@ test('project creation from search keeps the entered name editable', async ({ pa
   );
 });
 
+test('settings search keeps neutral border states', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const borderShadow = async (search: Locator) =>
+    search.evaluate((element) => getComputedStyle(element.parentElement!).boxShadow);
+  const expectNeutral = (shadow: string) => {
+    const oklab = /oklab\([\d.]+\s+(-?[\d.]+)\s+(-?[\d.]+)/.exec(shadow);
+    if (oklab) {
+      expect(Math.hypot(Number(oklab[1]), Number(oklab[2]))).toBeLessThan(0.01);
+      return;
+    }
+    const [red, green, blue] = parseRgb(shadow);
+    expect(blue - Math.max(red, green)).toBeLessThanOrEqual(1);
+  };
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/settings');
+  const desktopSearch = page.getByRole('searchbox', { name: 'Search settings' });
+  await desktopSearch.hover();
+  expectNeutral(await borderShadow(desktopSearch));
+  await desktopSearch.focus();
+  expectNeutral(await borderShadow(desktopSearch));
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/settings');
+  const mobileSearch = page.getByRole('searchbox', { name: 'Search settings' });
+  await mobileSearch.focus();
+  expectNeutral(await borderShadow(mobileSearch));
+  expect(errors).toEqual([]);
+});
+
 test('review surfaces keep selections scoped and locate actual settings', async ({
   page,
 }, testInfo) => {
@@ -8979,7 +9029,7 @@ test('review surfaces keep selections scoped and locate actual settings', async 
 
 test('phone generating composer keeps the compact shell', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   let finishResponse = () => {};
   const holdResponse = new Promise<void>((resolve) => {
     finishResponse = resolve;

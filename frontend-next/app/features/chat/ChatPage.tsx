@@ -73,7 +73,13 @@ import {
   type StoredAttachment,
 } from './messages';
 import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
-import { ComposerModelControls, ModelLookupNotice, useChatOptions, useModels } from './models';
+import {
+  compactModelIdle,
+  ComposerModelControls,
+  ModelLookupNotice,
+  useChatOptions,
+  useModels,
+} from './models';
 import { ScrollToBottom, Transcript } from './Transcript';
 import { ComposerAttachmentList } from './ComposerAttachmentList';
 import { DraftAttachmentRecovery } from './DraftAttachmentRecovery';
@@ -1421,8 +1427,13 @@ function ConversationComposer({
      templates. Picking one replaces the draft with the template body. */
   const draft = useAuiState((state) => state.composer.text);
   const mobile = useMediaQuery('(max-width: 47.999em)');
+  const narrowMobile = useMediaQuery('(max-width: 22em)');
   const directive = useChatOptions((state) => state.directive);
   const mode = useChatOptions((state) => state.mode);
+  const modelId = useChatOptions((state) => state.modelId);
+  const reasoning = useChatOptions((state) => state.reasoning);
+  const speed = useChatOptions((state) => state.speed);
+  const compactModel = compactModelIdle(Boolean(mobile), modelId, reasoning, speed);
   const [dismissedSuggestions, setDismissedSuggestions] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -1640,6 +1651,11 @@ function ConversationComposer({
           data-slot="input-group"
           ref={root}
           data-draft={Boolean(draft.trim() || attachmentCount) || undefined}
+          data-layout={
+            selectedConnectors.length > 0 || (mobile && narrowMobile && !compactModel)
+              ? 'stacked'
+              : undefined
+          }
           onClick={(event) => {
             // The blank part of the writing surface is also a target for the editor.
             const target = event.target;

@@ -40,7 +40,8 @@
 }
 .search {
   --input-soft-background-color: color-mix(in srgb, var(--sc-text) 5%, transparent);
-  --input-soft-border-color-focus: var(--sc-focus);
+  --input-soft-border-color-focus: color-mix(in srgb, var(--sc-text) 28%, transparent);
+  --input-outline-border-color-hover: var(--input-outline-border-color);
   --input-placeholder-text-color: var(--sc-placeholder);
 }
 .search input {
