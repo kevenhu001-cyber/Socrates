@@ -1979,7 +1979,22 @@ test('home prompts wrap and the touch controls keep the editor in place', async 
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
-  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
+  await page.addInitScript(() => {
+    localStorage.setItem('mantine-color-scheme-value', 'auto');
+    localStorage.setItem(
+      'socrates-web-chat-options',
+      JSON.stringify({
+        state: {
+          modelId: null,
+          mode: 'tutor',
+          reasoning: 'auto',
+          speed: 'standard',
+          directive: null,
+        },
+        version: 0,
+      }),
+    );
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
@@ -1997,7 +2012,7 @@ test('home prompts wrap and the touch controls keep the editor in place', async 
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
       await expect(suggestions).toBeInViewport({ ratio: 1 });
       await expect(
-        page.getByRole('heading', { name: 'What do you want to understand today?' }),
+        page.getByRole('heading', { name: 'What would you like to learn?' }),
       ).toBeInViewport();
       await page.screenshot({ path: testInfo.outputPath(`prompts-${width}-${colorScheme}.png`) });
     }
@@ -2026,7 +2041,7 @@ test('home prompts wrap and the touch controls keep the editor in place', async 
   await page.keyboard.press('Enter');
   await expect(input).toBeFocused();
   await expect(suggestions.getByRole('listitem')).toHaveCount(1);
-  const pick = suggestions.getByRole('button', { name: /Test my understanding/ });
+  const pick = suggestions.getByRole('button', { name: /Walk me through/ });
   const text = await pick.innerText();
   await pick.click();
   await expect(input).toHaveValue(text);

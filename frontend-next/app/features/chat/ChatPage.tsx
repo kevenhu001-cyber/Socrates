@@ -53,7 +53,7 @@ import {
 } from 'react-router';
 import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
-import { useLanguage } from '../../lib/language';
+import { useLanguage, type Localized } from '../../lib/language';
 import { Skeleton } from '../../ui/Skeleton';
 import { toast } from '../../ui/toast';
 import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
@@ -136,6 +136,7 @@ import {
   ImageCreateColorIcon,
   ResearchTelescopeColorIcon,
   CanvasScribbleColorIcon,
+  type UiIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 import composerUi from './composerUi.module.css';
@@ -265,19 +266,14 @@ function HomeTitle({ incognito = false }: Readonly<{ incognito?: boolean }>) {
   );
 }
 
-const HOME_PROMPTS = {
-  chat: [
-    {
-      id: 'stuck',
-      Icon: NotebookIcon,
-      prompt: { en: 'Explain a concept I’m stuck on', zh: '讲清一个我卡住的概念' },
-    },
-    {
-      id: 'test',
-      Icon: SearchIcon,
-      prompt: { en: 'Test my understanding', zh: '检验我的理解' },
-    },
-  ],
+type HomePrompt = {
+  id: string;
+  Icon: UiIcon;
+  prompt: Localized;
+};
+
+const HOME_PROMPTS: Record<'chat' | 'tutor', readonly HomePrompt[]> = {
+  chat: [],
   tutor: [
     {
       id: 'quiz',
@@ -290,7 +286,7 @@ const HOME_PROMPTS = {
       prompt: { en: 'Walk me through a difficult concept', zh: '一步一步讲清一个难点' },
     },
   ],
-} as const;
+};
 
 function HomeSuggestions({
   mode,
