@@ -7085,22 +7085,65 @@
       display: none;
     }
   }
-  /* The hit areas include the outside four pixels of each visual inset. */
+  /* The hit areas include the outside four pixels of each visual inset.
+     At rest the phone composer is one quiet capsule; context chips or a
+     multiline draft expand it instead of paying for two rows upfront. */
   .composer:not([data-voice]) {
-    min-height: 0;
-    padding: 0 var(--sc-sp-1) var(--sc-sp-1);
+    min-height: 56px;
+    padding: var(--sc-sp-1);
     gap: 0;
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: 'add input context model options send';
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+  }
+  .composer:not([data-voice]):has([data-align='block-start']) {
+    grid-template-areas:
+      'files files files files files files'
+      'add input context model options send';
   }
   .composer:not([data-voice]) .input {
-    align-self: start;
+    align-self: stretch;
+    align-items: center;
+    min-height: 0;
+    padding: 0 var(--sc-sp-2);
+  }
+  .composer:not([data-voice]) :is(.addControl, .sendControl, .composerOptions, .composerModel, .composerContext) {
+    align-self: center;
+    min-height: 0;
+  }
+  .composer:not([data-voice]):has(.composerContext:not(:empty)) {
+    min-height: 96px;
+    grid-template-areas:
+      'input input input input input input'
+      'add model context context options send';
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+  }
+  .composer:not([data-voice]):has([data-align='block-start']):has(.composerContext:not(:empty)) {
+    grid-template-areas:
+      'files files files files files files'
+      'input input input input input input'
+      'add model context context options send';
+  }
+  .composer:not([data-voice]):has(.composerContext:not(:empty)) .input {
     align-items: start;
-    min-height: 79px;
-    padding: 15px var(--sc-sp-3) var(--sc-sp-3);
+    padding: 10px var(--sc-sp-2) 8px;
   }
   .composer .composerModel {
-    justify-content: flex-end;
+    justify-content: center;
     margin-inline: 0;
+  }
+  .composer .mobileSettingsTrigger[data-idle] {
+    width: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    max-width: var(--sc-control-touch);
+    padding: 0;
+  }
+  .composer .mobileSettingsTrigger[data-idle] .composerModelText {
+    display: grid;
+    place-items: center;
+    width: var(--sc-control);
+    min-height: var(--sc-control);
+    padding-inline: 0;
+    border-radius: var(--sc-radius-circle);
   }
   .composer .composerOptions {
     gap: 0;

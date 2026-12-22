@@ -18,7 +18,7 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useDebouncedValue } from '@mantine/hooks';
+import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
 import { useNavigate } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
@@ -463,7 +463,10 @@ function LibraryScreen() {
   const templates = libraryTemplates(t);
   const structuredTemplates = studioTemplates(t);
   const [view, setView] = useState<ViewMode>('list');
+  const mobile = useMediaQuery('(max-width: 47.999em)');
   const searchInput = useRef<HTMLInputElement>(null);
+  const searchTrigger = useRef<HTMLButtonElement>(null);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const keyword = query.trim().normalize('NFC');
   const [debouncedQuery] = useDebouncedValue(keyword, 200);
@@ -604,7 +607,19 @@ function LibraryScreen() {
   }, [entries, scope, tab, dateFilter]);
 
   const filtersActive = tab !== 'all' || dateFilter !== 'any';
-  const showTemplates = templatesVisible && !query.trim() && scope === 'all' && !filtersActive;
+  const searchCollapsed = Boolean(mobile) && !mobileSearchOpen && !query;
+  const showTemplates =
+    !mobile && templatesVisible && !query.trim() && scope === 'all' && !filtersActive;
+  useEffect(() => {
+    if (!mobile) setMobileSearchOpen(false);
+  }, [mobile]);
+  useEffect(() => {
+    if (mobileSearchOpen) searchInput.current?.focus();
+  }, [mobileSearchOpen]);
+  function closeMobileSearch() {
+    setMobileSearchOpen(false);
+    requestAnimationFrame(() => searchTrigger.current?.focus({ preventScroll: true }));
+  }
   useEffect(() => {
     setSelection(new Set());
     setBulkDeleteOpen(false);
@@ -748,40 +763,64 @@ function LibraryScreen() {
       <Stack gap={0}>
         <header className={`${directory.header} ${styles.header}`}>
           <h1 className={directory.title}>{t({ en: 'Library', zh: '资料空间' })}</h1>
-          <Input
-            ref={searchInput}
-            className={styles.search}
-            enterKeyHint="search"
-            endAdornment={
-              query && (
-                <IconButton
-                  compact
-                  aria-label={t({ en: 'Clear search', zh: '清空搜索' })}
-                  onClick={() => {
-                    setQuery('');
-                    setSelection(new Set());
-                    searchInput.current?.focus();
-                  }}
-                >
-                  <XmarkIcon size={16} />
-                </IconButton>
-              )
-            }
-            type="search"
-            autoComplete="off"
-            variant="soft"
-            pill
-            size="2xl"
-            aria-label={searchLabel}
-            placeholder={t({ en: 'Search by name', zh: '按名称搜索' })}
-            value={query}
-            maxLength={255}
-            startAdornment={<SearchIcon size={18} />}
-            onChange={(event) => {
-              setQuery(event.currentTarget.value);
-              setSelection(new Set());
-            }}
-          />
+          {searchCollapsed ? (
+            <IconButton
+              ref={searchTrigger}
+              aria-label={searchLabel}
+              onClick={() => setMobileSearchOpen(true)}
+            >
+              <SearchIcon size={19} />
+            </IconButton>
+          ) : (
+            <Input
+              ref={searchInput}
+              className={styles.search}
+              enterKeyHint="search"
+              endAdornment={
+                (query || (mobile && mobileSearchOpen)) && (
+                  <IconButton
+                    compact
+                    aria-label={
+                      query
+                        ? t({ en: 'Clear search', zh: '清空搜索' })
+                        : t({ en: 'Close search', zh: '关闭搜索' })
+                    }
+                    onClick={() => {
+                      if (!query) {
+                        closeMobileSearch();
+                        return;
+                      }
+                      setQuery('');
+                      setSelection(new Set());
+                      searchInput.current?.focus();
+                    }}
+                  >
+                    <XmarkIcon size={16} />
+                  </IconButton>
+                )
+              }
+              type="search"
+              autoComplete="off"
+              variant="soft"
+              pill
+              size="2xl"
+              aria-label={searchLabel}
+              placeholder={t({ en: 'Search by name', zh: '按名称搜索' })}
+              value={query}
+              maxLength={255}
+              startAdornment={<SearchIcon size={18} />}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && mobile && mobileSearchOpen && !query) {
+                  event.stopPropagation();
+                  closeMobileSearch();
+                }
+              }}
+              onChange={(event) => {
+                setQuery(event.currentTarget.value);
+                setSelection(new Set());
+              }}
+            />
+          )}
           <FileButton multiple onChange={handleFiles}>
             {(fileProps) => (
               <>
@@ -953,17 +992,17 @@ function LibraryScreen() {
                 </Menu.Target>
                 <Menu.Dropdown className={styles.filters}>
                   <Menu.Label>{t({ en: 'Type', zh: '类型' })}</Menu.Label>
-                  {TYPE_FILTERS.filter((item) => item.value === 'all' || !TABS.includes(item)).map(
-                    (option) => (
-                      <Menu.Item
-                        key={option.value}
-                        rightSection={tab === option.value && <CheckIcon size={16} />}
-                        onClick={() => setTab(option.value)}
-                      >
-                        {t(option)}
-                      </Menu.Item>
-                    ),
-                  )}
+                  {TYPE_FILTERS.filter(
+                    (item) => mobile || item.value === 'all' || !TABS.includes(item),
+                  ).map((option) => (
+                    <Menu.Item
+                      key={option.value}
+                      rightSection={tab === option.value && <CheckIcon size={16} />}
+                      onClick={() => setTab(option.value)}
+                    >
+                      {t(option)}
+                    </Menu.Item>
+                  ))}
                   <Menu.Divider />
                   <Menu.Label>{t({ en: 'Date', zh: '日期' })}</Menu.Label>
                   {DATE_FILTERS.map((option) => (
@@ -975,28 +1014,52 @@ function LibraryScreen() {
                       {t(option)}
                     </Menu.Item>
                   ))}
+                  {mobile && (
+                    <>
+                      <Menu.Divider />
+                      <Menu.Label>{t({ en: 'Layout', zh: '布局' })}</Menu.Label>
+                      <Menu.Item
+                        rightSection={view === 'grid' && <CheckIcon size={16} />}
+                        onClick={() => setView('grid')}
+                      >
+                        {t({ en: 'Grid', zh: '网格' })}
+                      </Menu.Item>
+                      <Menu.Item
+                        rightSection={view === 'list' && <CheckIcon size={16} />}
+                        onClick={() => setView('list')}
+                      >
+                        {t({ en: 'List', zh: '列表' })}
+                      </Menu.Item>
+                    </>
+                  )}
                 </Menu.Dropdown>
               </Menu>
-              <span className={styles.rule} />
-              <IconButton
-                aria-label={t({ en: 'Grid', zh: '网格' })}
-                aria-pressed={view === 'grid'}
-                onClick={() => setView('grid')}
-              >
-                <MoreAppsIcon size={21} />
-              </IconButton>
-              <IconButton
-                aria-label={t({ en: 'List', zh: '列表' })}
-                aria-pressed={view === 'list'}
-                onClick={() => setView('list')}
-              >
-                <ListIcon size={20} />
-              </IconButton>
+              {!mobile && (
+                <>
+                  <span className={styles.rule} />
+                  <IconButton
+                    aria-label={t({ en: 'Grid', zh: '网格' })}
+                    aria-pressed={view === 'grid'}
+                    onClick={() => setView('grid')}
+                  >
+                    <MoreAppsIcon size={21} />
+                  </IconButton>
+                  <IconButton
+                    aria-label={t({ en: 'List', zh: '列表' })}
+                    aria-pressed={view === 'list'}
+                    onClick={() => setView('list')}
+                  >
+                    <ListIcon size={20} />
+                  </IconButton>
+                </>
+              )}
             </div>
           </div>
-          {(dateFilter !== 'any' || !TABS.some((item) => item.value === tab)) && (
+          {(dateFilter !== 'any' ||
+            (mobile && tab !== 'all') ||
+            !TABS.some((item) => item.value === tab)) && (
             <Group gap="xs">
-              {tab !== 'all' && !TABS.some((item) => item.value === tab) && (
+              {tab !== 'all' && (mobile || !TABS.some((item) => item.value === tab)) && (
                 <Button
                   color="secondary"
                   variant="soft"

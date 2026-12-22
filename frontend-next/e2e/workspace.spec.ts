@@ -2014,7 +2014,7 @@ test('home prompts wrap and the touch controls keep the editor in place', async 
   await expect(field).toBeInViewport({ ratio: 1 });
   await expect(suggestions).toBeInViewport({ ratio: 1 });
   const before = await field.boundingBox();
-  await field.click({ position: { x: 100, y: 56 } });
+  await field.click({ position: { x: 100, y: 28 } });
   await expect(input).toBeFocused();
   await dismiss.focus();
   await page.keyboard.press('Enter');
@@ -2046,7 +2046,7 @@ test('home prompts wrap and the touch controls keep the editor in place', async 
   expect(errors).toEqual([]);
 });
 
-test('empty mobile composer keeps two rows and grows only after the first line wraps', async ({
+test('empty mobile composer rests as one compact row and grows after the first line wraps', async ({
   page,
 }) => {
   await fixture(page);
@@ -2056,12 +2056,14 @@ test('empty mobile composer keeps two rows and grows only after the first line w
   const composer = page.locator('[data-composer-root]');
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
-  /* The separate editor and controls total 127px at rest. */
-  await expect.poll(height).toBe(127);
+  await expect.poll(height).toBe(56);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
-  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  const inputCenter = inputBox!.y + inputBox!.height / 2;
+  const toolsCenter = toolsBox!.y + toolsBox!.height / 2;
+  expect(Math.abs(inputCenter - toolsCenter)).toBeLessThanOrEqual(2);
+  expect(inputBox!.x).toBeGreaterThanOrEqual(toolsBox!.x + toolsBox!.width);
   const empty = await height();
   await input.fill('第一行');
   await expect.poll(height).toBe(empty);
@@ -2107,8 +2109,8 @@ test('project scope sits inline in the composer input and indents the draft', as
   await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
   const touch = await cssVarPixels(page, '--sc-control-touch');
   const scopedHeight = (await composer.boundingBox())!.height;
-  expect(scopedHeight).toBeGreaterThan(touch * 2);
-  expect(scopedHeight).toBeLessThanOrEqual(touch * 3);
+  expect(scopedHeight).toBeGreaterThanOrEqual(56);
+  expect(scopedHeight).toBeLessThanOrEqual(touch * 2);
   await input.fill(Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行`).join('\n'));
   await input.evaluate((element) => {
     element.scrollTop = 52;
@@ -2173,12 +2175,15 @@ test('mobile attachment does not stretch the user bubble or collapse the compose
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   // A sent image is transcript content, not draft context. The phone composer
-  // keeps its editor row above the control row.
+  // keeps its resting editor and controls on one compact row.
   await expect(input).toBeInViewport();
   await expect(tools).toBeInViewport();
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
-  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  const inputCenter = inputBox!.y + inputBox!.height / 2;
+  const toolsCenter = toolsBox!.y + toolsBox!.height / 2;
+  expect(Math.abs(inputCenter - toolsCenter)).toBeLessThanOrEqual(2);
+  expect(inputBox!.x).toBeGreaterThanOrEqual(toolsBox!.x + toolsBox!.width);
   await page.screenshot({
     path: testInfo.outputPath('mobile-attachment-bubble-composer.png'),
     animations: 'disabled',
@@ -3976,7 +3981,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     expectTouchTarget(await control.boundingBox());
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
-  /* The phone composer keeps its input and control rows while focus changes. */
+  /* The phone composer keeps its compact input row while focus changes. */
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   await input.click();
   await expect(input).toBeFocused();
@@ -7819,11 +7824,11 @@ test('library pagination keeps loaded rows and skips an exhausted source', async
   await expect(page.getByText('Older.txt', { exact: true })).toBeVisible();
   await expect(page.getByText('Loaded artifact', { exact: true })).toHaveCount(1);
   expect(artifactRequests).toBe(initialArtifactRequests);
-  const filters = page.getByRole('radiogroup', { name: 'Library filter' });
-  await expect(filters.getByRole('radio', { name: /Images/ })).toHaveCSS('height', '30px');
-  expect(await filters.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
-    1,
-  );
+  await expect(page.getByRole('radiogroup', { name: 'Library filter' })).toBeHidden();
+  await page.getByRole('button', { name: 'Filter library' }).click();
+  await expect(page.getByRole('menuitem', { name: /Images/ })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Grid', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   expect(errors).toEqual([]);
 });
 
@@ -8736,7 +8741,10 @@ test('surface walkthrough', async ({ page }, testInfo) => {
         '': page.locator('[data-composer-root] textarea'),
         projects: page.getByText('No projects yet'),
         plugins: page.getByText(/· Connected/),
-        library: page.getByText('Start from a template'),
+        library:
+          width === 390
+            ? page.getByRole('heading', { name: 'Library', exact: true })
+            : page.getByText('Start from a template'),
         scheduled: page.getByText('Daily briefing'),
         more: page
           .getByRole('navigation', { name: 'More sections' })
@@ -8753,7 +8761,11 @@ test('surface walkthrough', async ({ page }, testInfo) => {
         animations: 'disabled',
       });
       if (path === 'library') {
-        const search = page.getByLabel('Search library');
+        if (width === 390) {
+          await page.getByRole('button', { name: 'Search library', exact: true }).click();
+        }
+        const search = page.getByRole('searchbox', { name: 'Search library' });
+        if (width === 390) await expect(search).toBeFocused();
         await search.fill('Calculus');
         await page.getByRole('button', { name: 'Clear search', exact: true }).click();
         await expect(search).toHaveValue('');
@@ -8953,14 +8965,15 @@ test('review surfaces keep selections scoped and locate actual settings', async 
   await page.goto('/library');
   await page.getByLabel('选择 notes.pdf').check();
   await expect(page.getByText('已选 1 项')).toBeVisible();
-  await page.getByText('图像', { exact: true }).click();
+  await page.getByRole('button', { name: '筛选资料空间' }).click();
+  await page.getByRole('menuitem', { name: '图像', exact: true }).click();
   await expect(page.getByText('已选 1 项')).toHaveCount(0);
-  await page.getByText('全部', { exact: true }).click();
+  await page.getByRole('button', { name: '图像', exact: true }).click();
   await expect(page.getByLabel('选择 notes.pdf')).not.toBeChecked();
   expect(errors).toEqual([]);
 });
 
-test('phone generating composer keeps the two-row shell', async ({ page }, testInfo) => {
+test('phone generating composer keeps the compact shell', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   let finishResponse = () => {};
@@ -8976,10 +8989,8 @@ test('phone generating composer keeps the two-row shell', async ({ page }, testI
   await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
   const composer = page.locator('[data-composer-root]');
   await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
-  const generatingTouch = await cssVarPixels(page, '--sc-control-touch');
   const generatingHeight = (await composer.boundingBox())!.height;
-  expect(generatingHeight).toBeGreaterThan(generatingTouch * 2);
-  expect(generatingHeight).toBeLessThanOrEqual(generatingTouch * 3);
+  expect(generatingHeight).toBeLessThanOrEqual(60);
   await expect(composer).toHaveCSS('border-radius', '26px');
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeVisible();
