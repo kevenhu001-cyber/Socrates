@@ -259,6 +259,79 @@ function HomeTitle({ incognito = false }: Readonly<{ incognito?: boolean }>) {
   );
 }
 
+const HOME_PROMPTS = {
+  chat: [
+    {
+      id: 'plan',
+      Icon: NotebookIcon,
+      prompt: { en: 'Help me plan my day', zh: '帮我规划今天的安排' },
+    },
+    {
+      id: 'explain',
+      Icon: SearchIcon,
+      prompt: { en: 'Explain something I’m curious about', zh: '解释一个我好奇的问题' },
+    },
+  ],
+  tutor: [
+    {
+      id: 'quiz',
+      Icon: ExamsIcon,
+      prompt: { en: 'Quiz me on what I’m studying', zh: '就我正在学的内容考考我' },
+    },
+    {
+      id: 'walkthrough',
+      Icon: DiagramIcon,
+      prompt: { en: 'Walk me through a difficult concept', zh: '一步一步讲清一个难点' },
+    },
+  ],
+} as const;
+
+function HomeSuggestions({
+  mode,
+  dismissed,
+  onDismiss,
+  onPick,
+}: Readonly<{
+  mode: 'chat' | 'tutor';
+  dismissed: ReadonlySet<string>;
+  onDismiss: (id: string) => void;
+  onPick: (prompt: string) => void;
+}>) {
+  const t = useLanguage();
+  const items = HOME_PROMPTS[mode].filter((item) => !dismissed.has(item.id));
+  if (!items.length) return null;
+  const dismissLabel = t({ en: 'Not interested', zh: '不感兴趣' });
+  return (
+    <div
+      className={styles.homeSuggestions}
+      role="list"
+      aria-label={t({ en: 'Suggested prompts', zh: '建议提示' })}
+    >
+      {items.map(({ id, Icon, prompt }) => (
+        <div key={id} className={styles.homeSuggestionRow} role="listitem">
+          <button
+            type="button"
+            className={styles.homeSuggestion}
+            onClick={() => onPick(t(prompt))}
+          >
+            <Icon size={24} aria-hidden />
+            <span className={styles.homeSuggestionText}>{t(prompt)}</span>
+          </button>
+          <button
+            type="button"
+            className={styles.homeSuggestionDismiss}
+            onClick={() => onDismiss(id)}
+            aria-label={dismissLabel}
+            title={dismissLabel}
+          >
+            <XmarkIcon size={18} aria-hidden />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ThreadHeader({
   workspaceOpen,
   workspaceTriggerRef,
@@ -421,7 +494,7 @@ function ThreadHeader({
           >
             <IncognitoIcon size={20} />
           </IconButton>
-          {workspaceButton}
+          {workspaceOpen && workspaceButton}
           {outputsButton}
         </Group>
       )}
@@ -467,6 +540,7 @@ function ThreadHeader({
           <Group gap={4} wrap="nowrap" className={styles.threadActions}>
             {workspaceButton}
             {findButton}
+            {outputsButton}
             {showShare && (
               <IconButton
                 className={styles.threadShare}
@@ -477,7 +551,6 @@ function ThreadHeader({
                 <ShareIcon size={20} />
               </IconButton>
             )}
-            {outputsButton}
           </Group>
         </>
       )}
@@ -1348,6 +1421,10 @@ function ConversationComposer({
   const draft = useAuiState((state) => state.composer.text);
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const directive = useChatOptions((state) => state.directive);
+  const mode = useChatOptions((state) => state.mode);
+  const [dismissedSuggestions, setDismissedSuggestions] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const projects = useQuery({
     queryKey: ['projects'],
     queryFn: fetchProjects,
@@ -1358,8 +1435,8 @@ function ConversationComposer({
     : undefined;
   const projectColor =
     project?.color && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(project.color)
-    ? project.color
-    : undefined;
+      ? project.color
+      : undefined;
   const attachmentCount = useAuiState((state) => state.composer.attachments.length);
   const preparingSend = useAuiState((state) => Boolean(state.composer.submission));
   const rejectedAttachments = useAuiState((state) =>
@@ -1397,8 +1474,8 @@ function ConversationComposer({
     const startHeight = (from: number, to: number) => {
       rootEl.dataset.morphing = 'true';
       const animation = rootEl.animate([{ height: `${from}px` }, { height: `${to}px` }], {
-        duration: motion.base,
-        easing: 'cubic-bezier(0.2, 0.72, 0.3, 1)',
+        duration: motion.editor,
+        easing: getComputedStyle(rootEl).getPropertyValue('--sc-ease-editor').trim(),
       });
       composerMorph.current.push(animation);
       const settle = () => {
@@ -1557,7 +1634,7 @@ function ConversationComposer({
       )}
       <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
         <ComposerPrimitive.Root
-          className={`${styles.composer} ${!followUp && !mobile ? styles.composerCompact : ''}`}
+          className={styles.composer}
           data-composer-root
           data-slot="input-group"
           ref={root}
@@ -1696,7 +1773,7 @@ function ConversationComposer({
           <div className={styles.composerOptions}>
             <DictationButton
               composer={root}
-              voiceShortcut={Boolean(mobile)}
+            voiceShortcut
               onSend={
                 disabled || sendBlocked || rejectedAttachments || preparingSend
                   ? undefined
@@ -1776,6 +1853,25 @@ function ConversationComposer({
           </div>
         </ComposerPrimitive.Root>
       </ComposerPrimitive.AttachmentDropzone>
+      {!followUp &&
+        !incognito &&
+        !starter &&
+        !conversation.running &&
+        !draft.trim() &&
+        !attachmentCount &&
+        !disabled && (
+          <HomeSuggestions
+            mode={mode}
+            dismissed={dismissedSuggestions}
+            onDismiss={(id) =>
+              setDismissedSuggestions((previous) => new Set(previous).add(id))
+            }
+            onPick={(prompt) => {
+              setComposerText(root.current, prompt);
+              root.current?.querySelector('textarea')?.focus();
+            }}
+          />
+        )}
       <ComposerConnectors
         opened={connectorsOpened}
         onClose={connectorsDisclosure.close}
@@ -1907,8 +2003,7 @@ function presetForDirective(directive: string | null) {
   );
 }
 
-const DESKTOP_TOOLS_WIDTH = 260;
-const MOBILE_TOOLS_WIDTH = 224;
+const TOOLS_MENU_FALLBACK_WIDTH = 768;
 
 const toolsTransition = {
   in: { opacity: 1, transform: 'none' },
@@ -1950,7 +2045,7 @@ function AttachmentMenu({
   const [toolsOpen, setToolsOpen] = useState(false);
   const [menuOverflow, setMenuOverflow] = useState(false);
   const [menuOffset, setMenuOffset] = useState({ mainAxis: 6, crossAxis: 0 });
-  const [menuWidth, setMenuWidth] = useState(MOBILE_TOOLS_WIDTH);
+  const [menuWidth, setMenuWidth] = useState(mobile ? 358 : TOOLS_MENU_FALLBACK_WIDTH);
   const syncMenuOverflow = useCallback(() => {
     const node = dropdownRef.current;
     if (!node) return;
@@ -2022,7 +2117,7 @@ function AttachmentMenu({
       <span className={styles.menuRowTitle} title={hint}>
         {label}
       </span>
-      {mobile && hint && <span className={styles.menuRowHint}>{hint}</span>}
+      {hint && <span className={styles.menuRowHint}>{hint}</span>}
       {trailing}
     </span>
   );
@@ -2049,7 +2144,11 @@ function AttachmentMenu({
         onClick={() => selectToolMode(active ? null : instruction)}
       >
         {menuRow(
-          mobile && item.id === 'image' ? <ImageCreateColorIcon size={20} /> : <item.Icon size={20} />,
+          mobile && item.id === 'image' ? (
+            <ImageCreateColorIcon size={20} />
+          ) : (
+            <item.Icon size={20} />
+          ),
           t(item.label),
           'hint' in item ? t(item.hint) : undefined,
           undefined,
@@ -2223,24 +2322,18 @@ function AttachmentMenu({
             },
           },
         }}
-        width={mobile ? menuWidth : DESKTOP_TOOLS_WIDTH}
+        width={menuWidth}
         classNames={{
           dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
           itemIndicator: styles.menuChecked,
         }}
         withInitialFocusPlaceholder={!mobile}
         styles={{
-          dropdown: mobile
-            ? {
-                backgroundColor: 'var(--sc-phone-menu, var(--sc-float))',
-                borderColor: 'var(--sc-phone-menu-border, transparent)',
-                boxShadow: 'var(--sc-shadow-phone-menu)',
-              }
-            : {
-                backgroundColor: 'var(--sc-desktop-menu, var(--sc-float))',
-                borderColor: 'transparent',
-                boxShadow: 'var(--sc-shadow-menu-card)',
-              },
+          dropdown: {
+            backgroundColor: 'var(--sc-tool-menu-bg)',
+            borderColor: 'var(--sc-tool-menu-border)',
+            boxShadow: 'var(--sc-tool-menu-shadow)',
+          },
         }}
       >
         <Menu.Target>

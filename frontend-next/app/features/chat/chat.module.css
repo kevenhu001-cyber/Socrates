@@ -1,5 +1,5 @@
 .thread {
-  --chat-overlap: var(--sc-topbar-height);
+  --chat-overlap: var(--sc-chat-bar-height);
   height: 100%;
   min-height: 0;
   min-width: 0;
@@ -17,7 +17,7 @@
   position: relative;
   z-index: var(--sc-z-header);
   flex: none;
-  min-height: var(--sc-topbar-height);
+  min-height: var(--chat-overlap);
   padding: 8px 12px;
 }
 .composerIconButton svg {
@@ -234,7 +234,7 @@
 .homeGreeting {
   /* ChatGPT's invitation is 24/28 at every viewport (measured 2026-12-21). */
   --greeting-size: var(--sc-fs-2xl);
-  --greeting-leading: 1.1667;
+  --greeting-leading: 1.2;
   position: relative;
   display: flex;
   align-items: center;
@@ -287,11 +287,8 @@
   width: 100%;
   min-height: 96px;
   padding: 15px 4px 9px;
-  /* ChatGPT composer material: #212121 with a 15% white edge in dark, white
-     with a 10% ink edge and layered shadow in light. The 1px edge keeps the
-     measured 52px single-row geometry. */
   border: 1px solid var(--sc-composer-border, transparent);
-  border-radius: var(--sc-radius-composer);
+  border-radius: var(--sc-radius-chat-field);
   background: var(--sc-composer-bg, var(--sc-panel));
   box-shadow: var(--sc-shadow-composer, none);
   transition:
@@ -2451,15 +2448,16 @@
 
 @media (min-width: 48em) {
   :global([data-mantine-color-scheme='dark']) .thread {
-    --sc-composer-bg: var(--sc-desktop-field);
+    --sc-composer-bg: var(--sc-desktop-field, var(--sc-panel));
+    --sc-composer-border: transparent;
   }
   .thread {
-    --chat-ink: var(--sc-desktop-ink, var(--sc-text));
+    --chat-ink: var(--sc-desktop-chat-ink, var(--sc-text));
     background: var(--sc-desktop-chat, var(--sc-canvas));
   }
   .footer {
     --chat-glass-base: var(--sc-desktop-chat, var(--sc-canvas));
-    padding-block-end: max(22px, env(safe-area-inset-bottom));
+    padding-block-end: max(var(--sc-sp-6), env(safe-area-inset-bottom));
   }
   .threadHeader {
     padding-inline: var(--sc-sp-4);
@@ -2500,97 +2498,90 @@
     height: 20px;
   }
 
-  /* Keep the invitation and empty composer together: 32px apart (measured
-     ChatGPT 24/28 heading to 52px field) and lifted clear of the bottom edge. */
+  /* Place the invitation and empty field above the center of the workspace. */
   .viewport[data-empty] {
     gap: var(--sc-sp-8);
-    padding-block: var(--sc-sp-3) calc(9rem + env(safe-area-inset-bottom));
+    padding-block: var(--sc-sp-3) calc(7rem + env(safe-area-inset-bottom));
   }
   .homeTitle {
-    color: var(--sc-text);
+    color: var(--chat-ink);
   }
-  .composer {
-    border-radius: var(--sc-radius-composer);
-    box-shadow: var(--sc-shadow-composer, none);
-  }
-  /* Desktop home: ChatGPT's single-row composer — 768x52 with a 28px radius,
-     3/6px hit padding, 17px editor text and 44px hit targets with 32px visual
-     discs. The model/thinking-level entry sits inside the message box. */
-  .composer.composerCompact {
-    --composer-height: 52px;
-    /* 3px block padding + 44px hit target + 1px border = 52px; the 32px visual
-       disc sits 6px inside the hit target, matching ChatGPT's 7/10 field
-       padding at the optical edge. */
-    --composer-pad: 3px 6px;
-    --composer-action: var(--sc-control-touch);
-    --composer-gap: 6px;
-    --composer-font: var(--sc-fs-composer);
-    grid-template-areas: 'add model input context options send';
-    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
-    align-items: center;
-    gap: 0 var(--composer-gap);
-    min-height: var(--composer-height);
-    padding: var(--composer-pad);
-    border-radius: var(--sc-radius-composer);
-  }
-  .composer.composerCompact:has([data-align='block-start']) {
-    grid-template-areas:
-      'files files files files files files'
-      'add model input context options send';
-    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
-  }
-  .composer.composerCompact .input {
-    align-self: center;
-    min-height: 0;
-    padding-inline: 0;
-  }
-  .composer.composerCompact .input textarea {
-    min-height: 0;
-    font-size: var(--composer-font);
-    line-height: 1.4;
-  }
-  .composer.composerCompact .composerModel {
-    align-self: center;
-    min-height: 0;
-    margin-inline-start: 0;
-  }
-  .composer.composerCompact :is(.addControl, .sendControl, .composerOptions, .composerContext) {
-    align-self: center;
-    min-height: 0;
-  }
-  .composer.composerCompact .composerOptions {
-    gap: 0;
-  }
-  .composer.composerCompact .composerContext:empty {
-    display: none;
-  }
-  .composer.composerCompact :is(.composerIconButton, .dictationButton, .sendButton) {
-    --button-size: var(--composer-action);
-    width: var(--composer-action);
-    height: var(--composer-action);
-    min-width: var(--composer-action);
-  }
-  .composer.composerCompact .composerIconButton svg {
-    width: 24px;
-    height: 24px;
-  }
-  .composer.composerCompact .dictationButton svg {
-    width: 23px;
-    height: 23px;
-  }
-  .composer.composerCompact .sendButton svg {
-    width: 22px;
-    height: 22px;
-  }
-  /* 44px hit target, 32px visible disc, like the live ChatGPT composer. */
-  .composer.composerCompact :is(.composerIconButton, .dictationButton, .sendButton)::before,
-  .composer.composerCompact :is(.composerIconButton, .dictationButton, .sendButton)::after {
-    inset: 6px;
-    border-radius: var(--sc-radius-circle);
+  /* The editor sits immediately after the attachment button. Model controls
+     stay on the trailing edge in both new and existing conversations. */
+  @container compose (min-width: 32rem) {
+    .composer {
+      --composer-height: 52px;
+      /* 3px block padding + 44px hit target + 1px border = 52px; the 32px visual
+         disc sits 6px inside the hit target, matching ChatGPT's 7/10 field
+         padding at the optical edge. */
+      --composer-pad: 3px;
+      --composer-action: var(--sc-control-touch);
+      --composer-gap: var(--sc-sp-1);
+      grid-template-areas: 'add input context model options send';
+      grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+      align-items: center;
+      gap: 0 var(--composer-gap);
+      min-height: var(--composer-height);
+      padding: var(--composer-pad);
+    }
+    .composer:has([data-align='block-start']) {
+      grid-template-areas:
+        'files files files files files files'
+        'add input context model options send';
+    }
+    .composer .input {
+      align-self: center;
+      min-height: 0;
+      padding-inline: 0;
+    }
+    .composer .input textarea {
+      min-height: 0;
+      font-size: var(--sc-fs-base);
+      line-height: var(--sc-leading-prose);
+    }
+    .composer .composerModel {
+      align-self: center;
+      min-height: 0;
+      margin-inline-start: 0;
+    }
+    .composer :is(.addControl, .sendControl, .composerOptions, .composerContext) {
+      align-self: center;
+      min-height: 0;
+    }
+    .composer .composerOptions {
+      gap: 0;
+    }
+    .composer .composerContext:empty {
+      display: none;
+    }
+    .composer :is(.composerIconButton, .dictationButton, .sendButton) {
+      --button-size: var(--composer-action);
+      width: var(--composer-action);
+      height: var(--composer-action);
+      min-width: var(--composer-action);
+    }
+    .composer .composerIconButton svg {
+      width: 24px;
+      height: 24px;
+    }
+    .composer .dictationButton svg {
+      width: 23px;
+      height: 23px;
+    }
+    .composer .sendButton svg {
+      width: 22px;
+      height: 22px;
+    }
+    /* 44px hit target, 32px visible disc, like the live ChatGPT composer. */
+    .composer :is(.composerIconButton, .dictationButton, .sendButton)::before,
+    .composer :is(.composerIconButton, .dictationButton, .sendButton)::after {
+      inset: 6px;
+      border-radius: var(--sc-radius-circle);
+    }
   }
   .composer .input textarea {
-    font-size: var(--sc-fs-composer);
-    line-height: 1.5rem;
+    font-size: var(--sc-fs-base);
+    line-height: var(--sc-leading-prose);
     color: var(--chat-ink);
   }
   .composer .input textarea::placeholder {
@@ -2735,10 +2726,16 @@
   /* Compact paint with the original 44px touch target and matching focus ring. */
   .footer[data-empty]
     .composer
-    :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating], .voiceShortcut)::before,
+    :is(.composerIconButton, .dictationButton, .sendButton):not(
+      [data-generating],
+      .voiceShortcut
+    )::before,
   .footer[data-empty]
     .composer
-    :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating], .voiceShortcut)::after {
+    :is(.composerIconButton, .dictationButton, .sendButton):not(
+      [data-generating],
+      .voiceShortcut
+    )::after {
     inset: 6px;
   }
 }
@@ -2865,7 +2862,7 @@
     --sc-composer-bg: var(--sc-phone-editor);
   }
   .thread {
-    --chat-overlap: calc(var(--sc-topbar-height) + env(safe-area-inset-top));
+    --chat-overlap: calc(var(--sc-chat-bar-height) + env(safe-area-inset-top));
     --sc-canvas: var(--sc-phone-chat);
     --sc-composer-bg: var(--sc-phone-editor, var(--sc-float));
     --sc-placeholder: var(--sc-phone-muted, var(--sc-dimmed));
@@ -2903,11 +2900,10 @@
   }
   .home {
     flex: 1 0 auto;
-    padding-block: min(var(--sc-sp-4), 2dvh) var(--sc-sp-12);
+    padding-block: var(--sc-sp-2) clamp(3rem, 25dvh, 13rem);
   }
   .homeGreeting {
     --greeting-size: var(--sc-fs-2xl);
-    --greeting-leading: 1.1667;
     max-width: 100%;
   }
   .homeTitle {
@@ -3071,6 +3067,9 @@
     align-self: start;
     min-height: 26px;
     padding-block: 0;
+  }
+  .footer[data-empty] .composer:not([data-voice]) .input {
+    min-height: 69px;
   }
   .composer .input textarea {
     padding: 0;
@@ -3933,10 +3932,7 @@
 .surfaceResponse {
   position: fixed;
   inset-inline: var(--app-shell-navbar-offset, 0) 0;
-  inset-block-end: var(
-    --surface-composer-clearance,
-    calc(6rem + env(safe-area-inset-bottom))
-  );
+  inset-block-end: var(--surface-composer-clearance, calc(6rem + env(safe-area-inset-bottom)));
   z-index: 1;
   width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-content-width));
   margin-inline: auto;
@@ -6650,4 +6646,584 @@
   .starterHint {
     display: none;
   }
+}
+
+/* ==========================================================================
+   Live ChatGPT parity — measured 2026-12-22 on the signed-in web app.
+   Geometry below comes from getBoundingClientRect() and computed styles:
+   desktop rail 309, chat column 768, composer 52 (pad 8, controls 36),
+   home suggestions 2 × 52 below/above the composer, phone composer 127.
+   ========================================================================== */
+
+.homeSuggestions {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 24px);
+  display: grid;
+}
+.homeSuggestionRow {
+  position: relative;
+  min-width: 0;
+  height: 52px;
+}
+.homeSuggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 52px;
+  padding: 0 44px 0 8px;
+  border: 0;
+  border-radius: var(--sc-radius-menu);
+  background: transparent;
+  color: var(--sc-dimmed);
+  font: inherit;
+  font-size: var(--sc-fs-base);
+  line-height: var(--sc-leading-prose);
+  font-weight: var(--sc-weight-regular);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.homeSuggestion > svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.homeSuggestionText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.homeSuggestionDismiss {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  width: var(--sc-control);
+  height: var(--sc-control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--sc-radius-row);
+  background: transparent;
+  color: var(--sc-dimmed);
+  cursor: pointer;
+  /* ChatGPT keeps the dismiss affordance in the DOM at opacity 0 and only
+     reveals it while its suggestion row is hovered or holds focus. */
+  opacity: 0;
+  transition:
+    opacity var(--sc-motion-fast) var(--sc-ease-out),
+    background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.homeSuggestionRow:is(:hover, :focus-within) .homeSuggestionDismiss {
+  opacity: 1;
+}
+.homeSuggestionDismiss > svg {
+  width: 18px;
+  height: 18px;
+}
+.homeSuggestion:is(:hover, :focus-visible),
+.homeSuggestionDismiss:is(:hover, :focus-visible) {
+  background: var(--sc-home-suggestion-hover);
+}
+.homeSuggestion:focus-visible,
+.homeSuggestionDismiss:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: -2px;
+}
+
+/* The composer trigger mirrors ChatGPT's quiet effort label. The model name
+   lives in the picker card; keeping only the level lets the editor take the
+   measured 552px on desktop. */
+.composer {
+  border: 0;
+}
+:global([data-mantine-color-scheme='dark']) .composer:not([data-voice]) {
+  --sc-shadow-composer: inset 0 0 1px color-mix(in srgb, var(--sc-text) 20%, transparent);
+}
+.composer .composerModelTrigger {
+  min-width: 60px;
+  min-height: var(--sc-control);
+  padding: 0 12px 0 14px;
+  border-radius: var(--sc-radius-row);
+  background: transparent;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-base);
+  line-height: 1.625;
+  font-weight: var(--sc-weight-regular);
+}
+.composer .composerModelText {
+  gap: 0;
+  min-height: var(--sc-control);
+  padding: 0;
+  border-radius: var(--sc-radius-row);
+  background: transparent;
+}
+.composer .composerModelName,
+.composer .composerModelChevron {
+  display: none;
+}
+.composer .composerModelMode {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: inherit;
+}
+.composer .composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) .composerModelText {
+  background: var(--sc-hover);
+}
+
+/* The resting voice action is a full blue disc (live: rgb(44,103,197)). */
+.voiceShortcut.voiceShortcut {
+  color: var(--sc-action-text);
+  background: transparent;
+}
+.voiceShortcut.voiceShortcut::before {
+  inset: 0;
+  border-radius: var(--sc-radius-circle);
+  background: var(--sc-composer-voice);
+  opacity: 1;
+}
+.voiceShortcut.voiceShortcut:is(:hover, :focus-visible)::before {
+  filter: brightness(1.08);
+}
+.composer:not([data-draft]) .sendControl .sendButton:disabled {
+  display: none;
+}
+
+/* Transcript message details that use the same measured values. */
+.userMessage {
+  line-height: var(--sc-leading-prose);
+}
+.message[data-author='assistant'] .bottom {
+  gap: 0;
+  margin-inline-start: calc(-1 * var(--sc-sp-1-5));
+}
+.message[data-author='assistant'] .bottom .ratingGroup {
+  gap: 0;
+}
+.message .bottom button {
+  border-radius: var(--sc-radius-circle);
+}
+.message[data-author='user'] .bottom button {
+  border-radius: var(--sc-radius-circle);
+}
+
+/* Tools menu: a composer-width sheet with 36px rows, 14/20 type and the
+   description inline after the title. */
+.composerMenu.toolsMenu {
+  max-height: min(var(--tool-menu-available, 23.625rem), 23.625rem);
+  padding: 8px;
+  border-radius: var(--sc-radius-dialog);
+}
+.composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+  min-height: var(--sc-control);
+  padding: 6px 8px;
+  border-radius: var(--sc-radius-panel);
+  font-size: var(--sc-fs-md);
+  line-height: 1.4286;
+  font-weight: var(--sc-weight-regular);
+}
+.composerMenu.toolsMenu .menuRow {
+  gap: 12px;
+}
+.composerMenu.toolsMenu .menuRowTitle {
+  flex: 0 1 auto;
+  font-weight: var(--sc-weight-regular);
+}
+.composerMenu.toolsMenu .menuRowHint {
+  flex: 1 1 auto;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-regular);
+  line-height: 1.4286;
+}
+.composerMenu.toolsMenu .menuKbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: var(--sc-radius-compact);
+  background: color-mix(in srgb, var(--sc-text) 10%, transparent);
+  color: var(--sc-text);
+  font-size: var(--sc-fs-xs);
+  line-height: 1;
+}
+.composerMenu.toolsMenu
+  :global(.mantine-Menu-item:is(:hover, :focus-visible, [data-hovered])) {
+  background: var(--sc-menu-row-hover);
+}
+.composerMenu.toolsMenu
+  :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'])[aria-checked='true']:not(
+    :hover,
+    :focus-visible,
+    [data-hovered]
+  ) {
+  background: var(--sc-menu-row-hover);
+}
+
+/* Model / effort card: 280 × 84, right-aligned to the trigger, 8px above
+   (phone, docked) or flush below the desktop home field. */
+.modelSettingsPanel:is(.modelSettingsPanel) {
+  border: 0;
+  padding: 4px;
+  border-radius: var(--sc-radius-menu);
+  box-shadow: var(--sc-model-card-shadow);
+}
+.modelSettingsPanel[data-view='effort'] {
+  align-items: stretch;
+  gap: 0;
+  padding: 4px;
+}
+.modelSettingsPanel[data-view='effort'] .effortValuePill {
+  align-self: center;
+  min-height: var(--sc-control-small);
+  margin-block: 2px;
+  padding: 4px;
+  gap: 4px;
+  border-radius: var(--sc-radius-row);
+  background: transparent;
+  color: var(--sc-desktop-chat-ink, var(--sc-text));
+  font-size: var(--sc-fs-md);
+  line-height: 1.4286;
+  font-weight: var(--sc-weight-regular);
+}
+.modelSettingsPanel[data-view='effort'] .effortValuePill:is(:hover, :focus-visible) {
+  background: var(--sc-hover);
+}
+.effortValueLabel {
+  font-weight: var(--sc-weight-medium);
+}
+.effortValueEffort {
+  color: var(--sc-dimmed);
+  font-weight: var(--sc-weight-regular);
+}
+.modelSettingsPanel[data-view='effort'] .effortValuePill > svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--sc-dimmed);
+}
+.modelSettingsPanel[data-view='effort'] .effortSlider {
+  height: 40px;
+}
+.modelSettingsPanel[data-view='effort'] .effortTrack {
+  inset: 8px;
+  border-radius: var(--sc-radius-panel);
+  background: color-mix(
+    in srgb,
+    var(--sc-desktop-chat-ink, var(--sc-text)) 10%,
+    transparent
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc-text) 15%, transparent);
+}
+.modelSettingsPanel[data-view='effort'] .effortThumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  box-shadow: var(--sc-shadow-compact-control);
+}
+.effortInput::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+}
+.effortInput::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+}
+
+@media (min-width: 48em) {
+  /* Conversation header: 52px bar, 36px title/share controls. */
+  .threadHeader {
+    padding-inline: var(--sc-sp-4) var(--sc-sp-2);
+  }
+  .transcript {
+    padding-block-start: var(--sc-sp-8);
+  }
+  .transcript > .message ~ .message[data-author='assistant'],
+  .virtualRow:not([data-index='0']) .message[data-author='assistant'] {
+    margin-block-start: 0;
+  }
+  .message[data-author='assistant'] {
+    padding-block-start: var(--sc-sp-4);
+  }
+  .threadHeader .threadTitle {
+    font-size: var(--sc-fs-ui);
+    line-height: 1.3333;
+    font-weight: var(--sc-weight-medium);
+  }
+  .threadTitleButton {
+    min-height: var(--sc-control);
+    padding: 0 var(--sc-sp-3);
+  }
+  .threadActions button {
+    --sc-icon-target: var(--sc-control);
+    width: var(--sc-control);
+    height: var(--sc-control);
+    min-width: var(--sc-control);
+    min-height: var(--sc-control);
+  }
+  .threadActions svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Empty home: greeting box starts at y=360 and the field at y=424 in a
+     900px viewport. Suggestions are absolute so they do not shift the pair. */
+  .viewport[data-empty] {
+    gap: 22px;
+    padding-block: var(--sc-sp-3) 8rem;
+  }
+  .homeGreeting {
+    /* ChatGPT's 42px greeting box pins the 24/28.8 line to its top edge
+       (glyph top y=359 in a 900px viewport), so the pair sits 22px above
+       the composer rather than centring inside the box. */
+    align-items: flex-start;
+    min-height: 42px;
+  }
+
+  /* One-row desktop composer: 8px inset, 36px controls, 8px rhythm. */
+  .composer {
+    --composer-action: var(--sc-control);
+    min-height: var(--sc-chat-bar-height);
+    padding: 8px;
+    gap: 0;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+  }
+  .composer:has([data-align='block-start']) {
+    grid-template-areas:
+      'files files files files files files'
+      'add input context model options send';
+  }
+  .composer .input {
+    align-self: center;
+    min-height: 0;
+    margin-inline: 8px;
+    padding-inline: 0;
+  }
+  .composer .input textarea {
+    min-height: 0;
+    font-size: var(--sc-fs-base);
+    line-height: var(--sc-leading-prose);
+  }
+  .composer .composerModel {
+    align-self: center;
+    min-height: 0;
+    margin-inline-end: 8px;
+  }
+  .composer .composerOptions {
+    align-self: center;
+    gap: 8px;
+    min-height: 0;
+  }
+  .composer :is(.addControl, .sendControl, .composerContext) {
+    align-self: center;
+    min-height: 0;
+  }
+  .composer .composerContext:not(:empty) {
+    margin-inline-end: 8px;
+  }
+  .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut) {
+    --button-size: var(--sc-control);
+    width: var(--sc-control);
+    height: var(--sc-control);
+    min-width: var(--sc-control);
+    margin-block: 0;
+  }
+  /* The older docked-field rule shrinks controls to 32px; ChatGPT keeps the
+     same 36px buttons once a conversation is docked at the bottom. */
+  .footer:not([data-empty]) .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut) {
+    --button-size: var(--sc-control);
+    width: var(--sc-control);
+    height: var(--sc-control);
+    min-width: var(--sc-control);
+    margin-block: 0;
+  }
+  .composer :is(.composerIconButton, .dictationButton, .sendButton)::before,
+  .composer :is(.composerIconButton, .dictationButton, .sendButton)::after {
+    inset: 0;
+    border-radius: var(--sc-radius-circle);
+  }
+  .composer :is(.composerIconButton, .dictationButton) {
+    --color-text-secondary-ghost: var(--sc-composer-icon-muted);
+    color: var(--sc-composer-icon-muted);
+  }
+  .composer .composerIconButton svg,
+  .composer .dictationButton svg,
+  .composer .sendButton svg,
+  .composer .voiceShortcut svg {
+    width: 20px;
+    height: 20px;
+  }
+  .composer:has(.attachmentList:not(:empty)) {
+    row-gap: 8px;
+  }
+}
+
+@media (max-width: 47.999em) {
+  .homeSuggestions {
+    top: auto;
+    bottom: calc(100% + 30px);
+  }
+  .home {
+    padding-block-end: calc(clamp(3rem, 25dvh, 13rem) + 9px);
+  }
+  /* Phone composer: 83px editor row + 36px controls + 8px bottom inset =
+     127px at rest; a draft collapses the editor to one 26px line. */
+  .composer {
+    min-height: 0;
+    padding: 0 8px 8px;
+    gap: 0;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  }
+  .composer .input {
+    align-self: start;
+    align-items: start;
+    min-height: 0;
+    padding: 15px 7px 16px;
+  }
+  /* ChatGPT keeps the phone composer in its two-row 127px shell on a docked
+     conversation as well; only multi-line drafts grow past it. */
+  .composer:not([data-voice]) .input {
+    min-height: 83px;
+  }
+  .composer .composerModel {
+    align-self: center;
+    justify-content: flex-end;
+    min-height: var(--sc-control);
+    margin-inline: 0;
+    padding-inline-end: 8px;
+  }
+  .composer .composerOptions {
+    align-self: center;
+    gap: 8px;
+    min-height: var(--sc-control);
+  }
+  .composer :is(.addControl, .sendControl) {
+    align-self: center;
+    min-height: var(--sc-control);
+  }
+  .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut) {
+    --button-size: var(--sc-control);
+    width: var(--sc-control);
+    height: var(--sc-control);
+    min-width: var(--sc-control);
+    margin-block: 0;
+  }
+  .composer :is(.composerIconButton, .dictationButton, .sendButton)::before,
+  .composer :is(.composerIconButton, .dictationButton, .sendButton)::after {
+    inset: 0;
+    border-radius: var(--sc-radius-circle);
+  }
+  .composer .composerIconButton,
+  .composer .dictationButton {
+    --color-text-secondary-ghost: var(--sc-composer-icon-muted);
+    color: var(--sc-composer-icon-muted);
+  }
+  .composer .composerIconButton svg,
+  .composer .dictationButton svg,
+  .composer .sendButton svg,
+  .composer .voiceShortcut svg {
+    width: 20px;
+    height: 20px;
+  }
+  .mobileSettingsTrigger.composerModelTrigger {
+    min-height: var(--sc-control);
+    margin-block: 0;
+    translate: none;
+  }
+  .mobileSettingsTrigger .composerModelText {
+    min-height: var(--sc-control);
+    padding-inline: 0;
+    background: transparent;
+  }
+  .mobileSettingsTrigger .composerModelMode {
+    color: inherit;
+    font-weight: inherit;
+  }
+  .composerMenu.toolsMenu {
+    padding: 8px;
+    border-radius: var(--sc-radius-dialog);
+  }
+  .toolsMenu
+    .mobileToolsList
+    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+    min-height: var(--sc-control);
+    padding: 6px 8px;
+    border-radius: var(--sc-radius-panel);
+    font-size: var(--sc-fs-md);
+    line-height: 1.4286;
+  }
+  .toolsMenu .mobileToolsList .menuRow {
+    gap: 12px;
+  }
+  .toolsMenu .mobileToolsList .menuRowTitle {
+    flex: 0 1 auto;
+    font-weight: var(--sc-weight-regular);
+  }
+  .toolsMenu .mobileToolsList .menuRowHint {
+    flex: 1 1 auto;
+    color: var(--sc-dimmed);
+    font-size: var(--sc-fs-md);
+    font-weight: var(--sc-weight-regular);
+    line-height: 1.4286;
+  }
+
+  /* Phone conversation header, measured 2026-12-22: new chat 36px at x=8,
+     sidebar 36px at x=52, title control 36px from x=104 (15/20 medium),
+     share 36px at x=346. The title sits left of centre next to the leading
+     buttons instead of floating in the middle of the bar. */
+  .mobileThreadTitleButton {
+    position: static;
+    translate: none;
+    flex: 0 1 auto;
+    justify-content: flex-start;
+    margin-inline-start: 8px;
+    max-width: calc(100% - 44px);
+    min-height: var(--sc-control);
+    height: var(--sc-control);
+    padding: 0 12px;
+    gap: 4px;
+    border-radius: var(--sc-radius-row);
+  }
+  .mobileThreadTitleText {
+    font-size: var(--sc-fs-ui);
+    font-weight: var(--sc-weight-medium);
+    line-height: 1.3333;
+  }
+  .mobileThreadTrail {
+    gap: 8px;
+    padding-inline: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .mobileThreadTrail button {
+    width: var(--sc-control);
+    height: var(--sc-control);
+    min-width: var(--sc-control);
+    min-height: var(--sc-control);
+    padding: 0;
+    border-radius: var(--sc-radius-circle);
+  }
+  .mobileThreadTrail button svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* ChatGPT leaves 24px under the docked phone composer, the same as home. */
+  .thread .footer:not([data-empty]) {
+    padding-block-end: max(var(--sc-sp-6), env(safe-area-inset-bottom));
+  }
+}
+
+/* ChatGPT draws every 36px composer control with a 20px glyph, on the empty
+   home and in the docked conversation field alike. The state-scoped legacy
+   rules (24/23/22) outrank the parity block on specificity, so restate the
+   measured size here at equal specificity. */
+.thread .footer .composer .composerIconButton:not([data-generating]) svg,
+.thread .footer .composer .dictationButton:not([data-generating]) svg,
+.thread .footer .composer .sendButton:not([data-generating]) svg {
+  width: 20px;
+  height: 20px;
 }

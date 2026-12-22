@@ -616,6 +616,19 @@ export default function Workspace() {
           data-chat-header={homePage || activeThread || undefined}
           data-thread={activeThread || undefined}
         >
+          {activeThread && account.data && (
+            <ButtonLink
+              as={Link}
+              to="/"
+              color="secondary"
+              variant="ghost"
+              size="md"
+              className={styles.chromeButton}
+              aria-label={t({ en: 'New chat', zh: '新对话' })}
+            >
+              <NewChatIcon size={20} />
+            </ButtonLink>
+          )}
           <IconButton
             className={styles.chromeButton}
             onClick={open}
@@ -633,11 +646,6 @@ export default function Workspace() {
               <MobileMenuIcon size={24} />
             )}
           </IconButton>
-          {homePage && account.data && (
-            <div className={styles.mobileModeCenter}>
-              <ChatModeSwitch className={styles.phoneModeSwitch} />
-            </div>
-          )}
           <MobileHeaderContent
             showSlot={activeThread || pluginsPage || Boolean(account.data && homePage)}
             account={account.data}
@@ -884,6 +892,9 @@ function Navigation({
     return (
       <div className={styles.nav} data-workspace-rail>
         <div className={styles.navScroll}>
+          <div className={styles.drawerModes}>
+            <ChatModeSwitch className={styles.phoneModeSwitch} onSelect={onNavigate} />
+          </div>
           <nav className={styles.phoneDirectory} aria-label={t({ en: 'Sections', zh: '栏目' })}>
             <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
               <HomeIcon />
@@ -965,23 +976,6 @@ function Navigation({
           <span>Socrates</span>
         </Link>
         <div className={styles.navHeaderActions}>
-          <ActionHint label={collapseHint} side="bottom">
-            <SdkButton
-              color="secondary"
-              variant="ghost"
-              uniform
-              size="md"
-              className={styles.chromeButton}
-              data-rail-toggle
-              onClick={onToggle}
-              aria-label={collapseLabel}
-              aria-keyshortcuts="Control+\\ Meta+\\"
-              aria-expanded={!collapsed}
-              title={collapseHint}
-            >
-              <SidebarIcon size={20} />
-            </SdkButton>
-          </ActionHint>
           {!collapsed && (
             <ActionHint label={searchHint} side="bottom">
               <SdkButton
@@ -999,6 +993,23 @@ function Navigation({
               </SdkButton>
             </ActionHint>
           )}
+          <ActionHint label={collapseHint} side="bottom">
+            <SdkButton
+              color="secondary"
+              variant="ghost"
+              uniform
+              size="md"
+              className={styles.chromeButton}
+              data-rail-toggle
+              onClick={onToggle}
+              aria-label={collapseLabel}
+              aria-keyshortcuts="Control+\\ Meta+\\"
+              aria-expanded={!collapsed}
+              title={collapseHint}
+            >
+              <SidebarIcon size={20} />
+            </SdkButton>
+          </ActionHint>
         </div>
       </div>
       <div className={styles.navRows}>
@@ -1717,10 +1728,6 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
   const label = t(projectNavigation.title);
   const items = projects.data?.projects ?? [];
   const ordered = byName ? [...items].sort((a, b) => a.name.localeCompare(b.name)) : items;
-  /* An empty project shelf is configuration noise: until the learner has a
-     project, the sidebar stays focused on chats and projects remain one click
-     away under More. */
-  if (projects.isSuccess && !ordered.length) return null;
   return (
     <nav className={styles.recents} aria-label={label}>
       <div className={`${styles.drawerHeading} ${styles.sectionHead}`}>
@@ -1781,6 +1788,9 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
         <UnstyledButton className={styles.showMore} onClick={() => void projects.refetch()}>
           {t({ en: 'Retry projects', zh: '重新加载项目' })}
         </UnstyledButton>
+      )}
+      {projects.isSuccess && !ordered.length && (
+        <p className={styles.projectsEmpty}>{t({ en: 'No projects', zh: '没有项目' })}</p>
       )}
       {ordered.map((project) => {
         const chats = rows.filter((row) => row.projectId === project.id).slice(0, 3);
@@ -1907,7 +1917,7 @@ function RecentConversations({
         gap="xs"
         className={`${styles.drawerHeading} ${styles.sectionHead}`}
       >
-        <p className={`${styles.sectionLabel} ${mobile || byProject ? '' : styles.srOnly}`}>
+        <p className={styles.sectionLabel}>
           {mobile || byProject ? label : t({ en: 'Recent', zh: '最近' })}
         </p>
         {user && !mobile && (

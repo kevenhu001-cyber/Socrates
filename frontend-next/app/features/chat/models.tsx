@@ -90,12 +90,13 @@ function applyEffortOption(
    light), with the dialog radius rather than a compact menu box. */
 const pickerStyles = {
   dropdown: {
-    backgroundColor: 'var(--sc-float)',
+    backgroundColor: 'var(--sc-model-card-bg)',
+    border: 'none',
     borderColor: 'transparent',
-    borderRadius: 'var(--sc-radius-dialog)',
+    borderRadius: 'var(--sc-radius-menu)',
+    boxShadow: 'var(--sc-model-card-shadow)',
   },
 };
-const MOBILE_PICKER_WIDTH = 248;
 const PICKER_WIDTH = 280;
 
 function modelName(item: Model) {
@@ -460,18 +461,16 @@ function ModelPicker({
   function toggle(next: boolean) {
     if (next) {
       setView(initialView);
-      // Open beside the composer field, not the trigger: the slider card
-      // aligns to the field's left edge (22px inset on phones) above docked
-      // and phone composers, and beneath the field on the desktop home page.
+      // The live card is right-aligned to the model trigger and sits 8px
+      // above it (docked/phone) or flush below the desktop home field.
       const button = trigger.current?.getBoundingClientRect();
       const field = composer
         ? trigger.current?.closest('[data-composer-root]')?.getBoundingClientRect()
         : undefined;
       if (button && field) {
         setOffset({
-          mainAxis:
-            (above ? button.top - field.top : field.bottom - button.bottom) + (mobile ? 2 : 4),
-          crossAxis: field.left + (mobile ? 22 : 0) - button.left,
+          mainAxis: above ? 8 : field.bottom - button.bottom,
+          crossAxis: button.right - PICKER_WIDTH - button.left,
         });
       }
     }
@@ -545,13 +544,13 @@ function ModelPicker({
       onChange={toggle}
       onDismiss={() => toggle(false)}
       position={above ? 'top-start' : entry === 'composer' ? 'bottom-start' : 'bottom-end'}
-      width={mobile ? MOBILE_PICKER_WIDTH : PICKER_WIDTH}
+      width={PICKER_WIDTH}
       offset={offset}
       floatingStrategy="fixed"
       trapFocus
       closeOnEscape={false}
       middlewares={{
-        shift: { padding: mobile ? 16 : 8 },
+        shift: { padding: mobile ? 7 : 8 },
         flip: mobile && { crossAxis: false, padding: 8 },
         size: { padding: 8 },
       }}
@@ -646,9 +645,9 @@ function ModelPicker({
               data-picker-choice
               onClick={() => show('model')}
             >
-              {model?.providerId && <ProviderMark providerId={model.providerId} size={16} />}
-              <span className={styles.effortValueLabel}>{effort}</span>
-              <ChevronRightIcon size={14} aria-hidden />
+              <span className={styles.effortValueLabel}>{modelTitle}</span>
+              <span className={styles.effortValueEffort}>{effort}</span>
+              <ChevronRightIcon size={12} aria-hidden />
             </UnstyledButton>
             <div
               className={styles.effortSlider}

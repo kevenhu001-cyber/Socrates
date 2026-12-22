@@ -7,7 +7,7 @@ import {
 
 /* Mirrors the duration tiers in app/theme.css for Mantine transitions and for
    timers that unmount an element after its CSS exit has played. */
-const duration = { micro: 100, fast: 150, base: 200, large: 250, slow: 350 } as const;
+const duration = { micro: 100, fast: 150, base: 200, large: 250, editor: 300, slow: 350 } as const;
 export const motion = {
   ...duration,
   overlay: duration.base,

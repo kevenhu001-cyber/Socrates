@@ -359,9 +359,9 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await page.screenshot({ path: testInfo.outputPath('desktop-home.png'), animations: 'disabled' });
   await page.keyboard.press('Control+\\');
   const nav = page.getByRole('navigation', { name: 'Navigation' });
-  await expect(nav).toHaveCSS('width', '56px');
+  await expect(nav).toHaveCSS('width', '52px');
   await page.reload();
-  await expect(nav).toHaveCSS('width', '56px');
+  await expect(nav).toHaveCSS('width', '52px');
   await page.getByRole('button', { name: 'Expand sidebar' }).click();
   await chooseMediumEffort(page);
   await expect(page.getByRole('button', { name: 'Turn off web search' })).toHaveCount(0);
@@ -1139,7 +1139,7 @@ test('mobile chat header matches the signed-in reference with centered mode', as
   await page.goto('/');
   const header = page.locator('header[data-chat-header]:visible');
   await expect(header).toBeVisible();
-  expect(Math.round((await header.boundingBox())!.height)).toBe(61);
+  expect(Math.round((await header.boundingBox())!.height)).toBe(52);
   await expect(header).toHaveCSS('padding-left', '16px');
   /* The signed-in reference header is bare: no filled discs, hairlines or
      shadows — a 24px panel glyph on the canvas. */
@@ -1192,11 +1192,11 @@ test('mobile chat header matches the signed-in reference with centered mode', as
   await expect(drawer.getByText('Conversation mode')).toHaveCount(0);
   await expect(drawer.getByRole('radio')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  /* The conversation header keeps the same bare 61px chrome. */
+  /* The conversation header keeps the same bare 52px chrome. */
   await page.goto(`/chat/${richId}`);
   const threadHeader = page.locator('header[data-chat-header]:visible');
   await expect(threadHeader).toBeVisible();
-  expect(Math.round((await threadHeader.boundingBox())!.height)).toBe(61);
+  expect(Math.round((await threadHeader.boundingBox())!.height)).toBe(52);
   const threadNav = threadHeader.getByRole('button', { name: 'Open navigation' });
   const threadNavBox = await threadNav.boundingBox();
   expect(Math.round(threadNavBox!.x)).toBe(16);
@@ -1212,9 +1212,7 @@ test('mobile chat header matches the signed-in reference with centered mode', as
   await expect(threadNav).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.goto('/');
   const lightHeader = page.locator('header[data-chat-header]:visible');
-  await expect(
-    lightHeader.getByRole('radiogroup', { name: 'Conversation mode' }),
-  ).toBeVisible();
+  await expect(lightHeader.getByRole('radiogroup', { name: 'Conversation mode' })).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('mobile-header-light.png'),
     animations: 'disabled',
@@ -1897,8 +1895,8 @@ test('empty mobile composer keeps two rows and grows only after the first line w
   const composer = page.locator('[data-composer-root]');
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
-  /* Reference composer geometry: 84px for the two resting rows. */
-  await expect.poll(height).toBe(84);
+  /* The separate editor and controls total 127px at rest. */
+  await expect.poll(height).toBe(127);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
@@ -3384,7 +3382,7 @@ test('desktop tools use a compact menu anchored to the field and settings previe
     'rgba(0, 0, 0, 0.32) 0px 8px 16px 0px, rgba(255, 255, 255, 0.2) 0px 0px 1px 0px inset, rgba(0, 0, 0, 0.62) 0px 0px 1px 0px',
   );
   await expect(field).toHaveCSS('border-top-width', '1px');
-  expect(Math.round((await page.locator('nav').first().boundingBox())!.width)).toBe(260);
+  expect(Math.round((await page.locator('nav').first().boundingBox())!.width)).toBe(309);
   const upload = page.getByRole('menuitem', { name: /Add photos and files/ });
   const library = page.getByRole('menuitem', { name: /Add library files/ });
   await expect(upload).toBeVisible();
@@ -3496,7 +3494,7 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
      control (the unified ChatGPT placement). */
   expect(Math.round((await shell.boundingBox())?.width ?? 0)).toBe(768);
   const header = page.locator('header[data-chat-header]:visible');
-  expect(Math.round((await header.boundingBox())?.height ?? 0)).toBe(61);
+  expect(Math.round((await header.boundingBox())?.height ?? 0)).toBe(52);
   await expect(
     header.getByRole('button', { name: /Model selection|Reasoning effort/ }),
   ).toHaveCount(0);
@@ -3516,9 +3514,7 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   /* Capability capsules stay out of the composer plane; modes remain reachable
      from the tools menu. */
   await expect(page.getByRole('group', { name: 'Quick actions' })).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: 'Create image', exact: true }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Create image', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await menu.getByText('Create image', { exact: true }).click();
@@ -3535,9 +3531,7 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
     animations: 'disabled',
   });
   await page.getByRole('button', { name: 'Clear image mode', exact: true }).click();
-  await expect(
-    page.getByRole('button', { name: 'Clear image mode', exact: true }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Clear image mode', exact: true })).toHaveCount(0);
   await expect
     .poll(async () => composer.evaluate((element) => getComputedStyle(element).textIndent))
     .toBe('0px');
@@ -3577,7 +3571,7 @@ test('desktop model entry sits in the message box and opens the slider below', a
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
     const header = page.locator('header[data-chat-header]:visible');
     const headerBox = await header.boundingBox();
-    expect(Math.round(headerBox!.height)).toBe(61);
+    expect(Math.round(headerBox!.height)).toBe(52);
     await expect(
       header.getByRole('button', { name: /Model selection|Reasoning effort/ }),
     ).toHaveCount(0);
@@ -3744,8 +3738,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     sample.fillRect(0, 0, 1, 1);
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
-  // The dark phone editor matches ChatGPT's #212121 composer fill.
-  expect(emptyEditorTone).toEqual([33, 33, 33, 255]);
+  // The dark phone editor uses the measured #1b1b1b composer fill.
+  expect(emptyEditorTone).toEqual([27, 27, 27, 255]);
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
@@ -7142,12 +7136,12 @@ test('shared appearance and chat controls follow the reference across desktop an
       const viewportWidth = page.viewportSize()?.width ?? 0;
       return Boolean(
         bounds &&
-          composerBounds &&
-          bounds.x >= 0 &&
-          bounds.x + bounds.width <= viewportWidth &&
-          Math.abs(bounds.x - composerBounds.x) < 1 &&
-          Math.abs(bounds.width - composerBounds.width) < 1 &&
-          bounds.height <= 432,
+        composerBounds &&
+        bounds.x >= 0 &&
+        bounds.x + bounds.width <= viewportWidth &&
+        Math.abs(bounds.x - composerBounds.x) < 1 &&
+        Math.abs(bounds.width - composerBounds.width) < 1 &&
+        bounds.height <= 432,
       );
     })
     .toBe(true);
@@ -8093,7 +8087,9 @@ test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({
   expect(errors).toEqual([]);
 });
 
-test('learning dashboard shows focus topics, a mind map and exercises', async ({ page }, testInfo) => {
+test('learning dashboard shows focus topics, a mind map and exercises', async ({
+  page,
+}, testInfo) => {
   const { errors, wasSent, request } = await fixture(page);
   await seedMediumEffort(page);
   const items = ['Chain rule', 'Derivative', 'Tangent line'].map((nodeName, nodeIndex) => ({
@@ -8218,7 +8214,9 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
   expect(errors).toEqual([]);
 });
 
-test('learning mistake redo starts a tutor retry with the mistake id', async ({ page }, testInfo) => {
+test('learning mistake redo starts a tutor retry with the mistake id', async ({
+  page,
+}, testInfo) => {
   const { errors, wasSent, request } = await fixture(page);
   await seedMediumEffort(page);
   await page.addInitScript(() => {
@@ -8579,9 +8577,7 @@ test('learning AI action buttons start direct tutor prompts', async ({ page }, t
 
   await page.goto('/learning');
   await page.getByRole('button', { name: 'Feynman challenge' }).click();
-  await expect
-    .poll(() => request()?.messages.at(-1)?.content ?? '')
-    .toMatch(/Feynman challenge/i);
+  await expect.poll(() => request()?.messages.at(-1)?.content ?? '').toMatch(/Feynman challenge/i);
   expect(request()?.mode).toBe('tutor');
 
   await page.goto('/learning');
@@ -8660,7 +8656,8 @@ test('review surfaces keep selections scoped and locate actual settings', async 
         await expect(page.getByRole('menu', { name: '工具与附件' })).toBeVisible();
       } else if (path === 'library') {
         await expect(page.getByRole('button', { name: '上传文件' })).toBeInViewport();
-      } else await expect(page.getByRole('heading', { name: '学习中心', exact: true })).toBeVisible();
+      } else
+        await expect(page.getByRole('heading', { name: '学习中心', exact: true })).toBeVisible();
       for (const colorScheme of ['dark', 'light'] as const) {
         await page.emulateMedia({ colorScheme });
         await expect(page.locator('html')).toHaveAttribute(
@@ -8716,9 +8713,7 @@ test('review surfaces keep selections scoped and locate actual settings', async 
   expect(errors).toEqual([]);
 });
 
-test('phone generating composer keeps the two-row reference shell', async ({
-  page,
-}, testInfo) => {
+test('phone generating composer keeps the two-row reference shell', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   let finishResponse = () => {};
@@ -8734,7 +8729,7 @@ test('phone generating composer keeps the two-row reference shell', async ({
   await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
   const composer = page.locator('[data-composer-root]');
   await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBe(96);
-  await expect(composer).toHaveCSS('border-radius', '28px');
+  await expect(composer).toHaveCSS('border-radius', '26px');
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeVisible();
   await page.screenshot({

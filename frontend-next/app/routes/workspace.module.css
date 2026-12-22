@@ -108,9 +108,8 @@ html[data-show-grid='true'] .main {
   inset-block: 0;
   height: 100dvh;
   border: 0;
-  border-inline-end: 1px solid var(--sc-sidebar-line);
-  /* Width is driven by the AppShell navbar prop (fluid / 52px collapsed);
-     animate the step so collapsing reads as the panel gliding shut. */
+  border-inline-end: 1px solid var(--sc-chat-rail-line, var(--sc-sidebar-line));
+  /* Match the AppShell content offset when the rail changes width. */
   transition: width var(--sc-motion-standard) var(--sc-ease-panel, ease-out);
 }
 
@@ -1344,6 +1343,16 @@ html[data-show-grid='true'] .main {
     background: var(--sc-phone-chat);
     border-radius: 0;
   }
+  .shell[data-phone-chat] {
+    --sc-topbar-height: var(--sc-chat-bar-height);
+  }
+  :global([data-mantine-color-scheme='dark']:not([data-custom-canvas='true']))
+    .shell[data-phone-chat] {
+    --sc-phone-chat: var(--sc-phone-chat-stage);
+  }
+  .shell[data-phone-chat] .main[data-shell-header] {
+    padding-block-start: 0;
+  }
   .shell[data-phone-chat] .header:not([data-thread]) {
     backdrop-filter: none;
   }
@@ -1367,9 +1376,6 @@ html[data-show-grid='true'] .main {
     height: 100%;
     justify-content: flex-end;
     gap: 4px;
-  }
-  .shell[data-phone-chat]:has([data-thread-actions]) {
-    --sc-topbar-height: 61px;
   }
   .shell[data-phone-chat] .header:has([data-thread-actions]) {
     padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
@@ -1574,8 +1580,7 @@ html[data-show-grid='true'] .main {
   .rail {
     --sc-nav-hover: var(--sc-sidebar-hover, color-mix(in srgb, var(--sc-text) 6%, transparent));
     --sc-nav-active: var(--sc-sidebar-fill, color-mix(in srgb, var(--sc-text) 6%, transparent));
-    /* Fixed ChatGPT rail geometry (measured 2026-12-21): 260px rail, 36px
-       rows, 14/20 labels, 20px glyphs, 10px row radius, 6/7px gutters. */
+    /* Desktop rows keep the same control geometry in the wider sidebar. */
     --sc-side-row: 36px;
     --sc-side-gap: 0px;
     --sc-side-edge: 6px;
@@ -1600,7 +1605,7 @@ html[data-show-grid='true'] .main {
     letter-spacing: -0.035em;
   }
   .rail .navHeader {
-    height: 60px;
+    height: var(--sc-chat-bar-height);
     padding-inline: 16px 6px;
   }
   .rail .navHeaderActions {
@@ -1705,5 +1710,210 @@ html[data-show-grid='true'] .main {
   .rail .accountChevron {
     width: 14px;
     height: 14px;
+  }
+}
+
+/* -------------------------------------------------------------------------
+   Live ChatGPT chrome — measured 2026-12-22 from the signed-in web app.
+   These declarations sit last so the earlier layout ladder stays intact.
+   ------------------------------------------------------------------------- */
+@media (min-width: 48em) {
+  .rail {
+    --sc-side-row: 36px;
+    --sc-side-gap: 1px;
+    --sc-side-edge: 6px;
+    --sc-side-edge-end: 15px;
+    --sc-side-pad: 10px;
+    --sc-side-icon: 20px;
+    --sc-side-radius: var(--sc-radius-row);
+    color: var(--sc-desktop-chat-ink, var(--sc-text));
+  }
+  .rail .nav:not([data-collapsed]) {
+    --sc-nav-text: var(--sc-desktop-chat-ink, var(--sc-text));
+  }
+  .rail .navHeader {
+    height: var(--sc-chat-bar-height);
+    gap: 8px;
+    padding-inline: 10px 8px;
+  }
+  .rail .brand {
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 6px;
+    border-radius: var(--sc-radius-row);
+    color: var(--sc-desktop-chat-ink, var(--sc-text));
+    font-size: var(--sc-fs-base);
+    line-height: 1;
+    font-weight: var(--sc-weight-medium);
+    letter-spacing: normal;
+  }
+  .rail .navHeaderActions {
+    gap: 8px;
+  }
+  .rail .navHeaderActions .chromeButton {
+    --ai-color: var(--sc-side-section);
+    width: var(--sc-control);
+    height: var(--sc-control);
+    border-radius: var(--sc-radius-circle);
+  }
+  .rail .navHeaderActions .chromeButton::before,
+  .rail .navHeaderActions .chromeButton::after {
+    inset: 0;
+    border-radius: var(--sc-radius-circle);
+  }
+  .rail .nav:not([data-collapsed]) .navRows {
+    gap: 1px;
+    padding: 8px var(--sc-side-edge-end) 0 var(--sc-side-edge);
+  }
+  .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
+    gap: 8px;
+    height: 35px;
+    min-height: 35px;
+    padding: 6px 8px 6px 10px;
+    border-radius: var(--sc-radius-row);
+    color: var(--sc-side-text-muted);
+    font-size: var(--sc-fs-md);
+    line-height: 1.4286;
+    font-weight: var(--sc-weight-regular);
+    letter-spacing: normal;
+  }
+  .rail .nav:not([data-collapsed]) .navRows .newChat {
+    background: var(--sc-side-new);
+    color: var(--sc-nav-text);
+    font-weight: var(--sc-weight-regular);
+  }
+  .rail
+    .nav:not([data-collapsed])
+    .navRows
+    :is(.navLink, .newChat):is(:hover, :focus-visible, [aria-current='page'], [data-active]) {
+    color: var(--sc-nav-text);
+  }
+  .rail .navScroll {
+    padding: 21px var(--sc-side-edge-end) 8px var(--sc-side-edge);
+  }
+  .rail .navScroll > .recents + .recents {
+    margin-block-start: 21px;
+  }
+  .rail .drawerHeading {
+    min-height: 36px;
+    margin-inline: 6px 14px;
+    gap: 4px;
+    padding: 0;
+  }
+  .rail .drawerHeading .sectionLabel,
+  .rail .sectionLabel {
+    align-self: stretch;
+    height: auto;
+    padding: 2px 4px;
+    border-radius: var(--sc-radius-compact);
+    color: var(--sc-side-section);
+    font-size: var(--sc-fs-md);
+    line-height: 1.2857;
+    font-weight: var(--sc-weight-medium);
+  }
+  .rail .projectsEmpty {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    margin: 3px 0 0;
+    padding: 8px 10px;
+    color: var(--sc-side-section);
+    font-size: var(--sc-fs-md);
+    line-height: 1.4286;
+    font-weight: var(--sc-weight-regular);
+  }
+  .rail .recentLink {
+    gap: 8px;
+    min-height: var(--sc-side-row);
+    padding-block: 6px;
+    border-radius: var(--sc-radius-row);
+    color: var(--sc-side-text-muted);
+    font-size: var(--sc-fs-md);
+    line-height: 1.4286;
+    font-weight: var(--sc-weight-regular);
+    letter-spacing: normal;
+  }
+  .rail .recentRow:is(:hover, :focus-within) .recentLink {
+    color: var(--sc-nav-text);
+  }
+  /* ChatGPT's sidebar reads as one flow under "Recent": no date headings,
+     36px rows separated by 1px, first row at y=397 on a 900px viewport.
+     The grouped <section>s stay for screen-reader labels only. */
+  .rail .recentGroup > p {
+    display: none;
+  }
+  .rail .recentGroup {
+    margin-block-start: 3px;
+  }
+  .rail .recentGroup + .recentGroup {
+    margin-block-start: 1px;
+  }
+  .rail .recentGroup .recentRow + .recentRow {
+    margin-block-start: 1px;
+  }
+  .rail .navFooter {
+    min-height: 64px;
+    padding: 6px;
+    gap: 8px;
+  }
+  .rail .accountTrigger {
+    min-height: 52px;
+    gap: 8px;
+    padding-inline: 8px 6px;
+    border-radius: var(--sc-radius-row);
+    font-size: var(--sc-fs-md);
+  }
+}
+
+@media (max-width: 47.999em) {
+  .drawerModes {
+    display: flex;
+    padding: var(--sc-sp-2) var(--sc-sp-2) var(--sc-sp-1);
+  }
+  .drawerModes .phoneModeSwitch.phoneModeSwitch {
+    width: 100%;
+    height: var(--sc-control);
+  }
+  .shell[data-phone-chat] .header {
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+  .shell[data-phone-chat] .header .chromeButton,
+  .shell[data-phone-chat] .headerSlot > button {
+    width: var(--sc-control);
+    height: var(--sc-control);
+    min-width: var(--sc-control);
+    min-height: var(--sc-control);
+    margin: 0;
+  }
+  .shell[data-phone-chat] .headerSlot {
+    gap: 0;
+  }
+}
+
+@media (max-width: 47.999em) {
+  /* Phone conversation header, measured 2026-12-22 from the live app: new
+     chat 36px at x=8, sidebar 36px at x=52, title control from x=104, share
+     36px at x=346. Uses the data attributes because this rule has to outrank
+     the shell-wide header padding and gap sets. */
+  .shell .header[data-chat-header][data-thread] {
+    gap: 8px;
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+  .shell .header[data-chat-header][data-thread] > a,
+  .shell .header[data-chat-header][data-thread] > button {
+    width: var(--sc-control);
+    height: var(--sc-control);
+    min-width: var(--sc-control);
+    min-height: var(--sc-control);
+    margin: 0;
+  }
+  .shell .header[data-chat-header][data-thread] > :is(a, button) svg {
+    width: 20px;
+    height: 20px;
+  }
+  .shell .header[data-chat-header][data-thread] > div {
+    flex: 1;
+    min-width: 0;
+    gap: 0;
   }
 }
