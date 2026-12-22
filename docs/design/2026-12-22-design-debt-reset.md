@@ -39,6 +39,7 @@ This is the audit and disposition record for the product-owner reauthorization o
 - `packages/theme` comments now describe product-owned choices rather than third-party measurements. `apps/socrates-android/docs/mobile-reference.md` is explicitly marked historical evidence, not current authority.
 - Keyboard focus again has a global visible outline baseline. Component-local focus treatments may refine it, but aesthetic parity is no longer a reason to remove keyboard wayfinding.
 - The redundant direct new-chat icon was removed from the mobile conversation header; new chat remains in the conversation menu and navigation drawer. Header icon buttons now keep 44px touch targets instead of only matching a measured 36px visual silhouette.
+- The desktop workbench entry remains directly visible in the chat header because hiding a core Socrates surface behind a generic tools menu made the feature hard to discover and broke focus return; this is product function, not decorative chrome.
 
 ## Deliberately retained
 
