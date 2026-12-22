@@ -63,6 +63,29 @@
     color: var(--sc-text);
   }
 }
+/* Settled trace + outline share one meta line above the prose (trace left,
+   outline right) instead of stacking two chrome rows. The expanded step
+   list flows inside the trace's flex item, under its trigger. */
+.metaLine {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sc-sp-2);
+  margin-block-end: var(--sc-sp-1-5);
+}
+.metaLine:empty {
+  display: none;
+}
+.metaLine .runTrace {
+  flex: 1 1 auto;
+  margin-block: 0;
+}
+.metaLine .runTitle {
+  flex: 0 1 auto;
+}
+.metaLine .outline {
+  flex: none;
+  margin-block-end: 0;
+}
 .parts {
   display: contents;
 }
@@ -149,6 +172,59 @@
   font-weight: var(--sc-weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Label layers stack in one grid cell so a change crossfades in place
+   instead of remounting; the cell sizes to the wider label mid-fade. */
+.runTitleStack {
+  display: inline-grid;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  vertical-align: bottom;
+}
+.runTitleText {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* ChatGPT-quiet shimmer: a soft highlight sweeps through the running
+     label on the shared shimmer cadence, so a long think still reads alive
+     without a spinner. Base ink drops to dimmed; the sweep carries text. */
+  .runTrace .runTitleText {
+    background-image: linear-gradient(
+      100deg,
+      var(--sc-dimmed) 35%,
+      var(--sc-text) 50%,
+      var(--sc-dimmed) 65%
+    );
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation:
+      activity-in var(--sc-motion-fast) var(--sc-ease-out) both,
+      run-title-shimmer var(--sc-motion-shimmer) linear infinite;
+  }
+  .runTrace .runTitleLeaving {
+    animation:
+      activity-out var(--sc-motion-fast) var(--sc-ease-out) both,
+      run-title-shimmer var(--sc-motion-shimmer) linear infinite;
+  }
+}
+@keyframes run-title-shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -80% 0;
+  }
+}
+@keyframes activity-out {
+  to {
+    opacity: 0;
+  }
 }
 .runTrace .runDetail {
   margin-inline-start: 0;

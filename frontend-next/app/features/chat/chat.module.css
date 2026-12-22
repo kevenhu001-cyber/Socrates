@@ -1633,21 +1633,36 @@
   text-decoration: none;
   overflow-wrap: anywhere;
 }
+/* A source citation reads as a superscript reference, not an inline label:
+   the favicon disc alone sits raised on the baseline and the source identity
+   lives in the hover/focus preview. The label stays in the accessibility
+   tree (visually hidden, never display:none) so the link keeps its name.
+   PdfCitation shares .citationLink without a mark and keeps the text pill. */
+.markdown .citationLink:has(> [data-citation-mark]) {
+  position: relative;
+  min-block-size: 18px;
+  vertical-align: 0.32em;
+  border-radius: var(--sc-radius-pill);
+}
 .markdown .citationLink [data-citation-mark] {
   inline-size: 12px;
   block-size: 12px;
   font-size: var(--sc-fs-2xs);
+  background: transparent;
 }
 .markdown .citationLink [data-citation-label] {
-  max-inline-size: min(16ch, 38vw);
-  min-inline-size: 0;
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 
 @media (max-width: 47.999em) {
-  .markdown .citationLink {
+  .markdown .citationLink:has(> [data-citation-mark]) {
     min-block-size: 24px;
     margin-inline: var(--sc-sp-0-5);
     padding-inline: var(--sc-sp-0-5);
@@ -1658,9 +1673,7 @@
     inline-size: 14px;
     block-size: 14px;
     font-size: var(--sc-fs-2xs);
-  }
-  .markdown span[data-citation-label] {
-    display: none;
+    background: var(--sc-soft);
   }
 }
 
@@ -1791,13 +1804,35 @@
 .markdown > :last-child {
   margin-block-end: 0;
 }
-/* Animate a block when it enters, not the characters React appends to it. */
+/* Animate a block when it enters, not the characters React appends to it.
+   Only the trailing block animates: re-parsing restructures settled nodes
+   (paragraph -> list, fence closing), and re-running the fade on text the
+   reader already has reads as flicker. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .message[data-author='assistant']
     .markdown[aria-busy='true']
-    > :where(p, h1, h2, h3, h4, h5, h6, blockquote),
-  .message[data-author='assistant'] .markdown[aria-busy='true'] > :where(ol, ul) > li {
+    > :where(p, h1, h2, h3, h4, h5, h6, blockquote):last-child,
+  .message[data-author='assistant']
+    .markdown[aria-busy='true']
+    > :where(ol, ul):last-child
+    > li:last-child {
     animation: stream-block-in var(--sc-motion-standard) var(--sc-ease-out);
+  }
+  /* The streaming caret breathes on the activity pulse cadence, so a
+     provider pause still reads as alive instead of stalled. */
+  .message[data-author='assistant']
+    .markdown[aria-busy='true']
+    > :is(p, h1, h2, h3):last-child::after {
+    animation: stream-caret-pulse var(--sc-motion-activity-pulse) var(--sc-ease-pulse) infinite;
+  }
+}
+@keyframes stream-caret-pulse {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 0.3;
   }
 }
 
@@ -2269,9 +2304,6 @@
 .bottom > output {
   position: absolute;
 }
-.bottom .inlineTurnShare {
-  display: inline-flex;
-}
 .messageActionMenu.messageActionMenu {
   max-inline-size: min(18rem, calc(100dvw - 2 * var(--sc-view-gutter)));
   --sc-action-menu-height: 70dvh;
@@ -2312,9 +2344,6 @@
   --color-background-secondary-ghost-active: var(--sc-active);
   --color-ring-secondary-ghost: var(--sc-focus);
 }
-.bottom button.inlineTurnShare {
-  border-radius: var(--sc-radius-pill);
-}
 .message[data-author='user'] .bottom button {
   border-radius: var(--sc-radius-control);
 }
@@ -2326,33 +2355,28 @@
 }
 
 /* Evidence belongs to the same lightweight action row as copy and feedback:
-   the trigger is typographic and right-aligned, never another activity card. */
+   a compact favicon stack plus a bare count in the row's dimmed ink, never
+   another activity card or the loudest element in the row. */
 .bottom .responseSourcesTrigger {
   display: inline-flex;
   align-items: center;
-  gap: var(--sc-sp-1-5);
+  gap: var(--sc-sp-1);
   min-width: 0;
-  margin-inline-start: var(--sc-sp-3);
-  padding-inline: var(--sc-sp-1) 0;
+  min-block-size: var(--turn-action-size);
+  margin-inline-start: var(--sc-sp-2);
+  padding-inline: var(--sc-sp-1-5);
   border: 0;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--sc-radius-pill);
   background: transparent;
-  color: var(--sc-text);
+  color: var(--sc-message-action-ink, var(--sc-dimmed));
   font: inherit;
-  font-size: var(--sc-fs-ui);
+  font-size: var(--sc-fs-sm);
+  font-variant-numeric: tabular-nums;
   line-height: var(--sc-leading-snug);
   cursor: pointer;
 }
 .bottom:has(> button[aria-haspopup='menu'][aria-expanded='true']) .responseSourcesTrigger {
   visibility: hidden;
-}
-.bottom .responseSourcesTrigger .siteMark {
-  inline-size: 22px;
-  block-size: 22px;
-}
-.bottom .responseSourcesTrigger .siteMark img {
-  width: 15px;
-  height: 15px;
 }
 .bottom .responseSourcesTrigger > span:last-child {
   overflow: hidden;

@@ -31,6 +31,7 @@ import {
   type UploadProgress,
 } from './messages';
 import { useIncognito } from './incognito';
+import { createStreamPaint } from './streamPaint';
 import { widgetContextInstruction } from './surface/widgetContext';
 import { type Model, useChatOptions } from './models';
 import {
@@ -128,50 +129,6 @@ function makeAssistant(id: string): StoredMessage {
 
 function patchMessages(rows: StoredMessage[], id: string, change: Partial<StoredMessage>) {
   return rows.map((message) => (messageId(message) === id ? { ...message, ...change } : message));
-}
-
-type StreamText = Pick<Partial<StoredMessage>, 'rawText' | 'reasoningContent'>;
-
-function createStreamPaint(paint: (change: StreamText) => void) {
-  let pending: StreamText = {};
-  let frame: number | undefined;
-  let disposed = false;
-  const seen = new Set<keyof StreamText>();
-  const drain = () => {
-    if (pending.rawText === undefined && pending.reasoningContent === undefined) return;
-    const change = pending;
-    pending = {};
-    paint(change);
-  };
-  const cancelFrame = () => {
-    if (frame !== undefined) cancelAnimationFrame(frame);
-    frame = undefined;
-  };
-  return {
-    queue(key: keyof StreamText, value: string) {
-      if (disposed) return;
-      pending[key] = value;
-      // Show the start of thinking and of the answer immediately; subsequent deltas share a paint.
-      if (!seen.has(key)) {
-        seen.add(key);
-        drain();
-      }
-      if (frame === undefined)
-        frame = requestAnimationFrame(() => {
-          frame = undefined;
-          drain();
-        });
-    },
-    flush() {
-      cancelFrame();
-      drain();
-    },
-    dispose() {
-      disposed = true;
-      cancelFrame();
-      pending = {};
-    },
-  };
 }
 
 function resultPatch(
