@@ -6818,10 +6818,14 @@
   }
 }
 
-/* At split-screen widths prioritize the command and its shortcut. */
+/* Compact menus stay quiet at rest, but the active row must expose its
+   context to pointer and keyboard users alike. */
 @container tools (max-width: 29rem) {
   .toolsMenu .menuRowHint {
     display: none;
+  }
+  .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus, :focus-within)) .menuRowHint {
+    display: block;
   }
   .composerMenu.toolsMenu .menuRowTitle {
     flex: 0 1 auto;
