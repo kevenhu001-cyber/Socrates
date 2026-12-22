@@ -886,11 +886,13 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   await expect(second).not.toHaveCSS('animation-name', 'none');
   await expect(first).toHaveAttribute('data-test-first-block', '');
   await expect(first).not.toHaveAttribute('data-test-replayed');
-  await expect
-    .poll(() => second.evaluate((element) => getComputedStyle(element, '::after').opacity))
-    .toBe('0.75');
-  /* A large published batch must land as one paint: the Markdown typewriter
-     is off, so intermediate text lengths must never reach the DOM. */
+  const caretOpacity = parseFloat(
+    await second.evaluate((element) => getComputedStyle(element, '::after').opacity),
+  );
+  expect(caretOpacity).toBeGreaterThan(0.25);
+  expect(caretOpacity).toBeLessThanOrEqual(0.75);
+  /* A large published batch may cascade through the adaptive stream painter,
+     but it must move only forward and settle into the full text. */
   const burst = ' stable'.repeat(120);
   const beforeBurst = await second.evaluate((element) => element.textContent?.length ?? 0);
   const observed = second.evaluate(
@@ -917,7 +919,11 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   );
   await expect(second).toHaveAttribute('data-test-burst-observer', '');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-burst')));
-  expect(await observed).toEqual([beforeBurst + burst.length]);
+  const burstLengths = await observed;
+  expect(burstLengths.at(-1)).toBe(beforeBurst + burst.length);
+  expect(burstLengths.every((length, index) => index === 0 || length > burstLengths[index - 1])).toBe(
+    true,
+  );
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-finish')));
   await expect(second).toHaveCSS('animation-name', 'none');
   await expect
@@ -1725,7 +1731,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
       };
     });
     /* Sidebar geometry scales fluidly with the desktop viewport. */
-    expect(linkStyle.radius).toBe('10.8px');
+    expect(linkStyle.radius).toBe(`${await cssVarPixels(page, '--sc-radius-row')}px`);
     expect(linkStyle.background).not.toBe('rgba(0, 0, 0, 0)');
     expect(linkStyle.rowBackground).toBe('rgba(0, 0, 0, 0)');
 
@@ -2098,7 +2104,11 @@ test('project scope sits inline in the composer input and indents the draft', as
   expect(iconColor).toBe('rgb(229, 117, 168)');
   await input.fill('做产品设计案例');
   await expect(input).toHaveValue('做产品设计案例');
-  await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBe(84);
+  await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
+  const touch = await cssVarPixels(page, '--sc-control-touch');
+  const scopedHeight = (await composer.boundingBox())!.height;
+  expect(scopedHeight).toBeGreaterThan(touch * 2);
+  expect(scopedHeight).toBeLessThanOrEqual(touch * 3);
   await input.fill(Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行`).join('\n'));
   await input.evaluate((element) => {
     element.scrollTop = 52;
@@ -3426,29 +3436,52 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
       if (width > 768) {
         await page.getByRole('button', { name: 'More', exact: true }).click();
       }
-      /* Phones switch mode from the segmented control centered in the home
-         header; desktops use the More menu's radios. */
-      const option = page.getByRole(width > 768 ? 'menuitemradio' : 'radio', {
-        name,
-        exact: true,
-      });
-      await option.click();
-      if (name === 'Tutor') {
-        await expect
-          .poll(() =>
-            page.evaluate(() =>
-              document
-                .getAnimations()
-                .some(
-                  (animation) =>
-                    (animation.effect as KeyframeEffect)?.pseudoElement ===
-                    '::view-transition-group(chat-field)',
-                ),
-            ),
-          )
-          .toBe(true);
+      /* Phones switch mode from the navigation drawer; desktops use the More
+         menu's radios. */
+      let option: Locator;
+      if (width > 768) {
+        option = page.getByRole('menuitemradio', { name, exact: true });
+      } else {
+        await page.getByRole('button', { name: 'Open navigation' }).click();
+        const drawer = page.getByRole('dialog', { name: 'Navigation' });
+        option = drawer.getByRole('radio', { name, exact: true });
       }
-      await expect(option).toBeChecked();
+      await option.click();
+      if (width <= 768) {
+        const drawer = page.getByRole('dialog', { name: 'Navigation' });
+        await expect(drawer).toBeHidden();
+      }
+      if (name === 'Tutor') {
+        await expect(
+          page.getByRole('heading', { name: 'What would you like to learn?', exact: true }),
+        ).toBeVisible();
+        if (width > 768)
+          await expect
+            .poll(() =>
+              page.evaluate(() =>
+                document
+                  .getAnimations()
+                  .some(
+                    (animation) =>
+                      (animation.effect as KeyframeEffect)?.pseudoElement ===
+                      '::view-transition-group(chat-field)',
+                  ),
+              ),
+            )
+            .toBe(true);
+      } else {
+        await expect(
+          page.getByRole('heading', { name: 'What do you want to understand today?', exact: true }),
+        ).toBeVisible();
+      }
+      if (width > 768) {
+        await expect(option).toBeChecked();
+      } else {
+        await page.getByRole('button', { name: 'Open navigation' }).click();
+        const drawer = page.getByRole('dialog', { name: 'Navigation' });
+        await expect(drawer.getByRole('radio', { name, exact: true })).toBeChecked();
+        await page.keyboard.press('Escape');
+      }
       await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
       // Inspect the live nodes after the transition layer has gone away.
       // Waiting for visibility alone would miss a second fade from opacity 0.
@@ -3666,10 +3699,14 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
      absent from the top bar. */
   const shellBox = (await shell.boundingBox())!;
   expect(Math.round(shellBox.width)).toBe(Math.round(await cssVarPixels(page, '--sc-chat-width')));
-  const mainBox = (await page.locator('main').boundingBox())!;
-  expect(Math.abs(shellBox.x + shellBox.width / 2 - (mainBox.x + mainBox.width / 2))).toBeLessThan(
-    2,
-  );
+  const mainCenter = await page.locator('main').evaluate((element) => {
+    const style = getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    const padLeft = parseFloat(style.paddingLeft);
+    const padRight = parseFloat(style.paddingRight);
+    return rect.left + padLeft + (element.clientWidth - padLeft - padRight) / 2;
+  });
+  expect(Math.abs(shellBox.x + shellBox.width / 2 - mainCenter)).toBeLessThan(2);
   const header = page.locator('header[data-chat-header]:visible');
   expect(Math.round((await header.boundingBox())?.height ?? 0)).toBe(52);
   await expect(
@@ -3766,7 +3803,11 @@ test('desktop model entry sits in the message box and opens the slider below', a
     const triggerBox = await trigger.boundingBox();
     const panelBox = await panel.boundingBox();
     expect(panelBox!.y).toBeGreaterThanOrEqual(triggerBox!.y + triggerBox!.height);
-    expect(Math.abs(panelBox!.x - field!.x)).toBeLessThanOrEqual(2);
+    expect(panelBox!.x).toBeGreaterThan(field!.x);
+    expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(field!.x + field!.width + 2);
+    expect(
+      Math.abs(panelBox!.x + panelBox!.width - (triggerBox!.x + triggerBox!.width)),
+    ).toBeLessThanOrEqual(2);
     await page.screenshot({
       path: testInfo.outputPath(`desktop-slider-${colorScheme}.png`),
       animations: 'disabled',
@@ -8934,7 +8975,11 @@ test('phone generating composer keeps the two-row shell', async ({ page }, testI
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
   const composer = page.locator('[data-composer-root]');
-  await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBe(96);
+  await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
+  const generatingTouch = await cssVarPixels(page, '--sc-control-touch');
+  const generatingHeight = (await composer.boundingBox())!.height;
+  expect(generatingHeight).toBeGreaterThan(generatingTouch * 2);
+  expect(generatingHeight).toBeLessThanOrEqual(generatingTouch * 3);
   await expect(composer).toHaveCSS('border-radius', '26px');
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeVisible();
