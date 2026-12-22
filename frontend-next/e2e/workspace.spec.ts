@@ -3570,12 +3570,16 @@ test('desktop tools use a compact menu anchored to the field and settings previe
   const menu = page.getByRole('menu');
   await expect(menu).toBeVisible();
   const fieldBox = await field.boundingBox();
+  /* Floating-ui positions the menu a frame after it becomes visible; poll
+     the anchored edge rather than measuring that first unsettled frame. */
+  await expect
+    .poll(async () => Math.abs((await menu.boundingBox())!.x - fieldBox!.x))
+    .toBeLessThanOrEqual(2);
   const menuBox = await menu.boundingBox();
   /* The compact tools card aligns to the field's left edge and floats below
      it without becoming a second composer-width surface. */
   expect(menuBox!.width).toBeGreaterThanOrEqual(240);
   expect(menuBox!.width).toBeLessThanOrEqual(320);
-  expect(Math.abs(menuBox!.x - fieldBox!.x)).toBeLessThanOrEqual(2);
   expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
   /* The menu stays a compact overlay inside the viewport rather than a
      second full-width composer. */
