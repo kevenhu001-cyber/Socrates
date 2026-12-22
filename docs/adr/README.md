@@ -90,7 +90,8 @@
 | 0027 | React DOM 是唯一 UI 栈，退役 React Native 兼容层 | Accepted | 0025、`packages/ui/src/react-web.tsx` |
 | 0028 | 一项能力只有一条流式通路，提示词只有一处作者 | Accepted | 0017、0019、0022 |
 | 0029 | 自研身份层：弃用 Clerk，登录仅限官方部署 | Accepted | 0021、clerk-migration.md（Superseded） |
+| 0030 | 建立产品自有的跨端 UI 系统 | Accepted | 0020、0023、0027、`docs/design/README.md` |
 
-> 0004–0008 为预留号段（留给在审/草稿中的 P1 决策），当前未分配。新 ADR 从 0030 起取号。
+> 0004–0008 为预留号段（留给在审/草稿中的 P1 决策），当前未分配。新 ADR 从 0031 起取号。
 
 后续新增 ADR 须在本表追加一行。

@@ -1,6 +1,6 @@
 # Socrates design system — production Web
 
-**Scope:** `frontend-next/`, the production React Router application. Android owns its native design system; the marketing site owns its editorial design. This document is the only current Web visual contract. Dated audits, old reference captures, `docs/plans/**`, and retired frontend documents are historical evidence, not authority.
+**Scope:** `frontend-next/`, the production React Router application. Android owns its native implementation; the marketing site owns its editorial design. This document is the current Web visual implementation contract. The cross-product UI language and review doctrine live in [`docs/design/README.md`](docs/design/README.md); dated audits, old reference captures, `docs/plans/**`, and retired frontend documents are historical evidence, not authority.
 
 ## Product point of view
 

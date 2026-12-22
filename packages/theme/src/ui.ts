@@ -6,9 +6,10 @@
  * rounded cards, platform system type with first-class CJK fallback. Color is
  * used sparingly for interactive meaning; no decorative noise.
  *
- * This file is the single source: `scripts/gen-ui-tokens.mjs` reads the
- * exported objects below and writes CSS custom properties. Never hand-edit
- * the generated CSS; change the values here and re-run the generator.
+ * These objects are consumed directly by the shared TS primitives. There is no
+ * active generated-CSS pipeline in the current tree. It is not yet the
+ * production Web shell's or Android client's cross-product source of truth;
+ * those platforms currently own their token implementations.
  *
  * RN-7: cards and overlays are the white paper, separated from the canvas
  * by a 1px hairline plus a very soft shadow. The light canvas itself is a
