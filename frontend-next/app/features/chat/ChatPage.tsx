@@ -1697,10 +1697,6 @@ function ConversationComposer({
      always measured at the inline width in a hidden probe, which makes the
      layout decision independent of the layout itself. */
   useLayoutEffect(() => {
-    if (!mobile) {
-      if (multilineDraft) setMultilineDraft(false);
-      return;
-    }
     const textarea = root.current?.querySelector('textarea');
     const probe = lineProbe.current;
     if (!textarea || !probe) return;
@@ -1720,7 +1716,7 @@ function ConversationComposer({
     const height = probe.getBoundingClientRect().height;
     const next = Boolean(draft) && height > lineHeight * 1.5;
     if (next !== multilineDraft) setMultilineDraft(next);
-  }, [mobile, directiveIndent, draft, multilineDraft]);
+  }, [directiveIndent, draft, multilineDraft]);
 
   return (
     <div className={styles.composeArea}>
@@ -1759,7 +1755,7 @@ function ConversationComposer({
           data-layout={
             selectedConnectors.length > 0 ||
             (mobile && narrowMobile && !compactModel) ||
-            (mobile && multilineDraft)
+            multilineDraft
               ? 'stacked'
               : undefined
           }

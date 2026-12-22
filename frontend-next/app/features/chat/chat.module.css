@@ -2580,6 +2580,28 @@
       inset: 6px;
       border-radius: var(--sc-radius-circle);
     }
+    /* Multiline drafts expand the desktop capsule into the same stacked shape
+       the phone composer uses: the editor takes the full width and the
+       controls drop to their own row instead of squeezing wrapped text
+       between the buttons. Metrics mirror the mobile stacked layout. */
+    .composer:not([data-voice])[data-layout='stacked'] {
+      min-height: 96px;
+      grid-template-areas:
+        'input input input input input input'
+        'add model context context options send';
+      grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+    }
+    .composer:not([data-voice])[data-layout='stacked']:has([data-align='block-start']) {
+      grid-template-areas:
+        'files files files files files files'
+        'input input input input input input'
+        'add model context context options send';
+    }
+    .composer:not([data-voice])[data-layout='stacked'] .input {
+      align-self: stretch;
+      align-items: start;
+      padding: 10px var(--sc-sp-2) 8px;
+    }
   }
   .composer .input textarea {
     font-size: var(--sc-fs-base);

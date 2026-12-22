@@ -2100,6 +2100,51 @@ test('empty mobile composer rests as one compact row and grows after the first l
   await expect(composer).not.toHaveAttribute('data-layout', 'stacked');
 });
 
+test('desktop composer rests as one compact row and morphs when the draft wraps', async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  const composer = page.locator('[data-composer-root]');
+  await expect(input).toBeVisible();
+  const height = async () => (await composer.boundingBox())!.height;
+  const empty = await height();
+  expect(empty).toBeLessThanOrEqual(56);
+  const inputBox = await input.boundingBox();
+  const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  const toolsBox = await tools.boundingBox();
+  expect(Math.abs(inputBox!.y + inputBox!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)))
+    .toBeLessThanOrEqual(2);
+  /* A long unbroken draft wraps in the narrow inline track; the composer
+     morphs into its stacked shape with the editor full-width on its own row
+     and the controls in a row underneath, same as on the phone. */
+  await input.fill('1'.repeat(330));
+  await expect(composer).toHaveAttribute('data-layout', 'stacked');
+  await expect.poll(height).toBeGreaterThan(empty);
+  const geometry = await composer.evaluate((root) => {
+    const editor = root.querySelector('textarea')!.getBoundingClientRect();
+    const box = root.getBoundingClientRect();
+    const buttons = Array.from(root.querySelectorAll('button'))
+      .map((button) => button.getBoundingClientRect())
+      .filter((rect) => rect.width && rect.height);
+    return {
+      editorX: editor.x - box.x,
+      editorWidth: editor.width,
+      boxWidth: box.width,
+      buttonsBelow: buttons.every((rect) => rect.y >= editor.y + editor.height - 1),
+    };
+  });
+  expect(geometry.editorX).toBeLessThan(32);
+  expect(geometry.editorWidth).toBeGreaterThan(geometry.boxWidth * 0.7);
+  expect(geometry.buttonsBelow).toBe(true);
+  await input.fill('short');
+  await expect(composer).not.toHaveAttribute('data-layout', 'stacked');
+  await expect.poll(height).toBe(empty);
+});
+
 test('project scope sits inline in the composer input and indents the draft', async ({ page }) => {
   await fixture(page);
   await page.route('**/api/v2/projects*', (route) =>
