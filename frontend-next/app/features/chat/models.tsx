@@ -461,15 +461,14 @@ function ModelPicker({
   function toggle(next: boolean) {
     if (next) {
       setView(initialView);
-      // The live card is right-aligned to the model trigger and sits 8px
-      // above it (docked/phone) or flush below the desktop home field.
+      // Clear the entire field, including a multiline draft above the trigger.
       const button = trigger.current?.getBoundingClientRect();
       const field = composer
         ? trigger.current?.closest('[data-composer-root]')?.getBoundingClientRect()
         : undefined;
       if (button && field) {
         setOffset({
-          mainAxis: above ? 8 : field.bottom - button.bottom,
+          mainAxis: above ? button.top - field.top + 8 : field.bottom - button.bottom,
           crossAxis: button.right - PICKER_WIDTH - button.left,
         });
       }

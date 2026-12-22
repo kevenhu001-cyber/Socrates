@@ -1885,6 +1885,85 @@ test('keyboard Stop returns to the draft without moving the reader', async ({ pa
   expect(errors).toEqual([]);
 });
 
+test('home prompts wrap and the touch controls keep the editor in place', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.route('**/api/v2/stt', (route) => route.fulfill({ status: 204 }));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  const field = page.locator('[data-composer-root]');
+  const suggestions = page.getByRole('list', { name: 'Suggested prompts' });
+  const dismiss = suggestions.getByRole('button', { name: 'Not interested' }).first();
+  await expect(input).toBeVisible();
+  await expect(page).toHaveTitle(/Socrates/);
+  await expect(suggestions.getByRole('listitem').first()).toHaveCSS('animation-name', 'none');
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+      await expect(suggestions).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('heading', { name: 'Ready when you are.' })).toBeInViewport();
+      await page.screenshot({ path: testInfo.outputPath(`prompts-${width}-${colorScheme}.png`) });
+    }
+    if (width >= 768) continue;
+    await expect(dismiss).toHaveCSS('opacity', '1');
+    for (const control of [
+      dismiss,
+      page.getByRole('button', { name: 'Open navigation' }),
+      page.getByRole('button', { name: 'Incognito chat' }),
+      ...(await field.getByRole('button').all()),
+    ])
+      expectTouchTarget(await control.boundingBox());
+    expect(
+      await suggestions
+        .locator('button span')
+        .evaluateAll((labels) => labels.every((label) => label.scrollWidth <= label.clientWidth)),
+    ).toBe(true);
+  }
+  await page.setViewportSize({ width: 320, height: 410 });
+  await expect(field).toBeInViewport({ ratio: 1 });
+  await expect(suggestions).toBeInViewport({ ratio: 1 });
+  const before = await field.boundingBox();
+  await field.click({ position: { x: 100, y: 56 } });
+  await expect(input).toBeFocused();
+  await dismiss.focus();
+  await page.keyboard.press('Enter');
+  await expect(input).toBeFocused();
+  await expect(suggestions.getByRole('listitem')).toHaveCount(1);
+  const pick = suggestions.getByRole('button', { name: /Explain something/ });
+  const text = await pick.innerText();
+  await pick.click();
+  await expect(input).toHaveValue(text);
+  await expect(input).toBeFocused();
+  await expect(suggestions).toBeHidden();
+  expectTouchTarget(await page.getByRole('button', { name: 'Send message' }).boundingBox());
+  await input.clear();
+  await expect.poll(() => field.boundingBox()).toEqual(before);
+  await page.getByRole('button', { name: 'Tools and attachments' }).click();
+  const tools = page.getByRole('menu', { name: 'Tools and attachments' });
+  await expect(tools).toBeInViewport();
+  expectTouchTarget(await tools.getByRole('menuitem').first().boundingBox());
+  await page.keyboard.press('Escape');
+  await expect(tools).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: /Reasoning effort:/ }).click();
+  const panel = page.locator('[data-composer-popup][data-view="effort"]');
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  expectTouchTarget(await panel.getByRole('slider').boundingBox());
+  const box = await panel.boundingBox();
+  expect(box!.y + box!.height).toBeLessThanOrEqual((await field.boundingBox())!.y);
+  await page.screenshot({ path: testInfo.outputPath('home-effort.png') });
+  expect(errors).toEqual([]);
+});
+
 test('empty mobile composer keeps two rows and grows only after the first line wraps', async ({
   page,
 }) => {
@@ -2673,11 +2752,13 @@ test('completed tool work settles into one quiet inline trace', async ({ page },
   await expect(trace.getByText('Read a web page', { exact: true })).toBeVisible();
   await expect(trace.getByText('docs.example.com', { exact: true })).toBeVisible();
   await expect(trace.getByText('Ran code', { exact: true })).toBeVisible();
+  await expect(trace.getByRole('listitem')).toHaveCount(3);
   await page.screenshot({
     path: testInfo.outputPath('tool-trace-expanded.png'),
     animations: 'disabled',
   });
   await page.setViewportSize({ width: 390, height: 844 });
+  expectTouchTarget(await trigger.boundingBox());
   await page.screenshot({
     path: testInfo.outputPath('tool-trace-phone.png'),
     animations: 'disabled',
@@ -8148,6 +8229,19 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
     animations: 'disabled',
   });
 
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const overview = page.getByRole('region', { name: 'Learning overview' });
+    for (const action of await overview.getByRole('button').all()) {
+      expectTouchTarget(await action.boundingBox());
+    }
+    expect(await overview.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({
+      path: testInfo.outputPath(`learning-dashboard-${width}.png`),
+      animations: 'disabled',
+    });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   const topics = page.getByRole('region', { name: 'Focus topics' });
   const calculus = topics.getByRole('button', { name: /Calculus/ });
   await expect(calculus).toBeVisible();

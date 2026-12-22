@@ -294,7 +294,7 @@ function HomeSuggestions({
 }: Readonly<{
   mode: 'chat' | 'tutor';
   dismissed: ReadonlySet<string>;
-  onDismiss: (id: string) => void;
+  onDismiss: (id: string, keyboard: boolean) => void;
   onPick: (prompt: string) => void;
 }>) {
   const t = useLanguage();
@@ -320,8 +320,9 @@ function HomeSuggestions({
           <button
             type="button"
             className={styles.homeSuggestionDismiss}
-            onClick={() => onDismiss(id)}
+            onClick={(event) => onDismiss(id, event.detail === 0)}
             aria-label={dismissLabel}
+            aria-description={t(prompt)}
             title={dismissLabel}
           >
             <XmarkIcon size={18} aria-hidden />
@@ -1638,7 +1639,17 @@ function ConversationComposer({
           data-composer-root
           data-slot="input-group"
           ref={root}
-          data-draft={draft.length > 0 || undefined}
+          data-draft={Boolean(draft.trim() || attachmentCount) || undefined}
+          onClick={(event) => {
+            // The blank part of the writing surface is also a target for the editor.
+            const target = event.target;
+            if (
+              target === event.currentTarget ||
+              (target instanceof HTMLElement && target.classList.contains(styles.input))
+            ) {
+              root.current?.querySelector('textarea')?.focus({ preventScroll: true });
+            }
+          }}
           onSubmit={(event) => {
             if (rejectedAttachments) event.preventDefault();
           }}
@@ -1773,7 +1784,7 @@ function ConversationComposer({
           <div className={styles.composerOptions}>
             <DictationButton
               composer={root}
-            voiceShortcut
+              voiceShortcut
               onSend={
                 disabled || sendBlocked || rejectedAttachments || preparingSend
                   ? undefined
@@ -1863,9 +1874,10 @@ function ConversationComposer({
           <HomeSuggestions
             mode={mode}
             dismissed={dismissedSuggestions}
-            onDismiss={(id) =>
-              setDismissedSuggestions((previous) => new Set(previous).add(id))
-            }
+            onDismiss={(id, keyboard) => {
+              setDismissedSuggestions((previous) => new Set(previous).add(id));
+              if (keyboard) root.current?.querySelector('textarea')?.focus({ preventScroll: true });
+            }}
             onPick={(prompt) => {
               setComposerText(root.current, prompt);
               root.current?.querySelector('textarea')?.focus();
@@ -2358,8 +2370,7 @@ function AttachmentMenu({
           onScroll={syncMenuOverflow}
         >
           {mobile ? (
-            /* Phone tools menu: one compact card like ChatGPT — 40px rows,
-               bare 20px glyphs (multicolor on capability rows) and 15px labels. */
+            /* Keep the full row tappable around the compact glyph and label. */
             <div
               className={styles.mobileToolsList}
               role="group"
@@ -2390,8 +2401,7 @@ function AttachmentMenu({
               {templatesItem}
             </div>
           ) : (
-            /* Desktop tools menu: ChatGPT's compact card — a single column of
-               44px rows with 20px monochrome icons and no inline hints. */
+            /* Show inline hints as space allows. */
             <div
               className={styles.desktopToolsList}
               role="group"

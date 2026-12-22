@@ -11,9 +11,10 @@
 .board {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(16rem, 0.55fr);
-  align-items: start;
-  gap: var(--sc-sp-4);
   min-width: 0;
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-figure);
+  background: var(--sc-panel);
 }
 
 .map {
@@ -25,8 +26,8 @@
   min-height: 18rem;
   padding: var(--sc-sp-6) var(--sc-sp-5);
   overflow: hidden;
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-figure);
+  border-start-start-radius: var(--sc-radius-figure);
+  border-end-start-radius: var(--sc-radius-figure);
   background: var(--sc-soft);
 }
 
@@ -144,7 +145,7 @@
 }
 
 .branch[aria-current='true'] {
-  border-color: var(--sc-line-strong);
+  border-color: var(--sc-data-1);
   box-shadow: var(--sc-shadow-compact-control);
   font-weight: var(--sc-weight-medium);
 }
@@ -190,9 +191,7 @@
   gap: var(--sc-sp-3);
   min-width: 0;
   padding: var(--sc-sp-5);
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-panel);
+  border-inline-start: 1px solid var(--sc-line-soft);
 }
 
 .detailHead {
@@ -319,6 +318,10 @@
   padding-block-start: var(--sc-sp-2);
 }
 
+.detailAction {
+  min-height: var(--sc-control);
+  border-radius: var(--sc-radius-control);
+}
 .detailLink {
   display: inline-flex;
   align-items: center;
@@ -340,6 +343,8 @@
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
+  .branch,
+  .relationButton,
   .detailAction,
   .detailLink {
     min-height: var(--sc-control-touch);
@@ -353,6 +358,12 @@
 
   .map {
     min-height: auto;
+    border-end-start-radius: 0;
+    border-start-end-radius: var(--sc-radius-figure);
+  }
+  .detail {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--sc-line-soft);
   }
 }
 
@@ -436,9 +447,11 @@
 
 @keyframes mindmap-line {
   from {
+    stroke-dashoffset: 1;
     opacity: 0;
   }
   to {
+    stroke-dashoffset: 0;
     opacity: 0.7;
   }
 }
@@ -476,7 +489,7 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .branch,
   .relationButton,
   .detailLink {

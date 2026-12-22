@@ -133,7 +133,7 @@ export function PanelIcon({ size = 20, ...props }: IconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.7"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
@@ -359,7 +359,7 @@ export function IncognitoIcon({ size = 20, ...props }: IconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.7"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
@@ -404,24 +404,10 @@ export function ComposerMicIcon({ size = 20, ...props }: IconProps) {
       focusable="false"
       {...props}
     >
-      <g transform="translate(0 15.777) scale(1 1.064) translate(0 -15.777)">
-        <path
-          d="M14.8866 5.88932C14.8866 4.29397 13.5939 3.00024 11.9986 3C10.4031 3 9.10929 4.29384 9.10929 5.88932V10.8893C9.10953 12.4846 10.4033 13.7773 11.9986 13.7773C13.5938 13.7771 14.8865 12.4845 14.8866 10.8893V5.88932ZM16.8866 10.8893C16.8865 13.5891 14.6983 15.7771 11.9986 15.7773C9.29871 15.7773 7.10953 13.5892 7.10929 10.8893V5.88932C7.10929 3.18927 9.29856 1 11.9986 1C14.6985 1.00023 16.8866 3.18941 16.8866 5.88932V10.8893Z"
-          fill="currentColor"
-        />
+      <g stroke="currentColor" strokeWidth="1.65" strokeLinecap="round">
+        <rect x="8.25" y="2" width="7.5" height="12" rx="3.75" />
+        <path d="M4.5 11a7.5 7.5 0 0 0 15 0M12 18.5V22" />
       </g>
-      <path
-        d="M4 12.6c.8 3.2 3.8 5.2 8 5.2s7.2-2 8-5.2"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
-      <path
-        d="M12 17.8v4"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
     </svg>
   );
 }
@@ -456,17 +442,13 @@ export function WaveformIcon({ size = 20, ...props }: IconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.75"
       strokeLinecap="round"
       aria-hidden
       focusable="false"
       {...props}
     >
-      <path d="M5 10.5v3" />
-      <path d="M8.5 8v8" />
-      <path d="M12 5.5v13" />
-      <path d="M15.5 8v8" />
-      <path d="M19 10.5v3" />
+      <path d="M4 10v4M8 6v12M12 3v18M16 8v8M20 10v4" />
     </svg>
   );
 }

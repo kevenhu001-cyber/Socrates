@@ -219,7 +219,7 @@ export function TopicMindMap({
         >
           <svg className={styles.connectors} aria-hidden="true">
             {connectors.map((path, index) => (
-              <path key={`${index}:${path}`} d={path} />
+              <path key={`${index}:${path}`} pathLength={1} d={path} />
             ))}
           </svg>
           {left.length > 0 && (

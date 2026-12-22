@@ -1727,6 +1727,8 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
   const [byName, setByName] = useState(false);
   const label = t(projectNavigation.title);
   const items = projects.data?.projects ?? [];
+  // An empty directory is already available from More. Keep history within reach.
+  if (projects.isSuccess && !items.length) return null;
   const ordered = byName ? [...items].sort((a, b) => a.name.localeCompare(b.name)) : items;
   return (
     <nav className={styles.recents} aria-label={label}>
@@ -1788,9 +1790,6 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
         <UnstyledButton className={styles.showMore} onClick={() => void projects.refetch()}>
           {t({ en: 'Retry projects', zh: '重新加载项目' })}
         </UnstyledButton>
-      )}
-      {projects.isSuccess && !ordered.length && (
-        <p className={styles.projectsEmpty}>{t({ en: 'No projects', zh: '没有项目' })}</p>
       )}
       {ordered.map((project) => {
         const chats = rows.filter((row) => row.projectId === project.id).slice(0, 3);

@@ -7,7 +7,15 @@ import CodeBlock from '../app/ui/ai/CodeBlock';
 import { IconButton } from '../app/ui/IconButton';
 import { ActionHint } from '../app/ui/ActionHint';
 import { MarkdownDownload, OutcomeHeading } from '../app/features/chat/Outcome';
-import { SearchIcon, CopyIcon, FileTextIcon } from '../app/ui/icons';
+import {
+  SearchIcon,
+  CopyIcon,
+  FileTextIcon,
+  PanelIcon,
+  IncognitoIcon,
+  ComposerMicIcon,
+  WaveformIcon,
+} from '../app/ui/icons';
 import {
   DirectoryEmpty,
   DirectoryRowsSkeleton,
@@ -48,6 +56,18 @@ export const Actions: Story = {
       </IconButton>
       <IconButton aria-label="Search" compact>
         <SearchIcon />
+      </IconButton>
+      <IconButton aria-label="Open navigation">
+        <PanelIcon size={24} />
+      </IconButton>
+      <IconButton aria-label="Incognito chat">
+        <IncognitoIcon />
+      </IconButton>
+      <IconButton aria-label="Dictate">
+        <ComposerMicIcon />
+      </IconButton>
+      <IconButton aria-label="Dictate and send">
+        <WaveformIcon />
       </IconButton>
     </Group>
   ),

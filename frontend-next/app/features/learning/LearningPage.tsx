@@ -260,13 +260,13 @@ export default function LearningPage() {
   const featuredWeakName = featuredWeak?.nodeName?.trim() || null;
   const nextStepDescription = featuredWeakName
     ? t({
-        en: `Start with “${featuredWeakName}” — it is your least secure concept right now. AI will ask one question at a time and update your map as you answer.`,
-        zh: `建议先从「${featuredWeakName}」开始——它是你当前最需要巩固的知识点。AI 会一次只问一个问题，并根据回答更新你的知识网络。`,
+        en: `Review “${featuredWeakName}” one question at a time. Your map updates as you answer.`,
+        zh: `从「${featuredWeakName}」开始复习。每次回答一个问题，概念图会随之更新。`,
       })
     : openMistakes.length > 0
       ? t({
-          en: 'Retry one open mistake with AI. You answer first; the explanation comes only after your attempt.',
-          zh: '建议先和 AI 重做一道待复习错题。你先作答，讲解只会在尝试之后出现。',
+          en: 'Retry a missed question. Answer first, then see the explanation.',
+          zh: '重做一道错题，先作答，再看讲解。',
         })
       : hasLearningActivity
         ? t({
@@ -527,36 +527,15 @@ export default function LearningPage() {
                       {t({ en: 'Suggested next step', zh: '建议的下一步' })}
                     </h2>
                     <p className={styles.nextStepText}>{nextStepDescription}</p>
-                    <div className={styles.learningActions}>
-                      {(openMistakes.length > 0 || weakTopics.length > 0) && (
-                        <button
-                          type="button"
-                          className={styles.primaryAction}
-                          onClick={startSuggestedNextStep}
-                        >
-                          {t({ en: 'Review with AI', zh: '让 AI 带我复习' })}
-                        </button>
-                      )}
-                      <button type="button" className={styles.quietAction} onClick={startFeynman}>
-                        <BulbIcon size={16} />
-                        {t({ en: 'Feynman challenge', zh: '费曼挑战' })}
+                    {(openMistakes.length > 0 || weakTopics.length > 0) && (
+                      <button
+                        type="button"
+                        className={styles.primaryAction}
+                        onClick={startSuggestedNextStep}
+                      >
+                        {t({ en: 'Review with AI', zh: '让 AI 带我复习' })}
                       </button>
-                      <button type="button" className={styles.quietAction} onClick={startBlindSpots}>
-                        <ResearchIcon size={16} />
-                        {t({ en: 'Blind spots', zh: '盲区诊断' })}
-                        {blindSpots.length > 0 && (
-                          <span className={styles.actionCount}>{blindSpots.length}</span>
-                        )}
-                      </button>
-                      <button type="button" className={styles.quietAction} onClick={startRecall}>
-                        <MemoryIcon size={16} />
-                        {t({ en: 'Active recall', zh: '主动回忆' })}
-                      </button>
-                      <button type="button" className={styles.quietAction} onClick={startNewExercises}>
-                        <LearningIcon size={16} />
-                        {t({ en: 'New AI exercises', zh: 'AI 出新题' })}
-                      </button>
-                    </div>
+                    )}
                   </div>
                   <div className={styles.metrics} aria-label={t({ en: 'Learning metrics', zh: '学习指标' })}>
                     <div className={styles.metric}>
@@ -581,6 +560,27 @@ export default function LearningPage() {
                       </span>
                     </div>
                   </div>
+                  <div className={styles.learningActions}>
+                    <button type="button" className={styles.quietAction} onClick={startFeynman}>
+                      <BulbIcon size={16} />
+                      {t({ en: 'Feynman challenge', zh: '费曼挑战' })}
+                    </button>
+                    <button type="button" className={styles.quietAction} onClick={startBlindSpots}>
+                      <ResearchIcon size={16} />
+                      {t({ en: 'Blind spots', zh: '盲区诊断' })}
+                      {blindSpots.length > 0 && (
+                        <span className={styles.actionCount}>{blindSpots.length}</span>
+                      )}
+                    </button>
+                    <button type="button" className={styles.quietAction} onClick={startRecall}>
+                      <MemoryIcon size={16} />
+                      {t({ en: 'Active recall', zh: '主动回忆' })}
+                    </button>
+                    <button type="button" className={styles.quietAction} onClick={startNewExercises}>
+                      <LearningIcon size={16} />
+                      {t({ en: 'New AI exercises', zh: 'AI 出新题' })}
+                    </button>
+                  </div>
                 </section>
               )}
 
@@ -593,12 +593,14 @@ export default function LearningPage() {
                     {t({ en: 'Focus topics', zh: '关注的主题' })}
                     {topics.length > 0 && <span className={styles.count}>{topics.length}</span>}
                   </h2>
-                  <p className={styles.sectionDescription}>
-                    {t({
-                      en: 'AI groups what you study into topics and keeps the weakest ones close.',
-                      zh: 'AI 会把你的学习内容整理成主题，并把最需要巩固的部分放在前面。',
-                    })}
-                  </p>
+                  {topics.length > 1 && (
+                    <p className={styles.sectionDescription}>
+                      {t({
+                        en: 'Choose a topic to see its map and exercises.',
+                        zh: '选择主题，查看对应的导图和习题。',
+                      })}
+                    </p>
+                  )}
                 </div>
                 {topics.length > 0 ? (
                   <div className={styles.topicGrid}>
@@ -638,13 +640,13 @@ export default function LearningPage() {
                   </div>
                 ) : (
                   <div className={styles.emptyBox}>
-                    <LearningIcon size={20} aria-hidden="true" />
+                    <BulbIcon size={20} aria-hidden="true" />
                     <div className={styles.emptyText}>
                       <strong>{t({ en: 'No focus topics yet', zh: '还没有关注的主题' })}</strong>
                       <span>
                         {t({
-                          en: 'When you learn with Socrates, AI organizes your topics and concepts here.',
-                          zh: '在对话中学习后，AI 会自动整理你的主题和概念图。',
+                          en: 'Start a conversation to build your first topic.',
+                          zh: '开始一段学习对话，这里会出现你的第一个主题。',
                         })}
                       </span>
                     </div>
@@ -661,15 +663,8 @@ export default function LearningPage() {
               >
                 <div className={styles.sectionHead}>
                   <h2 className={styles.sectionTitle}>
-                    <DiagramIcon size={18} />
                     {t({ en: 'Topic mind map', zh: '主题思维导图' })}
                   </h2>
-                  <p className={styles.sectionDescription}>
-                    {t({
-                      en: 'Select a concept to inspect its definition, evidence and relationships.',
-                      zh: '选择一个知识点，查看它的定义、学习依据和概念关联。',
-                    })}
-                  </p>
                 </div>
                 {selectedTopic && selectedTopic.nodes.length > 0 ? (
                   <TopicMindMap
@@ -684,7 +679,7 @@ export default function LearningPage() {
                   />
                 ) : (
                   <div className={styles.emptyBox}>
-                    <MemoryIcon size={20} aria-hidden="true" />
+                    <DiagramIcon size={20} aria-hidden="true" />
                     <div className={styles.emptyText}>
                       <strong>
                         {selectedTopic
@@ -696,8 +691,8 @@ export default function LearningPage() {
                       </strong>
                       <span>
                         {t({
-                          en: 'Study this topic with AI and its concepts will appear here.',
-                          zh: '和 AI 学习这个主题后，这里会自动生成概念图。',
+                          en: 'As you learn, the map connects related concepts.',
+                          zh: '学习过程中，导图会逐步展示知识点之间的联系。',
                         })}
                       </span>
                     </div>
@@ -911,8 +906,8 @@ export default function LearningPage() {
                       </strong>
                       <span>
                         {t({
-                          en: 'Ask the tutor to quiz you, or generate new exercises from your weakest concepts.',
-                          zh: '在对话中让导师出题，或让 AI 围绕薄弱知识点生成新习题。',
+                          en: 'Generate practice questions or revisit mistakes here.',
+                          zh: '让 AI 生成练习题，或在这里重做错题。',
                         })}
                       </span>
                     </div>

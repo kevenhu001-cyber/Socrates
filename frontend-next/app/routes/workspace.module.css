@@ -610,8 +610,8 @@ html[data-show-grid='true'] .main {
   --color-text-secondary-ghost: var(--sc-sidebar-muted);
   --button-ring-offset: -1px;
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: var(--sc-control-small);
+  height: var(--sc-control-small);
   border-radius: var(--sc-radius-circle);
   transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
@@ -1293,7 +1293,8 @@ html[data-show-grid='true'] .main {
     min-height: 0;
     height: auto;
     padding-block-start: 0;
-    margin-block-start: calc(var(--sc-topbar-height) + env(safe-area-inset-top));
+    /* The relative header already occupies a flex row. */
+    margin-block-start: 0;
     background: var(--sc-phone-sheet);
     border-radius: var(--sc-radius-composer) var(--sc-radius-composer) 0 0;
   }
@@ -1302,6 +1303,7 @@ html[data-show-grid='true'] .main {
     border-radius: 0;
   }
   .shell[data-tabbed] .header {
+    flex: none;
     gap: 12px;
     background: var(--sc-phone-backdrop);
     padding-inline: max(var(--sc-view-gutter), env(safe-area-inset-left))
@@ -1778,7 +1780,8 @@ html[data-show-grid='true'] .main {
     letter-spacing: normal;
   }
   .rail .nav:not([data-collapsed]) .navRows .newChat {
-    background: var(--sc-side-new);
+    background-color: transparent;
+    background-clip: padding-box;
     color: var(--sc-nav-text);
     font-weight: var(--sc-weight-regular);
   }
@@ -1787,6 +1790,12 @@ html[data-show-grid='true'] .main {
     .navRows
     :is(.navLink, .newChat):is(:hover, :focus-visible, [aria-current='page'], [data-active]) {
     color: var(--sc-nav-text);
+  }
+  .rail .nav:not([data-collapsed]) .navRows .newChat[aria-current='page'] {
+    background-color: var(--sc-side-new);
+  }
+  .rail .nav:not([data-collapsed]) .navRows .newChat:is(:hover, :focus-visible, :active) {
+    background-color: var(--sc-active);
   }
   .rail .navScroll {
     padding: 21px var(--sc-side-edge-end) 8px var(--sc-side-edge);
@@ -1806,21 +1815,10 @@ html[data-show-grid='true'] .main {
     height: auto;
     padding: 2px 4px;
     border-radius: var(--sc-radius-compact);
-    color: var(--sc-side-section);
+    color: var(--sc-faint);
     font-size: var(--sc-fs-md);
     line-height: 1.2857;
     font-weight: var(--sc-weight-medium);
-  }
-  .rail .projectsEmpty {
-    display: flex;
-    align-items: center;
-    min-height: 36px;
-    margin: 3px 0 0;
-    padding: 8px 10px;
-    color: var(--sc-side-section);
-    font-size: var(--sc-fs-md);
-    line-height: 1.4286;
-    font-weight: var(--sc-weight-regular);
   }
   .rail .recentLink {
     gap: 8px;
@@ -1865,6 +1863,19 @@ html[data-show-grid='true'] .main {
   }
 }
 
+@media (min-width: 48em) and (pointer: coarse) {
+  .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat),
+  .rail .nav[data-collapsed] :is(.navLink, .newChat),
+  .rail .brand {
+    min-height: var(--sc-control-touch);
+  }
+  .rail .navHeaderActions .chromeButton,
+  .rail .drawerAction {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+  }
+}
+
 @media (max-width: 47.999em) {
   .drawerModes {
     display: flex;
@@ -1872,17 +1883,11 @@ html[data-show-grid='true'] .main {
   }
   .drawerModes .phoneModeSwitch.phoneModeSwitch {
     width: 100%;
-    height: var(--sc-control);
+    height: var(--sc-control-touch);
   }
-  .shell[data-phone-chat] .header {
-    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
-  }
-  .shell[data-phone-chat] .header .chromeButton,
   .shell[data-phone-chat] .headerSlot > button {
-    width: var(--sc-control);
-    height: var(--sc-control);
-    min-width: var(--sc-control);
-    min-height: var(--sc-control);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     margin: 0;
   }
   .shell[data-phone-chat] .headerSlot {

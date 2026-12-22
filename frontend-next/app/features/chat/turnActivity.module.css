@@ -10,7 +10,6 @@
 
 .entry [data-slot='trace-line'] {
   min-block-size: var(--sc-control-small);
-  gap: var(--sc-sp-1-5);
 }
 .entry [data-slot='trace-icon'] {
   inline-size: var(--sc-sp-4);
@@ -141,32 +140,36 @@
   background: transparent;
   color: var(--sc-text);
 }
-.runTrace .runTrigger > svg {
-  inline-size: 12px;
-  block-size: 12px;
-  opacity: 0.4;
+.runTrace .runTrigger:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
 }
-.runTrace .runTrigger[aria-expanded='true'] > svg {
-  opacity: 0.7;
+.runTrace .runTrigger > svg {
+  inline-size: 14px;
+  block-size: 14px;
+  opacity: 1;
 }
 .runTrace .runHeader {
   flex: 1;
   padding-block: 0;
-  gap: var(--sc-sp-1-5);
+  gap: var(--sc-sp-2);
+  font-size: var(--sc-fs-md);
+  line-height: var(--sc-leading-table);
+  color: inherit;
 }
 .runTrace .runIcon {
   color: inherit;
 }
 .entry[data-status='running'] .runIcon {
-  color: var(--sc-chart-primary);
+  color: var(--sc-text);
 }
 .runDot {
   flex: none;
   color: var(--sc-faint);
 }
 .runTrace .runTitle {
-  color: var(--sc-text);
-  flex: none;
+  color: inherit;
+  flex: 0 1 auto;
   min-inline-size: 0;
   overflow: hidden;
   font-weight: var(--sc-weight-medium);
@@ -226,78 +229,87 @@
     opacity: 0;
   }
 }
-.runTrace .runDetail {
+.runTrace .runHeader .runDetail {
   margin-inline-start: 0;
   flex: 0 1 auto;
   min-inline-size: 0;
   overflow: hidden;
   color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
+  font-size: var(--sc-fs-sm);
+  font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A continuous vertical path connects only the steps. The icon, first
+   line and duration share a baseline even when a target wraps. */
 .runTrace .runContent {
-  margin: 1px 0 var(--sc-sp-2) var(--sc-sp-1-5);
-  padding: 1px 0 0 var(--sc-sp-2-5);
-  border-inline-start: 1px solid var(--sc-line-soft);
+  margin: 0 0 var(--sc-sp-2);
+  padding: 0;
+  border: 0;
 }
 .runStep {
+  position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: var(--sc-sp-1-5);
-  padding-block: var(--sc-sp-1);
+  grid-template-columns: var(--sc-sp-4) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--sc-sp-2);
+  padding-block: var(--sc-sp-2);
   color: var(--sc-dimmed);
-  font-size: var(--sc-fs-sm);
-  line-height: var(--sc-leading-snug);
+  font-size: var(--sc-fs-md);
+  line-height: var(--sc-leading-normal);
+}
+.runStep:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: var(--sc-sp-2);
+  inset-block: calc(var(--sc-sp-2) + 1.5em) calc(-1 * var(--sc-sp-1));
+  border-inline-start: 1px solid var(--sc-line);
 }
 .runStepIcon {
   display: inline-flex;
-  align-self: start;
-  margin-block-start: var(--sc-sp-0-5);
-  color: var(--sc-dimmed);
+  align-items: center;
+  min-height: 1.5em;
 }
 .runStepText {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sc-sp-1-5);
-  min-inline-size: 0;
-}
-.runStepTitle {
-  flex: none;
-  color: var(--sc-text);
-}
-.runStepTarget {
+  display: grid;
+  gap: var(--sc-sp-0-5);
   min-inline-size: 0;
   overflow-wrap: anywhere;
-  color: var(--sc-dimmed);
+}
+.runStepTitle {
+  font-weight: var(--sc-weight-medium);
+  color: var(--sc-text);
+}
+.runStepTarget,
+.runStepMeta {
+  font-size: var(--sc-fs-sm);
 }
 .runStepMeta {
   text-align: end;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
+  line-height: var(--sc-leading-prose);
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .runTrigger {
+  .runTrace .runTrigger,
+  .entry [data-slot='trace-line'] {
     min-block-size: var(--sc-control-touch);
   }
-  .runTrace .runTrigger > svg {
-    inline-size: 14px;
-    block-size: 14px;
+}
+@media (max-width: 30em) {
+  .metaLine {
+    flex-wrap: wrap;
+    row-gap: 0;
   }
-  .runTrace .runContent {
-    margin-inline-start: var(--sc-sp-2);
+  .metaLine .runTrace {
+    flex-basis: max-content;
   }
   .runStep {
-    min-block-size: var(--sc-control-small);
+    grid-template-columns: var(--sc-sp-4) minmax(0, 1fr);
+    row-gap: var(--sc-sp-0-5);
   }
-  .runStepText {
-    display: grid;
-    gap: var(--sc-sp-0-5);
-  }
-  .runStepText .runDot {
-    display: none;
+  .runStepMeta {
+    grid-column: 2;
+    text-align: start;
   }
 }
 @media (forced-colors: active) {

@@ -4,7 +4,7 @@
    values use canonical --sc-* roles. */
 
 .page {
-  --learning-width: 70rem;
+  --learning-width: 64rem;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -19,6 +19,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable both-edges;
+  container: learning / inline-size;
 }
 
 .inner {
@@ -55,6 +56,7 @@
 }
 
 .subtitle {
+  text-wrap: balance;
   max-width: 46rem;
   margin: 0;
   color: var(--sc-dimmed);
@@ -66,11 +68,10 @@
 
 .overview {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(15rem, 0.65fr);
-  gap: var(--sc-sp-6);
+  grid-template-columns: minmax(0, 1fr) minmax(19rem, 42%);
+  gap: var(--sc-sp-4) var(--sc-sp-6);
   min-width: 0;
   padding: var(--sc-sp-5);
-  border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
@@ -101,11 +102,15 @@
 }
 
 .learningActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--sc-sp-2);
-  padding-block-start: var(--sc-sp-1);
+  padding-block-start: var(--sc-sp-4);
+  border-block-start: 1px solid var(--sc-line-soft);
+}
+.learningActions svg {
+  flex: none;
 }
 
 .primaryAction,
@@ -140,8 +145,11 @@
 }
 
 .quietAction {
-  background: var(--sc-soft);
-  color: var(--sc-dimmed);
+  padding-inline: var(--sc-sp-1);
+  white-space: normal;
+  background: transparent;
+  color: var(--sc-text);
+  border-radius: var(--sc-radius-control);
 }
 
 .quietAction:is(:hover, :focus-visible) {
@@ -180,18 +188,18 @@
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-content: center;
+  align-self: center;
   min-width: 0;
-  border-inline-start: 1px solid var(--sc-line-soft);
 }
 
 .metric {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: var(--sc-sp-1);
   min-width: 0;
-  padding-inline: var(--sc-sp-4);
+  padding-inline: var(--sc-sp-2);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .metric + .metric {
@@ -212,13 +220,17 @@
   line-height: var(--sc-leading-snug);
 }
 
+.metricTrack {
+  margin: var(--sc-sp-1) auto 0;
+  width: 65%;
+}
 .metricTrack,
 .topicMasteryTrack {
   display: block;
   height: 4px;
   overflow: hidden;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-soft);
+  background: var(--sc-active);
 }
 
 .metricTrack > span,
@@ -283,7 +295,7 @@
 
 .topicGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: var(--sc-sp-3);
   min-width: 0;
 }
@@ -293,7 +305,7 @@
   flex-direction: column;
   gap: var(--sc-sp-3);
   min-width: 0;
-  min-height: 8.25rem;
+  min-height: 0;
   padding: var(--sc-sp-4);
   border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-figure);
@@ -310,13 +322,12 @@
 }
 
 .topicCard:hover {
-  background: var(--sc-panel);
+  background: var(--sc-hover);
 }
 
 .topicCard[data-active] {
-  border-color: var(--sc-line-strong);
+  border-color: var(--sc-data-1);
   background: var(--sc-panel);
-  box-shadow: var(--sc-shadow-compact-control);
 }
 
 .topicCard:active {
@@ -325,6 +336,7 @@
 
 .topicCardTop {
   display: flex;
+  width: 100%;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--sc-sp-3);
@@ -404,7 +416,8 @@
 
 .exerciseList {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
   gap: var(--sc-sp-3);
   min-width: 0;
 }
@@ -604,11 +617,14 @@
   align-items: center;
   gap: var(--sc-sp-3);
   min-width: 0;
-  padding: var(--sc-sp-5);
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-soft);
+  padding-block: var(--sc-sp-4);
+  border-block-start: 1px solid var(--sc-line-soft);
   color: var(--sc-dimmed);
+}
+.emptyBox :is(a, button) {
+  min-height: var(--sc-control);
+  border-radius: var(--sc-radius-pill);
+  padding-inline: var(--sc-sp-4);
 }
 
 .emptyBox > svg {
@@ -709,7 +725,7 @@
   gap: var(--sc-sp-2);
 }
 
-@media (max-width: 64em) {
+@container learning (max-width: 48rem) {
   .overview {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -720,7 +736,7 @@
     padding-block-start: var(--sc-sp-4);
   }
 
-  .topicGrid {
+  .learningActions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -739,22 +755,17 @@
     padding: var(--sc-sp-4);
   }
 
-  .learningActions {
+  .title {
+    font-size: var(--sc-fs-2xl);
+  }
+  .emptyBox {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
   }
-
-  .learningActions .primaryAction {
-    grid-column: 1 / -1;
-  }
-
-  .primaryAction,
-  .quietAction,
-  .filterButton,
-  .answerToggle,
-  .askButton {
-    min-height: var(--sc-control-touch);
+  .emptyBox :is(a, button) {
+    grid-column: 2;
+    justify-self: start;
   }
 
   .primaryAction,
@@ -765,12 +776,17 @@
     white-space: normal;
   }
 
-  .metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .metric {
-    padding-inline: var(--sc-sp-3);
+    padding-inline: var(--sc-sp-1);
+  }
+  .metricValue {
+    font-size: var(--sc-fs-xl);
+  }
+  .quietAction {
+    justify-content: flex-start;
+    text-align: start;
+    font-size: var(--sc-fs-sm);
+    overflow-wrap: anywhere;
   }
 
   .topicGrid,
@@ -795,6 +811,17 @@
     width: 100%;
     justify-content: flex-start;
     margin-inline-start: 0;
+  }
+}
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .emptyBox :is(a, button),
+  .primaryAction,
+  .quietAction,
+  .filterButton,
+  .answerToggle,
+  .askButton {
+    min-height: var(--sc-control-touch);
   }
 }
 
@@ -863,7 +890,7 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .primaryAction,
   .quietAction,
   .topicCard,

@@ -38,7 +38,7 @@ export function ToolRunTrace({ run }: Readonly<{ run: ToolRunView }>) {
       <TraceCollapsibleTrigger className={styles.runTrigger}>
         <TraceLine className={styles.runHeader}>
           <TraceIcon className={styles.runIcon}>
-            <LeadIcon size={15} />
+            <LeadIcon size={16} />
           </TraceIcon>
           <TraceTitle className={styles.runTitle}>{run.title}</TraceTitle>
           {run.detail && (
@@ -51,23 +51,20 @@ export function ToolRunTrace({ run }: Readonly<{ run: ToolRunView }>) {
           )}
         </TraceLine>
       </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent className={styles.runContent}>
+      <TraceCollapsibleContent className={styles.runContent} role="list">
         {run.steps.map((step) => {
           const StepIcon = step.Icon;
           return (
-            <div key={step.id} className={styles.runStep}>
+            <div key={step.id} className={styles.runStep} role="listitem">
               <span className={styles.runStepIcon} aria-hidden>
-                <StepIcon size={14} />
+                <StepIcon size={16} />
               </span>
               <span className={styles.runStepText}>
                 <span className={styles.runStepTitle}>{step.title}</span>
                 {step.target && (
-                  <>
-                    <span className={styles.runDot} aria-hidden>
-                      ·
-                    </span>
-                    <span className={styles.runStepTarget}>{step.target}</span>
-                  </>
+                  <span className={styles.runStepTarget} dir="auto">
+                    {step.target}
+                  </span>
                 )}
               </span>
               {step.meta && <span className={styles.runStepMeta}>{step.meta}</span>}
