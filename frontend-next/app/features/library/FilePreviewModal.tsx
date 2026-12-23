@@ -47,9 +47,17 @@ interface FilePreviewModalProps {
   localFile?: File;
   /** Control that should receive keyboard focus after the full-screen surface closes. */
   focusReturn?: { current: HTMLElement | null };
+  /** Whether static markup is inside a focus-contained dialog rather than inline content. */
+  contained?: boolean;
 }
 
-type FileProps = { entry: LibraryEntry; t: Translate; generated?: boolean; localFile?: File };
+type FileProps = {
+  entry: LibraryEntry;
+  t: Translate;
+  generated?: boolean;
+  localFile?: File;
+  contained?: boolean;
+};
 
 function Loading({ t, media = false }: { t: Translate; media?: boolean }) {
   return (
@@ -270,7 +278,17 @@ function focusDialogStart(from: HTMLElement) {
 
 // Never execute markup in the app or grant it network access. Only the preview
 // is sanitized; source and download always contain the original.
-function StaticMarkup({ name, text, t }: { name: string; text: string; t: Translate }) {
+function StaticMarkup({
+  name,
+  text,
+  t,
+  contained,
+}: {
+  name: string;
+  text: string;
+  t: Translate;
+  contained: boolean;
+}) {
   const sanitized = DOMPurify.sanitize(text, {
     WHOLE_DOCUMENT: true,
     FORBID_TAGS: ['meta', 'base', 'link', 'iframe', 'frame', 'object', 'embed', 'form', 'script'],
@@ -293,14 +311,16 @@ function StaticMarkup({ name, text, t }: { name: string; text: string; t: Transl
         referrerPolicy="no-referrer"
         srcDoc={doc}
       />
-      <button
-        type="button"
-        className={styles.focusBridge}
-        data-focus-bridge
-        onClick={(event) => focusDialogStart(event.currentTarget)}
-      >
-        {t({ en: 'Return to preview controls', zh: '返回预览控制栏' })}
-      </button>
+      {contained && (
+        <button
+          type="button"
+          className={styles.focusBridge}
+          data-focus-bridge
+          onClick={(event) => focusDialogStart(event.currentTarget)}
+        >
+          {t({ en: 'Return to preview controls', zh: '返回预览控制栏' })}
+        </button>
+      )}
     </>
   );
 }
@@ -349,6 +369,7 @@ function TextPreview({
   generated,
   extracted,
   localFile,
+  contained,
 }: FileProps & { extracted?: boolean }) {
   const [view, setView] = useState<'preview' | 'source'>('preview');
   const artifact = entry.source === 'artifact';
@@ -424,7 +445,7 @@ function TextPreview({
             <MermaidDiagram code={text} />
           </Suspense>
         ) : (
-          <StaticMarkup name={entry.name} text={text} t={t} />
+          <StaticMarkup name={entry.name} text={text} t={t} contained={contained === true} />
         )
       ) : (
         <pre className={styles.text} data-plain={plain || undefined} dir="auto" tabIndex={0}>
@@ -489,8 +510,10 @@ export function FilePreviewModal({
   embedded,
   localFile,
   focusReturn,
+  contained,
 }: FilePreviewModalProps) {
   const localUrl = useDraftPreviewUrl(opened ? localFile : undefined);
+  const includeContained = contained ?? !embedded;
   const preview =
     opened && entry ? (
       <div key={entry.key} className={styles.viewer}>
@@ -500,6 +523,7 @@ export function FilePreviewModal({
           t={t}
           localFile={localFile}
           localUrl={localUrl}
+          contained={includeContained}
         />
       </div>
     ) : null;

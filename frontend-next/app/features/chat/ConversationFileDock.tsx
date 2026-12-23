@@ -95,6 +95,7 @@ export function ConversationFileDock({
         t={t}
         generated={file.generated}
         embedded
+        contained
         onClose={onClose}
       />
     </Suspense>

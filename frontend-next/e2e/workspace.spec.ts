@@ -8729,6 +8729,14 @@ test('workbench previews files, offers connected apps and reads pages', async ({
             kind: 'csv',
             uploadedAt: '2026-12-10T00:00:00.000Z',
           },
+          {
+            id: 'file-page',
+            name: 'page.html',
+            mimeType: 'text/html',
+            size: 320,
+            kind: 'text',
+            uploadedAt: '2026-12-10T00:00:00.000Z',
+          },
         ],
       },
     }),
@@ -8742,6 +8750,19 @@ test('workbench previews files, offers connected apps and reads pages', async ({
         mimeType: 'text/plain',
         kind: 'text',
         text: 'Derivative rules summary',
+        truncated: false,
+      },
+    }),
+  );
+  await page.route('**/api/v2/files/file-page/content', (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        id: 'file-page',
+        name: 'page.html',
+        mimeType: 'text/html',
+        kind: 'text',
+        text: '<!doctype html><html><body><h1>Inline page preview</h1><button>Page action</button></body></html>',
         truncated: false,
       },
     }),
@@ -8785,6 +8806,14 @@ test('workbench previews files, offers connected apps and reads pages', async ({
   await row.click();
   await expect(panel.getByText('Derivative rules summary')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Attach to chat' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Back', exact: true }).click();
+
+  await search.fill('page');
+  await panel.getByRole('button', { name: 'page.html' }).click();
+  await expect(
+    page.frameLocator('iframe[title="page.html"]').getByRole('heading', { name: 'Inline page preview' }),
+  ).toBeVisible();
+  await expect(panel.locator('[data-focus-bridge]')).toHaveCount(0);
   await panel.getByRole('button', { name: 'Back', exact: true }).click();
 
   // A URL opens the readable-page view, which cites itself into the draft.
