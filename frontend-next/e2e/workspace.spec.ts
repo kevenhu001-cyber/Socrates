@@ -4545,16 +4545,18 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expect(composer?.height).toBeGreaterThan(0);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const voice = page.getByRole('button', { name: 'Dictate', exact: true });
+  /* Mobile keeps only the dictation microphone: the dictate-and-send shortcut
+     was removed and the voice-conversation entry is desktop-only. */
   const voiceShortcut = page.getByRole('button', { name: 'Dictate and send', exact: true });
   await expect(voice).toBeVisible();
-  await expect(voiceShortcut).toBeVisible();
+  await expect(voiceShortcut).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
-  /* The empty composer trims the trailing pair to the mic and blue voice disc;
+  /* The empty composer trims the trailing pair to just the mic;
      the send arrow appears once a draft exists. */
   await expect(page.getByRole('button', { name: 'Start dictation' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Record voice message' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(0);
-  for (const control of [tools, voice, voiceShortcut]) {
+  for (const control of [tools, voice]) {
     expectTouchTarget(await control.boundingBox());
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
@@ -4566,10 +4568,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await input.fill('Hello');
   await expect(page.getByRole('button', { name: 'Send message' })).toBeEnabled();
   await expect(voice).toBeHidden();
-  await expect(voiceShortcut).toBeHidden();
   await input.clear();
   await expect(voice).toBeVisible();
-  await expect(voiceShortcut).toBeVisible();
   await expect
     .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
     .toBe(composer!.height);
@@ -8682,7 +8682,7 @@ test('closing the desktop workbench returns keyboard focus to chat’s workspace
   expect(errors).toEqual([]);
 });
 
-test('mobile voice shortcut only sends through the explicit send action', async ({ page }) => {
+test('mobile dictation only sends through the explicit send action', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   const chat = await fixture(page);
@@ -8706,10 +8706,11 @@ test('mobile voice shortcut only sends through the explicit send action', async 
   await page.goto('/');
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   const form = page.locator('[data-composer-root]');
-  const shortcut = page.getByRole('button', { name: 'Dictate and send', exact: true });
-  await expect(shortcut).toBeVisible();
+  const dictate = page.getByRole('button', { name: 'Dictate', exact: true });
+  await expect(dictate).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dictate and send', exact: true })).toHaveCount(0);
   const recordShortcut = async () => {
-    await shortcut.click();
+    await dictate.click();
     await expect(input).toBeHidden();
     await expect(form.locator('canvas')).toBeVisible();
     await page.waitForFunction(() => {
@@ -8842,10 +8843,6 @@ test('browser speech service refusal does not lock out microphone retry', async 
   await expect(page.getByText(/Speech recognition is unavailable/)).toBeVisible();
   await expect(input).toHaveValue('');
   await dictate.click();
-  await expect(input).toHaveValue('spoken');
-  expect(chat.wasSent()).toBe(false);
-  await input.clear();
-  await page.getByRole('button', { name: 'Dictate and send', exact: true }).click();
   await expect(input).toHaveValue('spoken');
   expect(chat.wasSent()).toBe(false);
   expect(chat.errors).toEqual([]);
