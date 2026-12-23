@@ -141,6 +141,7 @@ export async function requestImageGeneration(
   provider: ImageProvider,
   model: string,
   prompt: string,
+  callerSignal?: AbortSignal,
 ): Promise<string> {
   const response = await fetch(imageGenerationEndpoint(provider.url, '/images/generations'), {
     method: 'POST',
@@ -150,7 +151,9 @@ export async function requestImageGeneration(
       'Accept-Encoding': 'identity',
     },
     body: JSON.stringify({ model, prompt, size: '1024x1024', response_format: 'b64_json' }),
-    signal: AbortSignal.timeout(120_000),
+    signal: callerSignal
+      ? AbortSignal.any([callerSignal, AbortSignal.timeout(120_000)])
+      : AbortSignal.timeout(120_000),
   });
   const data = (await response.json()) as {
     data?: { b64_json?: string }[];
@@ -171,7 +174,12 @@ export async function generateImageToFile(
   provider: ImageProvider,
   model: string,
   prompt: string,
+  callerSignal?: AbortSignal,
 ) {
-  const encoded = await requestImageGeneration(provider, model, prompt);
+  const encoded = await requestImageGeneration(provider, model, prompt, callerSignal);
+  /* A stop landing in the narrow window after the upstream answer must not
+     still write the file: the user cancelled the turn, so the bytes are
+     dropped rather than surfacing in the library unattributed. */
+  if (callerSignal?.aborted) throw new DOMException('Aborted', 'AbortError');
   return storeGeneratedImage(userId, prompt, encoded);
 }

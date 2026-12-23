@@ -59,6 +59,7 @@ export function createGenerateImageExecutor(deps?: {
       { url: provider.url, keyPlaintext: provider.keyPlaintext },
       model,
       prompt,
+      ctx.abortSignal,
     );
     /* The exact Markdown is given so the reply embeds the stored copy, not
        an invented URL; the alt text keeps the user's phrasing short. */
@@ -74,6 +75,12 @@ export function createGenerateImageExecutor(deps?: {
         'image_provider_error',
         `The image provider rejected the request (${error.message}). ${transient ? 'You may retry once with a simpler prompt.' : 'Do not retry the same prompt; adjust it or tell the user the provider refused it.'}`,
         transient,
+      );
+    }
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return fail(
+        'image_generation_cancelled',
+        'The image generation was cancelled by the user. Do not retry it on your own; wait for what they ask next.',
       );
     }
     console.warn('[generate_image] generation failed', { turnId: ctx.turnId });
