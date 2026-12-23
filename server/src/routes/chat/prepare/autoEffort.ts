@@ -36,11 +36,19 @@ const HIGH_CUES = [
 const CASUAL =
   /^(?:hi|hello|hey|ok(?:ay)?|yes|no|yeah|nope|thanks(?: a lot)?|thank you|thx|sure|continue|go on|sounds good|got it|好|好的|好嘞|嗯+|行|可以|谢谢|谢了|多谢|是的|对|没错|继续|你好|您好|在吗|再见|拜拜|明白|知道了|了解了)[\s!！。.…~～]*$/i;
 
-function lastUserMessage(messages: ProviderMessage[]): ProviderMessage | undefined {
+function lastUserIndex(messages: ProviderMessage[]): number {
   for (let index = messages.length - 1; index >= 0; index--) {
-    if (messages[index].role === 'user') return messages[index];
+    if (messages[index].role === 'user') return index;
   }
-  return undefined;
+  return -1;
+}
+
+/* Attachment pointers (`[Attached file: "Proof of Address.pdf" …]`) are
+   single-line blocks the client appends for the model; filenames are not
+   user intent, so a file called "Proof of Address" must not read as a proof
+   request. Strip them before scanning for cues. */
+function stripAttachmentPointers(text: string): string {
+  return text.replace(/^\[Attached file:[^\n]*\]$/gm, '');
 }
 
 function messageTextAndParts(message: ProviderMessage): { text: string; hasParts: boolean } {
@@ -61,10 +69,10 @@ export function inferAutoReasoningEffort(input: {
   messages: ProviderMessage[];
   mode: 'chat' | 'tutor';
 }): 'low' | 'high' | undefined {
-  const message = lastUserMessage(input.messages);
-  if (!message) return undefined;
-  const { text, hasParts } = messageTextAndParts(message);
-  const trimmed = text.trim();
+  const index = lastUserIndex(input.messages);
+  if (index < 0) return undefined;
+  const { text, hasParts } = messageTextAndParts(input.messages[index]);
+  const trimmed = stripAttachmentPointers(text).trim();
   if (!trimmed) return undefined;
 
   if (HIGH_CUES.some((cue) => cue.test(trimmed))) return 'high';
@@ -75,6 +83,19 @@ export function inferAutoReasoningEffort(input: {
     trimmed.length <= 30 &&
     CASUAL.test(trimmed.replace(/\s+/g, ' '))
   ) {
+    /* An acknowledgement is small talk only when what it answers is. When
+       the assistant just offered or produced complex work — "want me to
+       derive it step by step?" — "yes" greenlights that work, and 'low'
+       would sandbag exactly the turn that needs the depth. */
+    for (let i = index - 1; i >= 0; i--) {
+      if (input.messages[i].role !== 'assistant') continue;
+      const prior = stripAttachmentPointers(
+        messageTextAndParts(input.messages[i]).text,
+      ).trim();
+      if (!prior) return 'low';
+      if (HIGH_CUES.some((cue) => cue.test(prior))) return undefined;
+      return 'low';
+    }
     return 'low';
   }
   return undefined;

@@ -17,7 +17,7 @@ import {
   checkBeagleMonthlyLimit,
   estimateContextMessageTokens,
 } from '../../../services/core/usageTracker.js';
-import { resolveContextBudget } from '../../../lib/modelCapabilities.js';
+import { resolveContextBudget, resolveModelCapability } from '../../../lib/modelCapabilities.js';
 import { isMultimodalProvider } from '../../../lib/multimodal.js';
 import { getBeagleSystemPrompt, getTeacherModePrompt } from '../../../lib/prompts.js';
 import {
@@ -219,8 +219,16 @@ export async function prepareChatRequest(
 
   validateThinkingMode(provider.model, effectiveEffort, safeExtraBody);
 
+  /* The effort rule is a wire statement, so it may only speak when the
+     wire carries an effort at all: the adapter drops the field for any
+     model whose capability is not 'supported', and a high-effort
+     instruction with no high effort behind it is a false promise. */
+  const promptEffort =
+    effectiveEffort && resolveModelCapability(provider.model).effort === 'supported'
+      ? effectiveEffort
+      : undefined;
   const { systemPrompt, conversation } = composeChatTurnPrompt(storedPrompt, context, {
-    reasoningEffort: effectiveEffort,
+    reasoningEffort: promptEffort,
     teacherPrompt,
     assistantPrompt,
     recall: [

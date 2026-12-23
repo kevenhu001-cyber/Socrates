@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { inferAutoReasoningEffort } from '../src/routes/chat/prepare/autoEffort.js';
 
 const user = (content) => ({ role: 'user', content });
+const assistant = (content) => ({ role: 'assistant', content });
 const turn = (text, mode = 'chat') =>
   inferAutoReasoningEffort({ messages: [user(text)], mode });
 
@@ -58,4 +59,19 @@ test('ordinary questions stay at the provider default', () => {
 test('missing or empty user text infers nothing', () => {
   assert.equal(inferAutoReasoningEffort({ messages: [], mode: 'chat' }), undefined);
   assert.equal(turn('   '), undefined);
+});
+
+test('an acknowledgement following complex work is not small talk', () => {
+  const offer = assistant('这是勾股定理。要不要我逐步推导一遍证明过程？');
+  assert.equal(inferAutoReasoningEffort({ messages: [offer, user('好的')], mode: 'chat' }), undefined);
+  assert.equal(inferAutoReasoningEffort({ messages: [assistant('Sure — would you like me to prove it step by step?'), user('yes')], mode: 'chat' }), undefined);
+  /* Small talk after small talk still downgrades. */
+  assert.equal(inferAutoReasoningEffort({ messages: [assistant('不客气！'), user('谢谢')], mode: 'chat' }), 'low');
+});
+
+test('attachment filenames are not user intent', () => {
+  const pointer = '[Attached file: "Proof of Address.pdf" (application/pdf, 1024 bytes) — fileId: abc. Call read_attachment with this fileId to read its contents.]';
+  assert.equal(turn(`帮我总结一下这份文件\n\n${pointer}`), undefined);
+  /* The filename may not trigger it, but the user's own words still can. */
+  assert.equal(turn(`推导一下这份文件里的公式\n\n${pointer}`), 'high');
 });
