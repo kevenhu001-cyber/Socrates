@@ -51,6 +51,10 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
 
     const [sheets, setSheets] = useState<XlsxSheet[]>(() => parsed.workbook?.sheets ?? []);
     const [active, setActive] = useState(0);
+    /* Rows mount in chunks: a sparse sheet whose data starts thousands of
+       rows down must not freeze the tab before editing even begins. */
+    const ROW_CHUNK = 200;
+    const [visibleRows, setVisibleRows] = useState(ROW_CHUNK);
     const [selected, setSelected] = useState<Cell>({ row: 0, col: 0 });
     const [editing, setEditing] = useState<(Cell & { value: string }) | null>(null);
     const gridRef = useRef<HTMLTableSectionElement>(null);
@@ -231,6 +235,7 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
                   commitEdit();
                   setActive(index);
                   setSelected({ row: 0, col: 0 });
+                  setVisibleRows(ROW_CHUNK);
                 }}
               >
                 {item.name}
@@ -259,7 +264,7 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
               </tr>
             </thead>
             <tbody ref={gridRef} onKeyDown={onGridKey}>
-              {sheet?.rows.map((row, rowIndex) => (
+              {sheet?.rows.slice(0, visibleRows).map((row, rowIndex) => (
                 <tr key={rowIndex}>
                   <th className={styles.rowHead}>{rowIndex + 1}</th>
                   {Array.from({ length: cols }, (_, col) => {
@@ -317,6 +322,18 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
               ))}
             </tbody>
           </table>
+          {sheet && sheet.rows.length > visibleRows && (
+            <button
+              type="button"
+              className={styles.structureButton + ' ' + styles.moreRows}
+              onClick={() => setVisibleRows((count) => count + ROW_CHUNK)}
+            >
+              {t({
+                en: `Show more rows (${sheet.rows.length - visibleRows} hidden)`,
+                zh: `显示更多行（还有 ${sheet.rows.length - visibleRows} 行）`,
+              })}
+            </button>
+          )}
         </div>
       </div>
     );

@@ -143,3 +143,7 @@
   background: var(--sc-canvas);
   outline: none;
 }
+
+.moreRows {
+  margin: var(--sc-sp-2) 0;
+}
