@@ -25,6 +25,7 @@ const captionedTools = new Set<string>([
   TOOL_NAMES.codeInterpreter,
   TOOL_NAMES.readAttachment,
   TOOL_NAMES.imageSearch,
+  TOOL_NAMES.imageGeneration,
 ]);
 
 // The model supplies a public caption alongside the executable arguments.
