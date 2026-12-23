@@ -427,9 +427,31 @@ const followupInFlight: Map<
   Promise<{ suggestions: Suggestion[]; source: string }>
 > = new Map();
 
+/* The client hashes the answer it is actually displaying; the server
+   answers only when that is the newest assistant row. Viewing an older
+   reply version or a replaced regeneration therefore yields no chips
+   instead of questions about an answer the user is not looking at.
+   cyrb53 — a non-cryptographic string hash — is fine here: the value is a
+   staleness check, not a security boundary, and it must be implementable
+   synchronously in the browser. */
+export function tailTextHash(text: string): string {
+  const compacted = text.replace(/\s+/g, '');
+  let h1 = 0xdeadbeef ^ compacted.length,
+    h2 = 0x41c6ce57 ^ compacted.length;
+  for (let i = 0; i < compacted.length; i++) {
+    const ch = compacted.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+}
+
 const FollowupQuery = z.object({
   sessionId: z.string().uuid(),
   lang: z.enum(['zh', 'en']).optional(),
+  tailHash: z.string().regex(/^[a-f0-9]{16}$/),
 });
 
 router.get('/followups', requireAuth, chatLimiter, async (req, res, next) => {
@@ -468,8 +490,12 @@ router.get('/followups', requireAuth, chatLimiter, async (req, res, next) => {
       .map((row) => ({ role: row.role, content: row.content || row.fallbackContent || '' }))
       .filter((row) => row.content.trim());
     const lastRow = rows.find((row) => row.role === 'user' || row.role === 'assistant');
-    if (!lastRow || !tail.some((row) => row.role === 'assistant')) {
+    const lastAssistant = rows.find((row) => row.role === 'assistant');
+    if (!lastRow || !lastAssistant || !tail.some((row) => row.role === 'assistant')) {
       return res.json({ suggestions: [], source: 'empty-no-answer' });
+    }
+    if (tailTextHash(lastAssistant.content || lastAssistant.fallbackContent || '') !== parsed.data.tailHash) {
+      return res.json({ suggestions: [], source: 'empty-stale-tail' });
     }
 
     const key = `${userId}:${sessionId}:${lastRow.id}:${lang}`;

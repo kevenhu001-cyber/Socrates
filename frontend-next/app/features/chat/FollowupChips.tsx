@@ -9,6 +9,35 @@ interface Followup {
   prompt: string;
 }
 
+/* Must match tailTextHash in server/src/routes/chat/suggestions.ts — the
+   server only answers when the hash names the newest assistant row, so a
+   replaced regeneration or an older selected version yields no chips
+   instead of questions about an answer the user is not looking at. */
+function tailTextHash(text: string): string {
+  const compacted = text.replace(/\s+/g, '');
+  let h1 = 0xdeadbeef ^ compacted.length,
+    h2 = 0x41c6ce57 ^ compacted.length;
+  for (let i = 0; i < compacted.length; i++) {
+    const ch = compacted.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+}
+
+function messageText(parts: readonly unknown[] | undefined): string {
+  if (!Array.isArray(parts)) return '';
+  return parts
+    .map((part) =>
+      part && typeof part === 'object' && (part as { type?: string }).type === 'text'
+        ? ((part as { text?: string }).text ?? '')
+        : '',
+    )
+    .join('\n');
+}
+
 /* Follow-up suggestions under the completed answer: three chips with the
    questions the user is most likely to want next. The server only returns
    a complete triple or nothing, so the block simply never renders on any
@@ -30,19 +59,26 @@ export function FollowupChips({
   const tail = useAuiState((state) => {
     const last = state.thread.messages.at(-1);
     if (!last || last.role !== 'assistant') return null;
-    return { id: last.id, running: last.status?.type === 'running' };
+    const type = last.status?.type;
+    return {
+      id: last.id,
+      hash: tailTextHash(messageText(last.content as unknown[])),
+      unsettled: type === 'running' || type === 'incomplete' || type === 'requires-action',
+    };
   });
   const running = useAuiState((state) => state.thread.isRunning);
-  const enabled = Boolean(sessionId && tail && !tail.running && !running && !hidden);
+  /* Stopped and failed answers never mint questions: their text is partial,
+     and a retry replaces the reply under the same client id, so the hash —
+     not the message id — is what keys the cache. A replacement with
+     different text simply misses instead of serving stale questions. */
+  const enabled = Boolean(sessionId && tail && !tail.unsettled && !running && !hidden);
   const query = useQuery({
-    queryKey: ['followups', sessionId, tail?.id, language],
+    queryKey: ['followups', sessionId, tail?.hash, language],
     queryFn: () =>
       api<{ suggestions: Followup[] }>(
-        `/api/suggestions/followups?sessionId=${sessionId}&lang=${language}`,
+        `/api/suggestions/followups?sessionId=${sessionId}&lang=${language}&tailHash=${tail?.hash}`,
       ),
     enabled,
-    /* The answer cannot change under a stable message id, so the result is
-       cache-complete for the session's lifetime. */
     staleTime: Infinity,
     retry: false,
   });
