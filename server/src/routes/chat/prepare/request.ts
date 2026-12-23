@@ -17,7 +17,7 @@ import {
   checkBeagleMonthlyLimit,
   estimateContextMessageTokens,
 } from '../../../services/core/usageTracker.js';
-import { resolveContextBudget } from '../../../lib/modelCapabilities.js';
+import { resolveContextBudget, resolveModelCapability } from '../../../lib/modelCapabilities.js';
 import { isMultimodalProvider } from '../../../lib/multimodal.js';
 import { getBeagleSystemPrompt, getTeacherModePrompt } from '../../../lib/prompts.js';
 import {
@@ -29,6 +29,7 @@ import { splitPromptContext } from '../../../lib/chatPromptContext.js';
 import { resolveSessionPromptOrAssemble } from '../../../services/core/sessionPromptSnapshot.js';
 import type { ProviderMessage } from '../../../lib/providerMessageSchema.js';
 import { composeChatTurnPrompt, resolveAssistantInstructions } from './prompts.js';
+import { inferAutoReasoningEffort } from './autoEffort.js';
 import {
   buildLearningModeTurn,
   buildReplyLanguageTurn,
@@ -107,6 +108,11 @@ export async function prepareChatRequest(
     throw new ApiError(400, 'INVALID_REQUEST', 'Invalid or conflicting sessionId');
   }
   const context = splitPromptContext(messages, mode);
+  /* Auto is a delegation, not a pass-through: infer the effort from the
+     turn's own signals. An explicit picker choice always wins; the
+     inference only fills the gap the user left open. */
+  const effectiveEffort =
+    reasoning_effort ?? inferAutoReasoningEffort({ messages: context.conversation, mode });
   const providerPromise = parsed.providerId
     ? getSelectedApiKey(req.userId, parsed.providerId)
     : getActiveApiKey(req.userId);
@@ -211,10 +217,18 @@ export async function prepareChatRequest(
     );
   }
 
-  validateThinkingMode(provider.model, reasoning_effort, safeExtraBody);
+  validateThinkingMode(provider.model, effectiveEffort, safeExtraBody);
 
+  /* The effort rule is a wire statement, so it may only speak when the
+     wire carries an effort at all: the adapter drops the field for any
+     model whose capability is not 'supported', and a high-effort
+     instruction with no high effort behind it is a false promise. */
+  const promptEffort =
+    effectiveEffort && resolveModelCapability(provider.model).effort === 'supported'
+      ? effectiveEffort
+      : undefined;
   const { systemPrompt, conversation } = composeChatTurnPrompt(storedPrompt, context, {
-    reasoningEffort: reasoning_effort,
+    reasoningEffort: promptEffort,
     teacherPrompt,
     assistantPrompt,
     recall: [
@@ -362,7 +376,7 @@ export async function prepareChatRequest(
       mode,
       temperature,
       maxTokens: max_tokens,
-      reasoning_effort,
+      reasoning_effort: effectiveEffort,
       responseSpeed: response_speed,
     },
   };
