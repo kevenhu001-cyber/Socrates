@@ -27,22 +27,35 @@ function columnName(index: number): string {
 
 const NUMERIC = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
 
-function cellXml(row: number, col: number, value: string): string {
+function cellXml(row: number, col: number, value: string, sourceType: string): string {
   if (value === '') return '';
   const ref = columnName(col) + (row + 1);
   const trimmed = value.trim();
-  /* leading-zero strings (007, phone-like ids) are text, not numbers */
-  if (NUMERIC.test(trimmed) && trimmed.length <= 15 && !/^-?0\d/.test(trimmed)) {
+  /* Cells that were text in the source stay text even when they look numeric
+     (ids, phone-like strings); only source-numeric or freshly typed canonical
+     numbers serialize as numbers. Booleans round-trip as booleans. */
+  if (sourceType === 'b' && (value === 'TRUE' || value === 'FALSE')) {
+    return `<c r="${ref}" t="b"><v>${value === 'TRUE' ? 1 : 0}</v></c>`;
+  }
+  const textTyped = sourceType === 's' || sourceType === 'inlineStr' || sourceType === 'str';
+  if (
+    !textTyped &&
+    NUMERIC.test(trimmed) &&
+    trimmed.length <= 15 &&
+    !/^-?0\d/.test(trimmed)
+  ) {
     return `<c r="${ref}"><v>${escapeXml(trimmed)}</v></c>`;
   }
   const space = value !== value.trim() ? ' xml:space="preserve"' : '';
   return `<c r="${ref}" t="inlineStr"><is><t${space}>${escapeXml(value)}</t></is></c>`;
 }
 
-function sheetXml(rows: string[][]): string {
+function sheetXml(rows: string[][], cellTypes: string[][] | undefined): string {
   const body = rows
     .map((cells, row) => {
-      const content = cells.map((value, col) => cellXml(row, col, value)).join('');
+      const content = cells
+        .map((value, col) => cellXml(row, col, value, cellTypes?.[row]?.[col] ?? ''))
+        .join('');
       return `<row r="${row + 1}">${content}</row>`;
     })
     .join('');
@@ -104,7 +117,7 @@ export function serializeXlsx(sheets: XlsxSheet[]): Uint8Array {
     ),
   };
   sheets.forEach((sheet, index) => {
-    files[`xl/worksheets/sheet${index + 1}.xml`] = strToU8(sheetXml(sheet.rows));
+    files[`xl/worksheets/sheet${index + 1}.xml`] = strToU8(sheetXml(sheet.rows, sheet.cellTypes));
   });
   return zipSync(files, { level: 6 });
 }
@@ -116,7 +129,9 @@ export function workbookHasFormulas(archive: {
   text(name: string): string | undefined;
 }): boolean {
   return archive.names().some((path) => {
-    if (!/xl\/worksheets\/sheet\d+\.xml$/.test(path)) return false;
-    return /<f[ >]/.test(archive.text(path) ?? '');
+    if (!/^xl\/worksheets\/.+\.xml$/.test(path)) return false;
+    /* producers prefix tags differently (<f>, <x:f>, <x14ac:…>); match the
+       local name regardless of namespace prefix */
+    return /<(?:[A-Za-z0-9]+:)?f[\s>]/.test(archive.text(path) ?? '');
   });
 }

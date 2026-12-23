@@ -131,7 +131,8 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
         setEditing({ ...cell, value: initial ?? current });
         requestAnimationFrame(() => {
           inputRef.current?.focus();
-          if (initial != null) inputRef.current?.select();
+          const end = inputRef.current?.value.length ?? 0;
+          inputRef.current?.setSelectionRange(end, end);
         });
       },
       [sheet],
