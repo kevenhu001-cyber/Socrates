@@ -70,7 +70,7 @@ export function SiteResult({ site }: { site: NonNullable<ReturnType<typeof siteA
             variant="soft"
             pill
             loading={preview.isPending}
-            aria-haspopup="dialog"
+            aria-expanded={Boolean(preview.data)}
             aria-busy={preview.isPending}
             onClick={() => preview.mutate()}
           >

@@ -1,18 +1,9 @@
 import styles from './auth.module.css';
-import {
-  Alert,
-  Anchor,
-  Button,
-  Group,
-  PasswordInput,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-} from '@mantine/core';
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
+import { Button, ButtonLink } from '@openai/apps-sdk-ui/components/Button';
+import { Input } from '@openai/apps-sdk-ui/components/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrandMark } from '../../ui/BrandMark';
-import { ArrowLeftIcon, KeyIcon, MailIcon } from '../../ui/icons';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { api } from '../../lib/api';
@@ -30,18 +21,6 @@ import {
 } from './nativeHandoff';
 
 type AuthMode = 'password' | 'code' | 'register' | 'forgot' | 'reset' | 'mfa';
-type Stage = 'identifier' | 'methods' | 'form';
-
-type LoginMethods = {
-  exists: boolean;
-  methods: {
-    password: boolean;
-    emailCode: boolean;
-    passkey: boolean;
-    providers: string[];
-    totp: boolean;
-  };
-};
 
 type OAuthProviders = { github: boolean; google: boolean };
 
@@ -62,21 +41,12 @@ export default function AuthPage() {
   const nativeLogin = nativeRequest !== null;
   const oauthReturn = nativeLogin ? `/?${parameters}` : target;
   const [mode, setMode] = useState<AuthMode>(resetToken ? 'reset' : 'password');
-  const [stage, setStage] = useState<Stage>(resetToken || verifyToken ? 'form' : 'identifier');
-  const [identifierEmail, setIdentifierEmail] = useState('');
-  const [emailDraft, setEmailDraft] = useState('');
-  const [methodsInfo, setMethodsInfo] = useState<LoginMethods | null>(null);
+  const [email, setEmail] = useState('');
   const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [passkeyBusy, setPasskeyBusy] = useState(false);
-  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
   const turnstileRef = useRef<TurnstileHandle>(null);
-  const focusHeadingOnChange = useRef(false);
-  useEffect(() => {
-    if (!focusHeadingOnChange.current) return;
-    stepHeading.current?.focus();
-    focusHeadingOnChange.current = false;
-  }, [stage, mode]);
 
   const verification = useQuery({
     queryKey: ['verify-email', verifyToken],
@@ -101,14 +71,6 @@ export default function AuthPage() {
     retry: false,
   });
 
-  const methodsLookup = useMutation({
-    mutationFn: (email: string) =>
-      api<LoginMethods>('/api/v2/auth/methods', {
-        method: 'POST',
-        body: JSON.stringify({ email }),
-      }),
-  });
-
   const action = useMutation({
     mutationFn: ({ route, data }: { route: string; data: Record<string, string> }) =>
       api<{ user?: Account; mfaRequired?: boolean; mfaToken?: string }>(
@@ -123,7 +85,6 @@ export default function AuthPage() {
       if (result.mfaRequired && result.mfaToken) {
         setMfaToken(result.mfaToken);
         setMode('mfa');
-        setStage('form');
         setNotice('');
         return;
       }
@@ -140,6 +101,8 @@ export default function AuthPage() {
             zh: '密码已更新，请使用新密码登录。',
           }),
         );
+      } else if (route === 'send-code') {
+        setNotice(t({ en: 'Code sent. Check your email.', zh: '验证码已发送，请查收邮件。' }));
       } else {
         setNotice(t({ en: 'Check your email for the next step.', zh: '请查收邮件，继续下一步。' }));
       }
@@ -177,12 +140,12 @@ export default function AuthPage() {
     },
   });
 
-  const passkeyLogin = async (email?: string) => {
+  const passkeyLogin = async () => {
     if (passkeyBusy) return;
     setPasskeyBusy(true);
     setNotice('');
     try {
-      const result = await signInWithPasskey(email);
+      const result = await signInWithPasskey(email.trim() || undefined);
       if (result.user) client.setQueryData(accountQuery.queryKey, result.user as Account);
     } catch (error) {
       const cancelled =
@@ -206,12 +169,42 @@ export default function AuthPage() {
   }, [androidCallback]);
 
   const headings: Record<AuthMode, string> = {
-    password: t({ en: 'Sign in', zh: '登录' }),
+    password: t({ en: 'Welcome back', zh: '欢迎回来' }),
     code: t({ en: 'Sign in with email code', zh: '使用邮箱验证码登录' }),
-    register: t({ en: 'Create an account', zh: '创建账户' }),
+    register: t({ en: 'Create your account', zh: '创建账户' }),
     forgot: t({ en: 'Recover your password', zh: '找回密码' }),
     reset: t({ en: 'Set a new password', zh: '设置新密码' }),
     mfa: t({ en: 'Two-factor verification', zh: '两步验证' }),
+  };
+  const submitLabels: Record<AuthMode, string> = {
+    password: t({ en: 'Continue', zh: '继续' }),
+    code: t({ en: 'Verify and sign in', zh: '验证并登录' }),
+    register: t({ en: 'Create account', zh: '创建账户' }),
+    forgot: t({ en: 'Send recovery email', zh: '发送找回邮件' }),
+    reset: t({ en: 'Save new password', zh: '保存新密码' }),
+    mfa: t({ en: 'Verify', zh: '验证' }),
+  };
+  const subtitles: Partial<Record<AuthMode, string>> = {
+    password: t({
+      en: 'Sign in with your email and password, or continue with a connected provider.',
+      zh: '使用邮箱和密码登录，或通过已连接的服务继续。',
+    }),
+    register: t({
+      en: 'One account for conversations, library, learning progress and studio work.',
+      zh: '一个账户保存对话、资料空间、学习进度和文稿。',
+    }),
+    code: t({
+      en: 'Enter your email once, request a code, then verify it here.',
+      zh: '只需输入一次邮箱，请求验证码后在这里完成验证。',
+    }),
+    forgot: t({
+      en: 'We will send a password recovery link to your email.',
+      zh: '我们会把密码找回链接发送到你的邮箱。',
+    }),
+    mfa: t({
+      en: 'Enter the 6-digit code from your authenticator app, or a recovery code.',
+      zh: '输入验证器应用中的 6 位验证码，或恢复码。',
+    }),
   };
 
   const githubStart = `/api/v2/auth/oauth/github/start?return_to=${encodeURIComponent(oauthReturn)}`;
@@ -226,21 +219,21 @@ export default function AuthPage() {
             Socrates
           </span>
         </header>
-        <main className={styles.form}>
-          <Stack gap="md">
-            <Title order={1} className={styles.title}>
-              {t({ en: 'Android sign-in link', zh: 'Android 登录链接' })}
-            </Title>
-            <Text>
-              {t({
-                en: 'The Android app did not open automatically. Allow Socrates to open supported links in system settings, then start sign-in again from the app.',
-                zh: 'Android 应用未能自动打开。请在系统设置中允许 Socrates 打开支持的链接，然后从应用重新发起登录。',
-              })}
-            </Text>
-            <Anchor component={Link} to="/sign-in">
+        <main className={styles.main}>
+          <section className={styles.authPanel}>
+            <div className={styles.intro}>
+              <h1 className={styles.title}>{t({ en: 'Android sign-in link', zh: 'Android 登录链接' })}</h1>
+              <p className={styles.subtitle}>
+                {t({
+                  en: 'The Android app did not open automatically. Allow Socrates to open supported links in system settings, then start sign-in again from the app.',
+                  zh: 'Android 应用未能自动打开。请在系统设置中允许 Socrates 打开支持的链接，然后从应用重新发起登录。',
+                })}
+              </p>
+            </div>
+            <Link className={styles.textButton} to="/sign-in">
               {t({ en: 'Back to sign in', zh: '返回登录' })}
-            </Anchor>
-          </Stack>
+            </Link>
+          </section>
         </main>
       </div>
     );
@@ -255,46 +248,52 @@ export default function AuthPage() {
             Socrates
           </span>
         </header>
-        <main className={styles.form}>
-          <Stack gap="md" role="status" aria-live="polite">
-            <Title order={1} className={styles.title}>
-              {t({ en: 'Sign in to Socrates Android', zh: '登录 Socrates Android' })}
-            </Title>
-            <Text>
-              {t({
-                en: `Use the current web account (${account.data.email}) to sign in to the Android app. Continue only if you just started sign-in from that app.`,
-                zh: `将使用当前网页账号（${account.data.email}）登录 Android 应用。仅当你刚从该应用发起登录时才继续。`,
-              })}
-            </Text>
-            {androidHandoff.error && (
-              <Alert color="red" role="alert">
+        <main className={styles.main}>
+          <section className={styles.authPanel} aria-live="polite">
+            <div className={styles.intro}>
+              <h1 className={styles.title}>
+                {t({ en: 'Sign in to Socrates Android', zh: '登录 Socrates Android' })}
+              </h1>
+              <p className={styles.subtitle}>
                 {t({
+                  en: `Use the current web account (${account.data.email}) to sign in to the Android app. Continue only if you just started sign-in from that app.`,
+                  zh: `将使用当前网页账号（${account.data.email}）登录 Android 应用。仅当你刚从该应用发起登录时才继续。`,
+                })}
+              </p>
+            </div>
+            {androidHandoff.error && (
+              <Alert
+                color="danger"
+                variant="soft"
+                description={t({
                   en: 'Could not return to the Android app. Start sign-in again from Android.',
                   zh: '无法返回 Android 应用。请从 Android 应用重新发起登录。',
                 })}
-              </Alert>
+              />
             )}
             <Button
-              radius="xl"
+              color="primary"
+              size="xl"
+              block
               loading={androidHandoff.isPending}
               onClick={() => androidHandoff.mutate(nativeRequest)}
             >
               {t({ en: 'Continue in Android', zh: '继续登录 Android' })}
             </Button>
             <Button
-              radius="xl"
-              variant="light"
+              color="secondary"
+              variant="soft"
+              size="xl"
+              block
               loading={switchNativeAccount.isPending}
               onClick={() => switchNativeAccount.mutate()}
             >
               {t({ en: 'Use another account', zh: '使用其他账号' })}
             </Button>
             {switchNativeAccount.error && (
-              <Alert color="red" role="alert">
-                {switchNativeAccount.error.message}
-              </Alert>
+              <Alert color="danger" variant="soft" description={switchNativeAccount.error.message} />
             )}
-          </Stack>
+          </section>
         </main>
       </div>
     );
@@ -302,70 +301,16 @@ export default function AuthPage() {
 
   if (account.data && !verifyToken && !resetToken) return <Navigate to={target} replace />;
 
-  function goToMethods(email: string) {
-    focusHeadingOnChange.current = true;
+  function openMode(next: AuthMode) {
     setNotice('');
     action.reset();
-    methodsLookup.mutate(email, {
-      onSuccess: (result) => {
-        setMethodsInfo(result);
-        setIdentifierEmail(email);
-        if (!result.exists) {
-          setMode('register');
-          setStage('form');
-        } else {
-          setStage('methods');
-        }
-      },
-    });
-  }
-
-  function openMode(next: AuthMode, email?: string) {
-    focusHeadingOnChange.current = true;
-    setNotice('');
-    action.reset();
-    setMfaToken(null);
-    if (email) setIdentifierEmail(email);
+    if (next !== 'mfa') setMfaToken(null);
     setMode(next);
-    setStage('form');
-  }
-
-  function backToIdentifier() {
-    focusHeadingOnChange.current = true;
-    setNotice('');
-    action.reset();
-    methodsLookup.reset();
-    setMethodsInfo(null);
-    setMfaToken(null);
-    setStage('identifier');
-  }
-
-  function backFromForm() {
-    if (methodsInfo) {
-      focusHeadingOnChange.current = true;
-      setNotice('');
-      action.reset();
-      setMfaToken(null);
-      setStage('methods');
-    } else {
-      backToIdentifier();
-    }
-  }
-
-  function submitIdentifier(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const email = String(form.get('email') ?? '').trim();
-    if (email) {
-      setEmailDraft(email);
-      goToMethods(email);
-    }
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const formEl = event.currentTarget;
-    const form = new FormData(formEl);
+    const form = new FormData(event.currentTarget);
     const data = Object.fromEntries(Array.from(form, ([key, value]) => [key, String(value)]));
     const routes: Record<AuthMode, string> = {
       password: 'login',
@@ -388,11 +333,24 @@ export default function AuthPage() {
     action.mutate({ route: routes[mode], data });
   }
 
-  const methodButtons = methodsInfo?.methods;
-  const hasOAuth = (providers.data?.github ?? true) || (providers.data?.google ?? true);
-  const showPassword = methodButtons?.password ?? true;
-  const showEmailCode = methodButtons?.emailCode ?? true;
-  const showPasskey = (methodButtons?.passkey ?? false) && webauthnSupported();
+  function sendEmailCode() {
+    if (!emailInput.current?.reportValidity()) return;
+    const turnstileToken = turnstileRef.current?.token();
+    setNotice('');
+    action.mutate({
+      route: 'send-code',
+      data: {
+        email: email.trim(),
+        ...(turnstileToken ? { turnstileToken } : {}),
+      },
+    });
+    turnstileRef.current?.reset();
+  }
+
+  const showOAuth = mode === 'password' || mode === 'register';
+  const errorMessage = action.error?.message ?? oauthError;
+  const emailVisible = mode !== 'reset' && mode !== 'mfa';
+  const passwordVisible = mode === 'password' || mode === 'register' || mode === 'reset';
 
   return (
     <div className={styles.page}>
@@ -405,356 +363,233 @@ export default function AuthPage() {
           <BrandMark size={28} />
           Socrates
         </Link>
-        {stage !== 'identifier' && !verifyToken && mode !== 'reset' && (
-          <Button
-            type="button"
-            size="sm"
-            radius="xl"
-            variant="subtle"
-            leftSection={<ArrowLeftIcon size={16} />}
-            onClick={backFromForm}
-          >
-            {t({ en: 'Back', zh: '返回' })}
-          </Button>
-        )}
       </header>
-      <main className={stage === 'identifier' || stage === 'methods' ? styles.methodPage : styles.form}>
-        {stage === 'identifier' ? (
-          <>
-            <div className={styles.methodIntro}>
-              <Title order={1} ref={stepHeading} tabIndex={-1} className={styles.title}>
-                {t({ en: 'Sign in to your account', zh: '登录您的账户' })}
-              </Title>
-              <Text className={styles.methodAgreement} size="sm">
-                {t({ en: 'Read our ', zh: '请阅读 Socrates 的' })}
-                <Anchor href="https://topodrive.top/terms" inherit>
-                  {t({ en: 'Terms of service', zh: '服务条款' })}
-                </Anchor>
-                {t({ en: ' and ', zh: '与' })}
-                <Anchor href="https://topodrive.top/privacy" inherit>
-                  {t({ en: 'Privacy policy', zh: '隐私政策' })}
-                </Anchor>
-                {t({ en: '.', zh: '。' })}
-              </Text>
-            </div>
-            {oauthError && (
-              <Alert color="red" role="alert">
-                {oauthError}
-              </Alert>
-            )}
-            {methodsLookup.error && (
-              <Alert color="red" role="alert">
-                {methodsLookup.error.message}
-              </Alert>
-            )}
-            <form onSubmit={submitIdentifier} className={styles.credentials}>
-              <Stack>
-                <TextInput
-                  size="md"
-                  name="email"
-                  label={t({ en: 'Email', zh: '邮箱' })}
-                  type="email"
-                  required
-                  autoComplete="email"
-                  autoFocus
-                  value={emailDraft}
-                  onChange={(event) => setEmailDraft(event.currentTarget.value)}
-                />
-                <Button radius="xl" className={styles.signInAction} type="submit" loading={methodsLookup.isPending}>
-                  {t({ en: 'Continue', zh: '继续' })}
-                </Button>
-              </Stack>
-            </form>
-            {webauthnSupported() && (
-              <Button
-                type="button"
-                size="md"
-                radius="xl"
-                variant="light"
-                className={styles.signInAction}
-                loading={passkeyBusy}
-                onClick={() => void passkeyLogin()}
-              >
-                {t({ en: 'Sign in with a passkey', zh: '使用通行密钥登录' })}
-              </Button>
-            )}
-            <Text size="sm" className={styles.methodRegistration}>
-              {t({ en: "Don't have an account? ", zh: '没有账户？' })}
-              <Anchor
-                component="button"
-                type="button"
-                inherit
-                onClick={() => openMode('register', emailDraft.trim() || undefined)}
-              >
-                {t({ en: 'Create an account', zh: '注册' })}
-              </Anchor>
-            </Text>
-          </>
-        ) : stage === 'methods' && methodsInfo ? (
-          <>
-            <div className={styles.methodIntro}>
-              <Title order={1} ref={stepHeading} tabIndex={-1} className={styles.title}>
-                {t({ en: 'Choose a sign-in method', zh: '选择登录方式' })}
-              </Title>
-              <Text size="sm" c="dimmed">
-                {identifierEmail}
-              </Text>
-            </div>
-            {oauthError && (
-              <Alert color="red" role="alert">
-                {oauthError}
-              </Alert>
-            )}
-            {notice && <Alert role="status">{notice}</Alert>}
-            <Stack gap="var(--sc-sp-2-5)" className={styles.methodList}>
-              {providers.data?.github !== false && (
-                <Button
-                  component="a"
-                  href={githubStart}
-                  size="md"
-                  radius="xl"
-                  variant="light"
-                  className={styles.signInAction}
-                  leftSection={<span className={styles.githubMark} aria-hidden="true" />}
-                >
-                  {t({ en: 'Continue with GitHub', zh: '使用 GitHub 登录' })}
-                </Button>
+      <main className={styles.main}>
+        <section className={styles.authPanel} aria-labelledby="auth-title">
+          {verifyToken ? (
+            <>
+              <div className={styles.intro}>
+                <h1 className={styles.title} id="auth-title">
+                  {t({ en: 'Email verification', zh: '邮箱验证' })}
+                </h1>
+                <p className={styles.subtitle} role="status">
+                  {verification.isPending
+                    ? t({ en: 'Verifying your email…', zh: '正在验证邮箱…' })
+                    : (verification.error?.message ?? t({ en: 'Email verified.', zh: '邮箱已验证。' }))}
+                </p>
+              </div>
+              <Link className={styles.textButton} to="/sign-in">
+                {t({ en: 'Back to sign in', zh: '返回登录' })}
+              </Link>
+            </>
+          ) : (
+            <>
+              <div className={styles.intro}>
+                <h1 className={styles.title} id="auth-title">
+                  {headings[mode]}
+                </h1>
+                {subtitles[mode] && <p className={styles.subtitle}>{subtitles[mode]}</p>}
+              </div>
+
+              {errorMessage && <Alert color="danger" variant="soft" description={errorMessage} />}
+              {notice && <Alert color="info" variant="soft" description={notice} />}
+
+              {showOAuth && (
+                <>
+                  <div className={styles.oauthList}>
+                    {providers.data?.github !== false && (
+                      <ButtonLink
+                        href={githubStart}
+                        color="secondary"
+                        variant="outline"
+                        size="xl"
+                        block
+                      >
+                        <span className={styles.providerIcon} aria-hidden="true">
+                          <span className={styles.githubMark} />
+                        </span>
+                        {t({ en: 'Continue with GitHub', zh: '使用 GitHub 登录' })}
+                      </ButtonLink>
+                    )}
+                    {providers.data?.google !== false && (
+                      <ButtonLink
+                        href={googleStart}
+                        color="secondary"
+                        variant="outline"
+                        size="xl"
+                        block
+                      >
+                        <span className={styles.providerIcon} aria-hidden="true">
+                          <GoogleMark />
+                        </span>
+                        {t({ en: 'Continue with Google', zh: '使用 Google 登录' })}
+                      </ButtonLink>
+                    )}
+                  </div>
+                  <div className={styles.divider} aria-hidden="true">
+                    <span>{t({ en: 'or', zh: '或' })}</span>
+                  </div>
+                </>
               )}
-              {providers.data?.google !== false && (
+
+              <form onSubmit={submit} className={styles.credentials}>
+                {emailVisible && (
+                  <label className={styles.field}>
+                    <span>{t({ en: 'Email', zh: '邮箱' })}</span>
+                    <Input
+                      ref={emailInput}
+                      size="xl"
+                      variant="soft"
+                      pill
+                      name="email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      autoFocus
+                      value={email}
+                      onChange={(event) => setEmail(event.currentTarget.value)}
+                    />
+                  </label>
+                )}
+                {passwordVisible && (
+                  <label className={styles.field}>
+                    <span>{t({ en: 'Password', zh: '密码' })}</span>
+                    <Input
+                      size="xl"
+                      variant="soft"
+                      pill
+                      name="password"
+                      type="password"
+                      required
+                      autoComplete={mode === 'password' ? 'current-password' : 'new-password'}
+                      autoFocus={mode === 'reset'}
+                    />
+                  </label>
+                )}
+                {mode === 'mfa' && (
+                  <label className={styles.field}>
+                    <span>{t({ en: 'Authentication code', zh: '验证码' })}</span>
+                    <Input
+                      size="xl"
+                      variant="soft"
+                      pill
+                      name="code"
+                      required
+                      inputMode="text"
+                      autoComplete="one-time-code"
+                      autoFocus
+                    />
+                  </label>
+                )}
+                {mode === 'code' && (
+                  <div className={styles.codeRow}>
+                    <label className={styles.field}>
+                      <span>{t({ en: 'Email code', zh: '邮箱验证码' })}</span>
+                      <Input
+                        size="xl"
+                        variant="soft"
+                        pill
+                        name="code"
+                        required
+                        inputMode="text"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        maxLength={8}
+                        autoComplete="one-time-code"
+                      />
+                    </label>
+                    <Button
+                      color="secondary"
+                      variant="outline"
+                      size="xl"
+                      type="button"
+                      loading={action.isPending}
+                      onClick={sendEmailCode}
+                    >
+                      {t({ en: 'Send code', zh: '发送验证码' })}
+                    </Button>
+                  </div>
+                )}
+                {mode !== 'mfa' && mode !== 'reset' && <TurnstileWidget ref={turnstileRef} />}
                 <Button
-                  component="a"
-                  href={googleStart}
-                  size="md"
-                  radius="xl"
-                  variant="light"
-                  className={styles.signInAction}
-                  leftSection={<GoogleMark />}
+                  color="primary"
+                  size="xl"
+                  block
+                  className={styles.primaryAction}
+                  type="submit"
+                  loading={action.isPending}
                 >
-                  {t({ en: 'Continue with Google', zh: '使用 Google 登录' })}
+                  {submitLabels[mode]}
                 </Button>
-              )}
-              {showPasskey && (
+              </form>
+
+              {mode === 'password' && webauthnSupported() && (
                 <Button
                   type="button"
-                  size="md"
-                  radius="xl"
-                  variant="light"
-                  className={styles.signInAction}
+                  color="secondary"
+                  variant="ghost"
+                  size="lg"
+                  block
                   loading={passkeyBusy}
-                  onClick={() => void passkeyLogin(identifierEmail)}
+                  onClick={() => void passkeyLogin()}
                 >
                   {t({ en: 'Sign in with a passkey', zh: '使用通行密钥登录' })}
                 </Button>
               )}
-              {showPassword && (
-                <Button
-                  type="button"
-                  size="md"
-                  radius="xl"
-                  variant="light"
-                  className={styles.signInAction}
-                  leftSection={<KeyIcon size={18} />}
-                  onClick={() => openMode('password', identifierEmail)}
-                >
-                  {t({ en: 'Sign in with a password', zh: '使用密码登录' })}
-                </Button>
-              )}
-              {showEmailCode && (
-                <Button
-                  type="button"
-                  size="md"
-                  radius="xl"
-                  variant="light"
-                  className={styles.signInAction}
-                  leftSection={<MailIcon size={18} />}
-                  onClick={() => openMode('code', identifierEmail)}
-                >
-                  {headings.code}
-                </Button>
-              )}
-            </Stack>
-            {!hasOAuth && !showPasskey && !showPassword && !showEmailCode && (
-              <Alert color="yellow" role="alert">
-                {t({
-                  en: 'No sign-in methods are available for this account. Try a different email or contact support.',
-                  zh: '此账户没有可用的登录方式。请尝试其他邮箱或联系支持。',
-                })}
-              </Alert>
-            )}
-            <Text size="sm" className={styles.methodRegistration}>
-              {t({ en: 'Forgot which email you used? ', zh: '忘记使用的邮箱？' })}
-              <Anchor
-                component="button"
-                type="button"
-                inherit
-                onClick={backToIdentifier}
-              >
-                {t({ en: 'Start over', zh: '重新开始' })}
-              </Anchor>
-            </Text>
-          </>
-        ) : (
-          <Stack gap="lg">
-            {verifyToken ? (
-              <>
-                <Title order={1} className={styles.title}>
-                  {t({ en: 'Email verification', zh: '邮箱验证' })}
-                </Title>
-                <Text>
-                  {verification.isPending
-                    ? t({ en: 'Verifying your email…', zh: '正在验证邮箱…' })
-                    : (verification.error?.message ??
-                      t({ en: 'Email verified.', zh: '邮箱已验证。' }))}
-                </Text>
-                <Anchor component={Link} to="/sign-in">
-                  {headings.password}
-                </Anchor>
-              </>
-            ) : (
-              <>
-                <Title order={1} ref={stepHeading} tabIndex={-1} className={styles.title}>
-                  {mode === 'password'
-                    ? t({ en: 'Sign in with email', zh: '使用邮箱登录' })
-                    : headings[mode]}
-                </Title>
-                {(oauthError || action.error) && (
-                  <Alert color="red" role="alert">
-                    {action.error?.message ?? oauthError}
-                  </Alert>
-                )}
-                {notice && <Alert role="status">{notice}</Alert>}
-                <form onSubmit={submit} className={styles.credentials}>
-                  <Stack>
-                    {mode !== 'reset' && (
-                      <TextInput
-                        size="md"
-                        name="email"
-                        label={t({ en: 'Email', zh: '邮箱' })}
-                        type="email"
-                        required
-                        autoComplete="email"
-                        defaultValue={identifierEmail || undefined}
-                        key={identifierEmail}
-                      />
-                    )}
-                    {(mode === 'password' || mode === 'register' || mode === 'reset') && (
-                      <PasswordInput
-                        size="md"
-                        name="password"
-                        label={t({ en: 'Password', zh: '密码' })}
-                        required
-                        autoComplete={mode === 'password' ? 'current-password' : 'new-password'}
-                      />
-                    )}
-                    {mode === 'mfa' && (
-                      <TextInput
-                        size="md"
-                        name="code"
-                        label={t({ en: 'Authentication code', zh: '验证码' })}
-                        description={t({
-                          en: 'Enter the 6-digit code from your authenticator app, or a recovery code.',
-                          zh: '输入验证器应用中的 6 位验证码，或恢复码。',
-                        })}
-                        required
-                        inputMode="text"
-                        autoComplete="one-time-code"
-                      />
-                    )}
-                    {mode === 'password' && (
-                      <Group justify="flex-end" className={styles.recovery}>
-                        <Anchor
-                          component="button"
-                          type="button"
-                          data-auth-link
-                          onClick={() => openMode('forgot', identifierEmail)}
-                        >
-                          {headings.forgot}
-                        </Anchor>
-                      </Group>
-                    )}
-                    {mode === 'code' && (
-                      <Group align="end" wrap="nowrap">
-                        <TextInput
-                          flex={1}
-                          name="code"
-                          label={t({ en: 'Email code', zh: '邮箱验证码' })}
-                          required
-                          inputMode="text"
-                          autoCapitalize="characters"
-                          spellCheck={false}
-                          maxLength={8}
-                          autoComplete="one-time-code"
-                        />
-                        <Button
-                          variant="light"
-                          type="button"
-                          loading={action.isPending}
-                          onClick={(event) => {
-                            const emailInput = event.currentTarget.form?.elements.namedItem('email');
-                            if (emailInput instanceof HTMLInputElement && emailInput.reportValidity()) {
-                              const turnstileToken = turnstileRef.current?.token();
-                              action.mutate({
-                                route: 'send-code',
-                                data: {
-                                  email: emailInput.value,
-                                  ...(turnstileToken ? { turnstileToken } : {}),
-                                },
-                              });
-                              turnstileRef.current?.reset();
-                            }
-                          }}
-                        >
-                          {t({ en: 'Send code', zh: '发送验证码' })}
-                        </Button>
-                      </Group>
-                    )}
-                    {mode !== 'mfa' && mode !== 'reset' && <TurnstileWidget ref={turnstileRef} />}
-                    <Button
-                      radius="xl"
-                      className={styles.signInAction}
-                      type="submit"
-                      loading={action.isPending}
-                    >
-                      {headings[mode]}
-                    </Button>
-                  </Stack>
-                </form>
+
+              <div className={styles.authLinks}>
                 {mode === 'password' && (
-                  <Button
-                    type="button"
-                    size="md"
-                    radius="xl"
-                    variant="light"
-                    className={styles.signInAction}
-                    onClick={() => openMode('code', identifierEmail)}
-                  >
-                    {headings.code}
-                  </Button>
+                  <>
+                    <button type="button" className={styles.textButton} onClick={() => openMode('code')}>
+                      {headings.code}
+                    </button>
+                    <button type="button" className={styles.textButton} onClick={() => openMode('forgot')}>
+                      {headings.forgot}
+                    </button>
+                  </>
                 )}
                 {mode !== 'password' && mode !== 'reset' && mode !== 'mfa' && (
-                  <Anchor
-                    component="button"
-                    data-auth-link
-                    type="button"
-                    onClick={() => openMode('password', identifierEmail)}
-                  >
-                    {headings.password}
-                  </Anchor>
+                  <button type="button" className={styles.textButton} onClick={() => openMode('password')}>
+                    {t({ en: 'Back to password sign-in', zh: '返回密码登录' })}
+                  </button>
                 )}
                 {mode === 'mfa' && (
-                  <Anchor
-                    component="button"
-                    data-auth-link
-                    type="button"
-                    onClick={backToIdentifier}
-                  >
+                  <button type="button" className={styles.textButton} onClick={() => openMode('password')}>
                     {t({ en: 'Start over', zh: '重新开始' })}
-                  </Anchor>
+                  </button>
                 )}
-              </>
-            )}
-          </Stack>
-        )}
+              </div>
+
+              {mode === 'password' ? (
+                <p className={styles.switchMode}>
+                  {t({ en: "Don't have an account? ", zh: '没有账户？' })}
+                  <button type="button" className={styles.textButton} onClick={() => openMode('register')}>
+                    {t({ en: 'Create one', zh: '创建账户' })}
+                  </button>
+                </p>
+              ) : mode === 'register' ? (
+                <p className={styles.switchMode}>
+                  {t({ en: 'Already have an account? ', zh: '已有账户？' })}
+                  <button type="button" className={styles.textButton} onClick={() => openMode('password')}>
+                    {t({ en: 'Sign in', zh: '登录' })}
+                  </button>
+                </p>
+              ) : null}
+
+              <p className={styles.agreement}>
+                {t({ en: 'Read our ', zh: '请阅读 Socrates 的' })}
+                <a href="https://topodrive.top/terms">
+                  {t({ en: 'Terms of service', zh: '服务条款' })}
+                </a>
+                {t({ en: ' and ', zh: '与' })}
+                <a href="https://topodrive.top/privacy">
+                  {t({ en: 'Privacy policy', zh: '隐私政策' })}
+                </a>
+                {t({ en: '.', zh: '。' })}
+              </p>
+            </>
+          )}
+        </section>
       </main>
     </div>
   );

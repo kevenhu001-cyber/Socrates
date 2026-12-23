@@ -546,7 +546,15 @@ function LibraryScreen() {
   function openEntry(entry: LibraryEntry) {
     const editor = libraryEditorPath(entry);
     if (editor) void navigate(editor);
-    else setPreviewTarget(entry);
+    else {
+      setPreviewTarget(entry);
+      window.requestAnimationFrame(() => {
+        document.querySelector('[data-inline-file-preview]')?.scrollIntoView({
+          block: 'start',
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        });
+      });
+    }
   }
 
   function startTemplate(template: StudioTemplate) {
@@ -953,6 +961,14 @@ function LibraryScreen() {
           </FileButton>
         </header>
         <div className={`${directory.phoneSheet} ${styles.body}`}>
+          {previewTarget && (
+            <FilePreviewModal
+              opened
+              entry={previewTarget}
+              t={t}
+              onClose={() => setPreviewTarget(null)}
+            />
+          )}
           {studioError}
           <div className={styles.toolbar}>
             <Menu position="bottom-start" width={144} offset={8} withinPortal>
@@ -1436,13 +1452,6 @@ function LibraryScreen() {
           </form>
         )}
       </Modal>
-      <FilePreviewModal
-        opened={Boolean(previewTarget)}
-        entry={previewTarget}
-        t={t}
-        onClose={() => setPreviewTarget(null)}
-      />
-
       <Modal
         opened={Boolean(renameTarget)}
         onClose={closeRename}

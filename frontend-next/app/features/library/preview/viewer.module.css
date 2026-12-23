@@ -1,23 +1,31 @@
-.dialog[data-modal-content] {
+.inlinePreview {
   display: flex;
   flex-direction: column;
-  height: var(--modal-content-height, min(84dvh, 64rem));
+  height: min(76dvh, 60rem);
+  min-height: min(30rem, 76dvh);
+  margin-block: var(--sc-sp-3);
   overflow: hidden;
-  background: var(--sc-canvas);
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-dialog);
+  background: var(--sc-panel);
   color: var(--sc-text);
 }
 
-.dialog .header {
+.header {
   flex: none;
+  display: flex;
+  align-items: center;
   gap: 6px;
   min-height: 0;
-  padding: calc(10px + env(safe-area-inset-top)) 12px 10px 18px;
+  padding: 10px 12px 10px 18px;
+  border-block-end: 1px solid var(--sc-line-soft);
   background: transparent;
 }
 
-.header .name {
+.header .name,
+.citationPreviewHead .name {
   min-width: 0;
-  margin-inline-end: auto;
+  margin: 0 auto 0 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -28,7 +36,8 @@
 }
 
 .actions,
-.header .round {
+.header .round,
+.citationPreviewHead .round {
   flex: none;
   display: flex;
   align-items: center;
@@ -45,18 +54,61 @@
   color: inherit;
 }
 
-.header .round {
+.header .round,
+.citationPreviewHead .round {
   color: inherit;
 }
 .header button:enabled:hover,
+.citationPreviewHead button:enabled:hover,
 .actions > a:hover {
   background-color: var(--sc-active);
 }
 
-.dialog .body {
+.body {
   flex: 1;
   min-height: 0;
-  padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+  padding: 12px;
+}
+
+/* Plain text and Markdown read as document content: the surface takes the
+   length of the text instead of leaving a PDF-sized empty well. */
+.inlinePreview[data-preview-kind='text'] {
+  height: auto;
+  min-height: 0;
+  max-height: 76dvh;
+}
+.inlinePreview[data-preview-kind='text'] :is(.viewer, .document) {
+  height: auto;
+  max-height: calc(76dvh - 4.5rem);
+}
+
+.citationPreview {
+  display: flex;
+  flex-direction: column;
+  height: min(72dvh, 48rem);
+  min-height: min(26rem, 72dvh);
+  margin-block: var(--sc-sp-3);
+  overflow: hidden;
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-menu);
+  background: var(--sc-panel);
+}
+
+.citationPreviewHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sc-sp-2);
+  padding: var(--sc-sp-2) var(--sc-sp-2) var(--sc-sp-2) var(--sc-sp-3);
+  border-block-end: 1px solid var(--sc-line-soft);
+}
+
+.citationPreviewBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--sc-sp-2);
 }
 
 .viewer,
@@ -262,8 +314,8 @@
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
-  .dialog .header {
-    padding: calc(6px + env(safe-area-inset-top)) 10px 10px 14px;
+  .header {
+    padding: 8px 10px 8px 14px;
   }
   .actions > :is(button, a),
   .office :global(.xlsx-tab) {

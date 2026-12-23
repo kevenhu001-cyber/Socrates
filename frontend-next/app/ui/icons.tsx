@@ -14,6 +14,7 @@ import {
   ArrowUp,
   ArrowUpLg,
   ChevronDown,
+  Collapse,
   DotsHorizontal,
   Paperclip,
   Stop,
@@ -469,6 +470,7 @@ export const MoonIcon = icon(Moon);
 export const DiagramIcon = icon(Nodes);
 export const LearningIcon = icon(NotebookCheck);
 export const ExpandIcon = icon(Expand);
+export const CollapseIcon = icon(Collapse);
 export const UndoIcon = icon(ArrowRotateCcw);
 export const SecurityIcon = icon(ShieldCheck);
 export const ReadAloudIcon = icon(SoundOnReadOutLoudSpeaker);

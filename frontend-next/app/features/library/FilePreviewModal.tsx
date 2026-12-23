@@ -1,7 +1,5 @@
 import { useLanguage } from '../../lib/language';
 import { VisuallyHidden } from '@mantine/core';
-import { Modal } from '../../ui/Modal';
-import { useMediaQuery, useReducedMotion } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useQuery } from '@tanstack/react-query';
@@ -9,10 +7,9 @@ import DOMPurify from 'dompurify';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Components } from 'react-markdown';
 import { apiResponse } from '../../lib/api';
-import { motion } from '../../lib/theme';
 import { RichText } from '../../ui/RichText';
 import { IconButton } from '../../ui/IconButton';
-import { DownloadIcon, ExpandIcon, ExternalLinkIcon, XmarkIcon } from '../../ui/icons';
+import { DownloadIcon, ExternalLinkIcon, XmarkIcon } from '../../ui/icons';
 import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import { fetchFileContent } from './api';
 import { canOpenOriginal, downloadLibraryEntry } from './preview/download';
@@ -459,8 +456,8 @@ function useDraftPreviewUrl(file?: File) {
   return preview?.file === file ? preview?.url : undefined;
 }
 
-/** The desktop chat and workbench supply their own title/actions. Library and
- * narrow chat use a focus-trapped dialog around the exact same renderer. */
+/** Desktop chat and the workbench supply their own title/actions. Other
+ * callers use the same renderer inside stable inline preview chrome. */
 export function FilePreviewModal({
   opened,
   entry,
@@ -485,7 +482,7 @@ export function FilePreviewModal({
     ) : null;
   if (embedded) return preview;
   return (
-    <PreviewDialog
+    <InlinePreviewFrame
       opened={opened}
       entry={entry}
       t={t}
@@ -494,7 +491,7 @@ export function FilePreviewModal({
       localUrl={localUrl}
     >
       {preview}
-    </PreviewDialog>
+    </InlinePreviewFrame>
   );
 }
 
@@ -503,37 +500,60 @@ export function PdfCitation({ title, page, reference }: {
 }) {
   const t = useLanguage();
   const trigger = useRef<HTMLButtonElement>(null);
-  const [phase, setPhase] = useState(0);
-  const opened = phase === 1;
-  const returnToAnswer = () => setPhase(2);
+  const [opened, setOpened] = useState(false);
+  const close = () => {
+    setOpened(false);
+    trigger.current?.focus({ preventScroll: true });
+  };
 
   return (
     <>
-      <button type="button" ref={trigger} aria-haspopup="dialog" title={title}
-        className={chatStyles.citationLink} onClick={() => setPhase(1)}>
+      <button
+        type="button"
+        ref={trigger}
+        aria-expanded={opened}
+        title={title}
+        className={chatStyles.citationLink}
+        onClick={() => setOpened((value) => !value)}
+      >
         <span>{title}</span> · {t({ en: `page ${page}`, zh: `第 ${page} 页` })}
       </button>
-      {phase !== 0 && (
-        <PreviewDialog opened={opened} entry={null} title={title} t={t}
-          onClose={returnToAnswer}
-          onExited={() => { setPhase(0); trigger.current?.focus(); }}>
-          {opened && (
-            <div className={styles.viewer}>
-              <PdfPreview
-                url={`/api/v2/files/citation/pdf-bytes#page=${page}`}
-                reference={reference}
-                onReturnToAnswer={returnToAnswer}
-                t={t}
-              />
-            </div>
-          )}
-        </PreviewDialog>
+      {opened && (
+        <span
+          className={styles.citationPreview}
+          role="group"
+          aria-label={t({ en: `${title} preview`, zh: `${title} 预览` })}
+        >
+          <span className={styles.citationPreviewHead}>
+            <span className={styles.name} title={title}>
+              {title} · {t({ en: `page ${page}`, zh: `第 ${page} 页` })}
+            </span>
+            <IconButton
+              className={styles.round}
+              title={t({ en: 'Close preview', zh: '关闭预览' })}
+              aria-label={t({ en: 'Close preview', zh: '关闭预览' })}
+              onClick={close}
+            >
+              <XmarkIcon size={18} />
+            </IconButton>
+          </span>
+          <span className={styles.citationPreviewBody}>
+            <PdfPreview
+              url={`/api/v2/files/citation/pdf-bytes#page=${page}`}
+              reference={reference}
+              onReturnToAnswer={close}
+              t={t}
+            />
+          </span>
+        </span>
       )}
     </>
   );
 }
 
-function PreviewDialog({
+/** Preview chrome used inline in the page. It deliberately has no overlay,
+ * scroll lock, or dialog role: the document remains part of the reading flow. */
+function InlinePreviewFrame({
   opened,
   entry,
   t,
@@ -542,90 +562,76 @@ function PreviewDialog({
   localFile,
   localUrl,
   title = entry?.name,
-  onExited,
 }: FilePreviewModalProps & {
-  children: React.ReactNode; localUrl?: string; title?: string; onExited?: () => void;
+  children: React.ReactNode; localUrl?: string; title?: string;
 }) {
-  const mobile = useMediaQuery('(max-width: 47.999em)');
-  const reducedMotion = useReducedMotion();
-  const [expanded, setExpanded] = useState(false);
   const open = t({ en: 'Open original', zh: '打开原文件' });
   const download = t({ en: 'Download', zh: '下载' });
-  const expand = expanded
-    ? t({ en: 'Restore', zh: '还原窗口' })
-    : t({ en: 'Expand', zh: '全屏预览' });
   const close = t({ en: 'Close preview', zh: '关闭预览' });
+  const frame = useRef<HTMLElement>(null);
+  useEffect(() => {
+    frame.current?.focus({ preventScroll: true });
+  }, [title, opened]);
+  if (!opened || !title) return null;
   return (
-    <Modal.Root
-      opened={opened && Boolean(title)}
-      onClose={onClose}
-      centered
-      fullScreen={mobile || expanded}
-      onExitTransitionEnd={() => { setExpanded(false); onExited?.(); }}
-      size="min(62rem, 90vw)"
-      radius="var(--sc-radius-dialog)"
-      padding={0}
-      transitionProps={{ transition: 'fade-up', duration: reducedMotion ? 0 : motion.overlay }}
+    <section
+      ref={frame}
+      tabIndex={-1}
+      className={styles.inlinePreview}
+      aria-label={title}
+      data-inline-file-preview
+      data-preview-kind={entry ? getPreviewKind(entry) : undefined}
     >
-      <Modal.Overlay backgroundOpacity={0.38} />
-      <Modal.Content className={styles.dialog}>
-        <Modal.Header className={styles.header}>
-          <Modal.Title className={styles.name} title={title}>
-            {title}
-          </Modal.Title>
-          {entry && (
-            <div className={styles.actions}>
-              {!localFile && canOpenOriginal(entry) && (
+      <header className={styles.header}>
+        <h2 className={styles.name} title={title}>
+          {title}
+        </h2>
+        {entry && (
+          <div className={styles.actions}>
+            {!localFile && canOpenOriginal(entry) && (
+              <a
+                href={inlineFileUrl(entry.id)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={open}
+                aria-label={open}
+              >
+                <ExternalLinkIcon size={18} />
+              </a>
+            )}
+            {localFile ? (
+              localUrl && (
                 <a
-                  href={inlineFileUrl(entry.id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={open}
-                  aria-label={open}
-                >
-                  <ExternalLinkIcon size={18} />
-                </a>
-              )}
-              {localFile ? (
-                localUrl && (
-                  <a
-                    href={localUrl}
-                    download={localFile.name}
-                    title={download}
-                    aria-label={download}
-                  >
-                    <DownloadIcon size={19} />
-                  </a>
-                )
-              ) : (
-                <IconButton
+                  href={localUrl}
+                  download={localFile.name}
                   title={download}
                   aria-label={download}
-                  disabled={entry.source === 'artifact' && entry.sourceText == null}
-                  onClick={() => downloadLibraryEntry(entry)}
                 >
                   <DownloadIcon size={19} />
-                </IconButton>
-              )}
-            </div>
-          )}
-          {!mobile && (
-            <IconButton
-              className={styles.round}
-              title={expand}
-              aria-label={expand}
-              aria-pressed={expanded}
-              onClick={() => setExpanded(!expanded)}
-            >
-              <ExpandIcon size={18} />
-            </IconButton>
-          )}
-          <IconButton className={styles.round} title={close} aria-label={close} onClick={onClose}>
-            <XmarkIcon size={18} />
-          </IconButton>
-        </Modal.Header>
-        <Modal.Body className={styles.body}>{children}</Modal.Body>
-      </Modal.Content>
-    </Modal.Root>
+                </a>
+              )
+            ) : (
+              <IconButton
+                title={download}
+                aria-label={download}
+                disabled={entry.source === 'artifact' && entry.sourceText == null}
+                onClick={() => downloadLibraryEntry(entry)}
+              >
+                <DownloadIcon size={19} />
+              </IconButton>
+            )}
+          </div>
+        )}
+        <IconButton
+          className={styles.round}
+          title={close}
+          aria-label={close}
+          onClick={onClose}
+        >
+          <XmarkIcon size={18} />
+        </IconButton>
+      </header>
+      <div className={styles.body}>{children}</div>
+    </section>
   );
 }

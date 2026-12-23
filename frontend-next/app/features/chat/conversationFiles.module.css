@@ -74,6 +74,12 @@
   padding: var(--sc-sp-4);
 }
 
+@media (max-width: 63.999em) {
+  .dock {
+    border-inline-start: 0;
+  }
+}
+
 @media (pointer: coarse) {
   .outputItem:is(.outputItem) {
     min-height: var(--sc-control-touch);

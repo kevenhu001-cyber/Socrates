@@ -300,7 +300,7 @@ for (const width of [390, 1280]) {
 
     await page.goto(`/chat/${sessionId}`);
     const citation = page.getByRole('button', { name: 'Evidence PDF · page 2' });
-    const preview = page.getByRole('dialog');
+    const preview = page.getByRole('group', { name: 'Evidence PDF preview' });
     await citation.click();
     await expect(preview.getByText('PDF source unavailable', { exact: true })).toBeVisible();
     await expect(preview.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);

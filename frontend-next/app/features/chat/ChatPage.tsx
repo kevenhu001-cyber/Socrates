@@ -644,8 +644,8 @@ function ConversationBody({
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const previewOrigin = useRef<HTMLElement | null>(null);
   const canDockPreview = useMediaQuery('(min-width: 64em)');
-  const previewDocked = Boolean(canDockPreview && previewFile);
-  const previewTakesWidth = previewDocked && previewExpanded;
+  const previewDocked = Boolean(previewFile);
+  const previewTakesWidth = Boolean(canDockPreview && previewFile && previewExpanded);
   const outputs = useMemo(
     () => conversationOutputs(conversation.visibleMessages),
     [conversation.visibleMessages],
