@@ -95,6 +95,7 @@ import { ResearchTimeline } from './ResearchExperience';
 import { isResearchDirective, RESEARCH_MODE } from './researchMode';
 import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
 import { useConversation, type QueuedPrompt } from './useConversation';
+import { FollowupChips } from './FollowupChips';
 import { useSendAnchor } from './useSendAnchor';
 import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
@@ -901,6 +902,7 @@ function ConversationBody({
                     disabled={noModel}
                     modelLoadFailure={modelLoadFailure}
                     followUp={Boolean(sessionId)}
+                    sessionId={sessionId}
                     conversation={conversation}
                     draftKey={draftKey}
                     userId={userId}
@@ -1274,6 +1276,7 @@ function ConversationComposer({
   disabled,
   modelLoadFailure,
   followUp,
+  sessionId,
   conversation,
   initialPrompt,
   initialAutoSend = false,
@@ -1287,6 +1290,7 @@ function ConversationComposer({
   disabled: boolean;
   modelLoadFailure: ReturnType<typeof useModels>['loadFailure'];
   followUp: boolean;
+  sessionId?: string;
   conversation: ReturnType<typeof useConversation>;
   initialPrompt?: string;
   initialAutoSend?: boolean;
@@ -1709,6 +1713,15 @@ function ConversationComposer({
           addLibraryFile={addLibraryFile}
         />
       )}
+      <FollowupChips
+        sessionId={incognito ? undefined : sessionId}
+        hidden={Boolean(draft.trim()) || Boolean(attachmentCount) || disabled}
+        onPick={(prompt) => {
+          aui.composer.setText(prompt);
+          if (aui.composer.getState().canSend && !aui.thread.getState().isSendDisabled)
+            aui.composer.send();
+        }}
+      />
       {starter && !draft && !followUp && !conversation.running && !attachmentCount && !disabled && (
         <button
           type="button"

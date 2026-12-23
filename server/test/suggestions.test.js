@@ -17,6 +17,7 @@ import suggestionsRouter, { __test } from '../src/routes/chat/suggestions.js';
 import { initDb, getDb, closeDb } from '../src/db/index.js';
 import {
   authSessions as authSessionsTable,
+  messages as messagesTable,
   sessions as sessionsTable,
   users as usersTable,
 } from '../src/db/schema/index.js';
@@ -215,5 +216,103 @@ describe('suggestions route (DB-backed)', () => {
     assert.equal(r.status, 200);
     assert.ok(r.body.suggestions.length === 0 || r.body.suggestions.length === 3);
     if (r.body.suggestions.length === 3) assert.equal(r.body.source, 'ai');
+  });
+
+  test('followups rejects a malformed session id', async () => {
+    if (!process.env.DATABASE_URL || !server) return;
+    const r = await httpRequest(server.url + '/api/suggestions/followups?sessionId=nope&tailHash=0123456789abcdef', {
+      cookies: { sid: testSid },
+    });
+    assert.equal(r.status, 400);
+  });
+
+  test('followups returns 404 for a session the user does not own', async () => {
+    if (!process.env.DATABASE_URL || !server) return;
+    const r = await httpRequest(
+      server.url + '/api/suggestions/followups?sessionId=' + randomUUID() + '&tailHash=0123456789abcdef',
+      { cookies: { sid: testSid } },
+    );
+    assert.equal(r.status, 404);
+  });
+
+  test('followups returns empty-no-answer for a session without an assistant reply', async () => {
+    if (!process.env.DATABASE_URL || !server) return;
+    const db = getDb();
+    const [session] = await db
+      .insert(sessionsTable)
+      .values({ userId: testUser.id, title: 'empty followups', mode: 'chat', phase: 'chat' })
+      .returning();
+    const r = await httpRequest(
+      server.url + `/api/suggestions/followups?sessionId=${session.id}&lang=en&tailHash=0123456789abcdef`,
+      { cookies: { sid: testSid } },
+    );
+    assert.equal(r.status, 200);
+    assert.equal(r.body.suggestions.length, 0);
+    assert.equal(r.body.source, 'empty-no-answer');
+  });
+
+  test('followups of a real conversation tail return either three valid questions or a gated empty', async () => {
+    if (!process.env.DATABASE_URL || !server) return;
+    const db = getDb();
+    const [session] = await db
+      .insert(sessionsTable)
+      .values({ userId: testUser.id, title: 'followups chat', mode: 'chat', phase: 'chat' })
+      .returning();
+    await db.insert(messagesTable).values({
+      sessionId: session.id,
+      role: 'user',
+      rawText: '为什么天空是蓝色的？',
+      content: '为什么天空是蓝色的？',
+    });
+    await db.insert(messagesTable).values({
+      sessionId: session.id,
+      role: 'assistant',
+      rawText: '因为瑞利散射对短波长的蓝光更强。',
+      content: '因为瑞利散射对短波长的蓝光更强。',
+    });
+    const { tailTextHash } = await import('../src/routes/chat/suggestions.ts');
+    const tailHash = tailTextHash('因为瑞利散射对短波长的蓝光更强。');
+    const r = await httpRequest(
+      server.url + `/api/suggestions/followups?sessionId=${session.id}&lang=zh&tailHash=${tailHash}`,
+      { cookies: { sid: testSid } },
+    );
+    assert.equal(r.status, 200);
+    /* No built-in Beagle key exists in the test environment, so the gate
+       answer is the expectation; a configured environment may answer ai. */
+    assert.ok(r.body.suggestions.length === 0 || r.body.suggestions.length === 3);
+    if (r.body.suggestions.length === 0) assert.match(r.body.source, /^empty-/);
+  });
+
+  test('followups returns empty-stale-tail when the hash names an older version', async () => {
+    if (!process.env.DATABASE_URL || !server) return;
+    const db = getDb();
+    const [session] = await db
+      .insert(sessionsTable)
+      .values({ userId: testUser.id, title: 'stale followups', mode: 'chat', phase: 'chat' })
+      .returning();
+    await db.insert(messagesTable).values({
+      sessionId: session.id,
+      role: 'assistant',
+      rawText: '最新版本的回答。',
+      content: '最新版本的回答。',
+    });
+    const { tailTextHash } = await import('../src/routes/chat/suggestions.ts');
+    const staleHash = tailTextHash('用户正在查看的旧版本。');
+    const r = await httpRequest(
+      server.url + `/api/suggestions/followups?sessionId=${session.id}&tailHash=${staleHash}`,
+      { cookies: { sid: testSid } },
+    );
+    assert.equal(r.status, 200);
+    assert.equal(r.body.suggestions.length, 0);
+    assert.equal(r.body.source, 'empty-stale-tail');
+  });
+
+  test('followups requires the tail hash', async () => {
+    if (!process.env.DATABASE_URL || !server) return;
+    const r = await httpRequest(
+      server.url + '/api/suggestions/followups?sessionId=' + randomUUID(),
+      { cookies: { sid: testSid } },
+    );
+    assert.equal(r.status, 400);
   });
 });
