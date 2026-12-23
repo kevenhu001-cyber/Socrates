@@ -476,7 +476,14 @@ function ModelPicker({
         : undefined;
       if (button && field) {
         setOffset({
-          mainAxis: above ? button.top - field.top + 8 : field.bottom - button.bottom,
+          /* On phones the card hugs the trigger itself; on docked desktop
+             fields it still clears the whole field. */
+          mainAxis:
+            above && mobile
+              ? 4
+              : above
+                ? button.top - field.top + 8
+                : field.bottom - button.bottom,
           crossAxis: button.right - PICKER_WIDTH - button.left,
         });
       }

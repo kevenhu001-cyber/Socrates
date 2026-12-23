@@ -535,9 +535,6 @@
   border-color: var(--sc-tool-menu-border, var(--sc-line));
   box-shadow: var(--sc-tool-menu-shadow, var(--sc-shadow-menu-card));
 }
-.toolsMenu[data-overflow] {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
-}
 .composerMenu[data-position^='top'] {
   --tool-menu-nudge: 4px;
 }
@@ -3198,7 +3195,7 @@
      Inset them inside the 44px hit area instead of shrinking the button. */
   :is(.composerIconButton, .dictationButton, .sendButton)::before,
   :is(.composerIconButton, .dictationButton, .sendButton)::after {
-    inset: 6px;
+    inset: 4px;
     pointer-events: none;
   }
   .composer .composerIconButton,
@@ -3282,13 +3279,13 @@
   .composer:not([data-draft]) .sendControl .sendButton:disabled {
     display: none;
   }
-  /* The effort chip floats near the middle of the row: the flexible model
-     column centers it between the bare plus and the trailing voice pair. */
+  /* The effort chip rides the right edge of the flexible model column,
+     directly beside the trailing voice and send controls. */
   .composer {
     grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   }
   .composerModel {
-    justify-content: center;
+    justify-content: flex-end;
     margin-inline-start: 0;
   }
   .footer[data-empty] {
@@ -6964,8 +6961,9 @@ button.surfaceEntityAction {
   }
 }
 
-/* Model / effort card: 280 × 84, right-aligned to the trigger, 8px above
-   (phone, docked) or flush below the desktop home field. */
+/* Model / effort card: 280 × 84, right-aligned to the trigger, tucked 4px
+   above it on phones, 8px clear of docked fields, or flush below the desktop
+   home field. */
 .modelSettingsPanel:is(.modelSettingsPanel) {
   border: 0;
   padding: 4px;
@@ -7206,7 +7204,7 @@ button.surfaceEntityAction {
 
   /* Phone composer: 84px two-row card on 16px gutters, 28px radius. The
      input owns the first row; the controls sit on the second: bare plus,
-     centred reasoning chip, bare mic and the blue dictate-and-send disc. */
+     trailing reasoning chip, bare mic and the blue dictate-and-send disc. */
   .footer[data-empty] {
     padding-block: 0 max(var(--sc-sp-6), env(safe-area-inset-bottom));
   }
@@ -7266,7 +7264,7 @@ button.surfaceEntityAction {
     overflow: visible;
   }
   .composer:not([data-voice]) .composerModel {
-    justify-content: center;
+    justify-content: flex-end;
     margin-inline-start: 0;
   }
   .composer:not([data-voice])
@@ -7296,9 +7294,6 @@ button.surfaceEntityAction {
   .composer .mobileSettingsTrigger .composerModelMode {
     color: inherit;
     font-weight: var(--sc-weight-medium);
-  }
-  .composer .mobileSettingsTrigger.composerModelTrigger {
-    translate: 59px 0;
   }
   /* The phone composer chip reads as the effort level only ("Medium ⌄");
      the model name stays in the picker and the accessible label. */

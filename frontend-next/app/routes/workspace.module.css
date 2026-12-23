@@ -2021,12 +2021,6 @@ html[data-show-grid='true'] .main {
     line-height: 20px;
     font-weight: var(--sc-weight-medium);
   }
-  .phoneModeSwitch.phoneModeSwitch [role='radio'][aria-checked='true'] {
-    flex-grow: 1.1;
-  }
-  .phoneModeSwitch.phoneModeSwitch [role='radio'][aria-checked='false'] {
-    flex-grow: 0.9;
-  }
   .phoneModeSwitch.phoneModeSwitch [role='radio']::after {
     content: '';
     position: absolute;
@@ -2459,5 +2453,63 @@ html[data-show-grid='true'] .main {
     flex: none;
     margin-inline-start: auto;
     color: #c9c9c9;
+  }
+}
+
+
+/* Phone chrome discs: 44px touch targets keep their hit area while the
+   painted circle sits inset to 36px, matching other circular icons. */
+@media (max-width: 47.999em) {
+  .shell .header[data-chat-header] .chromeButton {
+    background: transparent;
+  }
+  .shell .header[data-chat-header] .chromeButton:is(:hover, :focus-visible, :active) {
+    background: radial-gradient(circle, var(--sc-hover) 0 18px, transparent 18.5px);
+  }
+  .shell[data-quiet-chrome][data-phone-chat] .header[data-chat-header] .chromeButton {
+    background: radial-gradient(
+      circle,
+      var(--sc-phone-editor, transparent) 0 18px,
+      transparent 18.5px
+    );
+  }
+  .shell[data-quiet-chrome][data-phone-chat]
+    .header[data-chat-header]
+    .chromeButton:is(:hover, :focus-visible, :active) {
+    background: radial-gradient(
+      circle,
+      var(--sc-phone-selected, var(--sc-hover)) 0 18px,
+      transparent 18.5px
+    );
+  }
+  .shell .header[data-chat-header] .chromeButton::before,
+  .shell .header[data-chat-header] .chromeButton::after,
+  .shell .header[data-chat-header] .headerSlot > button::before,
+  .shell .header[data-chat-header] .headerSlot > button::after {
+    inset: 4px;
+    pointer-events: none;
+  }
+  .shell .header[data-chat-header] .headerSlot > button {
+    background: transparent;
+  }
+  .shell[data-quiet-chrome][data-phone-chat] .header[data-chat-header] .headerSlot > button {
+    background: radial-gradient(
+      circle,
+      var(--sc-phone-editor, transparent) 0 18px,
+      transparent 18.5px
+    );
+  }
+  .shell .header[data-chat-header] .headerSlot > button:is(:hover, :focus-visible, :active) {
+    background: radial-gradient(circle, var(--sc-hover) 0 18px, transparent 18.5px);
+  }
+  .shell[data-quiet-chrome][data-phone-chat]
+    .header[data-chat-header]
+    .headerSlot
+    > button:is(:hover, :focus-visible, :active) {
+    background: radial-gradient(
+      circle,
+      var(--sc-phone-selected, var(--sc-hover)) 0 18px,
+      transparent 18.5px
+    );
   }
 }
