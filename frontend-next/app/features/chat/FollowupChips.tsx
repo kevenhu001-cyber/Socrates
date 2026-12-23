@@ -68,12 +68,13 @@ export function FollowupChips({
   });
   const running = useAuiState((state) => state.thread.isRunning);
   /* Stopped and failed answers never mint questions: their text is partial,
-     and a retry replaces the reply under the same client id, so the hash —
-     not the message id — is what keys the cache. A replacement with
-     different text simply misses instead of serving stale questions. */
+     and a retry replaces the reply in place. The key pairs the position id
+     with a hash of the displayed text: identical replies in different turns
+     key apart, while a replacement under the same position misses instead
+     of serving the old answer's questions. */
   const enabled = Boolean(sessionId && tail && !tail.unsettled && !running && !hidden);
   const query = useQuery({
-    queryKey: ['followups', sessionId, tail?.hash, language],
+    queryKey: ['followups', sessionId, tail?.id, tail?.hash, language],
     queryFn: () =>
       api<{ suggestions: Followup[] }>(
         `/api/suggestions/followups?sessionId=${sessionId}&lang=${language}&tailHash=${tail?.hash}`,
