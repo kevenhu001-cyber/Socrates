@@ -17,6 +17,7 @@ import {
   INTELLIGENT_UI_PROVIDER_TOOL,
 } from '../../../services/intelligentUi.js';
 import { createToolRegistry } from '../../../services/tools/toolCapabilityCatalog.js';
+import { imageGenerationConfigured } from '../../../services/core/imageGeneration.js';
 import { noteToolOutcome, recentlyUnavailableTools } from '../../../services/tools/toolHealth.js';
 import { canonicalToolExampleJson } from '../../../services/tools/toolCorrectionMessage.js';
 import { createToolTurnPolicy } from '../../../services/tools/toolTurnPolicy.js';
@@ -480,6 +481,8 @@ export async function createStreamToolContext(
     unavailableTools.add(TOOL_NAMES.scheduleTask);
     unavailableTools.add(TOOL_NAMES.startDeepResearch);
     unavailableTools.add(TOOL_NAMES.codeInterpreter);
+    /* Generation persists to the library, which incognito must not touch. */
+    unavailableTools.add(TOOL_NAMES.imageGeneration);
   }
   if (req.body?.webSearch === false) {
     // Suppress them in both model tool definitions and execution lookup. The
@@ -530,6 +533,7 @@ export async function createStreamToolContext(
     projectConnectorConnectionsByProvider,
     connectorDiscoveryEnabled: connectorCatalog.entries.length > 0,
     unavailableTools,
+    imageGenerationEnabled: await imageGenerationConfigured(req.userId),
   });
   const renderTool = compactChart ? CHART_PROVIDER_TOOL : INTELLIGENT_UI_PROVIDER_TOOL;
   const validationDefs = toolRegistry.definitions as RuntimeToolDefinition[];

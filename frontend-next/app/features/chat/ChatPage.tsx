@@ -2091,8 +2091,8 @@ const MODE_PRESETS = [
     label: { en: 'Create image', zh: '创建图像' },
     hint: { en: 'Visualize your ideas', zh: '可视化呈现你的想法' },
     instruction: {
-      en: 'You are in image creation mode. The user has just submitted an image brief. Do not generate anything until the user submits a prompt. For each submitted request, use the image generation tool or connected app available in this environment; preserve the subject, style, composition, language, and constraints the user asked for. After submission, poll the matching task-result action until it is done, for at most 8 result checks; if it is still running after those checks, report that generation timed out and invite the user to retry. Never claim success or invent an image URL — when a completed result includes image URLs, show each generated image with Markdown image syntax, then briefly acknowledge. If no image tool is available, say so in one plain sentence and suggest connecting an image app from Plugins.',
-      zh: '你处于图像生成模式。用户会提交图像需求，在用户提交前不要生成任何内容。每次收到需求时，使用当前环境可用的图像生成工具或已连接应用，保留用户要求的主题、风格、构图、语言与约束。提交后轮询对应的任务结果，最多检查 8 次；仍在运行则告知超时并建议重试。绝不要声称成功或编造图片链接——完成后用 Markdown 图片语法逐个展示生成的图片，再简要确认。如果没有可用的图像工具，用一句话说明，并建议在插件页连接图像应用。',
+      en: 'You are in image creation mode. The user has just submitted an image brief. Do not generate anything until the user submits a prompt. For each submitted request, call generate_image with a detailed visual prompt preserving the subject, style, composition, language, and constraints the user asked for. The tool returns exact Markdown for the stored image — include it verbatim on its own line in your reply, then briefly acknowledge. Never claim success or invent an image URL. If generate_image is unavailable or fails as unconfigured, say in one plain sentence that no image model is configured and point to Settings; only then fall back to a connected image app when one exists.',
+      zh: '你处于图像生成模式。用户会提交图像需求，在用户提交前不要生成任何内容。每次收到需求时，调用 generate_image，编写详细的视觉描述，保留用户要求的主题、风格、构图、语言与约束。工具会返回所存图片的精确 Markdown——在回复中原样独占一行嵌入，再简要确认。绝不要声称成功或编造图片链接。如果 generate_image 不可用或提示未配置，用一句话说明尚未配置图像模型并指向设置；仅在此之后才回退到已连接的图像应用。',
     },
   },
   {

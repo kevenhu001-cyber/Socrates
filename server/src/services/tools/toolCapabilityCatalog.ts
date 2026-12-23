@@ -4,6 +4,7 @@ import { CITE_SOURCES_TOOL, PATCH_INTELLIGENT_UI_TOOL } from '../turnRuntimeTool
 import { INTELLIGENT_UI_TOOL } from '../intelligentUi.js';
 import { GET_UI_CONTRACT_TOOL } from '../uiContract.js';
 import { IMAGE_SEARCH_TOOL, WEB_SEARCH_TOOL } from '../webSearch.js';
+import { GENERATE_IMAGE_TOOL } from '../core/imageGeneration.js';
 import { WEB_FETCH_TOOL } from '../util/fetchBatch.js';
 import { READ_ATTACHMENT_TOOL } from '../embeddings/attachmentReader.js';
 import { SAVE_MEMORY_TOOL } from '../memoryTool.js';
@@ -50,9 +51,11 @@ export function createToolRegistry({
   projectConnectorConnectionsByProvider,
   connectorDiscoveryEnabled,
   unavailableTools,
+  imageGenerationEnabled,
 }: {
   codeInterpreterToolDef?: unknown;
   mode?: string;
+  imageGenerationEnabled?: boolean;
   connectorConnectionsByProvider?: Record<string, unknown>;
   projectConnectorConnectionsByProvider?: Record<string, unknown>;
   /** Offer search_connectors/get_connector_spec when at least one connected app has actions. */
@@ -94,6 +97,14 @@ export function createToolRegistry({
       modelDefinition: IMAGE_SEARCH_TOOL,
       enabled: true,
       pure: true,
+      sessionSerial: false,
+    },
+    {
+      modelDefinition: GENERATE_IMAGE_TOOL,
+      /* Writes a library file and bills the provider, so it is offered only
+         when an image model is actually configured for the user. */
+      enabled: Boolean(imageGenerationEnabled),
+      pure: false,
       sessionSerial: false,
     },
     /* Reads a single page by URL through fetchBatch's SSRF-guarded path.

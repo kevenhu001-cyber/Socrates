@@ -17,6 +17,7 @@ export const TOOL_NAMES = {
   codeInterpreter: 'code_interpreter',
   webSearch: 'web_search',
   imageSearch: 'image_search',
+  imageGeneration: 'generate_image',
   webFetch: 'web_fetch',
   readAttachment: 'read_attachment',
   saveMemory: 'save_memory',
