@@ -1,0 +1,81 @@
+import type { ProviderMessage } from '../../../lib/providerMessageSchema.js';
+
+/*
+ * Auto reasoning-effort inference.
+ *
+ * When the user leaves the effort picker on Auto the client sends no
+ * `reasoning_effort` and every turn — a one-word acknowledgement or a
+ * multi-step proof alike — gets the provider default. This module makes
+ * Auto mean what it says, with deliberately asymmetric rules:
+ *
+ *   - upgrade to 'high' only on strong complexity cues (explicit proof /
+ *     derivation / debugging requests, embedded code or LaTeX math);
+ *   - downgrade to 'low' only for messages that are unmistakably casual
+ *     (short acknowledgements, greetings, "continue") in chat mode with no
+ *     attachments — a short message PLUS an attachment is "look at this",
+ *     not small talk, and tutor mode never downgrades because teaching
+ *     quality is the product;
+ *   - anything uncertain returns undefined, i.e. the provider default.
+ *
+ * 'low' is the floor, never 'none': Instant is unsupported on some models
+ * and assertThinkingModeSupported throws for the combination, while every
+ * capability entry either accepts a low effort or drops it harmlessly.
+ */
+
+const HIGH_CUES = [
+  /\b(?:prove|proof|theorem|derive|derivation|step[- ]by[- ]step|debug(?:ging)?|troubleshoot|in[- ]depth)\b/i,
+  /证明|推导|论证|逐步|分步讲解|调试|排查|深入分析/,
+  /* Debugging intent: the user pastes a failure, which is multi-step causal
+     analysis regardless of how short the question around it is. */
+  /报错|崩溃|出错|不生效|报错信息/,
+  /\b(?:traceback|stack ?trace|exception|error message|not working|doesn't work)\b/i,
+  /```/,
+  /\$\$[^$]+\$\$|\\(?:frac|sqrt|sum|int|lim|binom)\b/,
+];
+
+const CASUAL =
+  /^(?:hi|hello|hey|ok(?:ay)?|yes|no|yeah|nope|thanks(?: a lot)?|thank you|thx|sure|continue|go on|sounds good|got it|好|好的|好嘞|嗯+|行|可以|谢谢|谢了|多谢|是的|对|没错|继续|你好|您好|在吗|再见|拜拜|明白|知道了|了解了)[\s!！。.…~～]*$/i;
+
+function lastUserMessage(messages: ProviderMessage[]): ProviderMessage | undefined {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    if (messages[index].role === 'user') return messages[index];
+  }
+  return undefined;
+}
+
+function messageTextAndParts(message: ProviderMessage): { text: string; hasParts: boolean } {
+  if (!Array.isArray(message.content)) {
+    return { text: String(message.content ?? ''), hasParts: false };
+  }
+  let text = '';
+  let hasParts = false;
+  for (const part of message.content) {
+    if (part && typeof part === 'object' && (part as { type?: unknown }).type === 'text')
+      text += `${(part as { text?: unknown }).text ?? ''}`;
+    else hasParts = true;
+  }
+  return { text, hasParts };
+}
+
+export function inferAutoReasoningEffort(input: {
+  messages: ProviderMessage[];
+  mode: 'chat' | 'tutor';
+}): 'low' | 'high' | undefined {
+  const message = lastUserMessage(input.messages);
+  if (!message) return undefined;
+  const { text, hasParts } = messageTextAndParts(message);
+  const trimmed = text.trim();
+  if (!trimmed) return undefined;
+
+  if (HIGH_CUES.some((cue) => cue.test(trimmed))) return 'high';
+
+  if (
+    input.mode === 'chat' &&
+    !hasParts &&
+    trimmed.length <= 30 &&
+    CASUAL.test(trimmed.replace(/\s+/g, ' '))
+  ) {
+    return 'low';
+  }
+  return undefined;
+}
