@@ -25,11 +25,12 @@ export function createGenerateImageExecutor(deps?: {
   call,
   ctx,
 ): Promise<ToolExecutionResult> => {
-  const finish = (result: ToolResult) => {
+  const finish = (result: ToolResult, artifacts: Array<{ id: string; name: string; mimeType: string }> = []) => {
     ctx.emitter.event('tool_result', {
       id: call.id,
       name: TOOL_NAMES.imageGeneration,
       ok: result.status === 'completed',
+      artifacts,
       ...result,
     });
     return { result };
@@ -67,7 +68,14 @@ export function createGenerateImageExecutor(deps?: {
       `Image generated and saved to the user's library. Embed it in your reply with exactly this Markdown on its own line:\n` +
       `![${prompt.slice(0, 80).replace(/[[\]\\]/g, '')}](${stored.url})\n` +
       `Then confirm briefly in the user's language. Do not describe the image as a link, do not embed any other image URL, and do not claim the generation failed.`;
-    return finish({ status: 'completed', output, retryable: false });
+    /* Registered in the same shape code_interpreter artifacts use, so the
+       transcript renders the rich file tile (lightbox, preview) instead of
+       depending on the model copying the Markdown exactly. */
+    const artifact = { id: stored.id, name: stored.name, mimeType: 'image/png' };
+    return finish(
+      { status: 'completed', output, retryable: false, artifactFileIds: [artifact] },
+      [artifact],
+    );
   } catch (error) {
     if (error instanceof ImageProviderError) {
       const transient = error.status === 429 || error.status >= 500;
