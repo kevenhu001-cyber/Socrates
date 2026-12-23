@@ -171,9 +171,8 @@ test('API key creation and listing expose only safe metadata and isolate owners'
   assert.equal((await f.request('/api/api-key/', { as: f.other })).body.providers.length, 0);
 });
 
-test('API key create requires a listed service and complete credentials', async () => {
+test('API key create accepts public custom endpoints and rejects unsafe endpoints or incomplete credentials', async () => {
   for (const url of [
-    'https://api.example.test/v1',
     'http://api.example.test',
     'https://localhost/v1',
     'https://127.0.0.1/v1',
@@ -190,6 +189,18 @@ test('API key create requires a listed service and complete credentials', async 
     body: { providerId: 'openai', model: 'm' },
   });
   assert.equal(missing.status, 400);
+  const custom = await f.request('/api/api-key/', {
+    method: 'POST',
+    body: { url: 'https://api.example.test/v1', model: 'm', key: 'secret' },
+  });
+  assert.equal(custom.status, 201, custom.text);
+  assert.equal(custom.body.providerId, 'custom');
+  assert.equal(custom.body.url, 'https://api.example.test/v1');
+  assert.equal(custom.body.isActive, true);
+  assert.equal(
+    (await f.request(`/api/api-key/${custom.body.id}`, { method: 'DELETE' })).status,
+    204,
+  );
 });
 
 test('API key patch rotates secret without disclosing it, and invalid or foreign ids are not found', async () => {
@@ -415,7 +426,7 @@ test('provider activation is exclusive, providers are immutable, and plan limits
 });
 
 test('retired provider is visible but cannot activate, send, migrate or block replacement', async () => {
-  const unsupportedUrl = 'https://retired-provider.example.test/v1';
+  const unsupportedUrl = 'https://10.0.0.1/v1';
   const [retired] = await f.db
     .insert(apiKeys)
     .values({

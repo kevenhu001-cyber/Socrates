@@ -206,7 +206,7 @@ internal fun IsolatedProgram(source: String) {
     }
     if (failed) {
         Text("无法运行交互界面。")
-        TextButton(onClick = { revision++ }) { Text("重试") }
+        SocratesTextButton(onClick = { revision++ }) { Text("重试") }
         return
     }
     if (rows == null) Text("正在加载交互界面…")
@@ -236,7 +236,7 @@ private fun ProgramItem(row: ProgramRow, dispatch: (String, Any?) -> Unit) {
                 }
             } else row.children.forEach { child -> key(child.id) { ProgramItem(child, dispatch) } }
         }
-        "button" -> Button(onClick = { send(null) }) { Text(row.label) }
+        "button" -> SocratesButton(onClick = { send(null) }) { Text(row.label) }
         "checkbox" -> Row {
             Checkbox(row.value == true, onCheckedChange = { send(it) })
             Text(row.label)
@@ -250,7 +250,7 @@ private fun ProgramItem(row: ProgramRow, dispatch: (String, Any?) -> Unit) {
                     send((row.min + ticks*row.step).coerceIn(row.min, row.max))
                 }, modifier = Modifier.fillMaxWidth())
         }
-        "input" -> OutlinedTextField(value = row.value as String,
+        "input" -> SocratesField(value = row.value as String,
             onValueChange = { if (it.length <= 2000) send(it) }, label = { Text(row.label) })
         "badge" -> Badge { Text(row.label) }
         "divider" -> HorizontalDivider()

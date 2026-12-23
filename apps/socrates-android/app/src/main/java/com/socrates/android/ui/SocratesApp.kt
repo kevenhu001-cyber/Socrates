@@ -410,7 +410,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                         "files" -> uploadedFiles = true
                         "plugins" -> openResource("插件", "", "")
                         "models" -> if (ui.loggedIn) resource = "模型与服务商" else vm.showAuth(true)
-                        "incognito" -> vm.toggleIncognito()
+                        "incognito" -> if (ui.incognito) protectDraft { vm.toggleIncognito() } else vm.toggleIncognito()
                         "manage" -> ui.current?.let { sessionAction = it; sessionTitle = it.title; rename = true }
                         "delete" -> ui.current?.let { sessionAction = it; sessionTitle = it.title; rename = false }
                     }

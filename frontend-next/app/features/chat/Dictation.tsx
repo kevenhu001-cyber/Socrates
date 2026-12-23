@@ -870,15 +870,9 @@ export function DictationButton({
      the browser engine covers self-hosted installs without one. MediaRecorder
      support is a hard requirement — without it the browser engine is all
      there is. */
-  /* Voice-mode starts flag the fresh session so its transcript sends instead
-     of docking. The refs only populate inside the start calls, so the wiring
-     reads them afterwards in a scope the control-flow narrowing cannot poison. */
-  const wireVoiceSend = () => {
-    if (!onSend) return;
-    const session = recorderRef.current ?? sessionRef.current;
-    if (session) session.onSend = onSend;
-  };
-  const start = async (voiceMode = false) => {
+  /* Starts always dock the transcript as an editable draft. Only the explicit
+     send action records a send intent on the session. */
+  const start = async () => {
     if (pending.current || sessionRef.current || recorderRef.current) return;
     const canRecord = !unavailable && mediaRecorderSupported();
     if (!canRecord || serverSttState === 'unavailable') {
@@ -886,7 +880,6 @@ export function DictationButton({
       // await it before starting Web Speech: mobile browsers need this tap.
       if (canRecord) void probeServerStt(true);
       startBrowser();
-      if (voiceMode) wireVoiceSend();
       return;
     }
     const request = new AbortController();
@@ -898,7 +891,6 @@ export function DictationButton({
       if (state !== 'available') {
         setPhase('idle');
         startBrowser();
-        if (voiceMode) wireVoiceSend();
         return;
       }
       await startRecording({
@@ -910,7 +902,6 @@ export function DictationButton({
         setLiveStream,
         signal: request.signal,
       });
-      if (voiceMode) wireVoiceSend();
     } finally {
       if (pending.current === request) pending.current = null;
     }
@@ -966,7 +957,7 @@ export function DictationButton({
         >
           <ComposerMicIcon />
         </Button>
-        {voiceShortcut && (
+        {voiceShortcut && onSend && (
           <Button
             type="button"
             color="primary"
@@ -977,7 +968,7 @@ export function DictationButton({
             data-voice-shortcut
             aria-label={t({ en: 'Dictate and send', zh: '语音输入并发送' })}
             title={t({ en: 'Dictate and send', zh: '语音输入并发送' })}
-            onClick={() => void start(true)}
+            onClick={() => void start()}
           >
             <WaveformIcon size={20} data-no-autosize />
           </Button>

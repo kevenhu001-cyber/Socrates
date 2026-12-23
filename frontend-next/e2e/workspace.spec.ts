@@ -8691,6 +8691,58 @@ test('closing the desktop workbench returns keyboard focus to chat’s workspace
   expect(errors).toEqual([]);
 });
 
+test('mobile voice shortcut only sends through the explicit send action', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  const chat = await fixture(page);
+  await seedMediumEffort(page);
+  await page.route('**/api/v2/stt', (route) => route.fulfill({ json: { text: 'spoken' } }));
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx = new AudioContext();
+      const out = ctx.createMediaStreamDestination();
+      const tone = ctx.createOscillator();
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.18, ctx.currentTime + 0.12);
+      gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.3);
+      tone.connect(gain).connect(out);
+      tone.start();
+      tone.stop(ctx.currentTime + 0.4);
+      return out.stream;
+    };
+  });
+  await page.goto('/');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  const form = page.locator('[data-composer-root]');
+  const shortcut = page.getByRole('button', { name: 'Dictate and send', exact: true });
+  await expect(shortcut).toBeVisible();
+  const recordShortcut = async () => {
+    await shortcut.click();
+    await expect(input).toBeHidden();
+    await expect(form.locator('canvas')).toBeVisible();
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('[data-composer-root] canvas');
+      return (
+        canvas &&
+        canvas
+          .getContext('2d')
+          ?.getImageData(0, 0, canvas.width, canvas.height / 2 - 2)
+          .data.some(Boolean)
+      );
+    });
+  };
+  await recordShortcut();
+  await form.getByRole('button', { name: 'Stop and transcribe' }).click();
+  await expect(input).toHaveValue('spoken');
+  expect(chat.wasSent()).toBe(false);
+  await input.fill('');
+  await recordShortcut();
+  await form.getByRole('button', { name: 'Transcribe and send' }).click();
+  await expect.poll(() => chat.request()?.messages.at(-1)?.content).toBe('spoken');
+  expect(chat.errors).toEqual([]);
+});
+
 test('voice strip separates cancel, draft transcription and send', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 784, height: 781 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -8799,6 +8851,10 @@ test('browser speech service refusal does not lock out microphone retry', async 
   await expect(page.getByText(/Speech recognition is unavailable/)).toBeVisible();
   await expect(input).toHaveValue('');
   await dictate.click();
+  await expect(input).toHaveValue('spoken');
+  expect(chat.wasSent()).toBe(false);
+  await input.clear();
+  await page.getByRole('button', { name: 'Dictate and send', exact: true }).click();
   await expect(input).toHaveValue('spoken');
   expect(chat.wasSent()).toBe(false);
   expect(chat.errors).toEqual([]);

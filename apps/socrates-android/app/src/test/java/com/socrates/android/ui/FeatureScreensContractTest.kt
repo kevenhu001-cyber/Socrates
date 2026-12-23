@@ -185,6 +185,12 @@ class FeatureScreensContractTest {
         assertTrue(app.contains("当前有未发送的文字、附件或排队追问"))
     }
 
+    @Test fun leavingIncognitoConfirmsBeforeDiscardingItsDraft() {
+        val app = source("SocratesApp.kt")
+        assertTrue(app.contains("\"incognito\" -> if (ui.incognito) protectDraft { vm.toggleIncognito() } else vm.toggleIncognito()"))
+        assertFalse(app.contains("\"incognito\" -> vm.toggleIncognito()"))
+    }
+
     @Test fun queueActionsExposeSingleClickableAccessibilityNames() {
         val app = source("SocratesApp.kt")
         assertFalse(app.contains("private fun HomeChip("))
