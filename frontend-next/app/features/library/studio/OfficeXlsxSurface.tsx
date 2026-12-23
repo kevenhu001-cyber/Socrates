@@ -177,6 +177,7 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
         if (event.key === 'ArrowDown') return move(1, 0);
         if (event.key === 'ArrowLeft') return move(0, -1);
         if (event.key === 'ArrowRight') return move(0, 1);
+        if (event.key === 'Tab') return move(0, event.shiftKey ? -1 : 1);
         if (event.key === 'Enter') {
           event.preventDefault();
           return startEdit(selected);
