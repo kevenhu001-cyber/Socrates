@@ -68,6 +68,7 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
           const draft = current.map((item) => ({
             name: item.name,
             rows: item.rows.map((row) => [...row]),
+            cellTypes: item.cellTypes?.map((row) => [...row]),
           }));
           change(draft);
           return draft;
@@ -82,10 +83,18 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
         mutate((draft) => {
           const target = draft[Math.min(active, draft.length - 1)];
           if (!target) return;
-          while (target.rows.length <= row) target.rows.push([]);
+          while (target.rows.length <= row) {
+            target.rows.push([]);
+            target.cellTypes?.push([]);
+          }
           const line = target.rows[row];
-          while (line.length <= col) line.push('');
+          const types = target.cellTypes?.[row];
+          while (line.length <= col) {
+            line.push('');
+            types?.push('');
+          }
           line[col] = value;
+          if (types) types[col] = '';
         });
       },
       [active, mutate],
