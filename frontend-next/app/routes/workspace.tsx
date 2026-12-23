@@ -809,9 +809,9 @@ function Navigation({
           <div key={path} className={styles.navRowWithAction}>
             {link}
             <Menu
-              position="bottom-start"
+              position="right-start"
               width={238}
-              offset={4}
+              offset={8}
               withinPortal
               transitionProps={{
                 transition: 'fade',
@@ -835,7 +835,7 @@ function Navigation({
                   component={Link}
                   to="/library?new=doc"
                   onClick={onNavigate}
-                  leftSection={<FileTextIcon size={18} />}
+                  leftSection={<FileTextIcon size={20} />}
                 >
                   {t({ en: 'Document', zh: '文档' })}
                 </Menu.Item>
@@ -843,7 +843,7 @@ function Navigation({
                   component={Link}
                   to="/library?new=slides"
                   onClick={onNavigate}
-                  leftSection={<FilePresentationIcon size={18} />}
+                  leftSection={<FilePresentationIcon size={20} />}
                 >
                   {t({ en: 'Slides', zh: '幻灯片' })}
                 </Menu.Item>
@@ -851,7 +851,7 @@ function Navigation({
                   component={Link}
                   to="/library?new=checklist"
                   onClick={onNavigate}
-                  leftSection={<ListIcon size={18} />}
+                  leftSection={<ListIcon size={20} />}
                 >
                   {t({ en: 'Checklist', zh: '清单' })}
                 </Menu.Item>
@@ -862,9 +862,11 @@ function Navigation({
       })}
       <Menu
         position="right-start"
-        width={176}
-        offset={3}
+        width={188}
+        offset={8}
         withinPortal
+        alignItemsLabels="none"
+        checkIcon={<CheckIcon size={16} aria-hidden />}
         transitionProps={{
           transition: 'fade',
           duration: reduceMotion ? 0 : motion.fast,
@@ -892,7 +894,7 @@ function Navigation({
               component={Link}
               to={path}
               prefetch="intent"
-              leftSection={<Icon size={16} />}
+              leftSection={<Icon size={19} />}
               onClick={onNavigate}
               aria-current={location.pathname.startsWith(path) ? 'page' : undefined}
             >
@@ -908,10 +910,16 @@ function Navigation({
             }}
           >
             <Menu.RadioItem value="chat" closeMenuOnClick>
-              {t({ en: 'Chat', zh: '聊天' })}
+              <span className={styles.sidebarMenuRow}>
+                <ChatIcon size={19} aria-hidden />
+                <span>{t({ en: 'Chat', zh: '聊天' })}</span>
+              </span>
             </Menu.RadioItem>
             <Menu.RadioItem value="tutor" closeMenuOnClick>
-              {t({ en: 'Tutor', zh: '辅导' })}
+              <span className={styles.sidebarMenuRow}>
+                <LearningIcon size={19} aria-hidden />
+                <span>{t({ en: 'Tutor', zh: '辅导' })}</span>
+              </span>
             </Menu.RadioItem>
           </Menu.RadioGroup>
           <Menu.Divider />
@@ -921,7 +929,7 @@ function Navigation({
             prefetch="intent"
             state={settingsLinkState}
             onClick={onNavigate}
-            leftSection={<GearIcon size={16} />}
+            leftSection={<GearIcon size={19} />}
           >
             {settings}
           </Menu.Item>
@@ -1002,36 +1010,36 @@ function Navigation({
     return (
       <div className={styles.nav} data-workspace-rail>
         {header}
+        <nav className={styles.phoneDirectory} aria-label={t({ en: 'Sections', zh: '栏目' })}>
+          <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
+            <NewChatIcon />
+            <span>{newChat}</span>
+          </NavLink>
+          {primaryNavigation.map(({ path, title, Icon }) => (
+            <NavLink
+              key={path}
+              to={path}
+              prefetch="intent"
+              className={styles.navLink}
+              onClick={onNavigate}
+            >
+              <Icon />
+              <span>{t(title)}</span>
+            </NavLink>
+          ))}
+          <NavLink to="/more" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
+            <MoreAppsIcon />
+            <span>{more}</span>
+          </NavLink>
+        </nav>
         <div className={styles.navScroll}>
-          <nav className={styles.phoneDirectory} aria-label={t({ en: 'Sections', zh: '栏目' })}>
-            <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
-              <NewChatIcon />
-              <span>{newChat}</span>
-            </NavLink>
-            {primaryNavigation.map(({ path, title, Icon }) => (
-              <NavLink
-                key={path}
-                to={path}
-                prefetch="intent"
-                className={styles.navLink}
-                onClick={onNavigate}
-              >
-                <Icon />
-                <span>{t(title)}</span>
-              </NavLink>
-            ))}
-            <NavLink to="/more" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
-              <MoreAppsIcon />
-              <span>{more}</span>
-            </NavLink>
-          </nav>
           {account && <SidebarProjects user={account.id} close={onNavigate} />}
           {(account || loading) && (
             <RecentConversations user={account?.id ?? ''} close={onNavigate} mobile />
           )}
         </div>
         <div className={styles.navFooter}>
-          <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} mobile />
+          <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
         </div>
       </div>
     );
@@ -1559,7 +1567,7 @@ function ConversationListOptions({
             aria-label={t({ en: 'Conversation list options', zh: '对话列表选项' })}
             title={t({ en: 'Conversation list options', zh: '对话列表选项' })}
           >
-            {mobile ? <SlidersIcon size={16} /> : <EllipsisIcon size={18} />}
+            {mobile ? <SlidersIcon size={20} /> : <EllipsisIcon size={18} />}
           </SdkButton>
         </Menu.Target>
         <Menu.Dropdown className={styles.sidebarMenu}>
@@ -1771,7 +1779,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
               aria-label={t({ en: 'Project list options', zh: '项目列表选项' })}
               title={t({ en: 'Project list options', zh: '项目列表选项' })}
             >
-              <SlidersIcon size={16} />
+              <SlidersIcon size={20} />
             </UnstyledButton>
           </Menu.Target>
           <Menu.Dropdown className={styles.sidebarMenu}>
@@ -1806,7 +1814,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
           aria-label={t({ en: 'Create project', zh: '创建项目' })}
           title={t({ en: 'Create project', zh: '创建项目' })}
         >
-          <PlusIcon size={16} />
+          <PlusIcon size={20} />
         </Link>
       </div>
       {projects.isPending && (
@@ -1988,7 +1996,7 @@ function RecentConversations({
                   selected={filterOpen}
                   onClick={filterOpen ? closeFilter : filter.open}
                 >
-                  <FilterIcon size={18} />
+                  <FilterIcon size={20} />
                 </SdkButton>
               </ActionHint>
             )}
@@ -2514,20 +2522,18 @@ function RecentLink({
 function AccountTriggerContent({
   account,
   name,
-  mobile,
 }: Readonly<{
   account: Account | null | undefined;
   name: string;
-  mobile: boolean;
 }>) {
   const words = name.trim().split(/\s+/);
   const initials = words.length > 1 ? words[0]![0]! + words[words.length - 1]![0]! : name;
   return (
     <>
-      {account ? <ProfileAvatar name={initials} size={mobile ? 24 : 32} /> : <AccountIcon />}
+      {account ? <ProfileAvatar name={initials} size={32} /> : <AccountIcon />}
       <span className={styles.accountIdentity}>
         <strong title={name}>{name}</strong>
-        {!mobile && account?.tier && <span className={styles.accountPlan}>{account.tier}</span>}
+        {account?.tier && <span className={styles.accountPlan}>{account.tier}</span>}
       </span>
     </>
   );
@@ -2537,12 +2543,10 @@ function AccountMenu({
   account,
   close,
   settingsLinkState,
-  mobile = false,
 }: Readonly<{
   account: Account | null | undefined;
   close: () => void;
   settingsLinkState: { settingsFrom: string };
-  mobile?: boolean;
 }>) {
   const t = useLanguage();
   const client = useQueryClient();
@@ -2593,7 +2597,7 @@ function AccountMenu({
         onChange={setOpened}
         position="top-start"
         width={272}
-        offset={6}
+        offset={8}
         middlewares={{ flip: true, shift: { padding: 8 }, size: actionMenuSize }}
       >
         <Menu.Target>
@@ -2601,10 +2605,10 @@ function AccountMenu({
             className={styles.accountTrigger}
             aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}
           >
-            <AccountTriggerContent account={account} name={name} mobile={mobile} />
+            <AccountTriggerContent account={account} name={name} />
           </UnstyledButton>
         </Menu.Target>
-        <Menu.Dropdown className={styles.sidebarMenu}>
+        <Menu.Dropdown className={`${styles.sidebarMenu} ${styles.accountMenu}`}>
           {account && (
             <>
               <div className={styles.accountMenuIdentity}>
@@ -2631,7 +2635,7 @@ function AccountMenu({
               component={Link}
               to={signIn}
               onClick={close}
-              leftSection={<SignInIcon size={16} />}
+              leftSection={<SignInIcon size={18} />}
             >
               {t({ en: 'Sign in', zh: '登录' })}
             </Menu.Item>
@@ -2642,7 +2646,7 @@ function AccountMenu({
             prefetch="intent"
             state={settingsLinkState}
             onClick={close}
-            leftSection={<GearIcon size={16} />}
+            leftSection={<GearIcon size={18} />}
           >
             {t({ en: 'Settings', zh: '设置' })}
           </Menu.Item>
@@ -2650,12 +2654,12 @@ function AccountMenu({
             component={Link}
             to="/admin"
             onClick={close}
-            leftSection={<SecurityIcon size={16} />}
+            leftSection={<SecurityIcon size={18} />}
           >
             {t({ en: 'Admin console', zh: '管理控制台' })}
           </Menu.Item>
           <Menu.Item
-            leftSection={<HelpIcon size={16} />}
+            leftSection={<HelpIcon size={18} />}
             onClick={() => {
               setOpened(false);
               setShortcutsOpen(true);
@@ -2665,7 +2669,7 @@ function AccountMenu({
           </Menu.Item>
           <Menu.Divider />
           <Menu.Item
-            leftSection={dark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
+            leftSection={dark ? <SunIcon size={18} /> : <MoonIcon size={18} />}
             aria-label={
               dark
                 ? t({ en: 'Use light theme', zh: '切换为浅色' })
@@ -2681,7 +2685,7 @@ function AccountMenu({
             {t({ en: 'Switch theme', zh: '切换主题' })}
           </Menu.Item>
           <Menu.Item
-            leftSection={<LanguageIcon size={16} />}
+            leftSection={<LanguageIcon size={18} />}
             aria-label={language === 'zh' ? 'Switch to English' : '切换为中文'}
             rightSection={
               <span className={styles.accountMenuValue}>
@@ -2696,7 +2700,7 @@ function AccountMenu({
             <>
               <Menu.Divider />
               <Menu.Item
-                leftSection={<SignOutIcon size={16} />}
+                leftSection={<SignOutIcon size={18} />}
                 closeMenuOnClick={false}
                 disabled={logout.isPending}
                 onClick={() => logout.mutate()}

@@ -1010,6 +1010,7 @@ html[data-show-grid='true'] .main {
     /* The open conversation row shares the quiet floating-control fill. */
     --sc-nav-active: color-mix(in srgb, var(--sc-text) 7%, transparent);
     --sc-sidebar-muted: var(--sc-phone-dimmed);
+    --sc-side-text-muted: #e3e3e3;
   }
   .main[data-shell-header] {
     padding-block-start: calc(var(--sc-topbar-height, 56px) + env(safe-area-inset-top));
@@ -1050,15 +1051,27 @@ html[data-show-grid='true'] .main {
   }
 
   .drawer .navHeader {
+    height: 64px;
     padding-inline: var(--sc-sp-5) var(--sc-sp-2);
-    color: var(--sc-side-text-muted);
+    color: var(--sc-nav-text);
   }
   .drawer .brand {
-    min-block-size: var(--sc-control-touch);
-    gap: var(--sc-sp-2);
-    font-size: var(--sc-fs-base);
-    font-weight: var(--sc-weight-medium);
-    letter-spacing: normal;
+    min-block-size: 40px;
+    gap: 6px;
+    color: var(--sc-nav-text);
+    font-size: var(--sc-fs-xl);
+    font-weight: var(--sc-weight-bold);
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+  }
+  .drawer .brand > svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--sc-side-text-muted);
+  }
+  .drawer .navHeaderActions {
+    gap: 4px;
   }
   .drawer .navHeaderActions .chromeButton {
     width: var(--sc-control-touch);
@@ -1066,33 +1079,42 @@ html[data-show-grid='true'] .main {
     color: inherit;
   }
   .drawer .navHeaderActions svg {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
+  }
+  /* Keep the primary directory fixed; only projects and history scroll. */
+  .phoneDirectory {
+    display: grid;
+    flex: none;
+    padding: 4px var(--sc-sp-2) 28px;
   }
   .navScroll {
-    padding: var(--sc-sp-1) var(--sc-sp-2) var(--sc-sp-3);
+    padding: 0 var(--sc-sp-2) var(--sc-sp-3);
     gap: var(--sc-sp-2);
     scrollbar-width: none;
+  }
+  .navScroll > .recents + .recents {
+    margin-block-start: 24px;
   }
   .navScroll > * {
     flex: none;
   }
-  .phoneDirectory {
-    display: grid;
-    padding-block-end: var(--sc-sp-3);
-  }
   .phoneDirectory .navLink {
     height: auto;
-    min-height: var(--sc-control-touch);
+    min-height: 48px;
     padding-inline: var(--sc-sp-3);
     gap: var(--sc-sp-3);
     border-radius: var(--sc-radius-control);
     color: var(--sc-side-text-muted);
-    font-size: var(--sc-fs-base);
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+  }
+  .phoneDirectory .navLink:first-child {
+    font-weight: var(--sc-weight-medium);
   }
   .phoneDirectory .navLink > svg {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
     color: inherit;
   }
   /* Keep both modes within thumb reach beside the account. */
@@ -1119,14 +1141,14 @@ html[data-show-grid='true'] .main {
   .phoneModeSwitch.phoneModeSwitch [role='radio'][data-state='on'] {
     color: var(--sc-text);
   }
-  /* In the phone drawer the filled selection belongs to the open conversation
-     row; section shortcuts stay quiet even when they are the current route. */
-  .drawer .phoneDirectory .navLink[aria-current='page'] {
-    background-color: transparent;
-    color: inherit;
+  /* New chat keeps the reference's quiet filled command row at rest; other
+     section shortcuts stay quiet even when they are the current route. */
+  .drawer .phoneDirectory .navLink:first-child {
+    background-color: var(--sc-side-new);
+    color: var(--sc-nav-active-text);
   }
-  .drawer .phoneDirectory .navLink[aria-current='page']:is(:hover, :focus-visible) {
-    background-color: var(--sc-nav-hover);
+  .drawer .phoneDirectory .navLink:first-child:is(:hover, :focus-visible, :active) {
+    background-color: color-mix(in srgb, var(--sc-nav-text) 12%, transparent);
   }
   .recents {
     gap: 0;
@@ -1137,17 +1159,23 @@ html[data-show-grid='true'] .main {
   .drawerHeading {
     display: flex;
     align-items: center;
-    min-height: var(--sc-control-touch);
+    min-height: 44px;
   }
   .drawerHeading .sectionLabel {
     flex: 1;
     height: auto;
-    min-height: var(--sc-control-touch);
+    min-height: 44px;
     text-decoration: none;
     padding-inline: var(--sc-sp-3);
-    color: var(--sc-faint);
+    color: var(--sc-nav-text);
     font-weight: var(--sc-weight-medium);
-    font-size: var(--sc-fs-ui);
+    font-size: var(--sc-fs-base);
+    line-height: 1.375rem;
+  }
+  .drawer .projectsEmpty {
+    padding: 2px var(--sc-sp-3) 8px 20px;
+    font-size: var(--sc-fs-base);
+    line-height: 1.375rem;
   }
   .drawer .projectEmpty {
     padding-inline-start: 44px;
@@ -1178,16 +1206,20 @@ html[data-show-grid='true'] .main {
     min-height: var(--sc-control-touch);
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
-    color: var(--sc-dimmed);
+    color: var(--sc-side-text-muted);
     border-radius: var(--sc-radius-pill);
     text-decoration: none;
+  }
+  .drawer .drawerAction svg {
+    width: 20px;
+    height: 20px;
   }
   .drawer .drawerAction:active,
   .drawer .drawerAction[aria-expanded='true'] {
     background: var(--sc-nav-active);
   }
   .recents .recentRow {
-    min-height: var(--sc-control-touch);
+    min-height: 48px;
     border-radius: var(--sc-radius-control);
   }
   .recents .recentRow .recentLink[aria-current] {
@@ -1200,9 +1232,10 @@ html[data-show-grid='true'] .main {
   .recents .recentLink {
     padding-inline: var(--sc-sp-3) var(--sc-sp-1);
     gap: var(--sc-sp-3);
-    min-height: var(--sc-control-touch);
+    min-height: 48px;
     border-radius: var(--sc-radius-control);
     font-size: var(--sc-fs-base);
+    line-height: 1.375rem;
     color: var(--sc-side-text-muted);
   }
   /* Rows are clean text: the overflow action stays reachable for keyboard
@@ -1216,7 +1249,7 @@ html[data-show-grid='true'] .main {
     flex: none;
   }
   .recentRename input {
-    height: var(--sc-control);
+    height: 40px;
     font-size: var(--sc-fs-base);
   }
   .recents > .recentLink {
@@ -1243,7 +1276,7 @@ html[data-show-grid='true'] .main {
   .navFooter {
     position: relative;
     gap: var(--sc-sp-2);
-    padding: var(--sc-sp-1-5) var(--sc-sp-2) calc(var(--sc-sp-1-5) + env(safe-area-inset-bottom));
+    padding: var(--sc-sp-2) var(--sc-sp-2) calc(var(--sc-sp-2) + env(safe-area-inset-bottom));
     background: var(--sc-sidebar);
   }
   .navFooter::before {
@@ -1258,17 +1291,26 @@ html[data-show-grid='true'] .main {
   .drawer .accountTrigger {
     --sc-avatar: #087f70;
     --sc-avatar-text: white;
-    padding-inline: var(--sc-sp-3) var(--sc-sp-1);
-    gap: var(--sc-sp-2);
+    min-height: 52px;
+    padding-inline: var(--sc-sp-2-5) var(--sc-sp-2);
+    gap: 10px;
+    border-radius: var(--sc-radius-control);
     font-size: var(--sc-fs-base);
     color: var(--sc-side-text-muted);
   }
   .drawer .accountTrigger :global(.mantine-Avatar-root) {
     flex: none;
-    font-size: var(--sc-fs-2xs);
+    font-size: var(--sc-fs-xs);
   }
   .drawer .accountIdentity > strong {
-    font-weight: var(--sc-weight-regular);
+    color: var(--sc-nav-text);
+    font-size: var(--sc-fs-base);
+    font-weight: var(--sc-weight-medium);
+  }
+  .drawer .accountPlan {
+    color: var(--sc-dimmed);
+    font-size: var(--sc-fs-sm);
+    line-height: 1.3;
   }
   .drawer .accountTrigger:is(:active, :focus-visible, [aria-expanded='true']) {
     color: var(--sc-text);
@@ -1532,7 +1574,7 @@ html[data-show-grid='true'] .main {
   .navLink[href='/learning'] {
     view-transition-name: chat-directory;
   }
-  button[aria-haspopup='menu'] {
+  .navRows > button[aria-haspopup='menu'] {
     view-transition-name: chat-more;
   }
 }
@@ -1797,10 +1839,10 @@ html[data-show-grid='true'] .main {
     letter-spacing: normal;
   }
   .rail .nav:not([data-collapsed]) .navRows .newChat {
-    background-color: transparent;
+    background-color: var(--sc-side-new);
     background-clip: padding-box;
-    color: var(--sc-side-text-muted);
-    font-weight: var(--sc-weight-regular);
+    color: var(--sc-nav-text);
+    font-weight: var(--sc-weight-medium);
   }
   .rail
     .nav:not([data-collapsed])
@@ -1810,9 +1852,10 @@ html[data-show-grid='true'] .main {
   }
   .rail .nav:not([data-collapsed]) .navRows .newChat[aria-current='page'] {
     background-color: var(--sc-side-new);
+    color: var(--sc-nav-text);
   }
   .rail .nav:not([data-collapsed]) .navRows .newChat:is(:hover, :focus-visible, :active) {
-    background-color: var(--sc-active);
+    background-color: color-mix(in srgb, var(--sc-nav-text) 12%, transparent);
   }
   .rail .navScroll {
     padding: 24px var(--sc-side-edge-end) 8px var(--sc-side-edge);
@@ -1911,9 +1954,13 @@ html[data-show-grid='true'] .main {
     min-height: var(--sc-control-touch);
   }
   .rail .navHeaderActions .chromeButton,
-  .rail .drawerAction {
+  .rail .drawerAction,
+  .rail .navRowAction {
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
+  }
+  .rail .navRowWithAction > a {
+    padding-inline-end: calc(var(--sc-control-touch) + 4px);
   }
 }
 
@@ -2140,14 +2187,14 @@ html[data-show-grid='true'] .main {
     .navRowAction {
     position: absolute;
     inset-block-start: 50%;
-    inset-inline-end: 6px;
+    inset-inline-end: 4px;
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: 10px;
     background: transparent;
     color: #e3e3e3;
     opacity: 0;
@@ -2162,8 +2209,8 @@ html[data-show-grid='true'] .main {
     .nav:not([data-collapsed])
     .navRowAction
     svg {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
   }
   :global([data-mantine-color-scheme='dark'])
     .rail
@@ -2205,8 +2252,16 @@ html[data-show-grid='true'] .main {
     .rail
     .nav:not([data-collapsed])
     .navRows
-    .newChat[aria-current='page'] {
+    .newChat {
     background-color: var(--sc-desktop-row, #1a1a1a);
+    color: #ffffff;
+  }
+  :global([data-mantine-color-scheme='dark'])
+    .rail
+    .nav:not([data-collapsed])
+    .navRows
+    .newChat:is(:hover, :focus-visible, :active) {
+    background-color: #242424;
     color: #ffffff;
   }
   :global([data-mantine-color-scheme='dark'])
@@ -2333,7 +2388,7 @@ html[data-show-grid='true'] .main {
     gap: 1px;
   }
   :global([data-mantine-color-scheme='dark']) .rail .accountIdentity > strong {
-    font-weight: 400;
+    font-weight: 500;
     color: #ededed;
   }
   :global([data-mantine-color-scheme='dark']) .rail .accountPlan {
@@ -2378,21 +2433,54 @@ html[data-show-grid='true'] .main {
     color: #b0b0b0;
   }
   :global([data-mantine-color-scheme='dark']) .sidebarMenu {
-    padding: 6px;
+    padding: 8px;
     border: 1px solid rgb(255 255 255 / 8%);
     border-radius: var(--sc-radius-menu);
-    background-color: var(--sc-desktop-menu, #303030);
+    background-color: #2b2b2b;
     box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
   }
   :global([data-mantine-color-scheme='dark'])
     .sidebarMenu
     :global(.mantine-Menu-item) {
-    min-height: 36px;
-    padding: 7px 10px;
-    border-radius: 10px;
+    position: relative;
+    min-height: 38px;
+    padding: 8px 12px;
+    border-radius: 12px;
     color: #ededed;
     font-size: 15px;
     line-height: 22px;
+  }
+  :global([data-mantine-color-scheme='dark'])
+    .sidebarMenu
+    :global(.mantine-Menu-item[role='menuitemradio']) {
+    padding-inline-end: 38px;
+  }
+  :global([data-mantine-color-scheme='dark'])
+    .sidebarMenu
+    :global(.mantine-Menu-itemIndicator) {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 12px;
+    width: auto;
+    height: auto;
+    margin: 0;
+    translate: 0 -50%;
+    color: #ededed;
+  }
+  .sidebarMenuRow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .sidebarMenuRow > svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: inherit;
+  }
+  :global([data-mantine-color-scheme='dark']) .sidebarMenuRow > svg {
+    color: #c9c9c9;
   }
   :global([data-mantine-color-scheme='dark'])
     .sidebarMenu
@@ -2402,7 +2490,7 @@ html[data-show-grid='true'] .main {
   :global([data-mantine-color-scheme='dark'])
     .sidebarMenu
     :global(.mantine-Menu-item[aria-checked='true']) {
-    background-color: #2a2a2a;
+    background-color: #353535;
   }
   :global([data-mantine-color-scheme='dark'])
     .sidebarMenu
@@ -2413,17 +2501,18 @@ html[data-show-grid='true'] .main {
   :global([data-mantine-color-scheme='dark'])
     .sidebarMenu
     :global(.mantine-Menu-itemSection[data-position='left']) {
+    margin-inline-end: 10px;
     color: #c9c9c9;
   }
   :global([data-mantine-color-scheme='dark'])
     .sidebarMenu
     :global(.mantine-Menu-itemSection[data-position='left'])
     svg {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
   }
   :global([data-mantine-color-scheme='dark']) .sidebarMenu :global(.mantine-Menu-divider) {
-    margin: 8px 8px;
+    margin: 8px 6px;
     border-color: rgb(255 255 255 / 10%);
   }
   :global([data-mantine-color-scheme='dark']) .sidebarMenu :global(.mantine-Menu-label) {
@@ -2432,7 +2521,7 @@ html[data-show-grid='true'] .main {
   }
   :global([data-mantine-color-scheme='dark']) .accountMenuIdentity {
     gap: 10px;
-    padding: 10px 10px 8px;
+    padding: 8px 10px 10px;
   }
   :global([data-mantine-color-scheme='dark']) .accountMenuIdentity > :global(.mantine-Avatar-root) {
     width: 32px;
@@ -2513,5 +2602,25 @@ html[data-show-grid='true'] .main {
       var(--sc-phone-selected, var(--sc-hover)) 0 18px,
       transparent 18.5px
     );
+  }
+}
+
+
+/* Account menu spans the phone drawer's inner measure; touch menu rows keep
+   a 44px target without stretching desktop density. */
+@media (max-width: 47.999em) {
+  .accountMenu {
+    width: calc(min(81vw, 330px) - 16px) !important;
+  }
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .sidebarMenu :global(.mantine-Menu-item) {
+    min-height: var(--sc-control-touch);
+  }
+}
+
+@media (min-width: 48em) and (pointer: coarse) {
+  :global([data-mantine-color-scheme='dark']) .sidebarMenu :global(.mantine-Menu-item) {
+    min-height: var(--sc-control-touch);
   }
 }
