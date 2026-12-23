@@ -92,6 +92,13 @@ class NativeControlsParityTest {
         assertTrue(controls.contains("size(32.dp, 19.dp)"))
     }
 
+    @Test fun fieldLabelsStayInsideTheEditableDecorationSemantics() {
+        val controls = uiSource("SocratesControls.kt")
+        val field = controls.substringAfter("fun SocratesField(").substringBefore("fun SocratesFilterChip(")
+        assertFalse(field.substringBefore("decorationBox = { inner ->").contains("if (label != null)"))
+        assertTrue(field.substringAfter("decorationBox = { inner ->").contains("if (label != null)"))
+    }
+
     @Test fun sheetsDropTheGrabberAndAlertsUseTheConfirmModalWidth() {
         val controls = uiSource("SocratesControls.kt")
         val sheet = controls.substringAfter("fun SocratesSheet(").substringBefore("fun SocratesSwitch(")

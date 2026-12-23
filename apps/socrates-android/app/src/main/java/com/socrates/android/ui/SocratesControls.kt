@@ -307,23 +307,27 @@ fun SocratesField(value: String, onValueChange: (String) -> Unit, modifier: Modi
         if (isError) error("输入有误")
         if (!enabled) this.disabled()
     }) {
-        if (label != null) {
-            CompositionLocalProvider(LocalContentColor provides SocratesDesign.Muted) { ProvideTextStyle(MaterialTheme.typography.bodySmall) { Box(Modifier.padding(start = 4.dp, bottom = 7.dp)) { label() } } }
-        }
         BasicTextField(value, onValueChange, enabled = enabled, singleLine = singleLine, minLines = minLines,
             maxLines = maxLines, visualTransformation = visualTransformation, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = SocratesDesign.Ink), cursorBrush = SolidColor(SocratesDesign.Ink),
             modifier = Modifier.fillMaxWidth().heightIn(min = minHeight).onFocusChanged { focused = it.isFocused },
             decorationBox = { inner ->
-                Row(Modifier.fillMaxWidth().clip(shape).background(if (filled) SocratesDesign.ComposerSurface else Color.Transparent)
-                    .border(1.dp, if (isError) SocratesDesign.Danger else if (focused) SocratesDesign.InputFocus else SocratesDesign.Line, shape)
-                    .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (leadingIcon != null) { CompositionLocalProvider(LocalContentColor provides SocratesDesign.Muted) { leadingIcon() }; Spacer(Modifier.width(12.dp)) }
-                    Box(Modifier.weight(1f)) {
-                        if (value.isEmpty() && placeholder != null) CompositionLocalProvider(LocalContentColor provides SocratesDesign.Placeholder) { placeholder() }
-                        inner()
+                /* The label stays inside the decoration box so BasicTextField's
+                   merged semantics announce it with the editable node. */
+                Column(Modifier.fillMaxWidth()) {
+                    if (label != null) {
+                        CompositionLocalProvider(LocalContentColor provides SocratesDesign.Muted) { ProvideTextStyle(MaterialTheme.typography.bodySmall) { Box(Modifier.padding(start = 4.dp, bottom = 7.dp)) { label() } } }
                     }
-                    if (trailingIcon != null) { Spacer(Modifier.width(8.dp)); trailingIcon() }
+                    Row(Modifier.fillMaxWidth().clip(shape).background(if (filled) SocratesDesign.ComposerSurface else Color.Transparent)
+                        .border(1.dp, if (isError) SocratesDesign.Danger else if (focused) SocratesDesign.InputFocus else SocratesDesign.Line, shape)
+                        .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (leadingIcon != null) { CompositionLocalProvider(LocalContentColor provides SocratesDesign.Muted) { leadingIcon() }; Spacer(Modifier.width(12.dp)) }
+                        Box(Modifier.weight(1f)) {
+                            if (value.isEmpty() && placeholder != null) CompositionLocalProvider(LocalContentColor provides SocratesDesign.Placeholder) { placeholder() }
+                            inner()
+                        }
+                        if (trailingIcon != null) { Spacer(Modifier.width(8.dp)); trailingIcon() }
+                    }
                 }
             })
         if (supportingText != null) Box(Modifier.padding(start = 4.dp, top = 6.dp)) { supportingText() }
