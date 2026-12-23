@@ -5,6 +5,7 @@ import {
   type ResearchJob,
 } from './researchJobs.js';
 import { abortable, executeResearch, type ResearchPorts } from './researchPipeline.js';
+import { sendPushToUser } from './push.js';
 import type { ResearchSource } from '../../db/schema/research.js';
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
@@ -88,6 +89,26 @@ async function providerPorts(job: ResearchJob): Promise<Omit<ResearchPorts, 'che
   };
 }
 
+/* Terminal pushes mirror the scheduler's pattern: the durable result is
+   already committed, so delivery is best-effort and never fails the run.
+   The query is the user's own words, which keeps the notification in the
+   user's language without a server-side locale. */
+function notifyResearchTerminal(job: ResearchJob, report?: string) {
+  const body = report
+    ? report
+        .replace(/^#+\s*/gm, '')
+        .replace(/[*`]|\[\d+\]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 160)
+    : '';
+  void sendPushToUser(job.userId, {
+    title: job.query.split('\n')[0].slice(0, 120),
+    body,
+    url: job.sessionId ? `/chat/${job.sessionId}` : '/',
+  }).catch(() => undefined);
+}
+
 const active = new Set<AbortController>();
 let timer: ReturnType<typeof setInterval> | null = null;
 let polling = false;
@@ -120,6 +141,7 @@ export async function runClaimedResearch(job: ResearchJob, portsFactory = provid
       controller.signal,
     );
     await saveResearchCheckpoint(job, steps, 'completed', { report: steps.report! });
+    notifyResearchTerminal(job, steps.report);
   } catch (error) {
     // A stopped worker leaves its checkpoint for lease recovery. Cancellation
     // and stale owners cannot pass saveResearchCheckpoint's database fence.
