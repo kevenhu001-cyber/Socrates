@@ -1332,7 +1332,7 @@ function ConversationComposer({
        overwrite the composer; when a reload interrupts voice mode the normal
        restore path never runs, so the composer adopts the stash on mount. */
     try {
-      const parked = localStorage.getItem('socrates-voice-parked-draft');
+      const parked = userId ? localStorage.getItem(`socrates-voice-parked-draft:${userId}`) : null;
       if (parked && !aui.composer.getState().text) {
         aui.composer.setText(parked);
         localStorage.removeItem('socrates-voice-parked-draft');
@@ -1697,7 +1697,7 @@ function ConversationComposer({
 
   return (
     <div className={styles.composeArea}>
-      {voiceOpen && <VoiceModeOverlay onClose={() => setVoiceOpen(false)} />}
+      {voiceOpen && userId && <VoiceModeOverlay userId={userId} onClose={() => setVoiceOpen(false)} />}
       {slash.menu}
       {!incognito && userId && draftKey && (
         <DraftAttachmentRecovery

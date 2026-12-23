@@ -39,7 +39,7 @@ function threadReplyText(aui: ReturnType<typeof useAui>): string {
     .trim();
 }
 
-export function VoiceModeOverlay({ onClose }: { onClose: () => void }) {
+export function VoiceModeOverlay({ onClose, userId }: { onClose(): void; userId: string }) {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
   const aui = useAui();
@@ -75,7 +75,7 @@ export function VoiceModeOverlay({ onClose }: { onClose: () => void }) {
     const parkedDraft = aui.composer.getState().text;
     if (parkedDraft) {
       try {
-        localStorage.setItem('socrates-voice-parked-draft', parkedDraft);
+        localStorage.setItem(`socrates-voice-parked-draft:${userId}`, parkedDraft);
       } catch {
         /* empty-catch: intentional — storage may be full or blocked; the
            in-memory copy still covers the normal exit path */
@@ -221,7 +221,7 @@ export function VoiceModeOverlay({ onClose }: { onClose: () => void }) {
       if (parkedDraft) {
         aui.composer.setText(parkedDraft);
         try {
-          localStorage.removeItem('socrates-voice-parked-draft');
+          localStorage.removeItem(`socrates-voice-parked-draft:${userId}`);
         } catch {
           /* empty-catch: intentional — the stash is best-effort */
         }
