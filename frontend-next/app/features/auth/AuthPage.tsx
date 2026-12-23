@@ -39,6 +39,7 @@ export default function AuthPage() {
   const target = safeReturnPath(parameters.get('next'));
   const nativeRequest = parseNativeLoginRequest(parameters);
   const nativeLogin = nativeRequest !== null;
+  const nativeHandoffVisible = Boolean(account.data && nativeLogin);
   const oauthReturn = nativeLogin ? `/?${parameters}` : target;
   const [mode, setMode] = useState<AuthMode>(resetToken ? 'reset' : 'password');
   const [email, setEmail] = useState('');
@@ -192,7 +193,7 @@ export default function AuthPage() {
       target?.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [mode, verifyToken]);
+  }, [mode, verifyToken, nativeHandoffVisible]);
 
   const headings: Record<AuthMode, string> = {
     password: t({ en: 'Welcome back', zh: '欢迎回来' }),

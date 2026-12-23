@@ -81,6 +81,24 @@ test('native sign-in requires explicit account confirmation before issuing the A
   expect(await page.locator('body').innerText()).not.toContain(code);
 });
 
+test('switching native accounts returns focus to the sign-in form', async ({ page }) => {
+  await mockProductionSpa(page);
+  await mockAccount(page, true);
+  let logout = 0;
+  await page.route(`${production}/api/v2/auth/logout`, async (route) => {
+    logout += 1;
+    expect(route.request().method()).toBe('POST');
+    await route.fulfill({ json: { ok: true } });
+  });
+
+  await page.goto(`${production}/?${nativeQuery}`);
+  await expect(page.getByRole('heading', { name: 'Sign in to Socrates Android' })).toBeVisible();
+  await page.getByRole('button', { name: 'Use another account' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Email', exact: true })).toBeFocused();
+  expect(logout).toBe(1);
+});
+
 test('GitHub OAuth preserves the native sign-in request in its return target', async ({ page }) => {
   await mockProductionSpa(page);
   await mockAccount(page, false);
