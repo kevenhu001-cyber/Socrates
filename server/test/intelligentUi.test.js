@@ -336,7 +336,10 @@ test('native chart envelopes accept renderer aliases without guessing unknown te
   };
   const result = validateIntelligentUi({ nodes: [chart, graph] });
   assert.equal(result.ok, true, result.error);
-  assert.deepEqual(result.visualizations.map((item) => item.template), ['bar', 'function']);
+  assert.deepEqual(
+    result.visualizations.map((item) => item.template),
+    ['bar', 'function'],
+  );
   for (const template of ['unknown', 'constructor']) {
     assert.equal(validateIntelligentUi({ nodes: [{ ...graph, template }] }).ok, false);
   }
@@ -403,6 +406,8 @@ test('the prompt envelope example is valid JSON and an executable OpenUI program
   assert.equal(validateIntelligentUi(JSON.parse(example)).ok, true);
   assert.match(OPENUI_TOOL_GUIDANCE, /50000 characters/);
   assert.match(SERVER_SYSTEM_POLICY, /never claim failed actions succeeded/i);
+  assert.match(INTELLIGENT_UI_TOOL.function.description, /Use it proactively/);
+  assert.match(INTELLIGENT_UI_TOOL.function.description, /materially improves the answer/);
 });
 
 test('XML-style demonstration payloads are normalized into a valid program', () => {

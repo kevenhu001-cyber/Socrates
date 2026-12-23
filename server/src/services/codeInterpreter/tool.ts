@@ -32,9 +32,9 @@ export const CODE_INTERPRETER_TOOL = {
       `- **Never call \`input()\`.** There is no stdin — it blocks until the ${DEFAULT_TIMEOUT_MS / 1000}s timeout. Pass data as a literal, read from a file in \`/artifacts\`, or generate it inline.\n` +
       '- **Never call `plt.show()`.** Return numerical data for inline charts; render them only with render_intelligent_ui. Save images only if the user asks for a file in that format.\n' +
       '- **Packages:** the runtime detects imports of Pyodide packages (numpy, pandas, matplotlib, scipy, sympy, …) and loads them on demand before running Python. First use may need a download. For a PyPI-only pure-Python wheel use `import micropip, asyncio; asyncio.run(micropip.install("pkg"))` — a bare `micropip.install(...)` call installs nothing. Never call `pip install` — there is no `subprocess`.\n' +
-      '- **Group multi-step work in a single call.** Several independent calculations belong in one `code` body — the runner is one exec per tool call, and the per-turn tool-call budget (stated in the native-tool contract) is finite.\n\n' +
+      '- **Group multi-step work in a single call.** Several independent calculations belong in one `code` body — the runner is one exec per tool call, so batching avoids unnecessary latency.\n\n' +
       '## When to call\n' +
-      '- Default to answering without executing Python. Call only when substantial numerical computation or actual data/file processing is materially necessary, or the user explicitly asks to execute code.\n' +
+      '- Use Python proactively when substantial numerical computation, validation of a nontrivial calculation, or actual data/file processing materially improves correctness or confidence, or when the user explicitly asks to execute code.\n' +
       '- Complex computation, user-file analysis, data preprocessing, or explicitly requested file exports. For ordinary inline charts and function graphs, use render_intelligent_ui with the Visualization component instead.\n' +
       '- Numerical exploration that cannot be reliably done directly. Combine related operations in one call.\n\n' +
       '## When NOT to call\n' +

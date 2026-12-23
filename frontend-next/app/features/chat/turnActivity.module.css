@@ -11,10 +11,6 @@
 .entry [data-slot='trace-line'] {
   min-block-size: var(--sc-control-small);
 }
-.runTrace .runIcon > :is(svg, img) {
-  width: 18px;
-  height: 18px;
-}
 .entry .title,
 .entry .target {
   min-inline-size: 0;
@@ -89,12 +85,19 @@
     margin-block-end: var(--sc-sp-1);
   }
 }
-/* Running and settled tool work share one quiet line in the answer's own
-   column: no card, no surface fill, only a dimmed verb, count and timing.
-   The disclosure opens into a thin inline step list with a single rule. */
+/* Running and settled tool work share one compact inline card. The surface
+   is intentionally quiet — one hairline, one plane above the canvas — but it
+   gives the outcome, evidence count and disclosure a stable object instead of
+   a floating row of text. */
 .runTrace {
+  inline-size: 100%;
+  max-inline-size: 36rem;
   min-inline-size: 0;
-  margin-block: var(--sc-sp-4);
+  margin-block: var(--sc-sp-3);
+  overflow: hidden;
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-panel);
+  background: var(--sc-panel);
   color: var(--sc-dimmed);
 }
 .runTrace:first-child {
@@ -106,97 +109,100 @@
 .runTrace + .runTrace {
   margin-block-start: var(--sc-sp-2);
 }
-.runTrace .imageDetail,
-.runTrace .targetDetail {
-  margin: var(--sc-sp-1) 0 var(--sc-sp-2) var(--sc-sp-2);
-  padding-block: var(--sc-sp-1);
-  padding-inline-start: var(--sc-sp-4);
-  border-inline-start: 1px solid var(--sc-line-soft);
-}
-.targetDetail {
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-sm);
-  overflow-wrap: anywhere;
-}
-.thumbnail {
-  display: block;
-  min-inline-size: var(--sc-control-touch);
-  min-block-size: var(--sc-control-touch);
-  max-inline-size: 100%;
-  padding: 0;
-  background: transparent;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-sm);
-  overflow-wrap: anywhere;
-  border: 0;
-  border-radius: var(--sc-radius-control);
-  cursor: zoom-in;
-}
-.thumbnail img {
-  display: block;
-  max-inline-size: min(9rem, 100%);
-  max-block-size: 6rem;
-  border-radius: inherit;
-  border: 1px solid var(--sc-line);
-}
-.thumbnail:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
+/* Direct headers belong to running work and non-interactive single steps.
+   Collapsible headers receive the same box through .runTrigger below. */
+.runTrace > .runHeader {
+  box-sizing: border-box;
+  min-block-size: 38px;
+  padding-inline: var(--sc-sp-1-5) var(--sc-sp-2-5);
 }
 .runTrigger {
   display: flex;
-  inline-size: fit-content;
+  box-sizing: border-box;
+  inline-size: 100%;
   max-inline-size: 100%;
-  min-block-size: var(--sc-control-small);
+  min-block-size: 38px;
   margin: 0;
-  padding: 2px var(--sc-sp-1-5) 2px 0;
+  padding: 5px var(--sc-sp-2) 5px var(--sc-sp-1-5);
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: 0;
   background: transparent;
   color: var(--sc-dimmed);
-  font-size: var(--sc-fs-sm);
+  font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-snug);
 }
 .runTrace .runTrigger[aria-expanded='true'] {
   color: var(--sc-dimmed);
 }
 .runTrace .runTrigger:is(:hover, :focus-visible) {
-  background: transparent;
+  background: var(--sc-hover);
   color: var(--sc-text);
 }
 .runTrace .runTrigger:focus-visible {
   outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .runTrace .runTrigger > svg {
   inline-size: 14px;
   block-size: 14px;
+  margin-inline-start: var(--sc-sp-1);
   opacity: 1;
+  color: var(--sc-faint);
 }
 .runTrace .runHeader {
   flex: 1;
+  min-inline-size: 0;
   padding-block: 0;
   gap: var(--sc-sp-2);
-  font-size: var(--sc-fs-body);
+  font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
   color: inherit;
 }
 .runTrace .runIcon {
-  color: inherit;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 26px;
+  block-size: 26px;
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-row);
+  background: var(--sc-soft);
+  color: var(--sc-dimmed);
+}
+.runTrace .runIcon[data-mark] {
+  border-color: transparent;
+  background: transparent;
+}
+.runTrace .runIcon > :is(svg, img) {
+  width: 16px;
+  height: 16px;
 }
 .entry[data-status='running'] .runIcon {
   color: var(--sc-dimmed);
 }
-.runDot {
+.runMark,
+.runStepMark {
+  display: block;
   flex: none;
-  color: var(--sc-faint);
+  box-sizing: border-box;
+  object-fit: contain;
+  border-radius: var(--sc-radius-compact);
+  background: var(--sc-paper);
+}
+:global(html[data-mantine-color-scheme='dark']) :is(.runMark, .runStepMark)[data-mono] {
+  background: transparent;
+  filter: invert(1);
+}
+:global(html[data-mantine-color-scheme='dark']) :is(.runMark, .runStepMark):not([data-mono]) {
+  background: var(--sc-mark-tile);
+  padding: 1px;
 }
 .runTrace .runTitle {
-  color: inherit;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-inline-size: 0;
   overflow: hidden;
-  font-weight: var(--sc-weight-regular);
+  color: var(--sc-text);
+  font-weight: var(--sc-weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -254,9 +260,10 @@
   }
 }
 .runTrace .runHeader .runDetail {
-  margin-inline-start: 0;
-  flex: 0 3 auto;
+  flex: 0 1 auto;
+  max-inline-size: min(42%, 18rem);
   min-inline-size: 0;
+  margin-inline-start: auto;
   overflow: hidden;
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-sm);
@@ -264,35 +271,76 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A continuous vertical path connects only the steps. The icon, first
-   line and duration share a baseline even when a target wraps. */
-.runTrace .runContent {
-  margin: 0 0 var(--sc-sp-2);
+/* Expanded evidence is one level of progressive disclosure inside the same
+   object. Rows auto-fit their content; there is no nested scrolling region. */
+.runTrace .imageDetail,
+.runTrace .targetDetail {
+  margin: 0;
+  border-inline-start: 0;
+  border-block-start: 1px solid var(--sc-line-soft);
+}
+.runTrace .imageDetail {
+  padding: var(--sc-sp-2-5);
+}
+.runTrace .targetDetail {
+  padding: var(--sc-sp-2) var(--sc-sp-2-5) var(--sc-sp-2-5)
+    calc(var(--sc-sp-1-5) + 26px + var(--sc-sp-2));
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  overflow-wrap: anywhere;
+}
+.thumbnail {
+  display: block;
+  min-inline-size: var(--sc-control-touch);
+  min-block-size: var(--sc-control-touch);
+  max-inline-size: 100%;
   padding: 0;
+  background: transparent;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  overflow-wrap: anywhere;
   border: 0;
+  border-radius: var(--sc-radius-control);
+  cursor: zoom-in;
+}
+.thumbnail img {
+  display: block;
+  max-inline-size: min(9rem, 100%);
+  max-block-size: 6rem;
+  border-radius: inherit;
+  border: 1px solid var(--sc-line);
+}
+.thumbnail:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
+}
+.runTrace .runContent {
+  margin: 0;
+  padding: var(--sc-sp-1) var(--sc-sp-2-5) var(--sc-sp-1-5);
+  border-inline-start: 0;
+  border-block-start: 1px solid var(--sc-line-soft);
 }
 .runStep {
-  position: relative;
   display: grid;
-  grid-template-columns: var(--sc-sp-4) minmax(0, 1fr) auto;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--sc-sp-2);
-  padding-block: var(--sc-sp-2);
+  padding-block: var(--sc-sp-1-5);
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
 }
-.runStep:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  inset-inline-start: var(--sc-sp-2);
-  inset-block: calc(var(--sc-sp-2) + 1.5em) calc(-1 * var(--sc-sp-1));
-  border-inline-start: 1px solid var(--sc-line);
-}
 .runStepIcon {
-  display: inline-flex;
-  align-items: center;
+  display: grid;
+  place-items: center;
+  align-self: start;
+  inline-size: 22px;
   min-height: 1.5em;
+  color: var(--sc-dimmed);
+}
+.runStepMark {
+  width: 15px;
+  height: 15px;
 }
 .runStepText {
   display: grid;
@@ -308,19 +356,35 @@
 .runStepMeta {
   font-size: var(--sc-fs-sm);
 }
+.runStepTarget {
+  color: var(--sc-dimmed);
+}
 .runStepMeta {
+  color: var(--sc-faint);
   text-align: end;
   line-height: var(--sc-leading-prose);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .runTrace .runTrigger {
+  .runTrace .runTrigger,
+  .runTrace > .runHeader {
     min-block-size: var(--sc-control-touch);
+  }
+  .runTrace .runIcon {
+    inline-size: 28px;
+    block-size: 28px;
   }
 }
 @media (max-width: 30em) {
+  .runTrace .runHeader {
+    gap: var(--sc-sp-1-5);
+  }
+  .runTrace .runHeader .runDetail {
+    max-inline-size: 46%;
+  }
   .runStep {
-    grid-template-columns: var(--sc-sp-4) minmax(0, 1fr);
+    grid-template-columns: 22px minmax(0, 1fr);
     row-gap: var(--sc-sp-0-5);
   }
   .runStepMeta {
