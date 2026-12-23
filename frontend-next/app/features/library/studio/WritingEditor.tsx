@@ -7,7 +7,7 @@ import type { WritingDocument } from './studioTypes';
 import styles from './WritingEditor.module.css';
 
 type Selection = { start: number; end: number };
-type Review = Selection & { replacement?: string };
+type Review = Selection & { replacement?: string; fromCustom?: boolean };
 
 const edits = [
   { en: 'Polish', zh: '润色', instruction: 'Improve the clarity and flow of this passage.' },
@@ -52,11 +52,11 @@ export default function WritingEditor({
   const [custom, setCustom] = useState('');
   useEffect(() => () => request.current?.abort(), []);
 
-  async function rewrite(instruction: string) {
+  async function rewrite(instruction: string, fromCustom = false) {
     if (!selection || !model || request.current || review) return;
     const controller = new AbortController();
     request.current = controller;
-    setReview(selection);
+    setReview({ ...selection, fromCustom });
     setError('');
     try {
       const beforeStart = Math.max(0, selection.start - CONTEXT_RADIUS);
@@ -120,7 +120,7 @@ export default function WritingEditor({
     const { start, end, replacement } = review;
     if (apply && replacement) {
       setUndo(value.body);
-      setCustom('');
+      if (review.fromCustom) setCustom('');
       onChange({
         ...value,
         body: value.body.slice(0, start) + replacement + value.body.slice(end),
@@ -273,7 +273,7 @@ export default function WritingEditor({
                     const text = custom.trim();
                     if (!text) return;
                     event.preventDefault();
-                    void rewrite(text);
+                    void rewrite(text, true);
                   }}
                 />
               </>
