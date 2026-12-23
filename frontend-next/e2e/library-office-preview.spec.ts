@@ -478,3 +478,70 @@ test('Office keeps edits made while an earlier save is in flight', async ({ page
   await expect(name).toHaveValue('Revision B');
   await expect(editor.first()).toContainText('plus a later edit');
 });
+
+test('conversation PDF keeps the reading start visible when the dock expands', async ({ page }) => {
+  const errors = await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route('**/api/v2/sessions/pdf-chat?*', (route) =>
+    route.fulfill({
+      json: {
+        id: 'pdf-chat',
+        title: 'PDF chat',
+        messages: [
+          {
+            id: 'pdf-user',
+            role: 'user',
+            rawText: 'Review this PDF.',
+            attachments: [
+              {
+                id: 'attachment-1',
+                fileId: 'pdf-1',
+                name: 'small-print.pdf',
+                kind: 'pdf',
+                mime: 'application/pdf',
+                size: 1024,
+              },
+            ],
+          },
+          { id: 'pdf-answer', role: 'assistant', rawText: 'I can inspect it.' },
+        ],
+      },
+    }),
+  );
+
+  await page.goto('/chat/pdf-chat');
+  await page.getByRole('button', { name: 'Preview small-print.pdf' }).click();
+  const panel = page.getByRole('complementary', { name: 'File preview' });
+  const reader = panel.getByRole('region', { name: 'PDF page' });
+  const canvas = reader.locator('canvas');
+  await expect(canvas).toBeVisible();
+  const visibleInk = async () =>
+    reader.evaluate((frame) => {
+      const node = frame.querySelector('canvas');
+      const context = node?.getContext('2d');
+      if (!node || !context) return -1;
+      const frameBox = frame.getBoundingClientRect();
+      const canvasBox = node.getBoundingClientRect();
+      const scaleX = node.width / canvasBox.width;
+      const scaleY = node.height / canvasBox.height;
+      const left = Math.max(0, Math.floor((frameBox.left - canvasBox.left) * scaleX));
+      const top = Math.max(0, Math.floor((frameBox.top - canvasBox.top) * scaleY));
+      const right = Math.min(node.width, Math.ceil((frameBox.right - canvasBox.left) * scaleX));
+      const bottom = Math.min(node.height, Math.ceil((frameBox.bottom - canvasBox.top) * scaleY));
+      if (right <= left || bottom <= top) return 0;
+      const pixels = context.getImageData(left, top, right - left, bottom - top).data;
+      let ink = 0;
+      for (let index = 0; index < pixels.length; index += 4) {
+        if (pixels[index] < 245 || pixels[index + 1] < 245 || pixels[index + 2] < 245) ink += 1;
+      }
+      return ink;
+    });
+  expect(await visibleInk()).toBeGreaterThan(100);
+
+  await panel.getByRole('button', { name: 'Expand file preview' }).click();
+  await expect.poll(() => canvas.evaluate((node) => node.clientWidth)).toBeGreaterThan(700);
+  await expect.poll(() => reader.evaluate((node) => node.scrollTop)).toBeLessThan(2);
+  expect(await visibleInk()).toBeGreaterThan(100);
+  expect(errors).toEqual([]);
+});

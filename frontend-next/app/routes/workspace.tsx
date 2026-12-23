@@ -2526,6 +2526,16 @@ function AccountMenu({
           <UnstyledButton
             className={styles.accountTrigger}
             aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || !opened || event.nativeEvent.isComposing) return;
+              /* Focus moves into the portalled menu one tick after it opens.
+                 Until then the trigger still owns Escape; consume it here so
+                 the workspace drawer does not treat the same keypress as its
+                 own close shortcut. */
+              event.preventDefault();
+              event.stopPropagation();
+              setOpened(false);
+            }}
           >
             <AccountTriggerContent account={account} name={name} mobile={mobile} />
           </UnstyledButton>
