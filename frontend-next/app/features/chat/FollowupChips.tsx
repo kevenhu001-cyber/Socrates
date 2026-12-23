@@ -56,16 +56,25 @@ export function FollowupChips({
 }) {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
-  const tail = useAuiState((state) => {
+  /* useAuiState compares snapshots with Object.is, so every selector must
+     return a primitive — a fresh object literal here re-renders on every
+     store emission and deadlocks the thread view in an infinite loop. */
+  const tailId = useAuiState((state) => {
+    const last = state.thread.messages.at(-1);
+    return last && last.role === 'assistant' ? last.id : null;
+  });
+  const tailHash = useAuiState((state) => {
     const last = state.thread.messages.at(-1);
     if (!last || last.role !== 'assistant') return null;
-    const type = last.status?.type;
-    return {
-      id: last.id,
-      hash: tailTextHash(messageText(last.content as unknown[])),
-      unsettled: type === 'running' || type === 'incomplete' || type === 'requires-action',
-    };
+    return tailTextHash(messageText(last.content as unknown[]));
   });
+  const unsettled = useAuiState((state) => {
+    const last = state.thread.messages.at(-1);
+    if (!last || last.role !== 'assistant') return false;
+    const type = last.status?.type;
+    return type === 'running' || type === 'incomplete' || type === 'requires-action';
+  });
+  const tail = tailId && tailHash ? { id: tailId, hash: tailHash, unsettled } : null;
   const running = useAuiState((state) => state.thread.isRunning);
   /* Stopped and failed answers never mint questions: their text is partial,
      and a retry replaces the reply in place. The key pairs the position id
@@ -77,7 +86,7 @@ export function FollowupChips({
     queryKey: ['followups', sessionId, tail?.id, tail?.hash, language],
     queryFn: () =>
       api<{ suggestions: Followup[] }>(
-        `/api/suggestions/followups?sessionId=${sessionId}&lang=${language}&tailHash=${tail?.hash}`,
+        `/api/v2/suggestions/followups?sessionId=${sessionId}&lang=${language}&tailHash=${tail?.hash}`,
       ),
     enabled,
     staleTime: Infinity,
