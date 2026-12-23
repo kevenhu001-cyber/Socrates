@@ -62,7 +62,7 @@ import {
 import { readStudioTarget } from '../features/library/studio/studioApi';
 import { MoveConversation, sidebarProjects } from '../features/workspace/ConversationProjects';
 import { ApiError, api } from '../lib/api';
-import { detachPushSubscription } from '../lib/pushSubscription';
+import { detachPushSubscription, ensureBrowserPush } from '../lib/pushSubscription';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { useMotionSuppressed } from '../lib/motionPreference';
 import { actionMenuSize, motion } from '../lib/theme';
@@ -555,6 +555,14 @@ export default function Workspace() {
       if (directive !== state.directive) state.setDirective(directive);
     });
   }, []);
+  /* Push self-heal: sign-out detaches this browser for shared-device hygiene,
+     so a later sign-in restores the subscription here rather than depending
+     on the user reopening notification settings. ensureBrowserPush no-ops
+     unless the browser permission is already granted. */
+  const pushEnabled = Boolean(account.data && account.data.preferences?.notifications !== false);
+  useEffect(() => {
+    if (pushEnabled) void ensureBrowserPush();
+  }, [pushEnabled]);
   useAccountColorScheme(accountTheme, setColorScheme);
   useEffect(close, [location.key, mobile, close]);
   useVisualViewportKeyboard(shellRef, keyboardAware);

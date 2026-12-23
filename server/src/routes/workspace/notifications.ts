@@ -46,6 +46,15 @@ router.post('/register', async (req, res, next) => {
     const { token, platform } = parsed.data;
     const { deviceId, channels } = req.body;
     const db = getDb();
+    /* Re-registration is the self-heal path after sign-out or a cleared
+       browser profile: the same endpoint must not accumulate duplicate rows,
+       or every push would fan out to it once per row. */
+    const [existing] = await db
+      .select()
+      .from(notificationTokens)
+      .where(and(eq(notificationTokens.userId, req.userId!), eq(notificationTokens.token, token)))
+      .limit(1);
+    if (existing) return res.status(200).json(existing);
     const [n] = await db
       .insert(notificationTokens)
       .values({

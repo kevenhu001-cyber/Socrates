@@ -345,6 +345,17 @@ test('scoped unregister removes only the matching subscription of the owner', as
     });
     assert.equal(created.status, 201);
   }
+  /* Re-registering the same endpoint is the boot self-heal: idempotent, no duplicate row. */
+  const again = await f.request('/api/notifications/register', {
+    method: 'POST',
+    body: { token: 'shared-browser-subscription-token', platform: 'web' },
+  });
+  assert.equal(again.status, 200);
+  const deduped = await f.db
+    .select()
+    .from(notificationTokens)
+    .where(eq(notificationTokens.userId, f.owner.id));
+  assert.equal(deduped.length, 2);
   const scoped = await f.request('/api/notifications/unregister', {
     method: 'DELETE',
     body: { token: 'shared-browser-subscription-token' },
