@@ -73,6 +73,14 @@ export function VoiceModeOverlay({ onClose }: { onClose: () => void }) {
        entering voice mode is the user's text, so it is parked and restored
        on exit rather than clobbered. */
     const parkedDraft = aui.composer.getState().text;
+    if (parkedDraft) {
+      try {
+        localStorage.setItem('socrates-voice-parked-draft', parkedDraft);
+      } catch {
+        /* empty-catch: intentional — storage may be full or blocked; the
+           in-memory copy still covers the normal exit path */
+      }
+    }
 
     const waitForReply = async (priorId: string | undefined): Promise<string> => {
       /* The send below is synchronous in the composer but the thread takes
@@ -210,7 +218,14 @@ export function VoiceModeOverlay({ onClose }: { onClose: () => void }) {
       controller.abort();
       recorderRef.current?.cancel();
       cancelSpeechRef.current?.();
-      if (parkedDraft) aui.composer.setText(parkedDraft);
+      if (parkedDraft) {
+        aui.composer.setText(parkedDraft);
+        try {
+          localStorage.removeItem('socrates-voice-parked-draft');
+        } catch {
+          /* empty-catch: intentional — the stash is best-effort */
+        }
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the loop owns the overlay's lifetime
   }, []);

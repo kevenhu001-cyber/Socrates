@@ -1328,6 +1328,21 @@ function ConversationComposer({
     return () => document.removeEventListener('socrates:compose-prompt', onPrompt);
   }, []);
   useEffect(() => {
+    /* Voice mode parks the typed draft in its own key because spoken turns
+       overwrite the composer; when a reload interrupts voice mode the normal
+       restore path never runs, so the composer adopts the stash on mount. */
+    try {
+      const parked = localStorage.getItem('socrates-voice-parked-draft');
+      if (parked && !aui.composer.getState().text) {
+        aui.composer.setText(parked);
+        localStorage.removeItem('socrates-voice-parked-draft');
+      }
+    } catch {
+      /* empty-catch: intentional — the voice draft stash is best-effort */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only recovery
+  }, []);
+  useEffect(() => {
     if (!initialPrompt) {
       handoffPreviousDraft.current = null;
       return;
@@ -1865,7 +1880,7 @@ function ConversationComposer({
             ))}
           </div>
           <div className={styles.composerOptions}>
-            {voiceModeAvailable() && !incognito && (
+            {voiceModeAvailable() && !incognito && !attachmentCount && (
               <button
                 type="button"
                 className={styles.voiceEntry}
