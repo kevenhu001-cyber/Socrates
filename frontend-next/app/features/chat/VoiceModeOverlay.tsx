@@ -39,7 +39,15 @@ function threadReplyText(aui: ReturnType<typeof useAui>): string {
     .trim();
 }
 
-export function VoiceModeOverlay({ onClose, userId }: { onClose(): void; userId: string }) {
+export function VoiceModeOverlay({
+  onClose,
+  userId,
+  draftKey,
+}: {
+  onClose(): void;
+  userId: string;
+  draftKey: string;
+}) {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
   const aui = useAui();
@@ -65,6 +73,16 @@ export function VoiceModeOverlay({ onClose, userId }: { onClose(): void; userId:
 
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  /* Focus returns to whatever opened the overlay (the composer voice entry)
+     when it unmounts — the keyboard contract for any modal dismissal. */
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    returnFocusRef.current = document.activeElement as HTMLElement | null;
+    return () => {
+      const back = returnFocusRef.current;
+      if (back && document.contains(back)) back.focus();
+    };
+  }, []);
 
   /* Modal keyboard contract: initial focus inside the dialog, Tab cycles
      the three controls, Escape exits — the same expectations any aria-modal
@@ -114,7 +132,7 @@ export function VoiceModeOverlay({ onClose, userId }: { onClose(): void; userId:
     const parkedDraft = aui.composer.getState().text;
     if (parkedDraft) {
       try {
-        localStorage.setItem(`socrates-voice-parked-draft:${userId}`, parkedDraft);
+        localStorage.setItem(`socrates-voice-parked-draft:${userId}:${draftKey}`, parkedDraft);
       } catch {
         /* empty-catch: intentional — storage may be full or blocked; the
            in-memory copy still covers the normal exit path */
@@ -260,7 +278,7 @@ export function VoiceModeOverlay({ onClose, userId }: { onClose(): void; userId:
       if (parkedDraft) {
         aui.composer.setText(parkedDraft);
         try {
-          localStorage.removeItem(`socrates-voice-parked-draft:${userId}`);
+          localStorage.removeItem(`socrates-voice-parked-draft:${userId}:${draftKey}`);
         } catch {
           /* empty-catch: intentional — the stash is best-effort */
         }

@@ -1332,7 +1332,7 @@ function ConversationComposer({
        overwrite the composer; when a reload interrupts voice mode the normal
        restore path never runs, so the composer adopts the stash on mount. */
     try {
-      const stashKey = `socrates-voice-parked-draft:${userId}`;
+      const stashKey = `socrates-voice-parked-draft:${userId}:${draftKey ?? ''}`;
       const parked = userId ? localStorage.getItem(stashKey) : null;
       if (parked != null) {
         /* consume unconditionally: a draft the user deliberately cleared must
@@ -1700,7 +1700,7 @@ function ConversationComposer({
 
   return (
     <div className={styles.composeArea}>
-      {voiceOpen && userId && <VoiceModeOverlay userId={userId} onClose={() => setVoiceOpen(false)} />}
+      {voiceOpen && userId && <VoiceModeOverlay userId={userId} draftKey={draftKey ?? ''} onClose={() => setVoiceOpen(false)} />}
       {slash.menu}
       {!incognito && userId && draftKey && (
         <DraftAttachmentRecovery
