@@ -119,6 +119,26 @@ export function VoiceModeOverlay({
     return () => document.removeEventListener('keydown', onKey, true);
   }, []);
 
+  /* The draft key transitions when the first voice turn of a fresh chat
+     adopts its session ('new' → the session id) without remounting this
+     overlay. The stash follows the key, or a reload would look it up under
+     the new key and miss. */
+  const stashKeyRef = useRef(`socrates-voice-parked-draft:${userId}:${draftKey}`);
+  useEffect(() => {
+    const next = `socrates-voice-parked-draft:${userId}:${draftKey}`;
+    if (next === stashKeyRef.current) return;
+    try {
+      const parked = localStorage.getItem(stashKeyRef.current);
+      if (parked != null) {
+        localStorage.setItem(next, parked);
+        localStorage.removeItem(stashKeyRef.current);
+      }
+    } catch {
+      /* empty-catch: intentional — the stash is best-effort */
+    }
+    stashKeyRef.current = next;
+  }, [draftKey, userId]);
+
   /* The whole loop lives in one procedural effect so cancellation is a
      single flag flip plus per-stage aborts; every stage re-checks liveness
      instead of trusting that a slower stage noticed first. */
@@ -278,7 +298,7 @@ export function VoiceModeOverlay({
       if (parkedDraft) {
         aui.composer.setText(parkedDraft);
         try {
-          localStorage.removeItem(`socrates-voice-parked-draft:${userId}:${draftKey}`);
+          localStorage.removeItem(stashKeyRef.current);
         } catch {
           /* empty-catch: intentional — the stash is best-effort */
         }
