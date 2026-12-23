@@ -2639,3 +2639,9 @@ html[data-show-grid='true'] .main {
     min-height: var(--sc-control-touch);
   }
 }
+
+/* Once a conversation starts on the home route, the header mode switch steps
+   aside immediately — including before the URL adopts its /chat/:id route. */
+.shell:has(.main [data-chat-transcript]) .mobileModeCenter {
+  display: none;
+}
