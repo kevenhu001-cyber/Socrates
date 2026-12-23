@@ -56,15 +56,23 @@ export function FollowupChips({
 }) {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
-  const tail = useAuiState((state) => {
+  /* Selectors return primitives: a fresh object on every store read makes
+     React's external-store snapshot unstable in development. */
+  const tailId = useAuiState((state) => {
     const last = state.thread.messages.at(-1);
-    if (!last || last.role !== 'assistant') return null;
+    return last && last.role === 'assistant' ? last.id : null;
+  });
+  const tailHash = useAuiState((state) => {
+    const last = state.thread.messages.at(-1);
+    return last && last.role === 'assistant'
+      ? tailTextHash(messageText(last.content as unknown[]))
+      : '';
+  });
+  const tailUnsettled = useAuiState((state) => {
+    const last = state.thread.messages.at(-1);
+    if (!last || last.role !== 'assistant') return false;
     const type = last.status?.type;
-    return {
-      id: last.id,
-      hash: tailTextHash(messageText(last.content as unknown[])),
-      unsettled: type === 'running' || type === 'incomplete' || type === 'requires-action',
-    };
+    return type === 'running' || type === 'incomplete' || type === 'requires-action';
   });
   const running = useAuiState((state) => state.thread.isRunning);
   /* Stopped and failed answers never mint questions: their text is partial,
@@ -72,12 +80,12 @@ export function FollowupChips({
      with a hash of the displayed text: identical replies in different turns
      key apart, while a replacement under the same position misses instead
      of serving the old answer's questions. */
-  const enabled = Boolean(sessionId && tail && !tail.unsettled && !running && !hidden);
+  const enabled = Boolean(sessionId && tailId && !tailUnsettled && !running && !hidden);
   const query = useQuery({
-    queryKey: ['followups', sessionId, tail?.id, tail?.hash, language],
+    queryKey: ['followups', sessionId, tailId, tailHash, language],
     queryFn: () =>
       api<{ suggestions: Followup[] }>(
-        `/api/suggestions/followups?sessionId=${sessionId}&lang=${language}&tailHash=${tail?.hash}`,
+        `/api/suggestions/followups?sessionId=${sessionId}&lang=${language}&tailHash=${tailHash}`,
       ),
     enabled,
     staleTime: Infinity,

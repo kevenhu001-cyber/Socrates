@@ -1,4 +1,5 @@
 import { memo, type ComponentPropsWithoutRef } from 'react';
+import type { Components } from 'react-markdown';
 import { useLanguage } from '../../lib/language';
 import { RichText as SharedRichText } from '../../ui/RichText';
 import styles from './chat.module.css';
@@ -28,7 +29,13 @@ export const RichText = memo(function RichText({
   text,
   inline = false,
   links = false,
-}: Readonly<{ text: string; inline?: boolean; links?: boolean }>) {
+  components,
+}: Readonly<{
+  text: string;
+  inline?: boolean;
+  links?: boolean;
+  components?: Components;
+}>) {
   return (
     <SharedRichText
       text={text}
@@ -36,7 +43,7 @@ export const RichText = memo(function RichText({
       links={links}
       className={styles.markdown}
       skeletonClassName={styles.proseSkeleton}
-      components={plainMarkdownComponents}
+      components={components ? { ...plainMarkdownComponents, ...components } : plainMarkdownComponents}
     />
   );
 });

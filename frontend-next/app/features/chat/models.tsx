@@ -574,7 +574,6 @@ function ModelPicker({
             <span className={styles.composerModelText}>
               <span className={styles.composerModelName}>{modelTitle}</span>
               <span className={styles.composerModelMode}>{effort}</span>
-              <ChevronDownIcon size={14} aria-hidden className={styles.composerModelChevron} />
             </span>
           </UnstyledButton>
         ) : (

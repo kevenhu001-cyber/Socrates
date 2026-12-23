@@ -1,19 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import {
-  Alert,
-  Button,
-  Group,
-  Select,
-  Stack,
-  Text,
-  Textarea,
-  TextInput,
-} from '@mantine/core';
+import { Alert, Button, Select, Textarea, TextInput } from '@mantine/core';
 import { Modal } from '../../ui/Modal';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertIcon } from '../../ui/icons';
+import { AlertIcon, BulbIcon, ChevronDownIcon, ProjectsIcon } from '../../ui/icons';
 import { saveProject } from './api';
 import type { Project, ProjectInput, ProjectMemoryMode, Translate } from './types';
+import styles from './ProjectFormModal.module.css';
 
 interface ProjectFormModalProps {
   opened: boolean;
@@ -84,101 +76,134 @@ export function ProjectFormModal({ opened, project, t, onClose, initialName = ''
           : t({ en: 'Create project', zh: '创建项目' })
       }
       centered
-      size="lg"
+      size={480}
+      classNames={{
+        content: styles.content,
+        header: styles.header,
+        title: styles.title,
+        body: styles.body,
+        close: styles.close,
+        overlay: styles.overlay,
+      }}
+      closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
     >
-      <form onSubmit={submit}>
-        <Stack gap="md">
-          <Text size="sm" c="dimmed">
+      <form className={styles.form} onSubmit={submit}>
+        {mutation.isError ? (
+          <Alert
+            color="red"
+            icon={<AlertIcon size={18} />}
+            title={t({ en: 'Save failed', zh: '保存失败' })}
+          >
+            {readableError(mutation.error, t)}
+          </Alert>
+        ) : null}
+        <TextInput
+          classNames={{ label: styles.label, input: styles.input, section: styles.inputSection }}
+          label={t({ en: 'Name', zh: '项目名称' })}
+          placeholder={t({ en: 'Research, writing, a course…', zh: '科研、写作、一门课程…' })}
+          leftSection={<ProjectsIcon size={18} />}
+          value={name}
+          maxLength={80}
+          required
+          withAsterisk={false}
+          data-autofocus
+          onChange={(event) => setName(event.currentTarget.value)}
+        />
+        <div className={styles.note}>
+          <BulbIcon size={18} aria-hidden />
+          <p>
             {t({
-              en: 'Keep related chats, files, and instructions together.',
-              zh: '把相关的对话、文件和指令放在一起。',
+              en: 'Projects keep chats, files, and custom instructions together. Use one for ongoing work, or simply to keep things tidy.',
+              zh: '项目功能可将聊天、文件和自定义指令集中保存。可将其用于持续进行的工作，或仅用于保持内容整洁有序。',
             })}
-          </Text>
-          {mutation.isError ? (
-            <Alert
-              color="red"
-              icon={<AlertIcon size={18} />}
-              title={t({ en: 'Save failed', zh: '保存失败' })}
-            >
-              {readableError(mutation.error, t)}
-            </Alert>
-          ) : null}
-          <TextInput
-            label={t({ en: 'Name', zh: '名称' })}
-            placeholder={t({ en: 'Research, writing, a course…', zh: '科研、写作、一门课程…' })}
-            value={name}
-            maxLength={80}
-            required
-            data-autofocus
-            onChange={(event) => setName(event.currentTarget.value)}
-          />
-          <TextInput
-            label={t({ en: 'Description', zh: '描述' })}
-            description={t({ en: 'Optional', zh: '可选' })}
-            placeholder={t({ en: 'What are you working toward?', zh: '你希望完成什么？' })}
-            value={description}
-            maxLength={180}
-            onChange={(event) => setDescription(event.currentTarget.value)}
-          />
-          <Textarea
-            label={t({ en: 'Instructions', zh: '指令' })}
-            description={t({ en: 'Optional', zh: '可选' })}
-            placeholder={t({
-              en: 'How should Socrates approach work in this project?',
-              zh: 'Socrates 在这个项目中应如何工作？',
-            })}
-            value={systemPrompt}
-            autosize
-            minRows={3}
-            maxRows={8}
-            onChange={(event) => setSystemPrompt(event.currentTarget.value)}
-          />
+          </p>
+        </div>
+        <details className={styles.more}>
+          <summary className={styles.moreSummary}>
+            <span>{t({ en: 'More options', zh: '更多选项' })}</span>
+            <ChevronDownIcon size={14} aria-hidden />
+          </summary>
+          <div className={styles.moreFields}>
+            <TextInput
+              classNames={{
+                label: styles.label,
+                description: styles.description,
+                input: styles.input,
+              }}
+              label={t({ en: 'Description', zh: '描述' })}
+              description={t({ en: 'Optional', zh: '可选' })}
+              placeholder={t({ en: 'What are you working toward?', zh: '你希望完成什么？' })}
+              value={description}
+              maxLength={180}
+              onChange={(event) => setDescription(event.currentTarget.value)}
+            />
+            <Textarea
+              classNames={{
+                label: styles.label,
+                description: styles.description,
+                input: styles.input,
+              }}
+              label={t({ en: 'Instructions', zh: '指令' })}
+              description={t({ en: 'Optional', zh: '可选' })}
+              placeholder={t({
+                en: 'How should Socrates approach work in this project?',
+                zh: 'Socrates 在这个项目中应如何工作？',
+              })}
+              value={systemPrompt}
+              autosize
+              minRows={3}
+              maxRows={8}
+              onChange={(event) => setSystemPrompt(event.currentTarget.value)}
+            />
+            <TextInput
+              classNames={{ label: styles.label, input: styles.colorInput }}
+              label={t({ en: 'Color', zh: '颜色' })}
+              type="color"
+              value={color}
+              w={96}
+              onChange={(event) => setColor(event.currentTarget.value)}
+            />
+          </div>
+        </details>
+        <div className={styles.footer}>
           <Select
-            label={t({ en: 'Memory scope', zh: '记忆范围' })}
-            description={t({
-              en: 'Applies to new conversations in this project.',
-              zh: '应用于此项目中的新对话。',
-            })}
+            className={styles.memory}
+            classNames={{
+              input: styles.memoryInput,
+              section: styles.memorySection,
+              dropdown: styles.memoryDropdown,
+            }}
+            aria-label={t({ en: 'Memory scope', zh: '记忆范围' })}
             value={memoryMode}
             allowDeselect={false}
+            variant="unstyled"
+            rightSection={<ChevronDownIcon size={14} aria-hidden />}
+            rightSectionPointerEvents="none"
             data={[
               {
                 value: 'default',
-                label: t({ en: 'Personal and project memories', zh: '个人与项目记忆' }),
+                label: t({ en: 'Default memory', zh: '默认记忆' }),
               },
               {
                 value: 'project-only',
-                label: t({ en: 'Only this project’s memories', zh: '仅此项目的记忆' }),
+                label: t({ en: 'Project memory only', zh: '仅项目记忆' }),
               },
             ]}
             onChange={(value) =>
               setMemoryMode(value === 'project-only' ? 'project-only' : 'default')
             }
           />
-          <TextInput
-            label={t({ en: 'Color', zh: '颜色' })}
-            type="color"
-            value={color}
-            onChange={(event) => setColor(event.currentTarget.value)}
-            w={120}
-          />
-          <Group justify="flex-end" gap="sm" mt="xs">
-            <Button variant="light" onClick={close} type="button">
-              {t({ en: 'Cancel', zh: '取消' })}
-            </Button>
-            <Button type="submit" loading={mutation.isPending} disabled={!name.trim()}>
-              {project
-                ? t({ en: 'Save changes', zh: '保存更改' })
-                : t({ en: 'Create project', zh: '创建项目' })}
-            </Button>
-          </Group>
-          <Text size="xs" c="dimmed">
-            {t({
-              en: 'Deleting a project later also removes its chats, files, artifacts, and memories.',
-              zh: '之后删除项目时，也会移除它的对话、文件、产物和记忆。',
-            })}
-          </Text>
-        </Stack>
+          <Button
+            type="submit"
+            className={styles.submit}
+            loading={mutation.isPending}
+            disabled={!name.trim()}
+          >
+            {project
+              ? t({ en: 'Save changes', zh: '保存更改' })
+              : t({ en: 'Create project', zh: '创建项目' })}
+          </Button>
+        </div>
       </form>
     </Modal>
   );

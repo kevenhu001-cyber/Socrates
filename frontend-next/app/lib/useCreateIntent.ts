@@ -4,11 +4,13 @@ import { useSearchParams } from 'react-router';
 export function useCreateIntent() {
   const [params, setParams] = useSearchParams();
   const requested = params.get('create') === '1';
+  const kind = params.get('new');
   function clear() {
-    if (!requested) return;
+    if (!requested && !kind) return;
     const next = new URLSearchParams(params);
     next.delete('create');
+    next.delete('new');
     void setParams(next, { replace: true, preventScrollReset: true });
   }
-  return { requested, clear };
+  return { requested, kind, clear };
 }

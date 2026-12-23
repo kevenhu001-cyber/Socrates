@@ -88,7 +88,6 @@ import { DraftAttachmentRecovery } from './DraftAttachmentRecovery';
 import { ConversationFileDock, ConversationOutputsMenu } from './ConversationFileDock';
 import { conversationOutputs, type ConversationFile } from './conversationFiles';
 import { DictationButton, setComposerText } from './Dictation';
-import { VoiceModeOverlay, voiceModeAvailable } from './VoiceModeOverlay';
 import { composerPromptInsertion } from './composerPrompt';
 import { TemplatesManager, useSlashTemplates } from './composerTools';
 import { ResearchTimeline } from './ResearchExperience';
@@ -102,7 +101,6 @@ import { conversationQuery } from './sessionQueries';
 import { fetchProjects } from '../projects/api';
 import { ShareConversationContext, type MessageActionHandlers } from './sessionContext';
 import {
-  WaveformIcon,
   CopyIcon,
   ExternalLinkIcon,
   TrashIcon,
@@ -1305,7 +1303,6 @@ function ConversationComposer({
   const aui = useAui();
   const { addLibraryFile, selectedConnectors, toggleConnector } = conversation;
   const root = useRef<HTMLFormElement | null>(null);
-  const [voiceOpen, setVoiceOpen] = useState(false);
   const incognito = useIncognito((state) => state.on);
   const sendBlocked = useAuiState((state) => state.thread.isSendDisabled);
   const handoffPreviousDraft = useRef<string | null>(null);
@@ -1625,7 +1622,6 @@ function ConversationComposer({
         en: 'Describe what you want researched',
         zh: '说说你想调研的问题',
       });
-    else if (followUp) composerPlaceholder = t({ en: 'Follow up', zh: '继续跟进' });
   }
   const directiveLabel = t(starter?.label ?? { en: 'Mode', zh: '模式' });
   const clearDirectiveLabel = t({
@@ -1704,7 +1700,6 @@ function ConversationComposer({
 
   return (
     <div className={styles.composeArea}>
-      {voiceOpen && userId && <VoiceModeOverlay userId={userId} draftKey={draftKey ?? ''} onClose={() => setVoiceOpen(false)} />}
       {slash.menu}
       {!incognito && userId && draftKey && (
         <DraftAttachmentRecovery
@@ -1896,17 +1891,6 @@ function ConversationComposer({
             ))}
           </div>
           <div className={styles.composerOptions}>
-            {voiceModeAvailable() && !incognito && !attachmentCount && !mobile && (
-              <button
-                type="button"
-                className={styles.voiceEntry}
-                aria-label={t({ en: 'Start voice conversation', zh: '开始语音对话' })}
-                title={t({ en: 'Voice conversation', zh: '语音对话' })}
-                onClick={() => setVoiceOpen(true)}
-              >
-                <WaveformIcon size={18} data-no-autosize />
-              </button>
-            )}
             <DictationButton
               composer={root}
               onSend={
@@ -2119,8 +2103,6 @@ function presetForDirective(directive: string | null) {
   );
 }
 
-const TOOLS_MENU_COMPACT_WIDTH = 280;
-
 const toolsTransition = {
   in: { opacity: 1, transform: 'none' },
   out: { opacity: 0, transform: 'translateY(var(--tool-menu-nudge, -4px))' },
@@ -2161,7 +2143,7 @@ function AttachmentMenu({
   const [toolsOpen, setToolsOpen] = useState(false);
   const [menuOverflow, setMenuOverflow] = useState(false);
   const [menuOffset, setMenuOffset] = useState({ mainAxis: 6, crossAxis: 0 });
-  const [menuWidth, setMenuWidth] = useState(mobile ? 358 : TOOLS_MENU_COMPACT_WIDTH);
+  const [menuWidth, setMenuWidth] = useState(mobile ? 358 : 720);
   const syncMenuOverflow = useCallback(() => {
     const node = dropdownRef.current;
     if (!node) return;
@@ -2420,9 +2402,8 @@ function AttachmentMenu({
               mainAxis: (openBelow ? field.bottom - button.bottom : button.top - field.top) + 4,
               crossAxis: field.left - button.left,
             });
-            /* The phone surface grows out of the composer field; desktop keeps
-               a compact command menu. */
-            setMenuWidth(mobile ? field.width : TOOLS_MENU_COMPACT_WIDTH);
+            /* The tools panel shares the composer's width on both surfaces. */
+            setMenuWidth(field.width);
           }
         }}
         middlewares={{

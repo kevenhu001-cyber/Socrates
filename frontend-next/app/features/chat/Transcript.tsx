@@ -2097,6 +2097,8 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
     const value = state.message.metadata?.custom?.html;
     return typeof value === 'string' && value ? value : null;
   });
+  const writing =
+    !readOnly && role === 'assistant' && completed && Boolean(text.trim()) && isWritingReply(id);
   const responsePages = useOrderedResponsePages();
   const [sharedOrigin, setSharedOrigin] = useState<SourcesOrigin>(null);
   return (
@@ -2130,7 +2132,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
             className={role === 'user' ? styles.userMessage : styles.assistantMessage}
           >
             {role === 'assistant' ? (
-              <AssistantParts key={id} />
+              writing ? null : <AssistantParts key={id} />
             ) : (
               <MessagePrimitive.Parts components={parts} />
             )}
@@ -2169,7 +2171,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
             )}
           </div>
         )}
-        {!readOnly && role === 'assistant' && completed && text.trim() && isWritingReply(id) && (
+        {writing && (
           <Suspense fallback={null}>
             <WritingCard key={id} text={text} />
           </Suspense>
@@ -2297,6 +2299,14 @@ export function Transcript({
                         <MessageToolRecordsContext.Provider value={toolRecords}>
                           <TranscriptFilesProvider messages={storedMessages} onPreview={onPreview}>
                             <div className={styles.transcript} data-chat-transcript ref={rootRef}>
+                              {!readOnly && (
+                                <p className={styles.disclaimer}>
+                                  {t({
+                                    en: 'Socrates can make mistakes. Check important info.',
+                                    zh: 'Socrates 可能会出错。请核查重要信息。',
+                                  })}
+                                </p>
+                              )}
                               {findOpen && onFindClose && (
                                 <FindInConversation
                                   open={findOpen}

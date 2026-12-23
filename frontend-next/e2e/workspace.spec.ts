@@ -1407,7 +1407,7 @@ test('conversation prose and message actions use the production reading system',
   const column = await assistant.boundingBox();
   const bubbleBox = await bubble.boundingBox();
   const assistantBox = await assistant.boundingBox();
-  expect(Math.round(column!.width)).toBe(768);
+  expect(Math.round(column!.width)).toBe(720);
   await expect(transcript).toHaveCSS('padding-top', `${await cssVarPixels(page, '--sc-sp-8')}px`);
   /* Bubble tokens come from the active scheme and keep AA contrast; geometry
      stays compact and right-aligned inside the reading column. */
@@ -1418,7 +1418,7 @@ test('conversation prose and message actions use the production reading system',
   expect(contrastRatio(bubbleFill, bubbleInk)).toBeGreaterThanOrEqual(4.5);
   await expect(bubble).toHaveCSS('border-radius', '22px');
   await expect(bubble).toHaveCSS('padding', '10px 16px');
-  await expect(bubble).toHaveCSS('font-size', '16px');
+  await expect(bubble).toHaveCSS('font-size', '15px');
   const bubbleType = await bubble.evaluate((element) => {
     const style = getComputedStyle(element);
     return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
@@ -1804,8 +1804,8 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
         rowBackground: row.backgroundColor,
       };
     });
-    /* Sidebar geometry scales fluidly with the desktop viewport. */
-    expect(linkStyle.radius).toBe(`${await cssVarPixels(page, '--sc-radius-row')}px`);
+    /* Desktop dark rows use the reference rail's 10px selection radius. */
+    expect(linkStyle.radius).toBe('10px');
     expect(linkStyle.background).not.toBe('rgba(0, 0, 0, 0)');
     expect(linkStyle.rowBackground).toBe('rgba(0, 0, 0, 0)');
 
@@ -3952,7 +3952,7 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
   }
 });
 
-test('desktop tools use a compact menu anchored to the field and settings previews change the theme', async ({
+test('desktop tools span the field and settings previews change the theme', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -3971,13 +3971,11 @@ test('desktop tools use a compact menu anchored to the field and settings previe
     .poll(async () => Math.abs((await menu.boundingBox())!.x - fieldBox!.x))
     .toBeLessThanOrEqual(2);
   const menuBox = await menu.boundingBox();
-  /* The compact tools card aligns to the field's left edge and floats below
-     it without becoming a second composer-width surface. */
-  expect(menuBox!.width).toBeGreaterThanOrEqual(240);
-  expect(menuBox!.width).toBeLessThanOrEqual(320);
+  /* The tools panel aligns to the field's left edge, matches its width, and
+     floats below it as the reference tools card. */
+  expect(Math.abs(menuBox!.width - fieldBox!.width)).toBeLessThanOrEqual(2);
   expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
-  /* The menu stays a compact overlay inside the viewport rather than a
-     second full-width composer. */
+  /* The bounded panel scrolls internally instead of covering the page. */
   expect(menuBox!.height).toBeGreaterThan(240);
   expect(menuBox!.height).toBeLessThanOrEqual(400);
   await expect(menu).toHaveCSS('background-color', await cssVarColor(page, '--sc-tool-menu-bg'));
@@ -4011,17 +4009,16 @@ test('desktop tools use a compact menu anchored to the field and settings previe
     'border-radius',
     `${await cssVarPixels(page, '--sc-radius-panel')}px`,
   );
-  await expect(upload).toHaveCSS('font-size', '14px');
+  await expect(upload).toHaveCSS('font-size', '15px');
   const uploadPadding = await upload.evaluate((element) =>
     parseFloat(getComputedStyle(element).paddingLeft),
   );
   expect(uploadPadding).toBeGreaterThanOrEqual(6);
   expect(uploadPadding).toBeLessThanOrEqual(12);
-  /* Compact rows stay quiet at rest, but keyboard focus exposes the same
-     contextual hint a pointer user can discover. */
+  /* Rows carry their inline description at rest like the reference panel. */
   const research = page.getByRole('menuitemcheckbox', { name: /Deep research/ });
   const researchHint = research.getByText('Get a detailed report', { exact: true });
-  await expect(researchHint).toBeHidden();
+  await expect(researchHint).toBeVisible();
   await research.focus();
   await expect(researchHint).toBeVisible();
   await page.screenshot({
@@ -4037,8 +4034,7 @@ test('desktop tools use a compact menu anchored to the field and settings previe
   await expect(dockedMenu).toBeVisible();
   const dockedFieldBox = await dockedField.boundingBox();
   const dockedMenuBox = await dockedMenu.boundingBox();
-  expect(dockedMenuBox!.width).toBeGreaterThanOrEqual(240);
-  expect(dockedMenuBox!.width).toBeLessThanOrEqual(320);
+  expect(Math.abs(dockedMenuBox!.width - dockedFieldBox!.width)).toBeLessThanOrEqual(2);
   expect(Math.abs(dockedMenuBox!.x - dockedFieldBox!.x)).toBeLessThanOrEqual(2);
   expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
   await page.screenshot({
@@ -4273,7 +4269,7 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await expect(composer).toBeVisible();
   const shell = page.locator('[data-composer-root]');
-  await expect.poll(async () => Math.round((await shell.boundingBox())?.height ?? 0)).toBe(52);
+  await expect.poll(async () => Math.round((await shell.boundingBox())?.height ?? 0)).toBe(48);
   /* The desktop home composer uses the shared reading measure: the editor,
      model entry and tools trigger sit on the same line, with model selection
      absent from the top bar. */
@@ -4298,10 +4294,10 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   expect(
     Math.abs(inputBox!.y + inputBox!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)),
   ).toBeLessThan(2);
-  /* No empty project shelf: with zero projects the sidebar stays about chats,
-     and Projects remains reachable from More. */
-  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toHaveCount(0);
-  await expect(page.getByText('No projects', { exact: true })).toHaveCount(0);
+  /* The project shelf stays visible with zero projects, and Projects remains
+     reachable from More as well. */
+  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
+  await expect(page.getByText('No projects', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'Projects', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
