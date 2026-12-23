@@ -4,6 +4,7 @@ import {
   type ModalProps,
   type ModalRootProps,
 } from '@mantine/core';
+import { useFocusReturn } from '@mantine/hooks';
 import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore, type JSX } from 'react';
 
 /* Mantine portals every overlay into one shared body node. Verbatim
@@ -143,8 +144,20 @@ function useDialogLayer(
 }
 
 function Modal(props: ModalProps) {
-  const { opened, closeOnEscape = true, trapFocus = true, zIndex, onClose, ...rest } = props;
+  const {
+    opened,
+    closeOnEscape = true,
+    trapFocus = true,
+    returnFocus = true,
+    zIndex,
+    onClose,
+    ...rest
+  } = props;
   const layer = useDialogLayer(Boolean(opened), zIndex, onClose, closeOnEscape);
+  /* Mantine ties focus return to `trapFocus`; layered dialogs toggle trapFocus
+     as layers open and close, which clears the pending return timer. Own the
+     return here so the opener regains focus regardless of the layer stack. */
+  useFocusReturn({ opened: Boolean(opened), shouldReturnFocus: returnFocus });
   return (
     <MantineModal
       {...rest}
@@ -153,13 +166,23 @@ function Modal(props: ModalProps) {
       zIndex={layer.zIndex}
       closeOnEscape={false}
       trapFocus={trapFocus && layer.top}
+      returnFocus={false}
     />
   );
 }
 
 function ModalRoot(props: ModalRootProps) {
-  const { opened, closeOnEscape = true, trapFocus = true, zIndex, onClose, ...rest } = props;
+  const {
+    opened,
+    closeOnEscape = true,
+    trapFocus = true,
+    returnFocus = true,
+    zIndex,
+    onClose,
+    ...rest
+  } = props;
   const layer = useDialogLayer(Boolean(opened), zIndex, onClose, closeOnEscape);
+  useFocusReturn({ opened: Boolean(opened), shouldReturnFocus: returnFocus });
   return (
     <MantineModalRoot
       {...rest}
@@ -168,6 +191,7 @@ function ModalRoot(props: ModalRootProps) {
       zIndex={layer.zIndex}
       closeOnEscape={false}
       trapFocus={trapFocus && layer.top}
+      returnFocus={false}
     />
   );
 }

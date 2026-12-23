@@ -2248,12 +2248,12 @@ test('project scope sits inline in the composer input and indents the draft', as
     return icon ? getComputedStyle(icon).color : null;
   });
   expect(iconColor).toBe('rgb(229, 117, 168)');
-  await input.fill('做产品设计案例');
-  await expect(input).toHaveValue('做产品设计案例');
+  await input.fill('做产品设计案例并梳理用户研究流程');
+  await expect(input).toHaveValue('做产品设计案例并梳理用户研究流程');
   await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
-  /* The scope prefix consumes most of the inline first line at this width, so
-     even a short draft wraps — and a wrapped draft moves the composer into
-     its stacked shape with the editor on a full-width row. */
+  /* The inline scope prefix leaves less than the full composer width for the
+     first line, so a draft that still fits beside it wraps once it grows past
+     that remaining width and moves the composer into its stacked shape. */
   await expect(composer).toHaveAttribute('data-layout', 'stacked');
   const scopedHeight = (await composer.boundingBox())!.height;
   expect(scopedHeight).toBeGreaterThanOrEqual(96);
@@ -2836,7 +2836,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await page.getByRole('button', { name: 'Close sources' }).click();
   await expect(mdn).toBeHidden();
   await expect(sources).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Dictate' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Conversation options' }).click();
   await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
@@ -8948,7 +8948,13 @@ test('answer reading tools navigate sections, wrap code and browse sources', asy
 test('inspecting figure source preserves the running inline document', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'light'));
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('mantine-color-scheme-value', 'light');
+    } catch {
+      /* Sandboxed figure frames have no storage access. */
+    }
+  });
   const { errors, wasSent } = await fixture(page);
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
     route.fulfill({
