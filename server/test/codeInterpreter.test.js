@@ -154,5 +154,11 @@ describe('codeInterpreter.execute — input guard rails', () => {
     const params = CODE_INTERPRETER_TOOL.function.parameters;
     assert.equal(params.properties.code.maxLength, MAX_TOOL_ARGUMENT_CHARS - 8192);
     assert.deepEqual(params.required, ['code']);
+    assert.match(CODE_INTERPRETER_TOOL.function.description, /Use Python proactively/);
+    assert.match(
+      CODE_INTERPRETER_TOOL.function.description,
+      /materially improves correctness or confidence/,
+    );
+    assert.doesNotMatch(CODE_INTERPRETER_TOOL.function.description, /per-turn tool-call budget/);
   });
 });
