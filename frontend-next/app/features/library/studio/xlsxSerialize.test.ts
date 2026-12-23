@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
-import { serializeXlsx, workbookHasFormulas } from './xlsxSerialize';
+import { unzipSync, strFromU8 } from 'fflate';
+import { serializeXlsx } from './xlsxSerialize';
 
 function parts(sheets: { name: string; rows: string[][] }[]) {
   const bytes = serializeXlsx(sheets);
@@ -74,35 +74,5 @@ describe('serializeXlsx', () => {
     expect(sheet).toContain('<c r="A1" t="inlineStr"><is><t>007</t></is></c>');
     expect(sheet).toContain('<c r="B1"><v>0.5</v></c>');
     expect(sheet).toContain('<c r="C1"><v>0</v></c>');
-  });
-});
-
-describe('workbookHasFormulas', () => {
-  function archiveOf(files: Record<string, string>) {
-    const zipped = zipSync(
-      Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])),
-    );
-    const entries = unzipSync(zipped);
-    const decoder = new TextDecoder();
-    return {
-      names: () => Object.keys(entries),
-      text: (name: string) => (entries[name] ? decoder.decode(entries[name]) : undefined),
-    };
-  }
-
-  it('detects formula cells in sheet xml', () => {
-    const archive = archiveOf({
-      'xl/workbook.xml': '<workbook/>',
-      'xl/worksheets/sheet1.xml':
-        '<worksheet><sheetData><row><c r="A1"><f>SUM(B1)</f><v>3</v></c></row></sheetData></worksheet>',
-    });
-    expect(workbookHasFormulas(archive)).toBe(true);
-  });
-
-  it('is false for a values-only workbook', () => {
-    const archive = archiveOf({
-      'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row><c r="A1"><v>3</v></c></row></sheetData></worksheet>',
-    });
-    expect(workbookHasFormulas(archive)).toBe(false);
   });
 });

@@ -189,6 +189,24 @@ export function parseXlsx(archive: OoxmlArchive): { sheets: XlsxSheet[] } | null
   return sheets.length ? { sheets } : null;
 }
 
+/** True when any worksheet part still carries live formulas. Sheet parts are
+    resolved through the workbook relationships, the same path parseXlsx uses,
+    so producer-specific part names cannot evade the scan; the tag match is
+    namespace-prefix agnostic. */
+export function xlsxWorksheetHasFormulas(archive: OoxmlArchive): boolean {
+  const workbookMarkup = archive.text('xl/workbook.xml');
+  if (!workbookMarkup) return false;
+  const workbook = parseXml(workbookMarkup);
+  const rels = parseRelationships(archive, 'xl/workbook.xml');
+  for (const sheetEl of descendantsByLocal(workbook, 'sheet')) {
+    const target = rels.get(relAttribute(sheetEl, 'id'));
+    if (!target) continue;
+    const markup = archive.text(target);
+    if (markup && /<(?:[A-Za-z0-9]+:)?f[\s>]/.test(markup)) return true;
+  }
+  return false;
+}
+
 /* ── PPTX ──────────────────────────────────────────────────────────────── */
 
 export interface PptxTextRun {

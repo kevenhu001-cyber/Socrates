@@ -122,16 +122,4 @@ export function serializeXlsx(sheets: XlsxSheet[]): Uint8Array {
   return zipSync(files, { level: 6 });
 }
 
-/** True when any worksheet xml still carries live formulas, which a save
-    through this writer would flatten into their last cached values. */
-export function workbookHasFormulas(archive: {
-  names(): string[];
-  text(name: string): string | undefined;
-}): boolean {
-  return archive.names().some((path) => {
-    if (!/^xl\/worksheets\/.+\.xml$/.test(path)) return false;
-    /* producers prefix tags differently (<f>, <x:f>, <x14ac:…>); match the
-       local name regardless of namespace prefix */
-    return /<(?:[A-Za-z0-9]+:)?f[\s>]/.test(archive.text(path) ?? '');
-  });
-}
+export { xlsxWorksheetHasFormulas as workbookHasFormulas } from '../preview/ooxml';
