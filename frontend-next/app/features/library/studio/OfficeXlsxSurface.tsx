@@ -177,7 +177,19 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
         if (event.key === 'ArrowDown') return move(1, 0);
         if (event.key === 'ArrowLeft') return move(0, -1);
         if (event.key === 'ArrowRight') return move(0, 1);
-        if (event.key === 'Tab') return move(0, event.shiftKey ? -1 : 1);
+        if (event.key === 'Tab') {
+          /* Excel-style row wrapping: Tab past the last column continues at the
+             first column of the next row. Only the very last/first cell lets
+             focus leave the grid, so sheet tabs and controls stay reachable. */
+          const flat = selected.row * cols + selected.col + (event.shiftKey ? -1 : 1);
+          if (flat < 0 || flat >= rows * cols) return;
+          event.preventDefault();
+          const row = Math.floor(flat / cols);
+          const col = flat % cols;
+          setSelected({ row, col });
+          setVisibleRows((count) => Math.max(count, row + 1));
+          return;
+        }
         if (event.key === 'Enter') {
           event.preventDefault();
           return startEdit(selected);
