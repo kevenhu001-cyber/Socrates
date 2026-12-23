@@ -86,7 +86,7 @@ export function FollowupChips({
     queryKey: ['followups', sessionId, tail?.id, tail?.hash, language],
     queryFn: () =>
       api<{ suggestions: Followup[] }>(
-        `/api/suggestions/followups?sessionId=${sessionId}&lang=${language}&tailHash=${tail?.hash}`,
+        `/api/v2/suggestions/followups?sessionId=${sessionId}&lang=${language}&tailHash=${tail?.hash}`,
       ),
     enabled,
     staleTime: Infinity,
