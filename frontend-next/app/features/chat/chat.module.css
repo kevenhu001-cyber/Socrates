@@ -7400,6 +7400,15 @@ button.surfaceEntityAction {
   background: var(--sc-hover);
   color: var(--sc-composer-icon, var(--sc-text));
 }
+
+/* Touch devices need the 44px minimum target; the glyph stays compact
+   and the hit area grows around it. */
+@media (pointer: coarse) {
+  .voiceEntry {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+  }
+}
 .voiceEntry:focus-visible {
   outline: 2px solid var(--sc-focus);
   outline-offset: 2px;
