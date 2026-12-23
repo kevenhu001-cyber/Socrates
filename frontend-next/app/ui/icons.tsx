@@ -435,7 +435,7 @@ export function ComposerMicIcon({ size = 20, ...props }: IconProps) {
       focusable="false"
       {...props}
     >
-      <g stroke="currentColor" strokeWidth="1.65" strokeLinecap="round">
+      <g stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
         <rect x="8.25" y="2" width="7.5" height="12" rx="3.75" />
         <path d="M4.5 11a7.5 7.5 0 0 0 15 0M12 18.5V22" />
       </g>

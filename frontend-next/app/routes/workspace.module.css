@@ -1396,8 +1396,9 @@ html[data-show-grid='true'] .main {
   .shell[data-phone-chat] .headerSlot > [data-thread-actions] {
     pointer-events: auto;
   }
-  /* Mobile chrome uses a bare glyph: no disc, edge or shadow — a 24px icon
-     inside the 44px touch target. */
+  /* Mobile chrome uses a quiet glyph inside the 44px touch target. The
+     empty home wears the reference-like charcoal discs; conversation headers
+     stay bare so their denser actions do not turn into a row of buttons. */
   .shell .header[data-chat-header] .chromeButton {
     border-radius: var(--sc-radius-circle);
     border: 0;
@@ -1406,8 +1407,19 @@ html[data-show-grid='true'] .main {
     color: var(--sc-text);
     pointer-events: auto;
   }
+  .shell[data-quiet-chrome][data-phone-chat] .header[data-chat-header] .chromeButton,
+  .shell[data-quiet-chrome][data-phone-chat] .headerSlot > button {
+    background: var(--sc-phone-editor, var(--sc-phone-control));
+    color: var(--sc-phone-text, var(--sc-text));
+  }
   .shell .header[data-chat-header] .chromeButton:is(:hover, :focus-visible, :active) {
     background: var(--sc-hover);
+  }
+  .shell[data-quiet-chrome][data-phone-chat]
+    .header[data-chat-header]
+    .chromeButton:is(:hover, :focus-visible, :active),
+  .shell[data-quiet-chrome][data-phone-chat] .headerSlot > button:is(:hover, :focus-visible, :active) {
+    background: var(--sc-phone-selected, var(--sc-hover));
   }
   .shell[data-phone-chat] .header:has([data-thread-actions]) .chromeButton svg {
     width: 24px;

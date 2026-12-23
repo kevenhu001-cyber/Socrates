@@ -43,7 +43,7 @@ the existing session, file and artifact IDs. Never attach an old root or import 
 entry inside a migrated route.
 
 Use Apps SDK UI for migrated controls; keep layouts, drawers and dialogs on Mantine. Feature styles belong beside their route or components. The
-desktop and phone composers put the model and thinking-level entry inside the message box, while Chat/Tutor lives in navigation. On phones the attachment
+desktop composers put the model and thinking-level entry inside the message box, while Chat/Tutor lives in navigation. The quiet idle phone composer leaves that entry out until composition begins or a non-default choice is active. On phones the attachment
 menu carries capture, project, plugin and template entries.
 Incognito is available in the upper-right corner. Search lives in the navigation drawer.
 The palette, wordmark and visual controls belong to Socrates.
@@ -55,7 +55,7 @@ The authoritative production contract is [DESIGN.md](../DESIGN.md) and [AGENTS.m
 Use the [component registry](design/COMPONENTS.md) and the isolated Storybook catalog
 (`npm run storybook`) when developing reusable UI.
 
-The interface is a quiet, system-appearance learning workspace: neutral surfaces, system type
+The interface is a quiet, dark-first learning workspace: neutral surfaces, OpenAI Sans type
 with first-class CJK fallback, monochrome primary send, and blue used sparingly for links, focus, selected/active
 state, and real voice communication. External conversational products may inform familiar composition,
 but their exact measurements and interface decisions are not binding. Do not add a second theme,

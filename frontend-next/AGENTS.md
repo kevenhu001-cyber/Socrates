@@ -16,8 +16,8 @@ Read the repository [AGENTS.md](../AGENTS.md), [DESIGN.md](../DESIGN.md), and th
 - Treat every feature as a workflow: real input and actions, validation/loading/empty/result/
   failure/retry states, editable drafts, and appropriate close/return behavior.
 - Verify responsive layout, CJK/English text, keyboard access, focus return, safe areas,
-  reduced motion, forced colors, and light/dark schemes as relevant. Appearance defaults to the
-  operating system.
+  reduced motion, forced colors, and light/dark schemes as relevant. Appearance defaults to dark;
+  light and system-following appearance remain user-selectable.
 - Run `npm run lint:design`, `npm run lint`, `npm run typecheck`, and focused tests for the
   touched behavior. Inspect real screenshots at affected desktop/mobile sizes; evidence belongs in
   PR/CI artifacts, not generated files in Git.

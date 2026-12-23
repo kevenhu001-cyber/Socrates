@@ -218,8 +218,8 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <html
       {...mantineHtmlProps}
-      data-theme="light"
-      data-mantine-color-scheme="light"
+      data-theme="dark"
+      data-mantine-color-scheme="dark"
       lang={language === 'zh' ? 'zh-CN' : 'en'}
     >
       <head>
@@ -237,7 +237,7 @@ export function Layout({ children }: { children: ReactNode }) {
             __html: appearanceBootstrap,
           }}
         />
-        <ColorSchemeScript defaultColorScheme="auto" localStorageKey={colorSchemeStorageKey} />
+        <ColorSchemeScript defaultColorScheme="dark" localStorageKey={colorSchemeStorageKey} />
         <script
           dangerouslySetInnerHTML={{
             /* After Mantine resolves the scheme, mirror it for SDK overlays. */
@@ -249,7 +249,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <Links />
       </head>
       <body>
-        <MantineProvider theme={theme} defaultColorScheme="auto">
+        <MantineProvider theme={theme} defaultColorScheme="dark">
           <AppsSDKUIProvider linkComponent="a">
             <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
             <CookieConsent />

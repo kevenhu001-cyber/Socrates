@@ -2030,7 +2030,7 @@ test('keyboard Stop returns to the draft without moving the reader', async ({ pa
   expect(errors).toEqual([]);
 });
 
-test('home prompts wrap and the touch controls keep the editor in place', async ({
+test('empty home stays free of prompt suggestions and touch controls keep the editor in place', async ({
   page,
 }, testInfo) => {
   const { errors } = await fixture(page);
@@ -2060,52 +2060,36 @@ test('home prompts wrap and the touch controls keep the editor in place', async 
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   const field = page.locator('[data-composer-root]');
   const suggestions = page.getByRole('list', { name: 'Suggested prompts' });
-  const dismiss = suggestions.getByRole('button', { name: 'Not interested' }).first();
   await expect(input).toBeVisible();
   await expect(page).toHaveTitle(/Socrates/);
-  await expect(suggestions.getByRole('listitem').first()).toHaveCSS('animation-name', 'none');
+  await expect(suggestions).toHaveCount(0);
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
-      await expect(suggestions).toBeInViewport({ ratio: 1 });
+      await expect(suggestions).toHaveCount(0);
       await expect(
-        page.getByRole('heading', { name: 'What would you like to learn?' }),
-      ).toBeInViewport();
-      await page.screenshot({ path: testInfo.outputPath(`prompts-${width}-${colorScheme}.png`) });
+        page.getByRole('heading', { name: /What would you like to learn\?/ }),
+      ).toBeVisible();
+      if (width < 768) await expect(input).toHaveCSS('text-align', 'center');
+      await page.screenshot({ path: testInfo.outputPath(`empty-home-${width}-${colorScheme}.png`) });
     }
     if (width >= 768) continue;
-    await expect(dismiss).toHaveCSS('opacity', '1');
     for (const control of [
-      dismiss,
       page.getByRole('button', { name: 'Open navigation' }),
       page.getByRole('button', { name: 'Incognito chat' }),
       ...(await field.getByRole('button').all()),
     ])
       expectTouchTarget(await control.boundingBox());
-    expect(
-      await suggestions
-        .locator('button span')
-        .evaluateAll((labels) => labels.every((label) => label.scrollWidth <= label.clientWidth)),
-    ).toBe(true);
   }
   await page.setViewportSize({ width: 320, height: 410 });
   await expect(field).toBeInViewport({ ratio: 1 });
-  await expect(suggestions).toBeInViewport({ ratio: 1 });
+  await expect(suggestions).toHaveCount(0);
   const before = await field.boundingBox();
   await field.click({ position: { x: 100, y: 28 } });
   await expect(input).toBeFocused();
-  await dismiss.focus();
-  await page.keyboard.press('Enter');
-  await expect(input).toBeFocused();
-  await expect(suggestions.getByRole('listitem')).toHaveCount(1);
-  const pick = suggestions.getByRole('button', { name: /Walk me through/ });
-  const text = await pick.innerText();
-  await pick.click();
-  await expect(input).toHaveValue(text);
-  await expect(input).toBeFocused();
-  await expect(suggestions).toBeHidden();
+  await input.fill('A draft');
   expectTouchTarget(await page.getByRole('button', { name: 'Send message' }).boundingBox());
   await input.clear();
   await expect.poll(() => field.boundingBox()).toEqual(before);
@@ -2116,7 +2100,11 @@ test('home prompts wrap and the touch controls keep the editor in place', async 
   await page.keyboard.press('Escape');
   await expect(tools).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: /Reasoning effort:/ }).click();
+  const effortTrigger = page.getByRole('button', { name: /Reasoning effort:/ });
+  await expect(effortTrigger).toBeHidden();
+  await input.fill('A draft');
+  await expect(effortTrigger).toBeVisible();
+  await effortTrigger.click();
   const panel = page.locator('[data-composer-popup][data-view="effort"]');
   await expect(panel).toBeInViewport({ ratio: 1 });
   expectTouchTarget(await panel.getByRole('slider').boundingBox());
@@ -2137,7 +2125,7 @@ test('empty mobile composer rests as one compact row and grows after the first l
   const composer = page.locator('[data-composer-root]');
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
-  await expect.poll(height).toBe(56);
+  await expect.poll(height).toBe(49);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
@@ -2914,9 +2902,13 @@ test('tool summaries follow their paragraphs and preview only the referenced upl
   await fixture(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  await page.addInitScript(() => localStorage.setItem(
-    'socrates-web-preferences', JSON.stringify({ state: { language: 'zh' }, version: 0 }),
-  ));
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    );
+    localStorage.setItem('mantine-color-scheme-value', 'auto');
+  });
   const intro = '我会先检查图中的数据，再根据坐标计算变化率。';
   const middle = '图中横轴是时间，纵轴是距离。可以用两点之间的斜率求平均速度。';
   await page.route('**/api/v2/files/orbit-image/raw*', (route) =>
@@ -3797,7 +3789,7 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
       }
       if (name === 'Tutor') {
         await expect(
-          page.getByRole('heading', { name: 'What would you like to learn?', exact: true }),
+          page.getByRole('heading', { name: /What would you like to learn\?/ }),
         ).toBeVisible();
         if (width > 768)
           await expect
@@ -3815,7 +3807,7 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
             .toBe(true);
       } else {
         await expect(
-          page.getByRole('heading', { name: 'What do you want to understand today?', exact: true }),
+          page.getByRole('heading', { name: /How can I help\?/ }),
         ).toBeVisible();
       }
       if (width > 768) {
@@ -3849,6 +3841,15 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
   expect(errors).toEqual([]);
 });
 
+test('home defaults to the black dark canvas', async ({ page }) => {
+  await fixture(page);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  expect(await cssVarColor(page, '--sc-canvas')).toBe('rgb(0, 0, 0)');
+});
+
 test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ page }, testInfo) => {
   await fixture(page);
   await page.addInitScript(() => {
@@ -3865,10 +3866,12 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
       await expect(
-        page.getByRole('heading', { name: '今天想弄明白什么？', exact: true }),
+        page.getByRole('heading', { name: /我能为你提供什么帮助？/ }),
       ).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
       await expect(thread).toHaveCSS('background-color', await cssVarColor(page, '--sc-canvas'));
+      if (colorScheme === 'dark')
+        expect(await cssVarColor(page, '--sc-canvas')).toBe('rgb(0, 0, 0)');
       await page.screenshot({
         path: testInfo.outputPath(`home-${width}-${colorScheme}.png`),
         animations: 'disabled',
@@ -4063,9 +4066,13 @@ test.describe('mobile sidebar account', () => {
 
 test('sidebar keeps project previews aligned and expands older chats', async ({ page }, testInfo) => {
   await fixture(page);
-  await page.addInitScript(() => localStorage.setItem(
-    'socrates-web-preferences', JSON.stringify({ state: { language: 'zh' }, version: 0 }),
-  ));
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    );
+    localStorage.setItem('mantine-color-scheme-value', 'auto');
+  });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1280, height: 940 });
   await page.route('**/api/v2/projects*', (route) => route.fulfill({
@@ -4305,8 +4312,12 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await page.screenshot({ path: testInfo.outputPath('mobile-light.png'), animations: 'disabled' });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();
-  await page.getByRole('textbox', { name: 'Ask anything' }).focus();
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  await input.focus();
   const trigger = page.getByRole('button', { name: /Reasoning effort: Auto/ });
+  await expect(trigger).toBeHidden();
+  await input.fill('Choose a model');
+  await expect(trigger).toBeVisible();
   await trigger.click();
   const effortSlider = page.getByRole('slider', { name: 'Reasoning effort' });
   await expect(effortSlider).toBeVisible();
@@ -4451,7 +4462,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect
     .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
     .toBe(composer!.height);
-  await expect(page.getByRole('button', { name: /Reasoning effort: Auto/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Reasoning effort: Auto/ })).toBeHidden();
   await page.setViewportSize({ width: 390, height: 520 });
   await page.screenshot({
     path: testInfo.outputPath('mobile-home-editing.png'),
@@ -4557,8 +4568,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
-  /* The phone composer's 16px gutters hold at every narrow width. */
-  expect(narrowComposer?.x).toBe(16);
+  /* The phone composer's 13px gutters hold at every narrow width. */
+  expect(narrowComposer?.x).toBe(13);
   expect(narrowComposer?.height).toBe(composer!.height);
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
   for (const name of ['Tools and attachments', 'Dictate']) {
@@ -8724,6 +8735,7 @@ test('answer reading tools navigate sections, wrap code and browse sources', asy
 test('inspecting figure source preserves the running inline document', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'light'));
   const { errors, wasSent } = await fixture(page);
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
     route.fulfill({

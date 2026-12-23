@@ -649,11 +649,11 @@
   --sc-menu-row-hover: rgb(255 255 255 / 10%);
 }
 
-/* The default dark stage uses a softened graphite canvas, a raised composer,
-   quiet menu surfaces and a neutral user bubble. */
+/* The default dark stage uses a true-black canvas, a raised charcoal
+   composer, quiet menu surfaces and a neutral user bubble. */
 :root[data-mantine-color-scheme='dark'] {
-  --sc-canvas: #171716;
-  --sc-sidebar: #171716;
+  --sc-canvas: #000000;
+  --sc-sidebar: #000000;
   /* Keep row highlights quieter than a selected switch. White alpha adapts
      to both the black drawer and the raised desktop/settings rails. */
   --sc-sidebar-hover: var(--alpha-08);
@@ -666,16 +666,16 @@
   --sc-desktop-ink: #ffffff;
   --sc-desktop-subtle: var(--gray-700);
   --sc-dark-inset-surface: #212121;
-  /* Dark phone roles: graphite conversation canvas, raised composer,
-     #1b1b1b segmented track with a #212121 thumb, #383838 selected row,
-     #303030 floating controls, #cdcdcd muted chrome labels, #afafaf input
+  /* Dark phone roles: true-black conversation canvas, raised #303030
+     composer and floating controls, #1b1b1b segmented track with a #212121
+     thumb, #383838 selected row, #cdcdcd muted chrome labels, #afafaf input
      placeholder and the neutral user bubble. */
   --sc-voice-confirm: var(--sc-action);
   --sc-composer-token: #b6c8f6;
   --sc-composer-icon: #ffffff;
   --sc-phone-mode-muted: #cdcdcd;
-  --sc-phone-chat: #171716;
-  --sc-phone-editor: #242423;
+  --sc-phone-chat: #000000;
+  --sc-phone-editor: #303030;
   --sc-phone-editor-edge: transparent;
   --sc-phone-menu: #2a2a29;
   --sc-phone-text: #ededed;
@@ -705,8 +705,8 @@
    reader-chosen canvas. Custom canvases continue through --sc-canvas,
    --sc-panel and --sc-composer-bg instead. */
 :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
-  --sc-desktop-chat: #171716;
-  --sc-desktop-field: #242423;
+  --sc-desktop-chat: #000000;
+  --sc-desktop-field: #303030;
   --sc-desktop-chat-ink: #ededed;
   --sc-chat-rail-line: rgb(255 255 255 / 8%);
   /* Compact tools menu: fill alone lifts it off the canvas, no heavy outline. */
@@ -728,8 +728,8 @@
   }
   :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
     /* Every phone page canvas — chat, plugins, scheduled tasks — shares the
-       softened graphite conversation stage. */
-    --sc-canvas: #171716;
+       true-black conversation stage. */
+    --sc-canvas: #000000;
   }
 }
 

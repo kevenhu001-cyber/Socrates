@@ -268,6 +268,13 @@
   color: var(--sc-text);
   text-wrap: balance;
 }
+.homeGreetingLine {
+  display: block;
+}
+.homeGreetingInvitation {
+  margin-block-start: 6px;
+  color: var(--sc-dimmed);
+}
 
 .composeArea {
   container: compose / inline-size;
@@ -874,7 +881,7 @@
 
 @media (max-width: 47.999em) {
   .composerMenu {
-    max-width: calc(100vw - 2 * var(--sc-view-gutter));
+    max-width: calc(100vw - 26px);
     max-height: min(26rem, var(--tool-menu-available, 58dvh));
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -1005,7 +1012,7 @@
   background: var(--sc-dark-inset-surface, var(--sc-composer-bg));
   border-color: transparent;
 }
-.composeArea:has(.composer[data-voice]) :is(.starter, .homeSuggestions),
+.composeArea:has(.composer[data-voice]) .starter,
 .composer[data-voice] > :not(.composerOptions),
 .composer[data-voice] .composerOptions > :not(.voiceBar) {
   display: none;
@@ -2933,11 +2940,8 @@
   .thread:has(.composerIconButton[aria-expanded='true']) .homeGreeting {
     visibility: hidden;
   }
-  .composeArea:has([aria-expanded='true']) .homeSuggestions {
-    visibility: hidden;
-  }
   .composerMenu.toolsMenu {
-    max-width: calc(100vw - 32px);
+    max-width: calc(100vw - 26px);
     max-height: min(var(--tool-menu-available, 60dvh), 27rem);
     --sc-tool-menu-bg: var(--sc-phone-menu, var(--sc-float));
     --sc-tool-menu-border: var(--sc-phone-menu-border, var(--sc-line));
@@ -6653,102 +6657,7 @@
   }
 }
 
-/* Home prompts stay subordinate to the composer: compact pills, centered as
-   a group, with dismissal available without turning each prompt into a card. */
-.homeSuggestions {
-  position: absolute;
-  inset-inline: 0;
-  top: calc(100% + var(--sc-sp-4));
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--sc-sp-2);
-}
-.homeSuggestionRow {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--sc-control-touch);
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-pill);
-  background: var(--sc-panel);
-  color: var(--sc-dimmed);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    border-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
-}
-.homeSuggestion,
-.homeSuggestionDismiss {
-  display: flex;
-  align-items: center;
-  align-self: stretch;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.homeSuggestion {
-  flex: 1;
-  min-width: 0;
-  gap: var(--sc-sp-2);
-  padding: var(--sc-sp-1) var(--sc-sp-1-5) var(--sc-sp-1) var(--sc-sp-3);
-  border-radius: var(--sc-radius-pill);
-  font-size: var(--sc-fs-md);
-  line-height: var(--sc-leading-normal);
-  text-align: start;
-}
-.homeSuggestion > svg {
-  flex: none;
-  width: 18px;
-  height: 18px;
-}
-.homeSuggestionText {
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-.homeSuggestionDismiss {
-  justify-content: center;
-  align-self: center;
-  flex: none;
-  width: var(--sc-control-small);
-  height: var(--sc-control-small);
-  margin-inline-end: var(--sc-sp-1);
-  border-radius: var(--sc-radius-circle);
-  transition:
-    opacity var(--sc-motion-fast) var(--sc-ease-out),
-    background-color var(--sc-motion-fast) var(--sc-ease-out);
-}
-@media (hover: hover) and (pointer: fine) and (min-width: 48em) {
-  .homeSuggestionRow:not(:hover, :focus-within) .homeSuggestionDismiss {
-    opacity: 0;
-    pointer-events: none;
-  }
-}
-.homeSuggestionRow:is(:hover, :active, :focus-within) {
-  border-color: var(--sc-line);
-  background: var(--sc-hover);
-  color: var(--sc-text);
-}
-.homeSuggestionDismiss:is(:hover, :active, :focus-visible) {
-  background: var(--sc-active);
-}
-.homeSuggestion:focus-visible,
-.homeSuggestionDismiss:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
-}
-
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .homeSuggestionRow {
-    animation: global(sc-enter) var(--sc-motion-standard) var(--sc-ease-out) both;
-  }
-  .homeSuggestionRow + .homeSuggestionRow {
-    animation-delay: var(--sc-motion-source-stagger);
-  }
   .sendControl .sendButton:not(:disabled, [data-generating]) {
     animation: action-in var(--sc-motion-fast) var(--sc-ease-out);
   }
@@ -6766,7 +6675,7 @@
   border: 0;
 }
 :global([data-mantine-color-scheme='dark']) .composer:not([data-voice]) {
-  --sc-shadow-composer: inset 0 0 1px color-mix(in srgb, var(--sc-text) 20%, transparent);
+  --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 60%);
 }
 .composer .composerModelTrigger {
   min-width: 60px;
@@ -7112,30 +7021,12 @@
   }
   .homeGreeting {
     position: absolute;
-    top: min(50%, calc(var(--sc-chat-screen, 100dvh) * 0.29));
+    top: 50%;
     translate: 0 -50%;
   }
   @container invitation (height < 5rem) {
     .homeGreeting {
       visibility: hidden;
-    }
-  }
-  .composeArea:has(.homeSuggestions) {
-    display: flex;
-    flex-direction: column;
-  }
-  .homeSuggestions {
-    position: static;
-    order: -1;
-    margin-bottom: var(--sc-sp-4);
-  }
-  .homeSuggestion {
-    font-size: var(--sc-fs-ui);
-    gap: var(--sc-sp-2);
-  }
-  @container chat-home (height < 20rem) {
-    .homeSuggestions {
-      display: none;
     }
   }
   /* The hit areas include the outside four pixels of each visual inset.
@@ -7158,6 +7049,9 @@
     align-items: center;
     min-height: 0;
     padding: 4px var(--sc-sp-2);
+  }
+  .footer[data-empty] .composer:not([data-draft]) .input textarea {
+    text-align: center;
   }
   .composer:not([data-voice]) :is(.addControl, .sendControl, .composerOptions, .composerModel, .composerContext) {
     align-self: center;
@@ -7269,7 +7163,6 @@
 
 /* Keep the 36px discs on the same axis, with disjoint 44px hit areas. */
 @media (max-width: 47.999em), (pointer: coarse) {
-  .homeSuggestionDismiss,
   .thread .footer .composer :is(.composerIconButton, .dictationButton, .sendButton) {
     --button-size: var(--sc-control-touch);
     width: var(--sc-control-touch);
@@ -7310,5 +7203,41 @@
   .threadActions button {
     min-width: var(--sc-control-touch);
     min-height: var(--sc-control-touch);
+  }
+}
+
+@media (max-width: 47.999em) {
+  .thread .footer[data-empty] {
+    width: min(calc(100% - 26px), var(--sc-content-width));
+    padding-block-end: max(9px, env(safe-area-inset-bottom));
+  }
+  .thread .footer[data-empty] .composer:not([data-voice]) {
+    min-height: 49px;
+    padding: 2px;
+  }
+  .thread .footer[data-empty] .composer:not([data-voice])[data-layout='stacked'] {
+    min-height: 96px;
+    padding: var(--sc-sp-1);
+  }
+  .thread .footer[data-empty] .composer:not([data-voice]):has([data-align='block-start']) {
+    padding: var(--sc-sp-1);
+  }
+  .thread
+    .footer[data-empty]
+    .composer:not([data-draft])
+    .composerModel:has(.mobileSettingsTrigger[data-idle]:not([aria-expanded='true'])) {
+    display: none;
+  }
+  .thread .footer[data-empty] .composer :is(.composerIconButton, .dictationButton) {
+    --color-text-secondary-ghost: var(--sc-composer-icon);
+    color: var(--sc-composer-icon);
+  }
+  .thread .footer[data-empty] .composer .composerIconButton:not([data-generating]) svg {
+    width: 26px;
+    height: 26px;
+  }
+  .thread .footer[data-empty] .composer .dictationButton:not([data-generating]) svg {
+    width: 25px;
+    height: 25px;
   }
 }

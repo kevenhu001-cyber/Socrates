@@ -55,7 +55,7 @@ import {
 } from 'react-router';
 import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
-import { useLanguage, type Localized } from '../../lib/language';
+import { useLanguage } from '../../lib/language';
 import { Skeleton } from '../../ui/Skeleton';
 import { toast } from '../../ui/toast';
 import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
@@ -139,7 +139,6 @@ import {
   ImageCreateColorIcon,
   ResearchTelescopeColorIcon,
   CanvasScribbleColorIcon,
-  type UiIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 import composerUi from './composerUi.module.css';
@@ -252,88 +251,39 @@ function markModeEntrance(node: HTMLElement | null) {
   if (node && document.documentElement.dataset.chatMotion) node.dataset.modeEntrance = 'true';
 }
 
-function HomeTitle({ incognito = false }: Readonly<{ incognito?: boolean }>) {
+function HomeTitle() {
   const t = useLanguage();
   const chat = useChatOptions((state) => state.mode === 'chat');
-  const greeting = chat
-    ? incognito
-      ? t({ en: 'How can I help?', zh: '今天想聊点什么？' })
-      : t({ en: 'What do you want to understand today?', zh: '今天想弄明白什么？' })
+  const hour = new Date().getHours();
+  const salutation = t(
+    hour >= 5 && hour < 12
+      ? { en: 'Good morning', zh: '早上好' }
+      : hour >= 12 && hour < 18
+        ? { en: 'Good afternoon', zh: '下午好' }
+        : { en: 'Good evening', zh: '晚上好' },
+  );
+  const invitation = chat
+    ? t({ en: 'How can I help?', zh: '我能为你提供什么帮助？' })
     : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
   return (
     <div className={styles.homeGreeting}>
-      <Title key={greeting} ref={markModeEntrance} order={1} className={styles.homeTitle}>
-        {greeting}
+      <Title
+        key={`${salutation}:${invitation}`}
+        ref={markModeEntrance}
+        order={1}
+        className={styles.homeTitle}
+        aria-label={`${salutation} ${invitation}`}
+      >
+        <span className={styles.homeGreetingLine} aria-hidden="true">
+          {salutation}
+        </span>
+        <span
+          className={`${styles.homeGreetingLine} ${styles.homeGreetingInvitation}`}
+          aria-hidden="true"
+        >
+          {invitation}
+        </span>
       </Title>
-    </div>
-  );
-}
-
-type HomePrompt = {
-  id: string;
-  Icon: UiIcon;
-  prompt: Localized;
-};
-
-const HOME_PROMPTS: Record<'chat' | 'tutor', readonly HomePrompt[]> = {
-  chat: [],
-  tutor: [
-    {
-      id: 'quiz',
-      Icon: ExamsIcon,
-      prompt: { en: 'Quiz me on what I’m studying', zh: '就我正在学的内容考考我' },
-    },
-    {
-      id: 'walkthrough',
-      Icon: DiagramIcon,
-      prompt: { en: 'Walk me through a difficult concept', zh: '一步一步讲清一个难点' },
-    },
-  ],
-};
-
-function HomeSuggestions({
-  mode,
-  dismissed,
-  onDismiss,
-  onPick,
-}: Readonly<{
-  mode: 'chat' | 'tutor';
-  dismissed: ReadonlySet<string>;
-  onDismiss: (id: string, keyboard: boolean) => void;
-  onPick: (prompt: string) => void;
-}>) {
-  const t = useLanguage();
-  const items = HOME_PROMPTS[mode].filter((item) => !dismissed.has(item.id));
-  if (!items.length) return null;
-  const dismissLabel = t({ en: 'Not interested', zh: '不感兴趣' });
-  return (
-    <div
-      className={styles.homeSuggestions}
-      role="list"
-      aria-label={t({ en: 'Suggested prompts', zh: '建议提示' })}
-    >
-      {items.map(({ id, Icon, prompt }) => (
-        <div key={id} className={styles.homeSuggestionRow} role="listitem">
-          <button
-            type="button"
-            className={styles.homeSuggestion}
-            onClick={() => onPick(t(prompt))}
-          >
-            <Icon size={24} aria-hidden />
-            <span className={styles.homeSuggestionText}>{t(prompt)}</span>
-          </button>
-          <button
-            type="button"
-            className={styles.homeSuggestionDismiss}
-            onClick={(event) => onDismiss(id, event.detail === 0)}
-            aria-label={dismissLabel}
-            aria-description={t(prompt)}
-            title={dismissLabel}
-          >
-            <XmarkIcon size={18} aria-hidden />
-          </button>
-        </div>
-      ))}
     </div>
   );
 }
@@ -417,7 +367,7 @@ function ThreadHeader({
             aria-pressed={incognito}
             onClick={() => useIncognito.getState().setIncognito(!incognito)}
           >
-            <IncognitoIcon size={18} />
+            <IncognitoIcon size={20} />
           </IconButton>
           {/* The tools menu opens the workspace on phones. Keep its close action here. */}
           {workspaceOpen && workspaceButton}
@@ -922,7 +872,7 @@ function ConversationBody({
               {isEmpty ? (
                 home && (
                   <div className={styles.home}>
-                    <HomeTitle incognito={incognito} />
+                    <HomeTitle />
                   </div>
                 )
               ) : (
@@ -1457,14 +1407,10 @@ function ConversationComposer({
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const narrowMobile = useMediaQuery('(max-width: 22em)');
   const directive = useChatOptions((state) => state.directive);
-  const mode = useChatOptions((state) => state.mode);
   const modelId = useChatOptions((state) => state.modelId);
   const reasoning = useChatOptions((state) => state.reasoning);
   const speed = useChatOptions((state) => state.speed);
   const compactModel = compactModelIdle(Boolean(mobile), modelId, reasoning, speed);
-  const [dismissedSuggestions, setDismissedSuggestions] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
   const projects = useQuery({
     queryKey: ['projects'],
     queryFn: fetchProjects,
@@ -2018,26 +1964,6 @@ function ConversationComposer({
           </div>
         </ComposerPrimitive.Root>
       </ComposerPrimitive.AttachmentDropzone>
-      {!followUp &&
-        !incognito &&
-        !starter &&
-        !conversation.running &&
-        !draft.trim() &&
-        !attachmentCount &&
-        !disabled && (
-          <HomeSuggestions
-            mode={mode}
-            dismissed={dismissedSuggestions}
-            onDismiss={(id, keyboard) => {
-              setDismissedSuggestions((previous) => new Set(previous).add(id));
-              if (keyboard) root.current?.querySelector('textarea')?.focus({ preventScroll: true });
-            }}
-            onPick={(prompt) => {
-              setComposerText(root.current, prompt);
-              root.current?.querySelector('textarea')?.focus();
-            }}
-          />
-        )}
       <ComposerConnectors
         opened={connectorsOpened}
         onClose={connectorsDisclosure.close}

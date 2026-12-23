@@ -30,10 +30,10 @@ This is a deliberate continuation, not inertia. Replacing these foundations with
 
 ## Appearance and palette
 
-Appearance defaults to **system** (`auto`). Light and dark are equal first-class schemes. A learner reading in daylight should not be forced into a dark stage, and a learner working at night should not be forced into a glaring page.
+Appearance defaults to **dark**. The first impression is a true-black conversational canvas; light and system-following appearance remain user-selectable reading schemes. A learner reading in daylight can choose a light stage, and a learner working at night is not met by a glaring page.
 
 - Light: near-white canvas and white raised controls. The sidebar remains quiet and separated by a hairline rather than a heavy panel.
-- Dark: softened graphite canvas rather than pure black, with raised composer/menu surfaces.
+- Dark: true-black canvas, with raised charcoal composer/menu surfaces.
 - User bubbles are neutral in both schemes. Assistant prose sits directly on the canvas.
 - Primary send remains monochrome. Blue is a sparing accent for links, focus, selected/active state, information, and genuine voice communication — not decoration.
 - Success, warning, danger, info, and categorical data colors use semantic roles. Never encode state by color alone.
@@ -49,8 +49,8 @@ Custom canvas preferences remain user-controlled reading preferences. They must 
 
 ## Layout and composition
 
-- The home surface is intentionally sparse: quiet sidebar, centered invitation, one composer, and at most a small number of subdued prompt suggestions.
-- The composer is the primary object. Attachments, model/reasoning access, dictation, voice-send, and send/stop live inside or immediately beside it; persistent controls must reflect real capabilities.
+- The home surface is intentionally sparse: quiet sidebar, centered invitation, one composer, and no default prompt suggestions. The learner's own words are the first action.
+- The composer is the primary object. Attachments, dictation, voice-send, and send/stop live inside or immediately beside it. Model/reasoning access stays out of the quiet idle phone composer and appears once composition begins or a non-default choice is active; persistent controls must reflect real capabilities.
 - The transcript shares one readable measure with the composer. User messages are concise bubbles aligned to the end; assistant messages read as prose on the canvas.
 - Interactive explanations, charts, simulations, documents, and generated interfaces belong inline where the learner can use them without losing the conversation. Use expanded workspaces only for genuinely large or multi-panel work.
 - Navigation is quiet. Conversation history, learning, library, plugins, projects, tasks, and settings stay available without competing with the current question.
@@ -86,4 +86,4 @@ A screenshot is design evidence, not a substitute for operating the workflow. Ch
 
 ## Historical material
 
-The previous design corpus contained useful craft but also contradictory mandates: exact ChatGPT parity, forced dark default appearance, saturated third-party voice cues, exact pixel assertions, and legacy documents for deleted trees. Those decisions were reauthorized and removed as current constraints in December 2026. Git history retains the evidence; current implementation follows this document only.
+The previous design corpus contained useful craft but also contradictory mandates: exact ChatGPT parity, saturated third-party voice cues, exact pixel assertions, and legacy documents for deleted trees. Those decisions were reauthorized and removed as current constraints in December 2026. Git history retains the evidence; current implementation follows this document only.
