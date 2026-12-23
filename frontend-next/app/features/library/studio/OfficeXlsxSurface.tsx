@@ -1,0 +1,314 @@
+/* XLSX grid editor — plain-value cell editing over the preview parser's
+   sheet model. Structure edits are limited to appending rows and columns;
+   formulas, styles and merges do not survive a save (the studio surfaces a
+   warning for formula-bearing workbooks). */
+
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Alert } from '@mantine/core';
+import { useLanguage } from '../../../lib/language';
+import { parseXlsx, readArchive, type XlsxSheet } from '../preview/ooxml';
+import { serializeXlsx, workbookHasFormulas } from './xlsxSerialize';
+import type { OfficeEditorHandle, OfficeSurfaceProps } from './officeApi';
+import styles from './OfficeXlsxSurface.module.css';
+
+function columnName(index: number): string {
+  let name = '';
+  let rest = index;
+  for (;;) {
+    name = String.fromCharCode(65 + (rest % 26)) + name;
+    rest = Math.floor(rest / 26) - 1;
+    if (rest < 0) return name;
+  }
+}
+
+interface Cell {
+  row: number;
+  col: number;
+}
+
+export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfaceProps>(
+  function OfficeXlsxSurface({ bytes, onChange, onRequestSave }, ref) {
+    const t = useLanguage();
+    const parsed = useMemo(() => {
+      try {
+        const archive = readArchive(
+          bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+        );
+        const workbook = parseXlsx(archive);
+        return { workbook, formulas: workbookHasFormulas(archive) };
+      } catch {
+        return { workbook: null, formulas: false };
+      }
+    }, [bytes]);
+
+    const [sheets, setSheets] = useState<XlsxSheet[]>(() => parsed.workbook?.sheets ?? []);
+    const [active, setActive] = useState(0);
+    const [selected, setSelected] = useState<Cell>({ row: 0, col: 0 });
+    const [editing, setEditing] = useState<(Cell & { value: string }) | null>(null);
+    const gridRef = useRef<HTMLTableSectionElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    const sheet = sheets[Math.min(active, sheets.length - 1)];
+    const cols = useMemo(
+      () => (sheet ? sheet.rows.reduce((max, row) => Math.max(max, row.length), 0) : 0),
+      [sheet],
+    );
+
+    const mutate = useCallback(
+      (change: (draft: XlsxSheet[]) => void) => {
+        setSheets((current) => {
+          const draft = current.map((item) => ({
+            name: item.name,
+            rows: item.rows.map((row) => [...row]),
+          }));
+          change(draft);
+          return draft;
+        });
+        onChange();
+      },
+      [onChange],
+    );
+
+    const writeCell = useCallback(
+      (row: number, col: number, value: string) => {
+        mutate((draft) => {
+          const target = draft[Math.min(active, draft.length - 1)];
+          if (!target) return;
+          while (target.rows.length <= row) target.rows.push([]);
+          const line = target.rows[row];
+          while (line.length <= col) line.push('');
+          line[col] = value;
+        });
+      },
+      [active, mutate],
+    );
+
+    const commitEdit = useCallback(
+      (move?: Cell) => {
+        if (!editing) return;
+        writeCell(editing.row, editing.col, editing.value);
+        setSelected({ row: editing.row, col: editing.col });
+        setEditing(null);
+        if (move) {
+          setSelected((cell) => ({
+            row: Math.max(0, cell.row + move.row),
+            col: Math.max(0, cell.col + move.col),
+          }));
+        }
+      },
+      [editing, writeCell],
+    );
+
+    useEffect(() => {
+      if (!editing) {
+        gridRef.current
+          ?.querySelector<HTMLElement>(`[data-cell="${selected.row}:${selected.col}"]`)
+          ?.focus();
+      }
+    }, [selected, editing]);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        save: async () => (sheets.length ? serializeXlsx(sheets) : null),
+        getEditor: () => null,
+      }),
+      [sheets],
+    );
+
+    const startEdit = useCallback(
+      (cell: Cell, initial?: string) => {
+        if (!sheet) return;
+        const current = sheet.rows[cell.row]?.[cell.col] ?? '';
+        setEditing({ ...cell, value: initial ?? current });
+        requestAnimationFrame(() => {
+          inputRef.current?.focus();
+          if (initial != null) inputRef.current?.select();
+        });
+      },
+      [sheet],
+    );
+
+    const onGridKey = useCallback(
+      (event: React.KeyboardEvent) => {
+        if (editing || !sheet) return;
+        const rows = sheet.rows.length;
+        const move = (dr: number, dc: number) => {
+          event.preventDefault();
+          setSelected((cell) => ({
+            row: Math.min(rows - 1, Math.max(0, cell.row + dr)),
+            col: Math.min(Math.max(0, cols - 1), Math.max(0, cell.col + dc)),
+          }));
+        };
+        if (event.key === 'ArrowUp') return move(-1, 0);
+        if (event.key === 'ArrowDown') return move(1, 0);
+        if (event.key === 'ArrowLeft') return move(0, -1);
+        if (event.key === 'ArrowRight') return move(0, 1);
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          return startEdit(selected);
+        }
+        if (event.key === 'Delete' || event.key === 'Backspace') {
+          event.preventDefault();
+          return writeCell(selected.row, selected.col, '');
+        }
+        if ((event.key === 's' || event.key === 'S') && (event.metaKey || event.ctrlKey)) {
+          event.preventDefault();
+          return onRequestSave();
+        }
+        if (event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {
+          event.preventDefault();
+          startEdit(selected, event.key);
+        }
+      },
+      [editing, sheet, cols, selected, startEdit, writeCell, onRequestSave],
+    );
+
+    const addRow = useCallback(() => {
+      mutate((draft) => {
+        const target = draft[Math.min(active, draft.length - 1)];
+        target?.rows.push(Array.from({ length: cols }, () => ''));
+      });
+    }, [active, cols, mutate]);
+
+    const addColumn = useCallback(() => {
+      mutate((draft) => {
+        const target = draft[Math.min(active, draft.length - 1)];
+        target?.rows.forEach((row) => row.push(''));
+        if (target && target.rows.length === 0) target.rows.push(['']);
+      });
+    }, [active, mutate]);
+
+    if (!parsed.workbook) {
+      return (
+        <Alert color="red" role="alert" className={styles.state}>
+          {t({
+            en: 'This workbook could not be parsed. Download the original file instead.',
+            zh: '无法解析这个工作簿，请下载原始文件。',
+          })}
+        </Alert>
+      );
+    }
+
+    return (
+      <div className={styles.xlsxEditor}>
+        {parsed.formulas && (
+          <Alert color="yellow" className={styles.notice}>
+            {t({
+              en: 'This workbook contains formulas. Saving keeps their latest calculated values, not the formulas themselves.',
+              zh: '此工作簿包含公式。保存时将保留最近计算结果，而不是公式本身。',
+            })}
+          </Alert>
+        )}
+        <div className={styles.tools}>
+          <div className={styles.sheetTabs} role="tablist" aria-label={t({ en: 'Sheets', zh: '工作表' })}>
+            {sheets.map((item, index) => (
+              <button
+                key={index}
+                type="button"
+                role="tab"
+                aria-selected={index === active}
+                className={index === active ? styles.sheetTabActive : styles.sheetTab}
+                onClick={() => {
+                  commitEdit();
+                  setActive(index);
+                  setSelected({ row: 0, col: 0 });
+                }}
+              >
+                {item.name}
+              </button>
+            ))}
+          </div>
+          <div className={styles.structure}>
+            <button type="button" className={styles.structureButton} onClick={addRow}>
+              {t({ en: 'Add row', zh: '添加行' })}
+            </button>
+            <button type="button" className={styles.structureButton} onClick={addColumn}>
+              {t({ en: 'Add column', zh: '添加列' })}
+            </button>
+          </div>
+        </div>
+        <div className={styles.gridScroll}>
+          <table className={styles.grid} role="grid" aria-label={sheet?.name}>
+            <thead>
+              <tr>
+                <th className={styles.corner} aria-hidden />
+                {Array.from({ length: cols }, (_, col) => (
+                  <th key={col} className={styles.colHead}>
+                    {columnName(col)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody ref={gridRef} onKeyDown={onGridKey}>
+              {sheet?.rows.map((row, rowIndex) => (
+                <tr key={rowIndex}>
+                  <th className={styles.rowHead}>{rowIndex + 1}</th>
+                  {Array.from({ length: cols }, (_, col) => {
+                    const isEditing = editing?.row === rowIndex && editing?.col === col;
+                    const isSelected = selected.row === rowIndex && selected.col === col;
+                    return (
+                      <td
+                        key={col}
+                        data-cell={`${rowIndex}:${col}`}
+                        tabIndex={isSelected ? 0 : -1}
+                        role="gridcell"
+                        aria-selected={isSelected}
+                        className={
+                          styles.cell +
+                          (isSelected ? ' ' + styles.cellSelected : '') +
+                          (isEditing ? ' ' + styles.cellEditing : '')
+                        }
+                        onClick={() => {
+                          commitEdit();
+                          setSelected({ row: rowIndex, col });
+                        }}
+                        onDoubleClick={() => startEdit({ row: rowIndex, col })}
+                      >
+                        {isEditing ? (
+                          <input
+                            ref={inputRef}
+                            className={styles.input}
+                            value={editing.value}
+                            aria-label={t({ en: 'Cell value', zh: '单元格内容' })}
+                            onChange={(event) =>
+                              setEditing({ ...editing, value: event.currentTarget.value })
+                            }
+                            onBlur={() => commitEdit()}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') {
+                                event.preventDefault();
+                                commitEdit({ row: 1, col: 0 });
+                              } else if (event.key === 'Tab') {
+                                event.preventDefault();
+                                commitEdit({ row: 0, col: event.shiftKey ? -1 : 1 });
+                              } else if (event.key === 'Escape') {
+                                event.preventDefault();
+                                setEditing(null);
+                              }
+                              event.stopPropagation();
+                            }}
+                          />
+                        ) : (
+                          row[col] ?? ''
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  },
+);

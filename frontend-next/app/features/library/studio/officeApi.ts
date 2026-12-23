@@ -3,6 +3,7 @@ import { api, apiData, apiResponse, ApiError } from '../../../lib/api';
 export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const PPTX_MIME =
   'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export interface OfficeFileMeta {
   id: string;
@@ -15,7 +16,8 @@ export interface OfficeFileMeta {
 
 export const isDocxMime = (mime?: string) => mime === DOCX_MIME;
 export const isPptxMime = (mime?: string) => mime === PPTX_MIME;
-export const isOfficeMime = (mime?: string) => isDocxMime(mime) || isPptxMime(mime);
+export const isXlsxMime = (mime?: string) => mime === XLSX_MIME;
+export const isOfficeMime = (mime?: string) => isDocxMime(mime) || isPptxMime(mime) || isXlsxMime(mime);
 
 export interface OfficeEditorHandle {
   /** Serialize the editor's current document to .docx/.pptx bytes. */

@@ -10,6 +10,7 @@ import { unzipSync } from 'fflate';
 export interface OoxmlArchive {
   get(name: string): Uint8Array | undefined;
   text(name: string): string | undefined;
+  names(): string[];
 }
 
 export function readArchive(data: ArrayBuffer): OoxmlArchive {
@@ -21,6 +22,7 @@ export function readArchive(data: ArrayBuffer): OoxmlArchive {
       const bytes = files[name];
       return bytes ? decoder.decode(bytes) : undefined;
     },
+    names: () => Object.keys(files),
   };
 }
 

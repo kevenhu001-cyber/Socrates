@@ -1,0 +1,145 @@
+/* XLSX grid editor — sheet tabs, structure actions and the scrollable grid. */
+
+.xlsxEditor {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.state {
+  margin: var(--sc-sp-4);
+}
+
+.notice {
+  margin: var(--sc-sp-2) var(--sc-sp-3) 0;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-sp-2);
+  padding: var(--sc-sp-2) var(--sc-sp-3);
+  flex-wrap: wrap;
+}
+
+.sheetTabs {
+  display: flex;
+  gap: var(--sc-sp-1);
+  overflow-x: auto;
+}
+
+.sheetTab,
+.sheetTabActive {
+  border: none;
+  border-radius: var(--sc-radius-control);
+  padding: var(--sc-sp-1) var(--sc-sp-3);
+  font: inherit;
+  font-size: var(--sc-fs-sm);
+  cursor: pointer;
+  background: transparent;
+  color: var(--sc-dimmed);
+  white-space: nowrap;
+}
+
+.sheetTabActive {
+  background: var(--sc-panel);
+  color: var(--sc-text);
+  font-weight: var(--sc-weight-bold);
+}
+
+.structure {
+  display: flex;
+  gap: var(--sc-sp-2);
+}
+
+.structureButton {
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-control);
+  padding: var(--sc-sp-1) var(--sc-sp-3);
+  font: inherit;
+  font-size: var(--sc-fs-sm);
+  cursor: pointer;
+  background: var(--sc-canvas);
+  color: var(--sc-text);
+}
+
+.gridScroll {
+  flex: 1;
+  overflow: auto;
+  min-block-size: 0;
+  padding: 0 var(--sc-sp-3) var(--sc-sp-3);
+}
+
+.grid {
+  border-collapse: collapse;
+  table-layout: fixed;
+  min-inline-size: 100%;
+}
+
+.corner,
+.colHead,
+.rowHead {
+  position: sticky;
+  background: var(--sc-panel);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  font-weight: var(--sc-weight-medium);
+  text-align: center;
+  border: 1px solid var(--sc-line-soft);
+  padding: var(--sc-sp-1) var(--sc-sp-2);
+  z-index: 1;
+}
+
+.corner {
+  inset-inline-start: 0;
+  inset-block-start: 0;
+  z-index: 3;
+  min-inline-size: 2.5rem;
+}
+
+.colHead {
+  inset-block-start: 0;
+  z-index: 2;
+  min-inline-size: 7rem;
+}
+
+.rowHead {
+  inset-inline-start: 0;
+  z-index: 1;
+  min-inline-size: 2.5rem;
+}
+
+.cell {
+  border: 1px solid var(--sc-line-soft);
+  padding: var(--sc-sp-1) var(--sc-sp-2);
+  font-size: var(--sc-fs-sm);
+  color: var(--sc-text);
+  background: var(--sc-canvas);
+  min-inline-size: 7rem;
+  max-inline-size: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: cell;
+  outline: none;
+}
+
+.cellSelected {
+  box-shadow: inset 0 0 0 2px var(--sc-accent);
+}
+
+.cellEditing {
+  padding: 0;
+}
+
+.input {
+  inline-size: 100%;
+  border: none;
+  padding: var(--sc-sp-1) var(--sc-sp-2);
+  font: inherit;
+  color: inherit;
+  background: var(--sc-canvas);
+  outline: none;
+}

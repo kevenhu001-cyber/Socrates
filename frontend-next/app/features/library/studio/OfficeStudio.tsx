@@ -21,6 +21,7 @@ import { WritingAssistant } from './WritingAssistant';
 import {
   DOCX_MIME,
   PPTX_MIME,
+  XLSX_MIME,
   getOfficeFileBytes,
   getOfficeFileText,
   isDocxMime,
@@ -40,9 +41,12 @@ const OfficeDocxSurface = lazy(() =>
 const OfficePptxSurface = lazy(() =>
   import('./OfficePptxSurface').then((m) => ({ default: m.OfficePptxSurface })),
 );
+const OfficeXlsxSurface = lazy(() =>
+  import('./OfficeXlsxSurface').then((m) => ({ default: m.OfficeXlsxSurface })),
+);
 
-const EXT = { [DOCX_MIME]: '.docx', [PPTX_MIME]: '.pptx' } as const;
-const stripExt = (name: string) => name.replace(/\.(docx|pptx)$/i, '');
+const EXT = { [DOCX_MIME]: '.docx', [PPTX_MIME]: '.pptx', [XLSX_MIME]: '.xlsx' } as const;
+const stripExt = (name: string) => name.replace(/\.(docx|pptx|xlsx)$/i, '');
 
 interface DocxFacade {
   query?: (q: { type: 'selectedText' }) => unknown;
@@ -55,6 +59,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
   const client = useQueryClient();
   const colorScheme = useComputedColorScheme('light');
   const docx = isDocxMime(file.mimeType);
+  const xlsx = file.mimeType === XLSX_MIME;
   const ext = EXT[file.mimeType as keyof typeof EXT] ?? '';
 
   const [bytes, setBytes] = useState<Uint8Array>();
@@ -238,7 +243,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
   }, [blocker, dirty]);
 
   const title = name.trim() || t({ en: 'Untitled', zh: '未命名' });
-  const fileType = docx ? 'DOCX' : 'PPTX';
+  const fileType = docx ? 'DOCX' : xlsx ? 'XLSX' : 'PPTX';
   const status = saving
     ? t({ en: 'Saving…', zh: '正在保存…' })
     : saveError
@@ -293,7 +298,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
             <ChatIcon size={16} />
             <span>{t({ en: 'Ask Socrates', zh: '询问 Socrates' })}</span>
           </Button>
-          <WritingAssistant capture={captureAi} format="word" />
+          {!xlsx && <WritingAssistant capture={captureAi} format="word" />}
           <Button
             size="sm"
             color="secondary"
@@ -346,6 +351,16 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
                 <Skeleton style={{ height: '100%' }} />
               </div>
             )
+          ) : xlsx ? (
+            <OfficeXlsxSurface
+              ref={editorRef}
+              bytes={bytes}
+              title={title}
+              colorMode={colorScheme === 'dark' ? 'dark' : 'light'}
+              chinese={document.documentElement.lang.startsWith('zh')}
+              onChange={markDirty}
+              onRequestSave={() => void save()}
+            />
           ) : docx ? (
             <OfficeDocxSurface
               ref={editorRef}
