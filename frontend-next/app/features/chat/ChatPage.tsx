@@ -1883,7 +1883,7 @@ function ConversationComposer({
             ))}
           </div>
           <div className={styles.composerOptions}>
-            {voiceModeAvailable() && !incognito && !attachmentCount && (
+            {voiceModeAvailable() && !incognito && !attachmentCount && !mobile && (
               <button
                 type="button"
                 className={styles.voiceEntry}
@@ -1896,7 +1896,6 @@ function ConversationComposer({
             )}
             <DictationButton
               composer={root}
-              voiceShortcut={Boolean(mobile)}
               onSend={
                 disabled || sendBlocked || rejectedAttachments || preparingSend
                   ? undefined

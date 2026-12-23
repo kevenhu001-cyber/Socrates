@@ -1022,26 +1022,6 @@
   min-height: 36px;
 }
 
-/* Voice shortcut: the blue waveform disc mirroring the reference composer's
-   trailing voice control. It shares the send button's disc geometry but keeps
-   the action blue at rest instead of the monochrome send ink. */
-.voiceShortcut.voiceShortcut {
-  color: var(--sc-action-text);
-  background: transparent;
-}
-.voiceShortcut.voiceShortcut::before {
-  inset: 4.5px;
-  border-radius: var(--sc-radius-circle);
-  background: var(--sc-action);
-  opacity: 1;
-}
-.voiceShortcut.voiceShortcut:is(:hover, :focus-visible)::before {
-  filter: brightness(1.08);
-}
-.voiceShortcut svg {
-  width: 19px;
-  height: 19px;
-}
 
 /* Borderless transparent pills, matching the shipped composer rail. */
 .composerChip {
