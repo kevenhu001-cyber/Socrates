@@ -112,7 +112,10 @@ test('tab references are validated with their parent; invalid final data retract
   f.ctl.toolResult('ui', true, input);
   assert.equal(f.runtime().uiSurfaces[0].phase, 'committed');
 
-  for (const invalid of [{ ...law, tab: 'absent' }, { ...law, text: 'a'.repeat(60000) }]) {
+  for (const invalid of [
+    { ...law, tab: 'absent' },
+    { ...law, text: 'a'.repeat(60000) },
+  ]) {
     const bad = fixture();
     const doc = { nodes: [tabs, invalid] };
     bad.ctl.toolArguments(

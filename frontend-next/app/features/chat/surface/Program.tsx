@@ -134,12 +134,18 @@ export default function Program({ source }: Readonly<{ source: string }>) {
   const [failed, setFailed] = useState(false);
   const [revision, restart] = useState(0);
   const dispatch = useRef<(id: string, value: Input) => void>(() => {});
+  const originRef = useRef<object>({});
   const sourceRef = useRef(source);
   sourceRef.current = source;
-  const refreshRef = useRef<() => void>(() => {});
+  const failedSourceRef = useRef<string | null>(null);
+  const refreshRef = useRef<(origin?: object) => void>(() => {});
+  const stopRef = useRef<() => void>(() => {});
+  const rowsJsonRef = useRef<string | null>(null);
   useEffect(() => {
     const activeSource = sourceRef.current;
     if (!state || !activeSource || activeSource.length > 24000) {
+      stopRef.current();
+      failedSourceRef.current = activeSource;
       setFailed(true);
       return;
     }
@@ -151,6 +157,7 @@ export default function Program({ source }: Readonly<{ source: string }>) {
     let queued = 0;
     const stop = () => {
       stopped = true;
+      stopRef.current = () => {};
       state.listeners.delete(refresh);
       refreshRef.current = () => {};
       window.clearTimeout(timer);
@@ -159,6 +166,7 @@ export default function Program({ source }: Readonly<{ source: string }>) {
       release?.();
     };
     const fail = () => {
+      failedSourceRef.current = sourceRef.current;
       stop();
       setFailed(true);
     };
@@ -184,9 +192,13 @@ export default function Program({ source }: Readonly<{ source: string }>) {
                 if (typeof data !== 'string' || data.length > 32000) throw new Error();
                 const frame: unknown = JSON.parse(data);
                 if (!isRecord(frame)) throw new Error();
-                const next = tree(frame.rows);
-                state.apply(frame.changes, !!id);
-                setItems(next);
+                const rowsJson = JSON.stringify(frame.rows) || '';
+                const next = rowsJson === rowsJsonRef.current ? null : tree(frame.rows);
+                state.apply(frame.changes, !!id, originRef.current);
+                if (next) {
+                  rowsJsonRef.current = rowsJson;
+                  setItems(next);
+                }
                 done();
                 if (!id && !stopped && sourceRef.current !== sentSource) refresh();
               } catch {
@@ -197,7 +209,8 @@ export default function Program({ source }: Readonly<{ source: string }>) {
           }),
       );
     }
-    function refresh() {
+    function refresh(origin?: object) {
+      if (origin === originRef.current) return;
       if (!scheduled) {
         scheduled = true;
         schedule();
@@ -205,11 +218,13 @@ export default function Program({ source }: Readonly<{ source: string }>) {
     }
     setFailed(false);
     setItems(null);
+    rowsJsonRef.current = null;
     try {
       worker = new Worker(new URL('./program.worker.ts', import.meta.url), { type: 'module' });
       worker.onerror = fail;
       dispatch.current = schedule;
       refreshRef.current = refresh;
+      stopRef.current = stop;
       state.listeners.add(refresh);
       refresh();
     } catch {
@@ -220,11 +235,20 @@ export default function Program({ source }: Readonly<{ source: string }>) {
   useEffect(() => {
     if (!state) return;
     if (!source || source.length > 24000) {
+      stopRef.current();
+      failedSourceRef.current = source;
       setFailed(true);
       return;
     }
+    if (failed) {
+      if (failedSourceRef.current === source) return;
+      failedSourceRef.current = null;
+      setFailed(false);
+      restart((n) => n + 1);
+      return;
+    }
     refreshRef.current();
-  }, [source, state]);
+  }, [source, state, failed]);
   if (failed)
     return (
       <Stack gap={6}>

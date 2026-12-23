@@ -509,9 +509,9 @@ test('sending anchors the prompt below the header with reserved space on desktop
       parseFloat(getComputedStyle(document.querySelector('[data-chat-transcript]')!).paddingBottom),
     );
     expect(remaining).toBeGreaterThan(80);
-    expect(await viewport.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(
-      true,
-    );
+    expect(
+      await viewport.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
+    ).toBe(true);
     expect(errors).toEqual([]);
     await page.screenshot({
       path: testInfo.outputPath(`send-anchor-${width}.png`),
@@ -986,9 +986,9 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-burst')));
   const burstLengths = await observed;
   expect(burstLengths.at(-1)).toBe(beforeBurst + burst.length);
-  expect(burstLengths.every((length, index) => index === 0 || length > burstLengths[index - 1])).toBe(
-    true,
-  );
+  expect(
+    burstLengths.every((length, index) => index === 0 || length > burstLengths[index - 1]),
+  ).toBe(true);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-finish')));
   await expect(second).toHaveCSS('animation-name', 'none');
   await expect
@@ -2073,7 +2073,9 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
         page.getByRole('heading', { name: /What would you like to learn\?/ }),
       ).toBeVisible();
       if (width < 768) await expect(input).toHaveCSS('text-align', 'center');
-      await page.screenshot({ path: testInfo.outputPath(`empty-home-${width}-${colorScheme}.png`) });
+      await page.screenshot({
+        path: testInfo.outputPath(`empty-home-${width}-${colorScheme}.png`),
+      });
     }
     if (width >= 768) continue;
     for (const control of [
@@ -2178,8 +2180,9 @@ test('desktop composer rests as one compact row and morphs when the draft wraps'
   const inputBox = await input.boundingBox();
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const toolsBox = await tools.boundingBox();
-  expect(Math.abs(inputBox!.y + inputBox!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)))
-    .toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(inputBox!.y + inputBox!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)),
+  ).toBeLessThanOrEqual(2);
   /* A long unbroken draft wraps in the narrow inline track; the composer
      morphs into its stacked shape with the editor full-width on its own row
      and the controls in a row underneath, same as on the phone. */
@@ -2898,7 +2901,9 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   expect(errors).toEqual([]);
 });
 
-test('tool summaries follow their paragraphs and preview only the referenced upload', async ({ page }, testInfo) => {
+test('tool summaries follow their paragraphs and preview only the referenced upload', async ({
+  page,
+}, testInfo) => {
   await fixture(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -2918,42 +2923,72 @@ test('tool summaries follow their paragraphs and preview only the referenced upl
     }),
   );
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
-    route.fulfill({ json: {
-      id: richId,
-      title: '图像分析',
-      messages: [
-        {
-          id: 'image-question', role: 'user', rawText: '帮我分析这张图。',
-          attachments: [{ id: 'upload', fileId: 'orbit-image', kind: 'image', name: 'chart.png', mime: 'image/png', size: 800 }],
-        },
-        {
-          id: 'image-answer', role: 'assistant', rawText: intro + '\n\n' + middle + '\n\n平均速度为每秒 3 米。',
-          toolCalls: [
-            {
-              id: 'read-chart', name: 'read_attachment', status: 'completed',
-              textOffset: intro.length, input: { fileId: 'orbit-image' }, output: 'image description',
-            },
-            {
-              id: 'speed', name: 'code_interpreter', status: 'completed',
-              textOffset: intro.length + 2 + middle.length,
-              input: { code: 'print(6/2)' }, output: '3', summary: '计算两点间的平均速度',
-            },
-          ],
-        },
-      ],
-    } }),
+    route.fulfill({
+      json: {
+        id: richId,
+        title: '图像分析',
+        messages: [
+          {
+            id: 'image-question',
+            role: 'user',
+            rawText: '帮我分析这张图。',
+            attachments: [
+              {
+                id: 'upload',
+                fileId: 'orbit-image',
+                kind: 'image',
+                name: 'chart.png',
+                mime: 'image/png',
+                size: 800,
+              },
+            ],
+          },
+          {
+            id: 'image-answer',
+            role: 'assistant',
+            rawText: intro + '\n\n' + middle + '\n\n平均速度为每秒 3 米。',
+            toolCalls: [
+              {
+                id: 'read-chart',
+                name: 'read_attachment',
+                status: 'completed',
+                textOffset: intro.length,
+                input: { fileId: 'orbit-image' },
+                output: 'image description',
+              },
+              {
+                id: 'speed',
+                name: 'code_interpreter',
+                status: 'completed',
+                textOffset: intro.length + 2 + middle.length,
+                input: { code: 'print(6/2)' },
+                output: '3',
+                summary: '计算两点间的平均速度',
+              },
+            ],
+          },
+        ],
+      },
+    }),
   );
   await page.goto('/chat/' + richId);
   const answer = page.locator('[data-message-id="image-answer"]');
   const traces = answer.locator('[data-tool-run-trace]');
   await expect(traces).toHaveCount(2);
   await expect(answer.locator('p, [data-slot="trace-title"]')).toHaveText([
-    intro, '已查看 1 张图像', middle, '计算两点间的平均速度', '平均速度为每秒 3 米。',
+    intro,
+    '已查看 1 张图像',
+    middle,
+    '计算两点间的平均速度',
+    '平均速度为每秒 3 米。',
   ]);
   const thumbnail = traces.first().getByRole('button', { name: '预览 chart.png' });
   await expect(thumbnail.locator('img')).toBeVisible();
   await expect(traces.last().getByRole('button')).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath('inline-tools-phone.png'), animations: 'disabled' });
+  await page.screenshot({
+    path: testInfo.outputPath('inline-tools-phone.png'),
+    animations: 'disabled',
+  });
   await thumbnail.click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -2966,41 +3001,59 @@ test('tool summaries follow their paragraphs and preview only the referenced upl
   await page.setViewportSize({ width: 1280, height: 840 });
   await page.emulateMedia({ colorScheme: 'light' });
   await traces.last().scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath('inline-tools-desktop.png'), animations: 'disabled' });
+  await page.screenshot({
+    path: testInfo.outputPath('inline-tools-desktop.png'),
+    animations: 'disabled',
+  });
 });
 
-test('saved execution captions describe code and search without exposing code', async ({ page }, testInfo) => {
+test('saved execution captions describe code and search without exposing code', async ({
+  page,
+}, testInfo) => {
   await fixture(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
-    route.fulfill({ json: {
-      id: richId,
-      title: '月球轨道',
-      messages: [
-        { id: 'orbit-question', role: 'user', rawText: '月球的轨道有多扁？' },
-        {
-          id: 'orbit-answer', role: 'assistant', rawText: '月球轨道接近圆形，离心率约为 0.055。',
-          toolCalls: [
-            {
-              id: 'orbit-code', name: 'code_interpreter', status: 'completed',
-              input: { code: 'print((405500-363300)/(405500+363300))' },
-              output: '0.05489', summary: '根据远近地点距离计算轨道离心率',
-            },
-            {
-              id: 'orbit-search', name: 'web_search', status: 'completed',
-              input: { query: 'moon orbit' }, summary: '核对月球轨道参数',
-              results: [{ url: 'https://example.org/orbit', title: 'Moon orbit' }],
-            },
-          ],
-        },
-      ],
-    } }),
+    route.fulfill({
+      json: {
+        id: richId,
+        title: '月球轨道',
+        messages: [
+          { id: 'orbit-question', role: 'user', rawText: '月球的轨道有多扁？' },
+          {
+            id: 'orbit-answer',
+            role: 'assistant',
+            rawText: '月球轨道接近圆形，离心率约为 0.055。',
+            toolCalls: [
+              {
+                id: 'orbit-code',
+                name: 'code_interpreter',
+                status: 'completed',
+                input: { code: 'print((405500-363300)/(405500+363300))' },
+                output: '0.05489',
+                summary: '根据远近地点距离计算轨道离心率',
+              },
+              {
+                id: 'orbit-search',
+                name: 'web_search',
+                status: 'completed',
+                input: { query: 'moon orbit' },
+                summary: '核对月球轨道参数',
+                results: [{ url: 'https://example.org/orbit', title: 'Moon orbit' }],
+              },
+            ],
+          },
+        ],
+      },
+    }),
   );
   await page.goto('/chat/' + richId);
   const trace = page.locator('[data-tool-run-trace]');
   await expect(trace.getByRole('button')).toContainText('根据远近地点距离计算轨道离心率');
-  await page.screenshot({ path: testInfo.outputPath('execution-caption.png'), animations: 'disabled' });
+  await page.screenshot({
+    path: testInfo.outputPath('execution-caption.png'),
+    animations: 'disabled',
+  });
   await trace.getByRole('button').click();
   await expect(trace.getByRole('listitem').last()).toContainText('核对月球轨道参数');
   await expect(trace).not.toContainText('print(');
@@ -3133,10 +3186,12 @@ async function openCitationAnswer(page: Page, grouped = false) {
     title: 'NASA Moon Facts',
   };
   const extra = { id: 'source-2', url: 'https://example.org/background', title: 'Other result' };
-  const more = grouped ? [
-    { id: 'source-3', url: 'https://example.com/moon', title: '月球与地球的距离' },
-    { id: 'source-4', url: 'https://example.net/orbit', title: 'Lunar orbit' },
-  ] : [];
+  const more = grouped
+    ? [
+        { id: 'source-3', url: 'https://example.com/moon', title: '月球与地球的距离' },
+        { id: 'source-4', url: 'https://example.net/orbit', title: 'Lunar orbit' },
+      ]
+    : [];
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
     route.fulfill({
       json: {
@@ -3147,7 +3202,9 @@ async function openCitationAnswer(page: Page, grouped = false) {
           {
             id: 'citation-answer',
             role: 'assistant',
-            rawText: quote + ' [Referenced pages:,,] Other distances vary. [9] [Referenced pages: [2], [3]]',
+            rawText:
+              quote +
+              ' [Referenced pages:,,] Other distances vary. [9] [Referenced pages: [2], [3]]',
             toolCalls: [
               {
                 id: 'moon-lookup',
@@ -3192,9 +3249,13 @@ async function openCitationAnswer(page: Page, grouped = false) {
 test.describe('touch citations', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
 
-  test('verified source group keeps prose line height and opens all links', async ({ page }, testInfo) => {
+  test('verified source group keeps prose line height and opens all links', async ({
+    page,
+  }, testInfo) => {
     await openCitationAnswer(page, true);
-    const paragraph = page.locator('[data-message-id="citation-answer"] p').filter({ hasText: 'Other distances' });
+    const paragraph = page
+      .locator('[data-message-id="citation-answer"] p')
+      .filter({ hasText: 'Other distances' });
     const trigger = paragraph.locator('[data-slot="citation-trigger"]');
     await expect(trigger).toHaveCount(1);
     await expect(trigger.locator('[data-citation-count]')).toHaveText('+2');
@@ -3226,10 +3287,15 @@ test.describe('touch citations', () => {
     const { first } = await openCitationAnswer(page);
     const trigger = page.getByRole('button', { name: 'NASA Moon Facts · science.nasa.gov' });
     await expect(trigger).toBeVisible();
-    expect(await trigger.evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    expect(
+      await trigger.evaluate((node) => node.getBoundingClientRect().height),
+    ).toBeGreaterThanOrEqual(44);
     await trigger.tap();
     const preview = page.getByRole('dialog', { name: 'Source preview' });
-    await expect(preview.getByRole('link', { name: 'Open source' })).toHaveAttribute('href', first.url);
+    await expect(preview.getByRole('link', { name: 'Open source' })).toHaveAttribute(
+      'href',
+      first.url,
+    );
     await page.screenshot({ path: testInfo.outputPath('citation-touch.png') });
     await page.keyboard.press('Escape');
     await expect(preview).toBeHidden();
@@ -3270,7 +3336,10 @@ test('verified source appears beside its claim, while unmatched links stay in So
   const otherSource = page.getByRole('link', { name: /Other result/ });
   await expect(otherSource).toHaveAttribute('href', extra.url);
   await expect(otherSource.locator('span > svg')).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('inline-citation-phone.png'), animations: 'disabled' });
+  await page.screenshot({
+    path: testInfo.outputPath('inline-citation-phone.png'),
+    animations: 'disabled',
+  });
 });
 
 test('a completed quick lookup has one sources entry, while stopped sources stay available', async ({
@@ -3424,10 +3493,14 @@ test('sources open on the first click after search progress disappears', async (
   await page.getByRole('button', { name: 'Send message' }).click();
 
   const reply = page.locator('[data-author="assistant"]').last();
-  await expect(reply.locator('[data-activity-id]')).toHaveText('Find studies of lunar rock formations');
+  await expect(reply.locator('[data-activity-id]')).toHaveText(
+    'Find studies of lunar rock formations',
+  );
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-finish-focused-search')));
   await expect(reply.locator('[data-activity-id]')).toHaveCount(0);
-  await expect(reply.locator('[data-tool-run-trace]')).toContainText('Found a study of lunar basalts');
+  await expect(reply.locator('[data-tool-run-trace]')).toContainText(
+    'Found a study of lunar basalts',
+  );
   const sources = reply.getByRole('button', { name: '1 source' });
   await sources.click();
   await expect(sources).toHaveAttribute('aria-expanded', 'true');
@@ -3815,9 +3888,7 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
             )
             .toBe(true);
       } else {
-        await expect(
-          page.getByRole('heading', { name: /How can I help\?/ }),
-        ).toBeVisible();
+        await expect(page.getByRole('heading', { name: /How can I help\?/ })).toBeVisible();
       }
       if (width > 768) {
         await expect(option).toBeChecked();
@@ -3874,9 +3945,7 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       await page.emulateMedia({ colorScheme });
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
-      await expect(
-        page.getByRole('heading', { name: /我能为你提供什么帮助？/ }),
-      ).toBeVisible();
+      await expect(page.getByRole('heading', { name: /我能为你提供什么帮助？/ })).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
       await expect(thread).toHaveCSS('background-color', await cssVarColor(page, '--sc-canvas'));
       if (colorScheme === 'dark')
@@ -4046,14 +4115,22 @@ test('desktop tools use a compact menu anchored to the field and settings previe
 test.describe('mobile sidebar account', () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 568 }, colorScheme: 'dark' });
 
-  test('long names keep both mode controls reachable and settings opens on tap', async ({ page }, testInfo) => {
+  test('long names keep both mode controls reachable and settings opens on tap', async ({
+    page,
+  }, testInfo) => {
     await fixture(page);
-    await page.route('**/api/v2/auth/me', (route) => route.fulfill({
-      json: { user: {
-        id: 'fixture-user', email: 'student@example.test',
-        displayName: 'Alexandra Chen · 学习工作空间', preferences: {},
-      } },
-    }));
+    await page.route('**/api/v2/auth/me', (route) =>
+      route.fulfill({
+        json: {
+          user: {
+            id: 'fixture-user',
+            email: 'student@example.test',
+            displayName: 'Alexandra Chen · 学习工作空间',
+            preferences: {},
+          },
+        },
+      }),
+    );
     await page.goto('/');
     await page.getByRole('button', { name: 'Open navigation' }).tap();
     const drawer = page.getByRole('dialog', { name: 'Navigation' });
@@ -4066,14 +4143,19 @@ test.describe('mobile sidebar account', () => {
     await account.tap();
     const settings = page.getByRole('menuitem', { name: 'Settings', exact: true });
     await expect(settings).toBeInViewport();
-    await page.screenshot({ path: testInfo.outputPath('account-menu.png'), animations: 'disabled' });
+    await page.screenshot({
+      path: testInfo.outputPath('account-menu.png'),
+      animations: 'disabled',
+    });
     await settings.tap();
     await expect(drawer).toBeHidden();
     await expect(page).toHaveURL(/\/settings(?:\/.*)?$/);
   });
 });
 
-test('sidebar keeps project previews aligned and expands older chats', async ({ page }, testInfo) => {
+test('sidebar keeps project previews aligned and expands older chats', async ({
+  page,
+}, testInfo) => {
   await fixture(page);
   await page.addInitScript(() => {
     localStorage.setItem(
@@ -4084,9 +4166,16 @@ test('sidebar keeps project previews aligned and expands older chats', async ({ 
   });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1280, height: 940 });
-  await page.route('**/api/v2/projects*', (route) => route.fulfill({
-    json: { projects: [{ id: 'notes', name: 'MindLink' }, { id: 'work', name: 'Socrates' }] },
-  }));
+  await page.route('**/api/v2/projects*', (route) =>
+    route.fulfill({
+      json: {
+        projects: [
+          { id: 'notes', name: 'MindLink' },
+          { id: 'work', name: 'Socrates' },
+        ],
+      },
+    }),
+  );
   const titles = [
     '修复正文引用渲染并优化 SVG 图标',
     '查看最新版本的前端，优化侧边栏细节',
@@ -4095,16 +4184,22 @@ test('sidebar keeps project previews aligned and expands older chats', async ({ 
     '查看该项目',
     '整理项目资料',
   ];
-  await page.route('**/api/v2/sessions?*', (route) => route.fulfill({
-    json: { sessions: [
-      ...titles.map((title, index) => ({
-        id: index === 5 ? chatId : index ? 'work-' + index : richId, title, projectId: 'work',
-      })),
-      { id: 'other', title: '检查文档中的数学公式与引用格式' },
-      { id: 'other-2', title: '了解月球轨道参数' },
-      { id: 'other-3', title: '设计物理实验' },
-    ] },
-  }));
+  await page.route('**/api/v2/sessions?*', (route) =>
+    route.fulfill({
+      json: {
+        sessions: [
+          ...titles.map((title, index) => ({
+            id: index === 5 ? chatId : index ? 'work-' + index : richId,
+            title,
+            projectId: 'work',
+          })),
+          { id: 'other', title: '检查文档中的数学公式与引用格式' },
+          { id: 'other-2', title: '了解月球轨道参数' },
+          { id: 'other-3', title: '设计物理实验' },
+        ],
+      },
+    }),
+  );
   await page.goto('/chat/' + richId);
   const rail = page.locator('[data-workspace-rail]:visible');
   const folder = rail.getByRole('link', { name: 'Socrates', exact: true }).last();
@@ -4114,8 +4209,9 @@ test('sidebar keeps project previews aligned and expands older chats', async ({ 
   await expect(rail.getByText('暂无聊天')).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(rail.getByText(titles[5])).toHaveCount(0);
-  const x = (row: Locator) => row.locator('span[title]').evaluate((span) => span.getBoundingClientRect().left);
-  expect(Math.abs(await x(folder) - await x(active))).toBeLessThan(1);
+  const x = (row: Locator) =>
+    row.locator('span[title]').evaluate((span) => span.getBoundingClientRect().left);
+  expect(Math.abs((await x(folder)) - (await x(active)))).toBeLessThan(1);
   await rail.screenshot({ path: testInfo.outputPath('sidebar-dark.png'), animations: 'disabled' });
   await toggle.click();
   await expect(rail.getByText(titles[5])).toBeVisible();
@@ -4134,7 +4230,7 @@ test('sidebar keeps project previews aligned and expands older chats', async ({ 
   await page.getByRole('button', { name: '打开导航' }).click();
   await expect(toggle).toBeVisible();
   expectTouchTarget(await toggle.boundingBox());
-  expect(Math.abs(await x(folder) - await x(active))).toBeLessThan(1);
+  expect(Math.abs((await x(folder)) - (await x(active)))).toBeLessThan(1);
   const profile = rail.getByRole('button', { name: '账户与偏好设置' });
   await expect(profile).toContainText('Student');
   const accountBox = (await profile.boundingBox())!;
@@ -4144,7 +4240,10 @@ test('sidebar keeps project previews aligned and expands older chats', async ({ 
   await rail.screenshot({ path: testInfo.outputPath('sidebar-phone.png'), animations: 'disabled' });
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await rail.screenshot({ path: testInfo.outputPath('sidebar-phone-dark.png'), animations: 'disabled' });
+  await rail.screenshot({
+    path: testInfo.outputPath('sidebar-phone-dark.png'),
+    animations: 'disabled',
+  });
   await toggle.click();
   await rail.getByText('设计物理实验').scrollIntoViewIfNeeded();
   expect((await profile.boundingBox())!.y).toBeCloseTo(accountBox.y, 0);
@@ -4155,8 +4254,12 @@ test('sidebar keeps project previews aligned and expands older chats', async ({ 
   await expect(rail).toBeVisible();
   await page.setViewportSize({ width: 320, height: 568 });
   await expect(profile).toBeInViewport();
-  for (const option of await rail.getByRole('radio').all()) expectTouchTarget(await option.boundingBox());
-  await rail.screenshot({ path: testInfo.outputPath('sidebar-narrow.png'), animations: 'disabled' });
+  for (const option of await rail.getByRole('radio').all())
+    expectTouchTarget(await option.boundingBox());
+  await rail.screenshot({
+    path: testInfo.outputPath('sidebar-narrow.png'),
+    animations: 'disabled',
+  });
   await rail.getByRole('button', { name: '收起侧边栏' }).click();
   await expect(rail).toBeHidden();
 });
@@ -5340,7 +5443,9 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
   await expect(surface.getByText('Electron', { exact: true })).toBeVisible();
   await expect(surface.getByRole('img', { name: 'Orbit one' })).toBeVisible();
   expectTouchTarget(await showDetails.boundingBox());
-  expectTouchTarget(await surface.getByRole('link', { name: 'Image source' }).first().boundingBox());
+  expectTouchTarget(
+    await surface.getByRole('link', { name: 'Image source' }).first().boundingBox(),
+  );
   await surface.evaluate((node) => node.scrollIntoView({ block: 'start' }));
   await surface.screenshot({
     path: testInfo.outputPath('intelligent-surface-phone-dark.png'),
@@ -8834,7 +8939,9 @@ test('inspecting figure source preserves the running inline document', async ({ 
   expect(errors).toEqual([]);
 });
 
-test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({ page }, testInfo) => {
+test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({
+  page,
+}, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { errors, wasSent } = await fixture(page);
   const columns = [
@@ -9677,7 +9784,7 @@ test('local UI stays interactive from the first streamed control through commit'
                   type: 'ui-program',
                   parent: 'jsx_0',
                   source:
-                    'const [n,setN]=useSharedState("batch",1); if([typeof fetch,typeof document,typeof postMessage,typeof localStorage].some(x=>x!=="undefined")) throw Error(); render(h("text",null,"Total ",[1,2,3].reduce((a,b)=>a+b)*n));render(h("button",{onClick:()=>setN(v=>v+1)},"Double batch"));',
+                    'const [n,setN]=useSharedState("batch",1); if([typeof fetch,typeof document,typeof postMessage,typeof localStorage,typeof process,typeof require,typeof importScripts,typeof WebSocket,typeof XMLHttpRequest].some(x=>x!=="undefined")) throw Error(); render(h("text",null,"Total ",[1,2,3].reduce((a,b)=>a+b)*n));render(h("button",{onClick:()=>setN(v=>v+1)},"Double batch"));',
                 },
                 {
                   id: 'photo',

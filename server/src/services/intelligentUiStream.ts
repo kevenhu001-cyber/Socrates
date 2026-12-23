@@ -1,6 +1,31 @@
 import { createUiCompiler, compileUiSource } from './intelligentUiJsx.js';
 type Row = Record<string, unknown>;
 type Patch = { nodeId: string; props: Record<string, unknown> };
+/** Match a trailing punctuation token after any encoded whitespace without
+ * decoding the whole partial line first. */
+function rawEndsWithTrigger(raw: string, start: number, punctuation: string) {
+  let end = raw.length;
+  while (end > start) {
+    const c = raw[end - 1];
+    if (c === ' ' || c === '\t' || c === '\n' || c === '\r') {
+      end--;
+      continue;
+    }
+    if ((c === 'n' || c === 'r' || c === 't') && end - 2 >= start && raw[end - 2] === '\\') {
+      end -= 2;
+      continue;
+    }
+    break;
+  }
+  return end > start && punctuation.includes(raw[end - 1]);
+}
+
+function sameValue(a: unknown, b: unknown) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /** Extract complete native nodes or progressively compiled lines of a type-first
  * JSX source. Scans each new character once, including quoted/escaped braces and
  * nested arrays. Incomplete leaf lines and scripts are auto-closed for preview. */
@@ -10,19 +35,33 @@ export function createIntelligentUiNodeStream() {
   let inString = false;
   let escaped = false;
   let stringStart = 0;
+  let stringRole: '' | 'key' | 'node' = '';
   let topKey = '';
   let keyExpected = true;
   let nodesDepth = 0;
   let nodeStart = -1;
+  let nodeKeyExpected = true;
+  let nodeKey = '';
+  let nodeIsJsx = false;
   let compiler: ReturnType<typeof createUiCompiler> | undefined;
   let lineStart = 0;
   let previewNode: Row | undefined;
   let previousVisible: Row[] = [];
   let lastLinePreview = -1;
   let lastScriptPreview = -1;
+  let visibleDirty = false;
   let closed = false;
   let failed = false;
   const nodes: unknown[] = [];
+  const serializedRows = new WeakMap<object, string>();
+  const rowJson = (row: Row) => {
+    let json = serializedRows.get(row);
+    if (json === undefined) {
+      json = JSON.stringify(row);
+      serializedRows.set(row, json);
+    }
+    return json;
+  };
   return {
     push(text: string): { nodes: unknown[]; patches: Patch[]; failed: boolean } {
       if (failed) return { nodes: [], patches: [], failed: true };
@@ -30,6 +69,7 @@ export function createIntelligentUiNodeStream() {
         failed = true;
         return { nodes: [], patches: [], failed };
       }
+      if (text.length === previous.length) return { nodes: [], patches: [], failed: false };
       const added: unknown[] = [];
       const patches: Patch[] = [];
       const syncVisible = (current: Row[]) => {
@@ -41,23 +81,38 @@ export function createIntelligentUiNodeStream() {
             added.push(node);
             continue;
           }
-          if (JSON.stringify(previousNode) === JSON.stringify(node)) continue;
+          if (previousNode === node || rowJson(previousNode) === rowJson(node)) continue;
           const props: Record<string, unknown> = {};
           for (const key of Object.keys(node)) {
             if (key === 'id' || key === 'type' || key === 'parent' || key === 'state') continue;
-            if (JSON.stringify(previousNode[key]) !== JSON.stringify(node[key]))
-              props[key] = node[key];
+            if (!sameValue(previousNode[key], node[key])) props[key] = node[key];
           }
           if (Object.keys(props).length) patches.push({ nodeId: id, props });
         }
         previousVisible = current;
       };
       const syncCompiler = () => {
-        if (!compiler) return;
+        if (!compiler || !visibleDirty) return;
+        visibleDirty = false;
         syncVisible([...compiler.nodes, ...(previewNode ? [previewNode] : [])]);
       };
       const maybePreview = (raw: string) => {
         if (!compiler) return;
+        const rawLength = raw.length - lineStart;
+        if (compiler.inScript) {
+          if (
+            lastScriptPreview >= 0 &&
+            rawLength < lastScriptPreview + 24 &&
+            !rawEndsWithTrigger(raw, lineStart, ';})]>')
+          )
+            return;
+        } else if (
+          lastLinePreview >= 0 &&
+          rawLength < lastLinePreview + 12 &&
+          !rawEndsWithTrigger(raw, lineStart, '>})];')
+        ) {
+          return;
+        }
         let pending: string;
         try {
           pending = JSON.parse('"' + raw.slice(lineStart) + '"');
@@ -74,7 +129,10 @@ export function createIntelligentUiNodeStream() {
             return;
           lastScriptPreview = pending.length;
           const next = compiler.preview(pending);
-          if (next) previewNode = next;
+          if (next) {
+            previewNode = next;
+            visibleDirty = true;
+          }
           return;
         }
         if (!pending.trim()) return;
@@ -86,7 +144,10 @@ export function createIntelligentUiNodeStream() {
           return;
         lastLinePreview = pending.length;
         const next = compiler.preview(pending);
-        if (next) previewNode = next;
+        if (next) {
+          previewNode = next;
+          visibleDirty = true;
+        }
       };
       for (let i = previous.length; i < text.length; i++) {
         const c = text[i];
@@ -108,6 +169,7 @@ export function createIntelligentUiNodeStream() {
                 lineStart = i + 1;
                 previewNode = undefined;
                 lastLinePreview = -1;
+                visibleDirty = true;
                 syncCompiler();
               }
             } catch {
@@ -128,6 +190,7 @@ export function createIntelligentUiNodeStream() {
                 } else {
                   lastScriptPreview = -1;
                 }
+                visibleDirty = true;
                 syncCompiler();
               } catch {
                 failed = true;
@@ -143,6 +206,20 @@ export function createIntelligentUiNodeStream() {
           }
           if (c === '"') {
             inString = false;
+            if (stringRole) {
+              try {
+                if (stringRole === 'key') {
+                  nodeKey = JSON.parse(text.slice(stringStart, i + 1));
+                  nodeKeyExpected = false;
+                } else if (nodeKey === 'type') {
+                  nodeIsJsx = JSON.parse(text.slice(stringStart, i + 1)) === 'jsx';
+                }
+              } catch {
+                failed = true;
+                break;
+              }
+              stringRole = '';
+            }
             compiler = undefined;
             if (depth === 1 && keyExpected) {
               try {
@@ -159,26 +236,35 @@ export function createIntelligentUiNodeStream() {
         if (c === '"') {
           inString = true;
           stringStart = i;
-          // The compact, type-first form can publish complete lines even
-          // before the enclosing JSON string or layout has closed.
-          if (
-            nodeStart >= 0 &&
-            !nodes.length &&
-            i - nodeStart < 128 &&
-            /^\{\s*"type"\s*:\s*"jsx"\s*,\s*"source"\s*:\s*$/.test(text.slice(nodeStart, i))
-          ) {
-            compiler = createUiCompiler();
-            lineStart = i + 1;
-            previewNode = undefined;
-            previousVisible = [];
-            lastLinePreview = -1;
-            lastScriptPreview = -1;
+          if (nodeStart >= 0 && depth === nodesDepth + 1) {
+            if (nodeKeyExpected) stringRole = 'key';
+            else if (!nodes.length && nodeKey === 'source' && nodeIsJsx) {
+              stringRole = 'node';
+              // The compact type-first form can publish complete lines even
+              // before the enclosing JSON string or layout has closed.
+              compiler = createUiCompiler();
+              lineStart = i + 1;
+              previewNode = undefined;
+              previousVisible = [];
+              lastLinePreview = -1;
+              lastScriptPreview = -1;
+              visibleDirty = false;
+            } else if (nodeKey === 'type' || nodeKey === 'source') {
+              stringRole = 'node';
+            }
           }
           continue;
         }
         if (c === ',' && depth === 1) {
           keyExpected = true;
           topKey = '';
+        }
+        if (c === ',' && nodeStart >= 0 && depth === nodesDepth + 1) {
+          nodeKeyExpected = true;
+          nodeKey = '';
+        }
+        if (c === ':' && nodeStart >= 0 && depth === nodesDepth + 1) {
+          nodeKeyExpected = false;
         }
         if (c === '{' || c === '[') {
           if (!closed && c === '[' && depth === 1 && topKey === 'nodes') nodesDepth = depth + 1;
@@ -188,6 +274,10 @@ export function createIntelligentUiNodeStream() {
               break;
             }
             nodeStart = i;
+            nodeKeyExpected = true;
+            nodeKey = '';
+            nodeIsJsx = false;
+            stringRole = '';
           }
           depth++;
         } else if (c === '}' || c === ']') {
@@ -201,6 +291,7 @@ export function createIntelligentUiNodeStream() {
                 const finalNodes = compileUiSource(node.source) as Row[];
                 previewNode = undefined;
                 compiler = undefined;
+                visibleDirty = true;
                 syncVisible(finalNodes);
               } else added.push(node);
               if (nodes.length > 80) {
@@ -212,6 +303,10 @@ export function createIntelligentUiNodeStream() {
               break;
             }
             nodeStart = -1;
+            nodeKeyExpected = true;
+            nodeKey = '';
+            nodeIsJsx = false;
+            stringRole = '';
           }
           if (c === ']' && depth === nodesDepth) {
             closed = true;
