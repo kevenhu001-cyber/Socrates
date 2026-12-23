@@ -6,20 +6,12 @@ import { Badge } from '@openai/apps-sdk-ui/components/Badge';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { Switch } from '@openai/apps-sdk-ui/components/Switch';
 import { api } from '../../lib/api';
+import { subscribeBrowserPush } from '../../lib/pushSubscription';
 import { useLanguage } from '../../lib/language';
 import { NotificationIcon, NotificationOffIcon } from '../../ui/icons';
 import { MutationStatus, PreferenceRow, QueryBoundary, SettingsSection } from './SettingsShared';
 import { useAccountQuery, usePatchPreferencesMutation } from './settings.queries';
 import styles from './settings.module.css';
-
-const PUSH_ENDPOINT_KEY = 'socrates-push-endpoint';
-
-function urlBase64ToUint8Array(base64: string): Uint8Array {
-  const padding = '='.repeat((4 - (base64.length % 4)) % 4);
-  const normalized = (base64 + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const raw = atob(normalized);
-  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
-}
 
 type BrowserPermission = NotificationPermission | 'unsupported';
 
@@ -61,38 +53,14 @@ export function NotificationSettingsSection() {
   }, []);
 
   const subscribePush = async () => {
-    if (!pushKey || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+    if (!pushKey) {
       setPushState('unavailable');
       return;
     }
     setPushState('working');
     try {
-      const registration = await navigator.serviceWorker.register('/sw.js');
-      const existing = await registration.pushManager.getSubscription();
-      const subscription =
-        existing ??
-        (await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(pushKey) as BufferSource,
-        }));
-      const endpoint = subscription.endpoint;
-      let registered: string | null = null;
-      try {
-        registered = localStorage.getItem(PUSH_ENDPOINT_KEY);
-      } catch {
-        registered = null;
-      }
-      if (registered !== endpoint) {
-        await api('/api/v2/notifications/register', {
-          method: 'POST',
-          body: JSON.stringify({ token: JSON.stringify(subscription.toJSON()), platform: 'web' }),
-        });
-        try {
-          localStorage.setItem(PUSH_ENDPOINT_KEY, endpoint);
-        } catch {
-          /* empty-catch: intentional — endpoint persistence is best-effort */
-        }
-      }
+      const endpoint = await subscribeBrowserPush(pushKey);
+      if (!endpoint) throw new Error('unsupported');
       pushAttemptedFor.current = endpoint;
       setPushState('subscribed');
     } catch {
@@ -113,11 +81,6 @@ export function NotificationSettingsSection() {
       const subscription = await registration?.pushManager.getSubscription();
       await subscription?.unsubscribe();
       await api('/api/v2/notifications/unregister', { method: 'DELETE' });
-      try {
-        localStorage.removeItem(PUSH_ENDPOINT_KEY);
-      } catch {
-        /* empty-catch: intentional — endpoint persistence is best-effort */
-      }
       pushAttemptedFor.current = null;
       setPushState('idle');
     } catch {

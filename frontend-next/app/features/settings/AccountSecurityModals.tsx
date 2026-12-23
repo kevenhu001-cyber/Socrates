@@ -4,6 +4,7 @@ import { Alert, Button, Group, PasswordInput, Stack, Text, TextInput } from '@ma
 import { Modal } from '../../ui/Modal';
 import { AlertIcon } from '../../ui/icons';
 import { api } from '../../lib/api';
+import { detachPushSubscription } from '../../lib/pushSubscription';
 import { useLanguage } from '../../lib/language';
 import { readErrorMessage } from './settings.utils';
 
@@ -149,6 +150,7 @@ export function SignOutModal({ opened, onClose }: { opened: boolean; onClose: ()
     setPending(true);
     setError(null);
     try {
+      await detachPushSubscription();
       await api<{ ok: boolean }>('/api/v2/auth/logout', { method: 'POST' });
       queryClient.clear();
       reloadAfterAccountChange();
