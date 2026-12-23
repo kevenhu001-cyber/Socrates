@@ -573,6 +573,7 @@ function ConversationBody({
   noModel: boolean;
   modelLoadFailure: ReturnType<typeof useModels>['loadFailure'];
 }>) {
+  const t = useLanguage();
   const incognito = useIncognito((state) => state.on);
   const viewport = useRef<HTMLDivElement>(null);
   const viewportScrollToBottom = useRef<((behavior?: ScrollBehavior) => void) | null>(null);
@@ -912,6 +913,12 @@ function ConversationBody({
                     onWorkspace={openWorkspace}
                   />
                 </div>
+                <p className={styles.disclaimer}>
+                  {t({
+                    en: 'Socrates can make mistakes. Check important info.',
+                    zh: 'Socrates 可能会出错。请核查重要信息。',
+                  })}
+                </p>
               </ThreadPrimitive.ViewportFooter>
             </ThreadPrimitive.Viewport>
           </ThreadPrimitive.Root>

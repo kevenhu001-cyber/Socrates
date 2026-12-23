@@ -1051,23 +1051,23 @@ html[data-show-grid='true'] .main {
   }
 
   .drawer .navHeader {
-    height: 64px;
-    padding-inline: var(--sc-sp-5) var(--sc-sp-2);
+    height: 56px;
+    padding-inline: var(--sc-sp-4) var(--sc-sp-2);
     color: var(--sc-nav-text);
   }
   .drawer .brand {
     min-block-size: 40px;
     gap: 6px;
     color: var(--sc-nav-text);
-    font-size: var(--sc-fs-xl);
+    font-size: var(--sc-fs-lg);
     font-weight: var(--sc-weight-bold);
     line-height: 1.3;
     letter-spacing: -0.015em;
   }
   .drawer .brand > svg {
     flex: none;
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
     color: var(--sc-side-text-muted);
   }
   .drawer .navHeaderActions {
@@ -1079,42 +1079,43 @@ html[data-show-grid='true'] .main {
     color: inherit;
   }
   .drawer .navHeaderActions svg {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
   }
   /* Keep the primary directory fixed; only projects and history scroll. */
   .phoneDirectory {
     display: grid;
     flex: none;
-    padding: 4px var(--sc-sp-2) 28px;
+    padding: 2px var(--sc-sp-3) var(--sc-sp-2-5);
+    border-block-end: 1px solid color-mix(in srgb, var(--sc-nav-text) 9%, transparent);
   }
   .navScroll {
-    padding: 0 var(--sc-sp-2) var(--sc-sp-3);
+    padding: var(--sc-sp-2-5) var(--sc-sp-3) var(--sc-sp-3);
     gap: var(--sc-sp-2);
     scrollbar-width: none;
   }
   .navScroll > .recents + .recents {
-    margin-block-start: 24px;
+    margin-block-start: var(--sc-sp-4);
   }
   .navScroll > * {
     flex: none;
   }
   .phoneDirectory .navLink {
     height: auto;
-    min-height: 48px;
+    min-height: 46px;
     padding-inline: var(--sc-sp-3);
-    gap: var(--sc-sp-3);
+    gap: var(--sc-sp-2-5);
     border-radius: var(--sc-radius-control);
     color: var(--sc-side-text-muted);
-    font-size: 1.0625rem;
-    line-height: 1.375rem;
+    font-size: var(--sc-fs-ui);
+    line-height: 1.25rem;
   }
   .phoneDirectory .navLink:first-child {
     font-weight: var(--sc-weight-medium);
   }
   .phoneDirectory .navLink > svg {
-    width: 22px;
-    height: 22px;
+    width: 18px;
+    height: 18px;
     color: inherit;
   }
   /* Keep both modes within thumb reach beside the account. */
@@ -1159,27 +1160,35 @@ html[data-show-grid='true'] .main {
   .drawerHeading {
     display: flex;
     align-items: center;
-    min-height: 44px;
+    min-height: 40px;
   }
   .drawerHeading .sectionLabel {
     flex: 1;
     height: auto;
-    min-height: 44px;
+    min-height: 40px;
     text-decoration: none;
-    padding-inline: var(--sc-sp-3);
-    color: var(--sc-nav-text);
+    padding-inline: var(--sc-sp-2-5);
+    color: var(--sc-side-text-muted);
     font-weight: var(--sc-weight-medium);
-    font-size: var(--sc-fs-base);
-    line-height: 1.375rem;
+    font-size: var(--sc-fs-md);
+    line-height: 1.25rem;
+  }
+  .drawer .drawerHeading:has(.drawerAction, .sectionActions) {
+    min-height: 44px;
   }
   .drawer .projectsEmpty {
-    padding: 2px var(--sc-sp-3) 8px 20px;
-    font-size: var(--sc-fs-base);
-    line-height: 1.375rem;
+    padding: 0 var(--sc-sp-2-5) 6px 22px;
+    font-size: var(--sc-fs-md);
+    line-height: 1.25rem;
   }
   .drawer .projectEmpty {
-    padding-inline-start: 44px;
-    font-size: var(--sc-fs-base);
+    padding-inline-start: 38px;
+    font-size: var(--sc-fs-md);
+  }
+  .drawer .projectChat {
+    min-height: 44px;
+    padding-inline-start: 38px;
+    font-size: var(--sc-fs-ui);
   }
   .drawer .projectChat:not([aria-current]):not(.projectToggle) {
     color: var(--sc-side-text-muted);
@@ -1211,16 +1220,16 @@ html[data-show-grid='true'] .main {
     text-decoration: none;
   }
   .drawer .drawerAction svg {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
   }
   .drawer .drawerAction:active,
   .drawer .drawerAction[aria-expanded='true'] {
     background: var(--sc-nav-active);
   }
   .recents .recentRow {
-    min-height: 48px;
-    border-radius: var(--sc-radius-control);
+    min-height: 44px;
+    border-radius: 14px;
   }
   .recents .recentRow .recentLink[aria-current] {
     background: transparent;
@@ -1230,12 +1239,12 @@ html[data-show-grid='true'] .main {
     background: var(--sc-nav-active);
   }
   .recents .recentLink {
-    padding-inline: var(--sc-sp-3) var(--sc-sp-1);
-    gap: var(--sc-sp-3);
-    min-height: 48px;
-    border-radius: var(--sc-radius-control);
-    font-size: var(--sc-fs-base);
-    line-height: 1.375rem;
+    padding-inline: var(--sc-sp-2-5) var(--sc-sp-2);
+    gap: var(--sc-sp-2);
+    min-height: 44px;
+    border-radius: 14px;
+    font-size: var(--sc-fs-ui);
+    line-height: 1.25rem;
     color: var(--sc-side-text-muted);
   }
   /* Rows are clean text: the overflow action stays reachable for keyboard
@@ -1250,7 +1259,7 @@ html[data-show-grid='true'] .main {
   }
   .recentRename input {
     height: 40px;
-    font-size: var(--sc-fs-base);
+    font-size: var(--sc-fs-ui);
   }
   .recents > .recentLink {
     flex: none;
@@ -1291,11 +1300,11 @@ html[data-show-grid='true'] .main {
   .drawer .accountTrigger {
     --sc-avatar: #087f70;
     --sc-avatar-text: white;
-    min-height: 52px;
-    padding-inline: var(--sc-sp-2-5) var(--sc-sp-2);
+    min-height: 48px;
+    padding-inline: var(--sc-sp-2) var(--sc-sp-2);
     gap: 10px;
     border-radius: var(--sc-radius-control);
-    font-size: var(--sc-fs-base);
+    font-size: var(--sc-fs-ui);
     color: var(--sc-side-text-muted);
   }
   .drawer .accountTrigger :global(.mantine-Avatar-root) {
@@ -1304,17 +1313,23 @@ html[data-show-grid='true'] .main {
   }
   .drawer .accountIdentity > strong {
     color: var(--sc-nav-text);
-    font-size: var(--sc-fs-base);
+    font-size: var(--sc-fs-ui);
     font-weight: var(--sc-weight-medium);
   }
   .drawer .accountPlan {
     color: var(--sc-dimmed);
-    font-size: var(--sc-fs-sm);
+    font-size: var(--sc-fs-xs);
     line-height: 1.3;
   }
   .drawer .accountTrigger:is(:active, :focus-visible, [aria-expanded='true']) {
     color: var(--sc-text);
     background: var(--sc-nav-active);
+  }
+  :global([data-mantine-color-scheme='dark'])
+    .drawer
+    .recents
+    .recentRow:has([aria-current='page']) {
+    background: color-mix(in srgb, var(--sc-nav-text) 17%, transparent);
   }
   .paletteClose {
     min-width: var(--sc-control-touch);

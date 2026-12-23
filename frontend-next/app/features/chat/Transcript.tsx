@@ -2299,14 +2299,6 @@ export function Transcript({
                         <MessageToolRecordsContext.Provider value={toolRecords}>
                           <TranscriptFilesProvider messages={storedMessages} onPreview={onPreview}>
                             <div className={styles.transcript} data-chat-transcript ref={rootRef}>
-                              {!readOnly && (
-                                <p className={styles.disclaimer}>
-                                  {t({
-                                    en: 'Socrates can make mistakes. Check important info.',
-                                    zh: 'Socrates 可能会出错。请核查重要信息。',
-                                  })}
-                                </p>
-                              )}
                               {findOpen && onFindClose && (
                                 <FindInConversation
                                   open={findOpen}

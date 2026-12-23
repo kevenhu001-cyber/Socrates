@@ -70,6 +70,11 @@ body {
    white wedges at the phone sheet's rounded top corners. */
 html {
   background: var(--mantine-color-body, var(--sc-canvas));
+  /* Keep mobile browsers from auto-inflating text blocks (the sidebar in
+     particular) beyond their declared type-ladder sizes; user zoom and
+     font-size preferences still apply. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {

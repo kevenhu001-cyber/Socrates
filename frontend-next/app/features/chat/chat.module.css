@@ -2756,6 +2756,17 @@
   padding-block: 0;
 }
 
+/* Product disclaimer sits beneath the composer, centered in the same reading
+   measure on both the empty home and a live conversation. */
+.disclaimer {
+  margin: 8px 0 0;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+
 @media (forced-colors: none) {
   .footer:not([data-empty])::before {
     content: '';
@@ -7449,16 +7460,6 @@ button.surfaceEntityAction {
   }
   :global([data-mantine-color-scheme='dark']) .transcript {
     padding-block: var(--sc-sp-8) var(--sc-sp-4);
-  }
-  .disclaimer {
-    margin: 0 0 12px;
-    color: var(--sc-desktop-muted, var(--sc-dimmed));
-    font-size: 12px;
-    line-height: 18px;
-  }
-  :global([data-mantine-color-scheme='dark']) .disclaimer {
-    margin: -26px 0 6px;
-    color: var(--sc-desktop-muted, #9a9a9a);
   }
   :global([data-mantine-color-scheme='dark']) .message[data-author='user'] {
     max-width: min(70%, 42rem);
