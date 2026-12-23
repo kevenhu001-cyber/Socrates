@@ -108,7 +108,7 @@ export function ConversationFileDock({
       aria-modal="true"
       aria-label={t({ en: 'File preview', zh: '文件预览' })}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) {
+        if (event.key === 'Escape') {
           event.stopPropagation();
           onClose();
         }

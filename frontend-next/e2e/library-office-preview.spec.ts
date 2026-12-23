@@ -416,6 +416,12 @@ for (const width of [390, 1280]) {
     await expect(reader).toContainText('Second page');
     await expect(jump).toHaveValue('2');
     await expect(preview.getByText('100%', { exact: true })).toBeVisible();
+    const close = preview.getByRole('button', { name: 'Close preview' });
+    await close.focus();
+    await expect(page.getByRole('tooltip')).toContainText('Close preview');
+    await page.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
+    await expect(citation).toBeFocused();
     expect(attempts).toEqual([404, 503, 200, 200]);
     expect(errors).toEqual([]);
   });

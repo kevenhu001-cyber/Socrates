@@ -7713,7 +7713,7 @@ test('generated site previews return focus to their preview action', async ({ pa
         title: 'Product tour',
         language: 'html',
         source:
-          '<!doctype html><html><head><title>Product tour</title></head><body><h1>Product tour</h1></body></html>',
+          '<!doctype html><html><head><title>Product tour</title></head><body><h1>Product tour</h1><button>Tour action</button></body></html>',
         createdAt: '2026-01-01T00:00:00Z',
         updatedAt: '2026-01-01T00:00:00Z',
       },
@@ -7730,10 +7730,14 @@ test('generated site previews return focus to their preview action', async ({ pa
   await trigger.click();
   const preview = page.getByRole('dialog', { name: 'Product tour' });
   await expect(preview).toBeVisible();
-  await expect(
-    page.frameLocator('iframe[title="Product tour"]').getByRole('heading', { name: 'Product tour' }),
-  ).toBeVisible();
-  await preview.getByRole('button', { name: 'Close preview' }).click();
+  const site = page.frameLocator('iframe[title="Product tour"]');
+  await expect(site.getByRole('heading', { name: 'Product tour' })).toBeVisible();
+  await site.getByRole('button', { name: 'Tour action' }).focus();
+  await page.keyboard.press('Tab');
+  const focusBridge = preview.locator('[data-focus-bridge]');
+  await expect(focusBridge).toBeFocused();
+  await expect(focusBridge).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(preview).toHaveCount(0);
   await expect(trigger).toBeFocused();
   await expect
@@ -7789,6 +7793,7 @@ test('execution files preview from live and saved code tool output', async ({ pa
         body:
           '<!doctype html><html><head><title>report</title></head><body>' +
           '<h1>Execution report</h1><p id="marker">Static preview</p>' +
+          '<button>First inside action</button><button>Last inside action</button>' +
           '<script>document.getElementById("marker").textContent="unexpected";</script></body></html>',
       });
     }
@@ -7870,10 +7875,21 @@ test('execution files preview from live and saved code tool output', async ({ pa
   await expect(report.getByText('Static preview', { exact: true })).toBeVisible();
   await expect(report.getByText('unexpected')).toHaveCount(0);
   expect(rawFetches).toBeGreaterThan(0);
-  await frame.focus();
+  await report.getByRole('button', { name: 'Last inside action' }).focus();
+  await page.keyboard.press('Tab');
+  const focusBridge = panel.locator('[data-focus-bridge]');
+  await expect(focusBridge).toBeFocused();
+  await expect(focusBridge).toBeVisible();
   await page.keyboard.press('Tab');
   await expect
-    .poll(() => panel.evaluate((node) => node.contains(document.activeElement)))
+    .poll(() =>
+      panel.evaluate(
+        (node) =>
+          node.contains(document.activeElement) &&
+          document.activeElement?.tagName !== 'IFRAME' &&
+          document.activeElement?.textContent !== 'Return to preview controls',
+      ),
+    )
     .toBe(true);
   await panel.getByRole('button', { name: 'Close file preview' }).click();
   await expect(panel).toHaveCount(0);

@@ -260,9 +260,17 @@ function OfficePreview({
   );
 }
 
+function focusDialogStart(from: HTMLElement) {
+  const dialog = from.closest('[role="dialog"]');
+  const target = dialog?.querySelector<HTMLElement>(
+    'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, audio[controls], video[controls], [contenteditable], [tabindex]:not([tabindex^="-"])',
+  );
+  target?.focus();
+}
+
 // Never execute markup in the app or grant it network access. Only the preview
 // is sanitized; source and download always contain the original.
-function StaticMarkup({ name, text }: { name: string; text: string }) {
+function StaticMarkup({ name, text, t }: { name: string; text: string; t: Translate }) {
   const sanitized = DOMPurify.sanitize(text, {
     WHOLE_DOCUMENT: true,
     FORBID_TAGS: ['meta', 'base', 'link', 'iframe', 'frame', 'object', 'embed', 'form', 'script'],
@@ -277,13 +285,23 @@ function StaticMarkup({ name, text }: { name: string; text: string }) {
       ? sanitized.replace(/<head(?:\s[^>]*)?>/i, (tag) => tag + head)
       : head + sanitized);
   return (
-    <iframe
-      className={styles.frame}
-      title={name}
-      sandbox=""
-      referrerPolicy="no-referrer"
-      srcDoc={doc}
-    />
+    <>
+      <iframe
+        className={styles.frame}
+        title={name}
+        sandbox=""
+        referrerPolicy="no-referrer"
+        srcDoc={doc}
+      />
+      <button
+        type="button"
+        className={styles.focusBridge}
+        data-focus-bridge
+        onClick={(event) => focusDialogStart(event.currentTarget)}
+      >
+        {t({ en: 'Return to preview controls', zh: '返回预览控制栏' })}
+      </button>
+    </>
   );
 }
 
@@ -406,7 +424,7 @@ function TextPreview({
             <MermaidDiagram code={text} />
           </Suspense>
         ) : (
-          <StaticMarkup name={entry.name} text={text} />
+          <StaticMarkup name={entry.name} text={text} t={t} />
         )
       ) : (
         <pre className={styles.text} data-plain={plain || undefined} dir="auto" tabIndex={0}>
@@ -581,7 +599,7 @@ function CitationPreviewFrame({
       aria-label={label}
       data-fullscreen-file-preview
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) {
+        if (event.key === 'Escape') {
           event.stopPropagation();
           onClose();
         }
@@ -624,7 +642,7 @@ function FullscreenPreviewFrame({
       data-fullscreen-file-preview
       data-preview-kind={entry ? getPreviewKind(entry) : undefined}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) {
+        if (event.key === 'Escape') {
           event.stopPropagation();
           onClose();
         }
