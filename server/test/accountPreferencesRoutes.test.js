@@ -337,6 +337,57 @@ test('notifications register for the owner and unregister only that owner tokens
   await f.request('/api/notifications/unregister', { as: f.other, method: 'DELETE' });
 });
 
+test('scoped unregister removes only the matching subscription of the owner', async () => {
+  for (const token of ['shared-browser-subscription-token', 'home-browser-subscription-token']) {
+    const created = await f.request('/api/notifications/register', {
+      method: 'POST',
+      body: { token, platform: 'web' },
+    });
+    assert.equal(created.status, 201);
+  }
+  /* Re-registering the same endpoint is the boot self-heal: idempotent, no duplicate row. */
+  const again = await f.request('/api/notifications/register', {
+    method: 'POST',
+    body: { token: 'shared-browser-subscription-token', platform: 'web' },
+  });
+  assert.equal(again.status, 200);
+  const deduped = await f.db
+    .select()
+    .from(notificationTokens)
+    .where(eq(notificationTokens.userId, f.owner.id));
+  assert.equal(deduped.length, 2);
+  const scoped = await f.request('/api/notifications/unregister', {
+    method: 'DELETE',
+    body: { token: 'shared-browser-subscription-token' },
+  });
+  assert.equal(scoped.status, 204);
+  const rows = await f.db
+    .select()
+    .from(notificationTokens)
+    .where(eq(notificationTokens.userId, f.owner.id));
+  assert.deepEqual(
+    rows.map((row) => row.token),
+    ['home-browser-subscription-token'],
+  );
+  /* A token the owner never registered must not error or delete anything. */
+  const unknown = await f.request('/api/notifications/unregister', {
+    method: 'DELETE',
+    body: { token: 'never-registered-token' },
+  });
+  assert.equal(unknown.status, 204);
+  const after = await f.db
+    .select()
+    .from(notificationTokens)
+    .where(eq(notificationTokens.userId, f.owner.id));
+  assert.equal(after.length, 1);
+  const malformed = await f.request('/api/notifications/unregister', {
+    method: 'DELETE',
+    body: { token: 42 },
+  });
+  assert.equal(malformed.status, 400);
+  await f.request('/api/notifications/unregister', { method: 'DELETE' });
+});
+
 test('empty preference arrays cannot erase settings, while alternate valid choices are persisted', async () => {
   const previous = await f.request('/api/users/me/preferences');
   const ignored = await f.request('/api/users/me/preferences', { method: 'PATCH', body: [] });

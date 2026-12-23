@@ -62,23 +62,26 @@ import {
 import { readStudioTarget } from '../features/library/studio/studioApi';
 import { MoveConversation, sidebarProjects } from '../features/workspace/ConversationProjects';
 import { ApiError, api } from '../lib/api';
+import { detachPushSubscription, ensureBrowserPush } from '../lib/pushSubscription';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { useMotionSuppressed } from '../lib/motionPreference';
 import { actionMenuSize, motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
 import { ActionHint } from '../ui/ActionHint';
-import { BrandLoading, BrandMark } from '../ui/BrandMark';
+import { BrandLoading } from '../ui/BrandMark';
 import { IconButton } from '../ui/IconButton';
 import { toast, Toaster } from '../ui/toast';
 import {
   AccountIcon,
   ArchiveIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
   ChatIcon,
   CheckIcon,
-  ChevronDownIcon,
   EllipsisIcon,
   ExamsIcon,
+  FilePresentationIcon,
   FileTextIcon,
   GearIcon,
   HelpIcon,
@@ -90,6 +93,7 @@ import {
   LearningIcon,
   LibraryIcon,
   LinkIcon,
+  ListIcon,
   MoonIcon,
   NewChatIcon,
   PencilIcon,
@@ -554,6 +558,14 @@ export default function Workspace() {
       if (directive !== state.directive) state.setDirective(directive);
     });
   }, []);
+  /* Push self-heal: sign-out detaches this browser for shared-device hygiene,
+     so a later sign-in restores the subscription here rather than depending
+     on the user reopening notification settings. ensureBrowserPush no-ops
+     unless the browser permission is already granted. */
+  const pushEnabled = Boolean(account.data && account.data.preferences?.notifications !== false);
+  useEffect(() => {
+    if (pushEnabled) void ensureBrowserPush();
+  }, [pushEnabled]);
   useAccountColorScheme(accountTheme, setColorScheme);
   useEffect(close, [location.key, mobile, close]);
   useVisualViewportKeyboard(shellRef, keyboardAware);
@@ -776,8 +788,8 @@ function Navigation({
   );
   const directoryRows = (
     <>
-      {primaryNavigation.map(({ path, title, Icon }) =>
-        rowTip(
+      {primaryNavigation.map(({ path, title, Icon }) => {
+        const link = rowTip(
           t(title),
           <NavLink
             key={path}
@@ -790,12 +802,68 @@ function Navigation({
             <Icon size={20} />
             <span>{t(title)}</span>
           </NavLink>,
-        ),
-      )}
+        );
+        if (path !== libraryNavigation.path || collapsed) return link;
+        const createInLibrary = t({ en: 'Create in library', zh: '在资料空间中创建' });
+        return (
+          <div key={path} className={styles.navRowWithAction}>
+            {link}
+            <Menu
+              position="bottom-start"
+              width={238}
+              offset={4}
+              withinPortal
+              transitionProps={{
+                transition: 'fade',
+                duration: reduceMotion ? 0 : motion.fast,
+                exitDuration: reduceMotion ? 0 : motion.micro,
+              }}
+              middlewares={{ flip: true, shift: { padding: 10 }, size: actionMenuSize }}
+            >
+              <Menu.Target>
+                <button
+                  type="button"
+                  className={styles.navRowAction}
+                  aria-label={createInLibrary}
+                  title={createInLibrary}
+                >
+                  <PlusIcon size={18} />
+                </button>
+              </Menu.Target>
+              <Menu.Dropdown className={styles.sidebarMenu}>
+                <Menu.Item
+                  component={Link}
+                  to="/library?new=doc"
+                  onClick={onNavigate}
+                  leftSection={<FileTextIcon size={18} />}
+                >
+                  {t({ en: 'Document', zh: '文档' })}
+                </Menu.Item>
+                <Menu.Item
+                  component={Link}
+                  to="/library?new=slides"
+                  onClick={onNavigate}
+                  leftSection={<FilePresentationIcon size={18} />}
+                >
+                  {t({ en: 'Slides', zh: '幻灯片' })}
+                </Menu.Item>
+                <Menu.Item
+                  component={Link}
+                  to="/library?new=checklist"
+                  onClick={onNavigate}
+                  leftSection={<ListIcon size={18} />}
+                >
+                  {t({ en: 'Checklist', zh: '清单' })}
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </div>
+        );
+      })}
       <Menu
         position="right-start"
-        width={184}
-        offset={5}
+        width={176}
+        offset={3}
         withinPortal
         transitionProps={{
           transition: 'fade',
@@ -832,8 +900,8 @@ function Navigation({
             </Menu.Item>
           ))}
           <Menu.Divider />
-          <Menu.Label>{modeLabel}</Menu.Label>
           <Menu.RadioGroup
+            aria-label={modeLabel}
             value={mode}
             onChange={(next) => {
               if (next === 'chat' || next === 'tutor') changeMode(next);
@@ -888,8 +956,8 @@ function Navigation({
         aria-label={mobile ? t({ en: 'Home', zh: '主页' }) : undefined}
         onClick={onNavigate}
       >
-        <BrandMark size={20} />
         <span>Socrates</span>
+        <ChevronDownIcon size={15} aria-hidden />
       </NavLink>
       <div className={styles.navHeaderActions}>
         {!collapsed && (
@@ -1688,14 +1756,13 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
   const [byName, setByName] = useState(false);
   const label = t(projectNavigation.title);
   const items = projects.data?.projects ?? [];
-  // An empty directory is already available from More. Keep history within reach.
-  if (projects.isSuccess && !items.length) return null;
   const ordered = byName ? [...items].sort((a, b) => a.name.localeCompare(b.name)) : items;
   return (
     <nav className={styles.recents} aria-label={label}>
       <div className={`${styles.drawerHeading} ${styles.sectionHead}`}>
         <NavLink className={styles.sectionLabel} to="/projects" prefetch="intent" onClick={close}>
           {label}
+          <ChevronDownIcon size={15} aria-hidden />
         </NavLink>
         <Menu position="top-end">
           <Menu.Target>
@@ -1751,6 +1818,9 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
         <UnstyledButton className={styles.showMore} onClick={() => void projects.refetch()}>
           {t({ en: 'Retry projects', zh: '重新加载项目' })}
         </UnstyledButton>
+      )}
+      {projects.isSuccess && !items.length && (
+        <p className={styles.projectsEmpty}>{t({ en: 'No projects', zh: '没有项目' })}</p>
       )}
       {ordered.map((project) => {
         const chats = rows.filter((row) => row.projectId === project.id);
@@ -2459,7 +2529,6 @@ function AccountTriggerContent({
         <strong title={name}>{name}</strong>
         {!mobile && account?.tier && <span className={styles.accountPlan}>{account.tier}</span>}
       </span>
-      {!mobile && <ChevronDownIcon className={styles.accountChevron} size={14} />}
     </>
   );
 }
@@ -2501,7 +2570,12 @@ function AccountMenu({
     { keys: platformShortcut('Ctrl+U'), label: t({ en: 'Add files', zh: '添加文件' }) },
   ];
   const logout = useMutation({
-    mutationFn: () => api('/api/v2/auth/logout', { method: 'POST' }),
+    mutationFn: async () => {
+      /* Detach before the session ends: unregistering needs the auth cookie,
+         and a shared browser must not keep receiving this account's pushes. */
+      await detachPushSubscription();
+      return api('/api/v2/auth/logout', { method: 'POST' });
+    },
     onSuccess: async () => {
       await client.cancelQueries();
       client.clear();
@@ -2518,8 +2592,8 @@ function AccountMenu({
         opened={opened}
         onChange={setOpened}
         position="top-start"
-        width={224}
-        offset={8}
+        width={272}
+        offset={6}
         middlewares={{ flip: true, shift: { padding: 8 }, size: actionMenuSize }}
       >
         <Menu.Target>
@@ -2547,11 +2621,17 @@ function AccountMenu({
                 <ProfileAvatar name={name} size={32} />
                 <div className={styles.accountMenuDetails}>
                   <strong title={name}>{name}</strong>
-                  {account.email && account.email !== name && (
-                    <span title={account.email}>{account.email}</span>
+                  {(account.tier || (account.email && account.email !== name)) && (
+                    <span title={account.tier ? undefined : account.email}>
+                      {account.tier || account.email}
+                    </span>
                   )}
                 </div>
-                {account.tier && <span className={styles.accountTier}>{account.tier}</span>}
+                <ChevronRightIcon
+                  size={16}
+                  className={styles.accountMenuChevron}
+                  aria-hidden
+                />
               </div>
               <Menu.Divider />
             </>

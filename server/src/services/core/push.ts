@@ -4,7 +4,7 @@
 import { sendNotification, setVapidDetails } from 'web-push';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
-import { notificationTokens } from '../../db/schema/index.js';
+import { notificationTokens, users } from '../../db/schema/index.js';
 
 /* Web Push delivery for browser subscriptions.
  *
@@ -80,6 +80,13 @@ function parseSubscription(
 export async function sendPushToUser(userId: string, payload: PushPayload): Promise<void> {
   if (!ensureConfigured()) return;
   const db = getDb();
+  /* Token deletion used to be the only enforcement of the notifications
+     preference, which made delivery depend on every toggle race playing out
+     in the right order. The preference is the invariant: a user who turned
+     notifications off gets no pushes, whatever rows exist. */
+  const [user] = await db.select({ preferences: users.preferences }).from(users).where(eq(users.id, userId));
+  const prefs = (user?.preferences ?? {}) as { notifications?: unknown };
+  if (prefs.notifications === false) return;
   const rows = await db
     .select()
     .from(notificationTokens)

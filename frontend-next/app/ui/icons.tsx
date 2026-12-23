@@ -149,6 +149,7 @@ export const ShareIcon = outline(
 export const ReloadIcon = outline(
   'M17 3v5h-5M17 8a7.2 7.2 0 1 0-.5 5',
 );
+export const SuggestionArrowIcon = outline('M4 6v3.5A3.5 3.5 0 0 0 7.5 13H16m-3.5-3.5L16 13l-3.5 3.5');
 
 export const SidebarIcon = icon(Sidebar);
 /** Outlined panel toggle used by the mobile chat header. */

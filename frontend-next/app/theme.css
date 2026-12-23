@@ -218,7 +218,7 @@
   --sc-radius-row: 8px;
   --sc-radius-control: 10px;
   --sc-radius-panel: 12px;
-  --sc-radius-menu: 16px;
+  --sc-radius-menu: 20px;
   --sc-radius-dialog: 20px;
   --sc-radius-composer: 28px;
   --sc-radius-chat-field: 26px;
@@ -577,10 +577,10 @@
 }
 
 :root[data-mantine-color-scheme='dark'] {
-  /* Dark tokens: neutral user bubble, 15% white edges, raised composer with
+  /* Dark tokens: blue author bubble, 15% white edges, raised composer with
      an inset highlight, monochrome white send disc and muted placeholder. */
-  --sc-bubble: #353533;
-  --sc-bubble-text: #f5f5f3;
+  --sc-bubble: #183e76;
+  --sc-bubble-text: #f4f7fd;
   --sc-sidebar-line: rgb(255 255 255 / 15%);
   --sc-code-surface: #303030;
   --sc-code-border: rgb(255 255 255 / 5%);
@@ -706,18 +706,33 @@
    --sc-panel and --sc-composer-bg instead. */
 :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
   --sc-desktop-chat: #000000;
-  --sc-desktop-field: #303030;
+  --sc-desktop-field: #1b1b1b;
   --sc-desktop-chat-ink: #ededed;
   --sc-chat-rail-line: rgb(255 255 255 / 8%);
+  /* Desktop conversation replica roles: quiet charcoal pill field, blue
+     author bubble, raised document card over a darker action tray. */
+  --sc-desktop-bubble: #183e76;
+  --sc-desktop-bubble-ink: #f4f7fd;
+  --sc-desktop-doc: #303030;
+  --sc-desktop-doc-tray: #1a1a1a;
+  --sc-desktop-doc-edge: rgb(255 255 255 / 14%);
+  --sc-desktop-highlight: #6fa3f2;
+  --sc-desktop-accent: #2c68c6;
+  --sc-desktop-row: #1a1a1a;
+  --sc-desktop-muted: #9a9a9a;
+  --sc-desktop-faint: #666666;
   /* Compact tools menu: fill alone lifts it off the canvas, no heavy outline. */
   --sc-desktop-menu: #303030;
   --sc-desktop-edge: #383838;
+  /* Menus, popovers and dialogs share the charcoal raised surface. */
+  --sc-float: #303030;
+  --sc-dialog: #303030;
 }
 
 @media (min-width: 48em) {
   :root {
-    --sc-rail-width: 280px;
-    --sc-chat-width: 48rem;
+    --sc-rail-width: 286px;
+    --sc-chat-width: 720px;
   }
 }
 

@@ -546,6 +546,43 @@ function LibraryScreen() {
   const isStudioPending = createProject.isPending || importCopy.isPending || createOffice.isPending;
   const projectError = createProject.error || importCopy.error || createOffice.error;
 
+  /* Sidebar shortcuts arrive as `?new=…` and start the matching existing
+     create flow once, then drop the query so refresh stays quiet. */
+  const handledCreateKind = useRef<string | null>(null);
+  useEffect(() => {
+    const kind = createIntent.kind;
+    if (!kind) {
+      handledCreateKind.current = null;
+      return;
+    }
+    if (handledCreateKind.current === kind) return;
+    handledCreateKind.current = kind;
+    if (kind === 'slides') {
+      createOffice.mutate({
+        kind: 'pptx',
+        title: t({ en: 'Untitled slides', zh: '未命名幻灯片' }),
+      });
+    } else if (kind === 'checklist') {
+      createProject.mutate({
+        kind: 'checklist',
+        title: t({ en: 'Untitled checklist', zh: '未命名清单' }),
+        sections: [
+          {
+            id: crypto.randomUUID(),
+            title: t({ en: 'Today', zh: '今天' }),
+            items: [],
+          },
+        ],
+      });
+    } else {
+      createOffice.mutate({
+        kind: 'docx',
+        title: t({ en: 'Untitled document', zh: '未命名文档' }),
+      });
+    }
+    createIntent.clear();
+  }, [createIntent, createOffice, createProject, t]);
+
   function openEntry(entry: LibraryEntry, origin?: HTMLElement) {
     const editor = libraryEditorPath(entry);
     if (editor) void navigate(editor);

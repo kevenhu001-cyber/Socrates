@@ -1,0 +1,250 @@
+/* Writing replies read as one finished document in the transcript: a raised
+   card holding the prose, tucked over a darker strip of one-tap revisions. */
+.result {
+  --doc-surface: var(--sc-panel);
+  --doc-ink: var(--sc-text);
+  --doc-muted: var(--sc-dimmed);
+  --doc-edge: var(--sc-line-soft);
+  --doc-tray: var(--sc-soft);
+  --doc-chip: var(--sc-text);
+  --doc-action: var(--sc-dimmed);
+  --doc-highlight: var(--sc-link);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  margin-block: var(--sc-sp-2) 12px;
+  color: var(--doc-ink);
+}
+
+:global([data-mantine-color-scheme='dark']) .result {
+  --doc-surface: var(--sc-desktop-doc, #303030);
+  --doc-ink: #eaeaea;
+  --doc-muted: #b7b7b7;
+  --doc-edge: var(--sc-desktop-doc-edge, rgb(255 255 255 / 14%));
+  --doc-tray: var(--sc-desktop-doc-tray, #1a1a1a);
+  --doc-chip: #d7d7d7;
+  --doc-action: #d0d0d0;
+  --doc-highlight: var(--sc-desktop-highlight, #6fa3f2);
+}
+
+.document {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  padding: 15px 20px 15px;
+  border: 1px solid var(--doc-edge);
+  border-radius: 20px;
+  background: var(--doc-surface);
+}
+
+.docHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-sp-3);
+  min-height: 28px;
+  margin-block-end: 6px;
+}
+
+.docLabel {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--doc-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-block: -4px -4px;
+  margin-inline-end: -8px;
+}
+
+.docActions button {
+  --ai-color: var(--doc-action);
+  --sc-icon-target: 32px;
+  color: var(--doc-action);
+}
+
+.docBody {
+  min-width: 0;
+  color: var(--doc-ink);
+  overflow-wrap: anywhere;
+}
+
+.docBody [data-rich-text] {
+  color: inherit;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.docBody p {
+  margin: 0 0 15px;
+}
+
+.docBody p:last-child {
+  margin-block-end: 0;
+}
+
+.docBody :is(h1, h2, h3, h4, h5, h6) {
+  margin: 22px 0 10px;
+  color: inherit;
+  font-size: 17px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.docBody :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-block-start: 0;
+}
+
+.docBody :is(ul, ol) {
+  margin: 0 0 15px;
+}
+
+.docBody :is(blockquote, pre, table) {
+  margin-block: 14px;
+}
+
+.docBody :is(strong, b, mark) {
+  color: inherit;
+  font-weight: 400;
+}
+
+.docBody .keyPhrase {
+  color: var(--doc-highlight);
+  font-weight: 400;
+}
+
+.tray {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  min-height: 47px;
+  margin-block-start: -4px;
+  padding: 8px 12px 2px 10px;
+  border-radius: 0 0 20px 20px;
+  background: var(--doc-tray);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+
+.tray::-webkit-scrollbar {
+  display: none;
+}
+
+.suggestion {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--doc-chip);
+  font: inherit;
+  font-size: 15px;
+  line-height: 22px;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.suggestion svg {
+  flex: none;
+  color: var(--doc-chip);
+  opacity: 0.9;
+}
+
+.suggestion:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--doc-chip) 8%, transparent);
+  color: var(--doc-ink);
+}
+
+.expanded {
+  display: grid;
+  gap: var(--sc-sp-5);
+}
+
+.expandedBody {
+  min-width: 0;
+  color: var(--sc-text);
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.expandedBody [data-rich-text] {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.expandedBody p {
+  margin: 0 0 15px;
+}
+
+.expandedBody :is(h1, h2, h3, h4, h5, h6) {
+  margin: 22px 0 10px;
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.expandedBody .keyPhrase {
+  color: var(--sc-link);
+  font-weight: 400;
+}
+
+:global([data-mantine-color-scheme='dark']) .expandedBody .keyPhrase {
+  color: var(--sc-desktop-highlight, #6fa3f2);
+}
+
+.expandedFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sc-sp-2);
+  padding-block-start: var(--sc-sp-3);
+  border-block-start: 1px solid var(--sc-line-soft);
+}
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .docActions button {
+    --sc-icon-target: var(--sc-control-touch);
+  }
+  .suggestion {
+    min-height: var(--sc-control-touch);
+  }
+}
+
+@media (max-width: 47.999em) {
+  .document {
+    padding: 14px 16px 18px;
+    border-radius: 18px;
+  }
+  .tray {
+    min-height: 48px;
+    padding-inline: 8px;
+    border-radius: 0 0 18px 18px;
+  }
+  .suggestion {
+    font-size: 14px;
+  }
+}

@@ -88,20 +88,19 @@ import { DraftAttachmentRecovery } from './DraftAttachmentRecovery';
 import { ConversationFileDock, ConversationOutputsMenu } from './ConversationFileDock';
 import { conversationOutputs, type ConversationFile } from './conversationFiles';
 import { DictationButton, setComposerText } from './Dictation';
-import { VoiceModeOverlay, voiceModeAvailable } from './VoiceModeOverlay';
 import { composerPromptInsertion } from './composerPrompt';
 import { TemplatesManager, useSlashTemplates } from './composerTools';
 import { ResearchTimeline } from './ResearchExperience';
 import { isResearchDirective, RESEARCH_MODE } from './researchMode';
 import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
 import { useConversation, type QueuedPrompt } from './useConversation';
+import { FollowupChips } from './FollowupChips';
 import { useSendAnchor } from './useSendAnchor';
 import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
 import { fetchProjects } from '../projects/api';
 import { ShareConversationContext, type MessageActionHandlers } from './sessionContext';
 import {
-  WaveformIcon,
   CopyIcon,
   ExternalLinkIcon,
   TrashIcon,
@@ -901,6 +900,7 @@ function ConversationBody({
                     disabled={noModel}
                     modelLoadFailure={modelLoadFailure}
                     followUp={Boolean(sessionId)}
+                    sessionId={sessionId}
                     conversation={conversation}
                     draftKey={draftKey}
                     userId={userId}
@@ -1274,6 +1274,7 @@ function ConversationComposer({
   disabled,
   modelLoadFailure,
   followUp,
+  sessionId,
   conversation,
   initialPrompt,
   initialAutoSend = false,
@@ -1287,6 +1288,7 @@ function ConversationComposer({
   disabled: boolean;
   modelLoadFailure: ReturnType<typeof useModels>['loadFailure'];
   followUp: boolean;
+  sessionId?: string;
   conversation: ReturnType<typeof useConversation>;
   initialPrompt?: string;
   initialAutoSend?: boolean;
@@ -1301,7 +1303,6 @@ function ConversationComposer({
   const aui = useAui();
   const { addLibraryFile, selectedConnectors, toggleConnector } = conversation;
   const root = useRef<HTMLFormElement | null>(null);
-  const [voiceOpen, setVoiceOpen] = useState(false);
   const incognito = useIncognito((state) => state.on);
   const sendBlocked = useAuiState((state) => state.thread.isSendDisabled);
   const handoffPreviousDraft = useRef<string | null>(null);
@@ -1621,7 +1622,6 @@ function ConversationComposer({
         en: 'Describe what you want researched',
         zh: '说说你想调研的问题',
       });
-    else if (followUp) composerPlaceholder = t({ en: 'Follow up', zh: '继续跟进' });
   }
   const directiveLabel = t(starter?.label ?? { en: 'Mode', zh: '模式' });
   const clearDirectiveLabel = t({
@@ -1700,7 +1700,6 @@ function ConversationComposer({
 
   return (
     <div className={styles.composeArea}>
-      {voiceOpen && userId && <VoiceModeOverlay userId={userId} draftKey={draftKey ?? ''} onClose={() => setVoiceOpen(false)} />}
       {slash.menu}
       {!incognito && userId && draftKey && (
         <DraftAttachmentRecovery
@@ -1709,6 +1708,15 @@ function ConversationComposer({
           addLibraryFile={addLibraryFile}
         />
       )}
+      <FollowupChips
+        sessionId={incognito ? undefined : sessionId}
+        hidden={Boolean(draft.trim()) || Boolean(attachmentCount) || disabled}
+        onPick={(prompt) => {
+          aui.composer.setText(prompt);
+          if (aui.composer.getState().canSend && !aui.thread.getState().isSendDisabled)
+            aui.composer.send();
+        }}
+      />
       {starter && !draft && !followUp && !conversation.running && !attachmentCount && !disabled && (
         <button
           type="button"
@@ -1883,17 +1891,6 @@ function ConversationComposer({
             ))}
           </div>
           <div className={styles.composerOptions}>
-            {voiceModeAvailable() && !incognito && !attachmentCount && !mobile && (
-              <button
-                type="button"
-                className={styles.voiceEntry}
-                aria-label={t({ en: 'Start voice conversation', zh: '开始语音对话' })}
-                title={t({ en: 'Voice conversation', zh: '语音对话' })}
-                onClick={() => setVoiceOpen(true)}
-              >
-                <WaveformIcon size={18} data-no-autosize />
-              </button>
-            )}
             <DictationButton
               composer={root}
               onSend={
@@ -2106,8 +2103,6 @@ function presetForDirective(directive: string | null) {
   );
 }
 
-const TOOLS_MENU_COMPACT_WIDTH = 280;
-
 const toolsTransition = {
   in: { opacity: 1, transform: 'none' },
   out: { opacity: 0, transform: 'translateY(var(--tool-menu-nudge, -4px))' },
@@ -2148,7 +2143,7 @@ function AttachmentMenu({
   const [toolsOpen, setToolsOpen] = useState(false);
   const [menuOverflow, setMenuOverflow] = useState(false);
   const [menuOffset, setMenuOffset] = useState({ mainAxis: 6, crossAxis: 0 });
-  const [menuWidth, setMenuWidth] = useState(mobile ? 358 : TOOLS_MENU_COMPACT_WIDTH);
+  const [menuWidth, setMenuWidth] = useState(mobile ? 358 : 720);
   const syncMenuOverflow = useCallback(() => {
     const node = dropdownRef.current;
     if (!node) return;
@@ -2407,9 +2402,8 @@ function AttachmentMenu({
               mainAxis: (openBelow ? field.bottom - button.bottom : button.top - field.top) + 4,
               crossAxis: field.left - button.left,
             });
-            /* The phone surface grows out of the composer field; desktop keeps
-               a compact command menu. */
-            setMenuWidth(mobile ? field.width : TOOLS_MENU_COMPACT_WIDTH);
+            /* The tools panel shares the composer's width on both surfaces. */
+            setMenuWidth(field.width);
           }
         }}
         middlewares={{

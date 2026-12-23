@@ -7,6 +7,7 @@ import { BrandMark } from '../../ui/BrandMark';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { api } from '../../lib/api';
+import { detachPushSubscription } from '../../lib/pushSubscription';
 import { useLanguage } from '../../lib/language';
 import { accountQuery, useAccount, type Account } from './session';
 import { signInWithPasskey, webauthnSupported } from './passkeys';
@@ -138,7 +139,10 @@ export default function AuthPage() {
   });
 
   const switchNativeAccount = useMutation({
-    mutationFn: () => api('/api/v2/auth/logout', { method: 'POST' }),
+    mutationFn: async () => {
+      await detachPushSubscription();
+      return api('/api/v2/auth/logout', { method: 'POST' });
+    },
     onSuccess: () => {
       client.setQueryData(accountQuery.queryKey, null);
     },
