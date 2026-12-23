@@ -88,6 +88,7 @@ import { DraftAttachmentRecovery } from './DraftAttachmentRecovery';
 import { ConversationFileDock, ConversationOutputsMenu } from './ConversationFileDock';
 import { conversationOutputs, type ConversationFile } from './conversationFiles';
 import { DictationButton, setComposerText } from './Dictation';
+import { VoiceModeOverlay, voiceModeAvailable } from './VoiceModeOverlay';
 import { composerPromptInsertion } from './composerPrompt';
 import { TemplatesManager, useSlashTemplates } from './composerTools';
 import { ResearchTimeline } from './ResearchExperience';
@@ -101,6 +102,7 @@ import { conversationQuery } from './sessionQueries';
 import { fetchProjects } from '../projects/api';
 import { ShareConversationContext, type MessageActionHandlers } from './sessionContext';
 import {
+  WaveformIcon,
   CopyIcon,
   ExternalLinkIcon,
   TrashIcon,
@@ -1303,6 +1305,7 @@ function ConversationComposer({
   const aui = useAui();
   const { addLibraryFile, selectedConnectors, toggleConnector } = conversation;
   const root = useRef<HTMLFormElement | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const incognito = useIncognito((state) => state.on);
   const sendBlocked = useAuiState((state) => state.thread.isSendDisabled);
   const handoffPreviousDraft = useRef<string | null>(null);
@@ -1327,6 +1330,24 @@ function ConversationComposer({
     };
     document.addEventListener('socrates:compose-prompt', onPrompt);
     return () => document.removeEventListener('socrates:compose-prompt', onPrompt);
+  }, []);
+  useEffect(() => {
+    /* Voice mode parks the typed draft in its own key because spoken turns
+       overwrite the composer; when a reload interrupts voice mode the normal
+       restore path never runs, so the composer adopts the stash on mount. */
+    try {
+      const stashKey = `socrates-voice-parked-draft:${userId}:${draftKey ?? ''}`;
+      const parked = userId ? localStorage.getItem(stashKey) : null;
+      if (parked != null) {
+        /* consume unconditionally: a draft the user deliberately cleared must
+           not resurrect from a stale stash on the next reload */
+        localStorage.removeItem(stashKey);
+        if (parked && !aui.composer.getState().text) aui.composer.setText(parked);
+      }
+    } catch {
+      /* empty-catch: intentional — the voice draft stash is best-effort */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only recovery
   }, []);
   useEffect(() => {
     if (!initialPrompt) {
@@ -1683,6 +1704,7 @@ function ConversationComposer({
 
   return (
     <div className={styles.composeArea}>
+      {voiceOpen && userId && <VoiceModeOverlay userId={userId} draftKey={draftKey ?? ''} onClose={() => setVoiceOpen(false)} />}
       {slash.menu}
       {!incognito && userId && draftKey && (
         <DraftAttachmentRecovery
@@ -1874,9 +1896,19 @@ function ConversationComposer({
             ))}
           </div>
           <div className={styles.composerOptions}>
+            {voiceModeAvailable() && !incognito && !attachmentCount && !mobile && (
+              <button
+                type="button"
+                className={styles.voiceEntry}
+                aria-label={t({ en: 'Start voice conversation', zh: '开始语音对话' })}
+                title={t({ en: 'Voice conversation', zh: '语音对话' })}
+                onClick={() => setVoiceOpen(true)}
+              >
+                <WaveformIcon size={18} data-no-autosize />
+              </button>
+            )}
             <DictationButton
               composer={root}
-              voiceShortcut={Boolean(mobile)}
               onSend={
                 disabled || sendBlocked || rejectedAttachments || preparingSend
                   ? undefined

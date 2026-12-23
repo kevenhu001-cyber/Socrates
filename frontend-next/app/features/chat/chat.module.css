@@ -1022,26 +1022,6 @@
   min-height: 36px;
 }
 
-/* Voice shortcut: the blue waveform disc mirroring the reference composer's
-   trailing voice control. It shares the send button's disc geometry but keeps
-   the action blue at rest instead of the monochrome send ink. */
-.voiceShortcut.voiceShortcut {
-  color: var(--sc-action-text);
-  background: transparent;
-}
-.voiceShortcut.voiceShortcut::before {
-  inset: 4.5px;
-  border-radius: var(--sc-radius-circle);
-  background: var(--sc-action);
-  opacity: 1;
-}
-.voiceShortcut.voiceShortcut:is(:hover, :focus-visible)::before {
-  filter: brightness(1.08);
-}
-.voiceShortcut svg {
-  width: 19px;
-  height: 19px;
-}
 
 /* Borderless transparent pills, matching the shipped composer rail. */
 .composerChip {
@@ -7408,4 +7388,172 @@ button.surfaceEntityAction {
     font-size: var(--sc-fs-ui);
     border-radius: var(--sc-radius-menu-item);
   }
+}
+
+/* ── Voice conversation mode ─────────────────────────────────────────── */
+
+.voiceOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--sc-z-overlays);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  background: var(--sc-canvas);
+  color: var(--sc-text);
+  padding: max(24px, env(safe-area-inset-top)) 20px max(40px, env(safe-area-inset-bottom));
+}
+
+.voiceEntry {
+  display: grid;
+  place-items: center;
+  width: var(--sc-control-small, 32px);
+  height: var(--sc-control-small, 32px);
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sc-composer-icon-muted, var(--sc-dimmed));
+  cursor: pointer;
+}
+.voiceEntry:hover {
+  background: var(--sc-hover);
+  color: var(--sc-composer-icon, var(--sc-text));
+}
+
+/* Touch devices need the 44px minimum target; the glyph stays compact
+   and the hit area grows around it. */
+@media (pointer: coarse) {
+  .voiceEntry {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+  }
+}
+.voiceEntry:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
+}
+
+.voiceClose {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sc-dimmed);
+  cursor: pointer;
+}
+.voiceClose:hover {
+  background: var(--sc-hover);
+  color: var(--sc-text);
+}
+.voiceClose:focus-visible {
+  outline: 2px solid var(--sc-focus, currentColor);
+  outline-offset: 2px;
+}
+
+.voiceTranscript {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  width: min(34rem, 100%);
+  overflow: hidden;
+  text-align: center;
+}
+
+.voiceUserLine {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--sc-dimmed);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.voiceAssistantLine {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.voiceStage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.voiceWave {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+}
+.voiceWave span {
+  width: 4px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--sc-dimmed);
+  opacity: 0.5;
+  transition: height 120ms ease, opacity 120ms ease;
+}
+.voiceWaveLive span {
+  background: var(--sc-text);
+  opacity: 0.9;
+  height: calc(8px + var(--voice-level, 0) * 26px * (0.5 + var(--voice-bar, 0) * 0.25));
+}
+.voiceWaveSpeaking span {
+  animation: voiceSpeakPulse 1.1s ease-in-out infinite;
+  animation-delay: calc(var(--voice-bar, 0) * 120ms);
+  background: var(--sc-text);
+}
+@keyframes voiceSpeakPulse {
+  0%, 100% { height: 8px; opacity: 0.5; }
+  50% { height: 26px; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voiceWaveSpeaking span { animation: none; height: 14px; }
+}
+
+.voiceMic {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: none;
+  border-radius: 999px;
+  background: var(--sc-text);
+  color: var(--sc-canvas);
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+.voiceMic:hover {
+  transform: scale(1.05);
+}
+.voiceMic:focus-visible {
+  outline: 2px solid var(--sc-focus, currentColor);
+  outline-offset: 3px;
+}
+.voiceMicLive {
+  box-shadow: 0 0 0 calc(6px + var(--voice-level, 0) * 14px) color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.voiceStatus {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--sc-dimmed);
+  min-height: 1.4em;
+  text-align: center;
 }
