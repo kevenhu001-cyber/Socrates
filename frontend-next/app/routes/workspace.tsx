@@ -62,6 +62,7 @@ import {
 import { readStudioTarget } from '../features/library/studio/studioApi';
 import { MoveConversation, sidebarProjects } from '../features/workspace/ConversationProjects';
 import { ApiError, api } from '../lib/api';
+import { detachPushSubscription } from '../lib/pushSubscription';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { useMotionSuppressed } from '../lib/motionPreference';
 import { actionMenuSize, motion } from '../lib/theme';
@@ -2501,7 +2502,12 @@ function AccountMenu({
     { keys: platformShortcut('Ctrl+U'), label: t({ en: 'Add files', zh: '添加文件' }) },
   ];
   const logout = useMutation({
-    mutationFn: () => api('/api/v2/auth/logout', { method: 'POST' }),
+    mutationFn: async () => {
+      /* Detach before the session ends: unregistering needs the auth cookie,
+         and a shared browser must not keep receiving this account's pushes. */
+      await detachPushSubscription();
+      return api('/api/v2/auth/logout', { method: 'POST' });
+    },
     onSuccess: async () => {
       await client.cancelQueries();
       client.clear();

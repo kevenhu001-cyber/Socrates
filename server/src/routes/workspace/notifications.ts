@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '../../db/index.js';
 import { notificationTokens } from '../../db/schema/index.js';
@@ -62,11 +62,31 @@ router.post('/register', async (req, res, next) => {
   }
 });
 
-/* DELETE /api/notifications/unregister */
+/* DELETE /api/notifications/unregister — with an optional `{token}` body the
+   deletion is scoped to that one subscription (sign-out on a shared browser
+   must not receive the account's pushes any more, but the user's other
+   devices keep theirs); without it every subscription of the user is removed
+   (the settings toggle). */
+const NotificationUnregisterSchema = z
+  .object({ token: z.string().min(10).max(4096).optional() })
+  .strict();
+
 router.delete('/unregister', async (req, res, next) => {
   try {
+    const parsed = NotificationUnregisterSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      throw new BadRequest(
+        'Invalid notification payload: ' + (parsed.error.issues[0]?.message || 'validation failed'),
+      );
+    }
     const db = getDb();
-    await db.delete(notificationTokens).where(eq(notificationTokens.userId, req.userId!));
+    await db
+      .delete(notificationTokens)
+      .where(
+        parsed.data.token
+          ? and(eq(notificationTokens.userId, req.userId!), eq(notificationTokens.token, parsed.data.token))
+          : eq(notificationTokens.userId, req.userId!),
+      );
     return res.status(204).end();
   } catch (err) {
     next(err);
