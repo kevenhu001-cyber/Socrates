@@ -14,6 +14,7 @@
 
 import { Router } from 'express';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { z } from 'zod';
 import { getDb } from '../../db/index.js';
 import { memories, messages, sessions, users } from '../../db/schema/index.js';
 import { requireAuth } from '../../middleware/auth.js';
@@ -378,5 +379,150 @@ export const __test = {
   shapeSuggestions,
   buildPromptMessages,
 };
+
+
+/* ── Follow-up suggestions ─────────────────────────────────────────────
+ *
+ * After an answer completes, the transcript offers three chips with the
+ * follow-up questions the user is most likely to want next. Same contract
+ * as the landing starters: Beagle-only, exactly three valid distinct
+ * prompts or an empty list, no hard-coded fallback. The cache key embeds
+ * the conversation tail's last message id, so a new turn, an edit branch
+ * or a regeneration simply misses the cache instead of serving stale
+ * questions.
+ */
+
+function buildFollowupMessages(
+  tail: Array<{ role: string; content: string }>,
+  lang: string,
+  tutor: boolean,
+): Array<{ role: string; content: string }> {
+  const lines = tail
+    .map((message) => {
+      const role = message.role === 'assistant' ? 'assistant' : 'user';
+      const content = truncate(message.content, 1200);
+      return content ? `${role}: ${content}` : '';
+    })
+    .filter(Boolean)
+    .join('\n\n');
+  const tutorNote = tutor
+    ? ' The conversation is a tutoring session: prefer questions that deepen the learning loop — checking understanding, practising with a similar problem, or quizzing the student — over generic curiosity.'
+    : '';
+  const system = [
+    'You generate follow-up questions for a chat transcript.',
+    'Given the conversation tail below, produce exactly three short questions the user is most likely to want answered next, phrased as the user would send them.',
+    'Each question must be specific to what was just discussed, distinct from the others, and written in the same language as the conversation. Do not repeat what the user already asked, do not use emoji, and do not include placeholders, code fences, or commentary.' +
+      tutorNote,
+    'Return only a strict JSON array of three strings, for example ["...","...","..."]. Return [] when the conversation gives no useful basis for follow-ups.',
+  ].join('\n');
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: `${lines}\n\nGenerate exactly 3 follow-up questions.` },
+  ];
+}
+
+const followupCache: Map<string, CachedEntry> = new Map();
+const followupInFlight: Map<
+  string,
+  Promise<{ suggestions: Suggestion[]; source: string }>
+> = new Map();
+
+const FollowupQuery = z.object({
+  sessionId: z.string().uuid(),
+  lang: z.enum(['zh', 'en']).optional(),
+});
+
+router.get('/followups', requireAuth, chatLimiter, async (req, res, next) => {
+  try {
+    res.locals.timeoutMs = 0;
+    const userId = req.userId;
+    if (!userId) return res.status(401).json({ error: 'unauthorized' });
+    const parsed = FollowupQuery.safeParse(req.query);
+    if (!parsed.success) return res.status(400).json({ error: 'invalid_query' });
+    const { sessionId } = parsed.data;
+    const lang = parsed.data.lang ?? 'en';
+
+    const db = getDb();
+    const [session] = await db
+      .select({ id: sessions.id, mode: sessions.mode })
+      .from(sessions)
+      .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)))
+      .limit(1);
+    if (!session) return res.status(404).json({ error: 'session_not_found' });
+
+    const rows = await db
+      .select({
+        id: messages.id,
+        role: messages.role,
+        content: messages.rawText,
+        fallbackContent: messages.content,
+      })
+      .from(messages)
+      .where(eq(messages.sessionId, sessionId))
+      .orderBy(desc(messages.createdAt))
+      .limit(8);
+    const tail = rows
+      .filter((row) => row.role === 'user' || row.role === 'assistant')
+      .slice()
+      .reverse()
+      .map((row) => ({ role: row.role, content: row.content || row.fallbackContent || '' }))
+      .filter((row) => row.content.trim());
+    const lastRow = rows.find((row) => row.role === 'user' || row.role === 'assistant');
+    if (!lastRow || !tail.some((row) => row.role === 'assistant')) {
+      return res.json({ suggestions: [], source: 'empty-no-answer' });
+    }
+
+    const key = `${userId}:${sessionId}:${lastRow.id}:${lang}`;
+    const hit = followupCache.get(key);
+    if (hit) {
+      if (hit.expiresAt > Date.now()) return res.json({ suggestions: hit.suggestions, source: 'cache' });
+      followupCache.delete(key);
+    }
+    if (followupInFlight.has(key)) {
+      const { suggestions, source } = await followupInFlight.get(key)!;
+      return res.json({ suggestions, source });
+    }
+
+    const promise = (async (): Promise<{ suggestions: Suggestion[]; source: string }> => {
+      /* Same Beagle-only gate as the landing starters: a surface the
+         product offers, not something the user's own provider pays for. */
+      const provider = await getActiveApiKey(null).catch(() => null);
+      if (!provider || !provider.isBuiltIn || !provider.keyPlaintext || !provider.url || !provider.model) {
+        return EMPTY_RESULT('empty-no-beagle');
+      }
+      try {
+        const result = await callChatCompletion({
+          apiBase: provider.url,
+          apiKey: provider.keyPlaintext,
+          model: provider.model,
+          messages: buildFollowupMessages(tail, lang, session.mode === 'tutor'),
+          maxTokens: 300,
+          temperature: 0.5,
+        });
+        const parsedOut = parseSuggestionsArray(result?.content || '');
+        if (!parsedOut) return EMPTY_RESULT('empty-bad-output');
+        const shaped = shapeSuggestions(parsedOut, lang);
+        if (shaped.length !== SUGGESTION_COUNT) return EMPTY_RESULT('empty-invalid-output');
+        return { suggestions: shaped, source: 'ai' };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn('[suggestions] follow-up generation failed:', message);
+        return EMPTY_RESULT('empty-error');
+      }
+    })();
+    followupInFlight.set(key, promise);
+    try {
+      const { suggestions, source } = await promise;
+      if (suggestions.length === SUGGESTION_COUNT) {
+        followupCache.set(key, { suggestions, expiresAt: Date.now() + CACHE_TTL_MS });
+      }
+      return res.json({ suggestions, source });
+    } finally {
+      followupInFlight.delete(key);
+    }
+  } catch (err) {
+    next(err);
+  }
+});
 
 export default router;
