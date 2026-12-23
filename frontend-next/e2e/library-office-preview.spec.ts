@@ -192,9 +192,11 @@ test('library renders docx, xlsx and pptx through the office preview engines', a
   await page.goto('/library');
   await expect(page.getByText('report.docx')).toBeVisible();
 
-  await page.getByText('report.docx').click();
+  const report = page.locator('[data-library-entry]').filter({ hasText: 'report.docx' });
+  await report.click();
   await expect(page.locator('.docx-body')).toContainText('Office preview works');
   await page.keyboard.press('Escape');
+  await expect(report).toBeFocused();
 
   await page.getByText('budget.xlsx').click();
   await expect(page.locator('.xlsx-table')).toContainText('Alpha');
@@ -206,6 +208,64 @@ test('library renders docx, xlsx and pptx through the office preview engines', a
   expect(errors).toEqual([]);
 });
 
+
+test('a shared transcript file preview scrolls into view and returns focus', async ({ page }) => {
+  const errors = await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
+  const filler = Array.from({ length: 24 }, (_, index) => [
+    {
+      id: `before-user-${index}`,
+      role: 'user',
+      rawText: `Earlier question ${index} with enough transcript content to push the attachment upward.`,
+    },
+    {
+      id: `before-assistant-${index}`,
+      role: 'assistant',
+      rawText: `Earlier answer ${index} with enough transcript content to push the attachment upward.`,
+    },
+  ]).flat();
+  await page.route('**/api/v2/shares/shared-file-fixture', (route) =>
+    route.fulfill({
+      json: {
+        id: 'shared-file-fixture',
+        title: 'Shared file evidence',
+        messages: [
+          {
+            id: 'shared-file-user',
+            role: 'user',
+            rawText: 'Please review the attached evidence.',
+            attachments: [
+              {
+                id: 'attachment-1',
+                fileId: 'pdf-1',
+                name: 'small-print.pdf',
+                kind: 'pdf',
+                mime: 'application/pdf',
+                size: 1024,
+              },
+            ],
+          },
+          { id: 'shared-file-assistant', role: 'assistant', rawText: 'The attachment is evidence.' },
+          ...filler,
+        ],
+      },
+    }),
+  );
+
+  await page.goto('/a/shared-file-fixture');
+  const trigger = page.getByRole('button', { name: 'Preview small-print.pdf' });
+  await trigger.click();
+  const frame = page.locator('[data-inline-file-preview]');
+  await expect(frame).toBeVisible();
+  await expect(frame).toBeFocused();
+  await expect
+    .poll(async () => (await frame.boundingBox())?.y ?? Number.POSITIVE_INFINITY)
+    .toBeLessThan(500);
+  await frame.getByRole('button', { name: 'Close preview' }).click();
+  await expect(frame).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(errors).toEqual([]);
+});
 
 test.describe('PDF on a high-density mobile screen', () => {
   test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
@@ -247,6 +307,9 @@ test.describe('PDF on a high-density mobile screen', () => {
     await expect.poll(() => reader.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
     await reader.evaluate((el) => el.scrollTo(60, 150));
     await page.getByRole('button', { name: 'Close preview' }).click();
+    await expect(
+      page.locator('[data-library-entry]').filter({ hasText: 'small-print.pdf' }),
+    ).toBeFocused();
     await page.getByText('small-print.pdf', { exact: true }).click();
     await expect(jump).toHaveValue('2');
     await expect.poll(async () => (await pixels()).cssWidth).toBe(zoomed.cssWidth);
