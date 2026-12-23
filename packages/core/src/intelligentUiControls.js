@@ -235,8 +235,10 @@ export function intelligentUiControlIssues(node) {
   }
   if (node.type === 'image-gallery') {
     require(Array.isArray(node.images) &&
-      (node.images.length > 0 || (typeof node.photoQuery === 'string' &&
-        node.photoQuery.trim().length >= 2 && node.photoQuery.length <= 200)) &&
+      (node.images.length > 0 ||
+        (typeof node.photoQuery === 'string' &&
+          node.photoQuery.trim().length >= 2 &&
+          node.photoQuery.length <= 200)) &&
       node.images.length <= 8, 'images', 'Expected 1–8 gallery images');
   }
   return issues;

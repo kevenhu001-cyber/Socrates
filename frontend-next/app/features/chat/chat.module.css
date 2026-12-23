@@ -1022,7 +1022,6 @@
   min-height: 36px;
 }
 
-
 /* Borderless transparent pills, matching the shipped composer rail. */
 .composerChip {
   /* Explicit padding, not --button-pl/pr: Mantine's size sets those vars
@@ -6804,7 +6803,9 @@ button.surfaceEntityAction {
   line-height: inherit;
   font-weight: inherit;
 }
-.composer .composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) .composerModelText {
+.composer
+  .composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true'])
+  .composerModelText {
   background: var(--sc-hover);
 }
 
@@ -6854,16 +6855,15 @@ button.surfaceEntityAction {
   font-size: var(--sc-fs-xs);
   line-height: 1;
 }
-.composerMenu.toolsMenu
-  :global(.mantine-Menu-item:is(:hover, :focus-visible, [data-hovered])) {
+.composerMenu.toolsMenu :global(.mantine-Menu-item:is(:hover, :focus-visible, [data-hovered])) {
   background: var(--sc-menu-row-hover);
 }
 .composerMenu.toolsMenu
-  :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'])[aria-checked='true']:not(
-    :hover,
-    :focus-visible,
-    [data-hovered]
-  ) {
+  :is(
+    [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox']
+  )[aria-checked='true']:not(:hover, :focus-visible, [data-hovered]) {
   background: var(--sc-menu-row-hover);
 }
 
@@ -6943,11 +6943,7 @@ button.surfaceEntityAction {
 .modelSettingsPanel[data-view='effort'] .effortTrack {
   inset: 8px;
   border-radius: var(--sc-radius-panel);
-  background: color-mix(
-    in srgb,
-    var(--sc-desktop-chat-ink, var(--sc-text)) 10%,
-    transparent
-  );
+  background: color-mix(in srgb, var(--sc-desktop-chat-ink, var(--sc-text)) 10%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc-text) 15%, transparent);
 }
 .effortSlider:not(:active) .effortFill {
@@ -7146,7 +7142,8 @@ button.surfaceEntityAction {
   .footer[data-empty] .composer:not([data-draft]) .input textarea {
     text-align: center;
   }
-  .composer:not([data-voice]) :is(.addControl, .sendControl, .composerOptions, .composerModel, .composerContext) {
+  .composer:not([data-voice])
+    :is(.addControl, .sendControl, .composerOptions, .composerModel, .composerContext) {
     align-self: center;
     min-height: 0;
   }
@@ -7277,7 +7274,8 @@ button.surfaceEntityAction {
     margin-block: 0;
     min-width: var(--sc-control-touch);
   }
-  .composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+  .composerMenu.toolsMenu
+    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
     min-height: var(--sc-control-touch);
     font-size: var(--sc-fs-ui);
     border-radius: var(--sc-radius-menu-item);

@@ -1505,28 +1505,28 @@ function Surface({
     >
       {(expanded) => (
         <ProgramContext.Provider value={programState}>
-        <Stack gap={10}>
-          {roots.map((node) => (
-            <Node
-              key={node.id}
-              node={node}
-              context={{
-                state,
-                setState,
-                viewState,
-                setViewState: (key, value) =>
-                  setViewState((previous) =>
-                    Object.is(previous[key], value) ? previous : { ...previous, [key]: value },
-                  ),
-                children,
-                nodesById,
-                tools,
-                readOnly,
-                expanded,
-              }}
-            />
-          ))}
-        </Stack>
+          <Stack gap={10}>
+            {roots.map((node) => (
+              <Node
+                key={node.id}
+                node={node}
+                context={{
+                  state,
+                  setState,
+                  viewState,
+                  setViewState: (key, value) =>
+                    setViewState((previous) =>
+                      Object.is(previous[key], value) ? previous : { ...previous, [key]: value },
+                    ),
+                  children,
+                  nodesById,
+                  tools,
+                  readOnly,
+                  expanded,
+                }}
+              />
+            ))}
+          </Stack>
         </ProgramContext.Provider>
       )}
     </ExpandableSurface>

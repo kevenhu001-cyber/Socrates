@@ -52,9 +52,12 @@ internal class ProgramSession {
         val next = values.toMutableMap()
         repeat(changes.length()) { i ->
             val pair = changes.getJSONArray(i)
-            val name = pair.get(0) as String
+            require(pair.length() == 2)
+            val name = pair.get(0) as? String ?: throw IllegalArgumentException("Invalid state key")
             require(name.matches(Regex("[a-zA-Z][a-zA-Z0-9_]{0,39}")))
-            val encoded = pair.get(1) as String
+            val encoded = pair.get(1) as? String ?: throw IllegalArgumentException("Invalid state value")
+            require(encoded.length <= 16000)
+            require(runCatching { JSONArray("[$encoded]").length() == 1 }.getOrDefault(false))
             if (event || name !in next) next[name] = encoded
         }
         require(next.size <= 32)
@@ -183,6 +186,12 @@ internal fun IsolatedProgram(source: String) {
             throw e
         } catch (_: Exception) {
             failed = true
+        }
+    }
+    LaunchedEffect(source) {
+        if (failed) {
+            failed = false
+            revision++
         }
     }
     LaunchedEffect(source, messages) { messages.trySend(ProgramMessage.Load(source)) }

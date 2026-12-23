@@ -63,12 +63,14 @@ the code. Programs call `render` synchronously. The shared
 tracks hook slots by component path and invokes callbacks by stable ID. Use a unique
 sibling `key` for rows that can move. Unmounting drops local slots. When a streamed
 program's source is revised, the runtime loads the new function into the same isolate so
-matching component paths keep their local state and identities; an explicit retry or
-unmount restarts the isolate. Layout groups (panel, box, grid and stack) retain their children.
+matching component paths keep their local state and identities; an explicit retry, a new
+source revision after a runtime failure, or unmount restarts the isolate. Layout groups
+(panel, box, grid and stack) retain their children.
 Leaves include text, metric, divider, button, checkbox, slider, input, badge and progress.
 
 While source tokens arrive, the compiler supplies implicit end tags for completed JSX
-start tags and auto-closes partial leaf lines, JSX expressions and script blocks. Each
+start tags (including fragments and member tags) and auto-closes partial leaf lines, JSX
+expressions and script blocks. Each
 complete line or valid partial program is published immediately as `ui.add`, and later
 revisions patch the same node identity with `ui.patch`. A script block written before a
 control therefore makes that control usable before the rest of the answer arrives.

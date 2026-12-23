@@ -40,11 +40,7 @@ self.onmessage = async ({ data }) => {
       throw new Error();
     if (data.source !== loadedSource) {
       deadline = performance.now() + 120;
-      run(
-        'ui.load(function(useState,h,Fragment,render,useSharedState){\n' +
-          data.source +
-          '\n})',
-      );
+      run('ui.load(function(useState,h,Fragment,render,useSharedState){\n' + data.source + '\n})');
       loadedSource = data.source;
     }
     deadline = performance.now() + 120;

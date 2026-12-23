@@ -8,19 +8,12 @@ type Ui = {
   event: (id: string, value: unknown) => void;
   load: (next: (...args: unknown[]) => void) => void;
 };
-const factory = new Function('return ' + runtime)() as (
-  create: (...args: unknown[]) => void,
-) => Ui;
+const factory = new Function('return ' + runtime)() as (create: (...args: unknown[]) => void) => Ui;
 
 function program(source: string) {
-  const fn = new Function(
-    'useState',
-    'h',
-    'Fragment',
-    'render',
-    'useSharedState',
-    source,
-  ) as (...args: unknown[]) => void;
+  const fn = new Function('useState', 'h', 'Fragment', 'render', 'useSharedState', source) as (
+    ...args: unknown[]
+  ) => void;
   return (...args: unknown[]) => fn(...args);
 }
 

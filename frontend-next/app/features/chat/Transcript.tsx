@@ -829,7 +829,8 @@ function LiveActivity() {
         zh: `已找到 ${sites.size} 个网站`,
       });
   }
-  const caption = tool && activityCaption(records?.find((record) => toolId(record) === tool.toolCallId));
+  const caption =
+    tool && activityCaption(records?.find((record) => toolId(record) === tool.toolCallId));
   if (caption) {
     title = caption;
     target = '';
@@ -1431,9 +1432,11 @@ function MessageActions({
         )}
         {actions?.remove && (
           <>
-            {(hasRevisionActions || actions.branch || hasResponseSources || reading || showShare) && (
-              <Menu.Divider />
-            )}
+            {(hasRevisionActions ||
+              actions.branch ||
+              hasResponseSources ||
+              reading ||
+              showShare) && <Menu.Divider />}
             <Menu.Item
               leftSection={<TrashIcon size={16} />}
               color={assistant ? undefined : 'red'}
@@ -1832,11 +1835,11 @@ function describeRun(calls: TraceCall[], t: Translate): ToolRunView {
       return {
         id: call.id,
         Icon: glyphForTool(call.name, Boolean(call.web), false).Glyph,
-        title: call.caption || (
-          call.web === 'read' && call.pageCount > 1
+        title:
+          call.caption ||
+          (call.web === 'read' && call.pageCount > 1
             ? t({ en: `Read ${call.pageCount} pages`, zh: `已阅读 ${call.pageCount} 个网页` })
-            : pastVerbForTool(call.name, t)
-        ),
+            : pastVerbForTool(call.name, t)),
         target: call.caption === call.target ? '' : call.target,
         meta: meta.join(' · '),
       };
@@ -1919,7 +1922,13 @@ function useToolRuns() {
           : '';
       const durationMs = typeof record?.durationMs === 'number' ? record.durationMs : undefined;
       calls.push({
-        id: part.toolCallId, name, web, sites, pageCount, target, durationMs,
+        id: part.toolCallId,
+        name,
+        web,
+        sites,
+        pageCount,
+        target,
+        durationMs,
         caption: activityCaption(record),
       });
       if (name === 'read_attachment') flush();

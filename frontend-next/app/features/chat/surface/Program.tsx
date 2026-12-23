@@ -136,10 +136,12 @@ export default function Program({ source }: Readonly<{ source: string }>) {
   const dispatch = useRef<(id: string, value: Input) => void>(() => {});
   const sourceRef = useRef(source);
   sourceRef.current = source;
+  const failedSourceRef = useRef<string | null>(null);
   const refreshRef = useRef<() => void>(() => {});
   useEffect(() => {
     const activeSource = sourceRef.current;
     if (!state || !activeSource || activeSource.length > 24000) {
+      failedSourceRef.current = activeSource;
       setFailed(true);
       return;
     }
@@ -159,6 +161,7 @@ export default function Program({ source }: Readonly<{ source: string }>) {
       release?.();
     };
     const fail = () => {
+      failedSourceRef.current = sourceRef.current;
       stop();
       setFailed(true);
     };
@@ -220,11 +223,19 @@ export default function Program({ source }: Readonly<{ source: string }>) {
   useEffect(() => {
     if (!state) return;
     if (!source || source.length > 24000) {
+      failedSourceRef.current = source;
       setFailed(true);
       return;
     }
+    if (failed) {
+      if (failedSourceRef.current === source) return;
+      failedSourceRef.current = null;
+      setFailed(false);
+      restart((n) => n + 1);
+      return;
+    }
     refreshRef.current();
-  }, [source, state]);
+  }, [source, state, failed]);
   if (failed)
     return (
       <Stack gap={6}>

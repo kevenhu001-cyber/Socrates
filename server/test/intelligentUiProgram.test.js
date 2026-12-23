@@ -112,14 +112,11 @@ test('streaming auto-closes partial tags and script blocks before commit', () =>
 
   const leafEnd = raw.indexOf('Flour {n * 75} g') + 'Flour {n * 75} g'.length;
   push(raw.slice(0, leafEnd));
-  const textNode = events.find(
-    (event) => event.type === 'ui.add' && event.node.type === 'text',
-  );
+  const textNode = events.find((event) => event.type === 'ui.add' && event.node.type === 'text');
   assert.ok(textNode, 'partial leaf appears before its closing tag');
   assert.ok(events.some((event) => event.type === 'ui.add' && event.node.type === 'panel'));
 
-  const scriptPartial =
-    raw.indexOf('Hello {k') + 'Hello {k'.length;
+  const scriptPartial = raw.indexOf('Hello {k') + 'Hello {k'.length;
   push(raw.slice(0, scriptPartial));
   const program = events.find(
     (event) => event.type === 'ui.add' && event.node.type === 'ui-program',
@@ -128,8 +125,7 @@ test('streaming auto-closes partial tags and script blocks before commit', () =>
   assert.match(program.node.source, /render\(h\(/);
   const earlierSource = program.node.source;
 
-  const scriptText =
-    raw.indexOf('Hello {k}') + 'Hello {k}'.length;
+  const scriptText = raw.indexOf('Hello {k}') + 'Hello {k}'.length;
   push(raw.slice(0, scriptText));
   push(raw.slice(0, scriptText + 1));
   push(raw.slice(0, raw.indexOf('</box>)') + '</box>)'.length));
@@ -148,6 +144,30 @@ test('streaming auto-closes partial tags and script blocks before commit', () =>
     ['panel', 'text', 'ui-program'],
   );
   assert.equal(validateIntelligentUi(committed).ok, true);
+});
+
+test('streamed script previews close JSX fragments and member tags', () => {
+  const source = [
+    '<script>',
+    'const [n, setN] = useState(1)',
+    'render(<><text>N {n}</text><UI.Card><button onClick={() => setN(n + 1)}>Next</button></UI.Card></>)',
+    '</script>',
+  ].join('\n');
+  const raw = JSON.stringify({ nodes: [{ type: 'jsx', source }] });
+  const events = [];
+  const turn = createTurnEventController((event) => events.push(event));
+  const push = (text) =>
+    turn.toolArguments({ id: 'fragment', name: 'render_intelligent_ui', arguments: text }, 0);
+  const end = raw.indexOf('Next</button>') + 'Next</button>'.length;
+  push(raw.slice(0, end));
+  const added = events.find((event) => event.type === 'ui.add' && event.node.type === 'ui-program');
+  assert.ok(added, 'fragment preview appears before closing tags and </script>');
+  assert.match(added.node.source, /Fragment/);
+  push(raw);
+  turn.toolResult('fragment', true, JSON.parse(raw));
+  const committed = events.at(-1);
+  assert.equal(committed.type, 'ui.commit');
+  assert.equal(committed.nodes[0].type, 'ui-program');
 });
 
 test('invalid scripts and dynamic image queries fail before commit', () => {

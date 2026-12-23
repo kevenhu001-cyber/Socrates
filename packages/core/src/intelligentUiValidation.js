@@ -121,9 +121,19 @@ export function validateIntelligentUi(value) {
         issues: [{ path: `nodes.${id}`, message: `${reason}: "${id}"` }],
       };
     }
-    if (node.type === 'ui-program' && (++programs > 4 || typeof node.source !== 'string' ||
-      !node.source.trim() || node.source.length > 24000)) {
-      return {ok:false, error:'Invalid or oversized isolated program', kind:'node', nodeId:id};
+    if (
+      node.type === 'ui-program' &&
+      (++programs > 4 ||
+        typeof node.source !== 'string' ||
+        !node.source.trim() ||
+        node.source.length > 24000)
+    ) {
+      return {
+        ok: false,
+        error: 'Invalid or oversized isolated program',
+        kind: 'node',
+        nodeId: id,
+      };
     }
     const controlIssues = intelligentUiControlIssues(node).map((issue) => ({
       path: `nodes.${id}.${issue.path}`,

@@ -119,9 +119,13 @@ function autoCloseJsxLine(raw: string): string | undefined {
   return opening + closed + close;
 }
 
+const jsxTagName = /^[A-Za-z_$][A-Za-z0-9_$]*(?:[.:][A-Za-z_$][A-Za-z0-9_$]*)*/;
+const jsxClosingTag = /^<\/([A-Za-z_$][A-Za-z0-9_$]*(?:[.:][A-Za-z_$][A-Za-z0-9_$]*)*)?\s*>/;
+
 function scanJsxTag(source: string, start: number) {
   let i = start + 1;
-  const match = /^[A-Za-z][A-Za-z0-9]*/.exec(source.slice(i));
+  if (source[i] === '>') return { name: '', end: i + 1, selfClosing: false };
+  const match = jsxTagName.exec(source.slice(i));
   if (!match) return undefined;
   const name = match[0];
   i += name.length;
@@ -171,8 +175,7 @@ function autoCloseJs(source: string): string | undefined {
     if (j < 0) return true;
     if ('(,=:?{[;>&|!'.includes(source[j])) return true;
     return (
-      source[j] === 'n' &&
-      /\breturn\s*$/.test(source.slice(Math.max(0, position - 12), position))
+      source[j] === 'n' && /\breturn\s*$/.test(source.slice(Math.max(0, position - 12), position))
     );
   };
   while (i < source.length) {
@@ -208,9 +211,9 @@ function autoCloseJs(source: string): string | undefined {
     if (top?.kind === 'tag') {
       if (c === '<') {
         if (source[i + 1] === '/') {
-          const closing = /^<\/([A-Za-z][A-Za-z0-9]*)\s*>/.exec(source.slice(i));
+          const closing = jsxClosingTag.exec(source.slice(i));
           if (!closing) return undefined;
-          const name = closing[1];
+          const name = closing[1] ?? '';
           let found = -1;
           for (let k = stack.length - 1; k >= 0; k--) {
             if (stack[k].kind === 'tag' && stack[k].name === name) {
@@ -223,7 +226,12 @@ function autoCloseJs(source: string): string | undefined {
           i += closing[0].length;
           continue;
         }
-        if (/[A-Za-z]/.test(source[i + 1] ?? '')) {
+        if (source[i + 1] === '>') {
+          stack.push({ kind: 'tag', name: '' });
+          i += 2;
+          continue;
+        }
+        if (/[A-Za-z_$]/.test(source[i + 1] ?? '')) {
           const tag = scanJsxTag(source, i);
           if (!tag) return undefined;
           if (!tag.selfClosing) stack.push({ kind: 'tag', name: tag.name });
@@ -274,6 +282,7 @@ function autoCloseJs(source: string): string | undefined {
   if (blockComment) return undefined;
   let out = source;
   if (quote) out += quote;
+  if (lineComment) out += '\n';
   for (let k = stack.length - 1; k >= 0; k--) {
     const frame = stack[k];
     out +=
@@ -418,11 +427,7 @@ export function createUiCompiler() {
       return;
     }
     const layout = layouts.includes(name);
-    if (
-      !layout &&
-      !leaves.includes(name)
-    )
-      invalid();
+    if (!layout && !leaves.includes(name)) invalid();
     const id = 'jsx_' + nodes.length;
     const type = name === 'box' ? 'stack' : name === 'checkbox' ? 'toggle' : name;
     const row: Row = { id, type };
@@ -568,7 +573,10 @@ export function createUiCompiler() {
       try {
         const tag = /^<(box|panel|grid|stack)(?:\s|>)/.exec(candidate)?.[1];
         const open =
-          !!tag && candidate.endsWith('>') && !candidate.endsWith('/>') && !candidate.endsWith('</' + tag + '>');
+          !!tag &&
+          candidate.endsWith('>') &&
+          !candidate.endsWith('/>') &&
+          !candidate.endsWith('</' + tag + '>');
         const el = parseExpression(open ? candidate + '</' + tag + '>' : candidate, {
           plugins: ['jsx'],
         });
