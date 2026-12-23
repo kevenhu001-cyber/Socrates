@@ -53,6 +53,7 @@ export function VoiceModeOverlay({ onClose, userId }: { onClose(): void; userId:
   const dead = useRef(false);
   const recorderRef = useRef<RecorderHandle | null>(null);
   const cancelSpeechRef = useRef<(() => void) | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const phaseRef = useRef<Phase>('starting');
   phaseRef.current = phase;
@@ -60,6 +61,44 @@ export function VoiceModeOverlay({ onClose, userId }: { onClose(): void; userId:
   const setPhaseBoth = useCallback((next: Phase) => {
     phaseRef.current = next;
     setPhase(next);
+  }, []);
+
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  /* Modal keyboard contract: initial focus inside the dialog, Tab cycles
+     the three controls, Escape exits — the same expectations any aria-modal
+     dialog carries. */
+  useEffect(() => {
+    const overlay = overlayRef.current;
+    if (!overlay) return;
+    const focusables = () =>
+      Array.from(
+        overlay.querySelectorAll<HTMLElement>('button:not([disabled]), [tabindex="0"]'),
+      );
+    (overlay.querySelector<HTMLElement>('button') ?? overlay).focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusables();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (event.shiftKey && (!active || active === first || !overlay.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!active || active === last || !overlay.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
   }, []);
 
   /* The whole loop lives in one procedural effect so cancellation is a
@@ -271,7 +310,7 @@ export function VoiceModeOverlay({ onClose, userId }: { onClose(): void; userId:
      which makes it the containing block for fixed descendants and would clip
      the overlay to the footer strip. */
   return createPortal(
-    <div className={styles.voiceOverlay} role="dialog" aria-modal="true" aria-label={t({ en: 'Voice conversation', zh: '语音对话' })}>
+    <div ref={overlayRef} className={styles.voiceOverlay} role="dialog" aria-modal="true" aria-label={t({ en: 'Voice conversation', zh: '语音对话' })}>
       <button
         type="button"
         className={styles.voiceClose}
