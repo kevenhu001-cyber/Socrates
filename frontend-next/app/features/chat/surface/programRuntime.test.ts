@@ -28,6 +28,7 @@ describe('isolated program runtime', () => {
     const ui = mount(
       'const [n,setN]=useState(1); render(h("box",null,h("text",null,"Total "+n),h("button",{onClick:()=>setN(v=>v+1)},"Add")));',
     );
+    expect(Object.isFrozen(ui)).toBe(true);
     let frame = JSON.parse(ui.draw()) as Frame;
     expect(frame.rows.slice(1).map((row) => row.label)).toEqual(['Total 1', 'Add']);
     const button = frame.rows.find((row) => row.type === 'button');
@@ -45,5 +46,26 @@ describe('isolated program runtime', () => {
     frame = JSON.parse(ui.draw()) as Frame;
     expect(frame.rows.slice(1).map((row) => row.label)).toEqual(['Total 2!', 'Add']);
     expect(frame.rows.find((row) => row.type === 'button')!.id).toBe(button!.id);
+  });
+
+  it('supplies safe defaults when control properties are omitted', () => {
+    const ui = mount(
+      'render(h("box",null,h("checkbox",{label:"Accept"}),h("slider",{label:"Level"}),h("input",{label:"Name"}),h("metric",{label:"Score"})))',
+    );
+    const frame = JSON.parse(ui.draw()) as {
+      rows: Array<{
+        type: string;
+        label: string;
+        value?: unknown;
+        min?: number;
+        max?: number;
+        step?: number;
+      }>;
+    };
+    const byType = (type: string) => frame.rows.find((row) => row.type === type)!;
+    expect(byType('checkbox').value).toBe(false);
+    expect(byType('slider')).toMatchObject({ value: 0, min: 0, max: 100, step: 1 });
+    expect(byType('input').value).toBe('');
+    expect(byType('metric').label).toBe('Score');
   });
 });

@@ -47,7 +47,7 @@ internal class ProgramSession {
         private set
     private var values = mapOf<String, String>()
 
-    fun merge(changes: JSONArray, event: Boolean) {
+    fun merge(changes: JSONArray, event: Boolean): Boolean {
         require(changes.length() <= 32)
         val next = values.toMutableMap()
         repeat(changes.length()) { i ->
@@ -61,13 +61,14 @@ internal class ProgramSession {
             if (event || name !in next) next[name] = encoded
         }
         require(next.size <= 32)
-        if (next == values) return
+        if (next == values) return false
         val data = JSONArray()
         next.forEach { (name, encoded) -> data.put(JSONArray().put(name).put(encoded)) }
         val json = data.toString()
         require(json.length <= 16000)
         values = next
         snapshot = json
+        return true
     }
 }
 
@@ -126,6 +127,7 @@ internal fun IsolatedProgram(source: String) {
     val messages = remember(revision) { Channel<ProgramMessage>(64) }
     var rows by remember(revision) { mutableStateOf<List<ProgramRow>?>(null) }
     var failed by remember(revision) { mutableStateOf(false) }
+    var ownSnapshot by remember(revision) { mutableStateOf<String?>(session.snapshot) }
     val currentSource by rememberUpdatedState(source)
     LaunchedEffect(messages, revision) {
         try {
@@ -162,7 +164,9 @@ internal fun IsolatedProgram(source: String) {
                                 require(json.length <= 32000)
                                 val frame = JSONObject(json)
                                 val next = programRows(frame.getJSONArray("rows"))
-                                session.merge(frame.getJSONArray("changes"), id.isNotEmpty())
+                                if (session.merge(frame.getJSONArray("changes"), id.isNotEmpty())) {
+                                    ownSnapshot = session.snapshot
+                                }
                                 rows = next
                             }
                         }
@@ -195,7 +199,11 @@ internal fun IsolatedProgram(source: String) {
         }
     }
     LaunchedEffect(source, messages) { messages.trySend(ProgramMessage.Load(source)) }
-    LaunchedEffect(session.snapshot, messages) { messages.trySend(ProgramMessage.Refresh) }
+    LaunchedEffect(session.snapshot, messages) {
+        val own = ownSnapshot
+        ownSnapshot = null
+        if (own != session.snapshot) messages.trySend(ProgramMessage.Refresh)
+    }
     if (failed) {
         Text("无法运行交互界面。")
         TextButton(onClick = { revision++ }) { Text("重试") }

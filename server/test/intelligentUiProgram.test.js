@@ -170,11 +170,36 @@ test('streamed script previews close JSX fragments and member tags', () => {
   assert.equal(committed.nodes[0].type, 'ui-program');
 });
 
+test('streamed JSX previews start when extra fields precede the type and source', () => {
+  const source = ['<panel title="A">', '<text>Hi</text>', '</panel>'].join('\n');
+  const raw = JSON.stringify({ version: 1, nodes: [{ id: 'calc', type: 'jsx', source }] });
+  const events = [];
+  const turn = createTurnEventController((event) => events.push(event));
+  const push = (text) =>
+    turn.toolArguments({ id: 'ordered', name: 'render_intelligent_ui', arguments: text }, 0);
+  push(raw.slice(0, raw.indexOf('Hi') + 2));
+  assert.ok(
+    events.some((event) => event.type === 'ui.add' && event.node.type === 'panel'),
+    'the open layout previews before the source string closes',
+  );
+  push(raw);
+  turn.toolResult('ordered', true, JSON.parse(raw), 0);
+  const committed = events.at(-1);
+  assert.equal(committed.type, 'ui.commit');
+  assert.deepEqual(
+    committed.nodes.map((node) => node.type),
+    ['panel', 'text'],
+  );
+});
+
 test('invalid scripts and dynamic image queries fail before commit', () => {
   for (const source of [
     '<image query={n}/>',
     '<script>\nrender(<text>',
     '<script>\nrender(<text>)\n</script>',
+    '<script>\nimport x from "y"\nrender(<text>x</text>)\n</script>',
+    '<script>\nexport default 1\nrender(<text>x</text>)\n</script>',
+    '<script>\nrender(<text>{import("x")}</text>)\n</script>',
     '<image query="a"/>',
   ]) {
     assert.throws(() => compileUiSource(source));

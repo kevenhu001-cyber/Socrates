@@ -9775,7 +9775,7 @@ test('local UI stays interactive from the first streamed control through commit'
                   type: 'ui-program',
                   parent: 'jsx_0',
                   source:
-                    'const [n,setN]=useSharedState("batch",1); if([typeof fetch,typeof document,typeof postMessage,typeof localStorage].some(x=>x!=="undefined")) throw Error(); render(h("text",null,"Total ",[1,2,3].reduce((a,b)=>a+b)*n));render(h("button",{onClick:()=>setN(v=>v+1)},"Double batch"));',
+                    'const [n,setN]=useSharedState("batch",1); if([typeof fetch,typeof document,typeof postMessage,typeof localStorage,typeof process,typeof require,typeof importScripts,typeof WebSocket,typeof XMLHttpRequest].some(x=>x!=="undefined")) throw Error(); render(h("text",null,"Total ",[1,2,3].reduce((a,b)=>a+b)*n));render(h("button",{onClick:()=>setN(v=>v+1)},"Double batch"));',
                 },
                 {
                   id: 'photo',

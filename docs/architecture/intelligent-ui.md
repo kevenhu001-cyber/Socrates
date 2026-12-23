@@ -7,8 +7,9 @@ OpenUI and visualization payloads remain valid.
 
 ## Authoring a local interaction
 
-Send a single node with `type` first and `source` second. For example, the following is the
-decoded source of a checklist.
+Send a single node with `type` first and `source` second. Previews also begin when other
+fields such as `id` precede the type. For example, the following is the decoded source of a
+checklist.
 
 ```jsx
 const [qa, setQa] = useState(false)
@@ -28,6 +29,8 @@ to a number and a checkbox to a boolean. Use braces for interpolation, numeric a
 comparisons, boolean conditions and ternaries. A button callback can call one declared
 setter. The compiler limits source to 16,000 characters, 24 state variables and 80 nodes.
 The shared document validator also applies its size, depth and control constraints.
+Module syntax (`import`, `export` and dynamic `import`) is rejected because the isolate has
+no module loader.
 
 ## Isolated JavaScript and image search
 
@@ -67,6 +70,8 @@ matching component paths keep their local state and identities; an explicit retr
 source revision after a runtime failure, or unmount restarts the isolate. Layout groups
 (panel, box, grid and stack) retain their children.
 Leaves include text, metric, divider, button, checkbox, slider, input, badge and progress.
+Omitted slider bounds/step default to 0–100/1, checkbox to false and input to an empty
+string so a primitive renders sensibly with no properties set.
 
 While source tokens arrive, the compiler supplies implicit end tags for completed JSX
 start tags (including fragments and member tags) and auto-closes partial leaf lines, JSX
@@ -74,7 +79,8 @@ expressions and script blocks. Each
 complete line or valid partial program is published immediately as `ui.add`, and later
 revisions patch the same node identity with `ui.patch`. A script block written before a
 control therefore makes that control usable before the rest of the answer arrives.
-State is preserved across these streaming revisions.
+State is preserved across these streaming revisions. Hosts skip redundant redraws when
+only the capturing program changed shared state or a frame is identical to the last frame.
 
 `useSharedState(name, initial)` shares JSON data between script blocks in one mounted
 surface. Use the same initial value at all call sites. First initialization wins. Only

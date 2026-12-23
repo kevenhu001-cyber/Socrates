@@ -297,7 +297,47 @@ function autoCloseJs(source: string): string | undefined {
   return out;
 }
 
+const moduleSyntaxHint = /(?:^|[;{}\n])\s*(?:import|export)\b|\bimport\s*\(/;
+
+/** Guest programs are a single function body: module syntax and dynamic
+ * imports can never resolve in the isolate, so fail them at compile time. */
+function hasModuleSyntax(code: string) {
+  if (!moduleSyntaxHint.test(code)) return false;
+  try {
+    const ast = parse(code, {
+      sourceType: 'script',
+      allowReturnOutsideFunction: true,
+      plugins: ['jsx'],
+    });
+    let found = false;
+    const visit = (value: unknown) => {
+      if (found || !value || typeof value !== 'object') return;
+      const node = value as { type?: unknown; children?: unknown };
+      if (
+        node.type === 'ImportDeclaration' ||
+        node.type === 'ExportNamedDeclaration' ||
+        node.type === 'ExportDefaultDeclaration' ||
+        node.type === 'ExportAllDeclaration' ||
+        node.type === 'ImportExpression' ||
+        node.type === 'Import'
+      ) {
+        found = true;
+        return;
+      }
+      for (const child of Object.values(node)) {
+        if (Array.isArray(child)) child.forEach(visit);
+        else if (child && typeof child === 'object') visit(child);
+      }
+    };
+    visit(ast);
+    return found;
+  } catch {
+    return true;
+  }
+}
+
 function compileProgram(code: string): string | undefined {
+  if (hasModuleSyntax(code)) return undefined;
   try {
     // No bundling, imports, filesystem resolution or execution on the server.
     const result = transformSync(code, {
@@ -328,6 +368,13 @@ export function createUiCompiler() {
   let photos = 0;
   let budget = 1000;
   let remaining = 16000;
+  let lastCompile: { code: string; result: string | undefined } | undefined;
+  function compile(code: string) {
+    if (lastCompile?.code === code) return lastCompile.result;
+    const result = compileProgram(code);
+    lastCompile = { code, result };
+    return result;
+  }
   function value(n: Node, depth = 0): unknown {
     if (depth > 10 || --budget < 0) invalid();
     const child = (x: Node) => value(x, depth + 1);
@@ -515,7 +562,7 @@ export function createUiCompiler() {
         }
         const code = script.join('\n');
         if (!code.trim()) invalid();
-        const compiled = compileProgram(code);
+        const compiled = compile(code);
         if (!compiled) invalid();
         const parent = parents.at(-1);
         nodes.push({
@@ -552,7 +599,7 @@ export function createUiCompiler() {
         if (!code.trim()) return undefined;
         const closed = autoCloseJs(code);
         if (!closed || !/render\s*\(\s*[^\s)]/.test(closed)) return undefined;
-        const compiled = compileProgram(closed);
+        const compiled = compile(closed);
         if (!compiled) return undefined;
         const parent = parents.at(-1);
         return {

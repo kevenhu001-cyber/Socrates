@@ -1,10 +1,12 @@
 import { createContext } from 'react';
 
+type Listener = (origin?: object) => void;
+
 // One queue per mounted surface. Serializing dispatch lets two simultaneous
 // functional updates both observe the last accepted snapshot.
 export class ProgramState {
   private values = new Map<string, string>();
-  readonly listeners = new Set<() => void>();
+  readonly listeners = new Set<Listener>();
   private tail = Promise.resolve();
 
   enqueue(task: () => Promise<void>) {
@@ -15,7 +17,7 @@ export class ProgramState {
     return [...this.values];
   }
 
-  apply(changes: unknown, event: boolean) {
+  apply(changes: unknown, event: boolean, origin?: object) {
     if (!Array.isArray(changes) || changes.length > 32) throw new Error();
     const next = new Map(this.values);
     let changed = false;
@@ -36,7 +38,7 @@ export class ProgramState {
     if (next.size > 32 || JSON.stringify([...next]).length > 16000) throw new Error();
     if (changed) {
       this.values = next;
-      for (const notify of this.listeners) notify();
+      for (const notify of this.listeners) notify(origin);
     }
   }
 }

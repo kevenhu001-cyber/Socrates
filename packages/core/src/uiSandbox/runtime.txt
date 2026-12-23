@@ -66,7 +66,14 @@
       const label = String(p.label ?? children.flat(4).join(""));
       const handler = type === "button" ? p.onClick : p.onChange;
       const row = {id,parent,type,label,value:p.value ?? p.checked,min:p.min,max:p.max,step:p.step};
-      if (type === "metric") row.label = label + " " + p.value;
+      if (type === "slider" || type === "progress") {
+        const min = p.min ?? 0, max = p.max ?? 100, step = p.step ?? 1;
+        row.min = min; row.max = max; row.step = step;
+        if (row.value == null) row.value = min;
+      }
+      if (type === "checkbox" && row.value == null) row.value = false;
+      if (type === "input" && row.value == null) row.value = "";
+      if (type === "metric") row.label = p.value == null || p.value === "" ? label : label + " " + p.value;
       if (typeof handler === "function") handlers.set(id,handler);
       rows.push(row);
     }
@@ -83,5 +90,5 @@
     if (typeof next !== "function") throw Error("invalid program");
     create = next;
   }
-  return {draw,sync,event(id,value){handlers.get(id)?.(value)},load};
+  return Object.freeze({draw,sync,event(id,value){handlers.get(id)?.(value)},load});
 })

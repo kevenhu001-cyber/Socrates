@@ -15,6 +15,15 @@ describe('script sharing within one surface', () => {
     expect(second.snapshot()).toEqual([]);
     expect(updates).toBe(2);
   });
+  it('reports the writing program so it can skip a redundant redraw', () => {
+    const store = new ProgramState();
+    const writer = {};
+    const seen: Array<object | undefined> = [];
+    store.listeners.add((origin) => seen.push(origin));
+    store.apply([['n', '1']], false, writer);
+    store.apply([['n', '2']], true, writer);
+    expect(seen).toEqual([writer, writer]);
+  });
   it('rejects malformed or oversized batches atomically', () => {
     const store = new ProgramState();
     for (const pair of [
