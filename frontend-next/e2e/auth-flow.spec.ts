@@ -48,6 +48,7 @@ test('sign-in starts as one complete password form and keeps email across code m
   await expect(page.getByRole('link', { name: 'Continue with GitHub' })).toBeVisible();
   const email = page.getByRole('textbox', { name: 'Email', exact: true });
   await expect(email).toBeVisible();
+  await expect(email).toBeFocused();
   await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
 
   await email.fill('person@example.test');
@@ -57,6 +58,7 @@ test('sign-in starts as one complete password form and keeps email across code m
   await expect(email).toHaveValue('person@example.test');
   await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Email code' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Email code' })).toBeFocused();
 
   await page.getByRole('button', { name: 'Send code' }).click();
   await expect(page.getByText('Code sent. Check your email.')).toBeVisible();
@@ -66,4 +68,11 @@ test('sign-in starts as one complete password form and keeps email across code m
   await page.getByRole('button', { name: 'Back to password sign-in' }).click();
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   await expect(email).toHaveValue('person@example.test');
+  await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
+
+  await page.getByRole('button', { name: 'Recover your password' }).click();
+  await expect(page.getByRole('heading', { name: 'Recover your password' })).toBeVisible();
+  await expect(email).toBeFocused();
+  await page.getByRole('button', { name: 'Back to password sign-in' }).click();
+  await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
 });

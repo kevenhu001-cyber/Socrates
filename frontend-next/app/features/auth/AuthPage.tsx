@@ -46,6 +46,9 @@ export default function AuthPage() {
   const [notice, setNotice] = useState('');
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const emailInput = useRef<HTMLInputElement>(null);
+  const passwordInput = useRef<HTMLInputElement>(null);
+  const emailCodeInput = useRef<HTMLInputElement>(null);
+  const mfaCodeInput = useRef<HTMLInputElement>(null);
   const turnstileRef = useRef<TurnstileHandle>(null);
 
   const verification = useQuery({
@@ -167,6 +170,29 @@ export default function AuthPage() {
   useEffect(() => {
     if (androidCallback) window.history.replaceState(null, '', ANDROID_CALLBACK_PATH);
   }, [androidCallback]);
+
+  useEffect(() => {
+    if (verifyToken) return;
+    const frame = window.requestAnimationFrame(() => {
+      const hasEmail = Boolean(emailInput.current?.value.trim());
+      const target =
+        mode === 'password' || mode === 'register'
+          ? hasEmail
+            ? (passwordInput.current ?? emailInput.current)
+            : emailInput.current
+          : mode === 'code'
+            ? hasEmail
+              ? (emailCodeInput.current ?? emailInput.current)
+              : emailInput.current
+            : mode === 'reset'
+              ? passwordInput.current
+              : mode === 'mfa'
+                ? mfaCodeInput.current
+                : emailInput.current;
+      target?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [mode, verifyToken]);
 
   const headings: Record<AuthMode, string> = {
     password: t({ en: 'Welcome back', zh: '欢迎回来' }),
@@ -445,7 +471,6 @@ export default function AuthPage() {
                       type="email"
                       required
                       autoComplete="email"
-                      autoFocus
                       value={email}
                       onChange={(event) => setEmail(event.currentTarget.value)}
                     />
@@ -455,6 +480,7 @@ export default function AuthPage() {
                   <label className={styles.field}>
                     <span>{t({ en: 'Password', zh: '密码' })}</span>
                     <Input
+                      ref={passwordInput}
                       size="xl"
                       variant="soft"
                       pill
@@ -462,7 +488,6 @@ export default function AuthPage() {
                       type="password"
                       required
                       autoComplete={mode === 'password' ? 'current-password' : 'new-password'}
-                      autoFocus={mode === 'reset'}
                     />
                   </label>
                 )}
@@ -470,6 +495,7 @@ export default function AuthPage() {
                   <label className={styles.field}>
                     <span>{t({ en: 'Authentication code', zh: '验证码' })}</span>
                     <Input
+                      ref={mfaCodeInput}
                       size="xl"
                       variant="soft"
                       pill
@@ -477,7 +503,6 @@ export default function AuthPage() {
                       required
                       inputMode="text"
                       autoComplete="one-time-code"
-                      autoFocus
                     />
                   </label>
                 )}
@@ -486,6 +511,7 @@ export default function AuthPage() {
                     <label className={styles.field}>
                       <span>{t({ en: 'Email code', zh: '邮箱验证码' })}</span>
                       <Input
+                        ref={emailCodeInput}
                         size="xl"
                         variant="soft"
                         pill
