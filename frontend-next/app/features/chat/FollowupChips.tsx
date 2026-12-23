@@ -56,36 +56,37 @@ export function FollowupChips({
 }) {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
-  /* Selectors return primitives: a fresh object on every store read makes
-     React's external-store snapshot unstable in development. */
+  /* useAuiState compares snapshots with Object.is, so every selector must
+     return a primitive — a fresh object literal here re-renders on every
+     store emission and deadlocks the thread view in an infinite loop. */
   const tailId = useAuiState((state) => {
     const last = state.thread.messages.at(-1);
     return last && last.role === 'assistant' ? last.id : null;
   });
   const tailHash = useAuiState((state) => {
     const last = state.thread.messages.at(-1);
-    return last && last.role === 'assistant'
-      ? tailTextHash(messageText(last.content as unknown[]))
-      : '';
+    if (!last || last.role !== 'assistant') return null;
+    return tailTextHash(messageText(last.content as unknown[]));
   });
-  const tailUnsettled = useAuiState((state) => {
+  const unsettled = useAuiState((state) => {
     const last = state.thread.messages.at(-1);
     if (!last || last.role !== 'assistant') return false;
     const type = last.status?.type;
     return type === 'running' || type === 'incomplete' || type === 'requires-action';
   });
+  const tail = tailId && tailHash ? { id: tailId, hash: tailHash, unsettled } : null;
   const running = useAuiState((state) => state.thread.isRunning);
   /* Stopped and failed answers never mint questions: their text is partial,
      and a retry replaces the reply in place. The key pairs the position id
      with a hash of the displayed text: identical replies in different turns
      key apart, while a replacement under the same position misses instead
      of serving the old answer's questions. */
-  const enabled = Boolean(sessionId && tailId && !tailUnsettled && !running && !hidden);
+  const enabled = Boolean(sessionId && tail && !tail.unsettled && !running && !hidden);
   const query = useQuery({
-    queryKey: ['followups', sessionId, tailId, tailHash, language],
+    queryKey: ['followups', sessionId, tail?.id, tail?.hash, language],
     queryFn: () =>
       api<{ suggestions: Followup[] }>(
-        `/api/suggestions/followups?sessionId=${sessionId}&lang=${language}&tailHash=${tailHash}`,
+        `/api/v2/suggestions/followups?sessionId=${sessionId}&lang=${language}&tailHash=${tail?.hash}`,
       ),
     enabled,
     staleTime: Infinity,
