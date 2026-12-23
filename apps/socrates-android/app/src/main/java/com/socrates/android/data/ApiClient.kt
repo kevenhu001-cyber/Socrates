@@ -136,6 +136,8 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         const val DEFAULT_BASE_URL = "https://app.topodrive.top/api/v2"
         private const val PREFS_NAME = "socrates_api_session"
         private val TOKEN_REFRESH_LOCK = Any()
+        @Volatile private var lastFileRefreshRetryAt = 0L
+        private const val FILE_REFRESH_RETRY_WINDOW_MS = 60_000L
         private val AUTH_SCOPE_LOCK = Any()
         private val authSessionEpoch = java.util.concurrent.atomic.AtomicLong(0)
         @Volatile private var authGeneration: Long = 0
@@ -629,13 +631,22 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         require(maxBytes in 1..(25 * 1024 * 1024))
         /* The raw route answers 404 — not 401 — for an expired access token
            (optionalAuth treats it as anonymous), so the shared execute() never
-           refreshes. Retry once after a refresh; a genuine 404 simply repeats. */
+           refreshes. Retry once with a current token; the refresh itself is
+           time-bounded because a genuinely missing file must not burn the
+           sign-in rate-limit quota, while a plain retry stays cheap and
+           still succeeds once any recent refresh renewed the token. */
         var request = authorizedRequest("GET", "/files/$id/raw").build()
         var response = execute(request)
         if (response.code == 404) {
             val observed = request.header("Authorization")?.removePrefix("Bearer ")
             response.close()
-            if (!refreshTokens(observed)) throw apiException(404, "File not found")
+            val now = System.currentTimeMillis()
+            synchronized(TOKEN_REFRESH_LOCK) {
+                if (now - lastFileRefreshRetryAt >= FILE_REFRESH_RETRY_WINDOW_MS) {
+                    lastFileRefreshRetryAt = now
+                    refreshTokens(observed)
+                }
+            }
             request = authorizedRequest("GET", "/files/$id/raw").build()
             response = execute(request)
         }
