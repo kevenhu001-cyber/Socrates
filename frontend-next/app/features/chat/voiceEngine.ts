@@ -46,7 +46,7 @@ function recorderMimeType(): string {
     try {
       if (MediaRecorder.isTypeSupported(mime)) return mime;
     } catch {
-      /* some engines throw on malformed probes */
+      /* empty-catch: intentional — some engines throw on malformed probes */
     }
   }
   return '';
@@ -89,7 +89,7 @@ export async function startRecording(): Promise<RecorderHandle> {
     try {
       if (recorder.state !== 'inactive') recorder.stop();
     } catch {
-      /* already stopped */
+      /* empty-catch: intentional — the recorder may already be stopped */
     }
     stream.getTracks().forEach((track) => track.stop());
     void context.close().catch(() => {});
@@ -118,7 +118,7 @@ export async function startRecording(): Promise<RecorderHandle> {
         return;
       }
     } catch {
-      /* fall through to immediate produce */
+      /* empty-catch: intentional — a stopped recorder falls through to immediate produce */
     }
     produce();
   };

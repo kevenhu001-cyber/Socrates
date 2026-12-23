@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useAui } from '@assistant-ui/react';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { toast } from '../../ui/toast';
@@ -152,12 +153,27 @@ export function VoiceModeOverlay({ onClose }: { onClose: () => void }) {
 
         setPhaseBoth('transcribing');
         let text = '';
+        let unavailable = false;
         try {
           text = await transcribe(blob, language, controller.signal);
-        } catch {
-          /* fall through to the empty-text retry */
+        } catch (error) {
+          /* empty-catch: intentional — an unrecognized take simply re-listens;
+             but a missing transcription provider (501/404) means voice mode
+             can never send a turn, so it exits instead of looping forever. */
+          unavailable = error instanceof Error && /stt_(501|404)/.test(error.message);
         }
         if (dead.current) return;
+        if (unavailable) {
+          toast({
+            message: t({
+              en: 'Voice transcription is not configured on this server.',
+              zh: '此服务器未配置语音转写。',
+            }),
+            tone: 'error',
+          });
+          onClose();
+          return;
+        }
         if (!text) {
           setHint(t({ en: 'Did not catch that — try again.', zh: '没听清——再说一次。' }));
           continue;
@@ -236,7 +252,10 @@ export function VoiceModeOverlay({ onClose }: { onClose: () => void }) {
     speaking: t({ en: 'Speaking — tap the mic to interrupt.', zh: '正在播报——点麦克风可打断。' }),
   }[phase];
 
-  return (
+  /* Rendered through a portal: the composer footer uses backdrop filtering,
+     which makes it the containing block for fixed descendants and would clip
+     the overlay to the footer strip. */
+  return createPortal(
     <div className={styles.voiceOverlay} role="dialog" aria-modal="true" aria-label={t({ en: 'Voice conversation', zh: '语音对话' })}>
       <button
         type="button"
@@ -286,7 +305,8 @@ export function VoiceModeOverlay({ onClose }: { onClose: () => void }) {
           {statusText}
         </p>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
