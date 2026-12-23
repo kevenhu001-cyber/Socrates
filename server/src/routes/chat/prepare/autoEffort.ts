@@ -72,6 +72,10 @@ export function inferAutoReasoningEffort(input: {
   const index = lastUserIndex(input.messages);
   if (index < 0) return undefined;
   const { text, hasParts } = messageTextAndParts(input.messages[index]);
+  /* The client inlines attachments as text pointers, so a turn carrying a
+     file does not set hasParts — detect the pointer before stripping it,
+     or "继续" plus a PDF would read as small talk once the pointer is gone. */
+  const hasAttachment = hasParts || /^\[Attached file:/m.test(text);
   const trimmed = stripAttachmentPointers(text).trim();
   if (!trimmed) return undefined;
 
@@ -79,7 +83,7 @@ export function inferAutoReasoningEffort(input: {
 
   if (
     input.mode === 'chat' &&
-    !hasParts &&
+    !hasAttachment &&
     trimmed.length <= 30 &&
     CASUAL.test(trimmed.replace(/\s+/g, ' '))
   ) {

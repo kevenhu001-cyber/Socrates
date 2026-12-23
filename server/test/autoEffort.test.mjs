@@ -75,3 +75,8 @@ test('attachment filenames are not user intent', () => {
   /* The filename may not trigger it, but the user's own words still can. */
   assert.equal(turn(`推导一下这份文件里的公式\n\n${pointer}`), 'high');
 });
+
+test('a casual word carrying a file is not small talk', () => {
+  const pointer = '[Attached file: "notes.pdf" (application/pdf, 1024 bytes) — fileId: abc. Call read_attachment with this fileId to read its contents.]';
+  assert.equal(turn(`继续\n\n${pointer}`), undefined);
+});
