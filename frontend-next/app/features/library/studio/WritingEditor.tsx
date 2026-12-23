@@ -260,11 +260,18 @@ export default function WritingEditor({
                   })}
                   onChange={(event) => setCustom(event.currentTarget.value)}
                   onKeyDown={(event) => {
-                    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                    /* Safari reports IME confirmation Enter as keyCode 229
+                       without isComposing — swallow both or the rewrite
+                       starts before the final characters are committed. */
+                    if (
+                      event.key !== 'Enter' ||
+                      event.nativeEvent.isComposing ||
+                      (event as unknown as { keyCode: number }).keyCode === 229
+                    )
+                      return;
                     const text = custom.trim();
                     if (!text) return;
                     event.preventDefault();
-                    setCustom('');
                     void rewrite(text);
                   }}
                 />
