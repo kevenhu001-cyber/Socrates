@@ -11,6 +11,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
+import type { Components } from 'react-markdown';
 import type { IntelligentUiNode } from '@socrates/core/intelligentUi';
 import {
   learningUiIssues,
@@ -45,6 +46,20 @@ import styles from '../chat.module.css';
  * surface, not the tutor's full-screen scaffolds. Quiz grading stays shared;
  * incorrect answers are also written to the cross-session mistake store.
  */
+
+const explanationComponents: Components = {
+  a: ({ node: _node, href, ...props }) => {
+    void _node;
+    const external = typeof href === 'string' && /^https?:\/\//i.test(href);
+    return (
+      <a
+        href={href}
+        {...props}
+        {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+      />
+    );
+  },
+};
 
 function useStrings() {
   const language = usePreferences((state) => state.language);
@@ -229,7 +244,7 @@ function Quiz({ card }: { card: LearningUiNode }) {
               </button>
               {explanation && (
                 <div className={styles.surfaceLearnOptionExplanation}>
-                  <RichText text={explanation} />
+                  <RichText text={explanation} components={explanationComponents} />
                 </div>
               )}
             </div>
@@ -294,7 +309,7 @@ function Quiz({ card }: { card: LearningUiNode }) {
               <Text size="xs" c="dimmed">
                 {strings.quizExplanation}
               </Text>
-              <RichText text={card.explanation} />
+              <RichText text={card.explanation} components={explanationComponents} />
             </div>
           )}
           {recordState === 'saving' && (
