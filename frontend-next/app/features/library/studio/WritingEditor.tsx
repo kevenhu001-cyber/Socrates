@@ -120,6 +120,7 @@ export default function WritingEditor({
     const { start, end, replacement } = review;
     if (apply && replacement) {
       setUndo(value.body);
+      setCustom('');
       onChange({
         ...value,
         body: value.body.slice(0, start) + replacement + value.body.slice(end),
