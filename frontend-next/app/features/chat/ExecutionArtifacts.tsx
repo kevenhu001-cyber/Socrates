@@ -283,7 +283,14 @@ export function TranscriptImage({ src, alt }: { src?: string; alt?: string }) {
   const id = src && rawReference.exec(src)?.[1];
   if (!id) return <img src={src} alt={alt ?? ''} loading="lazy" decoding="async" />;
   const file = files.find(({ entry }) => entry.id === id && isImageEntry(entry));
-  return file ? <FileTile file={file} alt={alt} /> : <>{alt}</>;
+  if (file) return <FileTile file={file} alt={alt} />;
+  /* Unregistered same-origin file references still render: the server
+     authorizes the raw endpoint per user, so nothing cross-user can load,
+     and a guessed id degrades to a broken image rather than a link into the
+     authenticated viewer — which is exactly why the viewer stays gated on
+     the registry above. Generated images reach this path whenever the turn
+     is reloaded without live artifact frames. */
+  return <img src={src} alt={alt ?? ''} loading="lazy" decoding="async" />;
 }
 
 export function isFileReference(href: string | undefined): href is string {

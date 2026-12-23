@@ -9,7 +9,12 @@ import { requireAuth } from '../../middleware/auth.js';
 import { getActiveApiKey } from '../../services/core/apiKey.js';
 import { callChatCompletion } from '../../services/core/llm/complete.js';
 import { BadRequest, NotFound } from '../../lib/errors.js';
-import { ensureUploadDirectory, UPLOAD_DIR } from '../../lib/uploadStorage.js';
+import {
+  ImageProviderError,
+  requestImageGeneration,
+  resolveImageModel,
+  storeGeneratedImage,
+} from '../../services/core/imageGeneration.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -20,50 +25,6 @@ const owned = (id: string, userId: string, type: string) =>
 const imageSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const maxUserBytes = Number(process.env.FILES_USER_QUOTA_BYTES) || 250 * 1024 * 1024;
 
-async function storeGeneratedImage(userId: string, prompt: string, encoded: string) {
-  const bytes = Buffer.from(encoded, 'base64');
-  if (
-    bytes.length < 8 ||
-    bytes.length > 25 * 1024 * 1024 ||
-    !bytes.subarray(0, 8).equals(imageSignature)
-  )
-    throw new BadRequest('Invalid PNG image response');
-  await ensureUploadDirectory();
-  /* The filename is server-generated (randomUUID) and never derived from
-     request input; `wx` refuses to follow a pre-planted symlink and 0600
-     keeps the bytes readable only by this process. */
-  const storagePath = path.join(UPLOAD_DIR, `${crypto.randomUUID()}.png`);
-  // lgtm[js/http-to-file-access] -- Provider output is signature-checked, size-bounded, and written under the private upload root with a server-generated filename.
-  await fs.writeFile(storagePath, bytes, { flag: 'wx', mode: 0o600 });
-  try {
-    const row = await getDb().transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`);
-      const [used] = await tx
-        .select({ total: sql<number>`coalesce(sum(${files.size}), 0)` })
-        .from(files)
-        .where(eq(files.userId, userId));
-      if (Number(used?.total || 0) + bytes.length > maxUserBytes)
-        throw new BadRequest('Storage quota exceeded');
-      const [created] = await tx
-        .insert(files)
-        .values({
-          userId,
-          name: `${prompt.slice(0, 60)}.png`,
-          mimeType: 'image/png',
-          size: bytes.length,
-          kind: 'image',
-          sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
-          storagePath,
-        })
-        .returning();
-      return created;
-    });
-    return { id: row.id, name: row.name, url: `/api/files/${row.id}/raw` };
-  } catch (error) {
-    await fs.unlink(storagePath).catch(() => {});
-    throw error;
-  }
-}
 
 // Assistants and sites use the existing versioned artifact store. The type
 // discriminator keeps these resources out of each other's editor routes.
@@ -277,41 +238,29 @@ router.post('/images', async (req, res, next) => {
     const prompt = text(req.body?.prompt, 4000);
     if (!prompt) throw new BadRequest('prompt is required');
     const provider = await getActiveApiKey(req.userId!);
-    const model = process.env.IMAGE_MODEL || text(req.body?.model, 120);
+    const model =
+      process.env.IMAGE_MODEL || text(req.body?.model, 120) || (await resolveImageModel(req.userId!));
     if (!provider?.keyPlaintext || !model)
       return res.status(503).json({
         code: 'IMAGE_PROVIDER_NOT_CONFIGURED',
         message: 'Configure an image model in settings (IMAGE_MODEL) and an active provider.',
       });
-    const endpoint =
-      provider.url.replace(/\/(chat\/completions|responses)\/?$/, '').replace(/\/$/, '') +
-      '/images/generations';
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${provider.keyPlaintext}`,
-        'Content-Type': 'application/json',
-        'Accept-Encoding': 'identity',
-      },
-      body: JSON.stringify({ model, prompt, size: '1024x1024', response_format: 'b64_json' }),
-      signal: AbortSignal.timeout(120_000),
-    });
-    const data = (await response.json()) as {
-      data?: { b64_json?: string }[];
-      error?: { message?: string };
-    };
-    if (!response.ok)
-      return res.status(502).json({
-        code: 'IMAGE_PROVIDER_ERROR',
-        message: data.error?.message || `Image provider returned ${response.status}`,
-      });
-    const encoded = data.data?.[0]?.b64_json;
-    if (!encoded)
-      return res.status(502).json({
-        code: 'IMAGE_FORMAT_UNSUPPORTED',
-        message: 'Image provider must return b64_json.',
-      });
-    res.status(201).json(await storeGeneratedImage(req.userId!, prompt, encoded));
+    try {
+      const encoded = await requestImageGeneration(
+        { url: provider.url, keyPlaintext: provider.keyPlaintext },
+        model,
+        prompt,
+      );
+      res.status(201).json(await storeGeneratedImage(req.userId!, prompt, encoded));
+    } catch (error) {
+      if (error instanceof ImageProviderError) {
+        return res.status(502).json({
+          code: error.message === 'Image provider must return b64_json.' ? 'IMAGE_FORMAT_UNSUPPORTED' : 'IMAGE_PROVIDER_ERROR',
+          message: error.message,
+        });
+      }
+      throw error;
+    }
   } catch (error) {
     next(error);
   }
