@@ -576,6 +576,7 @@ const RUNNING_TITLES = {
   code_interpreter: { en: 'Running code', zh: '正在运行代码' },
   read_attachment: { en: 'Reading file', zh: '正在读取文件' },
   image_search: { en: 'Searching for images', zh: '正在搜索图片' },
+  generate_image: { en: 'Generating image', zh: '正在生成图片' },
   render_intelligent_ui: { en: 'Creating interactive view', zh: '正在生成交互视图' },
   patch_intelligent_ui: { en: 'Updating interactive view', zh: '正在更新交互视图' },
   start_deep_research: { en: 'Starting deep research', zh: '正在启动深度调研' },
@@ -583,7 +584,7 @@ const RUNNING_TITLES = {
 } as const;
 
 function glyphForTool(toolName: string, web: boolean, visualTool: boolean): { Glyph: UiIcon } {
-  if (toolName === 'image_search') return { Glyph: PhotosIcon };
+  if (toolName === 'image_search' || toolName === 'generate_image') return { Glyph: PhotosIcon };
   if (toolName === 'web_search') return { Glyph: SearchIcon };
   if (toolName === 'start_deep_research') return { Glyph: ResearchIcon };
   if (web) return { Glyph: GlobeIcon };

@@ -42,7 +42,8 @@ export function messageFiles(message: StoredMessage): ConversationFile[] {
     for (const item of message.toolCalls ?? []) {
       if (!item || typeof item !== 'object') continue;
       const tool = item as Record<string, unknown>;
-      if ((tool.name ?? tool.tool ?? tool.toolName) !== 'code_interpreter') continue;
+      const toolName = tool.name ?? tool.tool ?? tool.toolName;
+      if (toolName !== 'code_interpreter' && toolName !== 'generate_image') continue;
       for (const { id, name, mimeType, kind } of executionArtifactsOf(tool)) {
         if (files.has(id) && name === id && !mimeType) continue;
         files.set(id, {

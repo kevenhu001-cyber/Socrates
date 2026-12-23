@@ -276,6 +276,7 @@ const MAX_SCHEMA_DEPTH = 8;
 const TOOL_ARGUMENT_ALIASES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   web_search: { q: 'query', search_query: 'query', keyword: 'query' },
   image_search: { q: 'query', search_query: 'query', keyword: 'query', term: 'query' },
+  generate_image: { description: 'prompt', text: 'prompt', caption: 'prompt' },
   read_attachment: { file_id: 'fileId' },
   code_interpreter: { script: 'code', python: 'code', source: 'code' },
 };
@@ -875,6 +876,10 @@ const TOOL_NAME_ALIASES: Record<string, string> = {
   image_search: 'image_search',
   search_images: 'image_search',
   search_image: 'image_search',
+  generate_image: 'generate_image',
+  image_generation: 'generate_image',
+  create_image: 'generate_image',
+  text_to_image: 'generate_image',
   web_image_search: 'image_search',
   find_images: 'image_search',
   bing_images: 'image_search',
