@@ -349,11 +349,11 @@ function EntryMenu({
       <Menu.Dropdown className={styles.entryMenu}>
         <Menu.Item
           leftSection={
-            isStudioType(entry.kind) ? <PencilIcon size={16} /> : <PreviewIcon size={16} />
+            libraryEditorPath(entry) ? <PencilIcon size={16} /> : <PreviewIcon size={16} />
           }
           onClick={onPreview}
         >
-          {isStudioType(entry.kind)
+          {libraryEditorPath(entry)
             ? t({ en: 'Edit', zh: '编辑' })
             : t({ en: 'Preview', zh: '预览' })}
         </Menu.Item>
