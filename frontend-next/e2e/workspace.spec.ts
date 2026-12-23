@@ -3063,7 +3063,7 @@ test('saved execution captions describe code and search without exposing code', 
   await expect(trace).not.toContainText('print(');
 });
 
-test('completed tool work settles into one compact inline activity card', async ({ page }, testInfo) => {
+test('completed tool work settles into one quiet inline trace', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const { errors } = await fixture(page);
   await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
@@ -3079,13 +3079,6 @@ test('completed tool work settles into one compact inline activity card', async 
             role: 'assistant',
             rawText: 'The release adds a clearer source audit and faster search summaries.',
             toolCalls: [
-              {
-                id: 'tool-card-github',
-                name: 'github_list_repos',
-                status: 'completed',
-                input: {},
-                output: 'Accessible repositories',
-              },
               {
                 id: 'tool-card-search',
                 name: 'web_search',
@@ -3124,16 +3117,15 @@ test('completed tool work settles into one compact inline activity card', async 
   const answer = page.locator('[data-author="assistant"]').last();
   const trace = answer.locator('[data-tool-run-trace]');
   await expect(trace).toBeVisible();
-  await expect(trace).toHaveCSS('border-top-width', '1px');
+  await expect(trace).toHaveCSS('border-top-width', '0px');
+  await expect(trace).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const trigger = trace.getByRole('button');
   await expect(trigger).toHaveCSS('border-top-width', '0px');
-  const collapsedBox = (await trace.boundingBox())!;
-  expect(collapsedBox.height).toBeLessThanOrEqual(44);
-  expect(collapsedBox.width).toBeGreaterThan(560);
+  await expect(trigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect((await trace.boundingBox())!.height).toBeLessThan(40);
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-  await expect(trace.getByText('Used 4 tools', { exact: true })).toBeVisible();
+  await expect(trace.getByText('Used 3 tools', { exact: true })).toBeVisible();
   await expect(trace.getByText('4 sites · 2.5s', { exact: true })).toBeVisible();
-  await expect(trace.locator('img[src*="github"]').first()).toBeVisible();
   await expect(trace.getByText('Searched the web', { exact: true })).toBeHidden();
 
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -3151,9 +3143,8 @@ test('completed tool work settles into one compact inline activity card', async 
   await expect(trace.getByText('release notes', { exact: true })).toBeVisible();
   await expect(trace.getByText('Read a web page', { exact: true })).toBeVisible();
   await expect(trace.getByText('docs.example.com', { exact: true })).toBeVisible();
-  await expect(trace.getByText('Listed GitHub repositories', { exact: true })).toBeVisible();
   await expect(trace.getByText('Ran code', { exact: true })).toBeVisible();
-  await expect(trace.getByRole('listitem')).toHaveCount(4);
+  await expect(trace.getByRole('listitem')).toHaveCount(3);
   await page.screenshot({
     path: testInfo.outputPath('tool-trace-expanded.png'),
     animations: 'disabled',
@@ -3171,7 +3162,7 @@ test('completed tool work settles into one compact inline activity card', async 
     ),
   );
   await page.reload();
-  await expect(page.getByText('使用了 4 个工具', { exact: true })).toBeVisible();
+  await expect(page.getByText('使用了 3 个工具', { exact: true })).toBeVisible();
   await expect(page.getByText('4 个网站 · 2.5s', { exact: true })).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('tool-trace-phone-zh.png'),

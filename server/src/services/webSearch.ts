@@ -27,8 +27,8 @@ export const WEB_SEARCH_TOOL = {
       '- Verification of specific binary facts ("did X happen?", "who currently holds role Y?").\n' +
       '- Looking up a specific person, company, paper, or product by name.\n\n' +
       '## When NOT to call\n' +
-      '- Stable concepts, definitions, code review, or facts you can answer confidently without fresh evidence.\n' +
-      '- Ordinary arithmetic or unit conversion you can perform reliably; use code_interpreter only for substantial computation.\n' +
+      '- Conceptual questions, definitions, code review, anything you can answer from training.\n' +
+      '- Math, arithmetic, unit conversion — use code_interpreter.\n' +
       '- Questions whose answer you already have from a previous tool call in this turn.\n' +
       '- Queries that match the system-injected [Referenced page] block — that content is already in your context.\n\n' +
       '## Query construction\n' +
@@ -47,7 +47,8 @@ export const WEB_SEARCH_TOOL = {
       properties: {
         query: {
           type: 'string',
-          description: 'The search query (specific and concise).',
+          description:
+            'The search query (specific and concise).',
           minLength: 1,
           maxLength: 200,
         },

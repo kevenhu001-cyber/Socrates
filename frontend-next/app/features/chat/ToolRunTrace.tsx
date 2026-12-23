@@ -20,8 +20,6 @@ export interface ToolRunStepView {
   title: string;
   target: string;
   meta: string;
-  mark?: string;
-  markMono?: boolean;
 }
 
 export interface ToolRunView {
@@ -31,10 +29,9 @@ export interface ToolRunView {
 }
 
 /**
- * The settled form of a turn's tool work: one compact inline activity card in
- * the answer's own column. Its header reports outcome, evidence and timing;
- * one level of disclosure lists each step without exposing raw arguments or
- * output.
+ * The settled form of a turn's tool work: one quiet line in the answer's own
+ * column, never a card. The line reports the outcome and timing; its inline
+ * disclosure lists each step without exposing raw arguments or output.
  */
 export function ToolRunTrace({ run, fileId }: Readonly<{ run: ToolRunView; fileId?: unknown }>) {
   const t = useLanguage();
@@ -44,32 +41,27 @@ export function ToolRunTrace({ run, fileId }: Readonly<{ run: ToolRunView; fileI
   if (!lead) return null;
   const LeadIcon = viewed ? PhotosIcon : lead.Icon;
   const title = viewed ? t({ en: 'Viewed 1 image', zh: '已查看 1 张图像' }) : run.title;
-  const leadMark = viewed ? undefined : lead.mark;
   const line = (
     <TraceLine className={styles.runHeader}>
-      <TraceIcon className={styles.runIcon} data-mark={leadMark ? true : undefined}>
-        {leadMark ? (
-          <img
-            className={styles.runMark}
-            data-mono={lead.markMono || undefined}
-            src={leadMark}
-            alt=""
-            width={16}
-            height={16}
-          />
-        ) : (
-          <LeadIcon size={16} />
-        )}
+      <TraceIcon className={styles.runIcon}>
+        <LeadIcon size={18} />
       </TraceIcon>
       <TraceTitle className={styles.runTitle}>
         <bdi title={title}>{title}</bdi>
       </TraceTitle>
-      {run.detail && <TraceDescription className={styles.runDetail}>{run.detail}</TraceDescription>}
+      {run.steps.length > 1 && run.detail && (
+        <>
+          <span className={styles.runDot} aria-hidden>
+            ·
+          </span>
+          <TraceDescription className={styles.runDetail}>{run.detail}</TraceDescription>
+        </>
+      )}
     </TraceLine>
   );
   if (!viewed && run.steps.length === 1 && !lead.target) {
     return (
-      <Trace className={styles.runTrace} data-tool-run-trace>
+      <Trace className={styles.runTrace} data-tool-run-trace title={run.detail || undefined}>
         {line}
       </Trace>
     );
@@ -107,6 +99,7 @@ export function ToolRunTrace({ run, fileId }: Readonly<{ run: ToolRunView; fileI
       {run.steps.length === 1 ? (
         <TraceCollapsibleContent className={styles.targetDetail}>
           <bdi>{lead.target}</bdi>
+          {run.detail && <span> · {run.detail}</span>}
         </TraceCollapsibleContent>
       ) : (
         <TraceCollapsibleContent className={styles.runContent} role="list">
@@ -115,18 +108,7 @@ export function ToolRunTrace({ run, fileId }: Readonly<{ run: ToolRunView; fileI
             return (
               <div key={step.id} className={styles.runStep} role="listitem">
                 <span className={styles.runStepIcon} aria-hidden>
-                  {step.mark ? (
-                    <img
-                      className={styles.runStepMark}
-                      data-mono={step.markMono || undefined}
-                      src={step.mark}
-                      alt=""
-                      width={15}
-                      height={15}
-                    />
-                  ) : (
-                    <StepIcon size={15} />
-                  )}
+                  <StepIcon size={16} />
                 </span>
                 <span className={styles.runStepText}>
                   <span className={styles.runStepTitle}>{step.title}</span>

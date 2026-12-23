@@ -21,7 +21,7 @@ export const SEARCH_CONNECTORS_TOOL = {
   function: {
     name: TOOL_NAMES.searchConnectors,
     description:
-      'Search the connected-app actions available to this user (for example calendar events, mail search, repos, notes). Use it proactively before asking the user to paste or export data when the request depends on connected-account information or actions. Returns matching exact tool names, a short description and a compact argument summary. Matching tools become callable on the next step. Call get_connector_spec with an exact result name when you need the full schema or a verified example.',
+      'Search the connected-app actions available to this user (for example calendar events, mail search, repos, notes). Returns matching exact tool names, a short description and a compact argument summary. Matching tools become callable on the next step. Call get_connector_spec with an exact result name when you need the full schema or a verified example.',
     parameters: {
       type: 'object',
       additionalProperties: false,

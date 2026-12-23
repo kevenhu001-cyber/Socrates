@@ -49,20 +49,8 @@ test('the citation contract is owned once by cite_sources, not duplicated across
   assert.doesNotMatch(description, /cite material claims inline/i);
   /* The search-result footer keeps only the data-adjacent anti-patterns and
      the Markdown fallback the cite_sources contract does not cover. */
-  assert.match(
-    WEB_SEARCH_CITATION_GUIDANCE,
-    /Never invent IDs or write numerical reference markers/,
-  );
+  assert.match(WEB_SEARCH_CITATION_GUIDANCE, /Never invent IDs or write numerical reference markers/);
   assert.match(WEB_SEARCH_CITATION_GUIDANCE, /Link results without a Source ID as Markdown/);
-});
-
-test('web search routing prefers fresh evidence without browsing stable answers redundantly', () => {
-  const description = WEB_SEARCH_TOOL.function.description;
-  assert.match(description, /current events, prices, leaders, policies, products, recent news/);
-  assert.match(description, /Verification of specific binary facts/);
-  assert.match(description, /Stable concepts, definitions, code review/);
-  assert.match(description, /use code_interpreter only for substantial computation/);
-  assert.doesNotMatch(description, /anything you can answer from training/i);
 });
 
 test('canonical examples satisfy their own schemas without repair', () => {

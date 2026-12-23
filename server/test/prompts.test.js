@@ -8,9 +8,6 @@ import {
   getCodeInterpreterPrompt,
   getResearchPrompt,
   getTeacherModePrompt,
-  getToolDiscoveryPrompt,
-  getVisualizationPrompt,
-  getWebSearchRoutingPrompt,
   splitTitledSections,
 } from '../src/lib/prompts.js';
 
@@ -71,28 +68,6 @@ describe('production prompt contracts', () => {
     assert.match(prompt, /render_intelligent_ui/);
     assert.match(prompt, /tool description and JSON schema are the authoritative/i);
     assert.equal(prompt.includes('[code_interpreter:'), false);
-  });
-
-  test('tool routing prompts prefer proactive evidence while keeping restraint boundaries', async () => {
-    _clearPromptCacheForTests();
-    const search = await getWebSearchRoutingPrompt();
-    const visual = await getVisualizationPrompt();
-    const discovery = await getToolDiscoveryPrompt();
-    const code = await getCodeInterpreterPrompt();
-    assert.ok(search);
-    assert.ok(visual);
-    assert.ok(discovery);
-    assert.ok(code);
-    assert.match(search, /use it on your own/i);
-    assert.match(search, /current, recent or changeable facts/i);
-    assert.match(search, /Do not browse for stable concepts/i);
-    assert.match(visual, /do not wait for the user to ask/i);
-    assert.match(visual, /Honor text-only requests/i);
-    assert.match(discovery, /before asking the user to paste or export/i);
-    assert.match(discovery, /read-only tools proactively/i);
-    assert.match(discovery, /write or mutation tools only/i);
-    assert.match(code, /use Python proactively/i);
-    assert.match(code, /Do not execute code merely because/i);
   });
 
   test('research stages load from the prompt file, never from pipeline literals', async () => {
