@@ -136,7 +136,8 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         const val DEFAULT_BASE_URL = "https://app.topodrive.top/api/v2"
         private const val PREFS_NAME = "socrates_api_session"
         private val TOKEN_REFRESH_LOCK = Any()
-        @Volatile private var lastFileRefreshRetryAt = 0L
+        /* Negative start: elapsedRealtime() counts from boot, and zero would read as a refresh at boot time. */
+        @Volatile private var lastFileRefreshRetryAt = -FILE_REFRESH_RETRY_WINDOW_MS
         private const val FILE_REFRESH_RETRY_WINDOW_MS = 60_000L
         private val AUTH_SCOPE_LOCK = Any()
         private val authSessionEpoch = java.util.concurrent.atomic.AtomicLong(0)
