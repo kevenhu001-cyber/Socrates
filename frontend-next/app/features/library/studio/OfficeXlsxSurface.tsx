@@ -111,10 +111,14 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
         setSelected({ row: editing.row, col: editing.col });
         setEditing(null);
         if (move) {
-          setSelected((cell) => ({
-            row: Math.max(0, cell.row + move.row),
-            col: Math.max(0, cell.col + move.col),
-          }));
+          setSelected((cell) => {
+            const next = {
+              row: Math.max(0, cell.row + move.row),
+              col: Math.max(0, cell.col + move.col),
+            };
+            setVisibleRows((count) => Math.max(count, next.row + 1));
+            return next;
+          });
         }
       },
       [editing, writeCell],
@@ -157,10 +161,17 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
         const rows = sheet.rows.length;
         const move = (dr: number, dc: number) => {
           event.preventDefault();
-          setSelected((cell) => ({
-            row: Math.min(rows - 1, Math.max(0, cell.row + dr)),
-            col: Math.min(Math.max(0, cols - 1), Math.max(0, cell.col + dc)),
-          }));
+          setSelected((cell) => {
+            const next = {
+              row: Math.min(rows - 1, Math.max(0, cell.row + dr)),
+              col: Math.min(Math.max(0, cols - 1), Math.max(0, cell.col + dc)),
+            };
+            /* the window follows the selection — keyboard movement must never
+               land on an unmounted row, or Delete/typing would act on a cell
+               the user cannot see */
+            setVisibleRows((count) => Math.max(count, next.row + 1));
+            return next;
+          });
         };
         if (event.key === 'ArrowUp') return move(-1, 0);
         if (event.key === 'ArrowDown') return move(1, 0);
