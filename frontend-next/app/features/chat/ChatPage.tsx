@@ -88,6 +88,7 @@ import { DraftAttachmentRecovery } from './DraftAttachmentRecovery';
 import { ConversationFileDock, ConversationOutputsMenu } from './ConversationFileDock';
 import { conversationOutputs, type ConversationFile } from './conversationFiles';
 import { DictationButton, setComposerText } from './Dictation';
+import { VoiceModeOverlay, voiceModeAvailable } from './VoiceModeOverlay';
 import { composerPromptInsertion } from './composerPrompt';
 import { TemplatesManager, useSlashTemplates } from './composerTools';
 import { ResearchTimeline } from './ResearchExperience';
@@ -100,6 +101,7 @@ import { conversationQuery } from './sessionQueries';
 import { fetchProjects } from '../projects/api';
 import { ShareConversationContext, type MessageActionHandlers } from './sessionContext';
 import {
+  WaveformIcon,
   CopyIcon,
   ExternalLinkIcon,
   TrashIcon,
@@ -1299,6 +1301,7 @@ function ConversationComposer({
   const aui = useAui();
   const { addLibraryFile, selectedConnectors, toggleConnector } = conversation;
   const root = useRef<HTMLFormElement | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const incognito = useIncognito((state) => state.on);
   const sendBlocked = useAuiState((state) => state.thread.isSendDisabled);
   const handoffPreviousDraft = useRef<string | null>(null);
@@ -1679,6 +1682,7 @@ function ConversationComposer({
 
   return (
     <div className={styles.composeArea}>
+      {voiceOpen && <VoiceModeOverlay onClose={() => setVoiceOpen(false)} />}
       {slash.menu}
       {!incognito && userId && draftKey && (
         <DraftAttachmentRecovery
@@ -1861,6 +1865,17 @@ function ConversationComposer({
             ))}
           </div>
           <div className={styles.composerOptions}>
+            {voiceModeAvailable() && !incognito && (
+              <button
+                type="button"
+                className={styles.voiceEntry}
+                aria-label={t({ en: 'Start voice conversation', zh: '开始语音对话' })}
+                title={t({ en: 'Voice conversation', zh: '语音对话' })}
+                onClick={() => setVoiceOpen(true)}
+              >
+                <WaveformIcon size={18} data-no-autosize />
+              </button>
+            )}
             <DictationButton
               composer={root}
               voiceShortcut={Boolean(mobile)}
