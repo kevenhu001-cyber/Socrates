@@ -666,19 +666,19 @@
   --sc-desktop-ink: #ffffff;
   --sc-desktop-subtle: var(--gray-700);
   --sc-dark-inset-surface: #212121;
-  /* Dark phone roles: true-black conversation canvas, raised #303030
-     composer and floating controls, #1b1b1b segmented track with a #212121
-     thumb, #383838 selected row, #cdcdcd muted chrome labels, #afafaf input
-     placeholder and the neutral user bubble. */
+  /* Dark phone roles: lifted #0e0e0e conversation canvas, raised #212121
+     composer, #303030 floating controls, #1b1b1b segmented track with a
+     #212121 thumb, #383838 selected row, #cdcdcd muted chrome labels,
+     #afafaf input placeholder and the neutral user bubble. */
   --sc-voice-confirm: var(--sc-action);
   --sc-composer-token: #b6c8f6;
   --sc-composer-icon: #ffffff;
   --sc-phone-mode-muted: #cdcdcd;
-  --sc-phone-chat: #000000;
-  --sc-phone-editor: #303030;
+  --sc-phone-chat: #0e0e0e;
+  --sc-phone-editor: #212121;
   --sc-phone-editor-edge: transparent;
   --sc-phone-menu: #2a2a29;
-  --sc-phone-text: #ededed;
+  --sc-phone-text: #ffffff;
   --sc-phone-muted: #afafaf;
   --sc-phone-dimmed: #afafaf;
   --sc-phone-bubble: var(--sc-bubble);
@@ -728,8 +728,8 @@
   }
   :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
     /* Every phone page canvas — chat, plugins, scheduled tasks — shares the
-       true-black conversation stage. */
-    --sc-canvas: #000000;
+       lifted #0e0e0e conversation stage; the desktop stage stays true black. */
+    --sc-canvas: #0e0e0e;
   }
 }
 

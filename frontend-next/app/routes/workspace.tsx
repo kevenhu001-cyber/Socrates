@@ -624,7 +624,7 @@ export default function Workspace() {
             aria-haspopup="dialog"
           >
             {homePage ? (
-              <PanelIcon size={24} />
+              <PanelIcon size={20} />
             ) : activeThread ? (
               <MobileMenuIcon size={24} />
             ) : pluginsPage || tasksPage ? (
@@ -633,6 +633,11 @@ export default function Workspace() {
               <MobileMenuIcon size={24} />
             )}
           </IconButton>
+          {homePage && account.data && (
+            <div className={styles.mobileModeCenter}>
+              <ChatModeSwitch className={styles.phoneModeSwitch} />
+            </div>
+          )}
           <MobileHeaderContent
             showSlot={activeThread || pluginsPage || Boolean(account.data && homePage)}
             account={account.data}
@@ -959,7 +964,6 @@ function Navigation({
         </div>
         <div className={styles.navFooter}>
           <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} mobile />
-          <ChatModeSwitch className={styles.phoneModeSwitch} onSelect={onNavigate} />
         </div>
       </div>
     );

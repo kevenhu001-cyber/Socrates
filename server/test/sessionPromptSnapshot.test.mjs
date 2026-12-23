@@ -231,7 +231,7 @@ test('per-hop mutable state never enters the byte-stable system prompt', async (
      entire conversation. They travel in the ephemeral tail note instead. */
   assert.equal(first[0].content, second[0].content);
   assert.match(first[0].content, /Unified visual tool/);
-  assert.match(first[0].content, /up to 8 tool rounds/);
+  assert.doesNotMatch(first[0].content, /tool rounds/);
   assert.doesNotMatch(first[0].content, /rounds remaining|calls remaining/);
   assert.doesNotMatch(first[0].content, /Withdrawn/);
   assert.doesNotMatch(first[0].content, /discarded/);

@@ -67,7 +67,7 @@ class NativeControlsParityTest {
         assertTrue(theme.contains("error = SocratesDesign.Danger"))
         assertTrue(controls.contains("internal fun applyPalette(dark: Boolean)"))
         assertTrue(controls.contains("Page = Color(0xFF171716)"))
-        assertTrue(controls.contains("ChatPage = Color(0xFF171716)"))
+        assertTrue(controls.contains("ChatPage = Color.Black"))
         assertTrue(controls.contains("PhoneBackdrop = Color(0xFF111110)"))
         assertTrue(controls.contains("Line = Color(0x1FFFFFFF)"))
         assertTrue(controls.contains("LineSubtle = Color(0x0FFFFFFF)"))
@@ -90,6 +90,13 @@ class NativeControlsParityTest {
         assertTrue(controls.contains("widthIn(max = 400.dp)"))
         assertTrue(controls.contains("RoundedCornerShape(SocratesDesign.DialogRadius)"))
         assertTrue(controls.contains("size(32.dp, 19.dp)"))
+    }
+
+    @Test fun fieldLabelsStayInsideTheEditableDecorationSemantics() {
+        val controls = uiSource("SocratesControls.kt")
+        val field = controls.substringAfter("fun SocratesField(").substringBefore("fun SocratesFilterChip(")
+        assertFalse(field.substringBefore("decorationBox = { inner ->").contains("if (label != null)"))
+        assertTrue(field.substringAfter("decorationBox = { inner ->").contains("if (label != null)"))
     }
 
     @Test fun sheetsDropTheGrabberAndAlertsUseTheConfirmModalWidth() {
@@ -119,12 +126,12 @@ class NativeControlsParityTest {
         assertTrue(app.contains("val canDictate = action == ComposerAction.Record"))
         assertTrue(app.contains("VoiceComposer(voice, if (ui.streaming) onStop else null)"))
         assertTrue(app.contains("minWidth = fieldWidth, maxWidth = fieldWidth"))
-        assertTrue(app.contains("if (compactConversation) input.placeRelative(attach.width, (rowHeight - input.height) / 2)"))
-        assertTrue(app.contains("reasoning.placeRelative(attach.width"))
-        assertTrue(app.contains("val remaining = (width - attach.width - actions.width).coerceAtLeast(0)"))
+        assertTrue(app.contains("if (compactConversation) input.placeRelative(inset + attach.width, (rowHeight - input.height) / 2)"))
+        assertTrue(app.contains("reasoning.placeRelative(inset + attach.width"))
+        assertTrue(app.contains("val remaining = (width - inset * 2 - attach.width - actions.width).coerceAtLeast(0)"))
         assertTrue(app.contains("if (it.isFocused) expandedComposer = true"))
         assertTrue(app.contains("expandedComposer = false"))
-        assertTrue(app.contains("width - attach.width - actions.width"))
+        assertTrue(app.contains("actions.placeRelative(width - actions.width - inset"))
         assertFalse(app.contains("加粗所选文本"))
         assertFalse(app.contains("将所选文本标记为代码"))
         assertTrue(app.contains("top = 14.dp, bottom = 64.dp"))
@@ -205,8 +212,8 @@ class NativeControlsParityTest {
         assertTrue(app.contains("animateColorAsState(") && app.contains("composer focus border"))
         assertFalse(app.contains("composer focus shadow"))
         assertTrue(app.contains("AnimatedContent(action"))
-        assertTrue(app.contains("if (compactConversation) input.placeRelative(attach.width, (rowHeight - input.height) / 2)"))
-        assertTrue(app.contains("reasoning.placeRelative(attach.width"))
+        assertTrue(app.contains("if (compactConversation) input.placeRelative(inset + attach.width, (rowHeight - input.height) / 2)"))
+        assertTrue(app.contains("reasoning.placeRelative(inset + attach.width"))
         assertFalse(app.contains("val expansion = remember"))
         assertTrue(app.contains("focusManager.clearFocus()"))
         assertTrue(app.contains("keyboard?.hide()"))

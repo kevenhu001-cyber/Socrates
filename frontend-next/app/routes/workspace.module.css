@@ -1952,3 +1952,90 @@ html[data-show-grid='true'] .main {
     gap: 0;
   }
 }
+
+/* Signed-in phone reference chrome: a 48px header on the lifted #0e0e0e
+   canvas, bare 44px edge targets (4px inset), and the chat/work segmented
+   control centred on a 36px pill track. */
+@media (max-width: 47.999em) {
+  .shell[data-phone-chat] {
+    --sc-topbar-height: 48px;
+  }
+  .shell[data-phone-chat] .header[data-chat-header]:not([data-thread]) {
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+    background: var(--sc-phone-chat);
+  }
+  .shell[data-quiet-chrome][data-phone-chat] .header[data-chat-header] .chromeButton,
+  .shell[data-quiet-chrome][data-phone-chat] .headerSlot > button {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    color: var(--sc-phone-text, var(--sc-text));
+  }
+  .shell[data-phone-chat] .header[data-chat-header] .chromeButton {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+  }
+  .shell[data-phone-chat] .header[data-chat-header] .chromeButton svg {
+    width: 24px;
+    height: 24px;
+  }
+  .shell[data-phone-chat] .header[data-chat-header]:not([data-thread]) .chromeButton svg {
+    width: 20px;
+    height: 20px;
+  }
+  .shell[data-phone-chat] .headerSlot > button svg {
+    width: 20px;
+    height: 20px;
+  }
+  .mobileModeCenter {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    translate: -50% -50%;
+    display: flex;
+    align-items: center;
+    pointer-events: auto;
+  }
+  .phoneModeSwitch.phoneModeSwitch {
+    --segmented-control-background: var(--sc-phone-track);
+    --segmented-control-thumb-background: var(--sc-phone-segment-thumb);
+    --segmented-control-thumb-shadow: none;
+    --segmented-control-gutter: 0px;
+    width: 186px;
+    height: 36px;
+    padding: 0;
+    white-space: nowrap;
+  }
+  .phoneModeSwitch.phoneModeSwitch [role='radio'] {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: 1 1 0;
+    min-inline-size: 0;
+    min-block-size: 36px;
+    height: 36px;
+    padding-inline: 0;
+    font-size: var(--sc-fs-md);
+    line-height: 20px;
+    font-weight: var(--sc-weight-medium);
+  }
+  .phoneModeSwitch.phoneModeSwitch [role='radio'][aria-checked='true'] {
+    flex-grow: 1.1;
+  }
+  .phoneModeSwitch.phoneModeSwitch [role='radio'][aria-checked='false'] {
+    flex-grow: 0.9;
+  }
+  .phoneModeSwitch.phoneModeSwitch [role='radio']::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--sc-sp-0-5)) 0;
+  }
+  .phoneModeSwitch.phoneModeSwitch [role='radio'][data-state='off'] {
+    color: var(--sc-phone-mode-muted, var(--sc-dimmed));
+  }
+  .phoneModeSwitch.phoneModeSwitch [role='radio'][data-state='on'] {
+    color: var(--sc-text);
+  }
+}

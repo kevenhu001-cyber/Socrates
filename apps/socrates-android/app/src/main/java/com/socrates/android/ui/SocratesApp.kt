@@ -410,12 +410,13 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                         "files" -> uploadedFiles = true
                         "plugins" -> openResource("插件", "", "")
                         "models" -> if (ui.loggedIn) resource = "模型与服务商" else vm.showAuth(true)
-                        "incognito" -> vm.toggleIncognito()
+                        "incognito" -> if (ui.incognito) protectDraft { vm.toggleIncognito() } else vm.toggleIncognito()
                         "manage" -> ui.current?.let { sessionAction = it; sessionTitle = it.title; rename = true }
                         "delete" -> ui.current?.let { sessionAction = it; sessionTitle = it.title; rename = false }
                     }
                 }, onMenu = { focus.clearFocus(); keyboard?.hide(); scope.launch { drawer.open() } }, onNew = ::startNewChat,
-                    onVoice = { voiceMenu = true }, hasConversation = ui.messages.isNotEmpty() || ui.current?.persisted == true)
+                    onVoice = { voiceMenu = true }, hasConversation = ui.messages.isNotEmpty() || ui.current?.persisted == true,
+                    incognito = ui.incognito)
                 if (ui.openingSession != null) {
                     Text("正在打开对话…", Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite },
@@ -672,7 +673,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
 
 private fun Modifier.headerFloating(color: Color): Modifier =
     background(color, CircleShape)
-        .border(1.dp, SocratesDesign.LineSubtle, CircleShape)
+        .border(1.dp, SocratesDesign.PhoneEdge, CircleShape)
 
 @Composable
 internal fun ChatHeader(
@@ -684,23 +685,24 @@ internal fun ChatHeader(
     onNew: () -> Unit,
     onVoice: () -> Unit = {},
     hasConversation: Boolean = true,
+    incognito: Boolean = false,
 ) {
     var menu by remember { mutableStateOf(false) }
     val chrome = SocratesDesign.PhoneControl
-    val gutter = 12.dp
+    val gutter = 20.dp
     Box(Modifier.testTag("chat-header").fillMaxWidth().padding(horizontal = gutter).heightIn(min = 48.dp)) {
         CircleAction("打开侧边栏", onMenu, Modifier.align(Alignment.CenterStart).headerFloating(chrome), enabled = !recording) {
-            ReferenceIcon(ReferenceGlyph.Menu, null, Modifier.size(20.dp), tint = SocratesDesign.ChatInk)
+            ReferenceIcon(ReferenceGlyph.Menu, null, Modifier.size(24.dp), tint = SocratesDesign.ChatInk)
         }
-        if (!work) Row(Modifier.align(Alignment.CenterEnd).headerFloating(chrome),
-            horizontalArrangement = Arrangement.spacedBy(0.dp),
+        if (!work) Row(Modifier.align(Alignment.CenterEnd).headerFloating(chrome).padding(horizontal = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically) {
             CircleAction("语音选项", onVoice, enabled = !recording) {
-                ReferenceIcon(ReferenceGlyph.VoiceWave, null, Modifier.size(20.dp), tint = SocratesDesign.ChatInk)
+                ReferenceIcon(ReferenceGlyph.VoiceWave, null, Modifier.size(24.dp), tint = SocratesDesign.ChatInk)
             }
             if (hasConversation) Box {
                 CircleAction("对话菜单", { menu = true }) {
-                    ReferenceIcon(ReferenceGlyph.More, null, Modifier.size(20.dp), tint = SocratesDesign.ChatInk)
+                    ReferenceIcon(ReferenceGlyph.More, null, Modifier.size(24.dp), tint = SocratesDesign.ChatInk)
                 }
                 SocratesMenu(menu, { menu = false }, modifier = Modifier.width(206.dp)) {
                     fun action(key: String) { menu = false; onConversationAction(key) }
@@ -725,6 +727,10 @@ internal fun ChatHeader(
                         SocratesMenuItem({ Text(if (com.socrates.android.data.SessionActions.isArchived(session)) "取消归档" else "归档") }, { action("archive") }, leadingIcon = { ReferenceIcon(ReferenceGlyph.Archive) })
                         SocratesMenuItem({ Text("删除", color = SocratesDesign.Danger) }, { action("delete") }, leadingIcon = { ReferenceIcon(ReferenceGlyph.Trash, tint = SocratesDesign.Danger) })
                     }
+                }
+            } else {
+                CircleAction(if (incognito) "退出隐秘聊天" else "隐秘聊天", { onConversationAction("incognito") }, enabled = !recording) {
+                    SocratesIncognitoIcon(Modifier.size(24.dp), tint = SocratesDesign.ChatInk)
                 }
             }
         }
@@ -811,12 +817,38 @@ private fun CircleAction(description: String, onClick: () -> Unit, modifier: Mod
 }
 
 
-internal fun homeGreeting(accountName: String?): String {
-    val name = accountName?.trim().orEmpty()
-    return if (name.isEmpty()) "欢迎！" else "$name，欢迎！"
+internal fun homeGreeting(hour: Int): String = when (hour.coerceIn(0, 23)) {
+    in 5..10 -> "早上好! ☕"
+    in 11..13 -> "中午好! ☀️"
+    in 14..17 -> "下午好! ☀️"
+    in 18..22 -> "晚上好! 🌙"
+    else -> "夜深了! 🌙"
 }
 
-internal fun homePrompt(named: Boolean): String = "有什么想聊的吗？"
+internal fun homePrompt(): String = "今天有什么安排?"
+
+@Composable
+private fun HomeGreetingText(modifier: Modifier = Modifier, greeting: String, prompt: String, compact: Boolean) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            greeting, color = SocratesDesign.ChatInk,
+            fontSize = if (compact) 18.sp else 20.sp,
+            lineHeight = if (compact) 26.sp else 28.sp,
+            fontWeight = FontWeight.Normal, textAlign = TextAlign.Center,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 12.dp).semantics { heading() },
+        )
+        Spacer(Modifier.height(5.dp))
+        Text(
+            prompt, color = SocratesDesign.ChatMuted,
+            fontSize = if (compact) 18.sp else 20.sp,
+            lineHeight = if (compact) 26.sp else 28.sp,
+            fontWeight = FontWeight.Normal, textAlign = TextAlign.Center,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
+    }
+}
 
 @Composable
 internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: SearchJump? = null, speech: SpeechPlayback, followRequest: Int = 0, highlightId: String? = null, onSurfacePrompt: (String) -> Unit = {}, onMessageAction: (String, ChatMessage) -> Unit = { _, _ -> }) {
@@ -881,31 +913,13 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
             BoxWithConstraints(
                 Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("chat-transcript"),
             ) {
-                val named = !ui.incognito && ui.loggedIn && ui.accountName.isNotBlank() && ui.accountName != "登录"
-                val greeting = homeGreeting(ui.accountName.takeIf { named })
+                val greeting = homeGreeting(java.time.LocalTime.now().hour)
+                val prompt = homePrompt()
                 val compact = maxWidth < 360.dp
                 val availableHeight = maxHeight
                 if (availableHeight >= 56.dp) NativeSurfaceEntrance(distance = 4.dp, duration = SocratesMotion.MediumMillis) {
                     Box(Modifier.fillMaxSize()) {
-                        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                greeting, color = SocratesDesign.ChatInk,
-                                fontSize = if (compact) 18.sp else 20.sp,
-                                lineHeight = if (compact) 26.sp else 28.sp,
-                                fontWeight = FontWeight.Normal, textAlign = TextAlign.Center,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp).semantics { heading() },
-                            )
-                            Spacer(Modifier.height(5.dp))
-                            Text(
-                                homePrompt(named), color = SocratesDesign.Muted,
-                                fontSize = if (compact) 18.sp else 20.sp,
-                                lineHeight = if (compact) 26.sp else 28.sp,
-                                fontWeight = FontWeight.Normal, textAlign = TextAlign.Center,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                            )
-                        }
+                        HomeGreetingText(Modifier.align(Alignment.Center), greeting, prompt, compact)
                     }
                 }
             }
@@ -1295,7 +1309,7 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
     onFinishQueuedMessageEdit: (String, String?) -> Unit = { _, _ -> },
     onResumeQueuedMessages: () -> Unit = {}) {
     Column(Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 720.dp)
-        .fillMaxWidth().padding(horizontal = 20.dp).padding(top = 6.dp, bottom = 8.dp)) {
+        .fillMaxWidth().padding(horizontal = 12.dp).padding(top = 6.dp, bottom = 12.dp)) {
         QueuedMessagesPanel(ui.queuedMessages, ui.queuedMessagesPaused,
             onRemove = onRemoveQueuedMessage, onBeginEdit = onBeginQueuedMessageEdit,
             onFinishEdit = onFinishQueuedMessageEdit, onResume = onResumeQueuedMessages)
@@ -1379,7 +1393,7 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
                     alignmentBias = if (compactConversation) 0f else -1f)
                 val ready = !recording && !ui.busy && !ui.streaming
                 SocratesIconButton(onClick = onAttach, enabled = ready, modifier = Modifier.size(48.dp)) {
-                    ReferenceIcon(ReferenceGlyph.Plus, "聊天工具", Modifier.size(22.dp),
+                    ReferenceIcon(ReferenceGlyph.Plus, "聊天工具", Modifier.size(30.dp),
                         tint = if (ready) SocratesDesign.ChatInk else SocratesDesign.Faint)
                 }
                 Box {
@@ -1398,9 +1412,10 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
         ) { measurables, constraints ->
             val width = constraints.maxWidth
             val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val inset = 3.dp.roundToPx()
             val attach = measurables[1].measure(loose)
             val actions = measurables[3].measure(loose)
-            val remaining = (width - attach.width - actions.width).coerceAtLeast(0)
+            val remaining = (width - inset * 2 - attach.width - actions.width).coerceAtLeast(0)
             val reasoning = measurables[2].measure(loose.copy(maxWidth = remaining))
             val fieldWidth = if (compactConversation) (remaining - reasoning.width).coerceAtLeast(0) else width
             val input = measurables[0].measure(loose.copy(minWidth = fieldWidth, maxWidth = fieldWidth))
@@ -1409,11 +1424,11 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
                 if (compactConversation) input.height else 0)
             layout(width, rowHeight + if (compactConversation) 0 else input.height) {
                 val rowY = if (compactConversation) 0 else input.height
-                if (compactConversation) input.placeRelative(attach.width, (rowHeight - input.height) / 2)
+                if (compactConversation) input.placeRelative(inset + attach.width, (rowHeight - input.height) / 2)
                 else input.placeRelative(0, 0)
-                attach.placeRelative(0, rowY + (rowHeight - attach.height) / 2)
-                reasoning.placeRelative(attach.width, rowY + (rowHeight - reasoning.height) / 2)
-                actions.placeRelative(width - actions.width, rowY + (rowHeight - actions.height) / 2)
+                attach.placeRelative(inset, rowY + (rowHeight - attach.height) / 2)
+                reasoning.placeRelative(inset + attach.width, rowY + (rowHeight - reasoning.height) / 2)
+                actions.placeRelative(width - actions.width - inset, rowY + (rowHeight - actions.height) / 2)
             }
         }
         }
@@ -1456,7 +1471,7 @@ internal fun ComposerActivityStrip(label: String, completedTools: Int) {
 
 @Composable
 private fun DraftField(value: TextFieldValue, onValue: (TextFieldValue) -> Unit, placeholder: String, modifier: Modifier, alignmentBias: Float = -1f) {
-    BasicTextField(value = value, onValueChange = onValue, textStyle = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, color = SocratesDesign.Ink), cursorBrush = androidx.compose.ui.graphics.SolidColor(SocratesDesign.Ink), modifier = modifier.semantics { contentDescription = "消息输入框" }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), maxLines = 8, visualTransformation = remember { MarkdownInputTransformation() }, decorationBox = { inner ->
+    BasicTextField(value = value, onValueChange = onValue, textStyle = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, color = SocratesDesign.Ink), cursorBrush = androidx.compose.ui.graphics.SolidColor(SocratesDesign.Accent), modifier = modifier.semantics { contentDescription = "消息输入框" }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), maxLines = 8, visualTransformation = remember { MarkdownInputTransformation() }, decorationBox = { inner ->
         Box(Modifier.fillMaxWidth(), contentAlignment = if (value.text.isEmpty()) BiasAlignment(alignmentBias, 0f) else Alignment.CenterStart) {
             if (value.text.isEmpty()) Text(placeholder, fontSize = 16.sp, lineHeight = 24.sp,
                 color = SocratesDesign.Placeholder,
@@ -1514,7 +1529,7 @@ private fun ComposerActions(draft: String, ui: ChatUiState, onRecord: () -> Unit
     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
         AnimatedVisibility(canDictate, enter = fadeIn(SocratesMotion.enter()), exit = fadeOut(SocratesMotion.exit())) {
             SocratesIconButton(onClick = onRecord, enabled = canDictate) {
-                ReferenceIcon(ReferenceGlyph.Mic, "语音输入", Modifier.size(19.dp), SocratesDesign.ChatInk)
+                ReferenceIcon(ReferenceGlyph.Mic, "语音输入", Modifier.size(28.dp), SocratesDesign.ChatInk)
             }
         }
     }
