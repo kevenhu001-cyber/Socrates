@@ -45,6 +45,8 @@ interface FilePreviewModalProps {
   generated?: boolean;
   /** A composer draft can be previewed without sending or uploading it. */
   localFile?: File;
+  /** Control that should receive keyboard focus after the full-screen surface closes. */
+  focusReturn?: { current: HTMLElement | null };
 }
 
 type FileProps = { entry: LibraryEntry; t: Translate; generated?: boolean; localFile?: File };
@@ -468,6 +470,7 @@ export function FilePreviewModal({
   generated,
   embedded,
   localFile,
+  focusReturn,
 }: FilePreviewModalProps) {
   const localUrl = useDraftPreviewUrl(opened ? localFile : undefined);
   const preview =
@@ -491,6 +494,7 @@ export function FilePreviewModal({
       onClose={onClose}
       localFile={localFile}
       localUrl={localUrl}
+      focusReturn={focusReturn}
     >
       {preview}
     </FullscreenPreviewFrame>
@@ -505,7 +509,6 @@ export function PdfCitation({ title, page, reference }: {
   const [opened, setOpened] = useState(false);
   const close = () => {
     setOpened(false);
-    trigger.current?.focus({ preventScroll: true });
   };
 
   return (
@@ -524,6 +527,7 @@ export function PdfCitation({ title, page, reference }: {
         <CitationPreviewFrame
           opened={opened}
           onClose={close}
+          focusReturn={trigger}
           label={t({ en: `${title} preview`, zh: `${title} 预览` })}
         >
           <span className={styles.citationPreviewHead}>
@@ -556,15 +560,17 @@ export function PdfCitation({ title, page, reference }: {
 function CitationPreviewFrame({
   opened,
   onClose,
+  focusReturn,
   label,
   children,
 }: {
   opened: boolean;
   onClose: () => void;
+  focusReturn?: { current: HTMLElement | null };
   label: string;
   children: React.ReactNode;
 }) {
-  const trapFocus = useFullscreenDialog(opened);
+  const trapFocus = useFullscreenDialog(opened, focusReturn);
   return createPortal(
     <section
       ref={trapFocus}
@@ -597,6 +603,7 @@ function FullscreenPreviewFrame({
   children,
   localFile,
   localUrl,
+  focusReturn,
   title = entry?.name,
 }: FilePreviewModalProps & {
   children: React.ReactNode; localUrl?: string; title?: string;
@@ -604,7 +611,7 @@ function FullscreenPreviewFrame({
   const open = t({ en: 'Open original', zh: '打开原文件' });
   const download = t({ en: 'Download', zh: '下载' });
   const close = t({ en: 'Close preview', zh: '关闭预览' });
-  const trapFocus = useFullscreenDialog(opened);
+  const trapFocus = useFullscreenDialog(opened, focusReturn);
   if (!opened || !title) return null;
   return createPortal(
     <section

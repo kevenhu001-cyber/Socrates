@@ -83,10 +83,8 @@ export function SiteResult({ site }: { site: NonNullable<ReturnType<typeof siteA
           entry={preview.data.entry}
           opened
           t={t}
-          onClose={() => {
-            preview.reset();
-            trigger.current?.focus({ preventScroll: true });
-          }}
+          focusReturn={trigger}
+          onClose={() => preview.reset()}
         />
       )}
     </div>

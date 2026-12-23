@@ -7684,6 +7684,70 @@ test('committed views stay with their own reply across replay, even with repeate
   expect(errors).toEqual([]);
 });
 
+test('generated site previews return focus to their preview action', async ({ page }) => {
+  const { errors } = await fixture(page);
+  const artifactId = '7d3f9915-3097-4bf4-8d7c-b28a224f6101';
+  await page.route('**/api/v2/chat/stream', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      body:
+        [
+          `data: ${JSON.stringify({ delta: 'Created the site.' })}`,
+          `event: tool_use\ndata: ${JSON.stringify([{ id: 'site-call', name: 'create_site', input: { title: 'Product tour', source: '<html></html>' } }])}`,
+          `event: tool_result\ndata: ${JSON.stringify({
+            id: 'site-call',
+            ok: true,
+            status: 'completed',
+            output: JSON.stringify({ id: artifactId, title: 'Product tour' }),
+          })}`,
+          'data: [DONE]',
+        ].join('\n\n') + '\n\n',
+    }),
+  );
+  await page.route(`**/api/v2/artifacts/${artifactId}`, (route) =>
+    route.fulfill({
+      json: {
+        id: artifactId,
+        type: 'site',
+        title: 'Product tour',
+        language: 'html',
+        source:
+          '<!doctype html><html><head><title>Product tour</title></head><body><h1>Product tour</h1></body></html>',
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    }),
+  );
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('Build a product tour.');
+  await composer.press('Enter');
+  const trigger = page.getByRole('button', { name: 'Preview', exact: true });
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  const preview = page.getByRole('dialog', { name: 'Product tour' });
+  await expect(preview).toBeVisible();
+  await expect(
+    page.frameLocator('iframe[title="Product tour"]').getByRole('heading', { name: 'Product tour' }),
+  ).toBeVisible();
+  await preview.getByRole('button', { name: 'Close preview' }).click();
+  await expect(preview).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Array.from(document.body.children).some(
+          (element) => element instanceof HTMLElement && element.inert,
+        ),
+      ),
+    )
+    .toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test('execution files preview from live and saved code tool output', async ({ page }, testInfo) => {
   const { errors } = await fixture(page);
   let rawFetches = 0;
