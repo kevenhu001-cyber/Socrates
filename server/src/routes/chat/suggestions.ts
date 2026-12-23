@@ -540,6 +540,15 @@ router.get('/followups', requireAuth, chatLimiter, async (req, res, next) => {
     try {
       const { suggestions, source } = await promise;
       if (suggestions.length === SUGGESTION_COUNT) {
+        /* Completed turns keep minting keys, so the map must not grow
+           without bound: evict oldest-first (insertion order) once the
+           cap is hit. Entries also carry the TTL above; this is the backstop
+           for answers nobody ever revisits. */
+        while (followupCache.size >= 500) {
+          const oldest = followupCache.keys().next();
+          if (oldest.done) break;
+          followupCache.delete(oldest.value);
+        }
         followupCache.set(key, { suggestions, expiresAt: Date.now() + CACHE_TTL_MS });
       }
       return res.json({ suggestions, source });
