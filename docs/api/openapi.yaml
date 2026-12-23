@@ -5324,6 +5324,47 @@ paths:
                         icon: { type: string, enum: [spark, history, target] }
                   source: { type: string }
 
+  /api/suggestions/followups:
+    get:
+      tags: [suggestions]
+      operationId: getFollowupSuggestions
+      summary: Follow-up question chips for the displayed conversation tail
+      parameters:
+        - in: query
+          name: sessionId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: tailHash
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-f0-9]{16}$'
+          description: cyrb53-style hash of the whitespace-stripped assistant reply the client is displaying; the server only answers when it names the newest assistant row.
+        - in: query
+          name: lang
+          schema: { type: string, enum: [en, zh], default: en }
+      responses:
+        '200':
+          description: Exactly three follow-up prompts, or an empty list with the gating reason in source
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  suggestions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        prompt: { type: string }
+                  source: { type: string }
+        '400':
+          description: Malformed sessionId or missing tailHash
+        '404':
+          description: Session not found for the current user
+
   /api/suggestions/starters/invalidate:
     post:
       tags: [suggestions]
