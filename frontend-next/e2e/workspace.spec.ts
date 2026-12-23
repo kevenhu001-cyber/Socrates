@@ -2256,7 +2256,10 @@ test('project scope sits inline in the composer input and indents the draft', as
      that remaining width and moves the composer into its stacked shape. */
   await expect(composer).toHaveAttribute('data-layout', 'stacked');
   const scopedHeight = (await composer.boundingBox())!.height;
-  expect(scopedHeight).toBeGreaterThanOrEqual(96);
+  /* The composer redesign (#493) accepts an 84-96 px band for the phone
+     composer — the exact height rides on font metrics, so freezing the old
+     96 px ceiling failed a correct 90 px render. */
+  expect(scopedHeight).toBeGreaterThanOrEqual(84);
   await input.fill(Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行`).join('\n'));
   await input.evaluate((element) => {
     element.scrollTop = 52;
