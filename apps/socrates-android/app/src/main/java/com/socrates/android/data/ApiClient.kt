@@ -640,7 +640,7 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         if (response.code == 404) {
             val observed = request.header("Authorization")?.removePrefix("Bearer ")
             response.close()
-            val now = System.currentTimeMillis()
+            val now = android.os.SystemClock.elapsedRealtime()
             synchronized(TOKEN_REFRESH_LOCK) {
                 if (now - lastFileRefreshRetryAt >= FILE_REFRESH_RETRY_WINDOW_MS) {
                     lastFileRefreshRetryAt = now
