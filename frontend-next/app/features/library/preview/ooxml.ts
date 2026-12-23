@@ -10,6 +10,7 @@ import { unzipSync } from 'fflate';
 export interface OoxmlArchive {
   get(name: string): Uint8Array | undefined;
   text(name: string): string | undefined;
+  names(): string[];
 }
 
 export function readArchive(data: ArrayBuffer): OoxmlArchive {
@@ -21,6 +22,7 @@ export function readArchive(data: ArrayBuffer): OoxmlArchive {
       const bytes = files[name];
       return bytes ? decoder.decode(bytes) : undefined;
     },
+    names: () => Object.keys(files),
   };
 }
 
@@ -92,6 +94,10 @@ function parseRelationships(archive: OoxmlArchive, partPath: string): Map<string
 export interface XlsxSheet {
   name: string;
   rows: string[][];
+  /* Parallel to rows: the OOXML cell type ('s' shared string, 'inlineStr',
+     'b' boolean, 'str' formula string, '' numeric/untyped). The studio
+     writer consults it so a save does not retype untouched cells. */
+  cellTypes?: string[][];
 }
 
 function columnIndex(cellRef: string): number {
@@ -114,11 +120,16 @@ function parseSharedStrings(markup: string | undefined): string[] {
   return strings;
 }
 
-function parseSheetRows(markup: string, sharedStrings: string[]): string[][] {
+function parseSheetRows(
+  markup: string,
+  sharedStrings: string[],
+): { rows: string[][]; cellTypes: string[][] } {
   const sheet = parseXml(markup);
   const rows: string[][] = [];
+  const cellTypes: string[][] = [];
   for (const rowEl of descendantsByLocal(sheet, 'row')) {
     const cells: string[] = [];
+    const types: string[] = [];
     for (const cell of childrenByLocal(rowEl, 'c')) {
       const ref = cell.getAttribute('r') ?? '';
       const index = ref ? columnIndex(ref) : cells.length;
@@ -136,11 +147,25 @@ function parseSheetRows(markup: string, sharedStrings: string[]): string[][] {
         if (type === 'b') value = value === '1' ? 'TRUE' : 'FALSE';
       }
       cells[index] = value;
+      types[index] = type;
     }
-    for (let at = 0; at < cells.length; at++) cells[at] ??= '';
-    rows.push(cells);
+    for (let at = 0; at < cells.length; at++) {
+      cells[at] ??= '';
+      types[at] ??= '';
+    }
+    /* Rows carry their original coordinates: blank rows in the source stay
+       blank in the model, so a save through the studio writer lands every
+       cell at the address it came from. */
+    const rowRef = rowEl.getAttribute('r');
+    const rowIndex = rowRef ? Math.max(0, Number(rowRef) - 1) : rows.length;
+    while (rows.length < rowIndex) {
+      rows.push([]);
+      cellTypes.push([]);
+    }
+    rows[rowIndex] = cells;
+    cellTypes[rowIndex] = types;
   }
-  return rows;
+  return { rows, cellTypes };
 }
 
 /** Every sheet of the workbook, in workbook order. */
@@ -158,9 +183,28 @@ export function parseXlsx(archive: OoxmlArchive): { sheets: XlsxSheet[] } | null
     if (!target) continue;
     const markup = archive.text(target);
     if (!markup) continue;
-    sheets.push({ name, rows: parseSheetRows(markup, sharedStrings) });
+    const parsedRows = parseSheetRows(markup, sharedStrings);
+    sheets.push({ name, rows: parsedRows.rows, cellTypes: parsedRows.cellTypes });
   }
   return sheets.length ? { sheets } : null;
+}
+
+/** True when any worksheet part still carries live formulas. Sheet parts are
+    resolved through the workbook relationships, the same path parseXlsx uses,
+    so producer-specific part names cannot evade the scan; the tag match is
+    namespace-prefix agnostic. */
+export function xlsxWorksheetHasFormulas(archive: OoxmlArchive): boolean {
+  const workbookMarkup = archive.text('xl/workbook.xml');
+  if (!workbookMarkup) return false;
+  const workbook = parseXml(workbookMarkup);
+  const rels = parseRelationships(archive, 'xl/workbook.xml');
+  for (const sheetEl of descendantsByLocal(workbook, 'sheet')) {
+    const target = rels.get(relAttribute(sheetEl, 'id'));
+    if (!target) continue;
+    const markup = archive.text(target);
+    if (markup && /<(?:[A-Za-z0-9]+:)?f[\s>]/.test(markup)) return true;
+  }
+  return false;
 }
 
 /* ── PPTX ──────────────────────────────────────────────────────────────── */

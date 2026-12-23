@@ -136,6 +136,9 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         const val DEFAULT_BASE_URL = "https://app.topodrive.top/api/v2"
         private const val PREFS_NAME = "socrates_api_session"
         private val TOKEN_REFRESH_LOCK = Any()
+        /* Negative start: elapsedRealtime() counts from boot, and zero would read as a refresh at boot time. */
+        @Volatile private var lastFileRefreshRetryAt = -FILE_REFRESH_RETRY_WINDOW_MS
+        private const val FILE_REFRESH_RETRY_WINDOW_MS = 60_000L
         private val AUTH_SCOPE_LOCK = Any()
         private val authSessionEpoch = java.util.concurrent.atomic.AtomicLong(0)
         @Volatile private var authGeneration: Long = 0
@@ -627,7 +630,28 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
     ) {
         require(id.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "无效的文件 ID" }
         require(maxBytes in 1..(25 * 1024 * 1024))
-        execute(authorizedRequest("GET", "/files/$id/raw").build()).use { response ->
+        /* The raw route answers 404 — not 401 — for an expired access token
+           (optionalAuth treats it as anonymous), so the shared execute() never
+           refreshes. Retry once with a current token; the refresh itself is
+           time-bounded because a genuinely missing file must not burn the
+           sign-in rate-limit quota, while a plain retry stays cheap and
+           still succeeds once any recent refresh renewed the token. */
+        var request = authorizedRequest("GET", "/files/$id/raw").build()
+        var response = execute(request)
+        if (response.code == 404) {
+            val observed = request.header("Authorization")?.removePrefix("Bearer ")
+            response.close()
+            val now = android.os.SystemClock.elapsedRealtime()
+            synchronized(TOKEN_REFRESH_LOCK) {
+                if (now - lastFileRefreshRetryAt >= FILE_REFRESH_RETRY_WINDOW_MS) {
+                    lastFileRefreshRetryAt = now
+                    refreshTokens(observed)
+                }
+            }
+            request = authorizedRequest("GET", "/files/$id/raw").build()
+            response = execute(request)
+        }
+        response.use { response ->
             if (!response.isSuccessful) throw apiException(response.code, response.body?.string().orEmpty())
             val body = response.body ?: throw IOException("文件内容为空")
             require(body.contentLength() <= maxBytes) { "文件超过本次读取上限（$maxBytes 字节）" }

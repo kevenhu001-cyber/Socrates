@@ -6,7 +6,12 @@ import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.util.Base64
+import io.noties.markwon.AbstractMarkwonPlugin
 import io.noties.markwon.image.ImagesPlugin
+import com.socrates.android.data.ApiClient
+import org.commonmark.node.Image
+import org.commonmark.node.Node
+import org.commonmark.node.AbstractVisitor
 import io.noties.markwon.image.MediaDecoder
 import io.noties.markwon.image.SchemeHandler
 import io.noties.markwon.image.ImageItem
@@ -33,11 +38,26 @@ internal object MarkdownImagesPlugin {
         Thread(task, "markdown-image-io").apply { isDaemon = true }
     }
 
+    private const val OWNED_FILE_SCHEME = "socrates-file"
+    private val FILE_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,128}")
+    private val OWNED_FILE_PATH = Regex("^/(?:api|api/v2)/files/([A-Za-z0-9_-]{1,128})/raw$")
+
+    /** Exact-match rewrite of same-origin library file URLs; anything else stays untouched. */
+    fun ownedFileSchemeUrl(destination: String?): String? {
+        val value = destination?.trim().orEmpty()
+        val match = OWNED_FILE_PATH.matchEntire(value) ?: return null
+        return "$OWNED_FILE_SCHEME://${match.groupValues[1]}"
+    }
+
+    /** Register before the images plugin so rewritten destinations resolve to the owned handler. */
+    fun createOwnedFileRewritePlugin(): AbstractMarkwonPlugin = OwnedFileRewritePlugin()
+
     /** Add `.usePlugin(MarkdownImagesPlugin.create(context))` to the existing Markwon builder. */
     fun create(context: Context): ImagesPlugin = ImagesPlugin.create { plugin ->
         plugin.executorService(ioExecutor)
             .addSchemeHandler(DataImageHandler())
             .addSchemeHandler(HttpsImageHandler())
+            .addSchemeHandler(OwnedFileImageHandler(context.applicationContext))
             .defaultMediaDecoder(BoundedBitmapDecoder(context.applicationContext))
             .errorHandler { _, _ -> null }
     }
@@ -76,6 +96,38 @@ internal object MarkdownImagesPlugin {
             require(uri.userInfo == null) { "Credentials in image URLs are not allowed" }
             val bytes = readHttps(raw)
             return ImageItem.withDecodingNeeded(null, ByteArrayInputStream(bytes))
+        }
+    }
+
+    /**
+     * Authenticated loading for owned-library images embedded as same-origin
+     * relative URLs (`/api/files/<id>/raw`). The synthetic `socrates-file` scheme
+     * never appears in server content directly: [createOwnedFileRewritePlugin]
+     * rewrites only exact fixed-endpoint relative paths to it before rendering,
+     * so arbitrary model-supplied URLs can never become credentialed requests.
+     */
+    private class OwnedFileImageHandler(context: Context) : SchemeHandler() {
+        private val appContext = context.applicationContext
+        override fun supportedSchemes() = Collections.singleton(OWNED_FILE_SCHEME)
+
+        override fun handle(raw: String, uri: Uri): ImageItem {
+            val id = uri.host.orEmpty()
+            require(id.matches(FILE_ID_PATTERN)) { "Invalid file id" }
+            val bytes = ApiClient(appContext).downloadFile(id, MAX_BYTES)
+            require(bytes.isNotEmpty()) { "Owned file image is empty" }
+            return ImageItem.withDecodingNeeded(null, ByteArrayInputStream(bytes))
+        }
+    }
+
+    /** Rewrites exact same-origin file-image destinations to the authenticated scheme. */
+    private class OwnedFileRewritePlugin : AbstractMarkwonPlugin() {
+        override fun beforeRender(node: Node) {
+            node.accept(object : AbstractVisitor() {
+                override fun visit(image: Image) {
+                    ownedFileSchemeUrl(image.destination)?.let { image.destination = it }
+                    super.visit(image)
+                }
+            })
         }
     }
 

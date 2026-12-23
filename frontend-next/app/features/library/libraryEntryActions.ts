@@ -9,7 +9,7 @@ function isStudioArtifact(entry: LibraryEntry) {
 
 export function libraryEditorPath(entry: LibraryEntry): string | undefined {
   const officeFile =
-    entry.source === 'file' && (entry.kind === 'docx' || entry.kind === 'pptx');
+    entry.source === 'file' && (entry.kind === 'docx' || entry.kind === 'pptx' || entry.kind === 'xlsx');
   return isStudioArtifact(entry) || officeFile ? studioPath(entry.id) : undefined;
 }
 
