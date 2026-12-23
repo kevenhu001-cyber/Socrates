@@ -2,7 +2,9 @@ import { Button, UnstyledButton } from '@mantine/core';
 import { useAuiState } from '@assistant-ui/react';
 import { RichText } from '../../../ui/RichText';
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -15,6 +17,9 @@ import {
 import { useLanguage } from '../../../lib/language';
 import { ChevronDownIcon, ExpandIcon, XmarkIcon } from '../../../ui/icons';
 import styles from '../chat.module.css';
+
+// Nested OpenUI blocks can be inside an already expanded parent surface.
+export const ExpandedSurfaceContext = createContext(false);
 
 type SectionProps = Omit<ComponentPropsWithoutRef<'section'>, 'children' | 'className' | 'role'>;
 
@@ -255,6 +260,7 @@ export function ExpandableSurface({
   children: ReactNode | ((expanded: boolean) => ReactNode);
 } & SectionProps) {
   const t = useLanguage();
+  const parentExpanded = useContext(ExpandedSurfaceContext);
   const [expanded, setExpanded] = useState(false);
   const [inlineHeight, setInlineHeight] = useState(0);
   const surfaceRef = useRef<HTMLElement | null>(null);
@@ -373,7 +379,9 @@ export function ExpandableSurface({
           <div className={styles.surfaceObjectChrome}>{expandButton}</div>
         )}
         <div className={styles.surfaceBody}>
-          {typeof children === 'function' ? children(expanded) : children}
+          <ExpandedSurfaceContext.Provider value={expanded || parentExpanded}>
+            {typeof children === 'function' ? children(expanded) : children}
+          </ExpandedSurfaceContext.Provider>
         </div>
         {!expanded && actions && <div className={styles.surfaceChrome}>{actions}</div>}
         {expanded && <ExpandedResponse fallbackFocusRef={expandButtonRef} />}

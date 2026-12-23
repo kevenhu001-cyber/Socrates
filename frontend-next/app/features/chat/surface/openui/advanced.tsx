@@ -12,6 +12,7 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { ArcTabs, TabView } from '../arc/ArcTabs';
+import { ResultTable } from '../ResultTable';
 import { useStateField, type ComponentRenderProps } from '@openuidev/react-lang';
 import { calculatorStep, initialCalculatorState } from '@socrates/core/calculator';
 import { lazy, Suspense, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
@@ -333,11 +334,12 @@ function tableCell(row: Record<string, unknown>, key: string) {
 }
 
 export function TableView({ props }: ComponentRenderProps) {
-  const t = useLanguage();
-  const scrollBox = useRef<HTMLDivElement>(null);
-  const [scrollable, setScrollable] = useState(false);
   const columns = useMemo(
-    () => rows(props.columns).slice(0, 16).map(record).filter((column) => text(column.key)),
+    () =>
+      rows(props.columns)
+        .slice(0, 16)
+        .map(record)
+        .filter((column) => text(column.key)),
     [props.columns],
   );
   const [sort, setSort] = useState<{ key: string; direction: 'ascending' | 'descending' }>();
@@ -346,10 +348,12 @@ export function TableView({ props }: ComponentRenderProps) {
     const data = rows(props.rows).slice(0, 100).map(record);
     // Keep alignment and sorting on the same numeric interpretation.
     const numeric = new Set(
-      columns.map(({ key }) => text(key)).filter((key) => {
-        const values = data.map((entry) => tableCell(entry, key)).filter((value) => value.trim());
-        return values.length > 0 && values.every((value) => Number.isFinite(Number(value)));
-      }),
+      columns
+        .map(({ key }) => text(key))
+        .filter((key) => {
+          const values = data.map((entry) => tableCell(entry, key)).filter((value) => value.trim());
+          return values.length > 0 && values.every((value) => Number.isFinite(Number(value)));
+        }),
     );
     if (active) {
       const { key, direction } = active;
@@ -364,87 +368,65 @@ export function TableView({ props }: ComponentRenderProps) {
     }
     return { records: data, numeric };
   }, [active, columns, props.rows]);
-  useEffect(() => {
-    const box = scrollBox.current;
-    if (!box) return;
-    const measure = () => setScrollable(box.scrollWidth > box.clientWidth + 1);
-    const observer = new ResizeObserver(measure);
-    observer.observe(box);
-    if (box.firstElementChild) observer.observe(box.firstElementChild);
-    measure();
-    return () => observer.disconnect();
-  }, [columns.length]);
   if (!columns.length) return null;
   return (
-    <div
-      ref={scrollBox}
-      className={styles.surfaceTableWrap}
-      role={scrollable ? 'region' : undefined}
-      aria-label={scrollable ? t({ en: 'Scrollable table', zh: '可横向滚动的表格' }) : undefined}
-      tabIndex={scrollable ? 0 : undefined}
+    <ResultTable
+      caption={text(props.caption) ? <InlineText value={props.caption} /> : undefined}
+      rows={records}
+      renderRow={(entry, index) => (
+        <Table.Tr key={index}>
+          {columns.map(({ key }) => {
+            const name = text(key);
+            return (
+              <Table.Td key={name} data-numeric={numeric.has(name) || undefined}>
+                <InlineText value={tableCell(entry, name)} />
+              </Table.Td>
+            );
+          })}
+        </Table.Tr>
+      )}
     >
-      <Table className={styles.surfaceTable}>
-        {text(props.caption) && (
-          <caption>
-            <InlineText value={props.caption} />
-          </caption>
-        )}
-        <Table.Thead>
-          <Table.Tr>
-            {columns.map(({ key, label }) => {
-              const name = text(key);
-              return (
-                <Table.Th
-                  key={name}
-                  scope="col"
-                  data-numeric={numeric.has(name) || undefined}
-                  aria-sort={active?.key === name ? active.direction : undefined}
-                >
-                  {props.sortable === true ? (
-                    <UnstyledButton
-                      onClick={() =>
-                        setSort((previous) => ({
-                          key: name,
-                          direction:
-                            previous?.key === name && previous.direction === 'ascending'
-                              ? 'descending'
-                              : 'ascending',
-                        }))
-                      }
-                    >
-                      <InlineText value={text(label) || name} />
-                      {active?.key !== name ? (
-                        <ChevronDownIcon size={14} aria-hidden />
-                      ) : active.direction === 'ascending' ? (
-                        <ArrowUpIcon size={14} aria-hidden />
-                      ) : (
-                        <ArrowDownIcon size={14} aria-hidden />
-                      )}
-                    </UnstyledButton>
-                  ) : (
+      <Table.Thead>
+        <Table.Tr>
+          {columns.map(({ key, label }) => {
+            const name = text(key);
+            return (
+              <Table.Th
+                key={name}
+                scope="col"
+                data-numeric={numeric.has(name) || undefined}
+                aria-sort={active?.key === name ? active.direction : undefined}
+              >
+                {props.sortable === true ? (
+                  <UnstyledButton
+                    onClick={() =>
+                      setSort((previous) => ({
+                        key: name,
+                        direction:
+                          previous?.key === name && previous.direction === 'ascending'
+                            ? 'descending'
+                            : 'ascending',
+                      }))
+                    }
+                  >
                     <InlineText value={text(label) || name} />
-                  )}
-                </Table.Th>
-              );
-            })}
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {records.map((entry, index) => (
-            <Table.Tr key={index}>
-              {columns.map(({ key }) => {
-                const name = text(key);
-                return (
-                  <Table.Td key={name} data-numeric={numeric.has(name) || undefined}>
-                    <InlineText value={tableCell(entry, name)} />
-                  </Table.Td>
-                );
-              })}
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </div>
+                    {active?.key !== name ? (
+                      <ChevronDownIcon size={14} aria-hidden />
+                    ) : active.direction === 'ascending' ? (
+                      <ArrowUpIcon size={14} aria-hidden />
+                    ) : (
+                      <ArrowDownIcon size={14} aria-hidden />
+                    )}
+                  </UnstyledButton>
+                ) : (
+                  <InlineText value={text(label) || name} />
+                )}
+              </Table.Th>
+            );
+          })}
+        </Table.Tr>
+      </Table.Thead>
+    </ResultTable>
   );
 }
 

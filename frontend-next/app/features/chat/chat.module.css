@@ -4428,6 +4428,44 @@
   width: 100%;
 }
 
+.resultTable {
+  min-width: 0;
+}
+
+button.resultDisclosure,
+button.surfaceEntityAction {
+  justify-self: start;
+  max-inline-size: 100%;
+  height: auto;
+  min-block-size: var(--sc-control);
+  padding-block: var(--sc-sp-1-5);
+  line-height: var(--sc-leading-snug);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.resultDisclosure[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.resultTableTitle {
+  margin-block-end: var(--sc-sp-2);
+}
+
+.resultTable:has(.resultDisclosure) {
+  border-block-end: 1px solid var(--sc-line);
+  padding-block-end: var(--sc-sp-1);
+}
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  button.resultDisclosure,
+  button.surfaceEntityAction,
+  .resultTable .surfaceTable th > button,
+  .surfaceGalleryItem figcaption a {
+    min-block-size: var(--sc-control-touch);
+  }
+}
+
 .surfaceTableWrap {
   max-width: 100%;
   overflow: auto;
@@ -5011,21 +5049,23 @@
 .surfaceEntity {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sc-sp-3-5);
+  gap: var(--sc-sp-3);
   min-width: 0;
-  padding: var(--sc-sp-3-5);
+  padding: var(--sc-figure-gutter);
   border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-menu);
   background: transparent;
+  container: entity / inline-size;
 }
 
-.surfaceEntity:has(.surfaceEntityImageButton) {
+.surfaceEntity:has(> .surfaceEntityImageButton, > .surfaceGalleryFailed) {
   grid-template-columns: auto minmax(0, 1fr);
 }
 
-.surfaceEntityImageButton {
+.surfaceEntityImageButton,
+.surfaceEntity > .surfaceGalleryFailed {
   display: block;
-  width: 96px;
+  width: 6rem;
   aspect-ratio: 1;
   padding: 0;
   border: 0;
@@ -5033,6 +5073,11 @@
   background: var(--sc-soft);
   overflow: hidden;
   cursor: zoom-in;
+}
+
+.surfaceEntity > .surfaceGalleryFailed {
+  display: grid;
+  cursor: default;
 }
 
 .surfaceEntityImageButton img {
@@ -5044,66 +5089,84 @@
 
 .surfaceEntityBody {
   display: grid;
-  gap: var(--sc-sp-2);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sc-sp-2-5);
   min-width: 0;
   align-content: start;
 }
 
 .surfaceEntityHead {
   display: grid;
-  gap: 2px;
+  gap: var(--sc-sp-0-5);
+  align-content: center;
 }
 
-.surfaceEntityTitle {
-  font-size: var(--sc-fs-ui);
-  font-weight: var(--sc-weight-medium);
+.surfaceEntityTitle,
+.surfaceGalleryLabel,
+.resultTableTitle {
+  font-size: var(--sc-fs-body);
+  font-weight: var(--sc-weight-bold);
   line-height: var(--sc-leading-snug);
   overflow-wrap: anywhere;
 }
 
 .surfaceEntitySubtitle,
-.surfaceEntityDescription {
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-sm);
+.surfaceEntityDescription,
+.surfaceEntityFields {
+  font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
   overflow-wrap: anywhere;
 }
 
-.surfaceEntityDescription {
-  margin: 0;
+.surfaceEntitySubtitle,
+.surfaceEntityFields dt {
+  color: var(--sc-dimmed);
 }
 
 .surfaceEntityFields {
   display: grid;
-  gap: var(--sc-sp-1-5);
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: var(--sc-sp-2) var(--sc-sp-4);
+  padding-block-start: var(--sc-sp-3);
+  border-block-start: 1px solid var(--sc-line-soft);
   margin: 0;
 }
 
 .surfaceEntityFields > div {
   display: grid;
-  grid-template-columns: minmax(5rem, max-content) minmax(0, 1fr);
-  gap: var(--sc-sp-3);
-}
-
-.surfaceEntityFields dt {
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 
 .surfaceEntityFields dd {
   margin: 0;
-  font-size: var(--sc-fs-sm);
-  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+/* At phone widths only the heading shares a row with the thumbnail. */
+@container entity (max-width: 28rem) {
+  .surfaceEntityImageButton,
+  .surfaceEntity > .surfaceGalleryFailed {
+    width: 4rem;
+  }
+  .surfaceEntityBody:has(> .surfaceEntityHead) {
+    display: contents;
+  }
+  .surfaceEntityBody > :not(.surfaceEntityHead),
+  .surfaceEntityBody:not(:has(> .surfaceEntityHead)) {
+    grid-column: 1 / -1;
+  }
 }
 
 .surfaceGallery {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sc-sp-2-5);
+  container: gallery / inline-size;
 }
 
-.surfaceGalleryLabel {
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-sm);
+.surfaceGalleryTitle {
+  overflow-wrap: anywhere;
 }
 
 .surfaceGalleryGrid {
@@ -5112,13 +5175,34 @@
   gap: var(--sc-sp-2-5);
 }
 
-.surfaceGalleryStrip {
-  display: contents;
+/* Equal peers inline, a wrapping contact sheet in the expanded workspace. */
+.surfaceGalleryGrid[data-strip] {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(min(72%, 13rem), 1fr);
+  overflow-x: auto;
+  scroll-snap-type: inline proximity;
+  scrollbar-width: thin;
+  padding-block: var(--sc-sp-1);
+  margin-block: calc(-1 * var(--sc-sp-1));
+}
+
+.surfaceGalleryGrid[data-strip] :is(button, a):focus-visible {
+  outline-offset: -2px;
+}
+
+@container gallery (max-width: 34rem) {
+  .surfaceGalleryGrid:not([data-strip]) {
+    grid-template-columns: repeat(min(2, var(--surface-gallery-columns)), minmax(0, 1fr));
+  }
 }
 
 .surfaceGalleryItem {
   display: grid;
-  gap: var(--sc-sp-1-5);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  scroll-snap-align: start;
+  gap: var(--sc-sp-2);
   min-width: 0;
   margin: 0;
 }
@@ -5149,22 +5233,43 @@
 .surfaceGalleryFailed {
   display: grid;
   place-items: center;
+  padding: var(--sc-sp-1);
   color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
+  font-size: var(--sc-fs-sm);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .surfaceGalleryItem figcaption {
   display: flex;
-  justify-content: space-between;
-  gap: var(--sc-sp-3);
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sc-sp-1);
+  font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-snug);
+  overflow-wrap: anywhere;
+}
+
+/* The complete caption, including credits, stays available in the preview. */
+.surface:not(.surfaceExpanded) .surfaceGalleryButton + figcaption > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 .surfaceGalleryItem figcaption a {
-  flex: none;
-  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-sp-1);
+  margin-block-start: auto;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  text-decoration: none;
+}
+
+.surfaceGalleryItem figcaption a:is(:hover, :focus-visible) {
+  color: var(--sc-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -5673,32 +5778,6 @@
 @media (max-width: 47.999em) {
   .surfaceTab {
     min-height: 40px;
-  }
-
-  .surfaceEntity,
-  .surfaceEntity:has(.surfaceEntityImageButton) {
-    grid-template-columns: 1fr;
-  }
-  .surfaceEntityImageButton {
-    width: 64px;
-  }
-
-  .surfaceGalleryGrid {
-    grid-template-columns: 1fr;
-  }
-  .surfaceGalleryStrip {
-    display: flex;
-    gap: var(--sc-sp-1-5);
-    overflow-x: auto;
-    padding: 2px;
-    scroll-padding-inline: 2px;
-    scroll-snap-type: inline proximity;
-    scrollbar-width: thin;
-  }
-  .surfaceGalleryStrip .surfaceGalleryItem {
-    flex: 0 0 min(30%, 6rem);
-    align-content: start;
-    scroll-snap-align: start;
   }
 }
 

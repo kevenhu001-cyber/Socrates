@@ -56,6 +56,14 @@ Custom canvas preferences remain user-controlled reading preferences. They must 
 - Navigation is quiet. Conversation history, learning, library, plugins, projects, tasks, and settings stay available without competing with the current question.
 - Layout measurements are implementation values, not religious constants. Preserve relationships, hierarchy, hit targets, and reading comfort before exact pixels.
 
+### Inline results
+
+Apply the [OpenAI plugin UI guidelines](https://developers.openai.com/plugins/concepts/ui-guidelines) to conversational results, using Socrates typography, colors and controls:
+
+- Give a card one job. Put the title and essential information before one primary action and, if needed, one secondary action. Do not repeat the composer or restate the card in prose.
+- Preview long lists and tables with a count and an explicit way to reveal the rest. Sort the complete data, not just the preview. Let the transcript handle vertical scrolling; keep wide data keyboard-accessible.
+- Give related images equal visual weight, legible captions and reachable sources. Keep full credits available when preview text is shortened. Expanded views should use the extra space and preserve the reader’s inline state on return.
+
 ## Controls and components
 
 Use the owner in `frontend-next/design/COMPONENTS.md` when one exists. Do not create a second button, menu, dialog, icon set, search field, empty state, or renderer for the same need. A new shared component requires a real repeated need and a Storybook story.

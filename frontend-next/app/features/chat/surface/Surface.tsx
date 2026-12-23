@@ -10,6 +10,8 @@ import {
   Table,
   Text,
 } from '@mantine/core';
+import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { ChevronDownIcon, ExternalLinkIcon } from '../../../ui/icons';
 import { Modal } from '../../../ui/Modal';
 import {
   Component,
@@ -21,6 +23,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -42,6 +45,7 @@ import styles from '../chat.module.css';
 import { ArcTabs, TabView } from './arc/ArcTabs';
 import Visualization from '../viz/Visualization';
 import Learning from './Learning';
+import { ResultTable } from './ResultTable';
 import SurfaceSlider from './SurfaceSlider';
 import { ExpandableSurface } from './ExpandableSurface';
 import OpenUiView from './openui/OpenUiView';
@@ -362,30 +366,28 @@ function MarkdownSafeTable({
   });
   const rowKeys = stableContentKeys(rows, `${node.id}-row`);
   return (
-    <div className={styles.surfaceTableWrap}>
-      <Table className={styles.surfaceTable}>
-        <Table.Thead>
-          <Table.Tr>
-            {normalized.map((column, index) => (
-              <Table.Th key={column.key} data-numeric={numeric[index] || undefined}>
-                <RichText inline text={column.label} />
-              </Table.Th>
-            ))}
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {cells.map((row, rowIndex) => (
-            <Table.Tr key={rowKeys[rowIndex]}>
-              {row.map((value, index) => (
-                <Table.Td key={normalized[index].key} data-numeric={numeric[index] || undefined}>
-                  <RichText inline text={value} />
-                </Table.Td>
-              ))}
-            </Table.Tr>
+    <ResultTable
+      rows={cells}
+      renderRow={(row, rowIndex) => (
+        <Table.Tr key={rowKeys[rowIndex]}>
+          {row.map((value, index) => (
+            <Table.Td key={normalized[index].key} data-numeric={numeric[index] || undefined}>
+              <RichText inline text={value} />
+            </Table.Td>
           ))}
-        </Table.Tbody>
-      </Table>
-    </div>
+        </Table.Tr>
+      )}
+    >
+      <Table.Thead>
+        <Table.Tr>
+          {normalized.map((column, index) => (
+            <Table.Th key={column.key} scope="col" data-numeric={numeric[index] || undefined}>
+              <RichText inline text={column.label} />
+            </Table.Th>
+          ))}
+        </Table.Tr>
+      </Table.Thead>
+    </ResultTable>
   );
 }
 
@@ -709,24 +711,90 @@ function safeExternalUrl(value: unknown): string | undefined {
   }
 }
 
-function previewImageLabel(imageAlt: string, t: ReturnType<typeof useLanguage>) {
-  const en = imageAlt ? `Preview image: ${imageAlt}` : 'Preview image';
-  const zh = imageAlt ? `预览图片：${imageAlt}` : '预览图片';
-  return t({ en, zh });
+function SurfaceImage({
+  src,
+  alt,
+  caption,
+  entity = false,
+}: Readonly<{ src: string; alt: string; caption?: string; entity?: boolean }>) {
+  const t = useLanguage();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [state, setState] = useState<'inline' | 'open' | 'closing' | 'failed'>('inline');
+  if (state === 'failed')
+    return (
+      <output className={styles.surfaceGalleryFailed}>
+        {t({ en: 'Image unavailable', zh: '图片不可用' })}
+      </output>
+    );
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className={entity ? styles.surfaceEntityImageButton : styles.surfaceGalleryButton}
+        aria-label={entity ? t({ en: `Preview image: ${alt}`, zh: `预览图片：${alt}` }) : alt}
+        aria-haspopup="dialog"
+        onClick={() => setState('open')}
+      >
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          draggable={false}
+          onError={() => setState('failed')}
+        />
+      </button>
+      {state !== 'inline' && (
+        <Modal
+          opened={state === 'open'}
+          onClose={() => setState('closing')}
+          returnFocus={false}
+          onExitTransitionEnd={() => {
+            setState('inline');
+            trigger.current?.focus({ preventScroll: true });
+          }}
+          size="xl"
+          zIndex="var(--sc-z-lightbox)"
+          title={<span className={styles.surfaceGalleryTitle}>{caption || alt}</span>}
+        >
+          <img
+            className={styles.surfaceGalleryModalImage}
+            src={src}
+            alt={alt}
+            referrerPolicy="no-referrer"
+            draggable={false}
+          />
+        </Modal>
+      )}
+    </>
+  );
 }
+
+const INLINE_FIELDS = 4;
 
 function EntityNode({
   node,
   context,
 }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
-  const [imageOpen, setImageOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const fieldsId = useId();
   const title = asText(resolve(node.title, context));
   const subtitle = asText(resolve(node.subtitle, context));
   const description = asText(resolve(node.description, context));
   const imageUrl = normalizeIntelligentUiImageUrl(resolve(node.image, context));
-  const imageAlt = asText(resolve(node.imageAlt, context)) || title;
-  const fields = Array.isArray(node.fields) ? node.fields.slice(0, 20).filter(isRecord) : [];
+  const imageAlt =
+    asText(resolve(node.imageAlt, context)) || title || subtitle || t({ en: 'Image', zh: '图片' });
+  const fields = (Array.isArray(node.fields) ? node.fields.slice(0, 20) : [])
+    .filter(isRecord)
+    .map((field) => ({
+      label: asText(resolve(field.label, context)),
+      value: asText(resolve(field.value, context)),
+    }))
+    .filter(({ label, value }) => label || value);
+  const preview = !context.expanded && fields.length > INLINE_FIELDS;
   const action = isRecord(node.action) ? (node.action as UiAction) : null;
   const actionLabel = asText(resolve(node.actionLabel, context));
   const showAction = Boolean(
@@ -743,39 +811,7 @@ function EntityNode({
     return null;
   return (
     <article className={styles.surfaceEntity}>
-      {imageUrl && (
-        <>
-          <button
-            type="button"
-            className={styles.surfaceEntityImageButton}
-            aria-label={previewImageLabel(imageAlt, t)}
-            onClick={() => setImageOpen(true)}
-          >
-            <img
-              src={imageUrl}
-              alt={imageAlt}
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              draggable={false}
-            />
-          </button>
-          <Modal
-            opened={imageOpen}
-            onClose={() => setImageOpen(false)}
-            size="xl"
-            title={imageAlt || t({ en: 'Image preview', zh: '图片预览' })}
-          >
-            <img
-              className={styles.surfaceGalleryModalImage}
-              src={imageUrl}
-              alt={imageAlt}
-              referrerPolicy="no-referrer"
-              draggable={false}
-            />
-          </Modal>
-        </>
-      )}
+      {imageUrl && <SurfaceImage key={imageUrl} src={imageUrl} alt={imageAlt} entity />}
       <div className={styles.surfaceEntityBody}>
         {(title || subtitle) && (
           <div className={styles.surfaceEntityHead}>
@@ -792,17 +828,14 @@ function EntityNode({
           </div>
         )}
         {description && (
-          <Text className={styles.surfaceEntityDescription}>
+          <div className={styles.surfaceEntityDescription}>
             <RichText text={description} />
-          </Text>
+          </div>
         )}
         {fields.length > 0 && (
-          <dl className={styles.surfaceEntityFields}>
-            {fields.map((field, index) => {
-              const label = asText(resolve(field.label, context));
-              const value = asText(resolve(field.value, context));
-              if (!label && !value) return null;
-              return (
+          <dl className={styles.surfaceEntityFields} id={fieldsId}>
+            {(preview && !showAll ? fields.slice(0, INLINE_FIELDS) : fields).map(
+              ({ label, value }, index) => (
                 <div key={`${node.id}-field-${index}`}>
                   <dt>
                     <RichText inline text={label} />
@@ -811,22 +844,40 @@ function EntityNode({
                     <RichText inline text={value} />
                   </dd>
                 </div>
-              );
-            })}
+              ),
+            )}
           </dl>
+        )}
+        {preview && (
+          <SdkButton
+            color="secondary"
+            variant="ghost"
+            size="md"
+            pill
+            className={styles.resultDisclosure}
+            aria-controls={fieldsId}
+            aria-expanded={showAll}
+            onClick={() => setShowAll(!showAll)}
+          >
+            {showAll
+              ? t({ en: 'Show less', zh: '收起' })
+              : t({ en: `Show all ${fields.length} details`, zh: `查看全部 ${fields.length} 项` })}
+            <ChevronDownIcon size={16} aria-hidden />
+          </SdkButton>
         )}
         {(context.children.get(node.id) || []).map((child) => (
           <Node key={child.id} node={child} context={context} />
         ))}
         {showAction && (
-          <Button
-            size="compact-sm"
-            radius="xl"
-            variant="light"
+          <SdkButton
+            size="md"
+            color="primary"
+            pill
+            className={styles.surfaceEntityAction}
             onClick={() => action && executeAction(action, context)}
           >
             <RichText inline text={actionLabel} />
-          </Button>
+          </SdkButton>
         )}
       </div>
     </article>
@@ -853,39 +904,12 @@ function galleryImages(node: IntelligentUiNode, context: RenderContext): Gallery
   return images;
 }
 
-function GalleryTile({
-  image,
-  index,
-  onOpen,
-}: Readonly<{ image: GalleryImage; index: number; onOpen(): void }>) {
+function GalleryTile({ image, index }: Readonly<{ image: GalleryImage; index: number }>) {
   const t = useLanguage();
-  const [failed, setFailed] = useState(false);
+  const alt = image.alt || t({ en: `Image ${index + 1}`, zh: `第 ${index + 1} 张图片` });
   return (
     <figure className={styles.surfaceGalleryItem}>
-      {failed ? (
-        <output className={styles.surfaceGalleryFailed}>
-          {t({ en: 'Image unavailable', zh: '图片不可用' })}
-        </output>
-      ) : (
-        <button
-          type="button"
-          className={styles.surfaceGalleryButton}
-          aria-label={
-            image.alt || t({ en: `Preview image ${index + 1}`, zh: `预览第 ${index + 1} 张图片` })
-          }
-          onClick={onOpen}
-        >
-          <img
-            src={image.src}
-            alt={image.alt}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            draggable={false}
-            onError={() => setFailed(true)}
-          />
-        </button>
-      )}
+      <SurfaceImage src={image.src} alt={alt} caption={image.caption} />
       {(image.caption || image.sourceUrl) && (
         <figcaption>
           {image.caption && (
@@ -896,6 +920,7 @@ function GalleryTile({
           {image.sourceUrl && (
             <a href={image.sourceUrl} target="_blank" rel="noopener noreferrer">
               {t({ en: 'Image source', zh: '图片来源' })}
+              <ExternalLinkIcon size={14} aria-hidden />
             </a>
           )}
         </figcaption>
@@ -909,15 +934,14 @@ function ImageGalleryNode({
   context,
 }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
-  const [selected, setSelected] = useState<number | null>(null);
   const images = galleryImages(node, context);
   if (!images.length) return null;
   const label = asText(resolve(node.label ?? node.title, context));
   const columns = Math.min(
+    images.length,
     4,
-    Math.max(1, Math.round(asNumber(resolve(node.columns, context), images.length === 1 ? 1 : 2))),
+    Math.max(1, Math.round(asNumber(resolve(node.columns, context), images.length > 4 ? 3 : 2))),
   );
-  const current = selected == null ? null : images[selected];
   return (
     <section
       className={styles.surfaceGallery}
@@ -930,45 +954,13 @@ function ImageGalleryNode({
       )}
       <div
         className={styles.surfaceGalleryGrid}
+        data-strip={(!context.expanded && images.length >= 3 && !node.columns) || undefined}
         style={{ '--surface-gallery-columns': columns } as CSSProperties}
       >
-        <GalleryTile
-          key={`${images[0].src}-0`}
-          image={images[0]}
-          index={0}
-          onOpen={() => setSelected(0)}
-        />
-        {images.length > 1 && (
-          <div className={styles.surfaceGalleryStrip}>
-            {images.slice(1).map((image, index) => (
-              <GalleryTile
-                key={`${image.src}-${index + 1}`}
-                image={image}
-                index={index + 1}
-                onOpen={() => setSelected(index + 1)}
-              />
-            ))}
-          </div>
-        )}
+        {images.map((image, index) => (
+          <GalleryTile key={`${image.src}-${index}`} image={image} index={index} />
+        ))}
       </div>
-      <Modal
-        opened={selected !== null}
-        onClose={() => setSelected(null)}
-        size="xl"
-        title={
-          current?.caption || current?.alt || label || t({ en: 'Image preview', zh: '图片预览' })
-        }
-      >
-        {current && (
-          <img
-            className={styles.surfaceGalleryModalImage}
-            src={current.src}
-            alt={current.alt}
-            referrerPolicy="no-referrer"
-            draggable={false}
-          />
-        )}
-      </Modal>
     </section>
   );
 }

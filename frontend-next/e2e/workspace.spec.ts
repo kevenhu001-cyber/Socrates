@@ -5187,7 +5187,13 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
       description: 'A lightweight charged particle.',
       image: imageUrl,
       imageAlt: 'Electron orbital sketch',
-      fields: [{ label: 'Rest mass', value: { tool: 'search-call', path: 'result.mass' } }],
+      fields: [
+        { label: 'Rest mass', value: { tool: 'search-call', path: 'result.mass' } },
+        { label: 'Charge', value: '−1 e' },
+        { label: 'Spin', value: '½' },
+        { label: 'Antiparticle', value: 'Positron · 正电子' },
+        { label: 'ParticleClassificationIdentifier', value: 'First-generation lepton' },
+      ],
     },
     {
       id: 'orbits',
@@ -5202,6 +5208,12 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
           sourceUrl: 'https://example.test/orbit',
         },
         { src: `${imageUrl}?second=1`, alt: 'Orbit two', caption: 'Second orbit' },
+        {
+          src: `${imageUrl}?third=1`,
+          alt: 'Orbit three',
+          caption: '第三张示意图 · A longer explanation of the third orbit and its orientation',
+          sourceUrl: 'https://example.test/third',
+        },
       ],
     },
   ];
@@ -5280,6 +5292,14 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
   await expect(entity).toContainText('Rest mass');
   await expect(entity).toContainText('9.11×10⁻³¹ kg');
   await expect(entity.getByRole('img', { name: 'Electron orbital sketch' })).toBeVisible();
+  const showDetails = entity.getByRole('button', { name: 'Show all 5 details' });
+  const finalField = entity.getByText('First-generation lepton');
+  await expect(finalField).toBeHidden();
+  await showDetails.press('Enter');
+  await expect(finalField).toBeVisible();
+  await entity.getByRole('button', { name: 'Show less' }).press('Enter');
+  await expect(showDetails).toBeFocused();
+  await expect(finalField).toBeHidden();
 
   const galleryImage = surfaceRow.getByRole('img', { name: 'Orbit one' });
   await expect(galleryImage).toBeVisible();
@@ -5301,7 +5321,7 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
   });
 
   await page.evaluate(() => localStorage.setItem('mantine-color-scheme-value', 'dark'));
-  await page.setViewportSize({ width: 390, height: 1100 });
+  await page.setViewportSize({ width: 390, height: 1280 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
@@ -5310,11 +5330,26 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
   expect(tabBounds?.height).toBeGreaterThanOrEqual(40);
   await expect(surface.getByText('Electron', { exact: true })).toBeVisible();
   await expect(surface.getByRole('img', { name: 'Orbit one' })).toBeVisible();
+  expectTouchTarget(await showDetails.boundingBox());
+  expectTouchTarget(await surface.getByRole('link', { name: 'Image source' }).first().boundingBox());
   await surface.evaluate((node) => node.scrollIntoView({ block: 'start' }));
   await surface.screenshot({
     path: testInfo.outputPath('intelligent-surface-phone-dark.png'),
     animations: 'disabled',
   });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await showDetails.click();
+  await expect(finalField).toBeVisible();
+  expect(await entity.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  const third = surface.getByRole('button', { name: 'Orbit three' });
+  await surface.getByRole('button', { name: 'Orbit two' }).press('Tab');
+  await expect(third).toBeFocused();
+  await expect(third).toBeInViewport({ ratio: 0.95 });
+  await third.press('Enter');
+  await expect(page.getByRole('dialog', { name: /第三张.*orientation/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(third).toBeFocused();
+  expect(await surface.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -8790,7 +8825,7 @@ test('inspecting figure source preserves the running inline document', async ({ 
   expect(errors).toEqual([]);
 });
 
-test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({ page }) => {
+test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { errors, wasSent } = await fixture(page);
   const columns = [
@@ -8822,16 +8857,30 @@ test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({
   await sort.focus();
   await page.keyboard.press('Shift+Tab');
   await expect(region).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath('table-preview.png'), animations: 'disabled' });
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => region.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
   await sort.press('Enter');
   await expect(firstColumn).toHaveAttribute('aria-sort', 'ascending');
   await expect(sort).toBeFocused();
   const values = table.getByRole('row').locator('td:first-child');
+  await expect(values).toHaveText(['-10', '-2', '0', '1.15', '1.2', '2']);
+  const allRows = page.getByRole('button', { name: 'Show all 9 rows' });
+  expectTouchTarget(await allRows.boundingBox());
+  await allRows.press('Enter');
   await expect(values).toHaveText(['-10', '-2', '0', '1.15', '1.2', '2', '10', '', '']);
   await sort.press('Enter');
   await expect(firstColumn).toHaveAttribute('aria-sort', 'descending');
   await expect(values).toHaveText(['10', '2', '1.2', '1.15', '0', '-2', '-10', '', '']);
+  await page.getByRole('button', { name: 'Show fewer rows' }).press('Enter');
+  await expect(allRows).toBeFocused();
+  const expand = page.getByRole('button', { name: 'Expand interactive result' });
+  await expand.click();
+  await expect(values).toHaveCount(9);
+  await expect(allRows).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(expand).toBeFocused();
+  await expect(values).toHaveText(['10', '2', '1.2', '1.15', '0', '-2']);
   expect(wasSent()).toBe(false);
   expect(errors).toEqual([]);
 });
