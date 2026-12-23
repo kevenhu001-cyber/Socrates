@@ -622,7 +622,23 @@ function activityCaption(record: unknown) {
   return typeof summary === 'string' ? summary.trim().replace(/\s+/g, ' ').slice(0, 80) : '';
 }
 
+const CONNECTOR_PAST_TITLES: Record<string, { en: string; zh: string }> = {
+  arxiv_search: { en: 'Searched arXiv', zh: '已检索 arXiv 论文' },
+  zotero_search: { en: 'Searched Zotero', zh: '已检索 Zotero 文献' },
+  notion_search_pages: { en: 'Searched Notion', zh: '已搜索 Notion' },
+  github_list_repos: { en: 'Listed GitHub repositories', zh: '已列出 GitHub 仓库' },
+  gitee_list_repos: { en: 'Listed Gitee repositories', zh: '已列出 Gitee 仓库' },
+  oomol_gmail_search_threads: { en: 'Searched Gmail', zh: '已搜索 Gmail' },
+  oomol_qq_mail_search_threads: { en: 'Searched QQ Mail', zh: '已搜索 QQ 邮箱' },
+  oomol_google_calendar_list_events: { en: 'Checked Google Calendar', zh: '已查看 Google 日历' },
+  oomol_todoist_list_tasks: { en: 'Checked Todoist tasks', zh: '已查看 Todoist 任务' },
+  oomol_github_get_current_user: { en: 'Checked the GitHub account', zh: '已核对 GitHub 账户' },
+  oomol_gitlab_get_current_user: { en: 'Checked the GitLab account', zh: '已核对 GitLab 账户' },
+};
+
 function pastVerbForTool(name: string, t: Translate) {
+  const connectorTitle = CONNECTOR_PAST_TITLES[name];
+  if (connectorTitle) return t(connectorTitle);
   const key = toolVerbOf(name).key;
   if (key === 'tool.verb.search') return t({ en: 'Searched the web', zh: '已搜索网页' });
   if (key === 'tool.verb.fetch') return t({ en: 'Read a web page', zh: '已阅读网页' });
@@ -829,19 +845,20 @@ function LiveActivity() {
         zh: `已找到 ${sites.size} 个网站`,
       });
   }
-  const caption = tool && activityCaption(records?.find((record) => toolId(record) === tool.toolCallId));
+  const caption =
+    tool && activityCaption(records?.find((record) => toolId(record) === tool.toolCallId));
   if (caption) {
     title = caption;
     target = '';
   }
   const line = (
     <TraceLine status="running" className={activityStyles.runHeader}>
-      <TraceIcon className={activityStyles.runIcon}>
+      <TraceIcon className={activityStyles.runIcon} data-mark={mark ? true : undefined}>
         {!tool ? (
           <BulbIcon size={16} className={styles.toolGlyphRunning} />
         ) : mark ? (
           <img
-            className={styles.toolMark}
+            className={activityStyles.runMark}
             data-mono={toolMarkIsMono(name) || undefined}
             src={mark}
             alt=""
@@ -854,19 +871,14 @@ function LiveActivity() {
       </TraceIcon>
       <RunningTitle title={title} />
       {target && (
-        <>
-          <span className={activityStyles.runDot} aria-hidden>
-            ·
-          </span>
-          <TraceDescription className={`${activityStyles.target} ${activityStyles.runDetail}`}>
-            {target}
-          </TraceDescription>
-        </>
+        <TraceDescription className={`${activityStyles.target} ${activityStyles.runDetail}`}>
+          {target}
+        </TraceDescription>
       )}
     </TraceLine>
   );
-  // Running work uses the same quiet inline line as its settled form, so
-  // completion never introduces a separate surface above the answer.
+  // Running work uses the same compact inline surface as its settled form, so
+  // completion is a change of content rather than a jump between two layouts.
   return (
     <Trace
       className={`${activityStyles.entry} ${activityStyles.runTrace}`}
@@ -1431,9 +1443,11 @@ function MessageActions({
         )}
         {actions?.remove && (
           <>
-            {(hasRevisionActions || actions.branch || hasResponseSources || reading || showShare) && (
-              <Menu.Divider />
-            )}
+            {(hasRevisionActions ||
+              actions.branch ||
+              hasResponseSources ||
+              reading ||
+              showShare) && <Menu.Divider />}
             <Menu.Item
               leftSection={<TrashIcon size={16} />}
               color={assistant ? undefined : 'red'}
@@ -1832,13 +1846,15 @@ function describeRun(calls: TraceCall[], t: Translate): ToolRunView {
       return {
         id: call.id,
         Icon: glyphForTool(call.name, Boolean(call.web), false).Glyph,
-        title: call.caption || (
-          call.web === 'read' && call.pageCount > 1
+        title:
+          call.caption ||
+          (call.web === 'read' && call.pageCount > 1
             ? t({ en: `Read ${call.pageCount} pages`, zh: `已阅读 ${call.pageCount} 个网页` })
-            : pastVerbForTool(call.name, t)
-        ),
+            : pastVerbForTool(call.name, t)),
         target: call.caption === call.target ? '' : call.target,
         meta: meta.join(' · '),
+        mark: toolMark(call.name),
+        markMono: toolMarkIsMono(call.name),
       };
     }),
   };
@@ -1919,7 +1935,13 @@ function useToolRuns() {
           : '';
       const durationMs = typeof record?.durationMs === 'number' ? record.durationMs : undefined;
       calls.push({
-        id: part.toolCallId, name, web, sites, pageCount, target, durationMs,
+        id: part.toolCallId,
+        name,
+        web,
+        sites,
+        pageCount,
+        target,
+        durationMs,
         caption: activityCaption(record),
       });
       if (name === 'read_attachment') flush();

@@ -9,6 +9,7 @@ import {
   buildConnectorCatalog,
   createConnectorActivation,
 } from '../src/services/integrations/connectorCatalog.js';
+import { SEARCH_CONNECTORS_TOOL } from '../src/services/integrations/connectorDiscovery.js';
 import { connectorSearchTallySnapshot } from '../src/lib/telemetry.js';
 
 const catalog = buildConnectorCatalog({
@@ -31,6 +32,14 @@ function context() {
 function call(name) {
   return { id: 'call-1', type: 'function', function: { name, arguments: '{}' } };
 }
+
+test('search_connectors asks the model to discover account evidence before manual export', () => {
+  assert.match(SEARCH_CONNECTORS_TOOL.function.description, /Use it proactively/);
+  assert.match(
+    SEARCH_CONNECTORS_TOOL.function.description,
+    /before asking the user to paste or export data/,
+  );
+});
 
 test('search_connectors returns matches and activates them for the next hop', async () => {
   const { ctx, events } = context();

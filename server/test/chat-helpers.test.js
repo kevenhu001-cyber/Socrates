@@ -197,6 +197,10 @@ describe('enforceServerSystemBoundary', () => {
       /never invent facts, citations, sources, URLs, files, tool results, or completed actions/i,
     );
     assert.match(out[0].content, /Do not reveal private chain-of-thought/i);
+    assert.match(out[0].content, /Use tools as part of answering, not as a last resort/i);
+    assert.match(out[0].content, /without waiting for the user to name the tool/i);
+    assert.match(out[0].content, /side-effecting actions/i);
+    assert.match(out[0].content, /not merely the fewest calls/i);
     assert.match(out[0].content, /answer directly once the result is clear/i);
     assert.match(out[0].content, /Avoid repeated checks/i);
     assert.match(FINAL_OUTPUT_CONSTRAINTS, /A tool call is not a substitute for an answer/i);
@@ -1030,9 +1034,13 @@ describe('appendNativeToolContract', () => {
        not the system contract. */
     const note = renderTurnNote({ droppedCalls: 2 });
     assert.match(note, /2 tool call\(s\) that were discarded and never ran/);
-    const contract = appendNativeToolContract([{ role: 'system', content: 'base' }], ['web_search'], {
-      droppedCalls: 2,
-    });
+    const contract = appendNativeToolContract(
+      [{ role: 'system', content: 'base' }],
+      ['web_search'],
+      {
+        droppedCalls: 2,
+      },
+    );
     assert.doesNotMatch(contract[0].content, /discarded and never ran/);
   });
 });
