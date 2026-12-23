@@ -330,16 +330,18 @@ function EntryMenu({
 }: {
   entry: LibraryEntry;
   t: Translate;
-  onPreview: () => void;
+  onPreview: (origin?: HTMLElement) => void;
   onRename: () => void;
   onShare?: () => void;
   onImportCopy?: () => void;
   onDelete: () => void;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <Menu position="bottom-end" offset={8} withinPortal>
       <Menu.Target>
         <IconButton
+          ref={trigger}
           compact
           aria-label={`${entry.name}: ${t({ en: 'Item actions', zh: '条目操作' })}`}
         >
@@ -351,7 +353,7 @@ function EntryMenu({
           leftSection={
             libraryEditorPath(entry) ? <PencilIcon size={16} /> : <PreviewIcon size={16} />
           }
-          onClick={onPreview}
+          onClick={() => onPreview(trigger.current ?? undefined)}
         >
           {libraryEditorPath(entry)
             ? t({ en: 'Edit', zh: '编辑' })
@@ -497,6 +499,7 @@ function LibraryScreen() {
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [previewTarget, setPreviewTarget] = useState<LibraryEntry | null>(null);
+  const previewOrigin = useRef<HTMLElement | null>(null);
   const [renameTarget, setRenameTarget] = useState<LibraryEntry | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<LibraryEntry | null>(null);
@@ -543,18 +546,25 @@ function LibraryScreen() {
   const isStudioPending = createProject.isPending || importCopy.isPending || createOffice.isPending;
   const projectError = createProject.error || importCopy.error || createOffice.error;
 
-  function openEntry(entry: LibraryEntry) {
+  function openEntry(entry: LibraryEntry, origin?: HTMLElement) {
     const editor = libraryEditorPath(entry);
     if (editor) void navigate(editor);
     else {
+      const active = document.activeElement;
+      previewOrigin.current =
+        origin ?? (active instanceof HTMLElement && active !== document.body ? active : null);
       setPreviewTarget(entry);
-      window.requestAnimationFrame(() => {
-        document.querySelector('[data-inline-file-preview]')?.scrollIntoView({
-          block: 'start',
-          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-        });
-      });
     }
+  }
+
+  function closePreview() {
+    setPreviewTarget(null);
+    const target = previewOrigin.current;
+    previewOrigin.current = null;
+    window.requestAnimationFrame(() => {
+      if (target?.isConnected) target.focus();
+      else document.querySelector<HTMLElement>('[data-library-entry]')?.focus();
+    });
   }
 
   function startTemplate(template: StudioTemplate) {
@@ -591,7 +601,7 @@ function LibraryScreen() {
         next.delete(entry.key);
         return next;
       });
-      if (previewTarget?.key === entry.key) setPreviewTarget(null);
+      if (previewTarget?.key === entry.key) closePreview();
     },
   });
 
@@ -966,7 +976,7 @@ function LibraryScreen() {
               opened
               entry={previewTarget}
               t={t}
-              onClose={() => setPreviewTarget(null)}
+              onClose={closePreview}
             />
           )}
           {studioError}
@@ -1283,7 +1293,8 @@ function LibraryScreen() {
                           </div>
                           <UnstyledButton
                             className={styles.preview}
-                            onClick={() => openEntry(entry)}
+                            data-library-entry
+                            onClick={(event) => openEntry(entry, event.currentTarget)}
                           >
                             <span className={styles.cover}>
                               <EntryIcon entry={entry} />
@@ -1312,7 +1323,7 @@ function LibraryScreen() {
                         <EntryMenu
                           entry={entry}
                           t={t}
-                          onPreview={() => openEntry(entry)}
+                          onPreview={(origin) => openEntry(entry, origin)}
                           onRename={() => openRename(entry)}
                           onShare={
                             entry.source === 'artifact' && !isStudioType(entry.kind)
