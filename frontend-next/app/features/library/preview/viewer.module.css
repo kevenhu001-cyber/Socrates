@@ -1,13 +1,14 @@
-.inlinePreview {
+.fullPreview {
+  position: fixed;
+  inset: 0;
+  z-index: var(--sc-z-lightbox);
   display: flex;
   flex-direction: column;
-  height: min(76dvh, 60rem);
-  min-height: min(30rem, 76dvh);
-  margin-block: var(--sc-sp-3);
+  height: 100dvh;
+  min-height: 0;
+  margin: 0;
   overflow: hidden;
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-dialog);
-  background: var(--sc-panel);
+  background: var(--sc-canvas);
   color: var(--sc-text);
 }
 
@@ -17,7 +18,7 @@
   align-items: center;
   gap: 6px;
   min-height: 0;
-  padding: 10px 12px 10px 18px;
+  padding: max(10px, env(safe-area-inset-top)) 12px 10px 18px;
   border-block-end: 1px solid var(--sc-line-soft);
   background: transparent;
 }
@@ -67,31 +68,17 @@
 .body {
   flex: 1;
   min-height: 0;
-  padding: 12px;
-}
-
-/* Plain text and Markdown read as document content: the surface takes the
-   length of the text instead of leaving a PDF-sized empty well. */
-.inlinePreview[data-preview-kind='text'] {
-  height: auto;
-  min-height: 0;
-  max-height: 76dvh;
-}
-.inlinePreview[data-preview-kind='text'] :is(.viewer, .document) {
-  height: auto;
-  max-height: calc(76dvh - 4.5rem);
+  padding: clamp(8px, 1.6vw, 16px);
 }
 
 .citationPreview {
+  position: fixed;
+  inset: 0;
+  z-index: var(--sc-z-lightbox);
   display: flex;
   flex-direction: column;
-  height: min(72dvh, 48rem);
-  min-height: min(26rem, 72dvh);
-  margin-block: var(--sc-sp-3);
   overflow: hidden;
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-menu);
-  background: var(--sc-panel);
+  background: var(--sc-canvas);
 }
 
 .citationPreviewHead {
@@ -99,7 +86,7 @@
   display: flex;
   align-items: center;
   gap: var(--sc-sp-2);
-  padding: var(--sc-sp-2) var(--sc-sp-2) var(--sc-sp-2) var(--sc-sp-3);
+  padding: max(var(--sc-sp-2), env(safe-area-inset-top)) var(--sc-sp-2) var(--sc-sp-2) var(--sc-sp-3);
   border-block-end: 1px solid var(--sc-line-soft);
 }
 

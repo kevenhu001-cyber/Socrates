@@ -3838,6 +3838,35 @@ test('searches and opens a conversation by keyboard', async ({ page }) => {
 
 test('mode transitions preserve drafts and restore composer geometry', async ({ page }) => {
   const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    type ModeTransitionObservation = {
+      motion?: string;
+      field?: string;
+      pseudos: (string | null)[];
+    };
+    const target = window as typeof window & {
+      __modeTransitionObservations?: ModeTransitionObservation[];
+    };
+    target.__modeTransitionObservations = [];
+    const start = document.startViewTransition?.bind(document);
+    if (!start) return;
+    document.startViewTransition = (callback) => {
+      const transition = start(callback);
+      void transition.ready
+        .then(() => {
+          const composer = document.querySelector('[data-composer-root]');
+          target.__modeTransitionObservations?.push({
+            motion: document.documentElement.dataset.chatMotion,
+            field: composer ? getComputedStyle(composer).viewTransitionName : undefined,
+            pseudos: document
+              .getAnimations()
+              .map((animation) => (animation.effect as KeyframeEffect)?.pseudoElement ?? null),
+          });
+        })
+        .catch(() => undefined);
+      return transition;
+    };
+  });
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
@@ -3863,23 +3892,34 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
       }
       await option.click();
       if (name === 'Tutor') {
-        await expect(
-          page.getByRole('heading', { name: /What would you like to learn\?/ }),
-        ).toBeVisible();
-        if (width > 768)
+        if (width > 768) {
+          /* The pseudo-elements can finish before a polled getAnimations()
+             scan runs, so the init-script hook records the transition at its
+             ready snapshot: mode choreography active, composer field named. */
           await expect
             .poll(() =>
               page.evaluate(() =>
-                document
-                  .getAnimations()
-                  .some(
-                    (animation) =>
-                      (animation.effect as KeyframeEffect)?.pseudoElement ===
-                      '::view-transition-group(chat-field)',
-                  ),
+                (
+                  window as typeof window & {
+                    __modeTransitionObservations?: {
+                      motion?: string;
+                      field?: string;
+                      pseudos: (string | null)[];
+                    }[];
+                  }
+                ).__modeTransitionObservations?.some(
+                  (observation) =>
+                    observation.motion === 'tutor' &&
+                    observation.field === 'chat-field' &&
+                    observation.pseudos.includes('::view-transition-group(chat-field)'),
+                ),
               ),
             )
             .toBe(true);
+        }
+        await expect(
+          page.getByRole('heading', { name: /What would you like to learn\?/ }),
+        ).toBeVisible();
       } else {
         await expect(
           page.getByRole('heading', { name: /What would you like to talk about\?/ }),
@@ -4033,9 +4073,15 @@ test('desktop tools span the field and settings previews change the theme', asyn
   const dockedMenu = page.getByRole('menu');
   await expect(dockedMenu).toBeVisible();
   const dockedFieldBox = await dockedField.boundingBox();
+  await expect
+    .poll(async () =>
+      Math.abs((await dockedMenu.boundingBox())!.x - (await dockedField.boundingBox())!.x),
+    )
+    .toBeLessThanOrEqual(2);
   const dockedMenuBox = await dockedMenu.boundingBox();
-  expect(Math.abs(dockedMenuBox!.width - dockedFieldBox!.width)).toBeLessThanOrEqual(2);
-  expect(Math.abs(dockedMenuBox!.x - dockedFieldBox!.x)).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(dockedMenuBox!.width - (await dockedField.boundingBox())!.width),
+  ).toBeLessThanOrEqual(2);
   expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
   await page.screenshot({
     path: testInfo.outputPath('desktop-tools-conversation.png'),
@@ -4980,7 +5026,7 @@ test('phone plugin confirmations stack above the detail sheet', async ({ page })
 test('user messages edit in place across the reading column', async ({ page }, testInfo) => {
   const chat = await fixture(page);
   await seedMediumEffort(page);
-  await page.setViewportSize({ width: 857, height: 781 });
+  await page.setViewportSize({ width: 857, height: 560 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto(`/chat/${richId}`);
   const user = page.locator('[data-author="user"]').first();
@@ -4988,6 +5034,9 @@ test('user messages edit in place across the reading column', async ({ page }, t
   const viewport = page.locator('[data-chat-viewport]');
   const trigger = user.getByRole('button', { name: 'Edit message', exact: true });
   const position = () => viewport.evaluate((node) => node.scrollTop);
+  await expect
+    .poll(() => viewport.evaluate((node) => node.scrollHeight - node.clientHeight))
+    .toBeGreaterThan(20);
   await viewport.evaluate((node) => {
     node.scrollTop = 12;
   });
@@ -5476,7 +5525,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   const { errors, request } = await fixture(page, undefined, richId);
   await page.addInitScript(() => {
     try {
-      localStorage.setItem('mantine-color-scheme-value', 'dark');
+      localStorage.setItem('mantine-color-scheme-value', 'auto');
     } catch {
       /* Sandboxed figure frames have no storage access. */
     }
@@ -5578,8 +5627,8 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
         kind: 'quiz',
         q: 'Which is even?',
         options: [
-          { letter: 'A', text: 'Three' },
-          { letter: 'B', text: 'Four' },
+          { letter: 'A', text: 'Three', explanation: 'Three is odd.' },
+          { letter: 'B', text: 'Four', explanation: 'Four is divisible by two.' },
         ],
         correct: 'B',
       },
@@ -5757,6 +5806,30 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await checkAnswer.click();
   await expect(quiz.getByText('Not quite')).toBeVisible();
   await expect(quiz.getByText('Answer: B')).toBeVisible();
+  await expect(quiz.getByText('Three is odd.')).toBeVisible();
+  await expect(quiz.getByText('Four is divisible by two.')).toBeVisible();
+  const discColors = (option: Locator) =>
+    option.evaluate((node) => {
+      const style = getComputedStyle(node.firstElementChild as HTMLElement);
+      return [style.backgroundColor, style.color] as const;
+    });
+  const incorrectDisc = await discColors(answer);
+  const correctOption = quiz.getByRole('button', { name: /Four/ });
+  const correctDisc = await discColors(correctOption);
+  expect(contrastRatio(...incorrectDisc)).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(...correctDisc)).toBeGreaterThanOrEqual(4.5);
+  await quiz.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+  await quiz.screenshot({
+    path: testInfo.outputPath('quiz-answered-mobile-dark.png'),
+    animations: 'disabled',
+  });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  expect(contrastRatio(...(await discColors(correctOption)))).toBeGreaterThanOrEqual(4.5);
+  await quiz.screenshot({
+    path: testInfo.outputPath('quiz-answered-mobile-light.png'),
+    animations: 'disabled',
+  });
   expect(mistakePosts).toBe(0);
   expect(errors).toEqual([]);
 });
@@ -7719,7 +7792,7 @@ test('execution files preview from live and saved code tool output', async ({ pa
     'values.csv',
   );
   await previewReport.click();
-  const panel = page.getByRole('complementary', { name: 'File preview' });
+  const panel = page.getByRole('dialog', { name: 'File preview' });
   await expect(panel).toBeVisible();
   const frame = panel.locator('iframe[title="report.html"]');
   await expect(frame).toHaveAttribute('sandbox', '');
@@ -7781,9 +7854,9 @@ test('execution files preview from live and saved code tool output', async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/a/exec-fixture');
   await previewCsv.click();
-  const sharedPreview = page.locator('[data-inline-file-preview]');
+  const sharedPreview = page.locator('[data-fullscreen-file-preview]');
   await expect(sharedPreview.getByText('Apples,6')).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(sharedPreview).toHaveAttribute('role', 'dialog');
   expect(errors).toEqual([]);
 });
 

@@ -16,7 +16,7 @@ real owners; it does not require reimplementing an upstream control.
 | Directory search, segments and skeleton | `app/features/workspace/DirectoryFrame.tsx` (`DirectoryEmpty` delegates to `EmptyState`) |
 | Composer and tool menu | `app/features/chat/ChatPage.tsx`, `composerTools.tsx`, assistant-ui runtime |
 | Draft files | `ComposerAttachmentList.tsx`, `ComposerAttachmentCard.tsx` in chat |
-| Sent files and previews | `ConversationFileDock.tsx`, `SentImageLightbox.tsx`, library `FilePreviewModal.tsx`; document and PDF previews stay inline in the page or dock rather than opening as modal overlays |
+| Sent files and previews | `ConversationFileDock.tsx`, `SentImageLightbox.tsx`, library `FilePreviewModal.tsx`; document and PDF previews use one solid full-screen reading surface with focus containment rather than floating cards or translucent modal overlays |
 | Messages and actions | `Transcript.tsx`, `Markdown.tsx` in chat |
 | Message outline | `AnswerOutline.tsx` + `.outline` in `turnActivity.module.css`; block-level navigation row, never inline with tool rows |
 | Tool activity and sources | `Transcript.tsx` (`LiveActivity`, `SourceList`), `turnActivity.module.css`, `app/ui/ai/Trace.tsx`; one transient current-action line during execution, title-first bounded Sources popover |

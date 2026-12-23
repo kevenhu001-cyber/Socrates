@@ -1,10 +1,12 @@
 import { useLanguage } from '../../lib/language';
 import { VisuallyHidden } from '@mantine/core';
+import { useFocusTrap } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useQuery } from '@tanstack/react-query';
 import DOMPurify from 'dompurify';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Components } from 'react-markdown';
 import { apiResponse } from '../../lib/api';
 import { RichText } from '../../ui/RichText';
@@ -457,7 +459,7 @@ function useDraftPreviewUrl(file?: File) {
 }
 
 /** Desktop chat and the workbench supply their own title/actions. Other
- * callers use the same renderer inside stable inline preview chrome. */
+ * callers use the same renderer inside stable full-screen reading chrome. */
 export function FilePreviewModal({
   opened,
   entry,
@@ -482,7 +484,7 @@ export function FilePreviewModal({
     ) : null;
   if (embedded) return preview;
   return (
-    <InlinePreviewFrame
+    <FullscreenPreviewFrame
       opened={opened}
       entry={entry}
       t={t}
@@ -491,7 +493,7 @@ export function FilePreviewModal({
       localUrl={localUrl}
     >
       {preview}
-    </InlinePreviewFrame>
+    </FullscreenPreviewFrame>
   );
 }
 
@@ -519,10 +521,10 @@ export function PdfCitation({ title, page, reference }: {
         <span>{title}</span> · {t({ en: `page ${page}`, zh: `第 ${page} 页` })}
       </button>
       {opened && (
-        <span
-          className={styles.citationPreview}
-          role="group"
-          aria-label={t({ en: `${title} preview`, zh: `${title} 预览` })}
+        <CitationPreviewFrame
+          opened={opened}
+          onClose={close}
+          label={t({ en: `${title} preview`, zh: `${title} 预览` })}
         >
           <span className={styles.citationPreviewHead}>
             <span className={styles.name} title={title}>
@@ -537,7 +539,7 @@ export function PdfCitation({ title, page, reference }: {
               <XmarkIcon size={18} />
             </IconButton>
           </span>
-          <span className={styles.citationPreviewBody}>
+          <span className={styles.citationPreviewBody} tabIndex={-1} data-autofocus>
             <PdfPreview
               url={`/api/v2/files/citation/pdf-bytes#page=${page}`}
               reference={reference}
@@ -545,15 +547,57 @@ export function PdfCitation({ title, page, reference }: {
               t={t}
             />
           </span>
-        </span>
+        </CitationPreviewFrame>
       )}
     </>
   );
 }
 
-/** Preview chrome used inline in the page. It deliberately has no overlay,
- * scroll lock, or dialog role: the document remains part of the reading flow. */
-function InlinePreviewFrame({
+function CitationPreviewFrame({
+  opened,
+  onClose,
+  label,
+  children,
+}: {
+  opened: boolean;
+  onClose: () => void;
+  label: string;
+  children: React.ReactNode;
+}) {
+  const trapFocus = useFocusTrap(opened);
+  useEffect(() => {
+    if (!opened) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [opened]);
+  return createPortal(
+    <section
+      ref={trapFocus}
+      tabIndex={-1}
+      className={styles.citationPreview}
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      data-fullscreen-file-preview
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      {children}
+    </section>,
+    document.body,
+  );
+}
+
+/** Preview chrome for long-form reading: a solid full-screen surface with
+ * dialog focus containment, but no floating card or translucent backdrop. */
+function FullscreenPreviewFrame({
   opened,
   entry,
   t,
@@ -568,24 +612,25 @@ function InlinePreviewFrame({
   const open = t({ en: 'Open original', zh: '打开原文件' });
   const download = t({ en: 'Download', zh: '下载' });
   const close = t({ en: 'Close preview', zh: '关闭预览' });
-  const frame = useRef<HTMLElement>(null);
+  const trapFocus = useFocusTrap(opened);
   useEffect(() => {
-    const element = frame.current;
-    if (!element || !opened) return;
-    element.scrollIntoView({
-      block: 'start',
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    });
-    element.focus({ preventScroll: true });
-  }, [title, opened]);
+    if (!opened) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [opened]);
   if (!opened || !title) return null;
-  return (
+  return createPortal(
     <section
-      ref={frame}
+      ref={trapFocus}
       tabIndex={-1}
-      className={styles.inlinePreview}
+      className={styles.fullPreview}
+      role="dialog"
+      aria-modal="true"
       aria-label={title}
-      data-inline-file-preview
+      data-fullscreen-file-preview
       data-preview-kind={entry ? getPreviewKind(entry) : undefined}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -643,7 +688,10 @@ function InlinePreviewFrame({
           <XmarkIcon size={18} />
         </IconButton>
       </header>
-      <div className={styles.body}>{children}</div>
-    </section>
+      <div className={styles.body} tabIndex={-1} data-autofocus>
+        {children}
+      </div>
+    </section>,
+    document.body,
   );
 }

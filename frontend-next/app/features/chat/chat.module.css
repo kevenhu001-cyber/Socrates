@@ -5148,6 +5148,20 @@ button.surfaceEntityAction {
   background: var(--sc-panel);
 }
 
+/* Quizzes follow the calm conversational exercise sheet: generous air, no
+   option boxes, and outcome color concentrated in the letter discs. */
+.surfaceLearn[data-learn-kind='quiz'] {
+  gap: clamp(var(--sc-sp-5), 2.4vw, var(--sc-sp-8));
+  padding: clamp(var(--sc-sp-5), 3.5vw, var(--sc-sp-8));
+  border-radius: clamp(1.25rem, 2.2vw, 1.5rem);
+}
+.surfaceLearn[data-learn-kind='quiz'] .surfaceLearnKind {
+  display: none;
+}
+.surfaceLearn[data-learn-kind='quiz'] .surfaceLearnHead:has(.surfaceLearnKind:last-child) {
+  display: none;
+}
+
 .surfaceLearnHead {
   display: grid;
   gap: 2px;
@@ -5177,10 +5191,16 @@ button.surfaceEntityAction {
 }
 
 /* The first body is the exercise prompt; supporting sheets stay quieter. */
-.surfaceLearnHead + .surfaceLearnBody {
+.surfaceLearnHead + .surfaceLearnBody,
+.surfaceLearn[data-learn-kind='quiz'] > .surfaceLearnBody:first-of-type {
   font-size: var(--sc-fs-body);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
+}
+.surfaceLearn[data-learn-kind='quiz'] > .surfaceLearnBody:first-of-type {
+  font-size: clamp(1.125rem, 1rem + 0.8vw, 1.25rem);
+  line-height: 1.45;
+  text-wrap: pretty;
 }
 
 @media (max-width: 47.999em) {
@@ -5188,11 +5208,15 @@ button.surfaceEntityAction {
     padding: var(--sc-sp-4);
     border-radius: var(--sc-radius-menu);
   }
+  .surfaceLearn[data-learn-kind='quiz'] {
+    padding: clamp(var(--sc-sp-5), 6vw, var(--sc-sp-6));
+    border-radius: 1.375rem;
+  }
 }
 
 .surfaceLearnOptions {
   display: grid;
-  gap: var(--sc-sp-2);
+  gap: clamp(var(--sc-sp-5), 5vw, var(--sc-sp-6));
 }
 
 :is(.surfaceLearnOption, .openUiChoiceCard) {
@@ -5238,87 +5262,107 @@ button.surfaceEntityAction {
 }
 
 .surfaceLearnOption {
-  display: flex;
-  gap: var(--sc-sp-2-5);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
+  column-gap: var(--sc-sp-3-5);
+  row-gap: var(--sc-sp-1-5);
   inline-size: 100%;
-  min-block-size: var(--sc-control);
-  padding: var(--sc-sp-2) var(--sc-sp-3);
+  min-block-size: 2.5rem;
+  padding: var(--sc-sp-0-5) var(--sc-sp-1);
   border: 0;
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--sc-radius-row);
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: start;
   cursor: pointer;
   --choice-fill: transparent;
-  --choice-line: var(--sc-line-soft);
+  --choice-line: transparent;
 }
 
-.surfaceLearnOption[data-mark='correct'] {
-  --choice-fill: var(--sc-tone-success-soft);
-  --choice-line: color-mix(in srgb, var(--sc-tone-success) 42%, transparent);
+.surfaceLearnOption:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 3px;
 }
-.surfaceLearnOption[data-mark='incorrect'] {
-  --choice-fill: var(--sc-tone-danger-soft);
-  --choice-line: color-mix(in srgb, var(--sc-tone-danger) 38%, transparent);
-}
+
+.surfaceLearnOption[data-mark='selected'],
+.surfaceLearnOption[data-mark='correct'],
+.surfaceLearnOption[data-mark='incorrect'],
 .surfaceLearnOption[data-mark='missed'] {
-  --choice-line: color-mix(in srgb, var(--sc-tone-success) 55%, transparent);
-}
-.surfaceLearnOption[data-mark='missed'] .surfaceLearnLetter {
-  background: color-mix(in srgb, var(--sc-tone-success) 15%, transparent);
-  color: var(--sc-text-success);
+  --choice-fill: transparent;
+  --choice-line: transparent;
 }
 .surfaceLearnOption[data-mark='muted'] {
-  opacity: 0.62;
+  opacity: 0.46;
 }
 
-/* The letter disc, trailing glyph and verdict words all carry the outcome;
-   colour is never the only signal. */
+/* The disc carries selection and outcome. Correct answers use the same solid
+   green whether chosen or revealed; the wrong pick alone turns red. */
 .surfaceLearnOption[data-mark='selected'] .surfaceLearnLetter {
-  background: var(--sc-brand-fill);
-  color: var(--sc-on-action);
+  border-color: transparent;
+  background: var(--sc-composer-send);
+  color: var(--sc-composer-send-ink);
 }
-.surfaceLearnOption[data-mark='correct'] .surfaceLearnLetter {
-  background: color-mix(in srgb, var(--sc-tone-success) 18%, transparent);
-  color: var(--sc-text-success);
+.surfaceLearnOption[data-mark='correct'] .surfaceLearnLetter,
+.surfaceLearnOption[data-mark='missed'] .surfaceLearnLetter {
+  border-color: transparent;
+  background: var(--sc-tone-success-solid);
+  color: var(--sc-on-saturated);
 }
 .surfaceLearnOption[data-mark='incorrect'] .surfaceLearnLetter {
-  background: color-mix(in srgb, var(--sc-tone-danger) 16%, transparent);
-  color: var(--sc-text-danger);
+  border-color: transparent;
+  background: var(--sc-tone-danger-solid);
+  color: var(--sc-on-saturated);
 }
 
 .surfaceLearnLetter {
   display: inline-grid;
   place-items: center;
   flex: none;
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border: 1px solid var(--sc-line-strong);
   border-radius: var(--sc-radius-circle);
-  background: var(--sc-soft);
-  font-size: var(--sc-fs-xs);
-  font-weight: var(--sc-weight-bold);
+  background: transparent;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-medium);
   line-height: 1;
+  transition:
+    border-color var(--sc-motion-fast) var(--sc-ease-out),
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+@media (hover: hover) {
+  .surfaceLearnOption[data-mark='idle']:hover {
+    --choice-fill: transparent;
+    --choice-line: transparent;
+  }
+  .surfaceLearnOption[data-mark='idle']:hover .surfaceLearnLetter {
+    border-color: var(--sc-text);
+    color: var(--sc-text);
+  }
 }
 
 .surfaceLearnOptionText {
-  flex: 1 1 auto;
   min-width: 0;
+  line-height: 1.55;
+}
+.surfaceLearnOptionExplanation {
+  grid-column: 2 / -1;
+  min-width: 0;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  line-height: var(--sc-leading-normal);
+}
+.surfaceLearnOptionExplanation :global(.markdown) {
+  font-size: var(--sc-fs-md);
+  color: inherit;
 }
 .surfaceLearnOptionText :global(.markdown) {
   font-size: var(--sc-fs-base);
-}
-
-.surfaceLearnOptionVerdict {
-  flex: none;
-}
-.surfaceLearnOption[data-mark='correct'] .surfaceLearnOptionVerdict,
-.surfaceLearnOption[data-mark='missed'] .surfaceLearnOptionVerdict {
-  color: var(--sc-text-success);
-}
-.surfaceLearnOption[data-mark='incorrect'] .surfaceLearnOptionVerdict {
-  color: var(--sc-text-danger);
 }
 
 .surfaceLearnFeedback {
@@ -5346,6 +5390,10 @@ button.surfaceEntityAction {
   align-items: center;
   gap: var(--sc-sp-1-5);
   min-width: 0;
+}
+.surfaceLearn[data-learn-kind='quiz'] > .surfaceLearnActions {
+  justify-content: flex-end;
+  margin-block-start: calc(-1 * var(--sc-sp-2));
 }
 .surfaceLearnAction {
   min-block-size: var(--sc-control);
@@ -6346,8 +6394,8 @@ button.surfaceEntityAction {
 
 /* Canvas side panel: the chat frame is a two-track grid whose second track
    animates 0fr → a share of the width, so opening the canvas pushes the
-   transcript instead of covering it (a docked panel). File previews use the
-   whole width below the split-view breakpoint instead of falling back to an overlay. */
+   transcript instead of covering it. File previews are separate full-screen
+   reading surfaces and no longer participate in these side-panel tracks. */
 .chatFrame {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0px);
@@ -6359,15 +6407,6 @@ button.surfaceEntityAction {
 }
 .chatFrame[data-canvas='draft'] {
   grid-template-columns: minmax(0, 1fr) minmax(0, min(29rem, 48%));
-}
-.chatFrame[data-canvas='file'] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, min(42rem, 48%));
-}
-.chatFrame[data-canvas='file-expanded'] {
-  grid-template-columns: minmax(0, 0px) minmax(0, 100%);
-}
-.chatFrame[data-canvas='file-expanded'] .thread {
-  overflow: hidden;
 }
 .chatFrame .thread {
   min-width: 0;
@@ -6416,16 +6455,6 @@ button.surfaceEntityAction {
     grid-template-columns: minmax(0, 1fr) 0fr;
   }
   .canvasTrack {
-    display: none;
-  }
-}
-
-@media (max-width: 63.999em) {
-  .chatFrame[data-canvas='file'] {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-  }
-  .chatFrame[data-canvas='file'] > .historyStage {
     display: none;
   }
 }

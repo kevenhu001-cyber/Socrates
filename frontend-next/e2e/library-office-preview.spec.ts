@@ -187,7 +187,10 @@ async function fixture(page: Page) {
   return errors;
 }
 
-test('library renders docx, xlsx and pptx through the office preview engines', async ({ page }) => {
+test('library renders docx, xlsx and pptx through the office preview engines', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await fixture(page);
   await page.goto('/library');
   await expect(page.getByText('report.docx')).toBeVisible();
@@ -195,6 +198,10 @@ test('library renders docx, xlsx and pptx through the office preview engines', a
   const report = page.locator('[data-library-entry]').filter({ hasText: 'report.docx' });
   await report.click();
   await expect(page.locator('.docx-body')).toContainText('Office preview works');
+  await page.screenshot({
+    path: testInfo.outputPath('document-fullscreen-desktop.png'),
+    animations: 'disabled',
+  });
   await page.keyboard.press('Escape');
   await expect(report).toBeFocused();
 
@@ -209,7 +216,10 @@ test('library renders docx, xlsx and pptx through the office preview engines', a
 });
 
 
-test('a shared transcript file preview scrolls into view and returns focus', async ({ page }) => {
+test('a shared transcript file preview opens full-screen and returns focus', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const errors = await fixture(page);
   await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
   const filler = Array.from({ length: 24 }, (_, index) => [
@@ -255,13 +265,23 @@ test('a shared transcript file preview scrolls into view and returns focus', asy
   await page.goto('/a/shared-file-fixture');
   const trigger = page.getByRole('button', { name: 'Preview small-print.pdf' });
   await trigger.click();
-  const frame = page.locator('[data-inline-file-preview]');
+  const frame = page.locator('[data-fullscreen-file-preview]');
   await expect(frame).toBeVisible();
-  await expect(frame).toBeFocused();
+  await expect(frame).toHaveAttribute('role', 'dialog');
+  const box = await frame.boundingBox();
+  expect(box?.x).toBe(0);
+  expect(box?.y).toBe(0);
+  expect(box?.width).toBe(390);
+  expect(box?.height).toBe(844);
   await expect
-    .poll(async () => (await frame.boundingBox())?.y ?? Number.POSITIVE_INFINITY)
-    .toBeLessThan(500);
-  await frame.getByRole('button', { name: 'Close preview' }).click();
+    .poll(() => frame.evaluate((node) => node.contains(document.activeElement)))
+    .toBe(true);
+  await expect(page.getByRole('region', { name: 'PDF page' }).locator('canvas')).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('pdf-fullscreen-mobile.png'),
+    animations: 'disabled',
+  });
+  await page.keyboard.press('Escape');
   await expect(frame).toHaveCount(0);
   await expect(trigger).toBeFocused();
   expect(errors).toEqual([]);
@@ -363,7 +383,7 @@ for (const width of [390, 1280]) {
 
     await page.goto(`/chat/${sessionId}`);
     const citation = page.getByRole('button', { name: 'Evidence PDF · page 2' });
-    const preview = page.getByRole('group', { name: 'Evidence PDF preview' });
+    const preview = page.getByRole('dialog', { name: 'Evidence PDF preview' });
     await citation.click();
     await expect(preview.getByText('PDF source unavailable', { exact: true })).toBeVisible();
     await expect(preview.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
@@ -479,7 +499,9 @@ test('Office keeps edits made while an earlier save is in flight', async ({ page
   await expect(editor.first()).toContainText('plus a later edit');
 });
 
-test('conversation PDF keeps the reading start visible when the dock expands', async ({ page }) => {
+test('conversation PDF fills the screen and keeps the reading start on resize', async ({
+  page,
+}, testInfo) => {
   const errors = await fixture(page);
   await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -512,7 +534,7 @@ test('conversation PDF keeps the reading start visible when the dock expands', a
 
   await page.goto('/chat/pdf-chat');
   await page.getByRole('button', { name: 'Preview small-print.pdf' }).click();
-  const panel = page.getByRole('complementary', { name: 'File preview' });
+  const panel = page.getByRole('dialog', { name: 'File preview' });
   const reader = panel.getByRole('region', { name: 'PDF page' });
   const canvas = reader.locator('canvas');
   await expect(canvas).toBeVisible();
@@ -538,9 +560,14 @@ test('conversation PDF keeps the reading start visible when the dock expands', a
       return ink;
     });
   expect(await visibleInk()).toBeGreaterThan(100);
+  await page.screenshot({
+    path: testInfo.outputPath('pdf-fullscreen-desktop.png'),
+    animations: 'disabled',
+  });
 
-  await panel.getByRole('button', { name: 'Expand file preview' }).click();
+  await expect(panel.getByRole('button', { name: 'Expand file preview' })).toHaveCount(0);
   await expect.poll(() => canvas.evaluate((node) => node.clientWidth)).toBeGreaterThan(700);
+  await page.setViewportSize({ width: 1000, height: 900 });
   await expect.poll(() => reader.evaluate((node) => node.scrollTop)).toBeLessThan(2);
   expect(await visibleInk()).toBeGreaterThan(100);
   expect(errors).toEqual([]);

@@ -1,15 +1,14 @@
 import { Menu } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { useFocusTrap } from '@mantine/hooks';
 import { lazy, Suspense, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useLanguage } from '../../lib/language';
 import { IconButton } from '../../ui/IconButton';
 import { Skeleton } from '../../ui/Skeleton';
 import {
   DownloadIcon,
-  ExpandIcon,
   ExternalLinkIcon,
   LibraryIcon,
-  SidebarIcon,
   XmarkIcon,
 } from '../../ui/icons';
 import { canOpenOriginal, downloadLibraryEntry } from '../library/preview/download';
@@ -66,35 +65,24 @@ export function ConversationOutputsMenu({
 
 export function ConversationFileDock({
   file,
-  docked,
-  expanded,
-  onExpand,
   onClose,
 }: {
   file: ConversationFile;
-  docked: boolean;
-  expanded: boolean;
-  onExpand: () => void;
   onClose: () => void;
 }) {
   const t = useLanguage();
   const close = t({ en: 'Close file preview', zh: '关闭文件预览' });
   const download = t({ en: 'Download file', zh: '下载文件' });
   const original = t({ en: 'Open original in a new tab', zh: '在新标签页打开原文件' });
-  const expand = expanded
-    ? t({ en: 'Restore split view', zh: '恢复分栏' })
-    : t({ en: 'Expand file preview', zh: '展开文件预览' });
-  const dockElement = useRef<HTMLElement>(null);
-  const canExpand = useMediaQuery('(min-width: 64em)');
+  const trapFocus = useFocusTrap();
 
   useEffect(() => {
-    if (!docked) return;
-    // The source menu has its own focus restoration; move focus after it closes.
-    const frame = window.requestAnimationFrame(() =>
-      dockElement.current?.focus({ preventScroll: true }),
-    );
-    return () => window.cancelAnimationFrame(frame);
-  }, [docked, file.entry.key]);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
 
   const preview = (
     <Suspense
@@ -119,11 +107,13 @@ export function ConversationFileDock({
       />
     </Suspense>
   );
-  return (
+  return createPortal(
     <aside
-      ref={dockElement}
+      ref={trapFocus}
       tabIndex={-1}
       className={styles.dock}
+      role="dialog"
+      aria-modal="true"
       aria-label={t({ en: 'File preview', zh: '文件预览' })}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -157,23 +147,15 @@ export function ConversationFileDock({
           >
             <DownloadIcon size={17} />
           </IconButton>
-          {canExpand && (
-            <IconButton
-              compact
-              aria-label={expand}
-              title={expand}
-              aria-pressed={expanded}
-              onClick={onExpand}
-            >
-              {expanded ? <SidebarIcon size={17} /> : <ExpandIcon size={17} />}
-            </IconButton>
-          )}
           <IconButton compact aria-label={close} title={close} onClick={onClose}>
             <XmarkIcon size={17} />
           </IconButton>
         </div>
       </header>
-      <div className={styles.body}>{preview}</div>
-    </aside>
+      <div className={styles.body} tabIndex={-1} data-autofocus>
+        {preview}
+      </div>
+    </aside>,
+    document.body,
   );
 }

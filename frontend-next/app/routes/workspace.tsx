@@ -877,6 +877,7 @@ function Navigation({
             type="button"
             className={styles.navLink}
             aria-label={t({ en: 'More', zh: '更多' })}
+            data-workspace-more
             data-active={
               menuNavigation.some(({ path }) => location.pathname.startsWith(path)) || undefined
             }

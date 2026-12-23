@@ -640,11 +640,7 @@ function ConversationBody({
   const [canvasOpened, canvasDisclosure] = useDisclosure(false);
   const canvasOrigin = useRef<HTMLElement | null>(null);
   const [previewFile, setPreviewFile] = useState<ConversationFile | null>(null);
-  const [previewExpanded, setPreviewExpanded] = useState(false);
   const previewOrigin = useRef<HTMLElement | null>(null);
-  const canDockPreview = useMediaQuery('(min-width: 64em)');
-  const previewDocked = Boolean(previewFile);
-  const previewTakesWidth = Boolean(canDockPreview && previewFile && previewExpanded);
   const outputs = useMemo(
     () => conversationOutputs(conversation.visibleMessages),
     [conversation.visibleMessages],
@@ -655,12 +651,10 @@ function ConversationBody({
       origin ?? (active instanceof HTMLElement && active !== document.body ? active : null);
     workspace.close();
     canvasDisclosure.close();
-    setPreviewExpanded(false);
     setPreviewFile(file);
   };
   const closePreview = () => {
     setPreviewFile(null);
-    setPreviewExpanded(false);
     const target = previewOrigin.current;
     previewOrigin.current = null;
     if (target)
@@ -678,7 +672,6 @@ function ConversationBody({
   };
   const openWorkspace = () => {
     setPreviewFile(null);
-    setPreviewExpanded(false);
     canvasDisclosure.close();
     workspace.open();
   };
@@ -689,7 +682,6 @@ function ConversationBody({
   const openCanvas = (origin?: HTMLElement | null) => {
     canvasOrigin.current = origin ?? workspaceTrigger.current;
     setPreviewFile(null);
-    setPreviewExpanded(false);
     if (canvasKey) {
       try {
         setCanvasText(localStorage.getItem(canvasKey) ?? '');
@@ -807,15 +799,7 @@ function ConversationBody({
     [],
   );
 
-  const panel = previewDocked
-    ? previewTakesWidth
-      ? 'file-expanded'
-      : 'file'
-    : workspaceOpen
-      ? 'workspace'
-      : canvasOpened
-        ? 'draft'
-        : undefined;
+  const panel = workspaceOpen ? 'workspace' : canvasOpened ? 'draft' : undefined;
   return (
     <div className={styles.chatFrame} data-canvas={panel}>
       <ConversationDraft
@@ -824,7 +808,7 @@ function ConversationBody({
       />
       <ShareConversationContext.Provider value={shareId ? showShare : undefined}>
         <HistoryReveal initial={Boolean(session?.messages?.some(isVisibleMessage))}>
-          <ThreadPrimitive.Root className={styles.thread} inert={previewTakesWidth || undefined}>
+          <ThreadPrimitive.Root className={styles.thread} inert={Boolean(previewFile) || undefined}>
             <ThreadHeader
               workspaceOpen={workspaceOpen}
               workspaceTriggerRef={workspaceTrigger}
@@ -917,13 +901,7 @@ function ConversationBody({
           </ThreadPrimitive.Root>
         </HistoryReveal>
         {previewFile ? (
-          <ConversationFileDock
-            file={previewFile}
-            docked={previewDocked}
-            expanded={previewTakesWidth}
-            onExpand={() => setPreviewExpanded((value) => !value)}
-            onClose={closePreview}
-          />
+          <ConversationFileDock file={previewFile} onClose={closePreview} />
         ) : workspaceOpen ? (
           <Suspense fallback={<div className={styles.canvasTrack} />}>
             <Workbench

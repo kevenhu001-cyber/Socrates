@@ -35,7 +35,6 @@ import { apiLegacy } from '../../../lib/api';
 import { SessionIdContext, TranscriptReadOnlyContext } from '../sessionContext';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
-import { CheckIcon, XmarkIcon } from '../../../ui/icons';
 
 /**
  * Learning cards (`type: "learning"`).
@@ -94,7 +93,6 @@ function Quiz({ card }: { card: LearningUiNode }) {
   const options = card.options ?? [];
   const multi = Boolean(card.multi);
   const answered = state.phase === 'answered';
-  const picked = options.filter((option) => state.selected.includes(option.letter));
   const keepKeyboardFocus = (
     event: MouseEvent<HTMLButtonElement>,
     next: 'feedback' | 'choices',
@@ -222,12 +220,13 @@ function Quiz({ card }: { card: LearningUiNode }) {
               <span className={styles.surfaceLearnOptionText}>
                 <RichText text={option.text} inline />
               </span>
-              {(mark === 'correct' || mark === 'missed') && (
-                <CheckIcon size={16} className={styles.surfaceLearnOptionVerdict} />
-              )}
-              {mark === 'incorrect' && (
-                <XmarkIcon size={16} className={styles.surfaceLearnOptionVerdict} />
-              )}
+              {answered &&
+                option.explanation &&
+                (state.selected.includes(option.letter) || key.includes(option.letter)) && (
+                  <span className={styles.surfaceLearnOptionExplanation}>
+                    <RichText text={option.explanation} inline />
+                  </span>
+                )}
             </button>
           );
         })}
@@ -237,6 +236,8 @@ function Quiz({ card }: { card: LearningUiNode }) {
           <Button
             size="compact-sm"
             radius="xl"
+            variant="outline"
+            color="gray"
             className={styles.surfaceLearnAction}
             disabled={!state.selected.length}
             onClick={settle}
@@ -269,7 +270,8 @@ function Quiz({ card }: { card: LearningUiNode }) {
               {state.verdict === 'incorrect' && (
                 <Button
                   size="compact-xs"
-                  variant="light"
+                  variant="outline"
+                  color="gray"
                   radius="xl"
                   className={styles.surfaceLearnAction}
                   onClick={(event) => {
@@ -281,16 +283,6 @@ function Quiz({ card }: { card: LearningUiNode }) {
                 </Button>
               )}
             </div>
-          )}
-          {picked.map((option) =>
-            option.explanation ? (
-              <div key={option.letter} className={styles.surfaceLearnNote}>
-                <Text size="xs" c="dimmed">
-                  {strings.quizExplanation} · {option.letter}
-                </Text>
-                <RichText text={option.explanation} />
-              </div>
-            ) : null,
           )}
           {card.explanation && (
             <div className={styles.surfaceLearnNote}>
