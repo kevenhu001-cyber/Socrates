@@ -9,7 +9,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { useLanguage, usePreferences } from '../../lib/language';
-import { ArrowUpIcon, CheckIcon, ComposerMicIcon, StopIcon, WaveformIcon, XmarkIcon } from '../../ui/icons';
+import { ArrowUpIcon, CheckIcon, ComposerMicIcon, StopIcon, XmarkIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
 import { useAccount } from '../auth/session';
 import { apiResponse } from '../../lib/api';
@@ -744,11 +744,9 @@ function VoiceWaveform({
 export function DictationButton({
   composer,
   onSend,
-  voiceShortcut = false,
 }: Readonly<{
   onSend?: (text: string) => void;
   composer: RefObject<HTMLFormElement | null>;
-  voiceShortcut?: boolean;
 }>) {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
@@ -957,22 +955,6 @@ export function DictationButton({
         >
           <ComposerMicIcon />
         </Button>
-        {voiceShortcut && onSend && (
-          <Button
-            type="button"
-            color="primary"
-            size="lg"
-            uniform
-            pill
-            className={`${styles.sendButton} ${styles.voiceShortcut}`}
-            data-voice-shortcut
-            aria-label={t({ en: 'Dictate and send', zh: '语音输入并发送' })}
-            title={t({ en: 'Dictate and send', zh: '语音输入并发送' })}
-            onClick={() => void start()}
-          >
-            <WaveformIcon size={20} data-no-autosize />
-          </Button>
-        )}
       </>
     );
   }
