@@ -1,8 +1,5 @@
 import { api } from './api';
 
-/* Shared with the settings section, which owns the user-facing controls. */
-const PUSH_ENDPOINT_KEY = 'socrates-push-endpoint';
-
 function urlBase64ToUint8Array(base64: string): Uint8Array {
   const padding = '='.repeat((4 - (base64.length % 4)) % 4);
   const normalized = (base64 + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -14,50 +11,35 @@ function pushSupported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window;
 }
 
-function storedEndpoint(): string | null {
-  try {
-    return localStorage.getItem(PUSH_ENDPOINT_KEY);
-  } catch {
-    return null;
-  }
-}
-
-/* The endpoint marker is owned here so every unsubscribe path clears the
-   same key the subscribe path writes. */
-export function forgetPushEndpoint(): void {
-  try {
-    localStorage.removeItem(PUSH_ENDPOINT_KEY);
-  } catch {
-    /* empty-catch: intentional — endpoint cleanup is best-effort */
-  }
-}
-
 /* The browser half of a subscription: service worker, push manager and the
-   server-side endpoint row. The server treats re-registration of the same
-   token as a no-op, so this is safe to run as a self-heal on every boot. */
-export async function subscribeBrowserPush(pushKey: string): Promise<string | null> {
-  if (!pushSupported()) return null;
-  const registration = await navigator.serviceWorker.register('/sw.js');
-  const existing = await registration.pushManager.getSubscription();
-  const subscription =
-    existing ??
-    (await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(pushKey) as BufferSource,
-    }));
-  const endpoint = subscription.endpoint;
-  if (storedEndpoint() !== endpoint) {
+   server-side endpoint row. Registration always posts: the server treats a
+   repeated token as a no-op, and skipping on a local marker was wrong —
+   the account-wide toggle deletes every server row while the marker in
+   this browser survives, so a marker hit used to mean pushes never came
+   back. Concurrent callers in the same tab share one flight; the server
+   serializes the rest. */
+let subscribing: Promise<string | null> | null = null;
+
+export function subscribeBrowserPush(pushKey: string): Promise<string | null> {
+  subscribing ??= (async () => {
+    if (!pushSupported()) return null;
+    const registration = await navigator.serviceWorker.register('/sw.js');
+    const existing = await registration.pushManager.getSubscription();
+    const subscription =
+      existing ??
+      (await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(pushKey) as BufferSource,
+      }));
     await api('/api/v2/notifications/register', {
       method: 'POST',
       body: JSON.stringify({ token: JSON.stringify(subscription.toJSON()), platform: 'web' }),
     });
-    try {
-      localStorage.setItem(PUSH_ENDPOINT_KEY, endpoint);
-    } catch {
-      /* empty-catch: intentional — endpoint persistence is best-effort */
-    }
-  }
-  return endpoint;
+    return subscription.endpoint;
+  })().finally(() => {
+    subscribing = null;
+  });
+  return subscribing;
 }
 
 /* Boot-time self-heal. A sign-out detaches this browser's subscription for
@@ -98,7 +80,6 @@ export async function detachPushSubscription(): Promise<void> {
       }).catch(() => undefined),
       subscription.unsubscribe().catch(() => false),
     ]);
-    forgetPushEndpoint();
   };
   /* Browser push APIs and the network can both stall; a sign-out is a user
      intent that must not wait on either. The cleanup continues in the

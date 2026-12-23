@@ -6,7 +6,7 @@ import { Badge } from '@openai/apps-sdk-ui/components/Badge';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { Switch } from '@openai/apps-sdk-ui/components/Switch';
 import { api } from '../../lib/api';
-import { subscribeBrowserPush, forgetPushEndpoint } from '../../lib/pushSubscription';
+import { subscribeBrowserPush } from '../../lib/pushSubscription';
 import { useLanguage } from '../../lib/language';
 import { NotificationIcon, NotificationOffIcon } from '../../ui/icons';
 import { MutationStatus, PreferenceRow, QueryBoundary, SettingsSection } from './SettingsShared';
@@ -81,7 +81,6 @@ export function NotificationSettingsSection() {
       const subscription = await registration?.pushManager.getSubscription();
       await subscription?.unsubscribe();
       await api('/api/v2/notifications/unregister', { method: 'DELETE' });
-      forgetPushEndpoint();
       pushAttemptedFor.current = null;
       setPushState('idle');
     } catch {

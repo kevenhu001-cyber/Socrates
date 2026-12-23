@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '../../db/index.js';
 import { notificationTokens } from '../../db/schema/index.js';
@@ -48,24 +48,34 @@ router.post('/register', async (req, res, next) => {
     const db = getDb();
     /* Re-registration is the self-heal path after sign-out or a cleared
        browser profile: the same endpoint must not accumulate duplicate rows,
-       or every push would fan out to it once per row. */
-    const [existing] = await db
-      .select()
-      .from(notificationTokens)
-      .where(and(eq(notificationTokens.userId, req.userId!), eq(notificationTokens.token, token)))
-      .limit(1);
-    if (existing) return res.status(200).json(existing);
-    const [n] = await db
-      .insert(notificationTokens)
-      .values({
-        userId: req.userId!,
-        platform,
-        token,
-        deviceId,
-        channels: channels || [],
-      })
-      .returning();
-    return res.status(201).json(n);
+       or every push would fan out to it once per row. The check-then-insert
+       runs under an advisory lock keyed by user+token because two tabs of
+       the same browser can boot their self-heal at the same time — push
+       endpoints are per-browser, so same-token registrations always share
+       this key and never block unrelated users. */
+    const n = await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${req.userId! + ':' + token}, 11))`,
+      );
+      const [existing] = await tx
+        .select()
+        .from(notificationTokens)
+        .where(and(eq(notificationTokens.userId, req.userId!), eq(notificationTokens.token, token)))
+        .limit(1);
+      if (existing) return { row: existing, created: false };
+      const [inserted] = await tx
+        .insert(notificationTokens)
+        .values({
+          userId: req.userId!,
+          platform,
+          token,
+          deviceId,
+          channels: channels || [],
+        })
+        .returning();
+      return { row: inserted, created: true };
+    });
+    return res.status(n.created ? 201 : 200).json(n.row);
   } catch (err) {
     next(err);
   }
