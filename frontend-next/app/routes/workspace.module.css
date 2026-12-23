@@ -1101,6 +1101,7 @@ html[data-show-grid='true'] .main {
     --segmented-control-thumb-background: var(--sc-nav-active);
     --segmented-control-thumb-shadow: none;
     --segmented-control-gutter: 0px;
+    gap: 0;
     flex: none;
     width: calc(2 * var(--sc-control-touch));
     height: var(--sc-control-touch);
@@ -2003,9 +2004,10 @@ html[data-show-grid='true'] .main {
     --segmented-control-thumb-background: var(--sc-phone-segment-thumb);
     --segmented-control-thumb-shadow: none;
     --segmented-control-gutter: 0px;
+    gap: 0;
     width: 186px;
     height: 36px;
-    padding: 0;
+    padding: 0 2px;
     white-space: nowrap;
   }
   .phoneModeSwitch.phoneModeSwitch [role='radio'] {
