@@ -1,8 +1,8 @@
 import { Menu } from '@mantine/core';
-import { useFocusTrap } from '@mantine/hooks';
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../../lib/language';
+import { useFullscreenDialog } from '../../lib/useFullscreenDialog';
 import { IconButton } from '../../ui/IconButton';
 import { Skeleton } from '../../ui/Skeleton';
 import {
@@ -74,15 +74,7 @@ export function ConversationFileDock({
   const close = t({ en: 'Close file preview', zh: '关闭文件预览' });
   const download = t({ en: 'Download file', zh: '下载文件' });
   const original = t({ en: 'Open original in a new tab', zh: '在新标签页打开原文件' });
-  const trapFocus = useFocusTrap();
-
-  useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, []);
+  const trapFocus = useFullscreenDialog();
 
   const preview = (
     <Suspense

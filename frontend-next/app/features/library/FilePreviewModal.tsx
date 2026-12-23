@@ -1,6 +1,5 @@
 import { useLanguage } from '../../lib/language';
 import { VisuallyHidden } from '@mantine/core';
-import { useFocusTrap } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useQuery } from '@tanstack/react-query';
@@ -9,6 +8,7 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'rea
 import { createPortal } from 'react-dom';
 import type { Components } from 'react-markdown';
 import { apiResponse } from '../../lib/api';
+import { useFullscreenDialog } from '../../lib/useFullscreenDialog';
 import { RichText } from '../../ui/RichText';
 import { IconButton } from '../../ui/IconButton';
 import { DownloadIcon, ExternalLinkIcon, XmarkIcon } from '../../ui/icons';
@@ -564,15 +564,7 @@ function CitationPreviewFrame({
   label: string;
   children: React.ReactNode;
 }) {
-  const trapFocus = useFocusTrap(opened);
-  useEffect(() => {
-    if (!opened) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [opened]);
+  const trapFocus = useFullscreenDialog(opened);
   return createPortal(
     <section
       ref={trapFocus}
@@ -612,15 +604,7 @@ function FullscreenPreviewFrame({
   const open = t({ en: 'Open original', zh: '打开原文件' });
   const download = t({ en: 'Download', zh: '下载' });
   const close = t({ en: 'Close preview', zh: '关闭预览' });
-  const trapFocus = useFocusTrap(opened);
-  useEffect(() => {
-    if (!opened) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [opened]);
+  const trapFocus = useFullscreenDialog(opened);
   if (!opened || !title) return null;
   return createPortal(
     <section

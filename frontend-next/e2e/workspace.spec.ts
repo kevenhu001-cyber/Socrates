@@ -7802,6 +7802,11 @@ test('execution files preview from live and saved code tool output', async ({ pa
   await expect(report.getByText('Static preview', { exact: true })).toBeVisible();
   await expect(report.getByText('unexpected')).toHaveCount(0);
   expect(rawFetches).toBeGreaterThan(0);
+  await frame.focus();
+  await page.keyboard.press('Tab');
+  await expect
+    .poll(() => panel.evaluate((node) => node.contains(document.activeElement)))
+    .toBe(true);
   await panel.getByRole('button', { name: 'Close file preview' }).click();
   await expect(panel).toHaveCount(0);
   await expect(previewReport).toBeFocused();
