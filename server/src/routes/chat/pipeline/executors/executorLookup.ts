@@ -17,6 +17,7 @@ import type { ToolExecutor } from './types.js';
 import { executeCodeInterpreter } from './codeInterpreter.js';
 import { executeWebSearch } from './webSearch.js';
 import { executeImageSearch } from './imageSearch.js';
+import { executeGenerateImage } from './generateImage.js';
 import { executeWebFetch } from './webFetch.js';
 import { executeReadToolResult } from './readToolResult.js';
 import { executeReadAttachment } from './readAttachment.js';
@@ -45,6 +46,7 @@ export function createToolExecutorRegistry(): ToolExecutorRegistry {
     [TOOL_NAMES.codeInterpreter, executeCodeInterpreter],
     [TOOL_NAMES.webSearch, executeWebSearch],
     [TOOL_NAMES.imageSearch, executeImageSearch],
+    [TOOL_NAMES.imageGeneration, executeGenerateImage],
     [TOOL_NAMES.webFetch, executeWebFetch],
     [TOOL_NAMES.readAttachment, executeReadAttachment],
     [TOOL_NAMES.readToolResult, executeReadToolResult],
