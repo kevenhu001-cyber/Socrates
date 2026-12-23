@@ -200,6 +200,7 @@ internal fun createNativeMarkdownMarkwon(context: android.content.Context, densi
             it.addInlineProcessor(MarkdownTableMath()).addInlineProcessor(MarkdownProseMath())
         })
         .usePlugin(NativeLatexPlugin(textPx * 1.09f, textPx * 1.22f, NativeReadingColors.textPrimary, mathExecutor))
+        .usePlugin(MarkdownImagesPlugin.createOwnedFileRewritePlugin())
         .usePlugin(MarkdownImagesPlugin.create(context))
         .usePlugin(TablePlugin.create { theme ->
             // Unsupported/depth-limited subtrees retain the native span fallback, without zebra fills.
