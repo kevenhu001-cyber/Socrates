@@ -13,6 +13,7 @@ export default function SurfaceSlider({
   value,
   onChange,
   marks,
+  plainText = false,
 }: Readonly<{
   label: string;
   readout: string;
@@ -21,6 +22,7 @@ export default function SurfaceSlider({
   step: number;
   value: number;
   onChange: (value: number) => void;
+  plainText?: boolean;
   marks?: SliderProps['marks'];
 }>) {
   const t = useLanguage();
@@ -29,10 +31,10 @@ export default function SurfaceSlider({
     <Box className={styles.surfaceControl} data-continuous={marks?.length === 0 || undefined}>
       <Group justify="space-between" gap={8} align="baseline">
         <Text className={styles.surfaceControlLabel}>
-          <RichText inline text={label} />
+          {plainText ? label : <RichText inline text={label} />}
         </Text>
         <Text className={styles.surfaceControlValue}>
-          <RichText inline text={readout} />
+          {plainText ? readout : <RichText inline text={readout} />}
         </Text>
       </Group>
       <Slider

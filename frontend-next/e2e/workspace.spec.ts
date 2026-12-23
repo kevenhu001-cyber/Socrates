@@ -9609,3 +9609,198 @@ test('phone generating composer keeps the compact shell', async ({ page }, testI
   finishResponse();
   expect(errors).toEqual([]);
 });
+
+test('local UI stays interactive from the first streamed control through commit', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.route('**/api/v2/intelligent-ui/image?*', (route) =>
+    route.fulfill({ contentType: 'image/png', body: readFileSync('public/logo.png') }),
+  );
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
+      return Promise.resolve(
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              const emit = (name: string, data: unknown) =>
+                controller.enqueue(
+                  new TextEncoder().encode(
+                    'event: ' + name + '\ndata: ' + JSON.stringify(data) + '\n\n',
+                  ),
+                );
+              let seq = 0;
+              const call = { id: 'recipe', name: 'render_intelligent_ui' };
+              const turn = (type: string, fields: object) =>
+                emit('turn_event', {
+                  version: 1,
+                  turnId: 'recipe-turn',
+                  at: 1,
+                  seq: ++seq,
+                  type,
+                  surfaceId: call.id,
+                  ...fields,
+                });
+              const nodes = [
+                { id: 'jsx_0', type: 'panel', title: '配方 Recipe', state: { n: 3 } },
+                {
+                  id: 'jsx_1',
+                  type: 'slider',
+                  parent: 'jsx_0',
+                  label: 'Servings',
+                  bind: 'n',
+                  min: 1,
+                  max: 12,
+                },
+                {
+                  id: 'jsx_2',
+                  type: 'text',
+                  parent: 'jsx_0',
+                  text: {
+                    op: 'concat',
+                    args: ['Flour ', { op: 'mul', args: [{ state: 'n' }, 75] }, ' g'],
+                  },
+                },
+                {
+                  id: 'vm',
+                  type: 'ui-program',
+                  parent: 'jsx_0',
+                  source:
+                    'const [n,setN]=useSharedState("batch",1); if([typeof fetch,typeof document,typeof postMessage,typeof localStorage].some(x=>x!=="undefined")) throw Error(); render(h("text",null,"Total ",[1,2,3].reduce((a,b)=>a+b)*n));render(h("button",{onClick:()=>setN(v=>v+1)},"Double batch"));',
+                },
+                {
+                  id: 'photo',
+                  type: 'image-gallery',
+                  parent: 'jsx_0',
+                  photoQuery: 'bagels',
+                  images: [],
+                  photoDone: false,
+                },
+                {
+                  id: 'hit',
+                  type: 'image-gallery',
+                  photoQuery: 'logo',
+                  images: [] as unknown[],
+                  photoDone: false,
+                  parent: 'jsx_0',
+                },
+                {
+                  id: 'mirror',
+                  type: 'ui-program',
+                  parent: 'jsx_0',
+                  source: `
+                  const [n,setN]=useSharedState("batch",1);
+                  const [reverse,swap]=useState(false);
+                  const [visible,toggle]=useState(true);
+                  function Item({name}) {
+                    const [checked,set]=useState(false);
+                    return h("checkbox",{label:name,checked,onChange:set});
+                  }
+                  const names=reverse?["Salt","Flour"]:["Flour","Salt"];
+                  render(h("stack",null,h("badge",null,"Batches "+n),
+                    h("grid",{columns:2},names.filter(name=>visible||name!=="Flour").map(name=>h(Item,{key:name,name}))),
+                    h("button",{onClick:()=>swap(!reverse)},"Reverse ingredients"),
+                    h("button",{onClick:()=>toggle(!visible)},visible?"Hide flour":"Show flour"),
+                    h("button",{onClick:()=>setN(n+1)},"Add batch")));
+                `,
+                },
+                { id: 'loop', type: 'ui-program', parent: 'jsx_0', source: 'while(true){}' },
+              ];
+              emit('tool_call_delta', { ...call, arguments: '{"nodes":[' });
+              turn('ui.begin', { toolCallId: call.id, textOffset: 0 });
+              for (const node of nodes.slice(0, 2)) turn('ui.add', { node });
+              window.addEventListener(
+                'recipe-ready',
+                () => {
+                  for (const node of nodes.slice(2, 6)) turn('ui.add', { node });
+                },
+                { once: true },
+              );
+              window.addEventListener(
+                'photo-ready',
+                () => {
+                  const hit = {
+                    photoDone: true,
+                    images: [
+                      {
+                        src: '/api/v2/intelligent-ui/image?url=fixture',
+                        alt: 'Sample logo',
+                        sourceUrl: 'https://example.org/logo',
+                      },
+                    ],
+                  };
+                  turn('ui.add', { node: nodes[6] });
+                  Object.assign(nodes[5], hit);
+                  turn('ui.patch', { nodeId: 'hit', props: hit });
+                  nodes[4].photoDone = true;
+                  turn('ui.patch', { nodeId: 'photo', props: { photoDone: true } });
+                },
+                { once: true },
+              );
+              window.addEventListener(
+                'recipe-commit',
+                () => {
+                  emit('tool_use', [{ ...call, input: { nodes } }]);
+                  turn('ui.commit', { nodes });
+                  emit('tool_result', { ...call, ok: true, status: 'completed' });
+                  controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
+                  controller.close();
+                },
+                { once: true },
+              );
+            },
+          }),
+          { headers: { 'content-type': 'text/event-stream' } },
+        ),
+      );
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('Scale my recipe');
+  await composer.press('Enter');
+  const slider = page.getByRole('slider', { name: /Servings/ });
+  await slider.press('ArrowRight', { timeout: 6000 });
+  await page.evaluate(() => window.dispatchEvent(new Event('recipe-ready')));
+  await expect(page.getByText('Flour 300 g')).toBeVisible();
+  await expect(page.getByText('Finding images…')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Double batch' }).click({ timeout: 8000 });
+  await expect(page.getByText('Total 12')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('photo-ready')));
+  await expect(page.getByText('Image unavailable.')).toBeVisible();
+  await expect(page.getByText('Batches 2')).toBeVisible();
+  const flour = page.getByRole('switch', { name: 'Flour' });
+  await flour.press('Space', { timeout: 4000 });
+  await expect(flour).toBeChecked();
+  await page.getByRole('button', { name: 'Reverse ingredients' }).click();
+  await expect(page.getByRole('switch').first()).toHaveAccessibleName('Salt');
+  await expect(flour).toBeChecked();
+  await expect(page.getByRole('img', { name: 'Sample logo' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Image source' })).toHaveAttribute(
+    'href',
+    'https://example.org/logo',
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event('recipe-commit')));
+  await expect(page.getByText('Interactive view stopped.')).toBeVisible();
+  await expect(page.getByText('Total 12')).toBeVisible();
+  await expect(flour).toBeChecked();
+  await page.getByRole('button', { name: 'Add batch' }).click();
+  await expect(page.getByText('Total 18')).toBeVisible();
+  await page.getByRole('button', { name: 'Hide flour' }).click();
+  await expect(flour).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show flour' }).click();
+  await expect(flour).toBeVisible();
+  await expect(flour).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Stop generating' })).toHaveCount(0);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.getByText('Flour 300 g')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('recipe-' + width + '.png') });
+  }
+  await slider.press('ArrowRight');
+  await expect(page.getByText('Flour 375 g')).toBeVisible();
+  expect(errors).toEqual([]);
+});

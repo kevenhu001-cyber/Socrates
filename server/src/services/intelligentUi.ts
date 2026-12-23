@@ -12,6 +12,7 @@ import { inspectOpenUiProgram } from './openUiProgram.js';
 import type { IntelligentUiFailure } from './intelligentUiFeedback.js';
 import { TOOL_NAMES } from './tools/toolNames.js';
 const TYPES = [
+  'jsx',
   'panel',
   'stack',
   'grid',
@@ -44,7 +45,7 @@ export const INTELLIGENT_UI_TOOL = {
   function: {
     name: TOOL_NAMES.renderIntelligentUi,
     description:
-      'Render charts, diagrams, learning cards, physics simulations and interactive UI. Smallest valid call: {"nodes":[{"type":"visualization","template":"bar","payload":{"categories":["A"],"series":[{"data":[1]}]}}]}. The server supplies version=1 and stable node IDs when omitted. Use explicit IDs for parent references or state bindings. For uncommon visualizations and advanced physics or OpenUI, query get_ui_contract. For simulations query kind demonstration with a focused section; do not retrieve the whole guide. Keep the mathematical and physical data precise; only omit redundant envelope metadata. Accepts native visualization, learning, physics, demonstration, openui, layout, controls and media nodes. Strict JSON only, no XML, JS or HTML; keep essential conclusions in prose. For an interactive explainer, compose one panel card: the visualization, slider/choice controls bound to state keys (initial values on the root node state), and bound metric/badge readouts ({state:key} or {op,args} expressions; ops include sqrt/pow/abs), so the chart, its payload.annotations callouts and the numbers move together; function expressions may embed {key} placeholders substituted from bound state at render.',
+      'Render charts, diagrams, learning cards, physics simulations and interactive UI. Smallest valid call: {"nodes":[{"type":"visualization","template":"bar","payload":{"categories":["A"],"series":[{"data":[1]}]}}]}. The server supplies version=1 and stable node IDs when omitted. Use explicit IDs for parent references or state bindings. For uncommon visualizations and advanced physics or OpenUI, query get_ui_contract. For simulations query kind demonstration with a focused section; do not retrieve the whole guide. Keep the mathematical and physical data precise; only omit redundant envelope metadata. Accepts native visualization, learning, physics, demonstration, openui, layout, controls and media nodes. Strict JSON only. For a local calculator or checklist use a single jsx node with local bindings or isolated script blocks. HTML only inside interactive_simulation; keep essential conclusions in prose. For an interactive explainer, compose one panel card: the visualization, slider/choice controls bound to state keys (initial values on the root node state), and bound metric/badge readouts ({state:key} or {op,args} expressions; ops include sqrt/pow/abs), so the chart, its payload.annotations callouts and the numbers move together; function expressions may embed {key} placeholders substituted from bound state at render.',
 
     parameters: {
       type: 'object',
@@ -165,7 +166,7 @@ export const INTELLIGENT_UI_TOOL = {
                 type: 'string',
                 maxLength: 50000,
                 description:
-                  'Declarative OpenUI source with root = Col([...]). Use StepPlayer for local staged playback, ViewSwitcher for alternate views, Table with sortable=true for local sorting, and NumberField or Slider for bound inputs. For linked metrics, charts and tables use get_ui_contract({kind:"openui",section:"dashboard"}). For other signatures request kind openui with page:1, then read further pages as needed.',
+                  'For jsx: one component per line. Use isolated <script> blocks with render(JSX) for custom logic. Static <image query="..."/> tags outside scripts require image_search. For openui: declarative OpenUI source with root = Col([...]). Use StepPlayer for local staged playback, ViewSwitcher for alternate views, Table with sortable=true for local sorting, and NumberField or Slider for bound inputs. For linked metrics, charts and tables use get_ui_contract({kind:"openui",section:"dashboard"}). For other signatures request kind openui with page:1, then read further pages as needed.',
               },
               title: { description: 'Plain text or local value expression.' },
               description: { description: 'Plain text or local value expression.' },
@@ -314,7 +315,7 @@ export const CHART_PROVIDER_TOOL = providerTool(
     description:
       'Advanced demonstrations only. See get_ui_contract({kind:"demonstration",section:"basics"}) if available.',
   },
-  'Render charts and interactive views inline. For common charts call directly with one visualization node (template + payload). Use strict JSON, no JS or HTML. Omit version and unreferenced IDs. Use get_ui_contract only for advanced cases when available.',
+  'Render charts and interactive views inline. For common charts call directly with one visualization node (template + payload). Use strict JSON. Local widgets support jsx with isolated script blocks. HTML only inside interactive_simulation. Omit version and unreferenced IDs. Use get_ui_contract only for advanced cases when available.',
 );
 
 export type IntelligentUiValidation =
@@ -341,6 +342,15 @@ export function validateIntelligentUi(value: unknown): IntelligentUiValidation {
     failure: { stage, nodeId, failures: [], sourceChars: 0, ...extra },
   });
   if (!envelope.ok) {
+    const rawNodes = (document as { nodes?: unknown } | null)?.nodes;
+    if (Array.isArray(rawNodes) && rawNodes.some((node) => node?.type === 'jsx')) {
+      return fail(
+        'Invalid jsx. Send one jsx node, up to 16000 characters. Put literal useState declarations before a single root. Use separate lines for layout tags and complete leaves, or retry with native nodes.',
+        'envelope',
+        null,
+        { componentType: 'jsx' },
+      );
+    }
     /* A demonstration/physics rejection is a node-level problem, not a
        malformed envelope: name it so the correction and the reader-facing
        message can say what actually failed. */

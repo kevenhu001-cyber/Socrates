@@ -1,3 +1,4 @@
+import { ProgramContext, ProgramState } from './programState';
 import {
   Box,
   Button,
@@ -81,6 +82,7 @@ import { RichText } from '../RichText';
  * explicit placeholder: a surface never silently disappears.
  */
 
+const Program = lazy(() => import('./Program'));
 const Simulation = lazy(() => import('./simulation/Simulation'));
 const NO_TOOLS: ReadonlyArray<unknown> = [];
 const EXPANDABLE_NODE_TYPES = new Set<IntelligentUiNodeType>([
@@ -935,6 +937,14 @@ function ImageGalleryNode({
 }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
   const images = galleryImages(node, context);
+  if (!images.length && node.photoQuery)
+    return (
+      <output className={node.photoDone ? undefined : styles.surfacePhotoPending}>
+        {node.photoDone
+          ? t({ en: 'Image unavailable.', zh: '暂无可用图片。' })
+          : t({ en: 'Finding images…', zh: '正在查找图片…' })}
+      </output>
+    );
   if (!images.length) return null;
   const label = asText(resolve(node.label ?? node.title, context));
   const columns = Math.min(
@@ -945,6 +955,7 @@ function ImageGalleryNode({
   return (
     <section
       className={styles.surfaceGallery}
+      data-photo={Boolean(node.photoQuery) && !context.expanded ? true : undefined}
       aria-label={label || t({ en: 'Image gallery', zh: '图片集' })}
     >
       {label && (
@@ -1305,6 +1316,7 @@ const renderers = new Map<string, (props: NodeProps) => ReactNode>([
   ['visualization', DeferredChart],
   ['chart', DeferredChart],
   ['learning', Learning],
+  ['ui-program', ({ node }) => <Program source={String(node.source)} />],
   ['openui', OpenUiNode],
   ['physics', SimulationNode],
   ['demonstration', SimulationNode],
@@ -1412,6 +1424,7 @@ function Surface({
   const t = useLanguage();
   const readOnly = useContext(TranscriptReadOnlyContext);
   const widgetId = useId();
+  const [programState] = useState(() => new ProgramState());
   const nodes = useMemo(() => surfaceNodes(source), [source]);
   const defaults = useMemo(() => initialStateForNodes(nodes), [nodes]);
   const children = useMemo(() => childMap(nodes), [nodes]);
@@ -1491,6 +1504,7 @@ function Surface({
       }
     >
       {(expanded) => (
+        <ProgramContext.Provider value={programState}>
         <Stack gap={10}>
           {roots.map((node) => (
             <Node
@@ -1513,6 +1527,7 @@ function Surface({
             />
           ))}
         </Stack>
+        </ProgramContext.Provider>
       )}
     </ExpandableSurface>
   );

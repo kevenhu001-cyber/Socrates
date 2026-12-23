@@ -1,3 +1,4 @@
+import { compileUiSource } from './intelligentUiJsx.js';
 /**
  * Shape normalization for `render_intelligent_ui` arguments.
  *
@@ -25,6 +26,17 @@ export function normalizeIntelligentUiNode(raw: unknown): unknown {
 }
 
 export function normalizeIntelligentUiArgs(value: unknown): unknown {
+  if (value && typeof value === 'object' && 'nodes' in value && Array.isArray(value.nodes)) {
+    const [node] = value.nodes;
+    if (value.nodes.length === 1 && node?.type === 'jsx' && typeof node.source === 'string') {
+      try {
+        return coreNormalizeArgs({ ...value, nodes: compileUiSource(node.source) });
+      } catch {
+        // Leave the unknown wire type for the existing validation / retry path.
+        return value;
+      }
+    }
+  }
   return coreNormalizeArgs(value);
 }
 

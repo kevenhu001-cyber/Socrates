@@ -889,19 +889,36 @@ function surfaceSource(nodes: unknown[]) {
   return source;
 }
 
-function StreamingToolPreview({
-  nodes,
-  toolRecords,
-}: Readonly<{ nodes: unknown[]; toolRecords: unknown[] }>) {
-  return (
-    <div inert aria-busy="true" className={styles.surfacePreview}>
-      <TranscriptReadOnlyContext.Provider value>
-        <Suspense fallback={<PendingFigure />}>
-          <Surface source={surfaceSource(nodes)} tools={toolRecords} />
-        </Suspense>
-      </TranscriptReadOnlyContext.Provider>
-    </div>
-  );
+// Only local controls are interactive before the tool succeeds.
+const localPreviewTypes = new Set([
+  'ui-program',
+  'panel',
+  'stack',
+  'grid',
+  'text',
+  'metric',
+  'badge',
+  'progress',
+  'divider',
+  'slider',
+  'toggle',
+  'choice',
+]);
+function localPreviewNode(value: unknown) {
+  const node = inputOf(value);
+  if (node?.type === 'image-gallery') {
+    return (
+      typeof node.photoQuery === 'string' &&
+      Array.isArray(node.images) &&
+      node.images.every((image: unknown) => {
+        const src = inputOf(image)?.src;
+        return typeof src === 'string' && src.startsWith('/api/v2/intelligent-ui/image?');
+      })
+    );
+  }
+  if (node?.type !== 'button') return localPreviewTypes.has(String(node?.type));
+  const action = inputOf(node.action);
+  return action?.type === 'set' || action?.type === 'increment';
 }
 
 function nodesHaveChart(nodes: unknown[]) {
@@ -972,6 +989,7 @@ function ToolResult({ toolName, toolCallId, args, result, isError }: ToolCallMes
   const { id, status, content } = useAuiState((state) => state.message);
   const key = stepKey(id, toolCallId);
   const nodes = useContext(SurfaceIndexContext).get(key);
+  const readOnly = useContext(TranscriptReadOnlyContext);
   const ownsConversation = Boolean(useContext(MessageActionsContext));
   const streamingSurface = useContext(StreamingSurfaceContext).has(key);
   const timing = useContext(ToolTraceContext).get(key);
@@ -1022,9 +1040,8 @@ function ToolResult({ toolName, toolCallId, args, result, isError }: ToolCallMes
       </Text>
     );
   } else if (site) resultView = <SiteResult site={site} />;
-  else if (streamingSurface && !interrupted && visualTool && nodes?.length) {
-    resultView = <StreamingToolPreview nodes={nodes} toolRecords={toolRecords} />;
-  } else if (
+  else if (
+    !streamingSurface &&
     running &&
     visualTool &&
     typeof input?.drawing === 'string' &&
@@ -1045,15 +1062,22 @@ function ToolResult({ toolName, toolCallId, args, result, isError }: ToolCallMes
     ) : (
       pending
     );
-  } else if (visualTool && state === 'done' && (visualization || nodes?.length)) {
+  } else if (
+    visualTool &&
+    !interrupted &&
+    (streamingSurface ? nodes?.length : state === 'done' && (visualization || nodes?.length))
+  ) {
+    const locked = streamingSurface && !nodes?.every(localPreviewNode);
     resultView = (
-      <div className={styles.inlineResult}>
-        <ToolVisualDetails
-          nodes={nodes}
-          toolRecords={toolRecords}
-          visualization={visualization}
-          t={t}
-        />
+      <div className={styles.inlineResult} inert={locked} aria-busy={locked || undefined}>
+        <TranscriptReadOnlyContext.Provider value={readOnly || streamingSurface}>
+          <ToolVisualDetails
+            nodes={nodes}
+            toolRecords={toolRecords}
+            visualization={streamingSurface ? null : visualization}
+            t={t}
+          />
+        </TranscriptReadOnlyContext.Provider>
       </div>
     );
   }

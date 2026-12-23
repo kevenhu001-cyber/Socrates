@@ -40,6 +40,7 @@ export type IntelligentUiNodeType =
   | 'physics'
   | 'learning'
   | 'visualization'
+  | 'ui-program'
   | 'openui';
 
 const NODE_TYPES = new Set<IntelligentUiNodeType>([
@@ -68,6 +69,7 @@ const NODE_TYPES = new Set<IntelligentUiNodeType>([
   'physics',
   'learning',
   'visualization',
+  'ui-program',
   'openui',
 ]);
 
@@ -272,7 +274,7 @@ function normalizeNode(input: unknown): IntelligentUiNode | null {
  * Each complete non-empty line is one independent node. This is deliberate:
  * while the model is streaming, already-complete lines can render immediately
  * and the trailing half-written JSON object is simply deferred until the next
- * token batch. No eval, HTML, CSS, or arbitrary JavaScript is accepted.
+ * token batch. Program source is opaque here and only runs in a client isolate.
  */
 export function parseIntelligentUiRecords(source: string): IntelligentUiNode[] {
   // Canonical JSONL remains incremental. Complete JSON nodes/documents also

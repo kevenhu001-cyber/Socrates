@@ -64,6 +64,7 @@ val bundleSimulationWorker by tasks.registering(Exec::class) {
 }
 android.sourceSets.getByName("main").assets.srcDir(toolRendererAssets)
 android.sourceSets.getByName("main").assets.srcDir(toolRendererVendorAssets)
+android.sourceSets.getByName("main").assets.srcDir(repositoryRoot.resolve("packages/core/src/uiSandbox"))
 tasks.named("preBuild").configure { dependsOn(bundleToolRenderer, bundleSimulationWorker, prepareToolRendererAssets) }
 android {
  namespace = "com.socrates.android"; compileSdk = 35
@@ -75,6 +76,7 @@ android {
  buildTypes { debug { manifestPlaceholders["usesCleartextTraffic"] = "true" }; release { isMinifyEnabled = false; manifestPlaceholders["usesCleartextTraffic"] = "false" } }
 }
 dependencies {
+ implementation("androidx.javascriptengine:javascriptengine:1.0.0")
  implementation("androidx.core:core-ktx:1.15.0")
  implementation("androidx.browser:browser:1.8.0")
  implementation("androidx.core:core-splashscreen:1.0.1")

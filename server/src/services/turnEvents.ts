@@ -282,6 +282,7 @@ export function createTurnEventController(
     toolArguments(
       delta: { id?: string | null; name?: string | null; arguments?: string },
       textOffset: number,
+      onPhoto?: (node: TurnUiNode, patch: (images: unknown[]) => void) => void,
     ) {
       if (
         !delta.id ||
@@ -354,7 +355,23 @@ export function createTurnEventController(
             return;
           }
           surface.published.add(node.id);
-          publish({ type: 'ui.add', surfaceId: delta.id, node });
+          const surfaceId = delta.id;
+          if (
+            publish({ type: 'ui.add', surfaceId, node }) &&
+            node.type === 'image-gallery' &&
+            node.photoQuery
+          ) {
+            onPhoto?.(node, (images) => {
+              if (!surface.aborted && !finished) {
+                publish({
+                  type: 'ui.patch',
+                  surfaceId,
+                  nodeId: node.id,
+                  props: { images, photoDone: true },
+                });
+              }
+            });
+          }
           advanced = true;
         }
       }

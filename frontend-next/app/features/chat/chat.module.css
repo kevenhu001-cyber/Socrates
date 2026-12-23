@@ -2094,9 +2094,6 @@
   background: var(--sc-mark-tile);
   padding: 2px;
 }
-.surfacePreview {
-  pointer-events: none;
-}
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .sourceList > li {
     animation: rich-content-in var(--sc-motion-overlay) var(--sc-ease-out) backwards;
@@ -5163,6 +5160,23 @@ button.surfaceEntityAction {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sc-sp-2-5);
   container: gallery / inline-size;
+}
+
+.surfaceGallery[data-photo],
+.surfacePhotoPending {
+  width: min(100%, 20rem);
+}
+
+.surfacePhotoPending {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  background: var(--sc-soft);
+  border-radius: var(--sc-radius-panel);
+}
+
+.surfaceGallery[data-photo] .surfaceGalleryButton img {
+  object-fit: contain;
 }
 
 .surfaceGalleryTitle {

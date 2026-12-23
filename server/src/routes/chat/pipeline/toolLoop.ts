@@ -12,6 +12,7 @@ import { normalizeTurnSource } from '@socrates/core/turnEvidence';
 import { createToolMarkupFilter } from '@socrates/core/turnRuntimeText';
 import { requestMessages as clientMessages } from './requestBody.js';
 import { getToolActivityCaptionPrompt, getAnswerRecoveryPrompt, getToolProtocolRecoveryPrompt } from '../../../lib/prompts.js';
+import { createUiPhotos } from '../../../services/intelligentUiPhotos.js';
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import {
   estimateTokens,
@@ -306,6 +307,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
        ("no more calls, write the answer") travels in the ephemeral tail
        note and the continuation user-notes instead, and compliant upstreams
        enforce it through tool_choice 'none'. */
+    const photos = createUiPhotos(toolPolicy, abortController.signal);
     const captionPrompt = toolCtx.toolDefs.length ? await getToolActivityCaptionPrompt() : null;
     let offeredSurface: {
       names: string[];
@@ -324,6 +326,8 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         names: activeToolNames,
         limits,
       } = planToolHop(toolCtx, iter, continuingAnswer, state.turnRuntime);
+      const allowPhotos = toolsAllowed && activeToolNames.includes(TOOL_NAMES.imageSearch) &&
+        activeToolNames.includes(TOOL_NAMES.renderIntelligentUi);
       const activeToolDefs = withActivityCaptions(definitions, captionPrompt);
       const proseOnly = continuingAnswer;
       const citationSealedHop = citationSealed && !proseOnly;
@@ -553,7 +557,9 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
             (delta: ToolCallDelta) => {
               watchdog.touch();
               emitter.toolCallDelta(delta);
-              turnEvents.toolArguments(delta, fullText.length);
+              turnEvents.toolArguments(delta, fullText.length, (node, patch) =>
+                photos.preview(node, allowPhotos, patch),
+              );
             },
             (summary: string) => {
               watchdog.touch();
@@ -701,6 +707,10 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
 
       const prepared = prepareToolBatch(boundedToolCalls, toolCtx, activeToolNames);
 
+      await Promise.all(prepared.map(entry =>
+        !entry.rejection && entry.toolName === TOOL_NAMES.renderIntelligentUi
+          ? photos.resolve(entry.args.nodes, allowPhotos) : undefined,
+      ));
       // Place every tool in the batch after the prose that preceded it.
       const textOffset = fullText.length;
       for (const entry of prepared) activity.tool(entry.call.id, entry.toolName);

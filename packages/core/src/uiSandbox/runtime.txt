@@ -1,0 +1,83 @@
+(function(create) {
+  "use strict";
+  const slots = new Map();
+  let owner, cursor, used, handlers, views, shared, changes, drawing;
+  function useState(initial) {
+    const id = owner + ":" + cursor++;
+    if (used.size >= 128) throw Error("state limit");
+    used.add(id);
+    if (!slots.has(id)) slots.set(id, typeof initial === "function" ? initial() : initial);
+    return [slots.get(id), next => {
+      if (drawing) throw Error("update during render");
+      slots.set(id, typeof next === "function" ? next(slots.get(id)) : next);
+    }];
+  }
+  function useSharedState(name, initial) {
+    if (typeof name !== "string" || !/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(name))
+      throw Error("invalid key");
+    if (!shared.has(name)) {
+      shared.set(name, typeof initial === "function" ? initial() : initial);
+      changes.add(name);
+    }
+    return [shared.get(name), next => {
+      if (drawing) throw Error("update during render");
+      shared.set(name, typeof next === "function" ? next(shared.get(name)) : next);
+      changes.add(name);
+    }];
+  }
+  const Fragment = Symbol();
+  function h(type, props, ...children) {
+    return {type, props: props || {}, children};
+  }
+  function draw() {
+    drawing = true;
+    owner = "root";
+    cursor = 0;
+    used = new Set();
+    handlers = new Map();
+    views = [];
+    create(useState,h,Fragment,view => views.push(view),useSharedState);
+    const rows = [], ids = new Set();
+    function visit(view, path, index, parent, depth) {
+      if (view == null || typeof view === "boolean") return;
+      if (depth > 16 || rows.length >= 80) throw Error("view limit");
+      if (Array.isArray(view)) {
+        view.forEach((v,i) => visit(v,path+"."+index,i,parent,depth+1));
+        return;
+      }
+      if (typeof view !== "object") view = h("text",null,view);
+      const {type,props:p,children} = view;
+      const name = typeof type === "function" ? type.name : String(type);
+      const id = path + "/" + name + ":" + (p.key == null ? index : "k"+encodeURIComponent(p.key));
+      if (id.length > 320 || ids.has(id)) throw Error("invalid or duplicate identity");
+      ids.add(id);
+      if (typeof type === "function") {
+        owner = id;
+        cursor = 0;
+        visit(type({...p, children}),id,0,parent,depth+1);
+        return;
+      }
+      if (type === Fragment) return visit(children,id,0,parent,depth+1);
+      if (["panel","box","stack","grid"].includes(type)) {
+        rows.push({id,parent,type,label:String(p.title ?? ""),columns:p.columns ?? 2});
+        visit(children,id,0,id,depth+1);
+        return;
+      }
+      const label = String(p.label ?? children.flat(4).join(""));
+      const handler = type === "button" ? p.onClick : p.onChange;
+      const row = {id,parent,type,label,value:p.value ?? p.checked,min:p.min,max:p.max,step:p.step};
+      if (type === "metric") row.label = label + " " + p.value;
+      if (typeof handler === "function") handlers.set(id,handler);
+      rows.push(row);
+    }
+    visit(views,"",0,"",0);
+    for (const key of slots.keys()) if (!used.has(key)) slots.delete(key);
+    drawing = false;
+    return JSON.stringify({rows,changes:Array.from(changes,key=>[key,JSON.stringify(shared.get(key))])});
+  }
+  function sync(entries) {
+    shared = new Map(entries.map(([k,v])=>[k,JSON.parse(v)]));
+    changes = new Set();
+  }
+  return {draw,sync,event(id,value){handlers.get(id)?.(value)}};
+})

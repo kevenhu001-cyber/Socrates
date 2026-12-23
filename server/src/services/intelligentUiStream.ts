@@ -1,4 +1,5 @@
-/** Extract only complete direct children of the top-level nodes array.
+import { createUiCompiler, compileUiSource } from './intelligentUiJsx.js';
+/** Extract complete native nodes or complete lines of a type-first JSX source.
  * Scans each new character once, including quoted/escaped braces and nested
  * arrays. No speculative JSON repair or execution of incomplete nodes. */
 export function createIntelligentUiNodeStream() {
@@ -11,6 +12,9 @@ export function createIntelligentUiNodeStream() {
   let keyExpected = true;
   let nodesDepth = 0;
   let nodeStart = -1;
+  let compiler: ReturnType<typeof createUiCompiler> | undefined;
+  let lineStart = 0;
+  let emitted = 0;
   let closed = false;
   let failed = false;
   const nodes: unknown[] = [];
@@ -25,7 +29,41 @@ export function createIntelligentUiNodeStream() {
       for (let i = previous.length; i < text.length; i++) {
         const c = text[i];
         if (inString) {
+          // Begin image work at the closing tag, even if the next token is delayed.
+          if (
+            !escaped &&
+            compiler &&
+            !compiler.inScript &&
+            c === '>' &&
+            text[i - 1] === '/' &&
+            i - lineStart <= 1300 &&
+            /^\s*<image\s/.test(text.slice(lineStart, i))
+          ) {
+            try {
+              const line = JSON.parse('"' + text.slice(lineStart, i + 1) + '"');
+              if (/^\s*<image\s+query\s*=\s*(?:"[^"]*"|'[^']*')\s*\/>$/.test(line)) {
+                compiler.line(line);
+                lineStart = i + 1;
+                added.push(...compiler.nodes.slice(emitted));
+                emitted = compiler.nodes.length;
+              }
+            } catch {
+              failed = true;
+              break;
+            }
+          }
           if (escaped) {
+            if (compiler && c === 'n') {
+              try {
+                compiler.line(JSON.parse('"' + text.slice(lineStart, i - 1) + '"'));
+                lineStart = i + 1;
+                added.push(...compiler.nodes.slice(emitted));
+                emitted = compiler.nodes.length;
+              } catch {
+                failed = true;
+                break;
+              }
+            }
             escaped = false;
             continue;
           }
@@ -35,6 +73,7 @@ export function createIntelligentUiNodeStream() {
           }
           if (c === '"') {
             inString = false;
+            compiler = undefined;
             if (depth === 1 && keyExpected) {
               try {
                 topKey = JSON.parse(text.slice(stringStart, i + 1));
@@ -50,6 +89,17 @@ export function createIntelligentUiNodeStream() {
         if (c === '"') {
           inString = true;
           stringStart = i;
+          // The compact, type-first form can publish complete lines even
+          // before the enclosing JSON string or layout has closed.
+          if (
+            nodeStart >= 0 &&
+            !nodes.length &&
+            i - nodeStart < 128 &&
+            /^\{\s*"type"\s*:\s*"jsx"\s*,\s*"source"\s*:\s*$/.test(text.slice(nodeStart, i))
+          ) {
+            compiler = createUiCompiler();
+            lineStart = i + 1;
+          }
           continue;
         }
         if (c === ',' && depth === 1) {
@@ -71,7 +121,11 @@ export function createIntelligentUiNodeStream() {
             try {
               const node: unknown = JSON.parse(text.slice(nodeStart, i + 1));
               nodes.push(node);
-              added.push(node);
+              if (node && typeof node === 'object' && 'type' in node && node.type === 'jsx') {
+                if (nodes.length !== 1 || !('source' in node) || typeof node.source !== 'string')
+                  throw new Error();
+                added.push(...compileUiSource(node.source).slice(emitted));
+              } else added.push(node);
               if (nodes.length > 80) {
                 failed = true;
                 break;

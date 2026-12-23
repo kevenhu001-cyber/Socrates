@@ -38,6 +38,7 @@ const TYPES = [
   'demonstration',
   'learning',
   'visualization',
+  'ui-program',
   'openui',
 ];
 
@@ -84,6 +85,7 @@ export function validateIntelligentUi(value) {
     return { ok: false, error: 'UI document too large', kind: 'document' };
   const nodes = spec.nodes;
   const defaults = initialStateForNodes(nodes);
+  let programs = 0;
   const ids = new Set();
   for (const node of nodes) {
     const id =
@@ -118,6 +120,10 @@ export function validateIntelligentUi(value) {
         kind: 'node',
         issues: [{ path: `nodes.${id}`, message: `${reason}: "${id}"` }],
       };
+    }
+    if (node.type === 'ui-program' && (++programs > 4 || typeof node.source !== 'string' ||
+      !node.source.trim() || node.source.length > 24000)) {
+      return {ok:false, error:'Invalid or oversized isolated program', kind:'node', nodeId:id};
     }
     const controlIssues = intelligentUiControlIssues(node).map((issue) => ({
       path: `nodes.${id}.${issue.path}`,

@@ -418,7 +418,10 @@ internal fun intelligentUiImageSearchNodes(call: JSONObject): List<JSONObject> {
 @Composable
 internal fun IntelligentImageGalleryNode(node: JSONObject, state: MutableMap<String, Any?>) {
     val images = intelligentGalleryImages(node, state)
-    if (images.isEmpty()) return
+    if (images.isEmpty()) {
+        if (node.has("photoQuery")) Text(if (node.optBoolean("photoDone")) "暂无可用图片。" else "正在查找图片…")
+        return
+    }
     var selected by remember { mutableStateOf<Int?>(null) }
     val label = resolveText(node.opt("label") ?: node.opt("title"), state)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {

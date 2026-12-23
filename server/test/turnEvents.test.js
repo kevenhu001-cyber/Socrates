@@ -450,3 +450,47 @@ test('a final validated commit recovers a surface whose preview aborted', () => 
   assert.equal(surface.phase, 'committed');
   assert.deepEqual(surface.nodes, [root, child]);
 });
+
+test('JSX streams complete lines before the root closes and commits the same native nodes', () => {
+  const f = fixture();
+  const source = [
+    'const [n,setN] = useState(3)',
+    '<panel title="配方">',
+    '<slider label="份数" bind={n} min={1} max={12}/>',
+    '<text>Flour {n * 75} g</text>',
+    '<button onClick={() => setN(n+1)}>Add</button>',
+    '</panel>',
+  ].join('\n');
+  const input = { nodes: [{ type: 'jsx', source }] };
+  const raw = JSON.stringify(input);
+  for (let i = 1; i <= raw.length; i++) {
+    f.ctl.toolArguments({ id: 'ui', name: 'render_intelligent_ui', arguments: raw.slice(0, i) }, 0);
+    if (i === raw.indexOf('<text>')) assert.equal(f.runtime().uiSurfaces[0].nodes.length, 2);
+  }
+  const preview = f.runtime().uiSurfaces[0].nodes;
+  assert.equal(preview.length, 4);
+  assert.equal(preview[2].text.args[1].op, 'mul');
+  assert.equal(preview[3].action.key, 'n');
+  const repaired = repairToolArguments(raw, INTELLIGENT_UI_TOOL.function.parameters, {
+    toolName: 'render_intelligent_ui',
+    dropUnknown: false,
+  });
+  assert.equal(repaired.ok, true);
+  f.ctl.toolResult('ui', true, repaired.value);
+  assert.equal(f.runtime().uiSurfaces[0].phase, 'committed');
+  assert.deepEqual(f.runtime().uiSurfaces[0].nodes, preview);
+});
+
+test('JSX rejects undeclared effects and malformed layouts', () => {
+  for (const source of [
+    '<text>{fetch("x")}</text>',
+    '<box>',
+    '<text>{window.name}</text>',
+    '<button onClick={() => send(1)}>Go</button>',
+    '<slider {...props}/>',
+  ]) {
+    const f = fixture();
+    f.ctl.toolResult('ui', true, { nodes: [{ type: 'jsx', source }] });
+    assert.equal(f.runtime().uiSurfaces[0].phase, 'aborted');
+  }
+});
