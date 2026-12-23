@@ -133,6 +133,7 @@ export function ComposerAttachmentCard({
         </button>
       ) : canView ? (
         <button
+          ref={trigger}
           type="button"
           className={styles.attachmentBody}
           data-slot="attachment-body"
@@ -179,7 +180,10 @@ export function ComposerAttachmentCard({
                 entry={entry}
                 localFile={draftFile}
                 t={t}
-                onClose={() => setViewer(undefined)}
+                onClose={() => {
+                  setViewer(undefined);
+                  window.requestAnimationFrame(() => trigger.current?.focus());
+                }}
               />
             </Suspense>
           )
