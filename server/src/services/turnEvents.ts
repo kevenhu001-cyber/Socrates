@@ -339,6 +339,45 @@ export function createTurnEventController(
         }
         surface.nodes.push(node);
       }
+      for (const patch of result.patches) {
+        if (
+          !patch ||
+          typeof patch.nodeId !== 'string' ||
+          !patch.props ||
+          typeof patch.props !== 'object' ||
+          Array.isArray(patch.props)
+        )
+          continue;
+        const index = surface.nodes.findIndex((entry) => entry.id === patch.nodeId);
+        if (index < 0) continue;
+        const existing = surface.nodes[index];
+        const next = normalizeIntelligentUiNode({ ...existing, ...patch.props }) as TurnUiNode;
+        if (
+          !next ||
+          typeof next !== 'object' ||
+          next.id !== existing.id ||
+          next.type !== existing.type ||
+          next.parent !== existing.parent
+        )
+          continue;
+        const candidate = surface.nodes.map((entry, position) =>
+          position === index ? next : entry,
+        );
+        const visible = candidate.filter((entry) => surface.published.has(entry.id));
+        if (!validateIntelligentUi({ version: 1, nodes: visible }).ok) {
+          surface.deferred = true;
+          return;
+        }
+        surface.nodes[index] = next;
+        if (surface.published.has(next.id)) {
+          publish({
+            type: 'ui.patch',
+            surfaceId: delta.id,
+            nodeId: next.id,
+            props: patch.props,
+          });
+        }
+      }
       // Emit connected subtrees only; forward references remain buffered.
       let advanced = true;
       while (advanced) {

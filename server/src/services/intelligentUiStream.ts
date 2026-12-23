@@ -1,7 +1,9 @@
 import { createUiCompiler, compileUiSource } from './intelligentUiJsx.js';
-/** Extract complete native nodes or complete lines of a type-first JSX source.
- * Scans each new character once, including quoted/escaped braces and nested
- * arrays. No speculative JSON repair or execution of incomplete nodes. */
+type Row = Record<string, unknown>;
+type Patch = { nodeId: string; props: Record<string, unknown> };
+/** Extract complete native nodes or progressively compiled lines of a type-first
+ * JSX source. Scans each new character once, including quoted/escaped braces and
+ * nested arrays. Incomplete leaf lines and scripts are auto-closed for preview. */
 export function createIntelligentUiNodeStream() {
   let previous = '';
   let depth = 0;
@@ -14,18 +16,78 @@ export function createIntelligentUiNodeStream() {
   let nodeStart = -1;
   let compiler: ReturnType<typeof createUiCompiler> | undefined;
   let lineStart = 0;
-  let emitted = 0;
+  let previewNode: Row | undefined;
+  let previousVisible: Row[] = [];
+  let lastLinePreview = -1;
+  let lastScriptPreview = -1;
   let closed = false;
   let failed = false;
   const nodes: unknown[] = [];
   return {
-    push(text: string): { nodes: unknown[]; failed: boolean } {
-      if (failed) return { nodes: [], failed: true };
+    push(text: string): { nodes: unknown[]; patches: Patch[]; failed: boolean } {
+      if (failed) return { nodes: [], patches: [], failed: true };
       if (text.length > 64000 || !text.startsWith(previous)) {
         failed = true;
-        return { nodes: [], failed };
+        return { nodes: [], patches: [], failed };
       }
       const added: unknown[] = [];
+      const patches: Patch[] = [];
+      const syncVisible = (current: Row[]) => {
+        const before = new Map(previousVisible.map((node) => [String(node.id), node]));
+        for (const node of current) {
+          const id = String(node.id);
+          const previousNode = before.get(id);
+          if (!previousNode) {
+            added.push(node);
+            continue;
+          }
+          if (JSON.stringify(previousNode) === JSON.stringify(node)) continue;
+          const props: Record<string, unknown> = {};
+          for (const key of Object.keys(node)) {
+            if (key === 'id' || key === 'type' || key === 'parent' || key === 'state') continue;
+            if (JSON.stringify(previousNode[key]) !== JSON.stringify(node[key]))
+              props[key] = node[key];
+          }
+          if (Object.keys(props).length) patches.push({ nodeId: id, props });
+        }
+        previousVisible = current;
+      };
+      const syncCompiler = () => {
+        if (!compiler) return;
+        syncVisible([...compiler.nodes, ...(previewNode ? [previewNode] : [])]);
+      };
+      const maybePreview = (raw: string) => {
+        if (!compiler) return;
+        let pending: string;
+        try {
+          pending = JSON.parse('"' + raw.slice(lineStart) + '"');
+        } catch {
+          return;
+        }
+        if (compiler.inScript) {
+          if (pending.trim() === '</script>') return;
+          if (
+            lastScriptPreview >= 0 &&
+            pending.length < lastScriptPreview + 24 &&
+            !/[;})\]>]\s*$/.test(pending)
+          )
+            return;
+          lastScriptPreview = pending.length;
+          const next = compiler.preview(pending);
+          if (next) previewNode = next;
+          return;
+        }
+        if (!pending.trim()) return;
+        if (
+          lastLinePreview >= 0 &&
+          pending.length < lastLinePreview + 12 &&
+          !/[>})\];]\s*$/.test(pending)
+        )
+          return;
+        lastLinePreview = pending.length;
+        const next = compiler.preview(pending);
+        if (next) previewNode = next;
+      };
       for (let i = previous.length; i < text.length; i++) {
         const c = text[i];
         if (inString) {
@@ -44,8 +106,9 @@ export function createIntelligentUiNodeStream() {
               if (/^\s*<image\s+query\s*=\s*(?:"[^"]*"|'[^']*')\s*\/>$/.test(line)) {
                 compiler.line(line);
                 lineStart = i + 1;
-                added.push(...compiler.nodes.slice(emitted));
-                emitted = compiler.nodes.length;
+                previewNode = undefined;
+                lastLinePreview = -1;
+                syncCompiler();
               }
             } catch {
               failed = true;
@@ -55,10 +118,17 @@ export function createIntelligentUiNodeStream() {
           if (escaped) {
             if (compiler && c === 'n') {
               try {
-                compiler.line(JSON.parse('"' + text.slice(lineStart, i - 1) + '"'));
+                const line = JSON.parse('"' + text.slice(lineStart, i - 1) + '"');
+                compiler.line(line);
                 lineStart = i + 1;
-                added.push(...compiler.nodes.slice(emitted));
-                emitted = compiler.nodes.length;
+                if (!compiler.inScript || line.trim() === '</script>') {
+                  previewNode = undefined;
+                  lastLinePreview = -1;
+                  lastScriptPreview = -1;
+                } else {
+                  lastScriptPreview = -1;
+                }
+                syncCompiler();
               } catch {
                 failed = true;
                 break;
@@ -99,6 +169,10 @@ export function createIntelligentUiNodeStream() {
           ) {
             compiler = createUiCompiler();
             lineStart = i + 1;
+            previewNode = undefined;
+            previousVisible = [];
+            lastLinePreview = -1;
+            lastScriptPreview = -1;
           }
           continue;
         }
@@ -124,7 +198,10 @@ export function createIntelligentUiNodeStream() {
               if (node && typeof node === 'object' && 'type' in node && node.type === 'jsx') {
                 if (nodes.length !== 1 || !('source' in node) || typeof node.source !== 'string')
                   throw new Error();
-                added.push(...compileUiSource(node.source).slice(emitted));
+                const finalNodes = compileUiSource(node.source) as Row[];
+                previewNode = undefined;
+                compiler = undefined;
+                syncVisible(finalNodes);
               } else added.push(node);
               if (nodes.length > 80) {
                 failed = true;
@@ -150,8 +227,12 @@ export function createIntelligentUiNodeStream() {
           break;
         }
       }
+      if (!failed && compiler && inString) {
+        maybePreview(text);
+        syncCompiler();
+      }
       previous = text;
-      return { nodes: failed ? [] : added, failed };
+      return { nodes: failed ? [] : added, patches: failed ? [] : patches, failed };
     },
   };
 }

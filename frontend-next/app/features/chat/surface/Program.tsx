@@ -134,8 +134,12 @@ export default function Program({ source }: Readonly<{ source: string }>) {
   const [failed, setFailed] = useState(false);
   const [revision, restart] = useState(0);
   const dispatch = useRef<(id: string, value: Input) => void>(() => {});
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
+  const refreshRef = useRef<() => void>(() => {});
   useEffect(() => {
-    if (!state || !source || source.length > 24000) {
+    const activeSource = sourceRef.current;
+    if (!state || !activeSource || activeSource.length > 24000) {
       setFailed(true);
       return;
     }
@@ -148,6 +152,7 @@ export default function Program({ source }: Readonly<{ source: string }>) {
     const stop = () => {
       stopped = true;
       state.listeners.delete(refresh);
+      refreshRef.current = () => {};
       window.clearTimeout(timer);
       worker?.terminate();
       dispatch.current = () => {};
@@ -170,6 +175,7 @@ export default function Program({ source }: Readonly<{ source: string }>) {
               done();
               return;
             }
+            const sentSource = sourceRef.current;
             release = done;
             timer = window.setTimeout(fail, id ? 1000 : 6000);
             worker.onmessage = ({ data }) => {
@@ -182,11 +188,12 @@ export default function Program({ source }: Readonly<{ source: string }>) {
                 state.apply(frame.changes, !!id);
                 setItems(next);
                 done();
+                if (!id && !stopped && sourceRef.current !== sentSource) refresh();
               } catch {
                 fail();
               }
             };
-            worker.postMessage({ source, id, value, entries: state.snapshot() });
+            worker.postMessage({ source: sentSource, id, value, entries: state.snapshot() });
           }),
       );
     }
@@ -202,13 +209,22 @@ export default function Program({ source }: Readonly<{ source: string }>) {
       worker = new Worker(new URL('./program.worker.ts', import.meta.url), { type: 'module' });
       worker.onerror = fail;
       dispatch.current = schedule;
+      refreshRef.current = refresh;
       state.listeners.add(refresh);
       refresh();
     } catch {
       fail();
     }
     return stop;
-  }, [source, revision, state]);
+  }, [revision, state]);
+  useEffect(() => {
+    if (!state) return;
+    if (!source || source.length > 24000) {
+      setFailed(true);
+      return;
+    }
+    refreshRef.current();
+  }, [source, state]);
   if (failed)
     return (
       <Stack gap={6}>

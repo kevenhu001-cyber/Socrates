@@ -61,9 +61,18 @@ Put script delimiters on separate lines. Each complete script becomes an indepen
 the code. Programs call `render` synchronously. The shared
 [guest runtime](../../packages/core/src/uiSandbox/runtime.txt) evaluates components,
 tracks hook slots by component path and invokes callbacks by stable ID. Use a unique
-sibling `key` for rows that can move. Unmounting drops local slots. Replacing source
-restarts that isolate. Layout groups (panel, box, grid and stack) retain their children.
+sibling `key` for rows that can move. Unmounting drops local slots. When a streamed
+program's source is revised, the runtime loads the new function into the same isolate so
+matching component paths keep their local state and identities; an explicit retry or
+unmount restarts the isolate. Layout groups (panel, box, grid and stack) retain their children.
 Leaves include text, metric, divider, button, checkbox, slider, input, badge and progress.
+
+While source tokens arrive, the compiler supplies implicit end tags for completed JSX
+start tags and auto-closes partial leaf lines, JSX expressions and script blocks. Each
+complete line or valid partial program is published immediately as `ui.add`, and later
+revisions patch the same node identity with `ui.patch`. A script block written before a
+control therefore makes that control usable before the rest of the answer arrives.
+State is preserved across these streaming revisions.
 
 `useSharedState(name, initial)` shares JSON data between script blocks in one mounted
 surface. Use the same initial value at all call sites. First initialization wins. Only
@@ -91,20 +100,25 @@ source links enter the gallery.
 
 ## Execution and recovery
 
-- [The compiler](../../server/src/services/intelligentUiJsx.ts) parses declarative syntax with Babel.
-  It lowers supported expressions to state references, operations and local set actions.
-  The server never evaluates model-authored JavaScript.
+- [The compiler](../../server/src/services/intelligentUiJsx.ts) parses declarative syntax with Babel
+  and auto-closes partial JSX/JavaScript for progressive previews. It lowers supported
+  expressions to state references, operations and local set actions. The server never
+  evaluates model-authored JavaScript.
 - [The stream parser](../../server/src/services/intelligentUiStream.ts) reads complete
-  escaped lines in the compact type-first form. An open layout already has an ID, so
-  its children can appear before the closing tag. Other field orders wait for the entire
-  node. Final compilation requires balanced layouts and one root.
+  escaped lines in the compact type-first form and previews the pending line or script.
+  An open layout already has an ID, so its children can appear before the closing tag.
+  Later field orders wait for the entire node. Final compilation requires balanced layouts
+  and one root.
 - [Turn events](../../server/src/services/turnEvents.ts) validate connected prefixes and
-  commit the full canonical document or retract a failed preview. Saved clients consume
-  existing native nodes. No new event type or database migration is required.
+  patch evolving preview nodes in place, then commit the full canonical document or
+  retract a failed preview. Saved clients consume existing native nodes. No new event
+  type or database migration is required.
 - [The Web transcript](../../frontend-next/app/features/chat/Transcript.tsx) keeps the
-  same surface mounted through commit. Local controls update answer state. A preview
-  containing an external action or a component outside the local allowlist stays inert.
-  Android consumes the same node types through its existing Compose renderer.
+  same surface mounted through commit and streamed source revisions. Local controls update
+  answer state. A preview containing an external action or a component outside the local
+  allowlist stays inert. Android consumes the same node types through its existing Compose
+  renderer and reloads streamed source in the same isolate.
 - Use the existing sandboxed `interactive_simulation` visualization for custom HTML and
-  scripts. The standalone `image_search` tool remains available.
+  scripts; its frame receives the shared transcript style variables so it feels like part
+  of the answer. The standalone `image_search` tool remains available.
   State belongs to the mounted answer and is not saved as a conversation edit.

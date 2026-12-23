@@ -79,5 +79,9 @@
     shared = new Map(entries.map(([k,v])=>[k,JSON.parse(v)]));
     changes = new Set();
   }
-  return {draw,sync,event(id,value){handlers.get(id)?.(value)}};
+  function load(next) {
+    if (typeof next !== "function") throw Error("invalid program");
+    create = next;
+  }
+  return {draw,sync,event(id,value){handlers.get(id)?.(value)},load};
 })

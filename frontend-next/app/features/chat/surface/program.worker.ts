@@ -5,6 +5,7 @@ import runtime from '../../../../../packages/core/src/uiSandbox/runtime.txt?raw'
 // The VM has no host bindings. Only a bounded JSON string crosses back.
 let vm: QuickJSContext | undefined;
 let deadline = 0;
+let loadedSource = '';
 function run(code: string, output = false) {
   if (!vm) throw new Error();
   const result = vm.evalCode(code);
@@ -33,13 +34,18 @@ self.onmessage = async ({ data }) => {
       vm.runtime.setMaxStackSize(256 * 1024);
       vm.runtime.setInterruptHandler(() => performance.now() > deadline);
       deadline = performance.now() + 120;
+      run('const ui=' + runtime + '(function(){throw Error("empty")})');
+    }
+    if (typeof data.source !== 'string' || !data.source || data.source.length > 24000)
+      throw new Error();
+    if (data.source !== loadedSource) {
+      deadline = performance.now() + 120;
       run(
-        'const ui=' +
-          runtime +
-          '(function(useState,h,Fragment,render,useSharedState){\n' +
+        'ui.load(function(useState,h,Fragment,render,useSharedState){\n' +
           data.source +
           '\n})',
       );
+      loadedSource = data.source;
     }
     deadline = performance.now() + 120;
     run('ui.sync(' + JSON.stringify(data.entries) + ')');

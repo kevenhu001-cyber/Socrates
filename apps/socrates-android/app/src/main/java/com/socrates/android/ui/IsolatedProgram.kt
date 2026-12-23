@@ -109,18 +109,22 @@ private fun programRows(rows: JSONArray): List<ProgramRow> {
     return roots
 }
 
-private data class ProgramEvent(val id: String, val value: Any?)
+private sealed class ProgramMessage {
+    data class Load(val source: String) : ProgramMessage()
+    data class Event(val id: String, val value: Any?) : ProgramMessage()
+    object Refresh : ProgramMessage()
+}
 
 @Composable
 internal fun IsolatedProgram(source: String) {
     val context = LocalContext.current.applicationContext
     val session = LocalProgramSession.current
-    var revision by remember(source) { mutableIntStateOf(0) }
-    val events = remember(source, revision) { Channel<ProgramEvent>(64) }
-    var rows by remember(events) { mutableStateOf<List<ProgramRow>?>(null) }
-    var failed by remember(events) { mutableStateOf(false) }
-    LaunchedEffect(events, session.snapshot) { events.send(ProgramEvent("", null)) }
-    LaunchedEffect(events) {
+    var revision by remember { mutableIntStateOf(0) }
+    val messages = remember(revision) { Channel<ProgramMessage>(64) }
+    var rows by remember(revision) { mutableStateOf<List<ProgramRow>?>(null) }
+    var failed by remember(revision) { mutableStateOf(false) }
+    val currentSource by rememberUpdatedState(source)
+    LaunchedEffect(messages, revision) {
         try {
             withContext(Dispatchers.IO) {
                 require(source.length in 1..24000)
@@ -136,9 +140,15 @@ internal fun IsolatedProgram(source: String) {
                     val vm = sandbox.createIsolate(limits)
                     try {
                         fun evaluate(js: String) = vm.evaluateJavaScriptAsync(js).get(1, TimeUnit.SECONDS)
-                        evaluate("const ui=$runtime(function(useState,h,Fragment,render,useSharedState){\n$source\n});''")
-                        while (isActive) {
-                            val (id, value) = events.receive()
+                        evaluate("const ui=$runtime(function(){throw Error('empty')});''")
+                        var loaded = ""
+                        fun load(next: String) {
+                            if (next == loaded) return
+                            require(next.length in 1..24000)
+                            evaluate("ui.load(function(useState,h,Fragment,render,useSharedState){\n$next\n});''")
+                            loaded = next
+                        }
+                        suspend fun redraw(id: String, value: Any?) {
                             session.mutex.withLock {
                                 evaluate("ui.sync(${session.snapshot});''")
                                 if (id.isNotEmpty()) {
@@ -153,6 +163,19 @@ internal fun IsolatedProgram(source: String) {
                                 rows = next
                             }
                         }
+                        load(currentSource)
+                        redraw("", null)
+                        while (isActive) {
+                            val message = messages.receive()
+                            when (message) {
+                                is ProgramMessage.Load -> {
+                                    load(message.source)
+                                    redraw("", null)
+                                }
+                                is ProgramMessage.Event -> redraw(message.id, message.value)
+                                ProgramMessage.Refresh -> redraw("", null)
+                            }
+                        }
                     } finally { vm.close() }
                 } finally { ProgramSandbox.release() }
             }
@@ -162,6 +185,8 @@ internal fun IsolatedProgram(source: String) {
             failed = true
         }
     }
+    LaunchedEffect(source, messages) { messages.trySend(ProgramMessage.Load(source)) }
+    LaunchedEffect(session.snapshot, messages) { messages.trySend(ProgramMessage.Refresh) }
     if (failed) {
         Text("无法运行交互界面。")
         TextButton(onClick = { revision++ }) { Text("重试") }
@@ -170,14 +195,16 @@ internal fun IsolatedProgram(source: String) {
     if (rows == null) Text("正在加载交互界面…")
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         rows.orEmpty().forEach { row ->
-            key(row.id) { ProgramItem(row) { events.trySend(it) } }
+            key(row.id) {
+                ProgramItem(row) { id, value -> messages.trySend(ProgramMessage.Event(id, value)) }
+            }
         }
     }
 }
 
 @Composable
-private fun ProgramItem(row: ProgramRow, dispatch: (ProgramEvent) -> Unit) {
-    fun send(value: Any?) = dispatch(ProgramEvent(row.id, value))
+private fun ProgramItem(row: ProgramRow, dispatch: (String, Any?) -> Unit) {
+    fun send(value: Any?) = dispatch(row.id, value)
     when (row.type) {
         in groups -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (row.label.isNotEmpty()) Text(row.label, style = MaterialTheme.typography.titleSmall)

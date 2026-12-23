@@ -24,6 +24,289 @@ function invalid(): never {
   throw new Error('Unsupported UI expression');
 }
 
+const layouts = ['box', 'panel', 'grid', 'stack'];
+const leaves = ['text', 'button', 'slider', 'checkbox', 'metric', 'divider', 'progress', 'badge'];
+
+/** Find the end of a JSX opening tag while skipping quoted strings and attribute braces. */
+function scanTagEnd(source: string, start: number): number {
+  let quote = '';
+  let brace = 0;
+  for (let i = start + 1; i < source.length; i++) {
+    const c = source[i];
+    if (quote) {
+      if (c === '\\') {
+        i++;
+        continue;
+      }
+      if (c === quote) quote = '';
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      quote = c;
+      continue;
+    }
+    if (c === '{') brace++;
+    else if (c === '}' && brace > 0) brace--;
+    else if (c === '>' && brace === 0) return i;
+  }
+  return -1;
+}
+
+/** Close incomplete JSX expression containers inside a leaf line. */
+function closeJsxContent(content: string): string | undefined {
+  let quote = '';
+  let escaped = false;
+  const stack: string[] = [];
+  for (let i = 0; i < content.length; i++) {
+    const c = content[i];
+    if (quote) {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (c === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (c === quote) quote = '';
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') {
+      quote = c;
+      continue;
+    }
+    if (stack.length === 0) {
+      if (c === '{') stack.push('{');
+      continue;
+    }
+    if (c === '{' || c === '(' || c === '[') {
+      stack.push(c);
+      continue;
+    }
+    if (c === '}' || c === ')' || c === ']') {
+      const open = stack.pop();
+      const expected = open === '{' ? '}' : open === '(' ? ')' : ']';
+      if (c !== expected) return undefined;
+    }
+  }
+  let out = content;
+  if (quote) out += quote;
+  for (let i = stack.length - 1; i >= 0; i--) {
+    const open = stack[i];
+    out += open === '{' ? '}' : open === '(' ? ')' : ']';
+  }
+  return out;
+}
+
+/** Supply implicit end tags for a partially written declarative line. */
+function autoCloseJsxLine(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('<')) return undefined;
+  const match = /^<([A-Za-z][A-Za-z0-9]*)/.exec(trimmed);
+  if (!match) return undefined;
+  const name = match[1];
+  const end = scanTagEnd(trimmed, 0);
+  if (end < 0) return undefined;
+  const opening = trimmed.slice(0, end + 1);
+  if (/\/\s*>$/.test(opening)) return trimmed === opening ? trimmed : undefined;
+  if (layouts.includes(name)) return end === trimmed.length - 1 ? trimmed : undefined;
+  if (!leaves.includes(name)) return undefined;
+  const close = '</' + name + '>';
+  if (trimmed.endsWith(close)) return trimmed;
+  if (name !== 'text' && name !== 'button') return undefined;
+  const closed = closeJsxContent(trimmed.slice(end + 1));
+  if (closed === undefined) return undefined;
+  return opening + closed + close;
+}
+
+function scanJsxTag(source: string, start: number) {
+  let i = start + 1;
+  const match = /^[A-Za-z][A-Za-z0-9]*/.exec(source.slice(i));
+  if (!match) return undefined;
+  const name = match[0];
+  i += name.length;
+  let quote = '';
+  let brace = 0;
+  for (; i < source.length; i++) {
+    const c = source[i];
+    if (quote) {
+      if (c === '\\') {
+        i++;
+        continue;
+      }
+      if (c === quote) quote = '';
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') {
+      quote = c;
+      continue;
+    }
+    if (c === '{') {
+      brace++;
+      continue;
+    }
+    if (c === '}' && brace > 0) {
+      brace--;
+      continue;
+    }
+    if (c === '>' && brace === 0) {
+      return { name, end: i + 1, selfClosing: /\/\s*$/.test(source.slice(start, i)) };
+    }
+  }
+  return undefined;
+}
+
+/** Auto-close JSX tags and JS delimiters while a script is still streaming. */
+function autoCloseJs(source: string): string | undefined {
+  const stack: Array<{ kind: '(' | '[' | '{' | 'tag'; name?: string }> = [];
+  let quote = '';
+  let escaped = false;
+  let lineComment = false;
+  let blockComment = false;
+  let i = 0;
+  const isJsxStart = (position: number) => {
+    if (stack.at(-1)?.kind === 'tag') return true;
+    let j = position - 1;
+    while (j >= 0 && /\s/.test(source[j])) j--;
+    if (j < 0) return true;
+    if ('(,=:?{[;>&|!'.includes(source[j])) return true;
+    return (
+      source[j] === 'n' &&
+      /\breturn\s*$/.test(source.slice(Math.max(0, position - 12), position))
+    );
+  };
+  while (i < source.length) {
+    const c = source[i];
+    if (lineComment) {
+      if (c === '\n') lineComment = false;
+      i++;
+      continue;
+    }
+    if (blockComment) {
+      if (c === '*' && source[i + 1] === '/') {
+        blockComment = false;
+        i += 2;
+      } else i++;
+      continue;
+    }
+    const top = stack.at(-1);
+    if (quote) {
+      if (escaped) {
+        escaped = false;
+        i++;
+        continue;
+      }
+      if (c === '\\') {
+        escaped = true;
+        i++;
+        continue;
+      }
+      if (c === quote) quote = '';
+      i++;
+      continue;
+    }
+    if (top?.kind === 'tag') {
+      if (c === '<') {
+        if (source[i + 1] === '/') {
+          const closing = /^<\/([A-Za-z][A-Za-z0-9]*)\s*>/.exec(source.slice(i));
+          if (!closing) return undefined;
+          const name = closing[1];
+          let found = -1;
+          for (let k = stack.length - 1; k >= 0; k--) {
+            if (stack[k].kind === 'tag' && stack[k].name === name) {
+              found = k;
+              break;
+            }
+          }
+          if (found < 0) return undefined;
+          stack.length = found;
+          i += closing[0].length;
+          continue;
+        }
+        if (/[A-Za-z]/.test(source[i + 1] ?? '')) {
+          const tag = scanJsxTag(source, i);
+          if (!tag) return undefined;
+          if (!tag.selfClosing) stack.push({ kind: 'tag', name: tag.name });
+          i = tag.end;
+          continue;
+        }
+      }
+      if (c === '{') stack.push({ kind: '{' });
+      i++;
+      continue;
+    }
+    if (c === '/' && source[i + 1] === '/') {
+      lineComment = true;
+      i += 2;
+      continue;
+    }
+    if (c === '/' && source[i + 1] === '*') {
+      blockComment = true;
+      i += 2;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') {
+      quote = c;
+      i++;
+      continue;
+    }
+    if (c === '(' || c === '[' || c === '{') {
+      stack.push({ kind: c });
+      i++;
+      continue;
+    }
+    if (c === ')' || c === ']' || c === '}') {
+      const expected = c === ')' ? '(' : c === ']' ? '[' : '{';
+      if (stack.pop()?.kind !== expected) return undefined;
+      i++;
+      continue;
+    }
+    if (c === '<' && isJsxStart(i)) {
+      if (source[i + 1] === '/') return undefined;
+      const tag = scanJsxTag(source, i);
+      if (!tag) return undefined;
+      if (!tag.selfClosing) stack.push({ kind: 'tag', name: tag.name });
+      i = tag.end;
+      continue;
+    }
+    i++;
+  }
+  if (blockComment) return undefined;
+  let out = source;
+  if (quote) out += quote;
+  for (let k = stack.length - 1; k >= 0; k--) {
+    const frame = stack[k];
+    out +=
+      frame.kind === 'tag'
+        ? '</' + frame.name + '>'
+        : frame.kind === '('
+          ? ')'
+          : frame.kind === '['
+            ? ']'
+            : '}';
+  }
+  return out;
+}
+
+function compileProgram(code: string): string | undefined {
+  try {
+    // No bundling, imports, filesystem resolution or execution on the server.
+    const result = transformSync(code, {
+      loader: 'jsx',
+      jsxFactory: 'h',
+      jsxFragment: 'Fragment',
+      target: 'es2020',
+      legalComments: 'none',
+      logLevel: 'silent',
+      minifyWhitespace: true,
+    });
+    if (!result.code || result.code.length > 24000) return undefined;
+    return result.code;
+  } catch {
+    return undefined;
+  }
+}
+
 // Compile only. Script blocks execute exclusively in a client isolate.
 // One line per declaration, opening/closing layout or complete component.
 export function createUiCompiler() {
@@ -134,12 +417,10 @@ export function createUiCompiler() {
       });
       return;
     }
-    const layout = ['box', 'panel', 'grid', 'stack'].includes(name);
+    const layout = layouts.includes(name);
     if (
       !layout &&
-      !['text', 'button', 'slider', 'checkbox', 'metric', 'divider', 'progress', 'badge'].includes(
-        name,
-      )
+      !leaves.includes(name)
     )
       invalid();
     const id = 'jsx_' + nodes.length;
@@ -229,22 +510,13 @@ export function createUiCompiler() {
         }
         const code = script.join('\n');
         if (!code.trim()) invalid();
-        // No bundling, imports, filesystem resolution or execution on the server.
-        const result = transformSync(code, {
-          loader: 'jsx',
-          jsxFactory: 'h',
-          jsxFragment: 'Fragment',
-          target: 'es2020',
-          legalComments: 'none',
-          logLevel: 'silent',
-          minifyWhitespace: true,
-        });
-        if (!result.code || result.code.length > 24000) invalid();
+        const compiled = compileProgram(code);
+        if (!compiled) invalid();
         const parent = parents.at(-1);
         nodes.push({
           id: 'jsx_' + nodes.length,
           type: 'ui-program',
-          source: result.code,
+          source: compiled,
           ...(parent ? { parent: parent.id } : {}),
         });
         script = undefined;
@@ -268,6 +540,51 @@ export function createUiCompiler() {
       const el = parseExpression(open ? line + '</' + tag + '>' : line, { plugins: ['jsx'] });
       if (el.type !== 'JSXElement' || (open && el.children.length)) invalid();
       element(el, open);
+    },
+    preview(raw: string): Row | undefined {
+      if (script) {
+        const code = [...script, raw].join('\n');
+        if (!code.trim()) return undefined;
+        const closed = autoCloseJs(code);
+        if (!closed || !/render\s*\(\s*[^\s)]/.test(closed)) return undefined;
+        const compiled = compileProgram(closed);
+        if (!compiled) return undefined;
+        const parent = parents.at(-1);
+        return {
+          id: 'jsx_' + nodes.length,
+          type: 'ui-program',
+          source: compiled,
+          ...(parent ? { parent: parent.id } : {}),
+        };
+      }
+      const candidate = autoCloseJsxLine(raw);
+      if (!candidate) return undefined;
+      const savedNodes = nodes.length;
+      const savedParents = parents.length;
+      const savedBudget = budget;
+      const savedRemaining = remaining;
+      const savedPhotos = photos;
+      const savedScripts = scripts;
+      try {
+        const tag = /^<(box|panel|grid|stack)(?:\s|>)/.exec(candidate)?.[1];
+        const open =
+          !!tag && candidate.endsWith('>') && !candidate.endsWith('/>') && !candidate.endsWith('</' + tag + '>');
+        const el = parseExpression(open ? candidate + '</' + tag + '>' : candidate, {
+          plugins: ['jsx'],
+        });
+        if (el.type !== 'JSXElement' || (open && el.children.length)) return undefined;
+        element(el, open);
+        return nodes.length > savedNodes ? nodes[savedNodes] : undefined;
+      } catch {
+        return undefined;
+      } finally {
+        nodes.length = savedNodes;
+        parents.length = savedParents;
+        budget = savedBudget;
+        remaining = savedRemaining;
+        photos = savedPhotos;
+        scripts = savedScripts;
+      }
     },
     nodes,
     get inScript() {

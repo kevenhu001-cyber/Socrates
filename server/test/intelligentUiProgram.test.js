@@ -93,6 +93,63 @@ test('image permissions, cancellation, timeout, upstream failure and duplicate q
   }
 });
 
+test('streaming auto-closes partial tags and script blocks before commit', () => {
+  const events = [];
+  const turn = createTurnEventController((event) => events.push(event));
+  const source = [
+    'const [n, setN] = useState(2)',
+    '<panel title="Recipe">',
+    '<text>Flour {n * 75} g</text>',
+    '<script>',
+    'const [k, setK] = useState(1)',
+    'render(<box><text>Hello {k}</text><button onClick={() => setK(k + 1)}>Next</button></box>)',
+    '</script>',
+    '</panel>',
+  ].join('\n');
+  const raw = JSON.stringify({ nodes: [{ type: 'jsx', source }] });
+  const push = (text) =>
+    turn.toolArguments({ id: 'progressive', name: 'render_intelligent_ui', arguments: text }, 0);
+
+  const leafEnd = raw.indexOf('Flour {n * 75} g') + 'Flour {n * 75} g'.length;
+  push(raw.slice(0, leafEnd));
+  const textNode = events.find(
+    (event) => event.type === 'ui.add' && event.node.type === 'text',
+  );
+  assert.ok(textNode, 'partial leaf appears before its closing tag');
+  assert.ok(events.some((event) => event.type === 'ui.add' && event.node.type === 'panel'));
+
+  const scriptPartial =
+    raw.indexOf('Hello {k') + 'Hello {k'.length;
+  push(raw.slice(0, scriptPartial));
+  const program = events.find(
+    (event) => event.type === 'ui.add' && event.node.type === 'ui-program',
+  );
+  assert.ok(program, 'partial script compiles before its closing tag');
+  assert.match(program.node.source, /render\(h\(/);
+  const earlierSource = program.node.source;
+
+  const scriptText =
+    raw.indexOf('Hello {k}') + 'Hello {k}'.length;
+  push(raw.slice(0, scriptText));
+  push(raw.slice(0, scriptText + 1));
+  push(raw.slice(0, raw.indexOf('</box>)') + '</box>)'.length));
+  const sourcePatches = events.filter(
+    (event) => event.type === 'ui.patch' && event.nodeId === program.node.id,
+  );
+  assert.ok(sourcePatches.length > 0, 'script revisions patch the same program identity');
+  assert.notEqual(sourcePatches.at(-1).props.source, earlierSource);
+
+  push(raw);
+  turn.toolResult('progressive', true, JSON.parse(raw));
+  const committed = events.at(-1);
+  assert.equal(committed.type, 'ui.commit');
+  assert.deepEqual(
+    committed.nodes.map((node) => node.type),
+    ['panel', 'text', 'ui-program'],
+  );
+  assert.equal(validateIntelligentUi(committed).ok, true);
+});
+
 test('invalid scripts and dynamic image queries fail before commit', () => {
   for (const source of [
     '<image query={n}/>',
