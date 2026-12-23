@@ -99,7 +99,7 @@ export default function WritingEditor({
         throw new Error(
           t({ en: 'No suggestion returned. Try again.', zh: '没有收到改写建议，请重试。' }),
         );
-      setReview({ ...selection, replacement });
+      setReview({ ...selection, replacement, fromCustom });
     } catch (cause) {
       if (controller.signal.aborted) return;
       setReview(null);
