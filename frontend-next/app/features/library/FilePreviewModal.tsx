@@ -570,7 +570,13 @@ function InlinePreviewFrame({
   const close = t({ en: 'Close preview', zh: '关闭预览' });
   const frame = useRef<HTMLElement>(null);
   useEffect(() => {
-    frame.current?.focus({ preventScroll: true });
+    const element = frame.current;
+    if (!element || !opened) return;
+    element.scrollIntoView({
+      block: 'start',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+    element.focus({ preventScroll: true });
   }, [title, opened]);
   if (!opened || !title) return null;
   return (
@@ -581,6 +587,12 @@ function InlinePreviewFrame({
       aria-label={title}
       data-inline-file-preview
       data-preview-kind={entry ? getPreviewKind(entry) : undefined}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
     >
       <header className={styles.header}>
         <h2 className={styles.name} title={title}>
