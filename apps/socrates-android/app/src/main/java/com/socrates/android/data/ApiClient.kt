@@ -627,7 +627,19 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
     ) {
         require(id.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "无效的文件 ID" }
         require(maxBytes in 1..(25 * 1024 * 1024))
-        execute(authorizedRequest("GET", "/files/$id/raw").build()).use { response ->
+        /* The raw route answers 404 — not 401 — for an expired access token
+           (optionalAuth treats it as anonymous), so the shared execute() never
+           refreshes. Retry once after a refresh; a genuine 404 simply repeats. */
+        var request = authorizedRequest("GET", "/files/$id/raw").build()
+        var response = execute(request)
+        if (response.code == 404) {
+            val observed = request.header("Authorization")?.removePrefix("Bearer ")
+            response.close()
+            if (!refreshTokens(observed)) throw apiException(404, "File not found")
+            request = authorizedRequest("GET", "/files/$id/raw").build()
+            response = execute(request)
+        }
+        response.use { response ->
             if (!response.isSuccessful) throw apiException(response.code, response.body?.string().orEmpty())
             val body = response.body ?: throw IOException("文件内容为空")
             require(body.contentLength() <= maxBytes) { "文件超过本次读取上限（$maxBytes 字节）" }
