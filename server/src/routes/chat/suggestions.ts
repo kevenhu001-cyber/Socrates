@@ -15,6 +15,7 @@
 import { Router } from 'express';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
+import { createToolMarkupFilter } from '@socrates/core/turnRuntimeText';
 import { getDb } from '../../db/index.js';
 import { memories, messages, sessions, users } from '../../db/schema/index.js';
 import { requireAuth } from '../../middleware/auth.js';
@@ -434,6 +435,17 @@ const followupInFlight: Map<
    cyrb53 — a non-cryptographic string hash — is fine here: the value is a
    staleness check, not a security boundary, and it must be implementable
    synchronously in the browser. */
+/* The browser renders assistant text through the same tool-markup filter
+   before hashing it, so the server must canonicalize identically or every
+   reply containing dsml markup fails the staleness check. The filter is a
+   streaming state machine: pushing the full text at once yields the same
+   output as the browser's per-slice pushes. */
+function visibleAnswerText(raw: string): string {
+  if (!/dsml/i.test(raw)) return raw;
+  const filter = createToolMarkupFilter();
+  return filter.push(raw) + filter.finish();
+}
+
 export function tailTextHash(text: string): string {
   const compacted = text.replace(/\s+/g, '');
   let h1 = 0xdeadbeef ^ compacted.length,
@@ -494,7 +506,7 @@ router.get('/followups', requireAuth, chatLimiter, async (req, res, next) => {
     if (!lastRow || !lastAssistant || !tail.some((row) => row.role === 'assistant')) {
       return res.json({ suggestions: [], source: 'empty-no-answer' });
     }
-    if (tailTextHash(lastAssistant.content || lastAssistant.fallbackContent || '') !== parsed.data.tailHash) {
+    if (tailTextHash(visibleAnswerText(lastAssistant.content || lastAssistant.fallbackContent || '')) !== parsed.data.tailHash) {
       return res.json({ suggestions: [], source: 'empty-stale-tail' });
     }
 
