@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import kotlin.math.roundToInt
+import com.socrates.android.R
 
 /** Native reference geometry, normalized from 701 px captures to a 390 dp viewport.
  * System bars and the user's keyboard belong to Android, not the application.
@@ -84,6 +86,7 @@ object SocratesDesign {
     var InputFocus = Color(0x800D0D0D); private set
     var Disabled = Color(0xFF8F8F8F); private set
     var Placeholder = Color(0xFF767676); private set
+    var ChatMuted = Color(0xFF5D5D5D); private set
     var Avatar = Color(0xFF5D5D5D); private set
     var ActivityAccent = Color(0xFF0285FF); private set
     var Surface = Color.White; private set
@@ -123,10 +126,11 @@ object SocratesDesign {
             Accent = Color(0xFF0285FF); Link = Color(0xFF66B5FF); Danger = Color(0xFFE02E2A)
             ToneInfo = Color(0xFF66B5FF); ToneSuccess = Color(0xFF04B84C)
             ToneWarning = Color(0xFFE25507); ToneDanger = Color(0xFFE02E2A)
-            ChatPage = Color(0xFF171716); ConversationPage = ChatPage; ChatInk = Color.White
+            ChatPage = Color.Black; ConversationPage = ChatPage; ChatInk = Color.White
             Page = Color(0xFF171716); Selected = Color(0x29FFFFFF); PillSelected = Color(0x29FFFFFF)
             Line = Color(0x1FFFFFFF); LineSubtle = Color(0x0FFFFFFF); LineStrong = Color(0x33FFFFFF)
-            Focus = Color(0xFF0285FF); InputFocus = Color(0x80FFFFFF); Disabled = Color(0xFF5D5D5D); Placeholder = Color(0xFF9F9F9F)
+            Focus = Color(0xFF0285FF); InputFocus = Color(0x80FFFFFF); Disabled = Color(0xFF5D5D5D); Placeholder = Color(0xFFBEBEBE)
+            ChatMuted = Color(0xFFBEBEBE)
             Avatar = Color(0xFFAFAFAF); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
             CardSurface = Color(0xFF212121); ComposerSurface = Color(0xFF303030); ComposerBorder = Color(0x00000000); ComposerBorderFocus = Color(0x00000000)
             // Socrates uses neutral user bubbles that sit with the quiet composer surface.
@@ -146,6 +150,7 @@ object SocratesDesign {
             Page = Color.White; Selected = Color(0x1F0D0D0D); PillSelected = Color(0x1F0D0D0D)
             Line = Color(0x1A0D0D0D); LineSubtle = Color(0x0D0D0D0D); LineStrong = Color(0x260D0D0D)
             Focus = Color(0xFF0169CC); InputFocus = Color(0x800D0D0D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF767676)
+            ChatMuted = Color(0xFF5D5D5D)
             Avatar = Color(0xFF5D5D5D); Surface = Color.White; FloatSurface = Color.White
             CardSurface = Color(0xFFF3F3F3); ComposerSurface = Color.White; ComposerBorder = Color(0x10000000); ComposerBorderFocus = Color(0x24000000)
             UserBubble = Color(0xFFF3F3F3); OnUserBubble = Color(0xFF0D0D0D)
@@ -157,6 +162,11 @@ object SocratesDesign {
             )
         }
     }
+}
+
+@Composable
+internal fun SocratesIncognitoIcon(modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
+    Icon(painterResource(R.drawable.ic_incognito), contentDescription = null, modifier = modifier.size(24.dp), tint = tint)
 }
 
 /** safeDrawing plus the bottom gesture exclusion area. Some gesture-navigation devices

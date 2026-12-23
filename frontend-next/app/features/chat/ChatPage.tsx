@@ -254,35 +254,13 @@ function markModeEntrance(node: HTMLElement | null) {
 function HomeTitle() {
   const t = useLanguage();
   const chat = useChatOptions((state) => state.mode === 'chat');
-  const hour = new Date().getHours();
-  const salutation = t(
-    hour >= 5 && hour < 12
-      ? { en: 'Good morning', zh: '早上好' }
-      : hour >= 12 && hour < 18
-        ? { en: 'Good afternoon', zh: '下午好' }
-        : { en: 'Good evening', zh: '晚上好' },
-  );
   const invitation = chat
-    ? t({ en: 'How can I help?', zh: '我能为你提供什么帮助？' })
+    ? t({ en: 'What would you like to talk about?', zh: '今天想聊点什么?' })
     : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
   return (
     <div className={styles.homeGreeting}>
-      <Title
-        key={`${salutation}:${invitation}`}
-        ref={markModeEntrance}
-        order={1}
-        className={styles.homeTitle}
-        aria-label={`${salutation} ${invitation}`}
-      >
-        <span className={styles.homeGreetingLine} aria-hidden="true">
-          {salutation}
-        </span>
-        <span
-          className={`${styles.homeGreetingLine} ${styles.homeGreetingInvitation}`}
-          aria-hidden="true"
-        >
-          {invitation}
-        </span>
+      <Title key={invitation} ref={markModeEntrance} order={1} className={styles.homeTitle}>
+        {invitation}
       </Title>
     </div>
   );
@@ -1885,6 +1863,7 @@ function ConversationComposer({
           <div className={styles.composerOptions}>
             <DictationButton
               composer={root}
+              voiceShortcut={Boolean(mobile)}
               onSend={
                 disabled || sendBlocked || rejectedAttachments || preparingSend
                   ? undefined

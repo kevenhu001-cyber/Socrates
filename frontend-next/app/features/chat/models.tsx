@@ -10,15 +10,12 @@ import { shouldReduceMotion } from '../../lib/motionPreference';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import {
-  ChatIcon,
-  ExamsIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   CheckIcon,
   GearIcon,
   ImageIcon,
   SearchIcon,
-  SlidersIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 import composerUi from './composerUi.module.css';
@@ -422,17 +419,11 @@ export function ChatModeSwitch({
       }}
       aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
     >
-      <SegmentedControl.Option
-        value="chat"
-        aria-label={t({ en: 'Chat', zh: '聊天' })}
-      >
-        <ChatIcon size={22} />
+      <SegmentedControl.Option value="chat">
+        {t({ en: 'Chat', zh: '聊天' })}
       </SegmentedControl.Option>
-      <SegmentedControl.Option
-        value="tutor"
-        aria-label={t({ en: 'Tutor', zh: '辅导' })}
-      >
-        <ExamsIcon size={23} />
+      <SegmentedControl.Option value="tutor">
+        {t({ en: 'Tutor', zh: '辅导' })}
       </SegmentedControl.Option>
     </SegmentedControl>
   );
@@ -454,7 +445,6 @@ function ModelPicker({
 }) {
   const t = useLanguage();
   const { model, models, pending, loadFailure } = useModels();
-  const selectedModelId = useChatOptions((state) => state.modelId);
   const select = useChatOptions((state) => state.setModel);
   const reasoning = useChatOptions((state) => state.reasoning);
   const setReasoning = useChatOptions((state) => state.setReasoning);
@@ -472,7 +462,6 @@ function ModelPicker({
   const activeEffort = effortOptionId(reasoning, speed);
   const activeEffortIndex = effortOptions.findIndex((option) => option.id === activeEffort);
   const effort = t(effortOptions.find((option) => option.id === activeEffort)!.label);
-  const compactIdle = compactModelIdle(mobile, selectedModelId, reasoning, speed);
   const effortLabel = t({ en: 'Reasoning effort', zh: '思考强度' });
   const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
   const modelTitle = model ? modelName(model) : t({ en: 'Choose a model', zh: '选择模型' });
@@ -580,19 +569,12 @@ function ModelPicker({
             {...triggerProps}
             type="button"
             className={`${mobile ? styles.mobileSettingsTrigger : styles.effortButton} ${styles.composerModelTrigger}`}
-            data-idle={compactIdle || undefined}
             title={triggerTitle}
           >
             <span className={styles.composerModelText}>
-              {compactIdle ? (
-                <SlidersIcon size={18} aria-hidden />
-              ) : (
-                <>
-                  <span className={styles.composerModelName}>{modelTitle}</span>
-                  <span className={styles.composerModelMode}>{effort}</span>
-                  <ChevronDownIcon size={14} aria-hidden className={styles.composerModelChevron} />
-                </>
-              )}
+              <span className={styles.composerModelName}>{modelTitle}</span>
+              <span className={styles.composerModelMode}>{effort}</span>
+              <ChevronDownIcon size={14} aria-hidden className={styles.composerModelChevron} />
             </span>
           </UnstyledButton>
         ) : (

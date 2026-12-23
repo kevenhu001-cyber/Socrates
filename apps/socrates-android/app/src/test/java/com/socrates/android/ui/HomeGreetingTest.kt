@@ -4,11 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class HomeGreetingTest {
-    @Test fun greetingUsesTheQuietMobileWelcomeCopy() {
-        assertEquals("Adex，欢迎！", homeGreeting("Adex"))
-        assertEquals("Adex，欢迎！", homeGreeting("Adex"))
-        assertEquals("欢迎！", homeGreeting(""))
-        assertEquals("有什么想聊的吗？", homePrompt(true))
-        assertEquals("有什么想聊的吗？", homePrompt(false))
+    @Test fun greetingUsesTheTimeOfDayMobileWelcomeCopy() {
+        assertEquals("早上好! ☕", homeGreeting(8))
+        assertEquals("中午好! ☀️", homeGreeting(12))
+        assertEquals("下午好! ☀️", homeGreeting(16))
+        assertEquals("晚上好! 🌙", homeGreeting(20))
+        assertEquals("夜深了! 🌙", homeGreeting(2))
+        assertEquals("今天有什么安排?", homePrompt())
     }
 }

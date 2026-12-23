@@ -442,6 +442,28 @@ export function ComposerMicIcon({ size = 20, ...props }: IconProps) {
     </svg>
   );
 }
+export function WaveformIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      aria-hidden
+      focusable="false"
+      {...props}
+    >
+      <path d="M5 10.5v3" />
+      <path d="M8.5 8v8" />
+      <path d="M12 5.5v13" />
+      <path d="M15.5 8v8" />
+      <path d="M19 10.5v3" />
+    </svg>
+  );
+}
 export const MinusIcon = icon(Minus);
 export const MoonIcon = icon(Moon);
 export const DiagramIcon = icon(Nodes);

@@ -192,16 +192,24 @@ internal fun ReasoningControl(value: String, enabled: Boolean, expanded: Boolean
     transition.targetState = open
     val active = effortLevels.indexOfFirst { it.first == value }
     val label = effortLevels.getOrNull(active)?.second ?: "即时"
-    val muted = SocratesDesign.Muted
+    val muted = SocratesDesign.ChatMuted
     Box(contentAlignment = Alignment.CenterEnd) {
         if (showTrigger) SocratesTextButton(onClick = { onExpanded(!open) }, enabled = enabled,
             modifier = Modifier.widthIn(min = 48.dp)
                 .semantics { contentDescription = "推理强度"; stateDescription = label },
             contentPadding = PaddingValues(0.dp)) {
-            Text(if (open) "思考强度" else if (active < 0) "即时" else "思考·$label", style = MaterialTheme.typography.labelMedium, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, color = muted,
-                modifier = Modifier.background(if (open) SocratesDesign.LineSubtle else Color.Transparent, CircleShape)
-                    .padding(horizontal = 9.dp, vertical = 5.dp))
+            Row(Modifier.background(if (open) SocratesDesign.LineSubtle else Color.Transparent, CircleShape)
+                .padding(horizontal = 9.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (!open) {
+                    Text("Socrates", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                        fontWeight = FontWeight.Medium, color = SocratesDesign.ChatInk, maxLines = 1)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(if (open) "思考强度" else if (active < 0) "即时" else "思考·$label",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = muted)
+            }
         }
         if (transition.targetState || transition.currentState || !transition.isIdle) {
             val gap = with(LocalDensity.current) { 8.dp.roundToPx() }
