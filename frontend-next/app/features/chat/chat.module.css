@@ -5261,9 +5261,15 @@ button.surfaceEntityAction {
   --choice-line: var(--sc-line-strong);
 }
 
+.surfaceLearnOptionItem {
+  display: grid;
+  row-gap: var(--sc-sp-1-5);
+  min-width: 0;
+}
+
 .surfaceLearnOption {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: var(--sc-sp-3-5);
   row-gap: var(--sc-sp-1-5);
@@ -5351,17 +5357,20 @@ button.surfaceEntityAction {
   line-height: 1.55;
 }
 .surfaceLearnOptionExplanation {
-  grid-column: 2 / -1;
+  margin-inline-start: calc(2.25rem + var(--sc-sp-3-5));
   min-width: 0;
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
 }
-.surfaceLearnOptionExplanation :global(.markdown) {
+.surfaceLearnOptionExplanation .markdown {
   font-size: var(--sc-fs-md);
   color: inherit;
 }
-.surfaceLearnOptionText :global(.markdown) {
+.surfaceLearnOptionExplanation .markdown > :first-child {
+  margin-block-start: 0;
+}
+.surfaceLearnOptionText .markdown {
   font-size: var(--sc-fs-base);
 }
 

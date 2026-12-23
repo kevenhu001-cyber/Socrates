@@ -205,29 +205,34 @@ function Quiz({ card }: { card: LearningUiNode }) {
       >
         {options.map((option) => {
           const mark = quizOptionMark(option.letter, state, key);
+          const explanation =
+            answered &&
+            option.explanation &&
+            (state.selected.includes(option.letter) || key.includes(option.letter))
+              ? option.explanation
+              : null;
           return (
-            <button
-              key={option.letter}
-              type="button"
-              className={styles.surfaceLearnOption}
-              data-mark={mark}
-              data-letter={option.letter}
-              aria-pressed={state.selected.includes(option.letter)}
-              aria-keyshortcuts={option.letter}
-              onClick={() => pick(option.letter)}
-            >
-              <span className={styles.surfaceLearnLetter}>{option.letter}</span>
-              <span className={styles.surfaceLearnOptionText}>
-                <RichText text={option.text} inline />
-              </span>
-              {answered &&
-                option.explanation &&
-                (state.selected.includes(option.letter) || key.includes(option.letter)) && (
-                  <span className={styles.surfaceLearnOptionExplanation}>
-                    <RichText text={option.explanation} inline />
-                  </span>
-                )}
-            </button>
+            <div key={option.letter} className={styles.surfaceLearnOptionItem}>
+              <button
+                type="button"
+                className={styles.surfaceLearnOption}
+                data-mark={mark}
+                data-letter={option.letter}
+                aria-pressed={state.selected.includes(option.letter)}
+                aria-keyshortcuts={option.letter}
+                onClick={() => pick(option.letter)}
+              >
+                <span className={styles.surfaceLearnLetter}>{option.letter}</span>
+                <span className={styles.surfaceLearnOptionText}>
+                  <RichText text={option.text} inline />
+                </span>
+              </button>
+              {explanation && (
+                <div className={styles.surfaceLearnOptionExplanation}>
+                  <RichText text={explanation} />
+                </div>
+              )}
+            </div>
           );
         })}
       </div>

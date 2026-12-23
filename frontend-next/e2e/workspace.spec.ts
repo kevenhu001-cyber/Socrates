@@ -5627,7 +5627,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
         kind: 'quiz',
         q: 'Which is even?',
         options: [
-          { letter: 'A', text: 'Three', explanation: 'Three is odd.' },
+          { letter: 'A', text: 'Three', explanation: 'Three is odd. [Proof](https://example.test/odd-proof)' },
           { letter: 'B', text: 'Four', explanation: 'Four is divisible by two.' },
         ],
         correct: 'B',
@@ -5808,6 +5808,10 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await expect(quiz.getByText('Answer: B')).toBeVisible();
   await expect(quiz.getByText('Three is odd.')).toBeVisible();
   await expect(quiz.getByText('Four is divisible by two.')).toBeVisible();
+  await expect(quiz.getByRole('link', { name: 'Proof' })).toHaveAttribute(
+    'href',
+    'https://example.test/odd-proof',
+  );
   const discColors = (option: Locator) =>
     option.evaluate((node) => {
       const style = getComputedStyle(node.firstElementChild as HTMLElement);
