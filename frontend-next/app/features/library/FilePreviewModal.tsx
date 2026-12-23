@@ -498,12 +498,14 @@ export function FilePreviewModal({
   );
 }
 
-export function PdfCitation({ title, page, reference }: {
+export function PdfCitation({ title, page, reference, onQuote }: {
   title: string; page: number; reference: string;
+  onQuote?: (quote: { title: string; page: number; text: string }) => void;
 }) {
   const t = useLanguage();
   const trigger = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState(0);
+  const pendingQuote = useRef<{ title: string; page: number; text: string } | null>(null);
   const opened = phase === 1;
   const returnToAnswer = () => setPhase(2);
 
@@ -516,13 +518,23 @@ export function PdfCitation({ title, page, reference }: {
       {phase !== 0 && (
         <PreviewDialog opened={opened} entry={null} title={title} t={t}
           onClose={returnToAnswer}
-          onExited={() => { setPhase(0); trigger.current?.focus(); }}>
+          onExited={() => {
+            setPhase(0);
+            const quote = pendingQuote.current;
+            pendingQuote.current = null;
+            if (quote && onQuote) onQuote(quote);
+            else trigger.current?.focus();
+          }}>
           {opened && (
             <div className={styles.viewer}>
               <PdfPreview
                 url={`/api/v2/files/citation/pdf-bytes#page=${page}`}
                 reference={reference}
                 onReturnToAnswer={returnToAnswer}
+                onAskSelection={onQuote ? (selection) => {
+                  pendingQuote.current = { title, ...selection };
+                  returnToAnswer();
+                } : undefined}
                 t={t}
               />
             </div>
@@ -559,6 +571,7 @@ function PreviewDialog({
     <Modal.Root
       opened={opened && Boolean(title)}
       onClose={onClose}
+      returnFocus={!onExited}
       centered
       fullScreen={mobile || expanded}
       onExitTransitionEnd={() => { setExpanded(false); onExited?.(); }}

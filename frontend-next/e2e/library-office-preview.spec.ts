@@ -298,7 +298,13 @@ for (const width of [390, 1280]) {
       return route.fulfill({ status, json: { code: status === 404 ? 'NOT_FOUND' : 'PDF_UNAVAILABLE' } });
     });
 
+    let sends = 0;
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && req.url().includes('/chat/stream')) sends++;
+    });
     await page.goto(`/chat/${sessionId}`);
+    const input = page.getByRole('textbox', {name:'Follow up'});
+    await input.fill('Existing user draft');
     const citation = page.getByRole('button', { name: 'Evidence PDF · page 2' });
     const preview = page.getByRole('dialog');
     await citation.click();
@@ -334,6 +340,28 @@ for (const width of [390, 1280]) {
     await expect(jump).toHaveValue('2');
     await expect(preview.getByText('100%', { exact: true })).toBeVisible();
     expect(attempts).toEqual([404, 503, 200, 200]);
+    const physicalPage = width === 390 ? 2 : 1;
+    if (physicalPage === 1) {
+      await preview.getByRole('button', {name:'Previous page'}).click();
+      await expect(jump).toHaveValue('1');
+    }
+    const word = reader.locator('div[class*="selectionLayer"] span');
+    await expect(word).toHaveText(physicalPage === 1 ? 'Fine print at eight points: 1+2=3.' : 'Second page');
+    const box = await word.boundingBox();
+    if (!box) throw new Error('PDF text not laid out');
+    await page.mouse.move(box.x + .3, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width - .1, box.y + box.height / 2, {steps:12});
+    await page.mouse.up();
+    const ask = reader.page().getByRole('button', { name:'Ask about selection' });
+    await expect(ask).toBeVisible();
+    const extracted = await page.evaluate(() => document.getSelection()?.toString().trim());
+    expect(extracted).toContain(physicalPage === 1 ? 'ine print at eight points: 1+2=3' : 'econd pag');
+    await ask.click();
+    await expect(preview).toHaveCount(0);
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue(`Existing user draft\n\nPDF excerpt: Evidence PDF · page ${physicalPage}\n> ${extracted}`);
+    expect(sends).toBe(0);
     expect(errors).toEqual([]);
   });
 }

@@ -20,6 +20,7 @@ import { Skeleton } from '../../ui/Skeleton';
 import { useDisplayPrefs } from '../../lib/display';
 import { CodeBlockHeader, HighlightedCode } from '../../ui/ai/CodeBlock';
 import styles from './chat.module.css';
+import { PdfQuoteContext } from './pdfQuote';
 import {
   compactBareUrlLabel,
   remarkRedundantSourceList,
@@ -156,13 +157,14 @@ function CitationAnchor({
   citationSnippet,
   ...rest
 }: ComponentPropsWithoutRef<'a'> & ExtraProps & { citationSnippet?: unknown }) {
+  const quote = useContext(PdfQuoteContext);
   // Only remarkVerifiedCitations writes this normalized evidence tuple.
   const pdf = node?.properties.pdfCitation as [string, number, string] | undefined;
   if (pdf) {
     const [title, page, reference] = pdf;
     return (
       <Suspense fallback={children}>
-        <PdfCitation title={title} page={page} reference={reference} />
+        <PdfCitation title={title} page={page} reference={reference} onQuote={quote} />
       </Suspense>
     );
   }
