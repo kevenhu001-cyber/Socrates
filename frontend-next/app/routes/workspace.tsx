@@ -62,6 +62,7 @@ import {
 import { readStudioTarget } from '../features/library/studio/studioApi';
 import { MoveConversation, sidebarProjects } from '../features/workspace/ConversationProjects';
 import { ApiError, api } from '../lib/api';
+import { detachPushSubscription, ensureBrowserPush } from '../lib/pushSubscription';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { useMotionSuppressed } from '../lib/motionPreference';
 import { actionMenuSize, motion } from '../lib/theme';
@@ -554,6 +555,14 @@ export default function Workspace() {
       if (directive !== state.directive) state.setDirective(directive);
     });
   }, []);
+  /* Push self-heal: sign-out detaches this browser for shared-device hygiene,
+     so a later sign-in restores the subscription here rather than depending
+     on the user reopening notification settings. ensureBrowserPush no-ops
+     unless the browser permission is already granted. */
+  const pushEnabled = Boolean(account.data && account.data.preferences?.notifications !== false);
+  useEffect(() => {
+    if (pushEnabled) void ensureBrowserPush();
+  }, [pushEnabled]);
   useAccountColorScheme(accountTheme, setColorScheme);
   useEffect(close, [location.key, mobile, close]);
   useVisualViewportKeyboard(shellRef, keyboardAware);
@@ -2501,7 +2510,12 @@ function AccountMenu({
     { keys: platformShortcut('Ctrl+U'), label: t({ en: 'Add files', zh: '添加文件' }) },
   ];
   const logout = useMutation({
-    mutationFn: () => api('/api/v2/auth/logout', { method: 'POST' }),
+    mutationFn: async () => {
+      /* Detach before the session ends: unregistering needs the auth cookie,
+         and a shared browser must not keep receiving this account's pushes. */
+      await detachPushSubscription();
+      return api('/api/v2/auth/logout', { method: 'POST' });
+    },
     onSuccess: async () => {
       await client.cancelQueries();
       client.clear();
