@@ -102,7 +102,7 @@ export default function MorePage() {
           <Link
             key={item.path}
             to={item.path}
-            viewTransition
+            viewTransition={item.path !== '/plugins'}
             className={styles.row}
           >
             <span className={styles.icon}>

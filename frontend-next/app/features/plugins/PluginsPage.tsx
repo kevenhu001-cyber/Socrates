@@ -1,7 +1,6 @@
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import {
   DirectoryEmpty,
-  DirectoryRowsSkeleton,
   DirectorySearch,
   DirectorySegments,
 } from '../workspace/DirectoryFrame';
@@ -27,6 +26,7 @@ import { useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { warmRoute } from '../../lib/routeWarmup';
 import { IconButton } from '../../ui/IconButton';
+import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import {
   AlertIcon,
   ArrowLeftIcon,
@@ -166,18 +166,23 @@ function ConnectorRow({
     };
   }
   return (
-    <li className={styles.row}>
+    <li
+      className={styles.row}
+      data-connected={connected || undefined}
+      data-status={connector.connection?.status}
+    >
       <UnstyledButton className={styles.rowDetails} onClick={onOpen}>
         <ConnectorLogo connector={connector} />
         <span className={styles.rowText}>
           <span className={styles.rowName}>
-            {name}
+            <span className={styles.rowTitle}>{name}</span>
             {status && <small> · {status}</small>}
           </span>
           <span className={styles.description}>{summary(connector, t)}</span>
         </span>
       </UnstyledButton>
       <IconButton
+        className={styles.rowAction}
         loading={connecting || refreshing}
         onClick={action.activate}
         aria-label={action.label}
@@ -186,6 +191,23 @@ function ConnectorRow({
         <action.Icon />
       </IconButton>
     </li>
+  );
+}
+
+function PluginListSkeleton({ label }: { label: string }) {
+  return (
+    <SkeletonGroup className={styles.loadingGrid} role="status" aria-label={label}>
+      {Array.from({ length: 6 }, (_, index) => (
+        <div className={styles.loadingCard} aria-hidden="true" key={index}>
+          <Skeleton className={styles.loadingMark} />
+          <div className={styles.loadingText}>
+            <Skeleton className={styles.loadingTitle} />
+            <Skeleton className={styles.loadingLine} data-width="88" />
+            <Skeleton className={styles.loadingLine} data-width="62" />
+          </div>
+        </div>
+      ))}
+    </SkeletonGroup>
   );
 }
 
@@ -410,7 +432,6 @@ export default function PluginsPage() {
         {t({ en: 'Plugins', zh: '插件' })}
       </Title>
       <div className={styles.headerActions}>
-        {!mobile && <div className={styles.search}>{search}</div>}
         <Menu position="bottom-end" width={200}>
           <Menu.Target>
             <IconButton aria-label={t({ en: 'Plugin settings', zh: '插件设置' })}>
@@ -473,7 +494,7 @@ export default function PluginsPage() {
       {detail && !mobile ? (
         detail
       ) : (
-        <Stack gap={mobile ? '1.25rem' : 'lg'}>
+        <Stack gap={mobile ? '1.25rem' : 'lg'} className={styles.body}>
           {mobile && mobileHeaderSlot ? createPortal(heading, mobileHeaderSlot) : heading}
 
           {data && !configured ? (
@@ -547,20 +568,21 @@ export default function PluginsPage() {
             </Alert>
           ) : null}
 
-          {mobile && search}
-
-          <DirectorySegments
-            value={tab}
-            onChange={(value) => setTab(value)}
-            aria-label={t({ en: 'Plugin directory', zh: '插件目录' })}
-          >
-            <DirectorySegments.Option value="all">
-              {t({ en: 'All apps', zh: '目录' })}
-            </DirectorySegments.Option>
-            <DirectorySegments.Option value="connected">
-              {connectionsLabel}
-            </DirectorySegments.Option>
-          </DirectorySegments>
+          <div className={styles.toolbar}>
+            <DirectorySegments
+              value={tab}
+              onChange={(value) => setTab(value)}
+              aria-label={t({ en: 'Plugin directory', zh: '插件目录' })}
+            >
+              <DirectorySegments.Option value="all">
+                {t({ en: 'All apps', zh: '目录' })}
+              </DirectorySegments.Option>
+              <DirectorySegments.Option value="connected">
+                {connectionsLabel}
+              </DirectorySegments.Option>
+            </DirectorySegments>
+            <div className={styles.toolbarSearch}>{search}</div>
+          </div>
 
           <div className={styles.results}>
             {connectorsQuery.isRefetchError && data && (
@@ -578,7 +600,7 @@ export default function PluginsPage() {
               </Alert>
             )}
             {connectorsQuery.isPending ? (
-              <DirectoryRowsSkeleton label={t({ en: 'Loading plugins', zh: '正在加载插件' })} />
+              <PluginListSkeleton label={t({ en: 'Loading plugins', zh: '正在加载插件' })} />
             ) : connectorsQuery.isError && !data ? (
               <Alert
                 color="red"
@@ -634,14 +656,19 @@ export default function PluginsPage() {
               />
             ) : (
               <>
-                <Title order={2} className={styles.sectionTitle}>
-                  {query.trim()
-                    ? t({ en: 'Search results', zh: '搜索结果' })
-                    : tab === 'connected'
-                      ? connectionsLabel
-                      : t({ en: 'Browse plugins', zh: '浏览插件' })}
-                </Title>
-                <ul className={styles.list}>
+                <div className={styles.resultsHead}>
+                  <Title order={2} className={styles.sectionTitle}>
+                    {query.trim()
+                      ? t({ en: 'Search results', zh: '搜索结果' })
+                      : tab === 'connected'
+                        ? connectionsLabel
+                        : t({ en: 'Browse plugins', zh: '浏览插件' })}
+                  </Title>
+                  <span className={styles.count} aria-hidden="true">
+                    {visibleConnectors.length}
+                  </span>
+                </div>
+                <ul className={styles.list} aria-busy={connectorsQuery.isFetching || undefined}>
                   {visibleConnectors.map((connector) => (
                     <ConnectorRow
                       key={connector.id}

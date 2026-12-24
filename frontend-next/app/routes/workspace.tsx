@@ -817,7 +817,7 @@ function Navigation({
             key={path}
             to={path}
             prefetch="intent"
-            viewTransition
+            viewTransition={path !== pluginNavigation.path}
             onClick={onNavigate}
             className={styles.navLink}
             aria-label={t(title)}
@@ -1057,7 +1057,7 @@ function Navigation({
               key={path}
               to={path}
               prefetch="intent"
-              viewTransition
+              viewTransition={path !== pluginNavigation.path}
               className={styles.navLink}
               onClick={onNavigate}
             >
@@ -1317,7 +1317,7 @@ function SearchPalette({
   const go = (href: string) => {
     onClose();
     onNavigate();
-    void navigate(href, { viewTransition: true });
+    void navigate(href, { viewTransition: !href.startsWith('/plugins') });
   };
   const prefetch = (href: string) => {
     const id = /^\/chat\/([^/?#]+)/.exec(href)?.[1];
