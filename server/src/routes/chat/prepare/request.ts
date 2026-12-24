@@ -84,6 +84,9 @@ export async function prepareChatRequest(
     validatedPayload?: ChatPayload;
     signal?: AbortSignal;
     /** Resolved tool context for this turn, used to budget the tool schemas. */
+    /* True only on the streaming route: the one path whose responses can
+       render inline surfaces, so the only one worth few-shot examples. */
+    inlineUiExamples?: boolean;
     toolCtxPromise?: Promise<{
       toolDefs?: Array<{ function?: { name?: string; parameters?: unknown } }>;
       initialToolDefs?: Array<{ function?: { name?: string; parameters?: unknown } }>;
@@ -259,13 +262,14 @@ export async function prepareChatRequest(
        client_context_data and the server policy tells the model to ignore
        instructions there, but these examples are server-static content —
        only the selection varies with the user text, never the bytes.
-     - sessionId gate: sessionless requests are auxiliary calls like title
-       refinement, which can never render a surface; injecting there would
-       burn input quota for nothing, the same reason tutorMap/redoMistake
-       recall keys off session presence.
+     - endpoint gate: the caller opts in. The streaming route is the only
+       path that can render inline surfaces; the synchronous route serves
+       auxiliary generation (title refinement, studio writing) where the
+       tokens would be pure quota cost. Incognito chat streams too, so it
+       keeps its examples.
      Retrieval is self-gating: no keyword match, no block, zero tokens. */
   const inlineExamplesBlock =
-    process.env.INTELLIGENT_UI_INLINE === '0' || !sessionId
+    process.env.INTELLIGENT_UI_INLINE === '0' || options.inlineUiExamples !== true
       ? null
       : renderInlineUiExamplesBlock(
           retrieveInlineUiExamples(lastUserText(context.conversation)),
