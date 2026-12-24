@@ -1,8 +1,8 @@
 # ADR 0031 — Intelligent UI 内联单遍生成：回答文本流即 UI 程序
 
-- 状态：Proposed
+- 状态：Accepted——第一至三期已落地（#506 内联单遍生成、#507 follow_up 动作桥、#509 视觉去框），第四期 eval corpus 未启动
 - 日期：2026-12-24
-- 决策者：项目所有者（审阅中）
+- 决策者：项目所有者
 - 关联：0028（单一流式通路）、0030（跨端 UI 系统）、`docs/architecture/intelligent-ui.md`
 
 ## 背景
