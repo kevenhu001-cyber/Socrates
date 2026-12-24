@@ -3536,21 +3536,23 @@
   border-block-start: 1px solid var(--sc-line-soft);
   line-height: var(--sc-leading-normal);
 }
-/* A widget panel or grouped answer figure already supplies the frame. */
-.surfacePanelWidget
+/* A figure inside a surface is part of the widget composition, never a
+   standalone document: the surface already supplies the grouping, so the
+   nested figure sheds its frame and stage gutter surface-wide. */
+.surface
   .figureCard[data-figure-kind='native']:not(.liveSessionPinned .figureCard) {
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-.surfacePanelWidget
+.surface
   .figureCard[data-figure-kind='native']:not(.liveSessionPinned .figureCard)
   :is(.figureTitle, .figureStage) {
   padding: 0;
   border: 0;
   background: transparent;
 }
-.surfacePanelWidget
+.surface
   .figureCard:not(.liveSessionPinned .figureCard)
   .figureCaption {
   margin-inline: 0;
@@ -3824,16 +3826,16 @@
 /* The row keeps its place in the flow even while transparent: an overlay
    would cover exactly the top-right corner where a leading toggle or button
    sits, intercepting the clicks it appeared to invite. Reserving the strip
-   costs only whitespace — the separation the canvas already uses — and the
-   invisible controls never intercept a pointer. */
+   costs only whitespace — the separation the canvas already uses. The buttons
+   stay hit-testable while transparent, the way message-level hover actions
+   do: hiding them from hit testing strands any driver that moves the pointer
+   in one jump, because the reveal it depends on never hit-tests back. */
 @media (hover: hover) and (pointer: fine) {
   .surfaceObjectChrome {
     opacity: 0;
-    pointer-events: none;
   }
   .surface:is(:hover, :focus-within) .surfaceObjectChrome {
     opacity: 1;
-    pointer-events: auto;
   }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {

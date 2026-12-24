@@ -8404,8 +8404,12 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     const reader = page.getByRole('region', { name: 'Series circuit', exact: true });
     await expect(reader.getByRole('button', { name: 'Expand figure' })).toHaveCount(0);
     await expect(reader.getByRole('button')).toHaveCount(0);
+    // The object chrome (view definition / expand) is the only legitimate
+    // buttonry inside a pure-illustration surface; no widget action buttons.
     await expect(
-      inline.locator('xpath=ancestor::*[@data-surface]').getByRole('button'),
+      inline
+        .locator('xpath=ancestor::*[@data-surface]')
+        .locator('xpath=.//button[not(ancestor::*[@data-surface-chrome])]'),
     ).toHaveCount(0);
     await expect(page.locator('.katex-display')).toHaveCount(1);
     await expect(page.getByText('Costs $5 and $10.', { exact: true })).toBeVisible();

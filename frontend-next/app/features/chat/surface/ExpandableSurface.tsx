@@ -59,7 +59,7 @@ export function ExpandableSurface({
         aria-label={label}
       >
         {objectChrome && (
-          <div className={styles.surfaceObjectChrome}>
+          <div className={styles.surfaceObjectChrome} data-surface-chrome>
             {provenance && <span className={styles.surfaceProvenance}>{provenance}</span>}
             {objectActions}
             {expandable && (
