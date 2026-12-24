@@ -3821,17 +3821,13 @@
   white-space: nowrap;
   user-select: none;
 }
+/* The row keeps its place in the flow even while transparent: an overlay
+   would cover exactly the top-right corner where a leading toggle or button
+   sits, intercepting the clicks it appeared to invite. Reserving the strip
+   costs only whitespace — the separation the canvas already uses — and the
+   invisible controls never intercept a pointer. */
 @media (hover: hover) and (pointer: fine) {
   .surfaceObjectChrome {
-    position: absolute;
-    inset-block-start: calc(-1 * var(--sc-sp-2));
-    inset-inline-end: 0;
-    z-index: 1;
-    margin-bottom: 0;
-    padding: var(--sc-sp-1);
-    border-radius: var(--sc-radius-row);
-    background: var(--sc-float);
-    box-shadow: var(--sc-shadow-menu-compact);
     opacity: 0;
     pointer-events: none;
   }
