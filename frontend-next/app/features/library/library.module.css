@@ -274,6 +274,7 @@
   font-size: 6cqw;
   line-height: 0.98;
   letter-spacing: -0.04em;
+  font-weight: 700;
 }
 .mosaic > :nth-child(2) {
   grid-row: span 2;

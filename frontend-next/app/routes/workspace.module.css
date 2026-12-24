@@ -836,6 +836,12 @@ html[data-show-grid='true'] .main {
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-md);
 }
+.paletteEmptyHint {
+  display: block;
+  margin-block-start: 4px;
+  color: var(--sc-faint);
+  font-size: var(--sc-fs-xs);
+}
 
 /* Remote matches open with a small section label and a two-line row:
    conversation title over the server snippet, with the hit marked. */
@@ -845,6 +851,31 @@ html[data-show-grid='true'] .main {
   font-size: var(--sc-fs-xs);
   font-weight: var(--sc-weight-bold);
   letter-spacing: 0.02em;
+}
+.paletteFooter {
+  display: flex;
+  gap: var(--sc-sp-4);
+  padding: 8px 12px;
+  border-block-start: 1px solid var(--sc-line, rgb(255 255 255 / 8%));
+  color: var(--sc-faint);
+  font-size: var(--sc-fs-xs);
+}
+.paletteFooter span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.paletteFooter kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--sc-text) 8%, transparent);
+  color: var(--sc-dimmed);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.45;
 }
 
 .paletteHit {
@@ -2108,6 +2139,60 @@ html[data-show-grid='true'] .main {
 }
 
 @media (min-width: 48em) {
+  /* Library row create action: layout is scheme-agnostic so the light rail
+     gets the same geometry; only the tones stay scheme-scoped below. */
+  .rail .nav:not([data-collapsed]) .navRowWithAction {
+    position: relative;
+    display: flex;
+    min-width: 0;
+  }
+  .rail .nav:not([data-collapsed]) .navRowWithAction > :global(.scActionHint-root),
+  .rail .nav:not([data-collapsed]) .navRowWithAction > a {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .rail .nav:not([data-collapsed]) .navRowWithAction > a {
+    padding-inline-end: 40px;
+  }
+  .rail .nav:not([data-collapsed]) .navRowAction {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 4px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--sc-nav-text);
+    opacity: 0;
+    transform: translateY(-50%);
+    cursor: pointer;
+    transition:
+      opacity var(--sc-motion-fast) var(--sc-ease-out, ease-out),
+      background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+  }
+  .rail .nav:not([data-collapsed]) .navRowAction svg {
+    width: 20px;
+    height: 20px;
+  }
+  .rail .nav:not([data-collapsed]) .navRowWithAction:is(:hover, :focus-within) .navRowAction,
+  .rail .nav:not([data-collapsed]) .navRowAction:is([aria-expanded='true'], :focus-visible) {
+    opacity: 1;
+  }
+  .rail
+    .nav:not([data-collapsed])
+    .navRowWithAction:is(:hover, :focus-within)
+    > a:not([aria-current='page']) {
+    background-color: var(--sc-nav-hover);
+    color: var(--sc-nav-active-text);
+  }
+  .rail .nav:not([data-collapsed]) .navRowAction:is(:hover, :focus-visible, [aria-expanded='true']) {
+    background-color: var(--sc-active);
+    color: var(--sc-text);
+  }
   :global([data-mantine-color-scheme='dark']) .rail {
     border: 0;
     background: #000000;
@@ -2115,7 +2200,7 @@ html[data-show-grid='true'] .main {
   :global([data-mantine-color-scheme='dark']) .rail .nav {
     --sc-nav-text: #ededed;
     color: #ededed;
-    --sc-avatar: #1cbc9c;
+    --sc-avatar: #087f70;
     --sc-avatar-text: #ffffff;
   }
   :global([data-mantine-color-scheme='dark']) .rail .navHeader {
@@ -2171,72 +2256,8 @@ html[data-show-grid='true'] .main {
   :global([data-mantine-color-scheme='dark'])
     .rail
     .nav:not([data-collapsed])
-    .navRowWithAction {
-    position: relative;
-    display: flex;
-    min-width: 0;
-  }
-  :global([data-mantine-color-scheme='dark'])
-    .rail
-    .nav:not([data-collapsed])
-    .navRowWithAction
-    > :global(.scActionHint-root),
-  :global([data-mantine-color-scheme='dark'])
-    .rail
-    .nav:not([data-collapsed])
-    .navRowWithAction
-    > a {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  :global([data-mantine-color-scheme='dark'])
-    .rail
-    .nav:not([data-collapsed])
-    .navRowWithAction
-    > a {
-    padding-inline-end: 40px;
-  }
-  :global([data-mantine-color-scheme='dark'])
-    .rail
-    .nav:not([data-collapsed])
     .navRowAction {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline-end: 4px;
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
     color: #e3e3e3;
-    opacity: 0;
-    transform: translateY(-50%);
-    cursor: pointer;
-    transition:
-      opacity var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-      background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
-  }
-  :global([data-mantine-color-scheme='dark'])
-    .rail
-    .nav:not([data-collapsed])
-    .navRowAction
-    svg {
-    width: 20px;
-    height: 20px;
-  }
-  :global([data-mantine-color-scheme='dark'])
-    .rail
-    .nav:not([data-collapsed])
-    .navRowWithAction:is(:hover, :focus-within)
-    .navRowAction,
-  :global([data-mantine-color-scheme='dark'])
-    .rail
-    .nav:not([data-collapsed])
-    .navRowAction:is([aria-expanded='true'], :focus-visible) {
-    opacity: 1;
   }
   :global([data-mantine-color-scheme='dark'])
     .rail

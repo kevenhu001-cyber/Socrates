@@ -34,8 +34,9 @@ Appearance defaults to **dark**. The first impression is a true-black conversati
 
 - Light: near-white canvas and white raised controls. The sidebar remains quiet and separated by a hairline rather than a heavy panel.
 - Dark: true-black canvas, with raised charcoal composer/menu surfaces.
-- User bubbles are neutral in both schemes. Assistant prose sits directly on the canvas.
-- Primary send remains monochrome. Blue is a sparing accent for links, focus, selected/active state, information, and genuine voice communication — not decoration.
+- The user bubble carries the brand navy (`#183e76` with `#f4f7fd` ink) in both schemes — one product voice, chosen deliberately, not a dark-mode accident. Assistant prose sits directly on the canvas.
+- Primary send remains monochrome. Beyond the bubble, blue is a sparing accent for links, focus, selected/active state, information, and genuine voice communication — not decoration.
+- Library template tiles are intentional brand artwork: vivid poster surfaces (the orange `#e66139`, gradients, deep green) with decorative display type. Their accessible names live in the real labels beneath each tile; the artwork itself stays aria-hidden.
 - Success, warning, danger, info, and categorical data colors use semantic roles. Never encode state by color alone.
 
 Custom canvas preferences remain user-controlled reading preferences. They must not become a second brand theme system.
@@ -49,10 +50,11 @@ Custom canvas preferences remain user-controlled reading preferences. They must 
 
 ## Layout and composition
 
-- The home surface is intentionally sparse: quiet sidebar, centered invitation, one composer, and no default prompt suggestions. The learner's own words are the first action.
+- The home surface is intentionally sparse: quiet sidebar, centered mode switch and invitation, one composer, and no default prompt suggestions. The learner's own words are the first action. One exception earns its place: when open review work exists, a single quiet continuation chip above the composer calls the learner back into their own loop — personalized state, never merchandising.
 - The composer is the primary object. Attachments, dictation, voice-send, and send/stop live inside or immediately beside it. Model/reasoning access stays out of the quiet idle phone composer and appears once composition begins or a non-default choice is active; persistent controls must reflect real capabilities.
 - The transcript shares one readable measure with the composer. User messages are concise bubbles aligned to the end; assistant messages read as prose on the canvas.
 - Interactive explanations, charts, simulations, documents, and generated interfaces belong inline where the learner can use them without losing the conversation. Use expanded workspaces only for genuinely large or multi-panel work.
+- The conversation workspace panel is a content surface, not a browser: no start-page tiles, no address bar chrome, no window-control mimicry. Its start view is the learner's own material — files, connected apps, and one search field that also accepts URLs. Entries that already live in the sidebar or composer are not repeated inside it.
 - Navigation is quiet. Conversation history, learning, library, plugins, projects, tasks, and settings stay available without competing with the current question.
 - Layout measurements are implementation values, not religious constants. Preserve relationships, hierarchy, hit targets, and reading comfort before exact pixels.
 

@@ -105,7 +105,11 @@ function toolLabel(action: ConnectorAction, t: Translate) {
 }
 
 function summary(connector: Connector, t: Translate) {
-  if (!connector.chatActions) return connector.description || authMethodLabel(connector, t);
+  /* Rows lead with what the connector can do; the individual tool names are
+     one click away in the detail panel. Action names only stand in when the
+     connector ships no description of its own. */
+  if (connector.description) return connector.description;
+  if (!connector.chatActions) return authMethodLabel(connector, t);
   if (!connector.chatActions.length)
     return t({ en: 'No chat tools · Manage connection', zh: '暂无对话工具，可管理连接' });
   return connector.chatActions

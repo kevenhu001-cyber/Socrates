@@ -493,10 +493,12 @@
 }
 
 :root[data-mantine-color-scheme='light'] {
-  /* Light tokens: neutral user bubble, 10% ink edges, white composer with a
+  /* Light tokens: the brand navy user bubble carries over from dark (one
+     product voice across schemes), 10% ink edges, white composer with a
      layered shadow, monochrome black send disc and muted placeholder. */
-  --sc-bubble: #ececea;
-  --sc-bubble-text: #212121;
+  --sc-bubble: #183e76;
+  --sc-bubble-text: #f4f7fd;
+  --sc-phone-bubble: var(--sc-bubble);
   --sc-sidebar-line: rgb(0 0 0 / 10%);
   --sc-code-surface: #f3f3f3;
   --sc-code-border: rgb(0 0 0 / 5%);
@@ -720,7 +722,7 @@
   --sc-desktop-accent: #2c68c6;
   --sc-desktop-row: #1a1a1a;
   --sc-desktop-muted: #9a9a9a;
-  --sc-desktop-faint: #666666;
+  --sc-desktop-faint: #808080;
   /* Compact tools menu: fill alone lifts it off the canvas, no heavy outline. */
   --sc-desktop-menu: #303030;
   --sc-desktop-edge: #383838;

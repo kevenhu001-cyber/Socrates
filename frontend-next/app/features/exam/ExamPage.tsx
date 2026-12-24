@@ -341,10 +341,7 @@ function ExamSetup({ userId, context }: { userId: string; context?: ExamContext 
   return (
     <div className={directory.page}>
       <Stack gap="lg">
-        <DirectoryHeader
-          title={t({ en: 'Create an exam', zh: '创建考试' })}
-          action={<ModelSelector />}
-        />
+        <DirectoryHeader title={t({ en: 'Create an exam', zh: '创建考试' })} />
         <div className={styles.setup}>
           <p className={styles.intro}>
             {t({
@@ -482,6 +479,10 @@ function ExamSetup({ userId, context }: { userId: string; context?: ExamContext 
                   ))}
                 </Group>
               </Checkbox.Group>
+              <div className={styles.modelField}>
+                <span className={styles.modelLabel}>{t({ en: 'Model', zh: '模型' })}</span>
+                <ModelSelector />
+              </div>
             </section>
             {generating && (
               <div className={styles.progress}>
@@ -489,10 +490,18 @@ function ExamSetup({ userId, context }: { userId: string; context?: ExamContext 
                   value={progress}
                   aria-label={t({ en: 'Generation progress', zh: '生成进度' })}
                 />
+                <Text size="sm" c="dimmed" role="status">
+                  {typeof count === 'number'
+                    ? t({
+                        en: `Generating question ${Math.min(count, Math.floor((progress / 100) * count) + 1)} of ${count}…`,
+                        zh: `正在生成第 ${Math.min(count, Math.floor((progress / 100) * count) + 1)} 道题，共 ${count} 道…`,
+                      })
+                    : t({ en: 'Generating questions…', zh: '正在生成题目…' })}
+                </Text>
               </div>
             )}
             {!model && (
-              <Text size="sm" c="dimmed" pt="sm">
+              <Text className={styles.modelHint} size="sm" c="dimmed" pt="sm">
                 {t({
                   en: 'Choose a model to generate questions.',
                   zh: '请选择用于生成题目的模型。',

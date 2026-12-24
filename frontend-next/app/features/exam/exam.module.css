@@ -41,9 +41,15 @@
   justify-content: flex-end;
   gap: var(--sc-sp-2-5);
   padding-block-start: var(--sc-sp-5);
+  /* The vendored disabled gray (#5d5d5d on dark) reads at ~3.2:1, hiding the
+     primary action until the form is valid. The dimmed token keeps it visibly
+     inactive yet legible in both schemes. */
+  --color-text-disabled: var(--sc-dimmed);
 }
 
 .progress {
+  display: grid;
+  gap: var(--sc-sp-2);
   padding-block-start: var(--sc-sp-4);
 }
 
@@ -66,4 +72,43 @@
   padding: 10px 12px;
   border-radius: var(--sc-radius-control);
   background: var(--sc-hover);
+}
+
+/* Wide screens split the two sections into columns so the setup form uses
+   the page instead of leaving a dead rail beside a narrow column. */
+@media (min-width: 64em) {
+  .setup {
+    width: min(100%, 62rem);
+  }
+  .form {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    column-gap: var(--sc-sp-6);
+  }
+  .section {
+    align-content: start;
+    border-block-end: 0;
+  }
+  .progress,
+  .actions,
+  .modelHint {
+    grid-column: 1 / -1;
+  }
+}
+
+.modelField {
+  display: grid;
+  gap: var(--sc-sp-2);
+  justify-items: start;
+}
+
+.modelLabel {
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  font-weight: var(--sc-weight-medium);
+  line-height: 1.45;
+}
+
+
+.modelHint {
+  grid-column: 1 / -1;
 }

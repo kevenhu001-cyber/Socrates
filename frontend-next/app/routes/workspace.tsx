@@ -62,6 +62,7 @@ import {
 import { readStudioTarget } from '../features/library/studio/studioApi';
 import { MoveConversation, sidebarProjects } from '../features/workspace/ConversationProjects';
 import { ApiError, api } from '../lib/api';
+import { platformShortcut } from '../lib/shortcut';
 import { detachPushSubscription, ensureBrowserPush } from '../lib/pushSubscription';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { useMotionSuppressed } from '../lib/motionPreference';
@@ -200,11 +201,6 @@ function mutationErrorToast(error: unknown, t: ReturnType<typeof useLanguage>) {
     message: mutationErrorMessage(error, t),
     tone: 'error',
   });
-}
-
-function platformShortcut(chord: string): string {
-  const mac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
-  return mac ? chord.replace('Ctrl+', '⌘').replace('+', '') : chord;
 }
 
 function composingKey(event: globalThis.KeyboardEvent) {
@@ -902,6 +898,7 @@ function Navigation({
             </Menu.Item>
           ))}
           <Menu.Divider />
+          <Menu.Label>{modeLabel}</Menu.Label>
           <Menu.RadioGroup
             aria-label={modeLabel}
             value={mode}
@@ -1282,10 +1279,17 @@ function SearchPalette({
       prefetchConversation(client, account.id, id);
     }
   };
-  const options: { key: string; href: string; remote?: boolean; content: ReactElement }[] = [
+  const options: {
+    key: string;
+    href: string;
+    group: 'page' | 'chat' | 'hit';
+    remote?: boolean;
+    content: ReactElement;
+  }[] = [
     ...matchingSections.map(({ path, title, Icon }) => ({
       key: `section:${path}`,
       href: path,
+      group: 'page' as const,
       content: (
         <>
           <Icon size={16} />
@@ -1296,6 +1300,7 @@ function SearchPalette({
     ...conversations.map((row) => ({
       key: `chat:${row.id}`,
       href: sessionHref(row),
+      group: 'chat' as const,
       content: (
         <>
           <ChatIcon size={18} />
@@ -1308,6 +1313,7 @@ function SearchPalette({
     ...hits.map((hit) => ({
       key: `hit:${hit.kind}:${hit.id}`,
       href: `/chat/${encodeURIComponent(hit.sessionId)}`,
+      group: 'hit' as const,
       remote: true,
       content: (
         <>
@@ -1417,9 +1423,11 @@ function SearchPalette({
         >
           {options.map((option, index) => (
             <Fragment key={option.key}>
-              {option.remote && !options[index - 1]?.remote && (
+              {option.group !== options[index - 1]?.group && (
                 <p className={styles.paletteSection} aria-hidden="true">
-                  {t({ en: 'In messages', zh: '消息内容' })}
+                  {option.group === 'page' && t({ en: 'Pages', zh: '页面' })}
+                  {option.group === 'chat' && t({ en: 'Chats', zh: '对话' })}
+                  {option.group === 'hit' && t({ en: 'In messages', zh: '消息内容' })}
                 </p>
               )}
               <button
@@ -1459,9 +1467,32 @@ function SearchPalette({
           !searching &&
           !searchFailed && (
             <output className={styles.paletteEmpty}>
-              {t({ en: 'No matches', zh: '没有匹配项' })}
+              {needle
+                ? t({ en: `No matches for “${query.trim()}”`, zh: `没有「${query.trim()}」的匹配项` })
+                : t({ en: 'No matches', zh: '没有匹配项' })}
+              <small className={styles.paletteEmptyHint}>
+                {t({
+                  en: 'Search covers pages, chat titles and message text.',
+                  zh: '搜索范围包括页面、对话标题和消息内容。',
+                })}
+              </small>
             </output>
           )}
+      </div>
+      <div className={styles.paletteFooter} aria-hidden="true">
+        <span>
+          <kbd>↑</kbd>
+          <kbd>↓</kbd>
+          {t({ en: 'Navigate', zh: '移动' })}
+        </span>
+        <span>
+          <kbd>↵</kbd>
+          {t({ en: 'Open', zh: '打开' })}
+        </span>
+        <span>
+          <kbd>esc</kbd>
+          {t({ en: 'Close', zh: '关闭' })}
+        </span>
       </div>
     </Modal>
   );

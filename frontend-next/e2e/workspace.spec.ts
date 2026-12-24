@@ -8622,7 +8622,7 @@ test('workbench previews files, offers connected apps and reads pages', async ({
   await page.goto('/');
   await page.getByRole('button', { name: 'Open workspace' }).click();
   const panel = page.locator('aside[aria-label="Files, web and plugins"]');
-  await expect(panel.getByText('New tab', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Start', { exact: true })).toBeVisible();
   const search = panel.getByRole('searchbox', { name: 'Search files or enter URL' });
   await expect(search).toBeVisible();
 

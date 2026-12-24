@@ -276,6 +276,42 @@
   color: var(--sc-dimmed);
 }
 
+/* The desktop home mode switch mirrors the phone header control: a quiet
+   track, a thumb one step lighter, and no persistent chrome once the
+   conversation starts. */
+.homeModeSwitch.homeModeSwitch {
+  --segmented-control-background: var(--sc-phone-track);
+  --segmented-control-thumb-background: var(--sc-phone-segment-thumb);
+  --segmented-control-thumb-shadow: none;
+  --segmented-control-gutter: 0px;
+  gap: 0;
+  flex: none;
+  width: 186px;
+  height: 36px;
+  margin-block-end: 20px;
+  padding: 0 2px;
+  white-space: nowrap;
+}
+.homeModeSwitch.homeModeSwitch [role='radio'] {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: 36px;
+  height: 36px;
+  padding-inline: 0;
+  font-size: var(--sc-fs-md);
+  line-height: 20px;
+  font-weight: var(--sc-weight-medium);
+}
+.homeModeSwitch.homeModeSwitch [role='radio'][data-state='off'] {
+  color: var(--sc-phone-mode-muted, var(--sc-dimmed));
+}
+.homeModeSwitch.homeModeSwitch [role='radio'][data-state='on'] {
+  color: var(--sc-text);
+}
+
 .composeArea {
   container: compose / inline-size;
   position: relative;
@@ -414,23 +450,39 @@
 }
 .directivePrefix {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   flex: 0 1 auto;
   min-width: 0;
   min-height: 26px;
-  padding: 0;
+  padding: 0 5px 0 8px;
   overflow: hidden;
   border: 0;
-  border-radius: var(--sc-radius-compact);
-  background: transparent;
+  border-radius: var(--sc-radius-pill);
+  background: color-mix(in srgb, var(--sc-composer-token) 13%, transparent);
   color: var(--sc-composer-token);
   font: inherit;
   font-size: var(--sc-fs-base);
   font-weight: var(--sc-weight-regular);
   line-height: 1.625rem;
-  text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.directivePrefix:hover {
+  background: color-mix(in srgb, var(--sc-composer-token) 20%, transparent);
+}
+.directivePrefix > svg {
+  flex: none;
+  opacity: 0.75;
+}
+.directivePrefixLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .directivePrefix::after {
   content: '';
@@ -566,6 +618,23 @@
   flex: 1;
   gap: var(--sc-sp-2);
   min-width: 0;
+}
+/* Group labels segment the tools menu by semantics — attach, modes, tools —
+   so a flat seventeen-row scan becomes three short ones. Scoped through the
+   list wrappers so Mantine's own label styles never win the tie. */
+.desktopToolsList .menuGroupLabel,
+.mobileToolsList .menuGroupLabel {
+  margin: 0;
+  padding: 8px 10px 2px;
+  color: var(--sc-phone-muted, var(--sc-dimmed));
+  font-size: var(--sc-fs-xs);
+  font-weight: var(--sc-weight-bold);
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+}
+.desktopToolsList .menuGroupLabel:first-child,
+.mobileToolsList .menuGroupLabel:first-child {
+  padding-top: 2px;
 }
 .menuIcon {
   display: inline-grid;
@@ -2662,86 +2731,6 @@
     transition:
       background-color var(--sc-motion-fast) var(--sc-ease-out),
       color var(--sc-motion-fast) var(--sc-ease-out);
-  }
-
-  .composerMenu.toolsMenu {
-    --chat-glass-base: var(--sc-desktop-menu, var(--sc-float));
-    --chat-glass-strength: 100%;
-    /* The panel spans the composer like the reference tools card: charcoal
-       surface, soft edge, roomy rows with inline descriptions. */
-    max-height: min(var(--tool-menu-available, 25rem), 25rem);
-    border: 1px solid rgb(255 255 255 / 12%);
-    border-radius: var(--sc-radius-menu);
-    box-shadow: 0 14px 36px rgb(0 0 0 / 45%);
-    padding: 8px;
-    scrollbar-width: thin;
-    scrollbar-color: #4a4a4a transparent;
-  }
-  .composerMenu.toolsMenu::-webkit-scrollbar {
-    width: 8px;
-  }
-  .composerMenu.toolsMenu::-webkit-scrollbar-thumb {
-    border-radius: 999px;
-    background: #4a4a4a;
-  }
-  .composerMenu.toolsMenu > [data-autofocus] {
-    position: absolute;
-    inline-size: 0;
-    block-size: 0;
-    overflow: hidden;
-  }
-  .composerMenu .desktopToolsList {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-  .composerMenu.toolsMenu
-    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: 36px;
-    padding: 7px 10px;
-    border-radius: 12px;
-    color: #ededed;
-    font-size: 15px;
-    line-height: 22px;
-    transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
-  }
-  .toolsMenu :global(.mantine-Menu-item:is(:hover, :focus-visible, [data-hovered])) {
-    background: #404040;
-  }
-  .toolsMenu .menuRow {
-    gap: 10px;
-    min-height: 22px;
-  }
-  .toolsMenu .menuIcon {
-    width: 20px;
-    height: 20px;
-    color: #d4d4d4;
-  }
-  .toolsMenu .menuRowTitle {
-    flex: 0 1 auto;
-    color: #f2f2f2;
-    font-weight: 500;
-  }
-  .toolsMenu .menuRowHint {
-    color: #9a9a9a;
-    font-size: 15px;
-    line-height: 22px;
-  }
-  .toolsMenu .menuKbd {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-    margin-inline-start: auto;
-    padding: 3px 8px;
-    border-radius: 8px;
-    background: #4a4a4a;
-    color: #ededed;
-    font-family: inherit;
-    font-size: 12px;
-    line-height: 16px;
-  }
-  .toolsMenu [aria-checked='true']:not(:hover, :focus-visible, [data-hovered]) {
-    background: #3a3a3a;
   }
 }
 @media (pointer: coarse) {
@@ -7575,88 +7564,6 @@ button.surfaceEntityAction {
   }
 }
 
-/* ── Desktop dark tools panel: reference composer-width card ─────────── */
-@media (min-width: 48em) {
-  .composerMenu.toolsMenu {
-    max-height: min(var(--tool-menu-available, 25rem), 25rem);
-    border: 1px solid rgb(255 255 255 / 12%);
-    border-radius: var(--sc-radius-menu);
-    box-shadow: 0 14px 36px rgb(0 0 0 / 45%);
-    padding: 8px;
-    scrollbar-width: thin;
-    scrollbar-color: #4a4a4a transparent;
-  }
-  .composerMenu.toolsMenu::-webkit-scrollbar {
-    width: 8px;
-  }
-  .composerMenu.toolsMenu::-webkit-scrollbar-thumb {
-    border-radius: 999px;
-    background: #4a4a4a;
-  }
-  .composerMenu.toolsMenu .desktopToolsList {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-  .composerMenu.toolsMenu
-    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: 36px;
-    padding: 7px 10px;
-    border-radius: 12px;
-    color: #ededed;
-    font-size: 15px;
-    line-height: 22px;
-    font-weight: 400;
-  }
-  .composerMenu.toolsMenu
-    :global(.mantine-Menu-item:is(:hover, :focus-visible, [data-hovered])) {
-    background: #404040;
-  }
-  .composerMenu.toolsMenu .menuRow {
-    gap: 10px;
-    min-height: 22px;
-  }
-  .composerMenu.toolsMenu .menuIcon {
-    width: 20px;
-    height: 20px;
-    color: #d4d4d4;
-  }
-  .composerMenu.toolsMenu .menuRowTitle {
-    flex: 0 0 auto;
-    max-width: 80%;
-    color: #f2f2f2;
-    font-weight: 500;
-  }
-  .composerMenu.toolsMenu .menuRowHint {
-    flex: 0 1 auto;
-    color: #9a9a9a;
-    font-size: 15px;
-    line-height: 22px;
-    font-weight: 400;
-  }
-  .composerMenu.toolsMenu .menuKbd {
-    flex: none;
-    margin-inline-start: auto;
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 8px;
-    border-radius: 8px;
-    background: #4a4a4a;
-    color: #ededed;
-    font-family: inherit;
-    font-size: 12px;
-    line-height: 16px;
-  }
-  .composerMenu.toolsMenu
-    :is(
-      [role='menuitem'],
-      [role='menuitemradio'],
-      [role='menuitemcheckbox']
-    )[aria-checked='true']:not(:hover, :focus-visible, [data-hovered]) {
-    background: #3a3a3a;
-  }
-}
-
 
 /* Desktop dark multiline field: a rounded card that grows downward with the
    wrapped draft while the controls stay on the bottom row. */
@@ -7688,5 +7595,125 @@ button.surfaceEntityAction {
     align-self: start;
     margin-inline: 6px 0;
     padding: 0;
+  }
+}
+
+/* ── Desktop tools panel: reference composer-width card ─────────────────
+   Single authoritative layer for the desktop tools menu. The row palette
+   rides CSS variables so the light surface resolves its own tones; the dark
+   scheme overrides below keep the charcoal card's exact values. */
+@media (min-width: 48em) {
+  .composerMenu.toolsMenu {
+    --chat-glass-base: var(--sc-desktop-menu, var(--sc-float));
+    --chat-glass-strength: 100%;
+    --tools-row-ink: var(--mantine-color-text);
+    --tools-row-icon: var(--sc-dimmed);
+    --tools-row-title: var(--mantine-color-text);
+    --tools-row-hint: var(--sc-dimmed);
+    --tools-row-hover: var(--sc-menu-row-hover);
+    --tools-row-checked: var(--sc-active);
+    --tools-kbd-bg: rgb(0 0 0 / 6%);
+    --tools-kbd-ink: var(--sc-dimmed);
+    --tools-scroll: rgb(0 0 0 / 28%);
+    max-height: min(var(--tool-menu-available, 25rem), 25rem);
+    border: 1px solid rgb(255 255 255 / 12%);
+    border-radius: var(--sc-radius-menu);
+    box-shadow: 0 14px 36px rgb(0 0 0 / 45%);
+    padding: 8px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--tools-scroll) transparent;
+  }
+  :global([data-mantine-color-scheme='dark']) .composerMenu.toolsMenu {
+    --tools-row-ink: #ededed;
+    --tools-row-icon: #d4d4d4;
+    --tools-row-title: #f2f2f2;
+    --tools-row-hint: #9a9a9a;
+    --tools-row-hover: #404040;
+    --tools-row-checked: #3a3a3a;
+    --tools-kbd-bg: #4a4a4a;
+    --tools-kbd-ink: #ededed;
+    --tools-scroll: #4a4a4a;
+  }
+  .composerMenu.toolsMenu::-webkit-scrollbar {
+    width: 8px;
+  }
+  .composerMenu.toolsMenu::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--tools-scroll);
+  }
+  .composerMenu.toolsMenu > [data-autofocus] {
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+    overflow: hidden;
+  }
+  .composerMenu.toolsMenu .desktopToolsList {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .composerMenu.toolsMenu
+    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+    min-height: 36px;
+    padding: 7px 10px;
+    border-radius: 12px;
+    color: var(--tools-row-ink);
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 400;
+    transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  }
+  .composerMenu.toolsMenu
+    :global(.mantine-Menu-item:is(:hover, :focus-visible, [data-hovered])) {
+    background: var(--tools-row-hover);
+  }
+  .composerMenu.toolsMenu .menuRow {
+    gap: 10px;
+    min-height: 22px;
+  }
+  .composerMenu.toolsMenu .menuIcon {
+    width: 20px;
+    height: 20px;
+    color: var(--tools-row-icon);
+  }
+  .composerMenu.toolsMenu .menuRowTitle {
+    flex: 0 0 auto;
+    max-width: 80%;
+    color: var(--tools-row-title);
+    font-weight: 500;
+  }
+  .composerMenu.toolsMenu .menuRowHint {
+    flex: 0 1 auto;
+    color: var(--tools-row-hint);
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 400;
+  }
+  .composerMenu.toolsMenu .menuKbd {
+    flex: none;
+    margin-inline-start: auto;
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: var(--tools-kbd-bg);
+    color: var(--tools-kbd-ink);
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .composerMenu.toolsMenu
+    :is(
+      [role='menuitem'],
+      [role='menuitemradio'],
+      [role='menuitemcheckbox']
+    )[aria-checked='true']:not(:hover, :focus-visible, [data-hovered]) {
+    background: var(--tools-row-checked);
+  }
+  .composerMenu.toolsMenu .menuGroupLabel {
+    padding: 9px 10px 3px;
+    color: var(--tools-row-hint);
+    font-size: 12px;
+    line-height: 16px;
   }
 }

@@ -27,6 +27,7 @@ import { DirectoryRowsSkeleton } from '../workspace/DirectoryFrame';
 import styles from './learning.module.css';
 import { TopicMindMap, type TopicMindMapNode } from './TopicMindMap';
 import { findBlindSpots } from './blindSpots';
+import { buildReviewPrompt, mistakeKey, normalizeMistakeList, type Mistake } from './mistakes';
 import {
   buildLearningTopics,
   mergeTopicConcepts,
@@ -34,18 +35,6 @@ import {
   type TopicConcept,
 } from './learningTopics';
 
-type Mistake = {
-  id: string;
-  sessionId: string | null;
-  nodeName: string | null;
-  questionContent: string;
-  userAnswer: string | null;
-  correctAnswer: string | null;
-  source: string | null;
-  isResolved: boolean;
-  isFavorite: boolean;
-  collectedAt: string;
-};
 type KnowledgeNode = TopicConcept & {
   sessionId: string;
   sessionTitle: string | null;
@@ -70,11 +59,6 @@ function countOr(value: unknown, fallback = 0): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback;
 }
 
-function normalizeMistakeList(data: Partial<MistakeList> | null | undefined): MistakeList {
-  const items = Array.isArray(data?.items) ? data.items : [];
-  return { items, total: countOr(data?.total, items.length) };
-}
-
 function normalizeKnowledgeList(data: Partial<KnowledgeList> | null | undefined): KnowledgeList {
   const items = Array.isArray(data?.items) ? data.items : [];
   const summary = data?.summary;
@@ -89,7 +73,6 @@ function normalizeKnowledgeList(data: Partial<KnowledgeList> | null | undefined)
   };
 }
 
-const mistakeKey = ['learning', 'mistakes'] as const;
 const knowledgeKey = ['learning', 'knowledge'] as const;
 
 /* One status vocabulary across the whole learning surface. */
@@ -306,32 +289,7 @@ export default function LearningPage() {
       .map((item) => item.nodeName?.trim())
       .filter((name): name is string => Boolean(name))
       .slice(0, 3);
-    const focus =
-      names.length > 0
-        ? t({
-            en: `Start with the concepts I am least secure about: ${names.join(', ')}.`,
-            zh: `先从我比较薄弱的知识点开始：${names.join('、')}。`,
-          })
-        : '';
-    const mistakesHint =
-      openMistakes.length > 0
-        ? t({
-            en: 'You may also fold in one of my open mistakes when it fits.',
-            zh: '合适的话，也可以结合我待复习的错题。',
-          })
-        : '';
-    startAi(
-      [
-        t({
-          en: 'Guide me through a focused review based on my learning records. Pick the single most useful thing to work on first, ask one question at a time, and wait for my answer. Do not reveal the answer or steps before I try. After each answer, briefly assess it and update my knowledge network with the new evidence.',
-          zh: '请根据我的学习记录带我复习。先挑最需要巩固的一项，每次只问一个问题并等我作答，不要在我尝试前透露答案或解题步骤；每次回答后简要判断，并把新的证据更新到知识网络。',
-        }),
-        focus,
-        mistakesHint,
-      ]
-        .filter(Boolean)
-        .join(' '),
-    );
+    startAi(buildReviewPrompt(t, { weakNames: names, includeMistakesHint: openMistakes.length > 0 }));
   };
 
   const startFeynman = () => {

@@ -63,8 +63,11 @@
 }
 .list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
-  gap: var(--sc-sp-1-5) clamp(var(--sc-sp-4), 4vw, 3.75rem);
+  /* One scan line per connector: in the stretched two-column grid the row
+     action drifted far from the name it belongs to, and sparse cells read as
+     clutter rather than a directory. */
+  grid-template-columns: minmax(0, 34rem);
+  gap: var(--sc-sp-1-5);
   margin: var(--sc-sp-3) calc(-1 * var(--sc-sp-2)) 0;
   padding: 0;
   list-style: none;

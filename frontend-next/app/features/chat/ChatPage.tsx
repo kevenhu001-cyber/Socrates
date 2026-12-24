@@ -53,7 +53,8 @@ import {
   useOutletContext,
   useSearchParams,
 } from 'react-router';
-import { api } from '../../lib/api';
+import { api, apiLegacy } from '../../lib/api';
+import { platformShortcut } from '../../lib/shortcut';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
 import { Skeleton } from '../../ui/Skeleton';
@@ -76,6 +77,7 @@ import {
 } from './messages';
 import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import {
+  ChatModeSwitch,
   compactModelIdle,
   ComposerModelControls,
   ModelLookupNotice,
@@ -95,6 +97,7 @@ import { isResearchDirective, RESEARCH_MODE } from './researchMode';
 import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
 import { useConversation, type QueuedPrompt } from './useConversation';
 import { FollowupChips } from './FollowupChips';
+import { buildReviewPrompt, mistakeKey, normalizeMistakeList } from '../learning/mistakes';
 import { useSendAnchor } from './useSendAnchor';
 import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
@@ -140,6 +143,7 @@ import {
   ImageCreateColorIcon,
   ResearchTelescopeColorIcon,
   CanvasScribbleColorIcon,
+  LearningIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 import composerUi from './composerUi.module.css';
@@ -267,6 +271,15 @@ function HomeTitle() {
   );
 }
 
+/* The mode choice belongs to the moment a conversation starts. Phones carry
+   it in the header; on the desktop home it sits under the invitation, where
+   the same control would otherwise hide two levels deep in the More menu. */
+function HomeModeSwitch() {
+  const mobile = useMediaQuery('(max-width: 47.999em)');
+  if (mobile) return null;
+  return <ChatModeSwitch className={styles.homeModeSwitch} />;
+}
+
 function ThreadHeader({
   workspaceOpen,
   workspaceTriggerRef,
@@ -301,7 +314,8 @@ function ThreadHeader({
     en: `Conversation options: ${title}`,
     zh: `对话选项：${title}`,
   });
-  const findLabel = t({ en: 'Find in conversation', zh: '查找对话内容' });
+  const findBase = t({ en: 'Find in conversation', zh: '查找对话内容' });
+  const findLabel = mobile ? findBase : `${findBase} (${platformShortcut('Ctrl+F')})`;
   const newChatLabel = t({ en: 'New chat', zh: '新对话' });
   const shareLabel = t({ en: 'Share this conversation', zh: '分享此对话' });
   const workspaceLabel = workspaceOpen
@@ -456,6 +470,7 @@ function ThreadHeader({
               <Menu.Dropdown className={styles.messageActionMenu} data-conversation-menu>
                 <Menu.Item
                   leftSection={<NewChatIcon size={16} />}
+                  rightSection={<kbd className={styles.menuKbd}>{platformShortcut('Ctrl+Shift+O')}</kbd>}
                   onClick={() => navigate('/', { state: { newDraft: true } })}
                 >
                   {newChatLabel}
@@ -852,6 +867,7 @@ function ConversationBody({
               {isEmpty ? (
                 home && (
                   <div className={styles.home}>
+                    <HomeModeSwitch />
                     <HomeTitle />
                   </div>
                 )
@@ -936,7 +952,6 @@ function ConversationBody({
             <Workbench
               key={userId}
               close={closeWorkspace}
-              canvas={openCanvas}
               selected={conversation.selectedConnectors}
               toggle={conversation.toggleConnector}
               attach={(file) =>
@@ -1423,6 +1438,18 @@ function ConversationComposer({
     queryFn: fetchProjects,
     enabled: Boolean(projectId),
   });
+  /* Open mistakes power the home review chip: the same normalized cache the
+     learning center owns, fetched only while the composer is a fresh draft. */
+  const reviewMistakes = useQuery({
+    queryKey: mistakeKey,
+    queryFn: async ({ signal }) =>
+      normalizeMistakeList(await apiLegacy('/api/mistakes?limit=200', { signal })),
+    enabled: Boolean(userId && !incognito && !followUp),
+  });
+  const openReviewCount = (reviewMistakes.data?.items ?? []).filter(
+    (item) => !item.isResolved,
+  ).length;
+  const setMode = useChatOptions((state) => state.setMode);
   const project = projectId
     ? projects.data?.projects.find((item) => item.id === projectId)
     : undefined;
@@ -1724,6 +1751,38 @@ function ConversationComposer({
             aui.composer.send();
         }}
       />
+      {!starter &&
+        !draft &&
+        !followUp &&
+        !conversation.running &&
+        !attachmentCount &&
+        !disabled &&
+        openReviewCount > 0 && (
+          <button
+            type="button"
+            className={styles.starter}
+            onClick={() => {
+              /* The loop closes in one tap: tutor mode plus the shared review
+                 handoff, sent through the composer's own follow-up path. */
+              setMode('tutor');
+              aui.composer.setText(buildReviewPrompt(t, { includeMistakesHint: true }));
+              if (aui.composer.getState().canSend && !aui.thread.getState().isSendDisabled)
+                aui.composer.send();
+            }}
+          >
+            <LearningIcon size={16} aria-hidden />
+            <span className={styles.starterLabel}>{t({ en: 'Review', zh: '复习' })}</span>
+            <span className={styles.starterText}>
+              {openReviewCount === 1
+                ? t({ en: '1 exercise waiting for you', zh: '1 道错题待复习' })
+                : t({
+                    en: `${openReviewCount} exercises waiting for you`,
+                    zh: `${openReviewCount} 道错题待复习`,
+                  })}
+            </span>
+            <span className={styles.starterHint}>{t({ en: 'Start', zh: '开始' })}</span>
+          </button>
+        )}
       {starter && !draft && !followUp && !conversation.running && !attachmentCount && !disabled && (
         <button
           type="button"
@@ -1817,7 +1876,8 @@ function ConversationComposer({
                       root.current?.querySelector('textarea')?.focus({ preventScroll: true });
                     }}
                   >
-                    {directiveLabel}
+                    <span className={styles.directivePrefixLabel}>{directiveLabel}</span>
+                    <XmarkIcon size={12} aria-hidden />
                   </button>
                 )}
               </div>
@@ -2468,25 +2528,34 @@ function AttachmentMenu({
               role="group"
               aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
             >
+              <Menu.Label className={styles.menuGroupLabel}>
+                {t({ en: 'Add to chat', zh: '添加到对话' })}
+              </Menu.Label>
               <Menu.Item disabled={incognito} onClick={() => images.current?.click()}>
                 {menuRow(<PhotosIcon size={20} />, t({ en: 'Photos', zh: '照片' }))}
               </Menu.Item>
               <Menu.Item disabled={incognito} onClick={openFilePicker}>
                 {menuRow(<PaperclipIcon size={20} />, t({ en: 'Files', zh: '文件' }))}
               </Menu.Item>
-              {libraryItem}
-              {preset('image')}
-              {workProjectItem}
-              {researchItem}
               <Menu.Item disabled={incognito} onClick={() => camera.current?.click()}>
                 {menuRow(<CameraIcon size={20} />, t({ en: 'Camera', zh: '相机' }))}
               </Menu.Item>
-              {canvasItem}
+              {libraryItem}
+              <Menu.Label className={styles.menuGroupLabel}>
+                {t({ en: 'Modes', zh: '回答模式' })}
+              </Menu.Label>
+              {preset('image')}
+              {researchItem}
               {preset('write')}
               {preset('site')}
               {preset('study')}
               {preset('analyze')}
               {preset('explore')}
+              <Menu.Label className={styles.menuGroupLabel}>
+                {t({ en: 'Tools', zh: '工具' })}
+              </Menu.Label>
+              {workProjectItem}
+              {canvasItem}
               {practiceExamItem}
               {workspaceItem}
               {connectedAppsItem}
@@ -2499,6 +2568,9 @@ function AttachmentMenu({
               role="group"
               aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
             >
+              <Menu.Label className={styles.menuGroupLabel}>
+                {t({ en: 'Add to chat', zh: '添加到对话' })}
+              </Menu.Label>
               <Menu.Item disabled={incognito} onClick={openFilePicker}>
                 {menuRow(
                   <PaperclipIcon size={20} />,
@@ -2508,15 +2580,21 @@ function AttachmentMenu({
                 )}
               </Menu.Item>
               {libraryItem}
+              <Menu.Label className={styles.menuGroupLabel}>
+                {t({ en: 'Modes', zh: '回答模式' })}
+              </Menu.Label>
               {preset('image')}
-              {workProjectItem}
               {researchItem}
-              {canvasItem}
               {preset('write')}
               {preset('site')}
               {preset('study')}
               {preset('analyze')}
               {preset('explore')}
+              <Menu.Label className={styles.menuGroupLabel}>
+                {t({ en: 'Tools', zh: '工具' })}
+              </Menu.Label>
+              {workProjectItem}
+              {canvasItem}
               {practiceExamItem}
               {connectedAppsItem}
               {templatesItem}

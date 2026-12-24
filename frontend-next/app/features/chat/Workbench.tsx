@@ -1,4 +1,4 @@
-import { Button, Drawer, Menu, Text } from '@mantine/core';
+import { Button, Drawer, Text } from '@mantine/core';
 import { ButtonLink } from '@openai/apps-sdk-ui/components/Button';
 import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
@@ -12,13 +12,11 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   DownloadIcon,
-  EllipsisIcon,
   ExpandIcon,
   ExternalLinkIcon,
   FileTextIcon,
   GlobeIcon,
   LibraryIcon,
-  PluginsIcon,
   PlusIcon,
   ReloadIcon,
   SearchIcon,
@@ -42,7 +40,6 @@ import styles from './workbench.module.css';
 
 interface Props {
   close: () => void;
-  canvas: () => void;
   selected: readonly ComposeConnector[];
   toggle: (app: ComposeConnector) => void;
   attach: (file: LibraryEntry) => void;
@@ -50,7 +47,7 @@ interface Props {
 }
 
 type Page =
-  | { kind: 'home' | 'files' | 'plugins' }
+  | { kind: 'home' }
   | { kind: 'file'; entry: LibraryEntry }
   | { kind: 'web'; address: string; search: boolean };
 type Tab = { id: number; history: Page[]; index: number };
@@ -88,9 +85,7 @@ export default function Workbench(props: Props) {
     mutationFn: (entry: LibraryEntry) => downloadLibraryItem(entry, t),
   });
   const labels = {
-    home: t({ en: 'New tab', zh: '新标签页' }),
-    files: t({ en: 'Library', zh: '资料空间' }),
-    plugins: t({ en: 'Plugins', zh: '插件' }),
+    home: t({ en: 'Start', zh: '开始' }),
     web: t({ en: 'Web search', zh: '搜索网页' }),
   };
   function title(item: Page) {
@@ -129,13 +124,11 @@ export default function Workbench(props: Props) {
                 const destination = item.history[item.index];
                 const label = title(destination);
                 const TabIcon =
-                  destination.kind === 'files'
-                    ? LibraryIcon
-                    : destination.kind === 'plugins'
-                      ? PluginsIcon
-                      : destination.kind === 'web'
-                        ? GlobeIcon
-                        : FileTextIcon;
+                  destination.kind === 'web'
+                    ? GlobeIcon
+                    : destination.kind === 'file'
+                      ? FileTextIcon
+                      : LibraryIcon;
                 return (
                   <div
                     key={item.id}
@@ -189,7 +182,7 @@ export default function Workbench(props: Props) {
           </IconButton>
         )}
         <IconButton compact title={close} aria-label={close} onClick={props.close}>
-          {mobile ? <XmarkIcon size={18} /> : <SidebarIcon size={17} />}
+          <XmarkIcon size={mobile ? 18 : 15} />
         </IconButton>
       </header>
       {live === undefined && tab.history.length > 1 && (
@@ -301,7 +294,6 @@ function Directory({
   page,
   browse,
   go,
-  canvas,
   selected,
   toggle,
   cite,
@@ -321,7 +313,7 @@ function Directory({
   const url = fileName ? undefined : webUrl(domain ? 'https://' + term : term);
   const invalid = /^[a-z][\w+.-]*:/i.test(term) && !url;
   const showFiles =
-    page.kind === 'files' || (page.kind === 'home' && !!term && !term.includes('://') && !invalid);
+    page.kind === 'home' && (!term || (!term.includes('://') && !invalid));
   const keyword = showFiles ? term.normalize('NFC') : '';
   const [debouncedKeyword] = useDebouncedValue(keyword, 200);
   const searching = Boolean(keyword) && keyword !== debouncedKeyword;
@@ -340,7 +332,7 @@ function Directory({
   const apps = useQuery({
     queryKey: CONNECTORS_QUERY_KEY,
     queryFn: fetchConnectors,
-    enabled: page.kind === 'home' || page.kind === 'plugins',
+    enabled: page.kind === 'home',
   });
   const connected = dedupeConnectors(apps.data?.connectors ?? [])
     .filter(isConnected)
@@ -365,22 +357,17 @@ function Directory({
       return results;
     },
   });
-  const placeholder =
-    page.kind === 'files'
-      ? t({ en: 'Search files', zh: '搜索文件' })
-      : t({ en: 'Search files or enter URL', zh: '搜索文件或输入 URL' });
+  const placeholder = t({ en: 'Search files or enter URL', zh: '搜索文件或输入 URL' });
   const home = page.kind === 'home' && !term;
   const retry = t({ en: 'Retry', zh: '重试' });
   const article = web.data?.[0];
   return (
     <div className={home ? styles.home : styles.directory}>
-      {page.kind !== 'plugins' && (
-        <form
+      <form
           className={styles.search}
           onSubmit={(event) => {
             event.preventDefault();
-            if (!invalid && term && page.kind !== 'files')
-              go({ kind: 'web', address: url || term, search: !url });
+            if (!invalid && term) go({ kind: 'web', address: url || term, search: !url });
           }}
         >
           <SearchIcon size={16} />
@@ -391,89 +378,26 @@ function Directory({
             value={input}
             onChange={(event) => setInput(event.target.value)}
           />
-          {term && page.kind !== 'files' && (
+          {term && (
             <button className={styles.searchAction} disabled={invalid}>
               {url ? t({ en: 'Go', zh: '访问' }) : t({ en: 'Search web', zh: '搜网页' })}
             </button>
           )}
-        </form>
-      )}
-      {invalid && page.kind !== 'files' && (
+      </form>
+      {invalid && (
         <Text size="sm" role="alert" className={styles.notice}>
           {t({ en: 'Use a public HTTP or HTTPS URL.', zh: '请输入公开的 HTTP 或 HTTPS 地址。' })}
         </Text>
       )}
-      {home && (
-        <section className={styles.section}>
-          <div className={styles.sectionHead}>
-            <h2 className={styles.heading}>{t({ en: 'Open', zh: '打开' })}</h2>
-            <Menu position="bottom-end" width={216} withinPortal>
-              <Menu.Target>
-                <IconButton
-                  compact
-                  className={styles.sectionMore}
-                  aria-label={t({ en: 'Page options', zh: '页面选项' })}
-                >
-                  <EllipsisIcon size={18} />
-                </IconButton>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Item
-                  component={Link}
-                  to="/library"
-                  leftSection={<LibraryIcon size={16} />}
-                >
-                  {t({ en: 'Open the library page', zh: '打开资料空间页面' })}
-                </Menu.Item>
-                <Menu.Item
-                  component={Link}
-                  to="/plugins"
-                  leftSection={<PluginsIcon size={16} />}
-                >
-                  {t({ en: 'Manage plugins', zh: '管理插件' })}
-                </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
-          </div>
-          <div className={styles.cards}>
-            <button
-              type="button"
-              className={styles.card}
-              onClick={() => go({ kind: 'files' })}
-            >
-              <span className={styles.cardIcon} aria-hidden>
-                <LibraryIcon size={20} />
-              </span>
-              <span className={styles.cardLabel}>
-                {t({ en: 'Library', zh: '资料空间' })}
-              </span>
-            </button>
-            <button type="button" className={styles.card} onClick={canvas}>
-              <span className={styles.cardIcon} aria-hidden>
-                <FileTextIcon size={20} />
-              </span>
-              <span className={styles.cardLabel}>{t({ en: 'Canvas', zh: '画布' })}</span>
-            </button>
-            <button
-              type="button"
-              className={styles.card}
-              onClick={() => go({ kind: 'plugins' })}
-            >
-              <span className={styles.cardIcon} aria-hidden>
-                <PluginsIcon size={20} />
-              </span>
-              <span className={styles.cardLabel}>{t({ en: 'Plugins', zh: '插件' })}</span>
-            </button>
-            <button type="button" className={styles.card} onClick={() => browse('')}>
-              <span className={styles.cardIcon} aria-hidden>
-                <GlobeIcon size={20} />
-              </span>
-              <span className={styles.cardLabel}>{t({ en: 'Browser', zh: '浏览器' })}</span>
-            </button>
-          </div>
-        </section>
+      {page.kind === 'home' && (
+        <div className={styles.list}>
+          <button type="button" className={styles.action} onClick={() => browse('')}>
+            <GlobeIcon size={16} />
+            <span>{t({ en: 'Interactive browser', zh: '交互式浏览器' })}</span>
+          </button>
+        </div>
       )}
-      {(page.kind === 'home' || page.kind === 'plugins') && (
+      {page.kind === 'home' && (
         <section className={styles.section}>
           <div className={styles.sectionHead}>
             <h2 className={styles.heading}>
