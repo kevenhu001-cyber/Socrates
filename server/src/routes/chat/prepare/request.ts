@@ -29,6 +29,10 @@ import { splitPromptContext } from '../../../lib/chatPromptContext.js';
 import { resolveSessionPromptOrAssemble } from '../../../services/core/sessionPromptSnapshot.js';
 import type { ProviderMessage } from '../../../lib/providerMessageSchema.js';
 import { composeChatTurnPrompt, resolveAssistantInstructions } from './prompts.js';
+import {
+  renderInlineUiExamplesBlock,
+  retrieveInlineUiExamples,
+} from '../../../services/intelligentUiInlineExamples.js';
 import { inferAutoReasoningEffort } from './autoEffort.js';
 import {
   buildLearningModeTurn,
@@ -50,6 +54,28 @@ import {
   type ChatPayload,
 } from './wire.js';
 import type { Provider } from './types.js';
+
+
+/** Text of the current user message for example retrieval: the last user
+ * message in the composed conversation, content flattened to plain text. */
+function lastUserText(conversation: readonly ProviderMessage[]): string {
+  for (let index = conversation.length - 1; index >= 0; index -= 1) {
+    const message = conversation[index];
+    if (message?.role !== 'user') continue;
+    if (typeof message.content === 'string') return message.content;
+    if (Array.isArray(message.content)) {
+      return message.content
+        .map((part) =>
+          part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string'
+            ? ((part as { text?: string }).text as string)
+            : '',
+        )
+        .join('\n');
+    }
+    return '';
+  }
+  return '';
+}
 
 export async function prepareChatRequest(
   req: Request,
@@ -227,6 +253,17 @@ export async function prepareChatRequest(
     effectiveEffort && resolveModelCapability(provider.model).effort === 'supported'
       ? effectiveEffort
       : undefined;
+  /* Retrieval-based few-shot compensation (ADR 0031 phase 4): examples
+     matching the question's shape ride the recall channel — the frozen tail
+     of the current user message — because the selection is turn-varying and
+     the system prompt must stay byte-stable for upstream caching. Retrieval
+     is self-gating: no keyword match, no block, zero tokens. */
+  const inlineExamplesBlock =
+    process.env.INTELLIGENT_UI_INLINE === '0'
+      ? null
+      : renderInlineUiExamplesBlock(
+          retrieveInlineUiExamples(lastUserText(context.conversation)),
+        );
   const { systemPrompt, conversation } = composeChatTurnPrompt(storedPrompt, context, {
     reasoningEffort: promptEffort,
     teacherPrompt,
@@ -237,6 +274,7 @@ export async function prepareChatRequest(
       tutorMap,
       learnerMistakesBlock,
       redoMistakeBlock,
+      inlineExamplesBlock,
     ],
     clientTimeZone: parsed.clientTimeZone,
     learningTurn:

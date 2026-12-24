@@ -1,6 +1,6 @@
 # ADR 0031 — Intelligent UI 内联单遍生成：回答文本流即 UI 程序
 
-- 状态：Accepted——第一至三期已落地（#506 内联单遍生成、#507 follow_up 动作桥、#509 视觉去框），第四期 eval corpus 未启动
+- 状态：Accepted——四期全部落地（#506 内联单遍生成、#507 follow_up 动作桥、#509 视觉去框、第四期 eval corpus 与检索式 few-shot 库）
 - 日期：2026-12-24
 - 决策者：项目所有者
 - 关联：0028（单一流式通路）、0030（跨端 UI 系统）、`docs/architecture/intelligent-ui.md`
@@ -89,6 +89,12 @@ Surface 默认去除工具产物卡片 chrome（边框、头部、工具标签�
 1. 建立生成 UI eval corpus：覆盖选错表面类型、坏 JSX、状态回退、XSS 注入尝试、无障碍、移动端窄屏、CJK 长文本。
 2. 教育专用 few-shot 示例库（`server/src/services/intelligentUiExamples.ts` 扩展为检索式）：按场景检索 2-3 个高质量示例注入 prompt，逼近 ChatGPT post-training 的效果。
 3. 指标：fence 一次通过率、surface committed 率、用户交互率（滑杆/按钮 engagement）。
+
+**第四期落地说明**（实施时的范围裁决）：
+
+- **Eval corpus** 落在 `server/test/intelligentUiCorpus.test.js`：17 个声明式对抗场景（坏 JSX、XSS 三类、状态回退三类、截断三类、CJK 长文本等）跑真实的 scanner→编译→校验管线，每次 CI 输出一次通过率与拒识率，两者必须 100%。选错表面类型、无障碍、窄屏属生成质量与前端渲染维度，分别依赖 live model 评估与既有 e2e 覆盖，不在确定性 corpus 内。
+- **Few-shot 示例库**为独立模块 `server/src/services/intelligentUiInlineExamples.ts`（不改动修复查询用的 `intelligentUiExamples.ts`）：7 个场景化示例按关键词检索，缓存安全地经 recall 通道注入当前用户消息尾部（`prepare/request.ts`），系统 prompt 保持字节稳定。每个示例都过编译+校验门禁——示例库不能教模型连运行时自己都会拒绝的程序。实施中发现并固化的方言约束：slider 无 unit 属性（单位进 label/metric）、toggle 写作 checkbox、表达式必须用容器语法 `{expr}` 而非字符串、无 tab 布局。
+- **指标**：fence 一次通过率与拒识率由 corpus 测试机器化检查；surface committed 率与滑杆/按钮交互率属线上遥测，本仓无分析管线，推迟到有埋点基础设施时再做。
 
 ### 明确不做
 
