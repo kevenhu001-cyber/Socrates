@@ -346,6 +346,11 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         output: null,
         status: 'completed',
         isError: false,
+        /* Not a model-invoked action: the marker keeps retrospective
+           summaries and activity counts honest while the record still
+           positions the surface for replay, Android and shares. Clients
+           ignore unknown fields per the wire contract. */
+        uiInline: true,
       });
     };
     inlineScanner =

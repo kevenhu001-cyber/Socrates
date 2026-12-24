@@ -340,7 +340,11 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
      active after the answer merely to await a decorative provider call. */
   const turnSummary = completedActivitySummary({
     question: userPrompt,
-    toolCalls: executedToolCalls,
+    // Synthetic inline-UI records position the surface for replay; the model
+    // never invoked a tool, so they must not read as one in the summary line.
+    toolCalls: executedToolCalls.filter(
+      (call) => !(call as { uiInline?: boolean }).uiInline,
+    ),
     hasReasoning: Boolean(fullReasoning.trim()),
   });
   if (failure) {
