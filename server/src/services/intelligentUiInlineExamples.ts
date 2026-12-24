@@ -69,15 +69,14 @@ const [done2, setDone2] = useState(false)
   {
     id: 'statistics-comparison',
     keywords: [
-      '统计', 'statistics', '概率', 'probability', '分布', 'distribution',
-      '平均', 'average', 'mean', '方差', 'variance', '标准差', 'stdev', '中位数', 'median',
-      '数据', 'data', '掷', 'dice', '硬币', 'coin',
+      '统计', 'statistics', '平均', 'average', 'mean', '方差', 'variance',
+      '标准差', 'stdev', '中位数', 'median', '数据', 'data',
     ],
-    source: `const [n, setN] = useState(10)
-<panel title="大数定律模拟">
-<slider label="投掷次数" bind={n} min={10} max={1000} step={10}/>
-<metric label="期望频率" value="0.5"/>
-<text>次数越少波动越大。把滑块从 10 拖到 1000，观察频率如何收敛到 0.5。</text>
+    source: `const [x, setX] = useState(10)
+<panel title="平均数有多脆弱">
+<slider label="第四个数据点" bind={x} min={0} max={100}/>
+<metric label="四个数的均值" value={(10 + 10 + 10 + x) / 4}/>
+<text>前三个数据都是 10。拖动第四个数——均值被它拖着走，而中位数始终是 10。</text>
 </panel>`,
   },
   {
