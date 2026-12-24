@@ -1315,11 +1315,33 @@ function ConversationComposer({
       const { prompt } = (event as CustomEvent<{ prompt?: string }>).detail ?? {};
       const text = prompt?.trim();
       if (!text || sendBlocked) return;
-      const composer = aui.composer;
-      const draft = composer.getState().text;
-      composer.setText(text);
-      composer.send();
-      if (draft.trim() && draft !== text) composer.setText(draft);
+      void (async () => {
+        const composer = aui.composer;
+        const state = composer.getState();
+        const draft = state.text;
+        /* Attachments belong to the reader's draft, not to the button's
+           message — stash them with the text and restore both after the send,
+           or the file rides out with the follow-up and vanishes from the
+           draft. The clear must settle before send(): it is async while
+           send() snapshots the composer synchronously. */
+        const attachments = [...state.attachments];
+        if (attachments.length) await composer.clearAttachments();
+        composer.setText(text);
+        composer.send();
+        if (draft.trim() && draft !== text) composer.setText(draft);
+        for (const attachment of attachments) {
+          /* File-backed pendings restore through their original File; stored
+             uploads have no File and restore through their content parts. */
+          if (attachment.file) void composer.addAttachment(attachment.file);
+          else if (attachment.content)
+            void composer.addAttachment({
+              type: attachment.type,
+              name: attachment.name,
+              contentType: attachment.contentType,
+              content: attachment.content,
+            });
+        }
+      })();
     };
     document.addEventListener('socrates:send-prompt', onSend);
     return () => document.removeEventListener('socrates:send-prompt', onSend);
