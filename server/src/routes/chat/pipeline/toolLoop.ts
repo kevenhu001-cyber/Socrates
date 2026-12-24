@@ -17,6 +17,7 @@ import {
   getToolProtocolRecoveryPrompt,
 } from '../../../lib/prompts.js';
 import { createUiPhotos } from '../../../services/intelligentUiPhotos.js';
+import { createInlineUiFenceScanner } from '../../../services/intelligentUiFenceScanner.js';
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import {
   estimateTokens,
@@ -200,6 +201,9 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     return { prompt_tokens: usagePromptTotal, completion_tokens: usageCompletionTotal };
   }
 
+  /* Hoisted for the finalizer: the scanner itself is created once photos
+     exists, but the flush must run on every exit path. */
+  let inlineScanner: ReturnType<typeof createInlineUiFenceScanner> | null = null;
   try {
     /* ─── Tool-calling loop ─────────────────────────────────────────
      * The LLM may decide mid-stream to call a native tool. We run
@@ -312,6 +316,38 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
        note and the continuation user-notes instead, and compliant upstreams
        enforce it through tool_choice 'none'. */
     const photos = createUiPhotos(toolPolicy, abortController.signal);
+    /* Inline single-pass Intelligent UI (ADR 0031): watch the answer text
+       stream for ```sui fences and raise them to first-class surfaces. The
+       scanner is turn-scoped (text accumulates across hops) and sees exactly
+       the bytes appended to fullText, so its offsets are fullText coordinates. */
+    let allowPhotosInline = false;
+    let inlineSurfaceId: string | null = null;
+    let inlineSurfaceSeq = 0;
+    let inlineBody = '';
+    inlineScanner =
+      process.env.INTELLIGENT_UI_INLINE === '0'
+        ? null
+        : createInlineUiFenceScanner({
+            onOpen: (textOffset) => {
+              inlineSurfaceSeq += 1;
+              inlineSurfaceId = `inline-${turnId ?? 'turn'}-${inlineSurfaceSeq}`;
+              inlineBody = '';
+              turnEvents.inlineUiOpen(inlineSurfaceId, textOffset);
+            },
+            onBody: (text) => {
+              if (!inlineSurfaceId) return;
+              inlineBody += text;
+              turnEvents.inlineUiBody(inlineSurfaceId, inlineBody, (node, patch) =>
+                photos.preview(node, allowPhotosInline, patch),
+              );
+            },
+            onClose: () => {
+              if (!inlineSurfaceId) return;
+              turnEvents.inlineUiClose(inlineSurfaceId);
+              inlineSurfaceId = null;
+              inlineBody = '';
+            },
+          });
     const captionPrompt = toolCtx.toolDefs.length ? await getToolActivityCaptionPrompt() : null;
     let offeredSurface: {
       names: string[];
@@ -334,6 +370,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         toolsAllowed &&
         activeToolNames.includes(TOOL_NAMES.imageSearch) &&
         activeToolNames.includes(TOOL_NAMES.renderIntelligentUi);
+      allowPhotosInline = allowPhotos;
       const activeToolDefs = withActivityCaptions(definitions, captionPrompt);
       const proseOnly = continuingAnswer;
       const citationSealedHop = citationSealed && !proseOnly;
@@ -435,6 +472,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         if (!citationSealedHop) {
           fullText += chunk;
           state.fullText = fullText;
+          inlineScanner?.push(chunk);
           emitter.content(chunk);
         }
         completionTokens = estimateTokens(fullText);
@@ -900,6 +938,13 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       // hop, so no terminal error is emitted here.
     }
   } finally {
+    /* End of the answer stream: an unclosed inline fence auto-closes so its
+       partial program still commits; an interrupted turn keeps partial work. */
+    try {
+      inlineScanner?.flush();
+    } catch {
+      /* empty-catch: intentional — a malformed trailing program must not break turn finalization */
+    }
     Object.assign(state, {
       fullText,
       fullReasoning,

@@ -518,12 +518,47 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const verified = verifiedCitationRanges(message.turnRuntime);
   const citationParts: CitationPart[] = [];
   const filter = /dsml/i.test(text) ? createToolMarkupFilter() : undefined;
+  /* Inline single-pass surfaces (ADR 0031): the server parsed a ```sui fence
+     in the prose into a live surface anchored at the fence's text offset. The
+     fence source must not render again as a code block — strip its span from
+     the visible prose. Aborted surfaces keep the source visible as fallback. */
+  const inlineStripSpans: Array<[number, number]> = [];
+  for (const surface of message.turnRuntime?.uiSurfaces ?? []) {
+    if (surface.phase === 'aborted') continue;
+    const start = surface.textOffset;
+    if (!start || start >= text.length) continue;
+    if (!/^```(?:sui|socrates-ui)[ \t]*\r?\n/.test(text.slice(start, start + 48))) continue;
+    const bodyStart = start + text.slice(start).indexOf('\n') + 1;
+    const closeRe = /^```[ \t]*\r?$/gm;
+    closeRe.lastIndex = bodyStart;
+    const closeMatch = closeRe.exec(text);
+    const end = closeMatch ? closeRe.lastIndex + (text[closeRe.lastIndex] === '\n' ? 1 : 0) : text.length;
+    inlineStripSpans.push([start, end]);
+  }
+  inlineStripSpans.sort((a, b) => a[0] - b[0]);
+  const stripInlineFences = (start: number, end: number) => {
+    if (!inlineStripSpans.length) return { value: text.slice(start, end), stripped: false };
+    let value = '';
+    let cursor = start;
+    let stripped = false;
+    for (const [spanStart, spanEnd] of inlineStripSpans) {
+      if (spanEnd <= start || spanStart >= end) continue;
+      if (spanStart > cursor) value += text.slice(cursor, Math.min(spanStart, end));
+      cursor = Math.max(cursor, Math.min(spanEnd, end));
+      stripped = true;
+    }
+    if (cursor < end) value += text.slice(cursor, end);
+    return { value, stripped };
+  };
   const appendText = (start: number, end: number) => {
-    const raw = text.slice(start, end);
+    const slice = stripInlineFences(start, end);
+    const raw = slice.value;
     const part = filter ? filter.push(raw) + (end === text.length ? filter.finish() : '') : raw;
     if (!part.trim()) return;
     content.push({ type: 'text', text: part });
-    if (verified.length && raw === part) {
+    // Stripped spans shift every later offset; dropping the citation for a
+    // segment that lost a fence beats anchoring it to the wrong words.
+    if (verified.length && raw === part && !slice.stripped) {
       const ranges = verified
         .filter((claim) => claim.start >= start && claim.end <= end)
         .map((claim) => ({ ...claim, start: claim.start - start, end: claim.end - start }));

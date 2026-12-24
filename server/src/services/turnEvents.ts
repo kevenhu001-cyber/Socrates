@@ -45,6 +45,7 @@ export function createTurnEventController(
       published: Set<string>;
       aborted: boolean;
       deferred: boolean;
+      inlineBody: string;
     }
   >();
   const publish = (payload: TurnEventPayload): boolean => {
@@ -74,17 +75,24 @@ export function createTurnEventController(
     };
     update(process);
   };
-  const beginSurface = (id: string, textOffset: number) => {
+  const beginSurface = (id: string, textOffset: number, origin?: 'inline' | 'tool') => {
     if (surfaces.has(id) || surfaces.size >= 20) return surfaces.get(id);
     const surface = {
       parser: createIntelligentUiNodeStream(),
-      nodes: [],
+      nodes: [] as TurnUiNode[],
       published: new Set<string>(),
       aborted: false,
       deferred: false,
+      inlineBody: '',
     };
     surfaces.set(id, surface);
-    publish({ type: 'ui.begin', surfaceId: id, toolCallId: id, textOffset });
+    publish({
+      type: 'ui.begin',
+      surfaceId: id,
+      toolCallId: id,
+      textOffset,
+      ...(origin ? { origin } : {}),
+    });
     return surface;
   };
   const abortSurface = (id: string) => {
@@ -92,6 +100,137 @@ export function createTurnEventController(
     if (!surface || surface.aborted) return;
     surface.aborted = true;
     publish({ type: 'ui.abort', surfaceId: id });
+  };
+  /* Shared progressive publish pipeline for tool-argument and inline-fence
+     surfaces: normalize nodes as they stream, validate connected prefixes and
+     emit ui.add/ui.patch. Any rough intermediate shape defers or aborts the
+     preview only — the validated commit stays authoritative. */
+  const pushSurfaceNodes = (
+    id: string,
+    surface: NonNullable<ReturnType<typeof beginSurface>>,
+    result: ReturnType<ReturnType<typeof createIntelligentUiNodeStream>['push']>,
+    onPhoto?: (node: TurnUiNode, patch: (images: unknown[]) => void) => void,
+  ) => {
+    if (result.failed) {
+      // A provider can rewrite the prefix or send arguments that need repair.
+      // Stop previewing, but let the fully validated tool result decide.
+      surface.deferred = true;
+      return;
+    }
+    for (const candidate of result.nodes) {
+      /* Normalize before publishing: the live card renders this node while
+         the arguments are still streaming, so it must not see an
+         XML-style `{item: ...}` program the commit path would repair. */
+      const node = normalizeIntelligentUiNode(candidate) as TurnUiNode;
+      const missingId =
+        candidate !== null &&
+        typeof candidate === 'object' &&
+        !Array.isArray(candidate) &&
+        !Object.hasOwn(candidate, 'id');
+      if (
+        !node ||
+        typeof node !== 'object' ||
+        (!missingId && surface.nodes.some((entry) => entry.id === node.id))
+      ) {
+        abortSurface(id);
+        return;
+      }
+      // A tab reference only makes sense with its parent. Check both
+      // together below, before publishing the connected subtree.
+      const preview = validateEnvelope({
+        version: 1,
+        nodes: [{ ...node, parent: undefined, tab: undefined }],
+      });
+      if (!preview.ok) {
+        // Reject unsafe or oversized documents immediately. A malformed
+        // node can still be repaired by the executor (e.g. quoted payload).
+        if (preview.kind === 'document') abortSurface(id);
+        else surface.deferred = true;
+        return;
+      }
+      // Future explicit IDs might collide with any generated ID. Do not
+      // expose a provisional ID in a stream that could change on commit.
+      // Explicit-ID legacy streams still preview progressively.
+      if (missingId) {
+        surface.deferred = true;
+        return;
+      }
+      surface.nodes.push(node);
+    }
+    for (const patch of result.patches) {
+      if (
+        !patch ||
+        typeof patch.nodeId !== 'string' ||
+        !patch.props ||
+        typeof patch.props !== 'object' ||
+        Array.isArray(patch.props)
+      )
+        continue;
+      const index = surface.nodes.findIndex((entry) => entry.id === patch.nodeId);
+      if (index < 0) continue;
+      const existing = surface.nodes[index];
+      const next = normalizeIntelligentUiNode({ ...existing, ...patch.props }) as TurnUiNode;
+      if (
+        !next ||
+        typeof next !== 'object' ||
+        next.id !== existing.id ||
+        next.type !== existing.type ||
+        next.parent !== existing.parent
+      )
+        continue;
+      const candidate = surface.nodes.map((entry, position) =>
+        position === index ? next : entry,
+      );
+      const visible = candidate.filter((entry) => surface.published.has(entry.id));
+      if (!validateIntelligentUi({ version: 1, nodes: visible }).ok) {
+        surface.deferred = true;
+        return;
+      }
+      surface.nodes[index] = next;
+      if (surface.published.has(next.id)) {
+        publish({
+          type: 'ui.patch',
+          surfaceId: id,
+          nodeId: next.id,
+          props: patch.props,
+        });
+      }
+    }
+    // Emit connected subtrees only; forward references remain buffered.
+    let advanced = true;
+    while (advanced) {
+      advanced = false;
+      for (const node of surface.nodes) {
+        if (
+          surface.published.has(node.id) ||
+          (node.parent && !surface.published.has(node.parent))
+        )
+          continue;
+        const visible = surface.nodes.filter((entry) => surface.published.has(entry.id));
+        if (!validateIntelligentUi({ version: 1, nodes: [...visible, node] }).ok) {
+          surface.deferred = true;
+          return;
+        }
+        surface.published.add(node.id);
+        if (
+          publish({ type: 'ui.add', surfaceId: id, node }) &&
+          node.type === 'image-gallery' &&
+          node.photoQuery
+        ) {
+          onPhoto?.(node, (images) => {
+            if (!surface.aborted && !finished) {
+              publish({
+                type: 'ui.patch',
+                surfaceId: id,
+                nodeId: node.id,
+                props: { images, photoDone: true },
+              });
+            }
+          });
+        }
+        advanced = true;
+      }
+    }
   };
   return {
     registerPdfSources(values: PdfPageTurnSource[]) {
@@ -290,130 +429,58 @@ export function createTurnEventController(
         typeof delta.arguments !== 'string'
       )
         return;
-      const surface = beginSurface(delta.id, textOffset);
+      const surface = beginSurface(delta.id, textOffset, 'tool');
       if (!surface || surface.aborted || surface.deferred) return;
-      const result = surface.parser.push(delta.arguments);
-      if (result.failed) {
-        // A provider can rewrite the prefix or send arguments that need repair.
-        // Stop previewing, but let the fully validated tool result decide.
+      pushSurfaceNodes(delta.id, surface, surface.parser.push(delta.arguments), onPhoto);
+    },
+    /* Inline single-pass generation (ADR 0031): the model writes a ```sui
+       fence directly in its prose. The pipeline scanner reports the body as it
+       grows; here it is fed to the same progressive parser as a synthetic
+       type-first jsx tool-argument snapshot, so inline composition and the
+       tool path share one compile/validate/publish pipeline. */
+    inlineUiOpen(id: string, textOffset: number) {
+      beginSurface(id, textOffset, 'inline');
+    },
+    inlineUiBody(
+      id: string,
+      body: string,
+      onPhoto?: (node: TurnUiNode, patch: (images: unknown[]) => void) => void,
+    ) {
+      const surface = surfaces.get(id);
+      if (!surface || surface.aborted || surface.deferred) return;
+      if (!body.startsWith(surface.inlineBody)) {
         surface.deferred = true;
         return;
       }
-      for (const candidate of result.nodes) {
-        /* Normalize before publishing: the live card renders this node while
-           the arguments are still streaming, so it must not see an
-           XML-style `{item: ...}` program the commit path would repair. */
-        const node = normalizeIntelligentUiNode(candidate) as TurnUiNode;
-        const missingId =
-          candidate !== null &&
-          typeof candidate === 'object' &&
-          !Array.isArray(candidate) &&
-          !Object.hasOwn(candidate, 'id');
-        if (
-          !node ||
-          typeof node !== 'object' ||
-          (!missingId && surface.nodes.some((entry) => entry.id === node.id))
-        ) {
-          abortSurface(delta.id);
-          return;
-        }
-        // A tab reference only makes sense with its parent. Check both
-        // together below, before publishing the connected subtree.
-        const preview = validateEnvelope({
-          version: 1,
-          nodes: [{ ...node, parent: undefined, tab: undefined }],
-        });
-        if (!preview.ok) {
-          // Reject unsafe or oversized documents immediately. A malformed
-          // node can still be repaired by the executor (e.g. quoted payload).
-          if (preview.kind === 'document') abortSurface(delta.id);
-          else surface.deferred = true;
-          return;
-        }
-        // Future explicit IDs might collide with any generated ID. Do not
-        // expose a provisional ID in a stream that could change on commit.
-        // Explicit-ID legacy streams still preview progressively.
-        if (missingId) {
-          surface.deferred = true;
-          return;
-        }
-        surface.nodes.push(node);
+      if (body.length === surface.inlineBody.length) return;
+      surface.inlineBody = body;
+      // The progressive parser reads a JSON argument snapshot; wrap the raw
+      // fence body as the encoded source string of a type-first jsx node.
+      // JSON string encoding is positional, so snapshots stay prefix-stable —
+      // but only with the closing quote stripped, since the string is still open.
+      const snapshot =
+        '{"nodes":[{"type":"jsx","source":"' + JSON.stringify(body).slice(1, -1);
+      pushSurfaceNodes(id, surface, surface.parser.push(snapshot), onPhoto);
+    },
+    inlineUiClose(id: string) {
+      const surface = surfaces.get(id);
+      // No aborted early-return: as with the tool path, the validated commit
+      // is authoritative even when the provisional preview broke off.
+      if (!surface) return;
+      const body = surface.inlineBody.trim();
+      let input: unknown;
+      try {
+        input = body.startsWith('{')
+          ? JSON.parse(body)
+          : { version: 1, nodes: [{ type: 'jsx', source: body }] };
+      } catch {
+        abortSurface(id);
+        return;
       }
-      for (const patch of result.patches) {
-        if (
-          !patch ||
-          typeof patch.nodeId !== 'string' ||
-          !patch.props ||
-          typeof patch.props !== 'object' ||
-          Array.isArray(patch.props)
-        )
-          continue;
-        const index = surface.nodes.findIndex((entry) => entry.id === patch.nodeId);
-        if (index < 0) continue;
-        const existing = surface.nodes[index];
-        const next = normalizeIntelligentUiNode({ ...existing, ...patch.props }) as TurnUiNode;
-        if (
-          !next ||
-          typeof next !== 'object' ||
-          next.id !== existing.id ||
-          next.type !== existing.type ||
-          next.parent !== existing.parent
-        )
-          continue;
-        const candidate = surface.nodes.map((entry, position) =>
-          position === index ? next : entry,
-        );
-        const visible = candidate.filter((entry) => surface.published.has(entry.id));
-        if (!validateIntelligentUi({ version: 1, nodes: visible }).ok) {
-          surface.deferred = true;
-          return;
-        }
-        surface.nodes[index] = next;
-        if (surface.published.has(next.id)) {
-          publish({
-            type: 'ui.patch',
-            surfaceId: delta.id,
-            nodeId: next.id,
-            props: patch.props,
-          });
-        }
-      }
-      // Emit connected subtrees only; forward references remain buffered.
-      let advanced = true;
-      while (advanced) {
-        advanced = false;
-        for (const node of surface.nodes) {
-          if (
-            surface.published.has(node.id) ||
-            (node.parent && !surface.published.has(node.parent))
-          )
-            continue;
-          const visible = surface.nodes.filter((entry) => surface.published.has(entry.id));
-          if (!validateIntelligentUi({ version: 1, nodes: [...visible, node] }).ok) {
-            surface.deferred = true;
-            return;
-          }
-          surface.published.add(node.id);
-          const surfaceId = delta.id;
-          if (
-            publish({ type: 'ui.add', surfaceId, node }) &&
-            node.type === 'image-gallery' &&
-            node.photoQuery
-          ) {
-            onPhoto?.(node, (images) => {
-              if (!surface.aborted && !finished) {
-                publish({
-                  type: 'ui.patch',
-                  surfaceId,
-                  nodeId: node.id,
-                  props: { images, photoDone: true },
-                });
-              }
-            });
-          }
-          advanced = true;
-        }
-      }
+      const normalized = normalizeIntelligentUiArgs(input) as { nodes?: TurnUiNode[] };
+      if (validateIntelligentUi(normalized).ok && Array.isArray(normalized?.nodes)) {
+        publish({ type: 'ui.commit', surfaceId: id, nodes: normalized.nodes });
+      } else abortSurface(id);
     },
     toolResult(id: string, ok: boolean, input?: unknown, textOffset = 0) {
       const activity = tools.get(id);

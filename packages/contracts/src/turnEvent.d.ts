@@ -46,6 +46,7 @@ export interface TurnUiSurface {
   id: string;
   toolCallId: string;
   textOffset: number;
+  origin?: 'inline' | 'tool';
   phase: 'streaming' | 'committed' | 'aborted';
   nodes: TurnUiNode[];
   revision?: number;
@@ -56,7 +57,13 @@ export type TurnEventPayload =
   | { type: 'claim.annotate'; claim: TurnClaim; citations: TurnCitation[] }
   | { type: 'ui.edit'; surfaceId: string; baseRevision: number; operations: TurnUiEdit[] }
   | { type: 'generation'; phase: 'streaming' }
-  | { type: 'ui.begin'; surfaceId: string; toolCallId: string; textOffset: number }
+  | {
+      type: 'ui.begin';
+      surfaceId: string;
+      toolCallId: string;
+      textOffset: number;
+      origin?: 'inline' | 'tool';
+    }
   | { type: 'ui.add'; surfaceId: string; node: TurnUiNode }
   | { type: 'ui.patch'; surfaceId: string; nodeId: string; props: Record<string, unknown> }
   | { type: 'ui.commit'; surfaceId: string; nodes: TurnUiNode[] }

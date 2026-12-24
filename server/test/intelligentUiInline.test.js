@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createInlineUiFenceScanner } from '../src/services/intelligentUiFenceScanner.js';
+import { createTurnEventController } from '../src/services/turnEvents.js';
+
+function recorder() {
+  const events = [];
+  return {
+    events,
+    sink: {
+      onOpen: (offset) => events.push(['open', offset]),
+      onBody: (text) => events.push(['body', text]),
+      onClose: () => events.push(['close']),
+    },
+  };
+}
+
+test('scanner reports open offset, exact body and close across chunk boundaries', () => {
+  const jsx = '<panel title="A">\n<text>hi</text>\n</panel>';
+  const text = 'Intro prose.\n```sui\n' + jsx + '\n```\nAfter.\n';
+  for (const size of [1, 3, 7, 64]) {
+    const { events, sink } = recorder();
+    const scan = createInlineUiFenceScanner(sink);
+    for (let i = 0; i < text.length; i += size) scan.push(text.slice(i, i + size));
+    scan.flush();
+    assert.equal(events.find((e) => e[0] === 'open')?.[1], text.indexOf('```sui'));
+    assert.equal(
+      events.filter((e) => e[0] === 'body').map((e) => e[1]).join(''),
+      jsx + '\n',
+    );
+    assert.equal(events.filter((e) => e[0] === 'close').length, 1);
+  }
+});
+
+test('scanner ignores fences inside plain code blocks', () => {
+  const { events, sink } = recorder();
+  const scan = createInlineUiFenceScanner(sink);
+  scan.push('text\n```js\n```sui\nnot ui\n```\n```\ndone\n');
+  scan.flush();
+  assert.equal(events.filter((e) => e[0] === 'open').length, 0);
+});
+
+test('scanner auto-closes an unterminated fence at flush', () => {
+  const { events, sink } = recorder();
+  const scan = createInlineUiFenceScanner(sink);
+  scan.push('text\n```sui\n<panel title="A">\n<tex');
+  scan.flush();
+  const body = events.filter((e) => e[0] === 'body').map((e) => e[1]).join('');
+  assert.equal(body, '<panel title="A">\n<tex');
+  assert.equal(events.filter((e) => e[0] === 'close').length, 1);
+});
+
+test('inline fence streams progressive ui.add events and commits validated nodes', () => {
+  const events = [];
+  const ctl = createTurnEventController((event) => events.push(event), 'turn-test');
+  let surfaceId = null;
+  let body = '';
+  const scan = createInlineUiFenceScanner({
+    onOpen: (offset) => {
+      surfaceId = 'inline-test-1';
+      body = '';
+      ctl.inlineUiOpen(surfaceId, offset);
+    },
+    onBody: (text) => {
+      body += text;
+      ctl.inlineUiBody(surfaceId, body);
+    },
+    onClose: () => {
+      ctl.inlineUiClose(surfaceId);
+      surfaceId = null;
+    },
+  });
+  const jsx =
+    'const [q, setQ] = useState(10)\n<panel title="RLC">\n<slider bind={q} label="Q" min={1} max={20}/>\n<metric label="Q" value="{q}"/>\n</panel>';
+  const text = 'Prose before.\n\n```sui\n' + jsx + '\n```\n\nProse after.';
+  for (let i = 0; i < text.length; i += 5) scan.push(text.slice(i, i + 5));
+  scan.flush();
+
+  const types = events.map((event) => event.type);
+  assert.equal(types[0], 'ui.begin');
+  assert.ok(types.includes('ui.add'));
+  assert.equal(types.at(-1), 'ui.commit');
+  const begin = events.find((event) => event.type === 'ui.begin');
+  assert.equal(begin.textOffset, text.indexOf('```sui'));
+  assert.equal(begin.origin, 'inline');
+  const commit = events.find((event) => event.type === 'ui.commit');
+  assert.ok(commit.nodes.some((node) => node.type === 'slider'));
+  assert.ok(commit.nodes.some((node) => node.type === 'panel'));
+});
+
+test('malformed inline programs abort and leave the fence as client fallback', () => {
+  const events = [];
+  const ctl = createTurnEventController((event) => events.push(event), 'turn-bad');
+  ctl.inlineUiOpen('inline-bad', 0);
+  ctl.inlineUiBody('inline-bad', 'this is not valid jsx [[[');
+  ctl.inlineUiClose('inline-bad');
+  assert.deepEqual(
+    events.map((event) => event.type),
+    ['ui.begin', 'ui.abort'],
+  );
+});
