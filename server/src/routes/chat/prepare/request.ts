@@ -253,13 +253,19 @@ export async function prepareChatRequest(
     effectiveEffort && resolveModelCapability(provider.model).effort === 'supported'
       ? effectiveEffort
       : undefined;
-  /* Retrieval-based few-shot compensation (ADR 0031 phase 4): examples
-     matching the question's shape ride the recall channel — the frozen tail
-     of the current user message — because the selection is turn-varying and
-     the system prompt must stay byte-stable for upstream caching. Retrieval
-     is self-gating: no keyword match, no block, zero tokens. */
+  /* Retrieval-based few-shot compensation (ADR 0031 phase 4). Channel
+     choices, both load-bearing:
+     - serverTurn (not recall): recall content is wrapped in untrusted
+       client_context_data and the server policy tells the model to ignore
+       instructions there, but these examples are server-static content —
+       only the selection varies with the user text, never the bytes.
+     - sessionId gate: sessionless requests are auxiliary calls like title
+       refinement, which can never render a surface; injecting there would
+       burn input quota for nothing, the same reason tutorMap/redoMistake
+       recall keys off session presence.
+     Retrieval is self-gating: no keyword match, no block, zero tokens. */
   const inlineExamplesBlock =
-    process.env.INTELLIGENT_UI_INLINE === '0'
+    process.env.INTELLIGENT_UI_INLINE === '0' || !sessionId
       ? null
       : renderInlineUiExamplesBlock(
           retrieveInlineUiExamples(lastUserText(context.conversation)),
@@ -274,12 +280,12 @@ export async function prepareChatRequest(
       tutorMap,
       learnerMistakesBlock,
       redoMistakeBlock,
-      inlineExamplesBlock,
     ],
     clientTimeZone: parsed.clientTimeZone,
     learningTurn:
-      [learningTurn, buildReplyLanguageTurn(parsed.replyLanguage)].filter(Boolean).join('\n\n') ||
-      null,
+      [learningTurn, inlineExamplesBlock, buildReplyLanguageTurn(parsed.replyLanguage)]
+        .filter(Boolean)
+        .join('\n\n') || null,
   });
   let outboundPrompt = systemPrompt;
   if (provider.isBuiltIn) {
