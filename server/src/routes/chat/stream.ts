@@ -150,6 +150,7 @@ export function registerStreamRoute(router: Router) {
             validatedPayload: payload,
             signal: executionSignal,
             toolCtxPromise,
+            inlineUiExamples: true,
           });
           timing.mark('prepared');
           if (executionSignal?.aborted)
