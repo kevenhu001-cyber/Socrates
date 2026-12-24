@@ -3838,6 +3838,35 @@ test('searches and opens a conversation by keyboard', async ({ page }) => {
 
 test('mode transitions preserve drafts and restore composer geometry', async ({ page }) => {
   const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    type ModeTransitionObservation = {
+      motion?: string;
+      field?: string;
+      pseudos: (string | null)[];
+    };
+    const target = window as typeof window & {
+      __modeTransitionObservations?: ModeTransitionObservation[];
+    };
+    target.__modeTransitionObservations = [];
+    const start = document.startViewTransition?.bind(document);
+    if (!start) return;
+    document.startViewTransition = (callback) => {
+      const transition = start(callback);
+      void transition.ready
+        .then(() => {
+          const composer = document.querySelector('[data-composer-root]');
+          target.__modeTransitionObservations?.push({
+            motion: document.documentElement.dataset.chatMotion,
+            field: composer ? getComputedStyle(composer).viewTransitionName : undefined,
+            pseudos: document
+              .getAnimations()
+              .map((animation) => (animation.effect as KeyframeEffect)?.pseudoElement ?? null),
+          });
+        })
+        .catch(() => undefined);
+      return transition;
+    };
+  });
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
@@ -3863,23 +3892,34 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
       }
       await option.click();
       if (name === 'Tutor') {
-        await expect(
-          page.getByRole('heading', { name: /What would you like to learn\?/ }),
-        ).toBeVisible();
-        if (width > 768)
+        if (width > 768) {
+          /* The pseudo-elements can finish before a polled getAnimations()
+             scan runs, so the init-script hook records the transition at its
+             ready snapshot: mode choreography active, composer field named. */
           await expect
             .poll(() =>
               page.evaluate(() =>
-                document
-                  .getAnimations()
-                  .some(
-                    (animation) =>
-                      (animation.effect as KeyframeEffect)?.pseudoElement ===
-                      '::view-transition-group(chat-field)',
-                  ),
+                (
+                  window as typeof window & {
+                    __modeTransitionObservations?: {
+                      motion?: string;
+                      field?: string;
+                      pseudos: (string | null)[];
+                    }[];
+                  }
+                ).__modeTransitionObservations?.some(
+                  (observation) =>
+                    observation.motion === 'tutor' &&
+                    observation.field === 'chat-field' &&
+                    observation.pseudos.includes('::view-transition-group(chat-field)'),
+                ),
               ),
             )
             .toBe(true);
+        }
+        await expect(
+          page.getByRole('heading', { name: /What would you like to learn\?/ }),
+        ).toBeVisible();
       } else {
         await expect(
           page.getByRole('heading', { name: /What would you like to talk about\?/ }),
@@ -4033,9 +4073,15 @@ test('desktop tools span the field and settings previews change the theme', asyn
   const dockedMenu = page.getByRole('menu');
   await expect(dockedMenu).toBeVisible();
   const dockedFieldBox = await dockedField.boundingBox();
+  await expect
+    .poll(async () =>
+      Math.abs((await dockedMenu.boundingBox())!.x - (await dockedField.boundingBox())!.x),
+    )
+    .toBeLessThanOrEqual(2);
   const dockedMenuBox = await dockedMenu.boundingBox();
-  expect(Math.abs(dockedMenuBox!.width - dockedFieldBox!.width)).toBeLessThanOrEqual(2);
-  expect(Math.abs(dockedMenuBox!.x - dockedFieldBox!.x)).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(dockedMenuBox!.width - (await dockedField.boundingBox())!.width),
+  ).toBeLessThanOrEqual(2);
   expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
   await page.screenshot({
     path: testInfo.outputPath('desktop-tools-conversation.png'),
@@ -4980,7 +5026,7 @@ test('phone plugin confirmations stack above the detail sheet', async ({ page })
 test('user messages edit in place across the reading column', async ({ page }, testInfo) => {
   const chat = await fixture(page);
   await seedMediumEffort(page);
-  await page.setViewportSize({ width: 857, height: 781 });
+  await page.setViewportSize({ width: 857, height: 560 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto(`/chat/${richId}`);
   const user = page.locator('[data-author="user"]').first();
@@ -4988,6 +5034,9 @@ test('user messages edit in place across the reading column', async ({ page }, t
   const viewport = page.locator('[data-chat-viewport]');
   const trigger = user.getByRole('button', { name: 'Edit message', exact: true });
   const position = () => viewport.evaluate((node) => node.scrollTop);
+  await expect
+    .poll(() => viewport.evaluate((node) => node.scrollHeight - node.clientHeight))
+    .toBeGreaterThan(20);
   await viewport.evaluate((node) => {
     node.scrollTop = 12;
   });
@@ -5380,10 +5429,15 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
   await surfaceRow.getByRole('tab', { name: 'Details' }).press('Home');
   await expect(surfaceRow.getByRole('tab', { name: 'Overview' })).toBeFocused();
   await expect(draft).toHaveValue('42');
-  const expand = surfaceRow.getByRole('button', { name: 'Expand interactive result' });
+  const expand = surfaceRow.getByRole('button', {
+    name: /^(Expand|Collapse) interactive result$/,
+  });
+  await expect(expand).toHaveAttribute('aria-expanded', 'false');
   await expand.click();
+  await expect(expand).toHaveAttribute('aria-expanded', 'true');
   await expect(draft).toHaveValue('42');
-  await page.keyboard.press('Escape');
+  await expand.press('Enter');
+  await expect(expand).toHaveAttribute('aria-expanded', 'false');
   await expect(expand).toBeFocused();
   await expect(draft).toHaveValue('42');
   await surfaceRow.getByRole('tab', { name: 'Details' }).click();
@@ -5471,7 +5525,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   const { errors, request } = await fixture(page, undefined, richId);
   await page.addInitScript(() => {
     try {
-      localStorage.setItem('mantine-color-scheme-value', 'dark');
+      localStorage.setItem('mantine-color-scheme-value', 'auto');
     } catch {
       /* Sandboxed figure frames have no storage access. */
     }
@@ -5573,8 +5627,8 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
         kind: 'quiz',
         q: 'Which is even?',
         options: [
-          { letter: 'A', text: 'Three' },
-          { letter: 'B', text: 'Four' },
+          { letter: 'A', text: 'Three', explanation: 'Three is odd. [Proof](https://example.test/odd-proof)' },
+          { letter: 'B', text: 'Four', explanation: 'Four is divisible by two.' },
         ],
         correct: 'B',
       },
@@ -5632,28 +5686,22 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   const explorerSurface = page
     .locator('[data-surface]')
     .filter({ has: page.getByRole('slider', { name: 'Frequency' }) });
-  const expandSurface = explorerSurface.getByRole('button', { name: 'Expand interactive result' });
   const expandToggle = explorerSurface.locator('button[aria-expanded]');
-  await expect(expandSurface).toBeVisible();
-  const expandBox = await expandSurface.boundingBox();
+  await expect(expandToggle).toHaveAttribute('aria-expanded', 'false');
+  const expandBox = await expandToggle.boundingBox();
   expect(expandBox?.height).toBeGreaterThanOrEqual(44);
-  await expandSurface.click();
-  const expandedSurface = page.getByRole('dialog', { name: 'Interactive result' });
-  await expect(expandedSurface).toBeVisible();
-  await expect(expandedSurface.getByText('Function explorer', { exact: true })).toBeVisible();
-  await expect(expandedSurface.getByRole('slider', { name: 'Frequency' })).toBeVisible();
+  await expandToggle.click();
+  await expect(expandToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('dialog', { name: 'Interactive result' })).toHaveCount(0);
+  await expect(explorerSurface.getByText('Function explorer', { exact: true })).toBeVisible();
+  await expect(explorerSurface.getByRole('slider', { name: 'Frequency' })).toBeVisible();
   await expect(expandToggle).toBeFocused();
-  const expandedBox = await expandedSurface.boundingBox();
-  expect(expandedBox?.width).toBeGreaterThan(340);
-  expect(expandedBox?.height).toBeGreaterThan(640);
+  const expandedBox = await explorerSurface.boundingBox();
+  expect(expandedBox?.width).toBeLessThanOrEqual(390);
   const expandedComposer = page.getByRole('textbox', { name: 'Follow up' });
-  for (let index = 0; index < 24; index += 1) {
-    if (await expandedComposer.evaluate((node) => node === document.activeElement)) break;
-    await page.keyboard.press('Tab');
-  }
-  await expect(expandedComposer).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(expandedSurface).toHaveCount(0);
+  await expect(expandedComposer).toBeVisible();
+  await expandToggle.press('Enter');
+  await expect(expandToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(expandToggle).toBeFocused();
   await expect(figure.getByText('Amplitude 1')).toBeVisible();
 
@@ -5758,6 +5806,34 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await checkAnswer.click();
   await expect(quiz.getByText('Not quite')).toBeVisible();
   await expect(quiz.getByText('Answer: B')).toBeVisible();
+  await expect(quiz.getByText('Three is odd.')).toBeVisible();
+  await expect(quiz.getByText('Four is divisible by two.')).toBeVisible();
+  const proof = quiz.getByRole('link', { name: 'Proof' });
+  await expect(proof).toHaveAttribute('href', 'https://example.test/odd-proof');
+  await expect(proof).toHaveAttribute('target', '_blank');
+  await expect(proof).toHaveAttribute('rel', /noopener/);
+  const discColors = (option: Locator) =>
+    option.evaluate((node) => {
+      const style = getComputedStyle(node.firstElementChild as HTMLElement);
+      return [style.backgroundColor, style.color] as const;
+    });
+  const incorrectDisc = await discColors(answer);
+  const correctOption = quiz.getByRole('button', { name: /Four/ });
+  const correctDisc = await discColors(correctOption);
+  expect(contrastRatio(...incorrectDisc)).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(...correctDisc)).toBeGreaterThanOrEqual(4.5);
+  await quiz.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+  await quiz.screenshot({
+    path: testInfo.outputPath('quiz-answered-mobile-dark.png'),
+    animations: 'disabled',
+  });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  expect(contrastRatio(...(await discColors(correctOption)))).toBeGreaterThanOrEqual(4.5);
+  await quiz.screenshot({
+    path: testInfo.outputPath('quiz-answered-mobile-light.png'),
+    animations: 'disabled',
+  });
   expect(mistakePosts).toBe(0);
   expect(errors).toEqual([]);
 });
@@ -5959,20 +6035,19 @@ test('OpenUI dashboard filters the summary, chart and table together', async ({
   await expect(hours).toContainText('11');
   await expect(table.getByRole('row')).toHaveCount(4);
 
-  const expandDashboard = page.getByRole('button', { name: 'Expand interactive result' });
+  const expandDashboard = page.getByRole('button', {
+    name: /^(Expand|Collapse) interactive result$/,
+  });
   await expect(expandDashboard).toHaveCount(1);
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
   await expandDashboard.click();
-  const expandedDashboard = page.getByRole('dialog', { name: 'Interactive result' });
-  await expect(expandedDashboard).toBeVisible();
-  const closeDashboard = expandedDashboard.getByRole('button', {
-    name: 'Close expanded interactive result',
-  });
-  expect((await closeDashboard.boundingBox())?.x).toBeLessThan(64);
+  await expect(expandDashboard).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('dialog', { name: 'Interactive result' })).toHaveCount(0);
   await expect(subject).toBeVisible();
+  expect((await page.locator('[data-surface]').boundingBox())?.width).toBeLessThanOrEqual(390);
   await page.screenshot({ path: testInfo.outputPath('openui-expanded-mobile.png') });
-  await page.keyboard.press('Escape');
-  await expect(expandedDashboard).toHaveCount(0);
+  await expandDashboard.press('Enter');
+  await expect(expandDashboard).toHaveAttribute('aria-expanded', 'false');
   await subject.selectOption('Physics');
   await expect(hours).toContainText('6');
   await expect(chart.locator('[role="img"] svg')).toContainText('Optics');
@@ -6193,12 +6268,11 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await block.getByText('Cosine', { exact: true }).first().click();
   await expect(modeMetric).toContainText('Cosine');
   await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(2);
-  const openUiExpand = block.getByRole('button', { name: 'Expand interactive result' });
   const openUiToggle = block.locator('button[aria-expanded]');
-  await expect(openUiExpand).toBeVisible();
-  await openUiExpand.click();
-  const expandedBlock = page.getByRole('dialog', { name: 'Interactive OpenUI result' });
-  await expect(expandedBlock).toBeVisible();
+  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'false');
+  await openUiToggle.click();
+  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('dialog', { name: 'Interactive OpenUI result' })).toHaveCount(0);
   await expect(openUiToggle).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('openui-expanded.png') });
   await chartStage.press('Shift+F10');
@@ -6207,56 +6281,36 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(expandedData).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(expandedData).toBeHidden();
-  await expect(expandedBlock).toBeVisible();
+  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(chartStage).toBeFocused();
   await slider.press('ArrowRight');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
   const manualFollowUp = page.getByRole('textbox', { name: 'Follow up' });
+  await expect(manualFollowUp).toBeVisible();
   await manualFollowUp.fill('What is the current chart state?');
   await page.getByRole('button', { name: 'Send message' }).click();
-  const responsePreview = expandedBlock.getByRole('button', { name: /Response in progress/ });
-  await expect(responsePreview).toBeVisible();
-  await expect(responsePreview).toContainText('Thinking');
+  await expect(page.getByText('What is the current chart state?', { exact: true })).toBeVisible();
   finishResponse();
-  const completedPreview = expandedBlock.getByRole('button', { name: /Show response/ });
-  await expect(completedPreview).toBeVisible();
-  await expect(completedPreview).toContainText('The slope is 2. The derivative is 2x.');
+  await expect(page.getByText('The slope is')).toBeVisible();
+  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'true');
   await page.screenshot({ path: testInfo.outputPath('openui-expanded-response.png') });
-  await completedPreview.click();
-  const chatSheet = page.getByRole('dialog', { name: 'Conversation' });
-  await expect(chatSheet).toBeVisible();
-  await expect(chatSheet.getByText(/current chart state/)).toBeVisible();
-  await expect(chatSheet.getByText(/The slope is/)).toBeVisible();
-  await expect(expandedBlock).toBeVisible();
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
   await page.screenshot({
-    path: testInfo.outputPath('openui-expanded-chat-sheet-light.png'),
+    path: testInfo.outputPath('openui-expanded-light.png'),
     animations: 'disabled',
   });
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(chatSheet).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Interactive OpenUI result' })).toHaveCount(0);
+  await expect(manualFollowUp).toBeVisible();
   await page.screenshot({
-    path: testInfo.outputPath('openui-expanded-chat-sheet.png'),
+    path: testInfo.outputPath('openui-expanded-mobile.png'),
     animations: 'disabled',
   });
-  await manualFollowUp.fill(
-    Array.from({ length: 14 }, (_, index) => `Draft line ${index}`).join('\n'),
-  );
-  const closeConversation = chatSheet.getByRole('button', { name: 'Close conversation' });
-  await expect
-    .poll(async () => (await closeConversation.boundingBox())?.y ?? -1)
-    .toBeGreaterThanOrEqual(0);
-  await manualFollowUp.fill('');
-  await closeConversation.click();
-  await expect(chatSheet).toHaveCount(0);
-  await expect(completedPreview).toBeFocused();
-  await expect(completedPreview).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('openui-expanded-response-mobile.png') });
-  await page.keyboard.press('Escape');
-  await expect(expandedBlock).toHaveCount(0);
+  await openUiToggle.press('Enter');
+  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(openUiToggle).toBeFocused();
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
   await expect(page.getByText('The slope is')).toBeVisible();
@@ -7630,6 +7684,74 @@ test('committed views stay with their own reply across replay, even with repeate
   expect(errors).toEqual([]);
 });
 
+test('generated site previews return focus to their preview action', async ({ page }) => {
+  const { errors } = await fixture(page);
+  const artifactId = '7d3f9915-3097-4bf4-8d7c-b28a224f6101';
+  await page.route('**/api/v2/chat/stream', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      body:
+        [
+          `data: ${JSON.stringify({ delta: 'Created the site.' })}`,
+          `event: tool_use\ndata: ${JSON.stringify([{ id: 'site-call', name: 'create_site', input: { title: 'Product tour', source: '<html></html>' } }])}`,
+          `event: tool_result\ndata: ${JSON.stringify({
+            id: 'site-call',
+            ok: true,
+            status: 'completed',
+            output: JSON.stringify({ id: artifactId, title: 'Product tour' }),
+          })}`,
+          'data: [DONE]',
+        ].join('\n\n') + '\n\n',
+    }),
+  );
+  await page.route(`**/api/v2/artifacts/${artifactId}`, (route) =>
+    route.fulfill({
+      json: {
+        id: artifactId,
+        type: 'site',
+        title: 'Product tour',
+        language: 'html',
+        source:
+          '<!doctype html><html><head><title>Product tour</title></head><body><h1>Product tour</h1><button>Tour action</button></body></html>',
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    }),
+  );
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('Build a product tour.');
+  await composer.press('Enter');
+  const trigger = page.getByRole('button', { name: 'Preview', exact: true });
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  const preview = page.getByRole('dialog', { name: 'Product tour' });
+  await expect(preview).toBeVisible();
+  const site = page.frameLocator('iframe[title="Product tour"]');
+  await expect(site.getByRole('heading', { name: 'Product tour' })).toBeVisible();
+  await site.getByRole('button', { name: 'Tour action' }).focus();
+  await page.keyboard.press('Tab');
+  const focusBridge = preview.locator('[data-focus-bridge]');
+  await expect(focusBridge).toBeFocused();
+  await expect(focusBridge).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(preview).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Array.from(document.body.children).some(
+          (element) => element instanceof HTMLElement && element.inert,
+        ),
+      ),
+    )
+    .toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test('execution files preview from live and saved code tool output', async ({ page }, testInfo) => {
   const { errors } = await fixture(page);
   let rawFetches = 0;
@@ -7671,6 +7793,7 @@ test('execution files preview from live and saved code tool output', async ({ pa
         body:
           '<!doctype html><html><head><title>report</title></head><body>' +
           '<h1>Execution report</h1><p id="marker">Static preview</p>' +
+          '<button>First inside action</button><button>Last inside action</button>' +
           '<script>document.getElementById("marker").textContent="unexpected";</script></body></html>',
       });
     }
@@ -7742,7 +7865,7 @@ test('execution files preview from live and saved code tool output', async ({ pa
     'values.csv',
   );
   await previewReport.click();
-  const panel = page.getByRole('complementary', { name: 'File preview' });
+  const panel = page.getByRole('dialog', { name: 'File preview' });
   await expect(panel).toBeVisible();
   const frame = panel.locator('iframe[title="report.html"]');
   await expect(frame).toHaveAttribute('sandbox', '');
@@ -7752,6 +7875,22 @@ test('execution files preview from live and saved code tool output', async ({ pa
   await expect(report.getByText('Static preview', { exact: true })).toBeVisible();
   await expect(report.getByText('unexpected')).toHaveCount(0);
   expect(rawFetches).toBeGreaterThan(0);
+  await report.getByRole('button', { name: 'Last inside action' }).focus();
+  await page.keyboard.press('Tab');
+  const focusBridge = panel.locator('[data-focus-bridge]');
+  await expect(focusBridge).toBeFocused();
+  await expect(focusBridge).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect
+    .poll(() =>
+      panel.evaluate(
+        (node) =>
+          node.contains(document.activeElement) &&
+          document.activeElement?.tagName !== 'IFRAME' &&
+          document.activeElement?.textContent !== 'Return to preview controls',
+      ),
+    )
+    .toBe(true);
   await panel.getByRole('button', { name: 'Close file preview' }).click();
   await expect(panel).toHaveCount(0);
   await expect(previewReport).toBeFocused();
@@ -7804,7 +7943,9 @@ test('execution files preview from live and saved code tool output', async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/a/exec-fixture');
   await previewCsv.click();
-  await expect(page.getByRole('dialog').getByText('Apples,6')).toBeVisible();
+  const sharedPreview = page.locator('[data-fullscreen-file-preview]');
+  await expect(sharedPreview.getByText('Apples,6')).toBeVisible();
+  await expect(sharedPreview).toHaveAttribute('role', 'dialog');
   expect(errors).toEqual([]);
 });
 
@@ -8588,6 +8729,14 @@ test('workbench previews files, offers connected apps and reads pages', async ({
             kind: 'csv',
             uploadedAt: '2026-12-10T00:00:00.000Z',
           },
+          {
+            id: 'file-page',
+            name: 'page.html',
+            mimeType: 'text/html',
+            size: 320,
+            kind: 'text',
+            uploadedAt: '2026-12-10T00:00:00.000Z',
+          },
         ],
       },
     }),
@@ -8601,6 +8750,19 @@ test('workbench previews files, offers connected apps and reads pages', async ({
         mimeType: 'text/plain',
         kind: 'text',
         text: 'Derivative rules summary',
+        truncated: false,
+      },
+    }),
+  );
+  await page.route('**/api/v2/files/file-page/content', (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        id: 'file-page',
+        name: 'page.html',
+        mimeType: 'text/html',
+        kind: 'text',
+        text: '<!doctype html><html><body><h1>Inline page preview</h1><button>Page action</button></body></html>',
         truncated: false,
       },
     }),
@@ -8644,6 +8806,14 @@ test('workbench previews files, offers connected apps and reads pages', async ({
   await row.click();
   await expect(panel.getByText('Derivative rules summary')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Attach to chat' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Back', exact: true }).click();
+
+  await search.fill('page');
+  await panel.getByRole('button', { name: 'page.html' }).click();
+  await expect(
+    page.frameLocator('iframe[title="page.html"]').getByRole('heading', { name: 'Inline page preview' }),
+  ).toBeVisible();
+  await expect(panel.locator('[data-focus-bridge]')).toHaveCount(0);
   await panel.getByRole('button', { name: 'Back', exact: true }).click();
 
   // A URL opens the readable-page view, which cites itself into the draft.
@@ -9047,11 +9217,16 @@ test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({
   await expect(values).toHaveText(['10', '2', '1.2', '1.15', '0', '-2', '-10', '', '']);
   await page.getByRole('button', { name: 'Show fewer rows' }).press('Enter');
   await expect(allRows).toBeFocused();
-  const expand = page.getByRole('button', { name: 'Expand interactive result' });
+  const expand = page.getByRole('button', {
+    name: /^(Expand|Collapse) interactive result$/,
+  });
+  await expect(expand).toHaveAttribute('aria-expanded', 'false');
   await expand.click();
+  await expect(expand).toHaveAttribute('aria-expanded', 'true');
   await expect(values).toHaveCount(9);
   await expect(allRows).toBeHidden();
-  await page.keyboard.press('Escape');
+  await expand.press('Enter');
+  await expect(expand).toHaveAttribute('aria-expanded', 'false');
   await expect(expand).toBeFocused();
   await expect(values).toHaveText(['10', '2', '1.2', '1.15', '0', '-2']);
   expect(wasSent()).toBe(false);

@@ -1,151 +1,220 @@
 .page {
   min-height: 100dvh;
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
   background: var(--mantine-color-body);
+  color: var(--sc-text);
 }
+
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--sc-sp-3);
-  flex-wrap: wrap;
-  margin: max(var(--sc-sp-6), env(safe-area-inset-top)) var(--sc-view-gutter) 0;
+  min-height: var(--sc-topbar-height);
+  padding: max(var(--sc-sp-3), env(safe-area-inset-top)) var(--sc-view-gutter) 0;
 }
+
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  min-height: 2.75rem;
+  min-height: var(--sc-control-touch);
   color: inherit;
-  font-family: var(--sc-font-display);
   font-size: var(--sc-fs-lg);
   font-weight: var(--sc-weight-bold);
   text-decoration: none;
 }
-.form {
-  width: min(22rem, calc(100% - 2 * var(--sc-view-gutter)));
-  margin: auto;
-  padding-block: clamp(var(--sc-sp-4), 4vh, 2.75rem) var(--sc-page-bottom);
+
+.main {
+  display: grid;
+  justify-items: center;
+  min-height: 0;
+  padding: clamp(var(--sc-sp-8), 8svh, 6rem) var(--sc-view-gutter) var(--sc-page-bottom);
 }
+
+.authPanel {
+  display: grid;
+  gap: var(--sc-sp-5);
+  width: min(100%, 24rem);
+  min-width: 0;
+}
+
+.intro {
+  display: grid;
+  justify-items: center;
+  gap: var(--sc-sp-2);
+  text-align: center;
+}
+
 .title {
-  margin: 0 0 0.4rem;
-  font-family: var(--sc-font-display);
-  font-size: clamp(1.6rem, 4vw, 2rem);
-  line-height: 1.2;
+  margin: 0;
+  font-size: clamp(1.75rem, 5vw, 2rem);
+  line-height: 1.18;
   font-weight: var(--sc-weight-bold);
-  letter-spacing: 0;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
 }
-.signInAction.signInAction {
-  min-block-size: max(3rem, var(--sc-control-touch));
+
+:lang(zh) .title {
+  letter-spacing: normal;
 }
-.signInAction.signInAction {
-  padding-inline: var(--sc-sp-4);
+
+.subtitle {
+  max-inline-size: 36ch;
+  margin: 0;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-ui);
+  line-height: var(--sc-leading-normal);
+  text-wrap: pretty;
 }
-.signInAction :global(.mantine-Button-label) {
-  white-space: normal;
+
+.oauthList,
+.credentials {
+  display: grid;
+  gap: var(--sc-sp-3);
 }
+
+.providerIcon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
 .githubMark {
   display: block;
-  inline-size: 1em;
-  block-size: 1em;
-  flex-shrink: 0;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
   background: currentColor;
   mask: url('../plugins/github.svg') center / contain no-repeat;
 }
+
 @media (forced-colors: active) {
   .githubMark {
     forced-color-adjust: none;
     background: ButtonText;
   }
 }
-/* Paint the input shell, not the editable child inside PasswordInput. */
-.credentials :is(:global(.mantine-TextInput-input), :global(.mantine-PasswordInput-input)) {
-  min-block-size: max(3rem, var(--sc-control-touch));
-  background: var(--sc-canvas);
-  border-color: var(--sc-line-strong);
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-sp-3);
+  color: var(--sc-faint);
+  font-size: var(--sc-fs-sm);
 }
-.credentials
-  :is(:global(.mantine-TextInput-input), :global(.mantine-PasswordInput-input)):focus-within {
-  border-color: var(--sc-focus);
+
+.divider::before,
+.divider::after {
+  flex: 1;
+  block-size: 1px;
+  background: var(--sc-line-soft);
+  content: '';
 }
-.signInAction.signInAction[type='submit']:not(:disabled) {
-  background: var(--sc-brand-fill);
-  color: var(--sc-on-action);
+
+.field {
+  display: grid;
+  gap: var(--sc-sp-1-5);
+  min-width: 0;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-medium);
 }
-.signInAction.signInAction[type='submit']:not(:disabled):hover {
-  background: var(--sc-brand-hover);
+
+.field > span {
+  padding-inline-start: var(--sc-sp-2);
 }
-.form :is(a, button)[data-auth-link] {
+
+.credentials :global([data-turnstile='ready']) {
+  display: flex;
+  justify-content: center;
+  margin-block-start: calc(-1 * var(--sc-sp-1));
+}
+
+.primaryAction {
+  margin-block-start: var(--sc-sp-1);
+}
+
+.codeRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--sc-sp-2-5);
+}
+
+.authLinks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sc-sp-1) var(--sc-sp-4);
+}
+
+.textButton {
   display: inline-flex;
   align-items: center;
-  align-self: center;
-  color: inherit;
-  min-height: 2.75rem;
-  font-size: var(--sc-fs-sm);
+  justify-content: center;
+  min-height: var(--sc-control-touch);
+  padding: 0 var(--sc-sp-1);
+  border: 0;
+  border-radius: var(--sc-radius-row);
+  background: transparent;
+  color: var(--sc-link);
+  font: inherit;
+  font-size: var(--sc-fs-md);
+  text-decoration: underline;
   text-underline-offset: 0.16em;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
 }
-.recovery {
-  margin-block: -0.4rem;
+
+.textButton:hover {
+  color: var(--sc-text);
 }
-@media (min-width: 48em) and (min-height: 40em) {
-  .form {
-    padding-block-end: clamp(4rem, 14vh, 8rem);
+
+.switchMode,
+.agreement {
+  margin: 0;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  line-height: var(--sc-leading-normal);
+  text-align: center;
+}
+
+.switchMode .textButton {
+  min-height: 0;
+  padding-inline: var(--sc-sp-0-5);
+}
+
+.agreement {
+  max-inline-size: 34ch;
+  margin: var(--sc-sp-4) auto 0;
+  color: var(--sc-faint);
+  font-size: var(--sc-fs-sm);
+}
+
+.agreement a {
+  color: inherit;
+  text-underline-offset: 0.14em;
+}
+
+@media (max-width: 30em) {
+  .main {
+    padding-block-start: clamp(var(--sc-sp-6), 5svh, 4rem);
   }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .form {
-    animation: global(sc-enter) var(--sc-motion-standard) var(--sc-ease-out) both;
+
+  .codeRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .codeRow > button {
+    width: 100%;
   }
 }
 
-.methodPage {
-  width: min(24rem, calc(100% - 2 * var(--sc-view-gutter)));
-  margin-inline: auto;
-  padding-block: clamp(var(--sc-sp-12), 12svh, 7rem) var(--sc-page-bottom);
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--sc-sp-6);
-}
-.methodIntro {
-  text-align: center;
-}
-.methodIntro .title {
-  font-family: var(--sc-font-ui);
-  margin: 0;
-}
-.methodAgreement {
-  margin: var(--sc-sp-6) auto 0;
-  max-inline-size: 32ch;
-  color: var(--sc-dimmed);
-  line-height: var(--sc-leading-normal);
-}
-.methodAgreement a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.14em;
-}
-.methodList {
-  margin-block-start: var(--sc-sp-2);
-}
-.methodList .signInAction.signInAction {
-  background: transparent;
-  font-size: var(--sc-fs-ui);
-}
-.methodList .githubMark {
-  inline-size: var(--sc-fs-lg);
-  block-size: var(--sc-fs-lg);
-}
-.methodList .signInAction.signInAction:hover {
-  background: var(--sc-hover);
-}
-.methodRegistration {
-  text-align: center;
-  color: var(--sc-dimmed);
-}
-.methodRegistration button {
-  color: var(--sc-text);
-  padding-inline: var(--sc-sp-1);
-  min-block-size: var(--sc-control-touch);
+@media (prefers-reduced-motion: no-preference) {
+  .authPanel {
+    animation: global(sc-enter) var(--sc-motion-standard) var(--sc-ease-out) both;
+  }
 }

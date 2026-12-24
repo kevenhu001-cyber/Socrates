@@ -1532,7 +1532,7 @@ html[data-show-grid='true'] .main {
   .navLink[href='/learning'] {
     view-transition-name: chat-directory;
   }
-  button[aria-haspopup='menu'] {
+  button[data-workspace-more] {
     view-transition-name: chat-more;
   }
 }

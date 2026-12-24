@@ -34,7 +34,7 @@ function loadFailure(cause: unknown, citation: boolean): PdfFailure {
       status === 503 || status === 504) return 'source-temporary';
   return 'load';
 }
-type ReadingPlace = { page: number; zoomIndex: number; x: number; y: number };
+type ReadingPlace = { page: number; zoomIndex: number; x: number; y: number; atStartY?: boolean };
 
 // Keep the visible paper's centre, not pixels from a canvas that changes size on zoom.
 function centre(frame: HTMLDivElement, canvas: HTMLCanvasElement) {
@@ -42,9 +42,14 @@ function centre(frame: HTMLDivElement, canvas: HTMLCanvasElement) {
   const box = frame.getBoundingClientRect();
   const x = box.left - left;
   const y = box.top - top;
+  const startX = Math.max(x, 0);
+  const endX = Math.min(x + frame.clientWidth, width);
+  const startY = Math.max(y, 0);
+  const endY = Math.min(y + frame.clientHeight, height);
   return {
-    x: (Math.max(x, 0) + Math.min(x + frame.clientWidth, width)) / (2 * width),
-    y: (Math.max(y, 0) + Math.min(y + frame.clientHeight, height)) / (2 * height),
+    x: (startX + endX) / (2 * width),
+    y: (startY + endY) / (2 * height),
+    atStartY: startY <= 1,
   };
 }
 
@@ -171,10 +176,15 @@ function PdfReader({
       host.replaceChildren(canvas);
       const saved = place.current;
       if (saved?.page === page) {
-        viewport.scrollTo(
-          canvas.offsetLeft + saved.x * canvas.clientWidth - viewport.clientWidth / 2,
-          canvas.offsetTop + saved.y * canvas.clientHeight - viewport.clientHeight / 2,
-        );
+        const centerX = canvas.offsetLeft + saved.x * canvas.clientWidth - viewport.clientWidth / 2;
+        const centerY = canvas.offsetTop + saved.y * canvas.clientHeight - viewport.clientHeight / 2;
+        /* A resize can turn a top-aligned page into one taller than the viewport.
+           Being at the top is a reading position in its own right, not a
+           request to centre the enlarged page, so keep the reading start
+           visible. Intentional zooms still preserve the centre the user was
+           inspecting. */
+        const y = saved.atStartY && saved.zoomIndex === zoomIndex ? 0 : centerY;
+        viewport.scrollTo(centerX, y);
       } else {
         viewport.scrollTo(0, 0);
       }

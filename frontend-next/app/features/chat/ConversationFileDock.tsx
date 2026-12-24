@@ -1,14 +1,14 @@
 import { Menu } from '@mantine/core';
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useLanguage } from '../../lib/language';
+import { useFullscreenDialog } from '../../lib/useFullscreenDialog';
 import { IconButton } from '../../ui/IconButton';
 import { Skeleton } from '../../ui/Skeleton';
 import {
   DownloadIcon,
-  ExpandIcon,
   ExternalLinkIcon,
   LibraryIcon,
-  SidebarIcon,
   XmarkIcon,
 } from '../../ui/icons';
 import { canOpenOriginal, downloadLibraryEntry } from '../library/preview/download';
@@ -65,47 +65,27 @@ export function ConversationOutputsMenu({
 
 export function ConversationFileDock({
   file,
-  docked,
-  expanded,
-  onExpand,
   onClose,
 }: {
   file: ConversationFile;
-  docked: boolean;
-  expanded: boolean;
-  onExpand: () => void;
   onClose: () => void;
 }) {
   const t = useLanguage();
   const close = t({ en: 'Close file preview', zh: '关闭文件预览' });
   const download = t({ en: 'Download file', zh: '下载文件' });
   const original = t({ en: 'Open original in a new tab', zh: '在新标签页打开原文件' });
-  const expand = expanded
-    ? t({ en: 'Restore split view', zh: '恢复分栏' })
-    : t({ en: 'Expand file preview', zh: '展开文件预览' });
-  const closeButton = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!docked) return;
-    // The source menu has its own focus restoration; move focus after it closes.
-    const frame = window.requestAnimationFrame(() =>
-      closeButton.current?.focus({ preventScroll: true }),
-    );
-    return () => window.cancelAnimationFrame(frame);
-  }, [docked, file.entry.key]);
+  const trapFocus = useFullscreenDialog();
 
   const preview = (
     <Suspense
       fallback={
-        docked ? (
-          <div
-            className={styles.loading}
-            role="status"
-            aria-label={t({ en: 'Loading file preview', zh: '正在加载文件预览' })}
-          >
-            <Skeleton style={{ height: '100%' }} />
-          </div>
-        ) : null
+        <div
+          className={styles.loading}
+          role="status"
+          aria-label={t({ en: 'Loading file preview', zh: '正在加载文件预览' })}
+        >
+          <Skeleton style={{ height: '100%' }} />
+        </div>
       }
     >
       <Preview
@@ -114,19 +94,22 @@ export function ConversationFileDock({
         entry={file.entry}
         t={t}
         generated={file.generated}
-        embedded={docked}
+        embedded
+        contained
         onClose={onClose}
       />
     </Suspense>
   );
-  if (!docked) return preview;
-
-  return (
+  return createPortal(
     <aside
+      ref={trapFocus}
+      tabIndex={-1}
       className={styles.dock}
+      role="dialog"
+      aria-modal="true"
       aria-label={t({ en: 'File preview', zh: '文件预览' })}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) {
+        if (event.key === 'Escape') {
           event.stopPropagation();
           onClose();
         }
@@ -157,21 +140,15 @@ export function ConversationFileDock({
           >
             <DownloadIcon size={17} />
           </IconButton>
-          <IconButton
-            compact
-            aria-label={expand}
-            title={expand}
-            aria-pressed={expanded}
-            onClick={onExpand}
-          >
-            {expanded ? <SidebarIcon size={17} /> : <ExpandIcon size={17} />}
-          </IconButton>
-          <IconButton compact ref={closeButton} aria-label={close} title={close} onClick={onClose}>
+          <IconButton compact aria-label={close} title={close} onClick={onClose}>
             <XmarkIcon size={17} />
           </IconButton>
         </div>
       </header>
-      <div className={styles.body}>{preview}</div>
-    </aside>
+      <div className={styles.body} tabIndex={-1} data-autofocus>
+        {preview}
+      </div>
+    </aside>,
+    document.body,
   );
 }
