@@ -17,6 +17,7 @@ import {
   getToolProtocolRecoveryPrompt,
 } from '../../../lib/prompts.js';
 import { createUiPhotos } from '../../../services/intelligentUiPhotos.js';
+import { createInlineUiFenceScanner } from '../../../services/intelligentUiFenceScanner.js';
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import {
   estimateTokens,
@@ -200,6 +201,10 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     return { prompt_tokens: usagePromptTotal, completion_tokens: usageCompletionTotal };
   }
 
+  /* Hoisted for the finalizer: the scanner itself is created once photos
+     exists, but the flush must run on every exit path. */
+  let inlineScanner: ReturnType<typeof createInlineUiFenceScanner> | null = null;
+  const pendingInlineCommits = new Set<Promise<unknown>>();
   try {
     /* ─── Tool-calling loop ─────────────────────────────────────────
      * The LLM may decide mid-stream to call a native tool. We run
@@ -312,6 +317,84 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
        note and the continuation user-notes instead, and compliant upstreams
        enforce it through tool_choice 'none'. */
     const photos = createUiPhotos(toolPolicy, abortController.signal);
+    /* Inline single-pass Intelligent UI (ADR 0031): watch the answer text
+       stream for ```sui fences and raise them to first-class surfaces. The
+       scanner is turn-scoped (text accumulates across hops) and sees exactly
+       the bytes appended to fullText, so its offsets are fullText coordinates. */
+    let allowPhotosInline = false;
+    let inlineSurfaceId: string | null = null;
+    let inlineSurfaceOffset = 0;
+    let inlineSurfaceSeq = 0;
+    let inlineBody = '';
+    /* Commits waiting on a bounded image lookup join the caption drain at
+       loop end, so turn.done never beats the merged nodes into the runtime. */
+    const stampInlineToolRecord = (
+      id: string,
+      textOffset: number,
+      nodes: import('@socrates/contracts').TurnUiNode[],
+    ) => {
+      /* Replay/shares/Android all rebuild surfaces from tool records. Stamping
+         the committed inline document as a render_intelligent_ui record keeps
+         every client on the existing wire contract — no client-side fallback
+         needs to know the fence ever was inline prose. Web dedups the surface
+         against this record by the shared id. */
+      executedToolCalls.push({
+        id,
+        name: TOOL_NAMES.renderIntelligentUi,
+        input: { version: 1, nodes },
+        textOffset,
+        output: null,
+        status: 'completed',
+        isError: false,
+        /* Not a model-invoked action: the marker keeps retrospective
+           summaries and activity counts honest while the record still
+           positions the surface for replay, Android and shares. Clients
+           ignore unknown fields per the wire contract. */
+        uiInline: true,
+      });
+    };
+    inlineScanner =
+      process.env.INTELLIGENT_UI_INLINE === '0'
+        ? null
+        : createInlineUiFenceScanner({
+            onOpen: (textOffset) => {
+              inlineSurfaceSeq += 1;
+              inlineSurfaceId = `inline-${turnId ?? 'turn'}-${inlineSurfaceSeq}`;
+              inlineSurfaceOffset = textOffset;
+              inlineBody = '';
+              turnEvents.inlineUiOpen(inlineSurfaceId, textOffset);
+            },
+            onBody: (text) => {
+              if (!inlineSurfaceId) return;
+              inlineBody += text;
+              turnEvents.inlineUiBody(inlineSurfaceId, inlineBody, (node, patch) =>
+                photos.preview(node, allowPhotosInline, patch),
+              );
+            },
+            onClose: (explicit) => {
+              if (!inlineSurfaceId) return;
+              const closed = turnEvents.inlineUiClose(inlineSurfaceId, explicit, async (nodes) => {
+                // resolve mutates the array in place and returns void.
+                await photos.resolve(nodes, allowPhotosInline);
+                return nodes;
+              });
+              const id = inlineSurfaceId;
+              const offset = inlineSurfaceOffset;
+              if (closed) {
+                if (closed.pending) {
+                  const task = closed.pending.then((nodes) =>
+                    stampInlineToolRecord(id, offset, nodes),
+                  );
+                  pendingInlineCommits.add(task);
+                  void task.finally(() => pendingInlineCommits.delete(task));
+                } else {
+                  stampInlineToolRecord(id, offset, closed.nodes);
+                }
+              }
+              inlineSurfaceId = null;
+              inlineBody = '';
+            },
+          });
     const captionPrompt = toolCtx.toolDefs.length ? await getToolActivityCaptionPrompt() : null;
     let offeredSurface: {
       names: string[];
@@ -334,6 +417,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         toolsAllowed &&
         activeToolNames.includes(TOOL_NAMES.imageSearch) &&
         activeToolNames.includes(TOOL_NAMES.renderIntelligentUi);
+      allowPhotosInline = allowPhotos;
       const activeToolDefs = withActivityCaptions(definitions, captionPrompt);
       const proseOnly = continuingAnswer;
       const citationSealedHop = citationSealed && !proseOnly;
@@ -435,6 +519,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         if (!citationSealedHop) {
           fullText += chunk;
           state.fullText = fullText;
+          inlineScanner?.push(chunk);
           emitter.content(chunk);
         }
         completionTokens = estimateTokens(fullText);
@@ -900,6 +985,13 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       // hop, so no terminal error is emitted here.
     }
   } finally {
+    /* End of the answer stream: an unclosed inline fence auto-closes so its
+       partial program still commits; an interrupted turn keeps partial work. */
+    try {
+      inlineScanner?.flush();
+    } catch {
+      /* empty-catch: intentional — a malformed trailing program must not break turn finalization */
+    }
     Object.assign(state, {
       fullText,
       fullReasoning,
@@ -915,11 +1007,14 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
      frames after the final event — pointless on this connection but still
      stamped for the reload. A short drain catches the common fast-finish
      without holding the stream open for a slow provider. */
-  if (pendingToolSummaries.size) {
+  if (pendingToolSummaries.size || pendingInlineCommits.size) {
     const drain = new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, 2500);
       timer.unref?.();
     });
-    await Promise.race([Promise.allSettled([...pendingToolSummaries]), drain]);
+    await Promise.race([
+      Promise.allSettled([...pendingToolSummaries, ...pendingInlineCommits]),
+      drain,
+    ]);
   }
 }

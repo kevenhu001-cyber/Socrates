@@ -485,7 +485,7 @@ export function createUiCompiler() {
     const allowed = layout
       ? ['title', 'columns']
       : type === 'button'
-        ? ['onClick']
+        ? ['onClick', 'followUp']
         : type === 'slider'
           ? ['bind', 'min', 'max', 'step', 'label']
           : type === 'toggle'
@@ -512,6 +512,11 @@ export function createUiCompiler() {
         const target = setters.get(arg.body.callee.name);
         if (!target) invalid();
         row.action = { type: 'set', key: target, value: value(arg.body.arguments[0]) };
+      } else if (key === 'followUp') {
+        /* Conversation-driving companion to the state-changing onClick: the
+           button sends its text as a follow-up turn — the label declares the
+           intent, so the reader's click is the confirmation. */
+        row.action = { type: 'follow_up', text: value(arg) };
       } else if (key === 'bind') {
         if (
           arg.type !== 'Identifier' ||
@@ -523,7 +528,10 @@ export function createUiCompiler() {
     }
     if (
       ((type === 'slider' || type === 'toggle') && !row.bind) ||
-      (type === 'button' && !row.action)
+      (type === 'button' && !row.action) ||
+      /* A button is one action. Both attributes present means the later one
+         would silently overwrite the earlier — reject instead of guessing. */
+      (type === 'button' && seen.has('onClick') && seen.has('followUp'))
     )
       invalid();
     nodes.push(row);

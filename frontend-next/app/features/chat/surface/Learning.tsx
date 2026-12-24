@@ -11,6 +11,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
+import type { Components } from 'react-markdown';
 import type { IntelligentUiNode } from '@socrates/core/intelligentUi';
 import {
   learningUiIssues,
@@ -35,7 +36,6 @@ import { apiLegacy } from '../../../lib/api';
 import { SessionIdContext, TranscriptReadOnlyContext } from '../sessionContext';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
-import { CheckIcon, XmarkIcon } from '../../../ui/icons';
 
 /**
  * Learning cards (`type: "learning"`).
@@ -46,6 +46,20 @@ import { CheckIcon, XmarkIcon } from '../../../ui/icons';
  * surface, not the tutor's full-screen scaffolds. Quiz grading stays shared;
  * incorrect answers are also written to the cross-session mistake store.
  */
+
+const explanationComponents: Components = {
+  a: ({ node: _node, href, ...props }) => {
+    void _node;
+    const external = typeof href === 'string' && /^https?:\/\//i.test(href);
+    return (
+      <a
+        href={href}
+        {...props}
+        {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+      />
+    );
+  },
+};
 
 function useStrings() {
   const language = usePreferences((state) => state.language);
@@ -94,7 +108,6 @@ function Quiz({ card }: { card: LearningUiNode }) {
   const options = card.options ?? [];
   const multi = Boolean(card.multi);
   const answered = state.phase === 'answered';
-  const picked = options.filter((option) => state.selected.includes(option.letter));
   const keepKeyboardFocus = (
     event: MouseEvent<HTMLButtonElement>,
     next: 'feedback' | 'choices',
@@ -207,28 +220,34 @@ function Quiz({ card }: { card: LearningUiNode }) {
       >
         {options.map((option) => {
           const mark = quizOptionMark(option.letter, state, key);
+          const explanation =
+            answered &&
+            option.explanation &&
+            (state.selected.includes(option.letter) || key.includes(option.letter))
+              ? option.explanation
+              : null;
           return (
-            <button
-              key={option.letter}
-              type="button"
-              className={styles.surfaceLearnOption}
-              data-mark={mark}
-              data-letter={option.letter}
-              aria-pressed={state.selected.includes(option.letter)}
-              aria-keyshortcuts={option.letter}
-              onClick={() => pick(option.letter)}
-            >
-              <span className={styles.surfaceLearnLetter}>{option.letter}</span>
-              <span className={styles.surfaceLearnOptionText}>
-                <RichText text={option.text} inline />
-              </span>
-              {(mark === 'correct' || mark === 'missed') && (
-                <CheckIcon size={16} className={styles.surfaceLearnOptionVerdict} />
+            <div key={option.letter} className={styles.surfaceLearnOptionItem}>
+              <button
+                type="button"
+                className={styles.surfaceLearnOption}
+                data-mark={mark}
+                data-letter={option.letter}
+                aria-pressed={state.selected.includes(option.letter)}
+                aria-keyshortcuts={option.letter}
+                onClick={() => pick(option.letter)}
+              >
+                <span className={styles.surfaceLearnLetter}>{option.letter}</span>
+                <span className={styles.surfaceLearnOptionText}>
+                  <RichText text={option.text} inline />
+                </span>
+              </button>
+              {explanation && (
+                <div className={styles.surfaceLearnOptionExplanation}>
+                  <RichText text={explanation} components={explanationComponents} />
+                </div>
               )}
-              {mark === 'incorrect' && (
-                <XmarkIcon size={16} className={styles.surfaceLearnOptionVerdict} />
-              )}
-            </button>
+            </div>
           );
         })}
       </div>
@@ -237,6 +256,8 @@ function Quiz({ card }: { card: LearningUiNode }) {
           <Button
             size="compact-sm"
             radius="xl"
+            variant="outline"
+            color="gray"
             className={styles.surfaceLearnAction}
             disabled={!state.selected.length}
             onClick={settle}
@@ -269,7 +290,8 @@ function Quiz({ card }: { card: LearningUiNode }) {
               {state.verdict === 'incorrect' && (
                 <Button
                   size="compact-xs"
-                  variant="light"
+                  variant="outline"
+                  color="gray"
                   radius="xl"
                   className={styles.surfaceLearnAction}
                   onClick={(event) => {
@@ -282,22 +304,12 @@ function Quiz({ card }: { card: LearningUiNode }) {
               )}
             </div>
           )}
-          {picked.map((option) =>
-            option.explanation ? (
-              <div key={option.letter} className={styles.surfaceLearnNote}>
-                <Text size="xs" c="dimmed">
-                  {strings.quizExplanation} · {option.letter}
-                </Text>
-                <RichText text={option.explanation} />
-              </div>
-            ) : null,
-          )}
           {card.explanation && (
             <div className={styles.surfaceLearnNote}>
               <Text size="xs" c="dimmed">
                 {strings.quizExplanation}
               </Text>
-              <RichText text={card.explanation} />
+              <RichText text={card.explanation} components={explanationComponents} />
             </div>
           )}
           {recordState === 'saving' && (

@@ -1,18 +1,17 @@
 import { useLanguage } from '../../lib/language';
 import { VisuallyHidden } from '@mantine/core';
-import { Modal } from '../../ui/Modal';
-import { useMediaQuery, useReducedMotion } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useQuery } from '@tanstack/react-query';
 import DOMPurify from 'dompurify';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Components } from 'react-markdown';
 import { apiResponse } from '../../lib/api';
-import { motion } from '../../lib/theme';
+import { useFullscreenDialog } from '../../lib/useFullscreenDialog';
 import { RichText } from '../../ui/RichText';
 import { IconButton } from '../../ui/IconButton';
-import { DownloadIcon, ExpandIcon, ExternalLinkIcon, XmarkIcon } from '../../ui/icons';
+import { DownloadIcon, ExternalLinkIcon, XmarkIcon } from '../../ui/icons';
 import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import { fetchFileContent } from './api';
 import { canOpenOriginal, downloadLibraryEntry } from './preview/download';
@@ -46,9 +45,19 @@ interface FilePreviewModalProps {
   generated?: boolean;
   /** A composer draft can be previewed without sending or uploading it. */
   localFile?: File;
+  /** Control that should receive keyboard focus after the full-screen surface closes. */
+  focusReturn?: { current: HTMLElement | null };
+  /** Whether static markup is inside a focus-contained dialog rather than inline content. */
+  contained?: boolean;
 }
 
-type FileProps = { entry: LibraryEntry; t: Translate; generated?: boolean; localFile?: File };
+type FileProps = {
+  entry: LibraryEntry;
+  t: Translate;
+  generated?: boolean;
+  localFile?: File;
+  contained?: boolean;
+};
 
 function Loading({ t, media = false }: { t: Translate; media?: boolean }) {
   return (
@@ -259,9 +268,27 @@ function OfficePreview({
   );
 }
 
+function focusDialogStart(from: HTMLElement) {
+  const dialog = from.closest('[role="dialog"]');
+  const target = dialog?.querySelector<HTMLElement>(
+    'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, audio[controls], video[controls], [contenteditable], [tabindex]:not([tabindex^="-"])',
+  );
+  target?.focus();
+}
+
 // Never execute markup in the app or grant it network access. Only the preview
 // is sanitized; source and download always contain the original.
-function StaticMarkup({ name, text }: { name: string; text: string }) {
+function StaticMarkup({
+  name,
+  text,
+  t,
+  contained,
+}: {
+  name: string;
+  text: string;
+  t: Translate;
+  contained: boolean;
+}) {
   const sanitized = DOMPurify.sanitize(text, {
     WHOLE_DOCUMENT: true,
     FORBID_TAGS: ['meta', 'base', 'link', 'iframe', 'frame', 'object', 'embed', 'form', 'script'],
@@ -276,13 +303,25 @@ function StaticMarkup({ name, text }: { name: string; text: string }) {
       ? sanitized.replace(/<head(?:\s[^>]*)?>/i, (tag) => tag + head)
       : head + sanitized);
   return (
-    <iframe
-      className={styles.frame}
-      title={name}
-      sandbox=""
-      referrerPolicy="no-referrer"
-      srcDoc={doc}
-    />
+    <>
+      <iframe
+        className={styles.frame}
+        title={name}
+        sandbox=""
+        referrerPolicy="no-referrer"
+        srcDoc={doc}
+      />
+      {contained && (
+        <button
+          type="button"
+          className={styles.focusBridge}
+          data-focus-bridge
+          onClick={(event) => focusDialogStart(event.currentTarget)}
+        >
+          {t({ en: 'Return to preview controls', zh: '返回预览控制栏' })}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -330,6 +369,7 @@ function TextPreview({
   generated,
   extracted,
   localFile,
+  contained,
 }: FileProps & { extracted?: boolean }) {
   const [view, setView] = useState<'preview' | 'source'>('preview');
   const artifact = entry.source === 'artifact';
@@ -405,7 +445,7 @@ function TextPreview({
             <MermaidDiagram code={text} />
           </Suspense>
         ) : (
-          <StaticMarkup name={entry.name} text={text} />
+          <StaticMarkup name={entry.name} text={text} t={t} contained={contained === true} />
         )
       ) : (
         <pre className={styles.text} data-plain={plain || undefined} dir="auto" tabIndex={0}>
@@ -459,8 +499,8 @@ function useDraftPreviewUrl(file?: File) {
   return preview?.file === file ? preview?.url : undefined;
 }
 
-/** The desktop chat and workbench supply their own title/actions. Library and
- * narrow chat use a focus-trapped dialog around the exact same renderer. */
+/** Desktop chat and the workbench supply their own title/actions. Other
+ * callers use the same renderer inside stable full-screen reading chrome. */
 export function FilePreviewModal({
   opened,
   entry,
@@ -469,8 +509,11 @@ export function FilePreviewModal({
   generated,
   embedded,
   localFile,
+  focusReturn,
+  contained,
 }: FilePreviewModalProps) {
   const localUrl = useDraftPreviewUrl(opened ? localFile : undefined);
+  const includeContained = contained ?? !embedded;
   const preview =
     opened && entry ? (
       <div key={entry.key} className={styles.viewer}>
@@ -480,21 +523,23 @@ export function FilePreviewModal({
           t={t}
           localFile={localFile}
           localUrl={localUrl}
+          contained={includeContained}
         />
       </div>
     ) : null;
   if (embedded) return preview;
   return (
-    <PreviewDialog
+    <FullscreenPreviewFrame
       opened={opened}
       entry={entry}
       t={t}
       onClose={onClose}
       localFile={localFile}
       localUrl={localUrl}
+      focusReturn={focusReturn}
     >
       {preview}
-    </PreviewDialog>
+    </FullscreenPreviewFrame>
   );
 }
 
@@ -503,37 +548,96 @@ export function PdfCitation({ title, page, reference }: {
 }) {
   const t = useLanguage();
   const trigger = useRef<HTMLButtonElement>(null);
-  const [phase, setPhase] = useState(0);
-  const opened = phase === 1;
-  const returnToAnswer = () => setPhase(2);
+  const [opened, setOpened] = useState(false);
+  const close = () => {
+    setOpened(false);
+  };
 
   return (
     <>
-      <button type="button" ref={trigger} aria-haspopup="dialog" title={title}
-        className={chatStyles.citationLink} onClick={() => setPhase(1)}>
+      <button
+        type="button"
+        ref={trigger}
+        aria-expanded={opened}
+        title={title}
+        className={chatStyles.citationLink}
+        onClick={() => setOpened((value) => !value)}
+      >
         <span>{title}</span> · {t({ en: `page ${page}`, zh: `第 ${page} 页` })}
       </button>
-      {phase !== 0 && (
-        <PreviewDialog opened={opened} entry={null} title={title} t={t}
-          onClose={returnToAnswer}
-          onExited={() => { setPhase(0); trigger.current?.focus(); }}>
-          {opened && (
-            <div className={styles.viewer}>
-              <PdfPreview
-                url={`/api/v2/files/citation/pdf-bytes#page=${page}`}
-                reference={reference}
-                onReturnToAnswer={returnToAnswer}
-                t={t}
-              />
-            </div>
-          )}
-        </PreviewDialog>
+      {opened && (
+        <CitationPreviewFrame
+          opened={opened}
+          onClose={close}
+          focusReturn={trigger}
+          label={t({ en: `${title} preview`, zh: `${title} 预览` })}
+        >
+          <span className={styles.citationPreviewHead}>
+            <span className={styles.name} title={title}>
+              {title} · {t({ en: `page ${page}`, zh: `第 ${page} 页` })}
+            </span>
+            <IconButton
+              className={styles.round}
+              title={t({ en: 'Close preview', zh: '关闭预览' })}
+              aria-label={t({ en: 'Close preview', zh: '关闭预览' })}
+              onClick={close}
+            >
+              <XmarkIcon size={18} />
+            </IconButton>
+          </span>
+          <span className={styles.citationPreviewBody} tabIndex={-1} data-autofocus>
+            <PdfPreview
+              url={`/api/v2/files/citation/pdf-bytes#page=${page}`}
+              reference={reference}
+              onReturnToAnswer={close}
+              t={t}
+            />
+          </span>
+        </CitationPreviewFrame>
       )}
     </>
   );
 }
 
-function PreviewDialog({
+function CitationPreviewFrame({
+  opened,
+  onClose,
+  focusReturn,
+  label,
+  children,
+}: {
+  opened: boolean;
+  onClose: () => void;
+  focusReturn?: { current: HTMLElement | null };
+  label: string;
+  children: React.ReactNode;
+}) {
+  const trapFocus = useFullscreenDialog(opened, focusReturn);
+  return createPortal(
+    <section
+      ref={trapFocus}
+      tabIndex={-1}
+      className={styles.citationPreview}
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      data-fullscreen-file-preview
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      {children}
+    </section>,
+    document.body,
+  );
+}
+
+/** Preview chrome for long-form reading: a solid full-screen surface with
+ * dialog focus containment, but no floating card or translucent backdrop. */
+function FullscreenPreviewFrame({
   opened,
   entry,
   t,
@@ -541,91 +645,86 @@ function PreviewDialog({
   children,
   localFile,
   localUrl,
+  focusReturn,
   title = entry?.name,
-  onExited,
 }: FilePreviewModalProps & {
-  children: React.ReactNode; localUrl?: string; title?: string; onExited?: () => void;
+  children: React.ReactNode; localUrl?: string; title?: string;
 }) {
-  const mobile = useMediaQuery('(max-width: 47.999em)');
-  const reducedMotion = useReducedMotion();
-  const [expanded, setExpanded] = useState(false);
   const open = t({ en: 'Open original', zh: '打开原文件' });
   const download = t({ en: 'Download', zh: '下载' });
-  const expand = expanded
-    ? t({ en: 'Restore', zh: '还原窗口' })
-    : t({ en: 'Expand', zh: '全屏预览' });
   const close = t({ en: 'Close preview', zh: '关闭预览' });
-  return (
-    <Modal.Root
-      opened={opened && Boolean(title)}
-      onClose={onClose}
-      centered
-      fullScreen={mobile || expanded}
-      onExitTransitionEnd={() => { setExpanded(false); onExited?.(); }}
-      size="min(62rem, 90vw)"
-      radius="var(--sc-radius-dialog)"
-      padding={0}
-      transitionProps={{ transition: 'fade-up', duration: reducedMotion ? 0 : motion.overlay }}
+  const trapFocus = useFullscreenDialog(opened, focusReturn);
+  if (!opened || !title) return null;
+  return createPortal(
+    <section
+      ref={trapFocus}
+      tabIndex={-1}
+      className={styles.fullPreview}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      data-fullscreen-file-preview
+      data-preview-kind={entry ? getPreviewKind(entry) : undefined}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
     >
-      <Modal.Overlay backgroundOpacity={0.38} />
-      <Modal.Content className={styles.dialog}>
-        <Modal.Header className={styles.header}>
-          <Modal.Title className={styles.name} title={title}>
-            {title}
-          </Modal.Title>
-          {entry && (
-            <div className={styles.actions}>
-              {!localFile && canOpenOriginal(entry) && (
+      <header className={styles.header}>
+        <h2 className={styles.name} title={title}>
+          {title}
+        </h2>
+        {entry && (
+          <div className={styles.actions}>
+            {!localFile && canOpenOriginal(entry) && (
+              <a
+                href={inlineFileUrl(entry.id)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={open}
+                aria-label={open}
+              >
+                <ExternalLinkIcon size={18} />
+              </a>
+            )}
+            {localFile ? (
+              localUrl && (
                 <a
-                  href={inlineFileUrl(entry.id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={open}
-                  aria-label={open}
-                >
-                  <ExternalLinkIcon size={18} />
-                </a>
-              )}
-              {localFile ? (
-                localUrl && (
-                  <a
-                    href={localUrl}
-                    download={localFile.name}
-                    title={download}
-                    aria-label={download}
-                  >
-                    <DownloadIcon size={19} />
-                  </a>
-                )
-              ) : (
-                <IconButton
+                  href={localUrl}
+                  download={localFile.name}
                   title={download}
                   aria-label={download}
-                  disabled={entry.source === 'artifact' && entry.sourceText == null}
-                  onClick={() => downloadLibraryEntry(entry)}
                 >
                   <DownloadIcon size={19} />
-                </IconButton>
-              )}
-            </div>
-          )}
-          {!mobile && (
-            <IconButton
-              className={styles.round}
-              title={expand}
-              aria-label={expand}
-              aria-pressed={expanded}
-              onClick={() => setExpanded(!expanded)}
-            >
-              <ExpandIcon size={18} />
-            </IconButton>
-          )}
-          <IconButton className={styles.round} title={close} aria-label={close} onClick={onClose}>
-            <XmarkIcon size={18} />
-          </IconButton>
-        </Modal.Header>
-        <Modal.Body className={styles.body}>{children}</Modal.Body>
-      </Modal.Content>
-    </Modal.Root>
+                </a>
+              )
+            ) : (
+              <IconButton
+                title={download}
+                aria-label={download}
+                disabled={entry.source === 'artifact' && entry.sourceText == null}
+                onClick={() => downloadLibraryEntry(entry)}
+              >
+                <DownloadIcon size={19} />
+              </IconButton>
+            )}
+          </div>
+        )}
+        <IconButton
+          className={styles.round}
+          title={close}
+          aria-label={close}
+          onClick={onClose}
+        >
+          <XmarkIcon size={18} />
+        </IconButton>
+      </header>
+      <div className={styles.body} tabIndex={-1} data-autofocus>
+        {children}
+      </div>
+    </section>,
+    document.body,
   );
 }

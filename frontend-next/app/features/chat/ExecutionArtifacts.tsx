@@ -82,12 +82,24 @@ export function TranscriptFilesProvider({
     }
     return uploaded;
   }, [messages]);
-  const [selected, select] = useState<ConversationFile | null>(null);
+  const [selected, select] = useState<{
+    file: ConversationFile;
+    origin?: HTMLElement;
+  } | null>(null);
   const [gallery, setGallery] = useState<ImageSelection | null>(null);
-  // Read-only shares don't mount a workspace. Keep their preview in a modal.
+  const selectInline: PreviewConversationFile = (file, origin) => select({ file, origin });
+  const closeInline = () => {
+    const origin = selected?.origin;
+    select(null);
+    if (!origin) return;
+    window.requestAnimationFrame(() => {
+      if (origin.isConnected) origin.focus();
+    });
+  };
+  // Read-only shares don't mount a workspace. Keep their preview inline in the page.
   return (
     <StoredTurns.Provider value={index}>
-      <PreviewFile.Provider value={onPreview ?? select}>
+      <PreviewFile.Provider value={onPreview ?? selectInline}>
         <PreviewImages.Provider value={setGallery}>
           <UploadedImages.Provider value={images}>{children}</UploadedImages.Provider>
         </PreviewImages.Provider>
@@ -107,7 +119,13 @@ export function TranscriptFilesProvider({
       )}
       {selected && (
         <Suspense fallback={null}>
-          <Preview opened entry={selected.entry} t={t} generated onClose={() => select(null)} />
+          <Preview
+            opened
+            entry={selected.file.entry}
+            t={t}
+            generated={selected.file.generated}
+            onClose={closeInline}
+          />
         </Suspense>
       )}
     </StoredTurns.Provider>

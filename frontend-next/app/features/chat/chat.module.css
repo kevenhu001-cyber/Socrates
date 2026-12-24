@@ -2939,8 +2939,7 @@
     background: var(--sc-pill);
     color: var(--sc-text);
   }
-  .thread :is(.figureCard, .surfacePanelWidget),
-  .thread .surfaceFramed:not(.surfaceExpanded) {
+  .thread .figureCard {
     border-radius: var(--sc-radius-menu);
   }
   .viewport {
@@ -3498,9 +3497,7 @@
   margin-block: 1em;
 }
 @media (forced-colors: active) {
-  .figureCard,
-  .surfacePanelWidget,
-  .surfaceFramed:not(.surfaceExpanded) {
+  .figureCard {
     border-color: ButtonBorder;
   }
   .surfaceIconAction {
@@ -3539,21 +3536,23 @@
   border-block-start: 1px solid var(--sc-line-soft);
   line-height: var(--sc-leading-normal);
 }
-/* A widget panel or grouped answer figure already supplies the frame. */
-:is(.surfacePanelWidget, .surfaceFramed:not(.surfaceExpanded))
+/* A figure inside a surface is part of the widget composition, never a
+   standalone document: the surface already supplies the grouping, so the
+   nested figure sheds its frame and stage gutter surface-wide. */
+.surface
   .figureCard[data-figure-kind='native']:not(.liveSessionPinned .figureCard) {
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-:is(.surfacePanelWidget, .surfaceFramed:not(.surfaceExpanded))
+.surface
   .figureCard[data-figure-kind='native']:not(.liveSessionPinned .figureCard)
   :is(.figureTitle, .figureStage) {
   padding: 0;
   border: 0;
   background: transparent;
 }
-:is(.surfacePanelWidget, .surfaceFramed:not(.surfaceExpanded))
+.surface
   .figureCard:not(.liveSessionPinned .figureCard)
   .figureCaption {
   margin-inline: 0;
@@ -3816,6 +3815,34 @@
 .surfaceObjectChrome {
   margin-bottom: var(--sc-sp-1);
 }
+.surfaceProvenance {
+  padding-inline: var(--sc-sp-2);
+  color: var(--sc-faint);
+  font-size: var(--sc-fs-sm);
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+}
+/* The row keeps its place in the flow even while transparent: an overlay
+   would cover exactly the top-right corner where a leading toggle or button
+   sits, intercepting the clicks it appeared to invite. Reserving the strip
+   costs only whitespace — the separation the canvas already uses. The buttons
+   stay hit-testable while transparent, the way message-level hover actions
+   do: hiding them from hit testing strands any driver that moves the pointer
+   in one jump, because the reveal it depends on never hit-tests back. */
+@media (hover: hover) and (pointer: fine) {
+  .surfaceObjectChrome {
+    opacity: 0;
+  }
+  .surface:is(:hover, :focus-within) .surfaceObjectChrome {
+    opacity: 1;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .surfaceObjectChrome {
+    transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  }
+}
 .surfaceIconAction {
   flex: 0 0 28px;
   height: 28px;
@@ -3883,9 +3910,6 @@
   .surfaceReset {
     min-block-size: var(--sc-control-touch);
   }
-  .surfaceFramed:not(.surfaceExpanded):has(.surfaceObjectChrome) .surfacePanelHead {
-    padding-inline-end: calc(var(--sc-control-touch) + var(--sc-sp-3));
-  }
 }
 .surface {
   position: relative;
@@ -3893,256 +3917,27 @@
   margin-block: var(--sc-sp-1);
 }
 
-/* A chart-plus-controls surface is one study object. The frame belongs to
-   the surface itself, while the content panel supplies grouping only. */
-.surfaceFramed:not(.surfaceExpanded) {
+.surfaceExpanded {
   padding: var(--sc-figure-gutter);
-  border: 1px solid transparent;
+  border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
-.surfaceFramed:not(.surfaceExpanded) .surfaceObjectChrome {
+.surfaceExpanded .surfaceObjectChrome {
   position: absolute;
   inset-block-start: var(--sc-sp-3);
   inset-inline-end: var(--sc-sp-3);
   z-index: 1;
   margin-bottom: 0;
 }
-.surface:not(.surfaceExpanded, .surfaceFramed):has(.figureCard) .surfaceObjectChrome {
-  position: absolute;
-  inset-block-start: var(--sc-sp-2-5);
-  inset-inline-end: var(--sc-sp-2-5);
-  z-index: 1;
-  margin-bottom: 0;
-}
-.surface:not(.surfaceExpanded, .surfaceFramed):has(.surfaceObjectChrome) .figureTitle {
-  padding-inline-end: calc(var(--figure-gutter) + 2rem);
-}
-.surfaceFramed:not(.surfaceExpanded):has(.surfaceObjectChrome) .surfacePanelHead {
-  padding-inline-end: calc(2rem + var(--sc-sp-3));
-}
-.surfaceFramed:not(.surfaceExpanded) .surfacePanelWidget {
-  padding: 0;
-  border-color: transparent;
-  border-radius: 0;
-  background: transparent;
-}
-.surfaceExpanded {
-  position: fixed;
-  inset-block: 0;
-  inset-inline: var(--app-shell-navbar-offset, 0) 0;
-  z-index: var(--sc-z-overlays);
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  background: var(--sc-canvas);
-}
-.surfaceExpanded .surfaceChrome {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-  justify-content: flex-start;
-  margin-top: 0;
-  padding: calc(var(--sc-sp-2) + env(safe-area-inset-top)) var(--sc-sp-3) var(--sc-sp-2);
-  background: var(--sc-canvas);
-}
-.surfaceExpanded .surfaceIconAction {
-  flex-basis: 2rem;
-  height: 2rem;
-  margin-inline-end: auto;
-  border-radius: var(--sc-radius-circle);
-  color: var(--sc-text);
-  background: var(--sc-panel);
-  box-shadow: var(--sc-shadow-compact-control);
-}
 .surfaceExpanded .surfaceBody {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: safe center;
-  width: min(100%, 72rem);
-  margin-inline: auto;
-  padding: 0 clamp(var(--sc-sp-3), 3vw, var(--sc-sp-6)) calc(6rem + env(safe-area-inset-bottom));
-}
-.surfaceResponse {
-  position: fixed;
-  inset-inline: var(--app-shell-navbar-offset, 0) 0;
-  inset-block-end: var(--surface-composer-clearance, calc(6rem + env(safe-area-inset-bottom)));
-  z-index: 1;
-  width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-content-width));
-  margin-inline: auto;
-  padding: var(--sc-sp-2-5) var(--sc-sp-3);
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-menu);
-  color: var(--sc-text);
-  background: var(--sc-panel);
-  box-shadow: var(--sc-shadow-menu-compact);
-  font-size: var(--sc-fs-sm);
-  line-height: var(--sc-leading-normal);
-  text-align: start;
-}
-.surfaceResponseText {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.surfaceChat {
-  position: fixed;
-  inset-inline: var(--app-shell-navbar-offset, 0) 0;
-  inset-block: 0 var(--surface-composer-clearance, calc(6rem + env(safe-area-inset-bottom)));
-  z-index: 2;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-inline: var(--sc-view-gutter);
-  pointer-events: none;
-}
-
-.surfaceChatBackdrop {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: default;
-  pointer-events: auto;
-}
-
-.surfaceChatPanel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(100%, var(--sc-content-width));
-  height: min(42rem, calc(100dvh - 9rem));
-  max-height: 100%;
-  overflow: hidden;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-dialog);
-  background: var(--sc-float);
-  box-shadow: var(--sc-shadow-dialog);
-  pointer-events: auto;
-}
-
-.surfaceChatHeader {
-  position: relative;
-  display: flex;
-  flex: none;
-  justify-content: flex-end;
-  align-items: center;
-  min-height: calc(var(--sc-control-small) + var(--sc-sp-2));
-  padding: var(--sc-sp-1) var(--sc-sp-2) 0;
-}
-
-.surfaceChatHandle {
-  position: absolute;
-  inset-block-start: var(--sc-sp-1-5);
-  inset-inline-start: 50%;
-  width: 2.25rem;
-  height: 0.25rem;
-  border-radius: var(--sc-radius-pill);
-  background: var(--sc-line-strong);
-  transform: translateX(-50%);
-}
-
-.surfaceChatClose {
-  flex: none;
-  color: var(--sc-dimmed);
-}
-
-.surfaceChatClose:hover {
-  color: var(--sc-text);
-}
-
-.surfaceChatScroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--sc-sp-2) var(--sc-sp-4) var(--sc-sp-5);
-  scrollbar-width: thin;
-  scrollbar-color: var(--sc-line-strong) transparent;
-}
-
-.surfaceChatMessage {
-  display: flex;
   min-width: 0;
 }
 
-.surfaceChatMessage + .surfaceChatMessage {
-  margin-block-start: var(--sc-sp-4);
-}
-
-.surfaceChatMessage[data-role='user'] {
-  justify-content: flex-end;
-}
-
-.surfaceChatBubble {
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  font-size: var(--sc-fs-base);
-  line-height: var(--sc-leading-normal);
-}
-
-.surfaceChatMessage[data-role='user'] .surfaceChatBubble {
-  width: fit-content;
-  max-width: min(78%, 42rem);
-  padding: var(--sc-sp-2-5) var(--sc-sp-4);
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-bubble);
-  background: var(--sc-bubble, var(--sc-soft));
-  color: var(--sc-bubble-text, inherit);
-}
-
-.surfaceChatEmpty {
-  margin: var(--sc-sp-4) 0;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-md);
-  text-align: center;
-}
-
-@media (max-width: 47.999em) {
-  .surfaceChat {
-    padding-inline: 0;
-  }
-
-  .surfaceChatPanel {
-    border-inline: 0;
-    border-bottom: 0;
-    border-radius: var(--sc-radius-dialog) var(--sc-radius-dialog) 0 0;
-  }
-
-  .surfaceChatScroll {
-    padding-inline: var(--sc-sp-3);
-  }
-}
-:global(body[data-surface-expanded]) .footer {
-  z-index: calc(var(--sc-z-overlays) + 1);
-}
-:global(body[data-surface-expanded]) .viewport {
-  visibility: hidden;
-}
-:global(body[data-surface-expanded]) .viewport :is(.surfaceExpanded, .footer) {
-  visibility: visible;
-}
-:global(body[data-surface-expanded]) :is(.threadHeader, .scrollToBottom) {
-  visibility: hidden;
-}
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .liveSessionPinned {
-    animation: global(sc-enter) var(--sc-motion-fast) var(--sc-ease-out);
-  }
-
+  .liveSessionPinned,
   .surfaceExpanded {
-    animation: global(sc-enter-lg) var(--sc-motion-overlay) var(--sc-ease-out);
-  }
-
-  .surfaceChatPanel {
-    animation: global(sc-enter-lg) var(--sc-motion-overlay) var(--sc-ease-out);
+    animation: global(sc-enter) var(--sc-motion-fast) var(--sc-ease-out);
   }
 }
 
@@ -4170,13 +3965,35 @@
   background: transparent;
 }
 
-/* One quiet frame for a widget that groups a chart and its controls; plain
-   interactive results still draw directly on the transcript canvas. */
+/* A chart-plus-controls panel is one study object. Grouping comes from
+   spacing and the head typography; like every other surface region it draws
+   directly on the transcript canvas (ADR 0031 phase 3). The class still marks
+   the group so nested figures shed their own frames. */
 .surfacePanelWidget {
-  padding: var(--sc-figure-gutter);
-  border: 1px solid transparent;
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-panel);
+  min-width: 0;
+}
+
+.surfaceDefinitionTitle {
+  overflow-wrap: anywhere;
+}
+.surfaceDefinitionBar {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: var(--sc-sp-2);
+}
+.surfaceDefinitionCode {
+  margin: 0;
+  padding: var(--sc-sp-3);
+  max-block-size: min(60vh, 32rem);
+  overflow: auto;
+  border-radius: var(--sc-radius-panel);
+  background: var(--sc-code-surface, var(--sc-code));
+  color: var(--sc-text);
+  font-family: var(--sc-font-mono, monospace);
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-normal);
+  white-space: pre;
+  user-select: text;
 }
 
 .surfacePanelHead {
@@ -5016,11 +4833,6 @@ button.surfaceEntityAction {
   position: relative;
 }
 
-.surfaceFramed:not(.surfaceExpanded):has(.surfaceObjectChrome) .surfaceTabList {
-  max-width: calc(100% - var(--sc-control-touch) - var(--sc-sp-3));
-  margin-inline-end: calc(var(--sc-control-touch) + var(--sc-sp-3));
-}
-
 .surfaceTab {
   position: relative;
   z-index: 1;
@@ -5343,6 +5155,20 @@ button.surfaceEntityAction {
   background: var(--sc-panel);
 }
 
+/* Quizzes follow the calm conversational exercise sheet: generous air, no
+   option boxes, and outcome color concentrated in the letter discs. */
+.surfaceLearn[data-learn-kind='quiz'] {
+  gap: clamp(var(--sc-sp-5), 2.4vw, var(--sc-sp-8));
+  padding: clamp(var(--sc-sp-5), 3.5vw, var(--sc-sp-8));
+  border-radius: clamp(1.25rem, 2.2vw, 1.5rem);
+}
+.surfaceLearn[data-learn-kind='quiz'] .surfaceLearnKind {
+  display: none;
+}
+.surfaceLearn[data-learn-kind='quiz'] .surfaceLearnHead:has(.surfaceLearnKind:last-child) {
+  display: none;
+}
+
 .surfaceLearnHead {
   display: grid;
   gap: 2px;
@@ -5372,10 +5198,16 @@ button.surfaceEntityAction {
 }
 
 /* The first body is the exercise prompt; supporting sheets stay quieter. */
-.surfaceLearnHead + .surfaceLearnBody {
+.surfaceLearnHead + .surfaceLearnBody,
+.surfaceLearn[data-learn-kind='quiz'] > .surfaceLearnBody:first-of-type {
   font-size: var(--sc-fs-body);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
+}
+.surfaceLearn[data-learn-kind='quiz'] > .surfaceLearnBody:first-of-type {
+  font-size: clamp(1.125rem, 1rem + 0.8vw, 1.25rem);
+  line-height: 1.45;
+  text-wrap: pretty;
 }
 
 @media (max-width: 47.999em) {
@@ -5383,11 +5215,15 @@ button.surfaceEntityAction {
     padding: var(--sc-sp-4);
     border-radius: var(--sc-radius-menu);
   }
+  .surfaceLearn[data-learn-kind='quiz'] {
+    padding: clamp(var(--sc-sp-5), 6vw, var(--sc-sp-6));
+    border-radius: 1.375rem;
+  }
 }
 
 .surfaceLearnOptions {
   display: grid;
-  gap: var(--sc-sp-2);
+  gap: clamp(var(--sc-sp-5), 5vw, var(--sc-sp-6));
 }
 
 :is(.surfaceLearnOption, .openUiChoiceCard) {
@@ -5432,52 +5268,63 @@ button.surfaceEntityAction {
   --choice-line: var(--sc-line-strong);
 }
 
+.surfaceLearnOptionItem {
+  display: grid;
+  row-gap: var(--sc-sp-1-5);
+  min-width: 0;
+}
+
 .surfaceLearnOption {
-  display: flex;
-  gap: var(--sc-sp-2-5);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
+  column-gap: var(--sc-sp-3-5);
+  row-gap: var(--sc-sp-1-5);
   inline-size: 100%;
-  min-block-size: var(--sc-control);
-  padding: var(--sc-sp-2) var(--sc-sp-3);
+  min-block-size: 2.5rem;
+  padding: var(--sc-sp-0-5) var(--sc-sp-1);
   border: 0;
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--sc-radius-row);
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: start;
   cursor: pointer;
   --choice-fill: transparent;
-  --choice-line: var(--sc-line-soft);
+  --choice-line: transparent;
 }
 
-.surfaceLearnOption[data-mark='correct'] {
-  --choice-fill: color-mix(in srgb, var(--sc-tone-success) 8%, transparent);
+.surfaceLearnOption:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 3px;
 }
-.surfaceLearnOption[data-mark='incorrect'] {
-  --choice-fill: color-mix(in srgb, var(--sc-tone-danger) 8%, transparent);
-}
+
+.surfaceLearnOption[data-mark='selected'],
+.surfaceLearnOption[data-mark='correct'],
+.surfaceLearnOption[data-mark='incorrect'],
 .surfaceLearnOption[data-mark='missed'] {
-  --choice-line: var(--sc-line-strong);
-}
-.surfaceLearnOption[data-mark='missed'] .surfaceLearnLetter {
-  background: var(--sc-tone-success-soft);
-  color: var(--sc-text-success);
+  --choice-fill: transparent;
+  --choice-line: transparent;
 }
 .surfaceLearnOption[data-mark='muted'] {
-  opacity: 0.62;
+  opacity: 0.46;
 }
 
-/* The letter disc, trailing glyph and verdict words all carry the outcome;
-   colour is never the only signal. */
+/* The disc carries selection and outcome. Correct answers use the same solid
+   green whether chosen or revealed; the wrong pick alone turns red. */
 .surfaceLearnOption[data-mark='selected'] .surfaceLearnLetter {
-  background: var(--sc-brand-fill);
-  color: var(--sc-on-action);
+  border-color: transparent;
+  background: var(--sc-composer-send);
+  color: var(--sc-composer-send-ink);
 }
-.surfaceLearnOption[data-mark='correct'] .surfaceLearnLetter {
+.surfaceLearnOption[data-mark='correct'] .surfaceLearnLetter,
+.surfaceLearnOption[data-mark='missed'] .surfaceLearnLetter {
+  border-color: transparent;
   background: var(--sc-tone-success-solid);
   color: var(--sc-on-saturated);
 }
 .surfaceLearnOption[data-mark='incorrect'] .surfaceLearnLetter {
+  border-color: transparent;
   background: var(--sc-tone-danger-solid);
   color: var(--sc-on-saturated);
 }
@@ -5486,32 +5333,52 @@ button.surfaceEntityAction {
   display: inline-grid;
   place-items: center;
   flex: none;
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border: 1px solid var(--sc-line-strong);
   border-radius: var(--sc-radius-circle);
-  background: var(--sc-soft);
-  font-size: var(--sc-fs-xs);
-  font-weight: var(--sc-weight-bold);
+  background: transparent;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-medium);
   line-height: 1;
+  transition:
+    border-color var(--sc-motion-fast) var(--sc-ease-out),
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+@media (hover: hover) {
+  .surfaceLearnOption[data-mark='idle']:hover {
+    --choice-fill: transparent;
+    --choice-line: transparent;
+  }
+  .surfaceLearnOption[data-mark='idle']:hover .surfaceLearnLetter {
+    border-color: var(--sc-text);
+    color: var(--sc-text);
+  }
 }
 
 .surfaceLearnOptionText {
-  flex: 1 1 auto;
   min-width: 0;
+  line-height: 1.55;
 }
-.surfaceLearnOptionText :global(.markdown) {
+.surfaceLearnOptionExplanation {
+  margin-inline-start: calc(2.25rem + var(--sc-sp-3-5));
+  min-width: 0;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  line-height: var(--sc-leading-normal);
+}
+.surfaceLearnOptionExplanation .markdown {
+  font-size: var(--sc-fs-md);
+  color: inherit;
+}
+.surfaceLearnOptionExplanation .markdown > :first-child {
+  margin-block-start: 0;
+}
+.surfaceLearnOptionText .markdown {
   font-size: var(--sc-fs-base);
-}
-
-.surfaceLearnOptionVerdict {
-  flex: none;
-}
-.surfaceLearnOption[data-mark='correct'] .surfaceLearnOptionVerdict,
-.surfaceLearnOption[data-mark='missed'] .surfaceLearnOptionVerdict {
-  color: var(--sc-text-success);
-}
-.surfaceLearnOption[data-mark='incorrect'] .surfaceLearnOptionVerdict {
-  color: var(--sc-text-danger);
 }
 
 .surfaceLearnFeedback {
@@ -5539,6 +5406,10 @@ button.surfaceEntityAction {
   align-items: center;
   gap: var(--sc-sp-1-5);
   min-width: 0;
+}
+.surfaceLearn[data-learn-kind='quiz'] > .surfaceLearnActions {
+  justify-content: flex-end;
+  margin-block-start: calc(-1 * var(--sc-sp-2));
 }
 .surfaceLearnAction {
   min-block-size: var(--sc-control);
@@ -6539,8 +6410,8 @@ button.surfaceEntityAction {
 
 /* Canvas side panel: the chat frame is a two-track grid whose second track
    animates 0fr → a share of the width, so opening the canvas pushes the
-   transcript instead of covering it (a docked panel). On phone
-   widths the track stays collapsed and the Drawer takes over. */
+   transcript instead of covering it. File previews are separate full-screen
+   reading surfaces and no longer participate in these side-panel tracks. */
 .chatFrame {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0px);
@@ -6552,15 +6423,6 @@ button.surfaceEntityAction {
 }
 .chatFrame[data-canvas='draft'] {
   grid-template-columns: minmax(0, 1fr) minmax(0, min(29rem, 48%));
-}
-.chatFrame[data-canvas='file'] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, min(42rem, 48%));
-}
-.chatFrame[data-canvas='file-expanded'] {
-  grid-template-columns: minmax(0, 0px) minmax(0, 100%);
-}
-.chatFrame[data-canvas='file-expanded'] .thread {
-  overflow: hidden;
 }
 .chatFrame .thread {
   min-width: 0;

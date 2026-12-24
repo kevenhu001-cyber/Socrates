@@ -315,12 +315,16 @@ samp {
    was authored on constant paper, so it keeps a fixed light sheet in both
    color schemes, exactly like an embedded image. */
 .doc-preview-docx {
+  display: flex;
+  flex-direction: column;
   max-width: 760px;
+  min-height: 100%;
   margin: 0 auto;
 }
 
 .docx-body {
   box-sizing: border-box;
+  flex: 1;
   padding: var(--sc-sp-6) var(--sc-sp-5);
   border: 1px solid var(--sc-paper-edge);
   border-radius: var(--sc-radius-menu);

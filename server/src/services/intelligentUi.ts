@@ -257,7 +257,7 @@ export const INTELLIGENT_UI_TOOL = {
               action: {
                 type: 'object',
                 description:
-                  'Button/entity action: {type:set,key,value}, {type:increment,key,amount}, {type:prompt,prompt}, {type:open_url,url}.',
+                  'Button/entity action: {type:set,key,value}, {type:increment,key,amount}, {type:prompt,prompt}, {type:follow_up,text}, {type:open_url,url}.',
               },
             },
             additionalProperties: true,
@@ -423,7 +423,10 @@ export function validateIntelligentUi(value: unknown): IntelligentUiValidation {
     }
     if (node.type === 'button' || node.action) {
       const action = node.action;
-      if (!action || !['set', 'increment', 'prompt', 'open_url'].includes(action.type || ''))
+      if (
+        !action ||
+        !['set', 'increment', 'prompt', 'follow_up', 'open_url'].includes(action.type || '')
+      )
         return fail(`UI ${node.id}: supply a supported explicit button action`, 'action', node.id);
       if (
         ['set', 'increment'].includes(action.type!) &&
@@ -436,6 +439,8 @@ export function validateIntelligentUi(value: unknown): IntelligentUiValidation {
         return fail(`UI ${node.id}: set action needs a value`, 'action', node.id);
       if (action.type === 'prompt' && !action.prompt)
         return fail(`UI ${node.id}: prompt action needs prompt content`, 'action', node.id);
+      if (action.type === 'follow_up' && !(action as { text?: unknown }).text)
+        return fail(`UI ${node.id}: follow_up action needs text`, 'action', node.id);
       if (action.type === 'open_url' && !action.url)
         return fail(`UI ${node.id}: open_url action needs a URL`, 'action', node.id);
     }

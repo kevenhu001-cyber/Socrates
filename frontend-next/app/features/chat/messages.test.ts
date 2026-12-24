@@ -248,3 +248,73 @@ it('recovers terminal history without mistaking a completed chart or old reply f
     reason: 'stop',
   });
 });
+
+describe('inline intelligent UI fences (ADR 0031)', () => {
+  const fence = '```sui\n<panel title="RLC">\n<text>hi</text>\n</panel>\n```\n';
+  const prose = 'Before the panel.\n\n' + fence + '\nAfter the panel.';
+  const fenceStart = prose.indexOf(fence);
+  const surface = (phase: string, extra: Record<string, unknown> = {}) => ({
+    id: 'inline-1',
+    toolCallId: 'inline-1',
+    textOffset: fenceStart,
+    origin: 'inline',
+    phase,
+    nodes: [{ id: 'jsx_0', type: 'panel' }],
+    ...extra,
+  });
+
+  it('strips the fence source once the server committed a surface for it', () => {
+    const message = toThreadMessage({
+      id: 'inline-committed',
+      role: 'assistant',
+      rawText: prose,
+      turnRuntime: { uiSurfaces: [surface('committed')] },
+    });
+    const texts = (Array.isArray(message.content) ? message.content : [])
+      .filter((part) => part.type === 'text')
+      .map((part) => part.text);
+    expect(texts.join('')).not.toContain('<panel');
+    expect(texts.join('')).toContain('Before the panel.');
+    expect(texts.join('')).toContain('After the panel.');
+  });
+
+  it('keeps the fence source as fallback when the surface aborted', () => {
+    const message = toThreadMessage({
+      id: 'inline-aborted',
+      role: 'assistant',
+      rawText: prose,
+      turnRuntime: { uiSurfaces: [surface('aborted')] },
+    });
+    const texts = (Array.isArray(message.content) ? message.content : [])
+      .filter((part) => part.type === 'text')
+      .map((part) => part.text);
+    expect(texts.join('')).toContain('<panel');
+  });
+
+  it('hides an unclosed streaming fence to the end of the text', () => {
+    const partial = 'Intro.\n\n```sui\n<panel title="RLC">\n<tex';
+    const message = toThreadMessage({
+      id: 'inline-streaming',
+      role: 'assistant',
+      rawText: partial,
+      state: 'working',
+      turnRuntime: {
+        uiSurfaces: [
+          {
+            id: 'inline-1',
+            toolCallId: 'inline-1',
+            textOffset: partial.indexOf('```sui'),
+            origin: 'inline',
+            phase: 'streaming',
+            nodes: [{ id: 'jsx_0', type: 'panel' }],
+          },
+        ],
+      },
+    });
+    const texts = (Array.isArray(message.content) ? message.content : [])
+      .filter((part) => part.type === 'text')
+      .map((part) => part.text);
+    expect(texts.join('')).not.toContain('<panel');
+    expect(texts.join('')).toContain('Intro.');
+  });
+});

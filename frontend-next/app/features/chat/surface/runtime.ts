@@ -35,6 +35,7 @@ export type UiAction = {
   value?: unknown;
   amount?: unknown;
   prompt?: unknown;
+  text?: unknown;
   url?: unknown;
 };
 
@@ -107,6 +108,17 @@ export function dispatchPrompt(prompt: string): void {
   );
 }
 
+/** A `follow_up` action sends immediately — the button label already states
+ *  the intent, so the click itself is the confirmation, like a suggestion
+ *  chip. The chat page owns the composer hand-off and draft preservation. */
+export function dispatchFollowUp(text: string): void {
+  const prompt = text.trim();
+  if (!prompt) return;
+  document.dispatchEvent(
+    new CustomEvent('socrates:send-prompt', { detail: { prompt } }),
+  );
+}
+
 export function openSafeUrl(rawUrl: string): void {
   try {
     const url = new URL(rawUrl, window.location.href);
@@ -135,6 +147,11 @@ export function executeAction(action: UiAction, context: RenderContext): void {
   if (type === 'prompt' && !context.readOnly) {
     const prompt = asText(resolve(action.prompt, context));
     if (prompt) dispatchPrompt(prompt);
+    return;
+  }
+  if (type === 'follow_up' && !context.readOnly) {
+    const text = asText(resolve(action.text, context));
+    if (text) dispatchFollowUp(text);
     return;
   }
   if (type === 'open_url') {

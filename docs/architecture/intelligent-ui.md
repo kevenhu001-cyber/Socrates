@@ -2,8 +2,25 @@
 
 The [OpenAI design](https://openai.com/index/how-we-built-intelligent-ui/) combines prose,
 model-authored controls and local state. Socrates keeps Markdown in message text and places
-each interface at the text offset of a `render_intelligent_ui` call. Existing native nodes,
-OpenUI and visualization payloads remain valid.
+each interface either inline at a ```` ```sui ```` fence in the answer stream (single-pass
+mixed generation, ADR 0031) or at the text offset of a `render_intelligent_ui` call.
+Existing native nodes, OpenUI and visualization payloads remain valid.
+
+## Inline single-pass composition (ADR 0031)
+
+For a self-contained local widget — a calculator, adjustable comparison, checklist or
+bound-control exploration — the model writes a ```` ```sui ```` fence directly in its prose
+at the position where the interface belongs. The fence body is the same type-first JSX
+source a `jsx` tool node accepts. [The fence scanner](../../server/src/services/intelligentUiFenceScanner.ts)
+follows the answer stream line by line, raises each fence to a surface at the fence's text
+offset, and feeds the body to the same progressive compiler pipeline as tool arguments, so
+`ui.begin`/`ui.add`/`ui.patch`/`ui.commit` events are identical in shape for both paths.
+An unclosed fence at end of stream auto-closes and commits whatever the partial program
+compiled to; a fence whose final program fails validation aborts, and the client then
+renders the raw fence source as fallback. Fences inside plain code blocks are ignored.
+Disable the scanner with `INTELLIGENT_UI_INLINE=0` (the client-side fence renderer remains
+as the pre-existing fallback). Use `render_intelligent_ui` for visualization, learning,
+physics, demonstration and openui nodes, image lookups and surface patching.
 
 ## Authoring a local interaction
 

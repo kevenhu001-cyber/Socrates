@@ -256,6 +256,7 @@ export default function Workbench(props: Props) {
               opened
               entry={page.entry}
               t={t}
+              contained={mobile}
               onClose={() => update({ index: tab.index - 1 })}
             />
           </>

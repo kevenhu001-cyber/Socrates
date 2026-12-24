@@ -656,11 +656,7 @@ function ConversationBody({
   const [canvasOpened, canvasDisclosure] = useDisclosure(false);
   const canvasOrigin = useRef<HTMLElement | null>(null);
   const [previewFile, setPreviewFile] = useState<ConversationFile | null>(null);
-  const [previewExpanded, setPreviewExpanded] = useState(false);
   const previewOrigin = useRef<HTMLElement | null>(null);
-  const canDockPreview = useMediaQuery('(min-width: 64em)');
-  const previewDocked = Boolean(canDockPreview && previewFile);
-  const previewTakesWidth = previewDocked && previewExpanded;
   const outputs = useMemo(
     () => conversationOutputs(conversation.visibleMessages),
     [conversation.visibleMessages],
@@ -671,12 +667,10 @@ function ConversationBody({
       origin ?? (active instanceof HTMLElement && active !== document.body ? active : null);
     workspace.close();
     canvasDisclosure.close();
-    setPreviewExpanded(false);
     setPreviewFile(file);
   };
   const closePreview = () => {
     setPreviewFile(null);
-    setPreviewExpanded(false);
     const target = previewOrigin.current;
     previewOrigin.current = null;
     if (target)
@@ -694,7 +688,6 @@ function ConversationBody({
   };
   const openWorkspace = () => {
     setPreviewFile(null);
-    setPreviewExpanded(false);
     canvasDisclosure.close();
     workspace.open();
   };
@@ -705,7 +698,6 @@ function ConversationBody({
   const openCanvas = (origin?: HTMLElement | null) => {
     canvasOrigin.current = origin ?? workspaceTrigger.current;
     setPreviewFile(null);
-    setPreviewExpanded(false);
     if (canvasKey) {
       try {
         setCanvasText(localStorage.getItem(canvasKey) ?? '');
@@ -823,15 +815,7 @@ function ConversationBody({
     [],
   );
 
-  const panel = previewDocked
-    ? previewTakesWidth
-      ? 'file-expanded'
-      : 'file'
-    : workspaceOpen
-      ? 'workspace'
-      : canvasOpened
-        ? 'draft'
-        : undefined;
+  const panel = workspaceOpen ? 'workspace' : canvasOpened ? 'draft' : undefined;
   return (
     <div className={styles.chatFrame} data-canvas={panel}>
       <ConversationDraft
@@ -840,7 +824,7 @@ function ConversationBody({
       />
       <ShareConversationContext.Provider value={shareId ? showShare : undefined}>
         <HistoryReveal initial={Boolean(session?.messages?.some(isVisibleMessage))}>
-          <ThreadPrimitive.Root className={styles.thread} inert={previewTakesWidth || undefined}>
+          <ThreadPrimitive.Root className={styles.thread} inert={Boolean(previewFile) || undefined}>
             <ThreadHeader
               workspaceOpen={workspaceOpen}
               workspaceTriggerRef={workspaceTrigger}
@@ -940,13 +924,7 @@ function ConversationBody({
           </ThreadPrimitive.Root>
         </HistoryReveal>
         {previewFile ? (
-          <ConversationFileDock
-            file={previewFile}
-            docked={previewDocked}
-            expanded={previewTakesWidth}
-            onExpand={() => setPreviewExpanded((value) => !value)}
-            onClose={closePreview}
-          />
+          <ConversationFileDock file={previewFile} onClose={closePreview} />
         ) : workspaceOpen ? (
           <Suspense fallback={<div className={styles.canvasTrack} />}>
             <Workbench
@@ -1096,6 +1074,13 @@ function CanvasPanel({
   );
 }
 
+/* A follow-up widget button appends its user message straight to the thread,
+   which still emits composer.send. That send consumes nothing from the
+   composer, so the draft store must not treat it as the reader sending their
+   draft. The sentinel is set for the synchronous append plus the microtask
+   drain, covering both sync and deferred event emission. */
+let followUpSendInFlight = false;
+
 function ConversationDraft({
   storageKey,
   persistent = true,
@@ -1130,7 +1115,7 @@ function ConversationDraft({
      text change is not reliable evidence. Clear the draft at the send event;
      queued messages can still be recalled into a fresh draft explicitly. */
   useAuiEvent('composer.send', ({ messageId }) => {
-    if (messageId || !persistent) return;
+    if (messageId || !persistent || followUpSendInFlight) return;
     if (pending.current) {
       clearTimeout(pending.current.timer);
       pending.current = null;
@@ -1350,6 +1335,31 @@ function ConversationComposer({
     document.addEventListener('socrates:compose-prompt', onPrompt);
     return () => document.removeEventListener('socrates:compose-prompt', onPrompt);
   }, []);
+  /* A surface's `follow_up` button sends its text as a new turn immediately —
+     the label already declares the intent, so the click is the confirmation.
+     A draft the reader typed is user work: stash it across the programmatic
+     send and put it back, the same hand-off the initial-prompt send uses. */
+  useEffect(() => {
+    const onSend = (event: Event) => {
+      const { prompt } = (event as CustomEvent<{ prompt?: string }>).detail ?? {};
+      const text = prompt?.trim();
+      if (!text || sendBlocked) return;
+      /* Append the follow-up directly to the thread instead of routing it
+         through the composer: the reader's draft — text, attachments,
+         connector picks — is not the button's message and must stay exactly
+         as it was. */
+      followUpSendInFlight = true;
+      try {
+        aui.thread.append({ role: 'user', content: [{ type: 'text', text }] });
+      } finally {
+        setTimeout(() => {
+          followUpSendInFlight = false;
+        }, 0);
+      }
+    };
+    document.addEventListener('socrates:send-prompt', onSend);
+    return () => document.removeEventListener('socrates:send-prompt', onSend);
+  }, [aui, sendBlocked]);
   useEffect(() => {
     /* Voice mode parks the typed draft in its own key because spoken turns
        overwrite the composer; when a reload interrupts voice mode the normal

@@ -32,13 +32,15 @@
 }
 
 .dock {
+  position: fixed;
+  inset: 0;
+  z-index: var(--sc-z-lightbox);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-inline-start: 1px solid var(--sc-line-soft);
-  background: var(--sc-panel);
+  background: var(--sc-canvas);
 }
 .bar {
   display: flex;

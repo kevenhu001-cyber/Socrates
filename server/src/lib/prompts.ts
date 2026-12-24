@@ -190,6 +190,10 @@ export function getAcAnalysisPrompt() {
   return loadPrompt(path.resolve(REPO_ROOT, 'prompts/ac-analysis.md'));
 }
 
+export function getIntelligentUiInlinePrompt() {
+  return loadPrompt(path.resolve(REPO_ROOT, 'prompts/intelligent-ui-inline.md'));
+}
+
 export function getVisualizationPrompt() {
   return loadPrompt(VISUALIZATION_PROMPT_PATH);
 }
