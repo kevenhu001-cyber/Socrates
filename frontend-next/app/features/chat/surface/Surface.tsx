@@ -1533,13 +1533,14 @@ function Surface({
         </ProgramContext.Provider>
       )}
       </ExpandableSurface>
-      {defining && (
-        <SurfaceDefinition
-          source={source}
-          title={documentTitle}
-          onClose={() => setDefining(false)}
-        />
-      )}
+      {/* Stay mounted across the close transition: unmounting on close would
+          drop the modal before it can return focus to the opener. */}
+      <SurfaceDefinition
+        opened={defining}
+        source={source}
+        title={documentTitle}
+        onClose={() => setDefining(false)}
+      />
     </>
   );
 }
@@ -1548,10 +1549,11 @@ function Surface({
  * part of the answer, so the document that produced it stays one click away
  * rather than framing the widget as a tool artifact. */
 function SurfaceDefinition({
+  opened,
   source,
   title,
   onClose,
-}: Readonly<{ source: string; title?: string; onClose: () => void }>) {
+}: Readonly<{ opened: boolean; source: string; title?: string; onClose: () => void }>) {
   const t = useLanguage();
   const { copy, status } = useCopyFeedback();
   const pretty = useMemo(() => {
@@ -1569,7 +1571,7 @@ function SurfaceDefinition({
         : t({ en: 'Copy definition', zh: '复制定义' });
   return (
     <Modal
-      opened
+      opened={opened}
       onClose={onClose}
       size="lg"
       title={
