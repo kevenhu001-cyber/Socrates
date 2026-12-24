@@ -27,6 +27,7 @@ export const INLINE_UI_EXAMPLES: readonly InlineUiExample[] = [
     keywords: [
       '物理', 'physics', '电路', 'circuit', '电阻', 'resistance', '欧姆', 'ohm',
       '电压', 'voltage', '电流', 'current', '频率', 'frequency', 'pendulum', '单摆',
+      '牛顿', 'newton', '加速度', 'acceleration', '运动学', 'kinematics', '摩擦力', 'friction',
     ],
     source: `const [r, setR] = useState(10)
 <panel title="欧姆定律 · 亲手调一调">
@@ -38,7 +39,7 @@ export const INLINE_UI_EXAMPLES: readonly InlineUiExample[] = [
   {
     id: 'math-mastery-branch',
     keywords: [
-      '数学', 'math', '练习', 'practice', '题', 'exercise', '导数', 'derivative',
+      '数学', 'math', '练习', 'practice', '练习题', 'exercise', '习题', '出题', '道题', '做题', '导数', 'derivative',
       '积分', 'integral', '方程', 'equation', '学会', 'tutorial', '讲解', 'explain',
     ],
     source: `const [x, setX] = useState(2)
@@ -69,7 +70,8 @@ const [done2, setDone2] = useState(false)
     id: 'statistics-comparison',
     keywords: [
       '统计', 'statistics', '概率', 'probability', '分布', 'distribution',
-      '平均', 'average', 'mean', '方差', 'variance', '数据', 'data', '掷', 'dice', '硬币', 'coin',
+      '平均', 'average', 'mean', '方差', 'variance', '标准差', 'stdev', '中位数', 'median',
+      '数据', 'data', '掷', 'dice', '硬币', 'coin',
     ],
     source: `const [n, setN] = useState(10)
 <panel title="大数定律模拟">
