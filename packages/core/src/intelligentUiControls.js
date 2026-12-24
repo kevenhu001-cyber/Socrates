@@ -40,7 +40,7 @@ const numeric = (value) =>
 
 /** Shared with model guidance; deliberately portable to providers without oneOf. */
 export const INTELLIGENT_UI_CONTROL_GUIDANCE =
-  'slider/choice/toggle require a safe bind state key. Slider defaults to min:0,max:100,step:1; min < max and step > 0. Choice needs 1–8 unique {label,value} scalar options. Button needs label and action: set(key,value), increment(key,amount?), prompt(prompt), open_url(url). Table needs 1–8 columns (strings or {key,label}) and 0–24 keyed object rows; [] is an explicit empty state. Chart takes the same template and payload as a visualization node (functions, axes, legend, any series length), or the compact kind:bar|line with 1–50 {label,value} numeric points. Tabs needs 1–8 unique {id,label}; bind is optional; child.tab must name a tab on its tabs parent.';
+  'slider/choice/toggle require a safe bind state key. Slider defaults to min:0,max:100,step:1; min < max and step > 0. Choice needs 1–8 unique {label,value} scalar options. Button needs label and action: set(key,value), increment(key,amount?), prompt(prompt), follow_up(text), open_url(url). Table needs 1–8 columns (strings or {key,label}) and 0–24 keyed object rows; [] is an explicit empty state. Chart takes the same template and payload as a visualization node (functions, axes, legend, any series length), or the compact kind:bar|line with 1–50 {label,value} numeric points. Tabs needs 1–8 unique {id,label}; bind is optional; child.tab must name a tab on its tabs parent.';
 
 /** Only coerce known numeric positions; never invent bindings, actions or data. */
 export function normalizeIntelligentUiControl(raw) {
@@ -129,14 +129,14 @@ export function intelligentUiControlIssues(node) {
     require(text(node.label), 'label', 'Expected a visible button label');
     require(record(
       node.action,
-    ), 'action', 'Expected a button action object: set, increment, prompt, or open_url');
+    ), 'action', 'Expected a button action object: set, increment, prompt, follow_up, or open_url');
   }
   if (node.type === 'button' || node.action !== undefined) {
     const action = node.action;
     require(record(action) &&
-      ['set', 'increment', 'prompt', 'open_url'].includes(
+      ['set', 'increment', 'prompt', 'follow_up', 'open_url'].includes(
         action.type,
-      ), 'action.type', 'Expected set, increment, prompt or open_url');
+      ), 'action.type', 'Expected set, increment, prompt, follow_up or open_url');
     if (record(action)) {
       if (['set', 'increment'].includes(action.type))
         require(key(action.key), 'action.key', 'Expected a safe local state key');
@@ -147,6 +147,8 @@ export function intelligentUiControlIssues(node) {
         ), 'action.amount', 'Expected a finite number or value expression');
       if (action.type === 'prompt')
         require(text(action.prompt), 'action.prompt', 'Expected prompt content');
+      if (action.type === 'follow_up')
+        require(text(action.text), 'action.text', 'Expected follow-up text');
       if (action.type === 'open_url') {
         let safe = false;
         try {

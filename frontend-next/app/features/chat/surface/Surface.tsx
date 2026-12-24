@@ -800,7 +800,7 @@ function EntityNode({
   const action = isRecord(node.action) ? (node.action as UiAction) : null;
   const actionLabel = asText(resolve(node.actionLabel, context));
   const showAction = Boolean(
-    action && actionLabel && !(context.readOnly && action?.type === 'prompt'),
+    action && actionLabel && !(context.readOnly && (action?.type === 'prompt' || action?.type === 'follow_up')),
   );
   if (
     !title &&
@@ -1216,7 +1216,7 @@ function ButtonNode({ node, context }: NodeProps) {
   const label = asText(resolve(node.label, context));
   const action = isRecord(node.action) ? (node.action as UiAction) : null;
   if (!label || !action) return null;
-  if (context.readOnly && action.type === 'prompt') return null;
+  if (context.readOnly && (action.type === 'prompt' || action.type === 'follow_up')) return null;
   return (
     <Button
       size="compact-sm"

@@ -1306,6 +1306,24 @@ function ConversationComposer({
     document.addEventListener('socrates:compose-prompt', onPrompt);
     return () => document.removeEventListener('socrates:compose-prompt', onPrompt);
   }, []);
+  /* A surface's `follow_up` button sends its text as a new turn immediately —
+     the label already declares the intent, so the click is the confirmation.
+     A draft the reader typed is user work: stash it across the programmatic
+     send and put it back, the same hand-off the initial-prompt send uses. */
+  useEffect(() => {
+    const onSend = (event: Event) => {
+      const { prompt } = (event as CustomEvent<{ prompt?: string }>).detail ?? {};
+      const text = prompt?.trim();
+      if (!text || sendBlocked) return;
+      const composer = aui.composer;
+      const draft = composer.getState().text;
+      composer.setText(text);
+      composer.send();
+      if (draft.trim() && draft !== text) composer.setText(draft);
+    };
+    document.addEventListener('socrates:send-prompt', onSend);
+    return () => document.removeEventListener('socrates:send-prompt', onSend);
+  }, [aui, sendBlocked]);
   useEffect(() => {
     /* Voice mode parks the typed draft in its own key because spoken turns
        overwrite the composer; when a reload interrupts voice mode the normal
