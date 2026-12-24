@@ -1,0 +1,34 @@
+.timeline:not([data-compact]) {
+  padding-block: var(--sc-sp-2);
+  border-block-end: 1px solid var(--sc-line);
+}
+
+.timeline [data-continuous] :global(.mantine-Slider-mark) {
+  width: 2px;
+  height: 10px;
+  border-radius: 0;
+  background-color: var(--sc-data-4);
+  pointer-events: none;
+}
+
+.rate,
+.event {
+  max-inline-size: 100%;
+}
+
+.event {
+  margin-inline-start: auto;
+}
+
+@media (pointer: coarse) {
+  .timeline :is(button, select) {
+    min-block-size: var(--sc-control-touch);
+  }
+}
+
+@media (forced-colors: active) {
+  .timeline [data-continuous] :global(.mantine-Slider-mark) {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}

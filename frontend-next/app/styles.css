@@ -102,12 +102,12 @@ a {
 
 ::highlight(socrates-next-find) {
   background-color: color-mix(in srgb, var(--sc-focus) 24%, transparent);
-  color: var(--mantine-color-text);
+  color: var(--sc-find-ink, var(--mantine-color-text));
 }
 
 ::highlight(socrates-next-find-active) {
   background-color: color-mix(in srgb, var(--sc-focus) 48%, transparent);
-  color: var(--mantine-color-text);
+  color: var(--sc-find-ink, var(--mantine-color-text));
   text-decoration: underline;
   text-decoration-color: var(--sc-focus);
   text-decoration-thickness: 2px;
@@ -226,6 +226,11 @@ samp {
     outline-offset: -2px;
     box-shadow: none;
   }
+  mark[data-find-mark],
+  mark[data-find-mark][data-find-active='1'] {
+    background-color: Highlight;
+    color: HighlightText;
+  }
   ::highlight(socrates-next-find),
   ::highlight(socrates-next-find-active) {
     background-color: Highlight;
@@ -243,16 +248,21 @@ samp {
   }
 }
 
-/* Press feedback shared by every control. `scale` composes with any existing
-   `transform`, and zero specificity lets a component tune or remove it. */
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  :where(button, [role='button'], nav a) {
-    transition: scale var(--sc-motion-press) var(--sc-ease-out);
-  }
-
-  :where(button:not(:disabled), [role='button']:not([aria-disabled='true']), nav a):active {
-    scale: 0.97;
-  }
+/* Keep press feedback on the painted surface. Scaling a button also moves
+   its label, hit area and any popover anchored to its bounding box. */
+.mantine-Button-root,
+.mantine-ActionIcon-root {
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out),
+    opacity var(--sc-motion-press) var(--sc-ease-out);
+}
+:is(.mantine-Button-root, .mantine-ActionIcon-root):not(
+    :disabled,
+    [data-loading],
+    [data-disabled]
+  ):active {
+  opacity: 0.78;
 }
 
 .cookieConsent {

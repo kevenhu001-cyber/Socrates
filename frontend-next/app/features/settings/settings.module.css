@@ -14,9 +14,9 @@
 }
 .pageIntro h1 {
   margin: 0;
-  font-size: var(--sc-fs-2xl);
-  font-weight: var(--sc-weight-regular);
-  line-height: 1.35;
+  font-size: var(--sc-fs-3xl);
+  font-weight: var(--sc-weight-medium);
+  line-height: var(--sc-leading-tight);
   letter-spacing: -0.02em;
 }
 .pageIntro p {
@@ -32,6 +32,7 @@
 }
 .rail {
   grid-area: rail;
+  background: var(--sc-sidebar);
   min-height: 0;
   padding: max(var(--sc-sp-2), env(safe-area-inset-top)) var(--sc-sp-2) var(--sc-page-bottom);
   overflow-x: hidden;
@@ -93,9 +94,7 @@
   font-size: var(--sc-fs-md);
   line-height: 1.5;
   text-decoration: none;
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    scale var(--sc-motion-press) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .returnLink {
   margin-block-end: var(--sc-sp-3-5);
@@ -144,7 +143,7 @@
   }
 }
 .tab[data-selected],
-.tab:active {
+:is(.tab, .returnLink, .profileShortcut):active {
   background: var(--sc-sidebar-fill, color-mix(in srgb, var(--sc-text) 7%, transparent));
 }
 .tab[data-selected] {
@@ -170,8 +169,9 @@
   min-width: 0;
   min-height: 0;
   background: var(--sc-desktop-chat, var(--sc-canvas));
-  border-inline-start: 1px solid var(--sc-line-soft);
+  border-inline-start: 1px solid var(--sc-sidebar-line);
   overflow: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   padding: 1.25rem max(var(--settings-inset), env(safe-area-inset-right)) var(--sc-page-bottom)
     max(var(--settings-inset), env(safe-area-inset-left));
@@ -879,16 +879,7 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .panelContent {
-    animation: settings-pane-in var(--sc-motion-standard) var(--sc-ease-out) backwards;
-  }
-  :is(.tab, .returnLink, .profileShortcut):active {
-    scale: 0.985;
-  }
-}
-@keyframes settings-pane-in {
-  from {
-    opacity: 0;
-    translate: 0 var(--sc-enter-rise);
+    animation: global(sc-fade-in) var(--sc-motion-fast) var(--sc-ease-out);
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {

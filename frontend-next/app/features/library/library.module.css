@@ -632,15 +632,9 @@
   .entries :is(.actions, .check, .size) {
     transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
   }
-  .art > span {
-    transition: transform var(--sc-motion-standard) var(--sc-ease-out);
-  }
-  .templates button:is(:hover, :focus-visible) .art > span {
-    transform: translateY(-3px);
-  }
-  .templates button:active .art > span {
-    transform: scale(0.97);
-  }
+}
+.templates button:active .art {
+  background: var(--sc-active);
 }
 @media (max-width: 70em) {
   .toolbar {

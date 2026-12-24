@@ -72,7 +72,7 @@ Use the owner in `frontend-next/design/COMPONENTS.md` when one exists. Do not cr
 
 Every interactive control must account for default, hover, focus, active, disabled, loading, error, and empty states where applicable. Menus and dialogs return focus correctly. Touch/coarse-pointer targets remain at least 44px in the interaction dimension.
 
-Icons come from the shared semantic vocabulary in `app/ui/icons.tsx`. Provider and connector marks are brand assets, not action icons. Busy states use the shared `Spinner` (SpinKit's MIT-licensed Fold animation) rather than turning the brand mark into a loading icon.
+Icons come from the shared semantic vocabulary in `app/ui/icons.tsx`. Provider and connector marks are brand assets, not action icons. Busy states use the shared `Spinner`: a fixed track with a constant-speed arc that stays visible without motion. Never turn the brand mark into a loading icon.
 
 ## Motion
 

@@ -1,5 +1,6 @@
 import type {
   DemonstrationCurve,
+  DemonstrationDiagnostics,
   DemonstrationObject,
   DemonstrationField,
   DemonstrationParameter,
@@ -13,6 +14,35 @@ import type { FieldSample } from '@socrates/core/demonstrationFields/sampleField
 
 export type Pair = [number, number];
 export type Point = [number, number | null];
+export type ParameterValues = Record<string, number>;
+export type PlotDensity = 1 | 2 | 4;
+export type SolverMethod = 'rk4' | 'rk45' | 'sdirk2';
+export type SolverOptions = { method: SolverMethod; step: number; rtol: number; atol: number };
+export type SolverControls = { defaults: SolverOptions; methods: SolverMethod[]; duration: number };
+export type ComparisonInput = {
+  id: number;
+  label?: string;
+  values: ParameterValues;
+  solver?: SolverOptions;
+};
+export const MAX_COMPARISONS = 4;
+export const MAX_SCAN_POINTS = 9;
+export type ScanConfig = {
+  parameter: string;
+  view: number;
+  metric: number;
+  min: number;
+  max: number;
+  count: number;
+};
+export type ScanInput = {
+  config: ScanConfig;
+  values: ParameterValues;
+  solver?: SolverOptions;
+  time: number;
+};
+export type ScanPoint = { x: number; time: number; value: number | null; note?: string };
+export type ScanMetric = { view: number; metric: number; label?: string; unit?: string };
 
 export type RawSource =
   | { kind: 'physics'; scene: string; parameters: Record<string, unknown> }
@@ -20,13 +50,23 @@ export type RawSource =
 
 export type SimulationRequest =
   | { type: 'init'; source: RawSource }
-  | { type: 'frame'; id: number; values: Record<string, number>; time: number };
+  | ({ type: 'scan' } & ScanInput)
+  | {
+      type: 'frame';
+      id: number;
+      values: ParameterValues;
+      comparisons: ComparisonInput[];
+      solver?: SolverOptions;
+      time: number;
+      density: PlotDensity;
+    };
 
 export type Curve = {
   label?: string;
   color?: string;
   interpolation?: DemonstrationCurve['interpolation'];
   dashed?: boolean;
+  live?: boolean;
   points: Point[];
 };
 
@@ -151,8 +191,19 @@ export type SampledView =
 export interface SimulationFrame {
   duration: number;
   time: number;
+  eventTimes: number[];
+  diagnostics?: DemonstrationDiagnostics;
   warnings: DemonstrationWarning[];
   views: SampledView[];
+  comparisons: Array<
+    | { id: number; error: string }
+    | {
+        id: number;
+        time: number;
+        warnings: DemonstrationWarning[];
+        views: Array<SampledView | null>;
+      }
+  >;
   presets: Array<{ label?: string; values?: Record<string, number> }>;
 }
 
@@ -163,6 +214,10 @@ export type SimulationReply =
       title?: string;
       caption?: string;
       controlsIndex: number;
+      canAdjustPlotDensity: boolean;
+      solverControls?: SolverControls;
+      scanMetrics: ScanMetric[];
     }
+  | { type: 'scan'; points: ScanPoint[] }
   | { type: 'frame'; id: number; frame: SimulationFrame }
   | { type: 'error'; id?: number; detail: string };

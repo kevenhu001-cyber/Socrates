@@ -61,7 +61,7 @@ import { Skeleton } from '../../ui/Skeleton';
 import { toast } from '../../ui/toast';
 import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
 import { motion } from '../../lib/theme';
-import { HistoryReveal, HistorySkeleton } from './HistoryReveal';
+import { HistoryReveal } from './HistoryReveal';
 import { IconButton } from '../../ui/IconButton';
 import { Spinner } from '../../ui/Spinner';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
@@ -224,7 +224,6 @@ export default function ChatPage() {
       </div>
     );
   }
-  if (chatId && session.isPending) return <HistorySkeleton />;
   if (session.error)
     return (
       <Center h="100%" p="md">
@@ -234,19 +233,28 @@ export default function ChatPage() {
   const draftKey = `${search.get('project') ?? 'new'}#${draftGen}`;
   const baseKey = `${account.data.id}:${chatId ?? draftKey}:${incognito ? 'incognito' : 'standard'}`;
   const conversationKey = chatId && adoptedFrom && !incognito ? adoptedFrom : baseKey;
+  const loading = Boolean(chatId && session.isPending);
+  const detail = incognito ? undefined : session.data;
+  const hasHistory = detail?.messages?.some(isVisibleMessage);
   return (
-    <Conversation
+    <HistoryReveal
       key={conversationKey}
-      conversationKey={conversationKey}
-      session={incognito ? undefined : session.data}
-      userId={account.data.id}
-      projectId={
-        incognito ? undefined : (session.data?.projectId ?? search.get('project') ?? undefined)
-      }
-      initialPrompt={initialPrompt}
-      initialAutoSend={initialAutoSend}
-      redoMistakeId={redoMistakeId}
-    />
+      phase={loading ? 'loading' : hasHistory ? 'measuring' : 'ready'}
+    >
+      {!loading && (
+        <Conversation
+          conversationKey={conversationKey}
+          session={detail}
+          userId={account.data.id}
+          projectId={
+            incognito ? undefined : (detail?.projectId ?? search.get('project') ?? undefined)
+          }
+          initialPrompt={initialPrompt}
+          initialAutoSend={initialAutoSend}
+          redoMistakeId={redoMistakeId}
+        />
+      )}
+    </HistoryReveal>
   );
 }
 
@@ -260,7 +268,7 @@ function HomeTitle() {
   const t = useLanguage();
   const chat = useChatOptions((state) => state.mode === 'chat');
   const invitation = chat
-    ? t({ en: 'What would you like to talk about?', zh: '今天想聊点什么?' })
+    ? t({ en: 'What would you like to talk about?', zh: '今天想聊点什么？' })
     : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
   return (
     <div className={styles.homeGreeting}>
@@ -472,7 +480,9 @@ function ThreadHeader({
               <Menu.Dropdown className={styles.messageActionMenu} data-conversation-menu>
                 <Menu.Item
                   leftSection={<NewChatIcon size={16} />}
-                  rightSection={<kbd className={styles.menuKbd}>{platformShortcut('Ctrl+Shift+O')}</kbd>}
+                  rightSection={
+                    <kbd className={styles.menuKbd}>{platformShortcut('Ctrl+Shift+O')}</kbd>
+                  }
                   onClick={() => {
                     void navigate('/', { state: { newDraft: true }, viewTransition: true });
                   }}
@@ -610,7 +620,6 @@ function ConversationBody({
     running: conversation.running,
     scrollToBottom: viewportScrollToBottom,
   });
-
 
   const findReturnFocus = useRef<HTMLElement | null>(null);
   const [findOpen, setFindOpen] = useState(false);
@@ -829,106 +838,104 @@ function ConversationBody({
         persistent={!incognito}
       />
       <ShareConversationContext.Provider value={shareId ? showShare : undefined}>
-        <HistoryReveal initial={Boolean(session?.messages?.some(isVisibleMessage))}>
-          <ThreadPrimitive.Root className={styles.thread} inert={Boolean(previewFile) || undefined}>
-            <ThreadHeader
-              workspaceOpen={workspaceOpen}
-              workspaceTriggerRef={workspaceTrigger}
-              onWorkspace={workspaceOpen ? closeWorkspace : openWorkspace}
-              session={session}
-              modeLocked={!home}
-              findOpen={findOpen}
-              onFind={openFind}
-              outputFiles={outputs}
-              onPreview={openPreview}
-              setFindButton={(node) => {
-                findButtonRef.current = node;
-              }}
-            />
-            <ThreadPrimitive.Viewport
-              ref={viewport}
-              className={styles.viewport}
-              data-chat-viewport
-              data-empty={home || undefined}
-              autoScroll={sendAnchorHolding ? false : undefined}
-              scrollToBottomOnRunStart={false}
-            >
-              <ViewportScrollBridge target={viewportScrollToBottom} />
-              {isEmpty ? (
-                home && (
-                  <div className={styles.home}>
-                    <HomeModeSwitch />
-                    <HomeTitle />
-                  </div>
-                )
-              ) : (
-                <Transcript
-                  viewport={viewport}
-                  sessionId={sessionId}
-                  storedMessages={conversation.messages}
-                  freshIds={conversation.freshIds}
-                  variantInfo={conversation.variantInfo}
-                  onSwitchVariant={conversation.switchVariant}
-                  messageActions={messageActions}
-                  onPreview={openPreview}
-                  findOpen={findOpen}
-                  onFindClose={closeFind}
-                  hasEarlier={conversation.hasEarlier}
-                  loadAllEarlier={conversation.loadAllEarlier}
-                />
-              )}
-              {!incognito && sessionId && (
-                <ResearchTimeline
-                  sessionId={sessionId}
-                  userId={userId}
-                  shownMessages={new Set(conversation.visibleMessages.map(messageId))}
-                />
-              )}
-              <ThreadPrimitive.ViewportFooter
-                className={styles.footer}
-                data-chat-footer
-                data-empty={home || undefined}
-              >
-                {!isEmpty && <ScrollToBottom />}
-                <div ref={dock}>
-                  {conversation.error && (
-                    <Alert color="red" role="alert" mb="sm">
-                      {conversation.error}
-                    </Alert>
-                  )}
-                  <TurnNotices conversation={conversation} />
-                  <QueueBanner
-                    items={conversation.queued}
-                    onRecall={recallQueued}
-                    onRemove={conversation.removeQueued}
-                    onClear={conversation.clearQueued}
-                  />
-                  <ConversationComposer
-                    disabled={noModel}
-                    modelLoadFailure={modelLoadFailure}
-                    followUp={Boolean(sessionId)}
-                    sessionId={sessionId}
-                    conversation={conversation}
-                    draftKey={draftKey}
-                    userId={userId}
-                    projectId={projectId}
-                    initialPrompt={pendingInitialPrompt?.text}
-                    initialAutoSend={pendingInitialPrompt?.autoSend}
-                    onInitialPromptConsumed={consumeInitialPrompt}
-                    onOpenCanvas={openCanvas}
-                    onWorkspace={openWorkspace}
-                  />
+        <ThreadPrimitive.Root className={styles.thread} inert={Boolean(previewFile) || undefined}>
+          <ThreadHeader
+            workspaceOpen={workspaceOpen}
+            workspaceTriggerRef={workspaceTrigger}
+            onWorkspace={workspaceOpen ? closeWorkspace : openWorkspace}
+            session={session}
+            modeLocked={!home}
+            findOpen={findOpen}
+            onFind={openFind}
+            outputFiles={outputs}
+            onPreview={openPreview}
+            setFindButton={(node) => {
+              findButtonRef.current = node;
+            }}
+          />
+          <ThreadPrimitive.Viewport
+            ref={viewport}
+            className={styles.viewport}
+            data-chat-viewport
+            data-empty={home || undefined}
+            autoScroll={sendAnchorHolding ? false : undefined}
+            scrollToBottomOnRunStart={false}
+          >
+            <ViewportScrollBridge target={viewportScrollToBottom} />
+            {isEmpty ? (
+              home && (
+                <div className={styles.home}>
+                  <HomeModeSwitch />
+                  <HomeTitle />
                 </div>
-                <p className={styles.disclaimer}>
-                  {t({
-                    en: 'Socrates can make mistakes. Check important info.',
-                    zh: 'Socrates 可能会出错。请核查重要信息。',
-                  })}
-                </p>
-              </ThreadPrimitive.ViewportFooter>
-            </ThreadPrimitive.Viewport>
-          </ThreadPrimitive.Root>
-        </HistoryReveal>
+              )
+            ) : (
+              <Transcript
+                viewport={viewport}
+                sessionId={sessionId}
+                storedMessages={conversation.messages}
+                freshIds={conversation.freshIds}
+                variantInfo={conversation.variantInfo}
+                onSwitchVariant={conversation.switchVariant}
+                messageActions={messageActions}
+                onPreview={openPreview}
+                findOpen={findOpen}
+                onFindClose={closeFind}
+                hasEarlier={conversation.hasEarlier}
+                loadAllEarlier={conversation.loadAllEarlier}
+              />
+            )}
+            {!incognito && sessionId && (
+              <ResearchTimeline
+                sessionId={sessionId}
+                userId={userId}
+                shownMessages={new Set(conversation.visibleMessages.map(messageId))}
+              />
+            )}
+            <ThreadPrimitive.ViewportFooter
+              className={styles.footer}
+              data-chat-footer
+              data-empty={home || undefined}
+            >
+              {!isEmpty && <ScrollToBottom />}
+              <div ref={dock}>
+                {conversation.error && (
+                  <Alert color="red" role="alert" mb="sm">
+                    {conversation.error}
+                  </Alert>
+                )}
+                <TurnNotices conversation={conversation} />
+                <QueueBanner
+                  items={conversation.queued}
+                  onRecall={recallQueued}
+                  onRemove={conversation.removeQueued}
+                  onClear={conversation.clearQueued}
+                />
+                <ConversationComposer
+                  disabled={noModel}
+                  modelLoadFailure={modelLoadFailure}
+                  followUp={Boolean(sessionId)}
+                  sessionId={sessionId}
+                  conversation={conversation}
+                  draftKey={draftKey}
+                  userId={userId}
+                  projectId={projectId}
+                  initialPrompt={pendingInitialPrompt?.text}
+                  initialAutoSend={pendingInitialPrompt?.autoSend}
+                  onInitialPromptConsumed={consumeInitialPrompt}
+                  onOpenCanvas={openCanvas}
+                  onWorkspace={openWorkspace}
+                />
+              </div>
+              <p className={styles.disclaimer}>
+                {t({
+                  en: 'Socrates can make mistakes. Check important info.',
+                  zh: 'Socrates 可能会出错。请核查重要信息。',
+                })}
+              </p>
+            </ThreadPrimitive.ViewportFooter>
+          </ThreadPrimitive.Viewport>
+        </ThreadPrimitive.Root>
         {previewFile ? (
           <ConversationFileDock file={previewFile} onClose={closePreview} />
         ) : workspaceOpen ? (
@@ -2239,8 +2246,10 @@ function AttachmentMenu({
     const mainAxis = (openBelow ? field.bottom - button.bottom : button.top - field.top) + 4;
     const crossAxis = field.left - button.left;
     setPlacement((previous) =>
-      previous?.position === position && previous.width === field.width &&
-      previous.offset.mainAxis === mainAxis && previous.offset.crossAxis === crossAxis
+      previous?.position === position &&
+      previous.width === field.width &&
+      previous.offset.mainAxis === mainAxis &&
+      previous.offset.crossAxis === crossAxis
         ? previous
         : { position, offset: { mainAxis, crossAxis }, width: field.width },
     );

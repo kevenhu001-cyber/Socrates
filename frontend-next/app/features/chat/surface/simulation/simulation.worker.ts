@@ -20,16 +20,25 @@ import { physicsDemonstrationProgram } from '@socrates/core/physicsPrograms';
 import { physicsModelDefinition } from '@socrates/core/physicsModelRegistry';
 import { sampleField } from '@socrates/core/demonstrationFields/sampleField';
 import type {
+  ComparisonInput,
   Curve,
   Pair,
+  ParameterValues,
+  PlotDensity,
   Point,
   RawSource,
   SampledView,
+  ScanInput,
+  ScanPoint,
   SceneShape,
   SimulationFrame,
   SimulationReply,
   SimulationRequest,
+  SolverControls,
+  SolverOptions,
 } from './protocol';
+import { MAX_COMPARISONS, MAX_SCAN_POINTS } from './protocol';
+import { plotSamples } from './plotSamples';
 
 /* The shared canonical compiler runs off the main thread: program lowering,
    solver runs and curve sampling are generator-chunked, and this worker drains
@@ -48,8 +57,97 @@ let program: DemonstrationProgram | null = null;
 let factory: ReturnType<typeof compileDemonstrationRuntime> | null = null;
 let readyTitle: string | undefined;
 let readyCaption: string | undefined;
-let cachedKey = '';
-let cachedRuntime: DemonstrationRuntime | null = null;
+interface Run {
+  key: string;
+  runtime: DemonstrationRuntime;
+  staticPlots: Map<number, SampledView>;
+  density: PlotDensity;
+  presets?: SimulationFrame['presets'];
+}
+
+let activeRun: Run | undefined;
+const savedRuns = new Map<number, Run>();
+const failedRuns = new Map<number, string>();
+const solverFactories = new Map<string, ReturnType<typeof compileDemonstrationRuntime>>();
+
+function getSolverControls(program: DemonstrationProgram): SolverControls | undefined {
+  const d = program.dynamics;
+  if (
+    !d?.initial ||
+    !d.derivatives ||
+    d.spatial ||
+    d.coupledFields ||
+    d.mechanics ||
+    d.reactionNetwork ||
+    d.stateSpace ||
+    d.circuit
+  )
+    return undefined;
+  const size = Object.keys(d.initial).length;
+  const methods: SolverControls['methods'] = ['rk45'];
+  if (size <= 8) methods.push('sdirk2');
+  if (size <= 6 && d.duration <= 30 && !d.events && !d.algebraic && !d.massMatrix)
+    methods.unshift('rk4');
+  return {
+    defaults: {
+      method: d.method === 'sdirk2' || d.method === 'rk45' ? d.method : 'rk4',
+      step: d.step,
+      rtol: d.rtol ?? 1e-6,
+      atol: d.atol ?? 1e-9,
+    },
+    methods,
+    duration: d.duration,
+  };
+}
+
+function solverFactory(options?: SolverOptions) {
+  if (!factory || !program) throw new Error('Simulation is not initialized');
+  if (!options) return factory;
+  const key = JSON.stringify(options);
+  const cached = solverFactories.get(key);
+  if (cached) return cached;
+  const controls = getSolverControls(program);
+  if (!controls?.methods.includes(options.method))
+    throw new Error('Solver is incompatible with this model');
+  const { method, step, rtol, atol } = options;
+  const compiled = compileDemonstrationRuntime({
+    ...program,
+    dynamics: {
+      ...program.dynamics,
+      method,
+      step,
+      rtol: method === 'rk4' ? undefined : rtol,
+      atol: method === 'rk4' ? undefined : atol,
+    },
+  });
+  if (solverFactories.size >= MAX_COMPARISONS + 1) {
+    const oldest = solverFactories.keys().next().value;
+    if (oldest !== undefined) solverFactories.delete(oldest);
+  }
+  solverFactories.set(key, compiled);
+  return compiled;
+}
+
+function prepareRun(values: ParameterValues, options?: SolverOptions, previous?: Run): Run {
+  const key = JSON.stringify([values, options]);
+  if (previous?.key === key) return previous;
+  const work = solverFactory(options)(values);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return { key, runtime: step.value, staticPlots: new Map(), density: 1 };
+}
+
+function isStaticPlot(view: DemonstrationView, runtime: DemonstrationRuntime): boolean {
+  if (view.kind !== 'plot' || view.history) return false;
+  const expressions = [
+    ...view.x,
+    ...view.y,
+    view.sliceY ?? 0,
+    ...view.curves.map((curve) => curve.expression),
+    ...(view.markers ?? []).flatMap((marker) => [marker.x, marker.y]),
+  ];
+  return expressions.every((expression) => (runtime.dependencies(expression) & 4) === 0);
+}
 
 function read(
   rt: DemonstrationRuntime,
@@ -82,6 +180,7 @@ function samplePlot(
   view: DemonstrationPlot | DemonstrationTrajectory,
   rt: DemonstrationRuntime,
   time: number,
+  density: PlotDensity,
 ): PlotView {
   const { x, y } = axes(view, rt, time);
   const plot = view.kind === 'plot' ? view : undefined;
@@ -98,44 +197,45 @@ function samplePlot(
     },
   ];
   const curves: Curve[] = source.map((curve) => {
-    const count = Math.min(2049, curve.samples ?? 121);
+    const discrete = curve.interpolation === 'points' || curve.interpolation === 'stem';
+    const count = (curve.samples ?? 121) * (discrete ? 1 : density);
     const points: Point[] = [];
     const history = plot?.history;
     const lo = history ? Math.max(0, x[0]) : x[0];
     const hi = history ? Math.min(time, x[1]) : x[1];
-    /* A history or trajectory at t = 0 has one real observation; emit that
-       single point instead of 121 identical samples. */
-    const n = (history && hi === lo) || (!plot && time === 0) ? 1 : count;
-    if (hi >= lo && (xScale !== 'log' || lo > 0)) {
-      for (let i = 0; i < n; i++) {
-        const f = n === 1 ? 0 : i / (n - 1);
-        const u =
-          xScale === 'log'
-            ? Math.exp(Math.log(lo) + f * (Math.log(hi) - Math.log(lo)))
-            : lo + f * (hi - lo);
-        const t = history ? u : !plot ? time * f : time;
-        const px = plot ? u : read(rt, (view as DemonstrationTrajectory).horizontal, t);
-        if (px == null || Math.abs(px) > 1e9) {
-          /* A trajectory gap keeps the last known x so the trace does not
+    const coordinates = plot
+      ? plotSamples(
+          lo,
+          hi,
+          count,
+          xScale === 'log',
+          history && !discrete ? rt.eventTimes : undefined,
+        )
+      : plotSamples(0, time, count, false);
+    for (const u of coordinates) {
+      const t = history || !plot ? u : time;
+      const px = plot ? u : read(rt, (view as DemonstrationTrajectory).horizontal, t);
+      if (px == null || Math.abs(px) > 1e9) {
+        /* A trajectory gap keeps the last known x so the trace does not
              jump back to the axis origin between invalid samples. */
-          if (!plot) {
-            const previous = points.at(-1);
-            if (previous) points.push([previous[0], null]);
-          }
-          continue;
+        if (!plot) {
+          const previous = points.at(-1);
+          if (previous) points.push([previous[0], null]);
         }
-        const py = read(rt, curve.expression, t, px, sliceY);
-        points.push([
-          px,
-          py == null || Math.abs(py) > 1e9 || (yScale === 'log' && py <= 0) ? null : py,
-        ]);
+        continue;
       }
+      const py = read(rt, curve.expression, t, px, sliceY);
+      points.push([
+        px,
+        py == null || Math.abs(py) > 1e9 || (yScale === 'log' && py <= 0) ? null : py,
+      ]);
     }
     return {
       label: curve.label,
       color: curve.color,
       dashed: curve.dashed,
       interpolation: curve.interpolation,
+      live: (Boolean(history) && time === hi) || !plot,
       points,
     };
   });
@@ -270,7 +370,12 @@ function sampleMetrics(
   };
 }
 
-function sampleView(view: DemonstrationView, rt: DemonstrationRuntime, time: number): SampledView {
+function sampleView(
+  view: DemonstrationView,
+  rt: DemonstrationRuntime,
+  time: number,
+  density: PlotDensity,
+): SampledView {
   switch (view.kind) {
     case 'controls':
       return { kind: 'controls' };
@@ -289,7 +394,7 @@ function sampleView(view: DemonstrationView, rt: DemonstrationRuntime, time: num
     }
     case 'plot':
     case 'trajectory': {
-      const sampled = samplePlot(view, rt, time);
+      const sampled = samplePlot(view, rt, time, density);
       const hasData =
         sampled.markers.length > 0 ||
         sampled.curves.some((curve) => curve.points.some((point) => point[1] !== null));
@@ -342,45 +447,134 @@ function presetsOf(rt: DemonstrationRuntime): SimulationFrame['presets'] {
   });
 }
 
-function frame(values: Record<string, number>, time: number): SimulationFrame {
-  if (!program || !factory) throw new Error('Simulation is not initialized');
-  const key = JSON.stringify(values);
-  if (!cachedRuntime || cachedKey !== key) {
-    const work = factory(values);
-    let step = work.next();
-    while (!step.done) step = work.next();
-    cachedRuntime = step.value;
-    cachedKey = key;
-  }
-  const runtime = cachedRuntime;
-  const clamped = Math.max(0, Math.min(runtime.duration, time));
-  const views: SampledView[] = [];
-  for (const view of program.views ?? []) {
-    runtime.resetBudget();
-    try {
-      views.push(sampleView(view, runtime, clamped));
-    } catch (error) {
-      views.push({
-        kind: 'note',
-        reason: 'failed',
-        label: (view as { label?: string }).label,
-        detail: (error instanceof Error ? error.message : String(error)).slice(0, 200),
-      });
-    }
-  }
-  let presets: SimulationFrame['presets'];
+function sampleRunView(
+  run: Run,
+  view: DemonstrationView,
+  index: number,
+  time: number,
+): SampledView {
+  const cached = run.staticPlots.get(index);
+  if (cached) return cached;
+  run.runtime.resetBudget();
   try {
-    presets = presetsOf(runtime);
-  } catch {
-    presets = [];
+    const cacheable = isStaticPlot(view, run.runtime);
+    const sampled = sampleView(view, run.runtime, time, run.density);
+    if (cacheable) run.staticPlots.set(index, sampled);
+    return sampled;
+  } catch (error) {
+    return {
+      kind: 'note',
+      reason: 'failed',
+      label: 'label' in view ? view.label : undefined,
+      detail: (error instanceof Error ? error.message : String(error)).slice(0, 200),
+    };
   }
+}
+
+function setPlotDensity(run: Run, density: PlotDensity) {
+  if (run.density === density) return;
+  run.density = density;
+  run.staticPlots.clear();
+}
+
+function frame(
+  values: ParameterValues,
+  time: number,
+  density: PlotDensity,
+  comparisons: ComparisonInput[],
+  solver?: SolverOptions,
+): SimulationFrame {
+  if (!program) throw new Error('Simulation is not initialized');
+  const run = prepareRun(values, solver, activeRun);
+  activeRun = run;
+  setPlotDensity(run, density);
+  const runtime = run.runtime;
+  const clamped = Math.max(0, Math.min(runtime.duration, time));
+  const views = program.views.map((view, index) => sampleRunView(run, view, index, clamped));
+  const requested = comparisons.slice(0, MAX_COMPARISONS);
+  for (const id of savedRuns.keys()) {
+    if (!requested.some((entry) => entry.id === id)) savedRuns.delete(id);
+  }
+  for (const id of failedRuns.keys()) {
+    if (!requested.some((entry) => entry.id === id)) failedRuns.delete(id);
+  }
+  const results = requested.map(({ id, values, solver }) => {
+    const failure = failedRuns.get(id);
+    if (failure !== undefined) return { id, error: failure };
+    try {
+      const reference = prepareRun(values, solver, savedRuns.get(id) ?? run);
+      savedRuns.set(id, reference);
+      setPlotDensity(reference, density);
+      const referenceTime = Math.min(reference.runtime.duration, clamped);
+      return {
+        id,
+        time: referenceTime,
+        warnings: reference.runtime.warnings.slice(0, 3),
+        views: program!.views.map((view, index) => {
+          if (view.kind !== 'plot' && view.kind !== 'trajectory' && view.kind !== 'metrics')
+            return null;
+          return reference === run
+            ? views[index]!
+            : sampleRunView(reference, view, index, referenceTime);
+        }),
+      };
+    } catch (error) {
+      const detail = (error instanceof Error ? error.message : String(error)).slice(0, 180);
+      failedRuns.set(id, detail);
+      return { id, error: detail };
+    }
+  });
   return {
     duration: runtime.duration,
     time: clamped,
+    eventTimes: runtime.eventTimes ?? [],
+    diagnostics: program.diagnostics || solver ? runtime.diagnostics : undefined,
     warnings: runtime.warnings.slice(0, 3),
     views,
-    presets,
+    comparisons: results,
+    presets: (run.presets ??= presetsOf(runtime)),
   };
+}
+
+function scan({ config, values, solver, time }: ScanInput): ScanPoint[] {
+  const parameter = program?.parameters?.find((entry) => entry.id === config.parameter);
+  const view = program?.views[config.view];
+  const item = view?.kind === 'metrics' ? view.values[config.metric] : undefined;
+  const { min, max, count } = config;
+  if (
+    !parameter ||
+    !item ||
+    !Number.isInteger(count) ||
+    count < 2 ||
+    count > MAX_SCAN_POINTS ||
+    !(min < max && min >= parameter.min && max <= parameter.max)
+  ) {
+    throw new Error('Invalid parameter scan range, count or metric');
+  }
+  const execute = solverFactory(solver);
+  const results: ScanPoint[] = [];
+  for (let i = 0; i < count; i++) {
+    const x = i === count - 1 ? max : min + (max - min) * (i / (count - 1));
+    try {
+      const work = execute({ ...values, [parameter.id]: x });
+      let step = work.next();
+      while (!step.done) step = work.next();
+      const runtime = step.value;
+      const at = Math.min(runtime.duration, Math.max(0, time));
+      runtime.resetBudget();
+      const value = read(runtime, item.expression, at);
+      const note = runtime.warnings[0]?.message;
+      results.push({ x, time: at, value, note });
+    } catch (error) {
+      results.push({
+        x,
+        time,
+        value: null,
+        note: (error instanceof Error ? error.message : String(error)).slice(0, 180),
+      });
+    }
+  }
+  return results;
 }
 
 function init(source: RawSource) {
@@ -416,10 +610,34 @@ port.onmessage = (event: MessageEvent<SimulationRequest>) => {
         title: readyTitle,
         caption: readyCaption,
         controlsIndex: (program?.views ?? []).findIndex((view) => view.kind === 'controls'),
+        scanMetrics: (program?.views ?? []).flatMap((view, index) =>
+          view.kind === 'metrics'
+            ? view.values.map(({ label, unit }, metric) => ({ view: index, metric, label, unit }))
+            : [],
+        ),
+        solverControls: program ? getSolverControls(program) : undefined,
+        canAdjustPlotDensity: (program?.views ?? []).some(
+          (view) =>
+            view.kind === 'trajectory' ||
+            (view.kind === 'plot' &&
+              view.curves.some(
+                (curve) => curve.interpolation !== 'stem' && curve.interpolation !== 'points',
+              )),
+        ),
       } satisfies SimulationReply);
       return;
     }
-    const result = frame(request.values ?? {}, request.time);
+    if (request.type === 'scan') {
+      port.postMessage({ type: 'scan', points: scan(request) });
+      return;
+    }
+    const result = frame(
+      request.values,
+      request.time,
+      request.density,
+      request.comparisons,
+      request.solver,
+    );
     const pixels = result.views.flatMap((view) =>
       view.kind === 'field' && view.sample.pixels.byteLength ? [view.sample.pixels] : [],
     );

@@ -1,3 +1,4 @@
+import { downloadFile as downloadFigure, downloadCsvRows } from '../../../lib/download';
 import {
   Button,
   Group,
@@ -948,28 +949,6 @@ function Geometry({ spec }: Readonly<{ spec: VizSpec }>) {
 
 /* ── Entry ───────────────────────────────────────────────────────────── */
 
-function downloadFigure(blob: Blob, title: string, extension: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download =
-    (title
-      .replace(/[\\/:*?"<>|]/g, '-')
-      .trim()
-      .slice(0, 96) || 'figure') +
-    '.' +
-    extension;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1_000);
-}
-
-function csvCell(value: string) {
-  // Spreadsheet importers otherwise interpret model-supplied labels as formulas.
-  const numeric = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value);
-  const safe = !numeric && /^\s*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
-  return '"' + safe.replaceAll('"', '""') + '"';
-}
-
 const INLINE_EXPORT_PROPS = [
   'fill',
   'stroke',
@@ -1327,10 +1306,7 @@ function VisualizationCard({
   const showActions = useActions || canShowData || canExport;
   const downloadCsv = () => {
     if (!data) return;
-    const content = [data.headings, ...data.rows]
-      .map((row) => row.map(csvCell).join(','))
-      .join('\r\n');
-    downloadFigure(new Blob(['\ufeff', content], { type: 'text/csv;charset=utf-8' }), name, 'csv');
+    downloadCsvRows(name, [data.headings, ...data.rows]);
   };
   return (
     <FigureCard

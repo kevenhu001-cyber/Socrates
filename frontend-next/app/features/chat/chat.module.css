@@ -206,6 +206,7 @@
 
 .home,
 .transcript,
+.historySkeleton,
 .footer {
   box-sizing: border-box;
   width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-chat-width, var(--sc-content-width)));
@@ -232,8 +233,7 @@
 }
 
 .homeGreeting {
-  /* The invitation is 24/28 at every viewport. */
-  --greeting-size: var(--sc-fs-2xl);
+  --greeting-size: clamp(var(--sc-fs-2xl), 2.3vw, 1.75rem);
   --greeting-leading: 1.2;
   position: relative;
   display: flex;
@@ -244,7 +244,7 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .homeTitle:not([data-mode-entrance]) {
-    animation: greeting-in var(--sc-motion-reveal) var(--sc-ease-out) both;
+    animation: global(sc-fade-in) var(--sc-motion-standard) var(--sc-ease-out);
   }
 }
 
@@ -262,9 +262,9 @@
   text-align: center;
   font-size: var(--greeting-size);
   line-height: var(--greeting-leading, 1.1667);
-  letter-spacing: 0.07px;
+  letter-spacing: -0.02em;
   font-family: var(--sc-font-display);
-  font-weight: var(--sc-weight-regular);
+  font-weight: var(--sc-weight-medium);
   color: var(--sc-text);
   text-wrap: balance;
 }
@@ -282,8 +282,8 @@
 .homeModeSwitch.homeModeSwitch {
   --segmented-control-background: var(--sc-phone-track);
   --segmented-control-thumb-background: var(--sc-phone-segment-thumb);
-  --segmented-control-thumb-shadow: none;
-  --segmented-control-gutter: 0px;
+  --segmented-control-thumb-shadow: var(--sc-mode-shadow);
+  --segmented-control-gutter: var(--sc-sp-0-5);
   gap: 0;
   flex: none;
   width: 186px;
@@ -569,7 +569,6 @@
   --color-text-secondary-ghost: var(--sc-composer-icon);
   --color-background-secondary-ghost-hover: var(--sc-hover);
   --color-background-secondary-ghost-active: var(--sc-active);
-  transition: transform var(--sc-motion-press) var(--sc-ease-out);
 }
 .composerIconButton[aria-expanded='true']::before {
   background: var(--sc-active);
@@ -1637,6 +1636,8 @@
 }
 
 .userMessage {
+  /* Find highlights sit on the same navy surface in both color schemes. */
+  --sc-find-ink: var(--sc-bubble-text);
   width: fit-content;
   max-width: 100%;
   margin-inline-start: auto;
@@ -2433,7 +2434,6 @@
   --color-background-secondary-ghost-hover: var(--sc-hover);
   --color-background-secondary-ghost-active: var(--sc-active);
   --color-ring-secondary-ghost: var(--sc-focus);
-  transition: transform var(--sc-motion-press) var(--sc-ease-out);
 }
 .bottom button[aria-expanded='true'],
 .bottom button[aria-pressed='true'] {
@@ -2538,9 +2538,8 @@
 }
 
 @media (min-width: 48em) {
-  :global([data-mantine-color-scheme='dark']) .thread {
-    --sc-composer-bg: var(--sc-desktop-field, var(--sc-panel));
-    --sc-composer-border: transparent;
+  :global([data-mantine-color-scheme='dark']:not([data-custom-canvas])) .thread {
+    --sc-composer-bg: var(--sc-desktop-field);
   }
   .thread {
     --chat-ink: var(--sc-desktop-chat-ink, var(--sc-text));
@@ -6389,8 +6388,7 @@ button.surfaceEntityAction {
 .sendButton::after {
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out),
-    transform var(--sc-motion-press) var(--sc-ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
@@ -6400,15 +6398,6 @@ button.surfaceEntityAction {
   }
   .message[data-author='assistant'][data-fresh] .assistantMessage {
     animation: fresh-assistant-in var(--sc-motion-standard) var(--sc-ease-out) both;
-  }
-  .composer :is(.composerIconButton, .dictationButton):not(:disabled):active {
-    transform: scale(0.94);
-  }
-  .sendButton:not(:disabled):active {
-    transform: scale(0.92);
-  }
-  .message .bottom button:not(:disabled):active {
-    transform: scale(0.94);
   }
 }
 
@@ -6516,17 +6505,9 @@ button.surfaceEntityAction {
 .historyContent[inert] {
   visibility: hidden;
 }
-/* A settled conversation cross-fades in where its skeleton was. */
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .historyContent:not([inert]) {
-    animation: global(sc-fade-in) var(--sc-motion-standard) var(--sc-ease-out);
-  }
-}
 .historySkeleton {
-  width: min(calc(100% - 40px), var(--sc-content-width));
   height: 100%;
   padding-top: max(5rem, 12vh);
-  margin-inline: auto;
   overflow: hidden;
 }
 .historyOverlay {
@@ -6561,6 +6542,11 @@ button.surfaceEntityAction {
     transition:
       opacity var(--sc-motion-fast) var(--sc-ease-out),
       display var(--sc-motion-fast) allow-discrete;
+  }
+  /* A cached thread can settle just as the skeleton reveal delay expires.
+     Don't start fading its bars in while the overlay is fading out. */
+  .historyOverlay[aria-hidden='true'] .historySkeleton {
+    animation-play-state: paused;
   }
   .historyStage:has(.historyOverlay[aria-hidden='true']) > .historyContent {
     animation: global(sc-fade-in) var(--sc-motion-overlay) var(--sc-ease-out);
@@ -6699,7 +6685,7 @@ button.surfaceEntityAction {
 
 @media (prefers-reduced-motion: no-preference) {
   .starter {
-    animation: greeting-in var(--sc-motion-standard) var(--sc-ease-out) both;
+    animation: global(sc-fade-in) var(--sc-motion-fast) var(--sc-ease-out);
   }
 }
 
@@ -6718,25 +6704,10 @@ button.surfaceEntityAction {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .sendControl .sendButton:not(:disabled, [data-generating]) {
-    animation: action-in var(--sc-motion-fast) var(--sc-ease-out);
-  }
-  @keyframes action-in {
-    from {
-      opacity: 0;
-      scale: var(--sc-enter-scale);
-    }
-  }
-}
-
 /* The composer trigger uses a quiet effort label. The model name
    lives in the picker card; keeping only the level leaves more room for the editor. */
 .composer {
   border: 0;
-}
-:global([data-mantine-color-scheme='dark']) .composer:not([data-voice]) {
-  --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 60%);
 }
 .composer .composerModelTrigger {
   min-width: 60px;
@@ -7370,20 +7341,17 @@ button.surfaceEntityAction {
     padding-block-end: 26px;
   }
   :global([data-mantine-color-scheme='dark']) .thread .composer:not([data-voice]) {
-    --sc-shadow-composer: none;
     min-height: 48px;
     padding: 6px;
     gap: 0;
-    border: 0;
-    border-radius: 999px;
-    background: var(--sc-desktop-field, #1b1b1b);
-    box-shadow: none;
+    border-radius: var(--sc-radius-chat-field);
+    background: var(--sc-composer-bg);
+    box-shadow: var(--sc-shadow-composer);
   }
   :global([data-mantine-color-scheme='dark'])
     .thread
     .composer:not([data-voice]):is(:hover, :focus-within) {
-    background: var(--sc-desktop-field, #1b1b1b);
-    box-shadow: none;
+    background: color-mix(in srgb, var(--sc-composer-bg) 97%, var(--sc-text));
   }
   :global([data-mantine-color-scheme='dark']) .composer .input {
     align-self: center;
@@ -7394,16 +7362,16 @@ button.surfaceEntityAction {
   :global([data-mantine-color-scheme='dark']) .composer .input textarea {
     min-height: 0;
     padding: 0;
-    color: #ededed;
-    font-size: 15px;
+    color: var(--chat-ink);
+    font-size: var(--sc-fs-base);
     line-height: 22px;
   }
   :global([data-mantine-color-scheme='dark']) .composer .input textarea::placeholder {
-    color: #9a9a9a;
+    color: var(--sc-placeholder);
     opacity: 1;
   }
   :global([data-mantine-color-scheme='dark']) .composer .lineProbe {
-    font-size: 15px;
+    font-size: var(--sc-fs-base);
   }
   :global([data-mantine-color-scheme='dark'])
     .composer

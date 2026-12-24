@@ -9,13 +9,26 @@ import { useLanguage } from '../../../../lib/language';
 import { FigureCard, FigureFailure, FigureStatus } from '../../viz/FigureCard';
 import SurfaceSlider from '../SurfaceSlider';
 import { SimulationView } from './SimulationViews';
+import SimulationPlayback from './SimulationPlayback';
+import SimulationParameterInput from './SimulationParameterInput';
+import SimulationSettings from './SimulationSettings';
+import ExperimentTools from './ExperimentTools';
+import type { ExperimentFile } from './experimentFile';
 import type {
+  ComparisonInput,
+  ParameterValues,
+  PlotDensity,
   RawSource,
   SampledView,
+  ScanInput,
+  ScanMetric,
   SimulationFrame,
   SimulationReply,
   SimulationRequest,
+  SolverControls,
+  SolverOptions,
 } from './protocol';
+import { MAX_COMPARISONS } from './protocol';
 import { simulationContextDetails } from './contextDetails';
 import { changeDigits, formatMetricValue, formatSliderValue, formatValue } from './valueFormat';
 import { publishWidgetContext, unpublishWidgetContext } from '../widgetContext';
@@ -27,8 +40,22 @@ import { LiveSessionPin } from '../LiveSessionPin';
    and every view arrives pre-sampled so the main thread only lays it out. */
 
 interface Input {
-  values: Record<string, number>;
+  values: ParameterValues;
+  comparisons: ComparisonInput[];
+  solver?: SolverOptions;
   time: number;
+  density: PlotDensity;
+}
+
+function sameInput(a: Input | undefined, b: Input): boolean {
+  return (
+    a !== undefined &&
+    a.values === b.values &&
+    a.comparisons === b.comparisons &&
+    a.solver === b.solver &&
+    a.time === b.time &&
+    a.density === b.density
+  );
 }
 
 interface Client {
@@ -39,15 +66,13 @@ interface Client {
 }
 
 function pump(client: Client, next: Input) {
-  if (client.inFlight || (client.sent?.values === next.values && client.sent.time === next.time))
-    return;
+  if (client.inFlight || sameInput(client.sent, next)) return;
   client.sent = next;
   client.inFlight = true;
   client.worker.postMessage({
     type: 'frame',
     id: ++client.sequence,
-    values: next.values,
-    time: next.time,
+    ...next,
   } satisfies SimulationRequest);
 }
 
@@ -55,10 +80,14 @@ function SimulationCard({
   sourceText,
   title,
   expanded,
+  restored,
+  onRestore,
 }: {
   sourceText: string;
   title?: string;
   expanded?: boolean;
+  restored?: ExperimentFile;
+  onRestore: (file: ExperimentFile) => void;
 }) {
   const t = useLanguage();
   const source = useMemo<RawSource>(() => {
@@ -73,11 +102,23 @@ function SimulationCard({
     title?: string;
     caption?: string;
     controlsIndex: number;
+    canAdjustPlotDensity: boolean;
+    solverControls?: SolverControls;
+    scanMetrics: ScanMetric[];
   } | null>(null);
   const [frame, setFrame] = useState<SimulationFrame | null>(null);
-  const [values, setValues] = useState<Record<string, number>>({});
-  const [time, setTime] = useState(0);
+  const [values, setValues] = useState<Record<string, number>>(restored?.values ?? {});
+  const [comparisons, setComparisons] = useState<ComparisonInput[]>(restored?.comparisons ?? []);
+  const [appliedComparisons, setAppliedComparisons] = useState<ComparisonInput[]>([]);
+  const [solver, setSolver] = useState<SolverOptions | undefined>(restored?.solver);
+  const [appliedSolver, setAppliedSolver] = useState<SolverOptions>();
+  const nextRunId = useRef(Math.max(0, ...(restored?.comparisons.map(({ id }) => id) ?? [])) + 1);
+  const [time, setTime] = useState(restored?.time ?? 0);
   const [playing, setPlaying] = useState(false);
+  const [rate, setRate] = useState(1);
+  const [density, setDensity] = useState<PlotDensity>(restored?.density ?? 1);
+  const [appliedDensity, setAppliedDensity] = useState<PlotDensity>(1);
+  const [scanSnapshot, setScanSnapshot] = useState<ScanInput | undefined>(restored?.scan);
   const [sessionStarted, setSessionStarted] = useState(false);
   const [playbackRun, setPlaybackRun] = useState(0);
   const [pipPinned, setPipPinned] = useState(false);
@@ -87,22 +128,36 @@ function SimulationCard({
   const defaults = useRef<Record<string, number>>({});
   const connection = useRef<Client | null>(null);
   const workerRun = useRef(0);
-  const latest = useRef<Input>({ values: {}, time: 0 });
+  const latest = useRef<Input>({ values: {}, comparisons: [], time: 0, density: 1 });
   const tRef = useRef(t);
   tRef.current = t;
   const widgetId = useId();
   const details = useMemo(() => {
     if (!ready) return '';
     return simulationContextDetails({
-      frame,
+      frame: appliedValues === values ? frame : null,
       values,
       defaults: defaults.current,
+      baseline:
+        appliedComparisons === comparisons
+          ? comparisons.find((entry) => entry.id === 1 && !entry.label)?.values
+          : undefined,
       parameters: ready.parameters,
       time,
       playing,
       pipPinned,
     });
-  }, [ready, values, time, frame, playing, pipPinned]);
+  }, [
+    ready,
+    appliedValues,
+    appliedComparisons,
+    values,
+    comparisons,
+    time,
+    frame,
+    playing,
+    pipPinned,
+  ]);
   useEffect(() => {
     publishWidgetContext(widgetId, ready?.title || title, details);
     return () => unpublishWidgetContext(widgetId);
@@ -138,6 +193,9 @@ function SimulationCard({
           title: reply.title,
           caption: reply.caption,
           controlsIndex: reply.controlsIndex,
+          canAdjustPlotDensity: reply.canAdjustPlotDensity,
+          solverControls: reply.solverControls,
+          scanMetrics: reply.scanMetrics,
         });
         /* A retry is a renderer restart, not a reset: values the user already
            chose survive the new worker while a first mount still uses defaults. */
@@ -147,11 +205,11 @@ function SimulationCard({
         setError('');
         return;
       }
+      if (reply.type === 'scan') return;
       client.inFlight = false;
       const current = latest.current;
       const sent = client.sent;
-      const matches =
-        sent !== undefined && sent.values === current.values && sent.time === current.time;
+      const matches = sameInput(sent, current);
       if (reply.type === 'error') {
         /* An init failure has no id and always lands; a frame error only
            surfaces while its request is still the newest one. */
@@ -172,6 +230,9 @@ function SimulationCard({
           setTime(reply.frame.time);
         }
         setAppliedValues(sent.values);
+        setAppliedComparisons(sent.comparisons);
+        setAppliedSolver(sent.solver);
+        setAppliedDensity(sent.density);
         setError('');
         /* The matched reply is the newest input: pumping here would resend
            the stale `current` before the state update lands. */
@@ -211,10 +272,10 @@ function SimulationCard({
   }, [source, retryNonce]);
 
   useEffect(() => {
-    latest.current = { values, time };
+    latest.current = { values, comparisons, solver, time, density };
     const client = connection.current;
     if (ready && client) pump(client, latest.current);
-  }, [ready, values, time]);
+  }, [ready, values, comparisons, solver, time, density]);
 
   const duration = frame?.duration ?? 0;
   useEffect(() => {
@@ -223,17 +284,11 @@ function SimulationCard({
       if (document.hidden) return;
       // Do not advance the clock past a frame the worker has not painted yet.
       const client = connection.current;
-      if (
-        !client?.sent ||
-        client.inFlight ||
-        client.sent.values !== latest.current.values ||
-        client.sent.time !== latest.current.time
-      )
-        return;
-      setTime((current) => Math.min(duration, Number((current + 0.1).toFixed(6))));
+      if (!client || client.inFlight || !sameInput(client.sent, latest.current)) return;
+      setTime((current) => Math.min(duration, current + 0.1 * rate));
     }, 100);
     return () => window.clearInterval(timer);
-  }, [playing, duration]);
+  }, [playing, duration, rate]);
 
   useEffect(() => {
     if (!(duration > 0) || time < duration) return;
@@ -253,7 +308,16 @@ function SimulationCard({
   const controlsIndex = ready?.controlsIndex ?? -1;
   /* Presets evaluate against the runtime that produced the latest frame; while
      a parameter edit is still in flight the values on screen are newer. */
-  const controlsStale = appliedValues !== values;
+  const controlsStale = appliedValues !== values || appliedSolver !== solver;
+  const reference = appliedComparisons === comparisons ? frame?.comparisons : undefined;
+  const runName = (entry: ComparisonInput) =>
+    entry.label ??
+    (entry.id === 1
+      ? t({ en: 'Baseline', zh: '基准' })
+      : t({ en: `Run ${entry.id}`, zh: `方案 ${entry.id}` }));
+  const canCompare =
+    (parameters.length > 0 || ready?.solverControls) &&
+    frame?.views.some((view) => view.kind === 'plot' || view.kind === 'metrics');
   const sessionTitle = title || ready?.title || t({ en: 'Simulation', zh: '模拟' });
   /* PiP models a live playback session, not the transient playing boolean or
      clock position: pausing and seeking back to zero keep it available, while
@@ -306,6 +370,7 @@ function SimulationCard({
     parameters.length === 1 &&
     !presets.length &&
     !duration &&
+    !comparisons.length &&
     !error &&
     !warnings.length;
 
@@ -339,11 +404,16 @@ function SimulationCard({
     }
     const step = Math.max(span / 1e6, Math.min(span, parameter.step ?? span / 100));
     const value = values[parameter.id] ?? parameter.value;
+    const update = (next: number) =>
+      setValues((previous) => ({ ...previous, [parameter.id]: next }));
     return (
       <SurfaceSlider
         key={parameter.id}
         label={parameter.label || parameter.id}
         readout={`${formatSliderValue(value, step)}${parameter.unit ? ` ${parameter.unit}` : ''}`}
+        readoutControl={
+          <SimulationParameterInput parameter={parameter} value={value} onCommit={update} />
+        }
         min={parameter.min}
         max={parameter.max}
         step={step}
@@ -359,10 +429,58 @@ function SimulationCard({
               : undefined
             : []
         }
-        onChange={(next) => setValues((previous) => ({ ...previous, [parameter.id]: next }))}
+        onChange={update}
       />
     );
   };
+
+  const settings = (
+    <SimulationSettings
+      density={density}
+      onDensity={ready?.canAdjustPlotDensity ? setDensity : undefined}
+      diagnostics={error ? undefined : frame?.diagnostics}
+      solverControls={ready?.solverControls}
+      solver={solver}
+      onSolver={(options) => {
+        setPlaying(false);
+        setSolver(options);
+      }}
+    />
+  );
+
+  const experiments = ready && (
+    <ExperimentTools
+      source={source}
+      snapshot={{
+        version: 1,
+        kind: 'socrates-experiment',
+        source,
+        values,
+        solver,
+        comparisons,
+        time,
+        density,
+        scan: scanSnapshot,
+      }}
+      frame={
+        frame &&
+        !controlsStale &&
+        frame.time === time &&
+        appliedDensity === density &&
+        appliedComparisons === comparisons &&
+        !error
+          ? frame
+          : undefined
+      }
+      parameters={ready.parameters}
+      metrics={ready.scanMetrics}
+      title={sessionTitle}
+      initialScan={restored?.scan}
+      defaults={ready.solverControls?.defaults}
+      onRestore={onRestore}
+      onScan={setScanSnapshot}
+    />
+  );
 
   /* Secondary controls stay available without competing with the experiment's
      primary levers. If every authored control is advanced, hiding them all
@@ -473,6 +591,16 @@ function SimulationCard({
             <SimulationView view={metrics} expanded={expanded} />
             {parameterBlock()}
             <Group gap="xs">
+              <Action
+                type="button"
+                color="secondary"
+                variant="outline"
+                size="sm"
+                disabled={controlsStale}
+                onClick={() => setComparisons([{ id: nextRunId.current++, values, solver }])}
+              >
+                {t({ en: 'Set baseline', zh: '设为对照基准' })}
+              </Action>
               {!readOnly && (
                 <Action
                   type="button"
@@ -508,6 +636,8 @@ function SimulationCard({
             </Group>
           </div>
         </div>
+        {settings}
+        {experiments}
       </FigureCard>
     );
   }
@@ -544,7 +674,16 @@ function SimulationCard({
           {view.kind === 'controls' ? (
             parameterBlock()
           ) : (
-            <SimulationView view={view} expanded={expanded} compact={pinned} />
+            <SimulationView
+              view={view}
+              references={comparisons.flatMap((entry) => {
+                const result = reference?.find((item) => item.id === entry.id);
+                const sample = result && 'views' in result ? result.views[index] : null;
+                return sample ? [{ id: entry.id, name: runName(entry), view: sample }] : [];
+              })}
+              expanded={expanded}
+              compact={pinned}
+            />
           )}
         </div>
       );
@@ -578,6 +717,7 @@ function SimulationCard({
                   </>
                 }
               >
+                {solver && <Text size="xs">{error}</Text>}
                 {t({
                   en: 'This simulation could not be rendered.',
                   zh: '无法渲染此模拟。',
@@ -590,49 +730,36 @@ function SimulationCard({
             {ready ? (
               <>
                 {duration > 0 && (
-                  <Stack gap={8}>
-                    <Group gap={6} wrap="wrap">
-                      <Action
-                        type="button"
-                        color="primary"
-                        size="sm"
-                        aria-pressed={playing}
-                        disabled={!frame || connection.current === null || Boolean(error)}
-                        onClick={() => {
-                          if (!playing) {
-                            setPlaybackRun((run) => run + 1);
-                            setSessionStarted(true);
-                          }
-                          if (time >= duration) setTime(0);
-                          setPlaying(!playing);
-                        }}
-                      >
-                        {playing ? t({ en: 'Pause', zh: '暂停' }) : t({ en: 'Play', zh: '播放' })}
-                      </Action>
-                      {!parameters.length && resetButton}
-                    </Group>
-                    <SurfaceSlider
-                      label={t({ en: 'Time', zh: '时间' })}
-                      readout={`${
-                        time !== 0 && Number(time.toFixed(2)) === 0
-                          ? String(Number(time.toPrecision(4)))
-                          : time.toFixed(2)
-                      } s`}
-                      min={0}
-                      max={duration}
-                      step={Math.min(0.1, duration)}
-                      value={Math.min(time, duration)}
-                      marks={[]}
-                      onChange={(next) => {
-                        setPlaying(false);
-                        setTime(next);
-                      }}
-                    />
-                  </Stack>
+                  <SimulationPlayback
+                    duration={duration}
+                    time={time}
+                    playing={playing}
+                    rate={rate}
+                    eventTimes={frame?.eventTimes ?? []}
+                    disabled={connection.current === null || Boolean(error)}
+                    eventsPending={controlsStale}
+                    compact={pinned}
+                    reset={parameters.length ? undefined : resetButton}
+                    onToggle={() => {
+                      if (!playing) {
+                        setPlaybackRun((run) => run + 1);
+                        setSessionStarted(true);
+                      }
+                      if (time >= duration) setTime(0);
+                      setPlaying(!playing);
+                    }}
+                    onSeek={(next) => {
+                      setPlaying(false);
+                      setTime(next);
+                    }}
+                    onRate={setRate}
+                  />
                 )}
                 {!frame ? (
                   <>
                     {(controlsIndex < 0 || Boolean(error)) && parameterBlock()}
+                    {error && settings}
+                    {error && experiments}
                     {!error && (
                       <FigureStatus>
                         {t({ en: 'Preparing simulation…', zh: '正在准备模拟…' })}
@@ -641,12 +768,140 @@ function SimulationCard({
                   </>
                 ) : (
                   <>
+                    {!pinned && (canCompare || comparisons.length > 0) && (
+                      <Stack gap="xs">
+                        <Group gap="xs" wrap="wrap">
+                          <Action
+                            type="button"
+                            variant="outline"
+                            color="secondary"
+                            size="sm"
+                            disabled={
+                              controlsStale ||
+                              Boolean(error) ||
+                              comparisons.length >= MAX_COMPARISONS
+                            }
+                            onClick={() => {
+                              const id = nextRunId.current++;
+                              setComparisons([...comparisons, { id, values, solver }]);
+                            }}
+                          >
+                            {comparisons.length
+                              ? t({ en: 'Save comparison', zh: '保存对照方案' })
+                              : t({ en: 'Set baseline', zh: '设为对照基准' })}
+                          </Action>
+                          {presets.some((preset) => preset.values) && (
+                            <Action
+                              type="button"
+                              variant="ghost"
+                              color="secondary"
+                              size="sm"
+                              disabled={
+                                controlsStale ||
+                                Boolean(error) ||
+                                comparisons.length >= MAX_COMPARISONS
+                              }
+                              onClick={() => {
+                                const batch = presets
+                                  .filter((preset) => preset.values)
+                                  .slice(0, MAX_COMPARISONS - comparisons.length)
+                                  .map((preset) => {
+                                    const id = nextRunId.current++;
+                                    return {
+                                      id,
+                                      label: preset.label ? `${preset.label} (${id})` : undefined,
+                                      values: { ...values, ...preset.values },
+                                      solver,
+                                    };
+                                  });
+                                setComparisons([...comparisons, ...batch]);
+                              }}
+                            >
+                              {t({ en: 'Compare presets', zh: '批量对比预设' })}
+                            </Action>
+                          )}
+                          {comparisons.length > 0 && (
+                            <Text size="xs" c="dimmed">
+                              {comparisons.length} / {MAX_COMPARISONS}
+                            </Text>
+                          )}
+                        </Group>
+                        {comparisons.map((entry) => {
+                          const name = runName(entry);
+                          const result = reference?.find((item) => item.id === entry.id);
+                          const inputs = parameters.map((parameter) => {
+                            const value = entry.values[parameter.id] ?? parameter.value;
+                            return `${parameter.label || parameter.id} ${formatValue(value, 6)}${parameter.unit ? ` ${parameter.unit}` : ''}`;
+                          });
+                          if (entry.solver) {
+                            const { method, step, rtol, atol } = entry.solver;
+                            inputs.push(
+                              `${method.toUpperCase()} · ${step} s${method === 'rk4' ? '' : ` · rtol ${rtol} · atol ${atol}`}`,
+                            );
+                          }
+                          return (
+                            <Stack key={entry.id} gap={2}>
+                              <Group justify="space-between" gap="xs" wrap="wrap">
+                                <Text size="xs" c="dimmed">
+                                  {name}
+                                  {inputs.length ? `: ${inputs.join(' · ')}` : ''}
+                                </Text>
+                                <Action
+                                  type="button"
+                                  variant="ghost"
+                                  color="secondary"
+                                  size="sm"
+                                  onClick={() =>
+                                    setComparisons(
+                                      comparisons.filter((item) => item.id !== entry.id),
+                                    )
+                                  }
+                                >
+                                  {entry.id === 1 && !entry.label
+                                    ? t({ en: 'Clear baseline', zh: '清除基准' })
+                                    : t({ en: `Remove ${name}`, zh: `移除 ${name}` })}
+                                </Action>
+                              </Group>
+                              {result && 'error' in result && (
+                                <Text size="xs" role="note">
+                                  {result.error}
+                                </Text>
+                              )}
+                              {result && 'views' in result && (
+                                <>
+                                  {result.time < frame.time && (
+                                    <Text size="xs" c="dimmed" role="note">
+                                      {t({
+                                        en: `Ended at ${formatValue(result.time, 6)} s.`,
+                                        zh: `在 ${formatValue(result.time, 6)} 秒结束。`,
+                                      })}
+                                    </Text>
+                                  )}
+                                  {result.warnings.map((warning, index) => (
+                                    <Text key={index} size="xs" c="dimmed" role="note">
+                                      {warning.message}
+                                    </Text>
+                                  ))}
+                                </>
+                              )}
+                            </Stack>
+                          );
+                        })}
+                        {comparisons.length > 0 && reference === undefined && !error && (
+                          <FigureStatus>
+                            {t({ en: 'Preparing comparisons…', zh: '正在计算对照方案…' })}
+                          </FigureStatus>
+                        )}
+                      </Stack>
+                    )}
                     {!hasControlsView ? (
                       <div className={styles.simulationViewSlot} hidden={pinned}>
                         {parameterBlock()}
                       </div>
                     ) : null}
                     {viewNodes(frame.views, pinned)}
+                    {!pinned && settings}
+                    <div hidden={pinned}>{experiments}</div>
                     {warnings.length > 0 && (
                       <Text size="xs" c="dimmed" role="note">
                         {warnings.map((warning) => warning.message).join(' ')}
@@ -663,6 +918,20 @@ function SimulationCard({
   );
 }
 
+function SimulationInstance(props: { sourceText: string; title?: string; expanded?: boolean }) {
+  const [replay, setReplay] = useState<{ file: ExperimentFile; revision: number }>();
+  return (
+    <SimulationCard
+      key={replay?.revision ?? 0}
+      {...props}
+      restored={replay?.file}
+      onRestore={(file) =>
+        setReplay((previous) => ({ file, revision: (previous?.revision ?? 0) + 1 }))
+      }
+    />
+  );
+}
+
 export default function Simulation({
   source,
   title,
@@ -673,5 +942,7 @@ export default function Simulation({
   expanded?: boolean;
 }) {
   const identity = JSON.stringify(source);
-  return <SimulationCard key={identity} sourceText={identity} title={title} expanded={expanded} />;
+  return (
+    <SimulationInstance key={identity} sourceText={identity} title={title} expanded={expanded} />
+  );
 }

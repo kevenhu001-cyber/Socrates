@@ -23,9 +23,7 @@
   border-radius: var(--sc-radius-row);
   color: inherit;
   text-decoration: none;
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    scale var(--sc-motion-press) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 .row:last-child {
@@ -72,13 +70,6 @@
   flex: none;
   margin-inline-start: auto;
   color: var(--sc-faint);
-  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
-}
-
-@media (hover: hover) {
-  .row:hover .chevron {
-    transform: translateX(2px);
-  }
 }
 
 .searchDock {
@@ -108,33 +99,29 @@
   color: var(--sc-text);
 }
 
-.chevron {
-  transition: translate var(--sc-motion-fast) var(--sc-ease-out);
+@media (hover: hover) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .chevron {
+    transition: translate var(--sc-motion-fast) var(--sc-ease-out);
+  }
+  .row:hover .chevron {
+    translate: 2px 0;
+  }
 }
 
 @media (hover: hover) {
   .row:hover {
     background: var(--sc-hover);
   }
-
-  .row:hover .chevron {
-    translate: 3px 0;
-  }
 }
 
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .row:active {
-    scale: 0.985;
-  }
+.row:active {
+  background: var(--sc-active);
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .row,
   .chevron {
     transition: none;
-  }
-  .row:active {
-    scale: 1;
   }
 }
 
@@ -169,11 +156,6 @@
     border: 0;
     border-radius: var(--sc-radius-dialog);
     background: var(--sc-phone-card, var(--sc-soft));
-  }
-
-  .row:active {
-    background: var(--sc-active, var(--sc-soft));
-    scale: 0.985;
   }
 
   .icon,

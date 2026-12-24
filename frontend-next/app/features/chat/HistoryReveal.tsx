@@ -3,7 +3,7 @@ import { useLanguage } from '../../lib/language';
 import { Skeleton, SKELETON_GROUP } from '../../ui/Skeleton';
 import styles from './chat.module.css';
 
-export function HistorySkeleton() {
+function HistorySkeleton() {
   const t = useLanguage();
   return (
     <div
@@ -24,13 +24,25 @@ export function HistorySkeleton() {
 
 // The keyed conversation owns this one-shot gate. A draft adopting its server
 // ID and subsequent live turns must never cover an already visible thread.
-export function HistoryReveal({ initial, children }: { initial: boolean; children: ReactNode }) {
-  const [pending, setPending] = useState(initial);
-  const [wasHistory] = useState(initial);
+export function HistoryReveal({
+  phase,
+  children,
+}: {
+  phase: 'loading' | 'measuring' | 'ready';
+  children: ReactNode;
+}) {
+  // Keep the same skeleton mounted across the network → layout handoff so
+  // its anti-flash delay runs once, not again while measuring the transcript.
+  const [wasHistory] = useState(phase !== 'ready');
+  const [pending, setPending] = useState(wasHistory);
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = host.current;
-    if (!pending || !root) return;
+    if (!pending || !root || phase === 'loading') return;
+    if (phase === 'ready') {
+      setPending(false);
+      return;
+    }
     let frame = 0;
     let disposed = false;
     let lastHeight = -1;
@@ -108,7 +120,7 @@ export function HistoryReveal({ initial, children }: { initial: boolean; childre
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [pending]);
+  }, [pending, phase]);
   return (
     <div className={styles.historyStage} aria-busy={pending}>
       <div ref={host} className={styles.historyContent} inert={pending}>

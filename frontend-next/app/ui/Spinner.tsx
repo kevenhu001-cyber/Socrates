@@ -1,13 +1,5 @@
 import clsx from 'clsx';
-import type { CSSProperties } from 'react';
 import styles from './spinner.module.css';
-
-/* The one busy indicator in the app. The animation is SpinKit's "Fold"
-   loader by Tobias Ahlin (MIT, https://github.com/tobiasahlin/SpinKit),
-   used verbatim so we do not ship another bespoke loading mark. The wrapper
-   keeps the shared status role and accessible name contract.
-
-   https://ui.shadcn.com/docs/components/radix/spinner */
 
 type SpinnerSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
 
@@ -33,45 +25,35 @@ export function Spinner({
   delayed = true,
 }: Readonly<SpinnerProps>) {
   const pixels = typeof size === 'number' ? size : sizes[size];
-  const style = {
-    '--sc-spinner-size': `${pixels}px`,
-    '--sk-size': `${pixels}px`,
-    '--sk-color': color ?? 'currentColor',
-    width: pixels,
-    height: pixels,
-  } as CSSProperties;
-  const glyph = (
-    <span className={styles.fold} aria-hidden="true">
-      <span className={styles.cube} />
-      <span className={styles.cube} />
-      <span className={styles.cube} />
-      <span className={styles.cube} />
-    </span>
-  );
-  const slot = clsx(styles.spinner, className);
-  if (!label) {
-    return (
-      <span
-        aria-hidden
-        data-slot="spinner"
-        className={slot}
-        style={style}
-        data-delayed={delayed || undefined}
-      >
-        {glyph}
-      </span>
-    );
-  }
   return (
     <span
-      role="status"
-      aria-label={label}
+      role={label ? 'status' : undefined}
+      aria-label={label || undefined}
+      aria-hidden={!label || undefined}
       data-slot="spinner"
-      className={slot}
-      style={style}
+      className={clsx(styles.spinner, className)}
+      style={{ width: pixels, height: pixels, color }}
       data-delayed={delayed || undefined}
     >
-      {glyph}
+      <svg
+        width="100%"
+        height="100%"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.25"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="9.5" opacity="0.18" />
+        <circle
+          className={styles.arc}
+          cx="12"
+          cy="12"
+          r="9.5"
+          strokeDasharray="21 40"
+          strokeLinecap="round"
+        />
+      </svg>
     </span>
   );
 }

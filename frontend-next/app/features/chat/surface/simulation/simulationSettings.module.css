@@ -1,0 +1,49 @@
+.inputGroup {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.numberInput {
+  inline-size: 8.5rem;
+  max-inline-size: 100%;
+}
+
+.numberInput input {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.settings {
+  border-block-start: 1px solid var(--sc-line);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--sc-sp-2) var(--sc-sp-4);
+  margin: 0;
+}
+
+.stats dt {
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+}
+
+.stats dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 36em) {
+  .stats {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  }
+}
+
+@media (pointer: coarse) {
+  .numberInput input,
+  .settings :is(summary, select) {
+    min-block-size: var(--sc-control-touch);
+  }
+}

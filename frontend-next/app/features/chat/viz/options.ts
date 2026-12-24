@@ -1258,12 +1258,15 @@ function demonstrationPlotOption(
           type: curve.interpolation === 'points' ? 'scatter' : 'line',
           data,
           connectNulls: false,
-          showSymbol: stem || curve.points.length <= 1,
+          showSymbol: stem || curve.live || curve.points.length <= 1,
           symbol: 'circle',
           symbolSize: stem
             ? (_value: unknown, p: { dataIndex: number }) =>
                 p.dataIndex % 3 === 1 ? (dense ? 3 : 5) : 0
-            : 5,
+            : curve.live && curve.interpolation !== 'points'
+              ? (_value: unknown, p: { dataIndex: number }) =>
+                  p.dataIndex === data.length - 1 ? 6 : 0
+              : 5,
           step: curve.interpolation === 'step' ? 'end' : false,
           lineStyle: {
             type: curve.dashed ? 'dashed' : 'solid',

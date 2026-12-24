@@ -42,12 +42,9 @@ const primaryVariants: VariantColorsResolver = (input) => {
 };
 
 const overlayTransition = {
-  transition: {
-    in: { opacity: 1, transform: 'scale(1)' },
-    out: { opacity: 0, transform: 'scale(.98)' },
-    transitionProperty: 'transform, opacity',
-  },
-  duration: motion.overlay,
+  transition: 'fade' as const,
+  duration: motion.fast,
+  exitDuration: motion.micro,
   timingFunction: 'var(--sc-ease-out)',
 };
 const surface = {

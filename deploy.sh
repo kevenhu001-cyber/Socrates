@@ -1860,6 +1860,23 @@ EOF
   if ! $SUDO find "$APP_WEB_ROOT/assets" -type f -mtime +"$ASSET_RETENTION_DAYS" -delete; then
     echo "WARNING: old asset cleanup failed; retained assets remain available" >&2
   fi
+  # P_prune-versioned-entries — the green gate closes the rollback window, so
+  # only the live versioned documents need to stay. Keeping older index.* and
+  # status.* files without bound slowly fills the web roots.
+  if [[ "${APP_FILE:-}" =~ ^index\.[0-9]+\.html$ ]]; then
+    if ! $SUDO find "$APP_WEB_ROOT" -maxdepth 1 -type f \
+        -regextype posix-extended -regex '.*/index\.[0-9]+\.html(\.(gz|br))?' \
+        ! -name "$APP_FILE" ! -name "$APP_FILE.gz" ! -name "$APP_FILE.br" -delete; then
+      echo "WARNING: old SPA entry cleanup failed; old entries remain available" >&2
+    fi
+  fi
+  if [[ "${STATUS_FILE:-}" =~ ^status\.[0-9]+\.html$ ]]; then
+    if ! $SUDO find "$STATUS_DIR" -maxdepth 1 -type f \
+        -regextype posix-extended -regex '.*/status\.[0-9]+\.html' \
+        ! -name "$STATUS_FILE" -delete; then
+      echo "WARNING: old status page cleanup failed; old pages remain available" >&2
+    fi
+  fi
   # P_edge-warmup — warm Cloudflare edge cache for the new versioned HTML and newly deployed assets
   (
     # P_warmup-no-trap — this probe runs backgrounded AFTER a green deploy

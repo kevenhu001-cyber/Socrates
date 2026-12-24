@@ -4,7 +4,6 @@
    cards. All structural roles come from --sc-* tokens. */
 
 .page {
-  --learning-width: 64rem;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -26,7 +25,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--sc-sp-8);
-  width: min(100%, var(--learning-width));
+  width: min(100%, var(--sc-directory-width));
   margin-inline: auto;
   padding: clamp(var(--sc-sp-6), 4vh, var(--sc-sp-10)) var(--sc-view-gutter)
     var(--sc-sp-12);
@@ -140,8 +139,7 @@
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
     color var(--sc-motion-fast) var(--sc-ease-out),
-    opacity var(--sc-motion-fast) var(--sc-ease-out),
-    transform var(--sc-motion-press) var(--sc-ease-out);
+    opacity var(--sc-motion-press) var(--sc-ease-out);
 }
 
 .primaryAction {
@@ -177,9 +175,8 @@
   outline-offset: 2px;
 }
 
-.primaryAction:active,
-.quietAction:active {
-  transform: scale(0.97);
+.primaryAction:active {
+  opacity: 0.76;
 }
 
 .actionCount {
@@ -279,8 +276,7 @@
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
     border-color var(--sc-motion-fast) var(--sc-ease-out),
-    box-shadow var(--sc-motion-fast) var(--sc-ease-out),
-    transform var(--sc-motion-press) var(--sc-ease-out);
+    box-shadow var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 .topicCard:hover {
@@ -290,10 +286,6 @@
 .topicCard[data-active] {
   border-color: var(--sc-line-strong);
   background: var(--sc-soft);
-}
-
-.topicCard:active {
-  transform: scale(0.985);
 }
 
 .topicCardTop {
@@ -377,8 +369,7 @@
   cursor: pointer;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out),
-    transform var(--sc-motion-press) var(--sc-ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 .filterButton:hover {
@@ -389,10 +380,6 @@
   background: var(--sc-panel);
   box-shadow: var(--sc-shadow-compact-control);
   color: var(--sc-text);
-}
-
-.filterButton:active {
-  transform: scale(0.97);
 }
 
 .exerciseList {
@@ -543,8 +530,7 @@
   cursor: pointer;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out),
-    transform var(--sc-motion-press) var(--sc-ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 .askButton {
@@ -558,9 +544,9 @@
   color: var(--sc-text);
 }
 
-.answerToggle:active,
-.askButton:active {
-  transform: scale(0.97);
+:is(.quietAction, .topicCard, .filterButton, .answerToggle, .askButton):active {
+  background: var(--sc-active);
+  transition-duration: var(--sc-motion-press);
 }
 
 .answerToggle svg {
@@ -786,79 +772,14 @@
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .overview,
-  .topicCard,
-  .exerciseList {
-    animation: learning-rise var(--sc-motion-standard) var(--sc-ease-out) backwards;
-  }
-
-  .topicCard:nth-child(2) {
-    animation-delay: var(--sc-motion-source-stagger);
-  }
-
-  .topicCard:nth-child(3) {
-    animation-delay: calc(var(--sc-motion-source-stagger) * 2);
-  }
-
-  .topicCard:nth-child(4) {
-    animation-delay: calc(var(--sc-motion-source-stagger) * 3);
-  }
-
-  .mapStage {
-    animation: learning-swap-in var(--sc-motion-standard) var(--sc-ease-out) backwards;
-  }
-
+  .exerciseList,
+  .mapStage,
   .answerPanel {
-    animation: learning-answer-in var(--sc-motion-standard) var(--sc-ease-out) backwards;
+    animation: global(sc-fade-in) var(--sc-motion-fast) var(--sc-ease-out);
   }
 
   .rowIcon[aria-pressed='true'] svg {
-    animation: learning-star-pop var(--sc-motion-standard) var(--sc-ease-emphasized);
-  }
-}
-
-@keyframes learning-rise {
-  from {
-    opacity: 0;
-    transform: translateY(var(--sc-enter-rise));
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes learning-swap-in {
-  from {
-    opacity: 0;
-    transform: translateY(var(--sc-enter-rise-lg));
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes learning-answer-in {
-  from {
-    opacity: 0;
-    transform: translateY(calc(-1 * var(--sc-enter-rise)));
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes learning-star-pop {
-  0% {
-    transform: scale(0.75);
-  }
-  60% {
-    transform: scale(1.12);
-  }
-  100% {
-    transform: scale(1);
+    animation: global(sc-fade-in) var(--sc-motion-fast) var(--sc-ease-out);
   }
 }
 
@@ -872,15 +793,6 @@
   .answerToggle svg,
   .topicMasteryTrack > span {
     transition: none;
-  }
-
-  .primaryAction:active,
-  .quietAction:active,
-  .topicCard:active,
-  .filterButton:active,
-  .answerToggle:active,
-  .askButton:active {
-    transform: none;
   }
 }
 

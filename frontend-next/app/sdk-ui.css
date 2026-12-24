@@ -16,7 +16,15 @@
   --color-ring: var(--sc-focus);
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* SDK presses already change the fill. Keep the background and focus
+   outline aligned with the stationary label, even on very wide buttons. */
+:is(button, a, [role='link'])[data-color][data-variant][data-size]::before,
+:is(button, a, [role='link'])[data-color][data-variant][data-size]::after,
+[role='radiogroup'][data-size] > button[data-state]::before {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
   :root[data-theme] {
     --transition-duration-basic: 0ms;
   }

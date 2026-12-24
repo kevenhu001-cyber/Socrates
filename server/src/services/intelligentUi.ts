@@ -129,7 +129,7 @@ export const INTELLIGENT_UI_TOOL = {
               program: {
                 ...DEMONSTRATION_PROGRAM_SCHEMA,
                 description:
-                  'Demonstration DSL: version is the number 1, views is a JSON array (never {"item":[...]}). For algorithms, derivatives, sum(i,first,last,expression) and dynamics query get_ui_contract({kind:"demonstration",section:"index"}); fetch only needed sections, e.g. expressions, ode, electrical, pde, chemistry, algebra, analysis, plots, geometry3d, scenes.',
+                  'Demonstration DSL: version is the number 1, views is a JSON array (never {"item":[...]}). For algorithms, derivatives, sum(i,first,last,expression) and dynamics query get_ui_contract({kind:"demonstration",section:"index"}); fetch only needed sections, e.g. expressions, ode, events, electrical, pde, chemistry, algebra, analysis, plots, geometry3d, scenes, teaching.',
               },
               scene: {
                 type: 'string',

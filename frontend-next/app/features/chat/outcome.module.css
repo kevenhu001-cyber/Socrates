@@ -95,7 +95,6 @@
     border-color: var(--sc-line);
   }
 }
-button.summary:active,
-a.summary:active {
-  scale: 0.99;
+.card:has(> :is(button, a).summary:active) {
+  background: var(--sc-active);
 }

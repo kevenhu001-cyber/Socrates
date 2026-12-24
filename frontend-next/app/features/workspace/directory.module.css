@@ -1,7 +1,7 @@
 .page {
   width: 100%;
   min-width: 0;
-  max-width: 68rem;
+  max-width: var(--sc-directory-width);
   min-height: 100%;
   margin-inline: auto;
   padding: clamp(var(--sc-sp-6), 4vh, var(--sc-sp-12)) var(--sc-view-gutter) var(--sc-page-bottom);
@@ -21,7 +21,7 @@
 .title {
   margin: 0;
   min-width: 0;
-  font-size: clamp(1.375rem, 2.5vw, 1.625rem);
+  font-size: var(--sc-fs-3xl);
   font-weight: var(--sc-weight-medium);
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -67,6 +67,9 @@
   gap: 0.6rem;
 }
 .search {
+  --input-soft-background-color: var(--sc-soft);
+  --input-placeholder-text-color: var(--sc-placeholder);
+  --input-soft-border-color-focus: var(--sc-line-strong);
   width: 100%;
   min-width: 0;
 }
@@ -158,8 +161,8 @@
   text-align: start;
   color: inherit;
   background: transparent;
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-menu);
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-panel);
   padding: var(--sc-sp-4);
   cursor: pointer;
 }
@@ -221,10 +224,8 @@
   [data-task-starters] .starter {
     min-height: var(--sc-control-touch);
     padding: var(--sc-sp-4);
-    /* Reference starters sit unfilled on the canvas behind a dashed rim. */
-    background: transparent;
-    border: 1px dashed var(--sc-line);
-    border-radius: var(--sc-radius-figure);
+    background: var(--sc-panel);
+    border-color: var(--sc-line-soft);
   }
   [data-task-starters] .starter + .starter {
     margin-block-start: var(--sc-sp-2);
@@ -315,22 +316,18 @@
     --segmented-control-option-gutter: var(--control-gutter-2xs);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .row,
-  .starter {
-    transition:
-      background-color var(--sc-motion-fast) var(--sc-ease-out),
-      opacity var(--sc-motion-standard) var(--sc-ease-out),
-      transform var(--sc-motion-standard) var(--sc-ease-out);
-  }
-
-  @starting-style {
-    .row,
-    .starter {
-      opacity: 0;
-      transform: translateY(4px);
-    }
-  }
+.row,
+.starter {
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    border-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.row:has(.interactive:active),
+.starter:active,
+[data-task-starters] .starter:active {
+  background: var(--sc-active);
+  border-color: var(--sc-line-strong);
+  transition-duration: var(--sc-motion-press);
 }
 
 @media (forced-colors: active) {

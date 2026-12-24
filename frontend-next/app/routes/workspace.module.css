@@ -108,7 +108,7 @@ html[data-show-grid='true'] .main {
   inset-block: 0;
   height: 100dvh;
   border: 0;
-  border-inline-end: 1px solid var(--sc-chat-rail-line, var(--sc-sidebar-line));
+  border-inline-end: 1px solid var(--sc-sidebar-line);
   /* Match the AppShell content offset when the rail changes width. */
   transition: width var(--sc-motion-standard) var(--sc-ease-panel, ease-out);
 }
@@ -295,14 +295,11 @@ html[data-show-grid='true'] .main {
   cursor: pointer;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    scale var(--sc-motion-press) var(--sc-ease-out, ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
 }
 
-/* The primary command stays filled at rest; hover and the current route step
-   the same neutral fill up one level. */
+/* Only the current destination gets a persistent fill. */
 .newChat {
-  background: var(--sc-nav-hover);
   font-weight: var(--sc-weight-medium);
 }
 
@@ -392,8 +389,7 @@ html[data-show-grid='true'] .main {
   cursor: pointer;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    scale var(--sc-motion-press) var(--sc-ease-out, ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
 }
 .drawerAction:is(:hover, :focus-visible, [aria-expanded='true']) {
   background: var(--sc-nav-hover);
@@ -567,8 +563,7 @@ html[data-show-grid='true'] .main {
   line-height: 1.25rem;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    scale var(--sc-motion-press) var(--sc-ease-out, ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
 }
 
 .projectToggle {
@@ -627,8 +622,7 @@ html[data-show-grid='true'] .main {
   line-height: 1.25rem;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    scale var(--sc-motion-press) var(--sc-ease-out, ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
 }
 .recentRow:is(:hover, :focus-within) .recentLink {
   color: var(--sc-nav-active-text);
@@ -728,9 +722,7 @@ html[data-show-grid='true'] .main {
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-tight);
   font-weight: var(--sc-weight-regular);
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    scale var(--sc-motion-press) var(--sc-ease-out, ease-out);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 .accountIdentity {
@@ -890,9 +882,7 @@ html[data-show-grid='true'] .main {
   font: inherit;
   font-size: var(--sc-fs-md);
   cursor: pointer;
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    scale var(--sc-motion-press) var(--sc-ease-out, ease-out);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 .paletteResult > svg {
@@ -1612,21 +1602,18 @@ html[data-show-grid='true'] .main {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  :is(
-      .navLink,
-      .newChat,
-      .recentLink,
-      .projectChat,
-      .drawerAction,
-      .accountTrigger,
-      .paletteResult
-    ):not(:disabled):active {
-    scale: 0.975;
-  }
-  .navRowAction:not(:disabled):active {
-    scale: 0.94;
-  }
+:is(
+    .navLink,
+    .newChat,
+    .recentLink,
+    .projectChat,
+    .drawerAction,
+    .accountTrigger,
+    .paletteResult,
+    .navRowAction
+  ):not(:disabled):active {
+  background-color: var(--sc-nav-active);
+  transition-duration: var(--sc-motion-press);
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
@@ -1784,9 +1771,6 @@ html[data-show-grid='true'] .main {
     --sc-side-radius: var(--sc-radius-control);
     background: var(--sc-sidebar);
   }
-  :global([data-mantine-color-scheme='dark']) .rail {
-    --sc-nav-active: color-mix(in srgb, var(--sc-text) 7%, transparent);
-  }
   .rail .nav {
     --sc-rail-edge: var(--sc-side-edge);
   }
@@ -1912,13 +1896,13 @@ html[data-show-grid='true'] .main {
    ------------------------------------------------------------------------- */
 @media (min-width: 48em) {
   .rail {
-    --sc-side-row: 34px;
+    --sc-side-row: var(--sc-control);
     --sc-side-font: var(--sc-fs-ui);
     --sc-side-indent: calc(var(--sc-side-pad) + var(--sc-side-icon) + var(--sc-sp-2));
     --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 74%, transparent);
     --sc-side-gap: 1px;
-    --sc-side-edge: 6px;
-    --sc-side-edge-end: 10px;
+    --sc-side-edge: var(--sc-sp-2);
+    --sc-side-edge-end: var(--sc-sp-2);
     --sc-side-pad: 10px;
     --sc-side-icon: 18px;
     --sc-side-radius: var(--sc-radius-row);
@@ -1938,10 +1922,10 @@ html[data-show-grid='true'] .main {
     padding: 0 6px;
     border-radius: var(--sc-radius-row);
     color: var(--sc-desktop-chat-ink, var(--sc-text));
-    font-size: var(--sc-fs-base);
-    line-height: 1;
-    font-weight: var(--sc-weight-medium);
-    letter-spacing: normal;
+    font-size: var(--sc-fs-lg);
+    line-height: var(--sc-leading-tight);
+    font-weight: var(--sc-weight-bold);
+    letter-spacing: -0.015em;
   }
   .rail .navHeaderActions {
     gap: 8px;
@@ -1974,7 +1958,6 @@ html[data-show-grid='true'] .main {
     letter-spacing: normal;
   }
   .rail .nav:not([data-collapsed]) .navRows .newChat {
-    background-color: var(--sc-side-new);
     background-clip: padding-box;
     color: var(--sc-nav-text);
     font-weight: var(--sc-weight-medium);
@@ -1985,12 +1968,8 @@ html[data-show-grid='true'] .main {
     :is(.navLink, .newChat):is(:hover, :focus-visible, [aria-current='page'], [data-active]) {
     color: var(--sc-nav-text);
   }
-  .rail .nav:not([data-collapsed]) .navRows .newChat[aria-current='page'] {
-    background-color: var(--sc-side-new);
-    color: var(--sc-nav-text);
-  }
-  .rail .nav:not([data-collapsed]) .navRows .newChat:is(:hover, :focus-visible, :active) {
-    background-color: color-mix(in srgb, var(--sc-nav-text) 12%, transparent);
+  .rail .nav:not([data-collapsed]) .navRows .newChat:hover:not([aria-current='page']) {
+    background-color: var(--sc-nav-hover);
   }
   .rail .navScroll {
     padding: 24px var(--sc-side-edge-end) 8px var(--sc-side-edge);
@@ -2012,7 +1991,7 @@ html[data-show-grid='true'] .main {
     padding: 2px 4px;
     border-radius: var(--sc-radius-compact);
     color: var(--sc-faint);
-    font-size: var(--sc-side-font);
+    font-size: var(--sc-fs-sm);
     line-height: 1.2857;
     font-weight: var(--sc-weight-medium);
   }
@@ -2184,8 +2163,8 @@ html[data-show-grid='true'] .main {
   .phoneModeSwitch.phoneModeSwitch {
     --segmented-control-background: var(--sc-phone-track);
     --segmented-control-thumb-background: var(--sc-phone-segment-thumb);
-    --segmented-control-thumb-shadow: none;
-    --segmented-control-gutter: 0px;
+    --segmented-control-thumb-shadow: var(--sc-mode-shadow);
+    --segmented-control-gutter: var(--sc-sp-0-5);
     gap: 0;
     width: 186px;
     height: 36px;
@@ -2218,10 +2197,10 @@ html[data-show-grid='true'] .main {
   }
 }
 
-/* ── Desktop dark navigation: quiet black rail with 15px rows ───────── */
+/* Desktop navigation */
 .projectsEmpty {
   margin: 0;
-  padding: 5px 10px 9px 20px;
+  padding: 4px var(--sc-side-pad, var(--sc-sp-2-5));
   color: var(--sc-faint);
   font-size: var(--sc-fs-md);
   line-height: 1.25rem;
@@ -2261,8 +2240,7 @@ html[data-show-grid='true'] .main {
     cursor: pointer;
     transition:
       opacity var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-      background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-      scale var(--sc-motion-press) var(--sc-ease-out, ease-out);
+      background-color var(--sc-motion-fast) var(--sc-ease-out);
   }
   .rail .nav:not([data-collapsed]) .navRowAction svg {
     width: 20px;
@@ -2283,15 +2261,9 @@ html[data-show-grid='true'] .main {
     background-color: var(--sc-active);
     color: var(--sc-text);
   }
-  :global([data-mantine-color-scheme='dark']) .rail {
-    border: 0;
-    background: #000000;
-  }
   :global([data-mantine-color-scheme='dark']) .rail .nav {
-    --sc-nav-text: #ededed;
-    color: #ededed;
-    --sc-avatar: #087f70;
-    --sc-avatar-text: #ffffff;
+    --sc-nav-text: var(--sc-desktop-chat-ink, var(--sc-text));
+    color: var(--sc-nav-text);
   }
   :global([data-mantine-color-scheme='dark']) .rail .navHeader {
     height: 60px;
@@ -2301,10 +2273,10 @@ html[data-show-grid='true'] .main {
   :global([data-mantine-color-scheme='dark']) .rail .brand {
     gap: 8px;
     padding: 0;
-    color: #ffffff;
-    font-size: 20px;
-    line-height: 26px;
-    font-weight: 600;
+    color: var(--sc-text);
+    font-size: var(--sc-fs-lg);
+    line-height: var(--sc-leading-tight);
+    font-weight: var(--sc-weight-bold);
     letter-spacing: -0.015em;
   }
   :global([data-mantine-color-scheme='dark']) .rail .brand > svg {
@@ -2325,7 +2297,7 @@ html[data-show-grid='true'] .main {
     .nav:not([data-collapsed])
     .navRows {
     gap: 1px;
-    padding: 0 5px 0 6px;
+    padding: 0 var(--sc-side-edge);
   }
   :global([data-mantine-color-scheme='dark'])
     .rail
@@ -2333,12 +2305,12 @@ html[data-show-grid='true'] .main {
     .navRows
     :is(.navLink, .newChat) {
     gap: 8px;
-    height: 35px;
-    min-height: 35px;
-    padding: 6px 10px 6px 11px;
-    border-radius: 10px;
-    color: #e3e3e3;
-    font-size: 15px;
+    height: var(--sc-side-row);
+    min-height: var(--sc-side-row);
+    padding: 6px var(--sc-side-pad);
+    border-radius: var(--sc-radius-control);
+    color: var(--sc-nav-text);
+    font-size: var(--sc-side-font);
     line-height: 22px;
     font-weight: 400;
     letter-spacing: normal;
@@ -2353,32 +2325,15 @@ html[data-show-grid='true'] .main {
     height: 18px;
     color: currentColor;
   }
-  :global([data-mantine-color-scheme='dark'])
-    .rail
+  .rail
     .nav:not([data-collapsed])
     .navRows
-    .newChat {
-    background-color: var(--sc-desktop-row, #1a1a1a);
-    color: #ffffff;
-  }
-  :global([data-mantine-color-scheme='dark'])
-    .rail
-    .nav:not([data-collapsed])
-    .navRows
-    .newChat:is(:hover, :focus-visible, :active) {
-    background-color: #242424;
-    color: #ffffff;
-  }
-  :global([data-mantine-color-scheme='dark'])
-    .rail
-    .nav:not([data-collapsed])
-    .navRows
-    :is(.navLink, .newChat):is(:hover, :focus-visible, [data-active], [aria-expanded='true']) {
-    background-color: #1f1f1f;
-    color: #ffffff;
+    :is(.navLink, .newChat):is([aria-current='page'], [data-active], [aria-expanded='true'], :active) {
+    background-color: var(--sc-nav-active);
+    color: var(--sc-nav-active-text);
   }
   :global([data-mantine-color-scheme='dark']) .rail .navScroll {
-    padding: 21px 5px 8px 6px;
+    padding: var(--sc-sp-5) var(--sc-side-edge) var(--sc-sp-2);
     scrollbar-color: #333333 transparent;
     scrollbar-width: thin;
   }
@@ -2401,15 +2356,15 @@ html[data-show-grid='true'] .main {
     height: auto;
     min-height: 30px;
     padding: 4px 10px;
-    color: #ededed;
-    font-size: 15px;
-    line-height: 22px;
-    font-weight: 500;
+    color: var(--sc-dimmed);
+    font-size: var(--sc-fs-sm);
+    line-height: var(--sc-leading-snug);
+    font-weight: var(--sc-weight-medium);
   }
   :global([data-mantine-color-scheme='dark']) .rail .projectsEmpty {
-    padding: 10px 10px 4px;
-    color: var(--sc-desktop-faint, #666666);
-    font-size: 15px;
+    padding: 4px 10px;
+    color: var(--sc-faint);
+    font-size: var(--sc-fs-md);
     line-height: 22px;
   }
   :global([data-mantine-color-scheme='dark']) .rail .recentGroup {
@@ -2429,9 +2384,9 @@ html[data-show-grid='true'] .main {
     gap: 8px;
     min-height: 36px;
     padding: 6px 10px;
-    border-radius: 10px;
-    color: #e3e3e3;
-    font-size: 15px;
+    border-radius: var(--sc-radius-control);
+    color: var(--sc-side-text-muted);
+    font-size: var(--sc-side-font);
     line-height: 22px;
     font-weight: 400;
     letter-spacing: normal;
@@ -2454,11 +2409,11 @@ html[data-show-grid='true'] .main {
   :global([data-mantine-color-scheme='dark'])
     .rail
     .recentLink:is(:hover, :focus-visible):not([aria-current='page']) {
-    background-color: #1c1c1c;
+    background-color: var(--sc-nav-hover);
   }
   :global([data-mantine-color-scheme='dark']) .rail .recentLink[aria-current='page'] {
-    background-color: var(--sc-desktop-row, #1a1a1a);
-    color: #ffffff;
+    background-color: var(--sc-nav-active);
+    color: var(--sc-nav-active-text);
   }
   :global([data-mantine-color-scheme='dark']) .rail .recentLink > svg {
     width: 18px;
@@ -2504,7 +2459,7 @@ html[data-show-grid='true'] .main {
   :global([data-mantine-color-scheme='dark'])
     .rail
     .accountTrigger:is(:hover, :focus-visible, [aria-expanded='true']) {
-    background-color: #1b1b1b;
+    background-color: var(--sc-nav-hover);
   }
 }
 

@@ -1750,6 +1750,12 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     await expect(recentLoader).toBeVisible();
     await expect(recentLoader.locator('span')).toHaveCount(4);
     await expectViewportCentered('Loading workspace');
+    const arc = workspaceLoader.locator('circle').last();
+    await expect(arc).toHaveCSS('animation-timing-function', 'linear');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(arc).toHaveCSS('animation-name', 'none');
+    await expectViewportCentered('Loading workspace');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await recentLoader.evaluate((element) => element.setAttribute('data-test-continuous', ''));
 
     authGate.release();
@@ -1804,9 +1810,13 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
       '0.16s',
     );
     await expectCentered('Loading conversation');
+    await detailLoader.evaluate((element) => element.setAttribute('data-test-history', ''));
 
     detailGate.release();
     await expect(page.getByText('derivative measures', { exact: false }).first()).toBeVisible();
+    // The network and typesetting waits share a single delayed reveal.
+    await expect(page.locator('[data-test-history]')).toBeAttached();
+    await expect(detailLoader).toHaveCount(0);
     /* The highlight and the rounded row live on the link itself, not its wrapper. */
     await expect(richLink).toHaveAttribute('aria-current', 'page');
     const linkStyle = await richLink.evaluate((element) => {
@@ -4027,6 +4037,33 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
   expect(errors).toEqual([]);
 });
 
+test('pressing navigation and composer controls keeps their hit boxes stationary', async ({ page }) => {
+  await fixture(page);
+  await page.goto('/');
+  const rail = page.locator('[data-workspace-rail]:visible');
+  const library = rail.getByRole('link', { name: 'Library', exact: true });
+  const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  await expect(tools).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const control of [tools, library]) {
+    await control.hover();
+    const before = await control.boundingBox();
+    await page.mouse.down();
+    await control.evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    });
+    expect(await control.boundingBox()).toEqual(before);
+    await page.mouse.move(1, 1);
+    await page.mouse.up();
+  }
+  await library.click();
+  await expect(library).toHaveAttribute('aria-current', 'page');
+  await expect(rail.getByRole('link', { name: 'New chat', exact: true })).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)',
+  );
+});
+
 test('home defaults to the black dark canvas', async ({ page }) => {
   await fixture(page);
   await page.emulateMedia({ colorScheme: 'light' });
@@ -4051,7 +4088,7 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       await page.emulateMedia({ colorScheme });
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
-      await expect(page.getByRole('heading', { name: /今天想聊点什么\?/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: '今天想聊点什么？' })).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
       await expect(thread).toHaveCSS('background-color', await cssVarColor(page, '--sc-canvas'));
       if (colorScheme === 'dark')
@@ -4825,9 +4862,18 @@ test('mobile light mode separates the composer from the canvas', async ({ page }
   );
   const composer = page.locator('[data-composer-root]');
   await expect(composer).toHaveCSS('background-color', await cssVarColor(page, '--sc-composer-bg'));
-  const shadow = await composer.evaluate((element) => getComputedStyle(element).boxShadow);
-  expect(shadow).toContain('rgba(0, 0, 0, 0.04) 0px 0px 0px 1px');
-  expect(shadow).toContain('rgba(0, 0, 0, 0.024) 0px 4px 80px 8px');
+  // Keep both a contact edge and a soft shadow, without pinning the old halo.
+  const shadow = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.boxShadow = 'var(--sc-shadow-composer)';
+    document.body.append(probe);
+    const value = getComputedStyle(probe).boxShadow;
+    probe.remove();
+    return value;
+  });
+  expect(shadow).toContain('0px 0px 0px 1px');
+  expect(shadow).toMatch(/0px [1-9]\d*px [1-9]\d*px 0px/);
+  await expect(composer).toHaveCSS('box-shadow', shadow);
   expect(errors).toEqual([]);
 });
 
@@ -7066,11 +7112,212 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
     }
   });
   await expect(pinnedSession).toHaveCount(0);
-  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.locator('[data-chat-footer]')).toHaveCount(0);
+  await expect(sharedDemo.getByRole('textbox', { name: 'Gain exact value' })).toHaveValue('2');
   await page.screenshot({
     path: testInfo.outputPath('simulation-share-phone.png'),
     animations: 'disabled',
   });
+  expect(errors).toEqual([]);
+});
+
+test('simulation timeline jumps to solver events and updates after parameter edits', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'mantine-color-scheme-value',
+      localStorage.getItem('e2e-scheme') || 'light',
+    );
+  });
+  const { errors } = await fixture(page);
+  const program = {
+    version: 1,
+    diagnostics: true,
+    parameters: [{ id: 'rise', label: 'Inflow', value: 2, min: 1, max: 3, step: 1, unit: 'm/s' }],
+    dynamics: {
+      method: 'rk45',
+      initial: { level: 0 },
+      derivatives: { level: 'rise' },
+      duration: 2.1,
+      step: 0.05,
+      events: [{ expression: 'level-1.15', direction: 1, reset: { level: 0 } }],
+    },
+    views: [
+      {
+        kind: 'plot',
+        label: 'Tank level',
+        history: true,
+        x: [0, 2.1],
+        y: [0, 1.2],
+        xLabel: 'Time (s)',
+        yLabel: 'Level (m)',
+        curves: [{ expression: 'level' }],
+      },
+      {
+        kind: 'metrics',
+        values: [{ label: 'Water level', expression: 'level', unit: 'm', digits: 3 }],
+      },
+      { kind: 'controls' },
+    ],
+    presets: [
+      { label: 'Slow inflow', values: { rise: 1 } },
+      { label: 'Fast inflow', values: { rise: 3 } },
+    ],
+  };
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Tank filling and draining',
+        messages: [
+          { id: 'tank-user', role: 'user', rawText: 'Show how the tank fills and drains.' },
+          {
+            id: 'tank-answer',
+            role: 'assistant',
+            rawText: 'The tank drains when the water reaches 1.15 m.',
+            toolCalls: [{ id: 'tank-call', name: 'render_intelligent_ui', input: {} }],
+            turnRuntime: {
+              uiSurfaces: [
+                {
+                  id: 'tank-surface',
+                  toolCallId: 'tank-call',
+                  phase: 'committed',
+                  nodes: [{ id: 'tank', type: 'demonstration', title: 'Tank cycle', program }],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    }),
+  );
+
+  await page.goto(`/chat/${richId}`);
+  const card = page.getByRole('region', { name: 'Tank cycle' });
+  const time = card.getByRole('slider', { name: 'Time', exact: true });
+  const events = card.getByRole('combobox', { name: 'Jump to event' });
+  const rate = card.getByRole('combobox', { name: 'Playback speed' });
+  const level = card
+    .getByText('Water level', { exact: true })
+    .locator('xpath=following-sibling::*[1]');
+  await expect(events.getByRole('option')).toHaveCount(4);
+  await time.press('ArrowRight');
+  await expect(level).toHaveText('0.2 m');
+  await events.selectOption({ label: 'Event 1 · 0.575 s' });
+  await expect(time).toHaveAttribute('aria-valuetext', '0.575 / 2.10 s');
+  await expect(level).toHaveText('0 m');
+  await rate.selectOption('0.5');
+  await expect(rate).toHaveValue('0.5');
+
+  const baseline = card.getByRole('button', { name: 'Set baseline', exact: true });
+  const clearBaseline = card.getByRole('button', { name: 'Clear baseline', exact: true });
+  await baseline.click();
+  await card.getByRole('slider', { name: 'Inflow' }).press('ArrowLeft');
+  await expect(events.getByRole('option')).toHaveCount(2);
+  await expect(level).toHaveText('0.575 m');
+  await expect(card.getByText('Baseline: 0 m', { exact: true })).toBeVisible();
+  await expect(card.getByText('Baseline: Inflow 2 m/s', { exact: true })).toBeVisible();
+  await expect(card.getByText('Baseline', { exact: true })).toBeVisible();
+  await card.screenshot({ path: testInfo.outputPath('simulation-comparison-desktop-light.png') });
+  await events.selectOption({ label: 'Event 1 · 1.15 s' });
+  await expect(time).toHaveAttribute('aria-valuetext', '1.15 / 2.10 s');
+  await expect(level).toHaveText('0 m');
+  await clearBaseline.click();
+  await expect(card.getByText('Baseline', { exact: true })).toHaveCount(0);
+
+  const exact = card.getByRole('textbox', { name: 'Inflow exact value' });
+  await exact.fill('4');
+  await exact.press('Enter');
+  await expect(card.getByText('Enter a number from 1 to 3.')).toBeVisible();
+  await expect(level).toHaveText('0 m');
+  await exact.press('Escape');
+  await expect(exact).toHaveValue('1');
+  await exact.fill('1.2e0');
+  await exact.press('Enter');
+  await expect(exact).toHaveValue('1.2');
+  await expect(level).toHaveText('0.23 m');
+  const settingsSummary = card.getByText('Simulation settings', { exact: true });
+  const settings = settingsSummary.locator('xpath=..');
+  await settingsSummary.click();
+  const sampling = card.getByRole('combobox', { name: 'Curve sampling' });
+  await sampling.selectOption('4');
+  await expect(sampling).toHaveValue('4');
+  await expect(card.getByText('rk45', { exact: true })).toBeVisible();
+  await expect(card.getByText('Accepted steps', { exact: true })).toBeVisible();
+  await card.getByRole('combobox', { name: 'Integration method' }).selectOption('sdirk2');
+  const step = card.getByRole('textbox', { name: 'Maximum step (s)' });
+  await step.fill('0.000001');
+  const applySolver = card.getByRole('button', { name: 'Apply solver settings' });
+  await applySolver.click();
+  await expect(card.getByRole('alert')).toContainText('10,000 nominal steps');
+  await step.fill('0.04');
+  await card.getByRole('textbox', { name: 'Relative tolerance' }).fill('1e-7');
+  await card.getByRole('textbox', { name: 'Absolute tolerance' }).fill('1e-8');
+  await applySolver.click();
+  await expect(card.getByText('sdirk2', { exact: true })).toBeVisible();
+  await card.getByRole('button', { name: 'Compare presets' }).click();
+  await expect(card.getByText('Slow inflow (2)', { exact: true })).toBeVisible();
+  await expect(card.getByText('Fast inflow (3)', { exact: true })).toBeVisible();
+  await card.getByRole('button', { name: 'Use model defaults' }).click();
+  await expect(card.getByText('rk45', { exact: true })).toBeVisible();
+  await expect(card.getByText(/Slow inflow \(2\):.*SDIRK2.*rtol 1e-7/)).toBeVisible();
+  await card.getByRole('button', { name: 'Remove Slow inflow (2)' }).click();
+  await expect(card.getByText('Slow inflow (2)', { exact: true })).toHaveCount(0);
+  await settings.screenshot({ path: testInfo.outputPath('simulation-settings-desktop-light.png') });
+
+  const experimentSummary = card.getByText('Experiment tools', { exact: true });
+  const experiment = experimentSummary.locator('xpath=..');
+  await experimentSummary.click();
+  await card.getByRole('button', { name: /^Scan at / }).click();
+  const scanRows = experiment.getByRole('row');
+  await expect(scanRows).toHaveCount(6);
+  const originalScan = await scanRows.allTextContents();
+  const scanDownload = page.waitForEvent('download');
+  await experiment.getByRole('button', { name: 'Export scan CSV' }).click();
+  const scanFile = readFileSync(await (await scanDownload).path(), 'utf8');
+  expect(scanFile).toContain('"actual_time_s"');
+  expect(scanFile.split('\r\n')).toHaveLength(6);
+  const resultsDownload = page.waitForEvent('download');
+  await experiment.getByRole('button', { name: 'Export results CSV' }).click();
+  const results = readFileSync(await (await resultsDownload).path(), 'utf8');
+  expect(results).toContain('"current","curve"');
+  expect(results).toContain('"Fast inflow (3)","metric"');
+  const saved = page.waitForEvent('download');
+  await experiment.getByRole('button', { name: 'Save experiment' }).click();
+  const snapshot = await (await saved).path();
+  await exact.fill('2');
+  await exact.press('Enter');
+  await expect(exact).toHaveValue('2');
+  await experiment.locator('input[type="file"]').setInputFiles(snapshot);
+  await expect(exact).toHaveValue('1.2');
+  await expect(card.getByText(/Fast inflow \(3\):.*SDIRK2/)).toBeVisible();
+  await experimentSummary.click();
+  await experiment.getByRole('button', { name: 'Repeat saved scan' }).click();
+  await expect(scanRows).toHaveCount(6);
+  expect(await scanRows.allTextContents()).toEqual(originalScan);
+  await experiment.getByRole('table').screenshot({ path: testInfo.outputPath('parameter-scan-desktop-light.png') });
+
+  await page.evaluate(() => localStorage.setItem('e2e-scheme', 'dark'));
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await events.selectOption('0');
+  await expect(time).toHaveAttribute('aria-valuetext', '0.575 / 2.10 s');
+  await baseline.click();
+  await card.getByRole('slider', { name: 'Inflow' }).press('ArrowLeft');
+  await expect(level).toHaveText('0.575 m');
+  await expect(card.getByText('Baseline: 0 m', { exact: true })).toBeVisible();
+  await settingsSummary.click();
+  await expect(card.getByText('Solver statistics', { exact: true })).toBeVisible();
+  await settings.screenshot({ path: testInfo.outputPath('simulation-settings-phone-dark.png') });
+  await settingsSummary.click();
+  await experimentSummary.click();
+  await card.getByRole('button', { name: /^Scan at / }).click();
+  await expect(scanRows).toHaveCount(6);
+  await experiment.getByRole('table').screenshot({ path: testInfo.outputPath('parameter-scan-phone-dark.png') });
   expect(errors).toEqual([]);
 });
 

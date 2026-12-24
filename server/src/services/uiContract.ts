@@ -35,7 +35,7 @@ export const GET_UI_CONTRACT_TOOL = {
   function: {
     name: TOOL_NAMES.getUiContract,
     description:
-      'Get the exact advanced Intelligent UI contract only when render_intelligent_ui compact schema is insufficient. Use kind; for a visualization also provide its template for a validated example. For demonstration, use section (index lists available sections; basics, expressions, ode, electrical, pde, chemistry, algebra, analysis, plots, geometry3d, scenes, examples). For a linked dashboard request kind openui, section dashboard for a compact runnable recipe. Server-owned prompt contracts live under kind prompt (section index lists them, e.g. interactive-bindings). Long contracts are paginated: request page 2, 3, etc as needed. Common bar/line/pie/function charts do not need this lookup.',
+      'Get the exact advanced Intelligent UI contract only when render_intelligent_ui compact schema is insufficient. Use kind; for a visualization also provide its template for a validated example. For demonstration, use section (index lists available sections; basics, expressions, ode, events, electrical, pde, chemistry, algebra, analysis, plots, geometry3d, scenes, examples, teaching). For a linked dashboard request kind openui, section dashboard for a compact runnable recipe. Server-owned prompt contracts live under kind prompt (section index lists them, e.g. interactive-bindings). Long contracts are paginated: request page 2, 3, etc as needed. Common bar/line/pie/function charts do not need this lookup.',
     parameters: {
       type: 'object',
       additionalProperties: false,

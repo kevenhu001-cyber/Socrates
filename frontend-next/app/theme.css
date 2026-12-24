@@ -204,6 +204,7 @@
 
   --sc-content-width: 48rem;
   --sc-workbench-width: 27.5rem;
+  --sc-directory-width: 64rem;
   --sc-view-gutter: clamp(1rem, 3.2vw, 1.5rem);
   --sc-figure-gutter: clamp(0.75rem, 2.4vw, 1.125rem);
   --sc-page-bottom: max(3rem, env(safe-area-inset-bottom));
@@ -280,7 +281,7 @@
   --sc-motion-chart-update: var(--sc-duration-micro);
   --sc-motion-drawer: var(--sc-duration-large);
   --sc-motion-slider: var(--sc-duration-large);
-  --sc-motion-page: var(--sc-duration-large);
+  --sc-motion-page: var(--sc-duration-base);
   --sc-motion-reveal: var(--sc-duration-slow);
   --sc-motion-dock: var(--sc-duration-slow);
   --sc-motion-source-stagger: 35ms;
@@ -361,9 +362,10 @@
    owns mode selection and mirrors it to the SDK's data-theme attribute. */
 :root[data-mantine-color-scheme] {
   --sc-canvas: var(--gray-25);
-  /* The sidebar stays on the canvas surface and separates with a 1px edge;
-     scheme blocks set sidebar-line and composer-border values. */
-  --sc-sidebar: var(--sc-canvas);
+  /* Keep navigation one step below controls, with a quiet edge against the stage. */
+  --sc-sidebar: #f5f5f5;
+  --sc-sidebar-hover: rgb(0 0 0 / 5%);
+  --sc-sidebar-fill: rgb(0 0 0 / 9%);
   --sc-soft: var(--color-surface-tertiary);
   --sc-group: var(--sc-soft);
   --sc-panel: var(--color-surface);
@@ -431,8 +433,9 @@
   --sc-phone-drawer: var(--sc-panel);
   --sc-phone-drawer-base: #fff;
   --sc-phone-drawer-ink: #000;
-  --sc-phone-track: rgb(13 13 13 / 3%);
+  --sc-phone-track: rgb(13 13 13 / 5%);
   --sc-phone-segment-thumb: #ffffff;
+  --sc-mode-shadow: 0 1px 3px rgb(0 0 0 / 10%), 0 0 0 1px rgb(0 0 0 / 4%);
   /* Capability glyphs in the phone tools sheet are tinted; utility rows stay monochrome. Image, research and
      canvas rows draw multicolor glyphs instead, so their hues live in the
      icon artwork itself. */
@@ -499,7 +502,7 @@
   --sc-bubble: #183e76;
   --sc-bubble-text: #f4f7fd;
   --sc-phone-bubble: var(--sc-bubble);
-  --sc-sidebar-line: rgb(0 0 0 / 10%);
+  --sc-sidebar-line: rgb(0 0 0 / 6%);
   --sc-code-surface: #f3f3f3;
   --sc-code-border: rgb(0 0 0 / 5%);
   --sc-code-header-ink: #5d5d5d;
@@ -513,7 +516,7 @@
   --sc-composer-send-hover: #262626;
   --sc-composer-send-active: #3d3d3d;
   --sc-composer-send-ink: #ffffff;
-  --sc-placeholder: var(--gray-400);
+  --sc-placeholder: #707070;
   --sc-phone-editor-edge: rgb(0 0 0 / 10%);
   --sc-chart-primary: #1874cc;
   --sc-chart-line: rgb(0 0 0 / 12%);
@@ -563,7 +566,7 @@
   --shadow-200: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
   --shadow-400: 0 18px 48px rgb(0 0 0 / 12%);
   --sc-shadow-composer:
-    0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%);
+    0 0 0 1px rgb(0 0 0 / 8%), 0 2px 5px rgb(0 0 0 / 4%), 0 6px 24px rgb(0 0 0 / 4%);
   /* Light chrome roles. */
   --sc-side-text-muted: rgb(13 13 13 / 80%);
   --sc-side-section: #8f8f8f;
@@ -583,7 +586,7 @@
      an inset highlight, monochrome white send disc and muted placeholder. */
   --sc-bubble: #183e76;
   --sc-bubble-text: #f4f7fd;
-  --sc-sidebar-line: rgb(255 255 255 / 15%);
+  --sc-sidebar-line: rgb(255 255 255 / 8%);
   --sc-code-surface: #303030;
   --sc-code-border: rgb(255 255 255 / 5%);
   --sc-code-header-ink: #cdcdcd;
@@ -597,7 +600,7 @@
   --sc-composer-send-hover: #e5e5e5;
   --sc-composer-send-active: #d4d4d4;
   --sc-composer-send-ink: #000000;
-  --sc-placeholder: var(--gray-800);
+  --sc-placeholder: #a3a3a3;
   --sc-chart-primary: #60b5ff;
   --sc-chart-line: rgb(255 255 255 / 16%);
   --sc-chart-grid: rgb(255 255 255 / 7%);
@@ -629,7 +632,7 @@
   --sc-tone-pink: var(--pink-300);
   --shadow-200: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
   --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
-  --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 20%);
+  --sc-shadow-composer: inset 0 0 0 1px rgb(255 255 255 / 8%);
   --sc-shadow-menu-card:
     0 8px 16px rgb(0 0 0 / 32%), inset 0 0 1px rgb(255 255 255 / 20%), 0 0 1px rgb(0 0 0 / 62%);
   /* The soft step (#131313) sinks below the raised #191919 canvas, so skeleton
@@ -651,11 +654,10 @@
   --sc-menu-row-hover: rgb(255 255 255 / 10%);
 }
 
-/* The default dark stage uses a true-black canvas, a raised charcoal
-   composer, quiet menu surfaces and a neutral user bubble. */
+/* A black reading stage, a quiet navigation rail and raised controls. */
 :root[data-mantine-color-scheme='dark'] {
   --sc-canvas: #000000;
-  --sc-sidebar: #000000;
+  --sc-sidebar: #0e0e0e;
   /* Keep row highlights quieter than a selected switch. White alpha adapts
      to both the black drawer and the raised desktop/settings rails. */
   --sc-sidebar-hover: var(--alpha-08);
@@ -668,14 +670,11 @@
   --sc-desktop-ink: #ffffff;
   --sc-desktop-subtle: var(--gray-700);
   --sc-dark-inset-surface: #212121;
-  /* Dark phone roles: lifted #0e0e0e conversation canvas, raised #212121
-     composer, #303030 floating controls, #1b1b1b segmented track with a
-     #212121 thumb, #383838 selected row, #cdcdcd muted chrome labels,
-     #afafaf input placeholder and the neutral user bubble. */
+  /* Phone stage and shared Chat/Tutor switch. */
   --sc-voice-confirm: var(--sc-action);
   --sc-composer-token: #b6c8f6;
   --sc-composer-icon: #ffffff;
-  --sc-phone-mode-muted: #cdcdcd;
+  --sc-phone-mode-muted: #b4b4b4;
   --sc-phone-chat: #0e0e0e;
   --sc-phone-editor: #212121;
   --sc-phone-editor-edge: transparent;
@@ -685,7 +684,8 @@
   --sc-phone-dimmed: #afafaf;
   --sc-phone-bubble: var(--sc-bubble);
   --sc-phone-track: #1b1b1b;
-  --sc-phone-segment-thumb: #212121;
+  --sc-phone-segment-thumb: #353535;
+  --sc-mode-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
   /* Plugins directory tabs ride the canvas as quiet #272727 pills. */
   --sc-phone-tab-thumb: #272727;
   --sc-phone-selected: #383838;
@@ -708,9 +708,8 @@
    --sc-panel and --sc-composer-bg instead. */
 :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
   --sc-desktop-chat: #000000;
-  --sc-desktop-field: #1b1b1b;
+  --sc-desktop-field: #212121;
   --sc-desktop-chat-ink: #ededed;
-  --sc-chat-rail-line: rgb(255 255 255 / 8%);
   /* Desktop conversation replica roles: quiet charcoal pill field, blue
      author bubble, raised document card over a darker action tray. */
   --sc-desktop-bubble: #183e76;
@@ -720,7 +719,6 @@
   --sc-desktop-doc-edge: rgb(255 255 255 / 14%);
   --sc-desktop-highlight: #6fa3f2;
   --sc-desktop-accent: #2c68c6;
-  --sc-desktop-row: #1a1a1a;
   --sc-desktop-muted: #9a9a9a;
   --sc-desktop-faint: #808080;
   /* Compact tools menu: fill alone lifts it off the canvas, no heavy outline. */
@@ -852,15 +850,17 @@ html:not([data-chat-motion])::view-transition {
 ::view-transition-new(root) {
   animation: none;
 }
-::view-transition-group(route-stage) {
-  animation-duration: var(--sc-motion-page);
-  animation-timing-function: var(--sc-ease-out);
-}
+/* Composite the new page over an opaque old frame. Independent fades or
+   scaling both snapshots dim the canvas and blur type halfway through. */
+::view-transition-group(route-stage),
 ::view-transition-old(route-stage) {
-  animation: route-stage-out var(--sc-motion-fast) var(--sc-ease-in) both;
+  animation: none;
 }
 ::view-transition-new(route-stage) {
-  animation: route-stage-in var(--sc-motion-page) var(--sc-ease-out) both;
+  animation: sc-view-fade-in var(--sc-motion-page) var(--sc-ease-out) both;
+}
+html:not([data-chat-motion], [data-theme-motion])::view-transition-old(root) {
+  display: none;
 }
 html[data-chat-motion]::view-transition-old(root) {
   animation: sc-view-fade-out var(--sc-motion-standard) var(--sc-ease-out) both;
@@ -871,10 +871,6 @@ html[data-chat-motion]::view-transition-new(root) {
 html[data-chat-motion]::view-transition-old(route-stage),
 html[data-chat-motion]::view-transition-new(route-stage) {
   animation: none;
-}
-html[data-theme-motion]::view-transition-old(root),
-html[data-theme-motion]::view-transition-old(route-stage) {
-  animation: sc-view-fade-out var(--sc-motion-overlay) var(--sc-ease-out) both;
 }
 html[data-theme-motion]::view-transition-new(root),
 html[data-theme-motion]::view-transition-new(route-stage) {
@@ -890,17 +886,13 @@ html[data-theme-motion]::view-transition-new(route-stage) {
     opacity: 0;
   }
 }
-@keyframes route-stage-out {
-  to {
-    opacity: 0;
-    scale: 0.995;
-    translate: 0 -4px;
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  html::view-transition-group(*),
+  html::view-transition-old(*),
+  html::view-transition-new(*) {
+    animation: none;
   }
-}
-@keyframes route-stage-in {
-  from {
-    opacity: 0;
-    scale: 0.995;
-    translate: 0 8px;
+  html::view-transition-old(*) {
+    display: none;
   }
 }

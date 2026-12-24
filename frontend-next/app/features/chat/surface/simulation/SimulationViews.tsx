@@ -47,13 +47,17 @@ function NoteView({ view }: { view: Extract<SampledView, { kind: 'note' }> }) {
   );
 }
 
+type Reference<T = SampledView> = { id: number; name: string; view: T };
+
 function PlotView({
   view,
+  references,
   comparison,
   expanded,
   compact,
 }: {
   view: Extract<SampledView, { kind: 'plot' }>;
+  references: Reference<Extract<SampledView, { kind: 'plot' }>>[];
   comparison?: boolean;
   expanded?: boolean;
   compact?: boolean;
@@ -64,9 +68,45 @@ function PlotView({
     () => ({
       template: 'demonstrationPlot',
       title: view.label || t({ en: 'Plot', zh: '图表' }),
-      payload: { ...view, comparison },
+      payload: {
+        ...view,
+        comparison,
+        ...(references.length > 0 && {
+          x: [
+            Math.min(view.x[0], ...references.map((r) => r.view.x[0])),
+            Math.max(view.x[1], ...references.map((r) => r.view.x[1])),
+          ],
+          y: [
+            Math.min(view.y[0], ...references.map((r) => r.view.y[0])),
+            Math.max(view.y[1], ...references.map((r) => r.view.y[1])),
+          ],
+          curves: [
+            ...view.curves.map((curve, index) => ({
+              ...curve,
+              label:
+                curve.label ||
+                t({
+                  en: view.curves.length === 1 ? 'Current' : `Curve ${index + 1}`,
+                  zh: view.curves.length === 1 ? '当前' : `曲线 ${index + 1}`,
+                }),
+              color: curve.color ?? comparisonColor(index),
+            })),
+            ...references.flatMap(({ id, name, view: reference }) =>
+              reference.curves.map((curve, index) => ({
+                ...curve,
+                dashed: true,
+                label:
+                  reference.curves.length === 1
+                    ? name
+                    : `${name} · ${curve.label || t({ en: `Curve ${index + 1}`, zh: `曲线 ${index + 1}` })}`,
+                color: id === 1 ? 'muted' : comparisonColor(id - 1),
+              })),
+            ),
+          ],
+        }),
+      },
     }),
-    [view, t, comparison],
+    [view, references, t, comparison],
   );
   /* Every curve was filtered or sampled to nothing and no marker survived:
      axes alone would read as a broken chart, so the note says why. */
@@ -97,6 +137,10 @@ function PlotView({
       )}
     </>
   );
+}
+
+function comparisonColor(index: number) {
+  return ['blue', 'green', 'violet', 'orange', 'red', 'ink'][index % 6];
 }
 
 function SceneFigure({
@@ -229,7 +273,9 @@ function SceneFigure({
   );
 }
 
-function MetricsView({ view }: { view: Extract<SampledView, { kind: 'metrics' }> }) {
+type Metrics = Extract<SampledView, { kind: 'metrics' }>;
+
+function MetricsView({ view, references }: { view: Metrics; references: Reference<Metrics>[] }) {
   if (!view.items.length) return null;
   return (
     <>
@@ -253,6 +299,17 @@ function MetricsView({ view }: { view: Extract<SampledView, { kind: 'metrics' }>
                   </>
                 ) : null}
               </Text>
+              {references.map(({ id, name, view: reference }) => {
+                const value = reference.items[index]?.value ?? null;
+                return (
+                  <Text key={id} size="xs" c="dimmed">
+                    {name}
+                    {': '}
+                    {formatMetricValue(value, item.digits)}
+                    {item.unit ? ` ${item.unit}` : ''}
+                  </Text>
+                );
+              })}
             </div>
           );
         })}
@@ -263,11 +320,13 @@ function MetricsView({ view }: { view: Extract<SampledView, { kind: 'metrics' }>
 
 export function SimulationView({
   view,
+  references = [],
   comparison,
   expanded,
   compact,
 }: {
   view: SampledView;
+  references?: Reference[];
   comparison?: boolean;
   expanded?: boolean;
   compact?: boolean;
@@ -277,7 +336,29 @@ export function SimulationView({
     case 'note':
       return <NoteView view={view} />;
     case 'plot':
-      return <PlotView view={view} comparison={comparison} expanded={expanded} compact={compact} />;
+      return (
+        <>
+          <PlotView
+            view={view}
+            references={references.flatMap((entry) =>
+              entry.view.kind === 'plot' ? [{ ...entry, view: entry.view }] : [],
+            )}
+            comparison={comparison}
+            expanded={expanded}
+            compact={compact}
+          />
+          {references
+            .filter((entry) => entry.view.kind === 'note')
+            .map(({ id, name }) => (
+              <Text key={id} size="xs" c="dimmed" role="note">
+                {t({
+                  en: `${name} has no plot data at this time.`,
+                  zh: `${name} 在当前时刻没有图表数据。`,
+                })}
+              </Text>
+            ))}
+        </>
+      );
     case 'scene':
       return <SceneFigure view={view} compact={compact} />;
     case 'field':
@@ -291,7 +372,14 @@ export function SimulationView({
         </Suspense>
       );
     case 'metrics':
-      return <MetricsView view={view} />;
+      return (
+        <MetricsView
+          view={view}
+          references={references.flatMap((entry) =>
+            entry.view.kind === 'metrics' ? [{ ...entry, view: entry.view }] : [],
+          )}
+        />
+      );
     default:
       return null;
   }

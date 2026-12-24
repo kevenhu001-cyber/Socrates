@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { INTELLIGENT_UI_TOOL, validateIntelligentUi } from '../src/services/intelligentUi.js';
 import { createDemonstrationRuntime } from '../../packages/core/src/demonstration.js';
 import { DEMONSTRATION_GUIDANCE } from '../src/services/demonstrationGuide.js';
+import { uiContractContent } from '../src/services/uiContract.js';
 const examples = JSON.parse(
   readFileSync(
     new URL('../../docs/examples/algorithmic-demonstrations.json', import.meta.url),
@@ -52,6 +53,48 @@ test('the program parameter is a real schema, so arrays keep their shape', () =>
   assert.match(program.description, /version is the number 1/);
   assert.match(program.description, /views is a JSON array/);
   assert.doesNotMatch(program.description, /- \{"kind":/);
+});
+test('the focused event timeline contract ships a runnable model', async () => {
+  const guide = await uiContractContent({ kind: 'demonstration', section: 'events' });
+  assert.equal(guide.ok, true);
+  assert.equal(guide.pages, 1);
+  const program = JSON.parse(guide.output.split('\n').at(-1));
+  assert.equal(
+    validateIntelligentUi({
+      version: 1,
+      nodes: [{ id: 'tank', type: 'demonstration', program }],
+    }).ok,
+    true,
+  );
+  const runtime = createDemonstrationRuntime(program);
+  assert.equal(runtime.eventTimes.length, 3);
+  assert.ok(Math.abs(runtime.eventTimes[0] - 0.575) < 1e-8);
+  assert.equal(runtime.evaluate('level', runtime.eventTimes[0]), 0);
+});
+test('teaching recipes validate and match their analytical checkpoints', async () => {
+  const guide = await uiContractContent({ kind: 'demonstration', section: 'teaching' });
+  assert.equal(guide.ok, true);
+  assert.equal(guide.pages, 1);
+  const programs = guide.output
+    .split('\n')
+    .filter((line) => line.startsWith('{'))
+    .map(JSON.parse);
+  assert.equal(programs.length, 3);
+  for (const program of programs) {
+    assert.equal(
+      validateIntelligentUi({
+        version: 1,
+        nodes: [{ id: 'teaching-demo', type: 'demonstration', program }],
+      }).ok,
+      true,
+    );
+  }
+  const [cooling, oscillator, charging] = programs.map((program) =>
+    createDemonstrationRuntime(program),
+  );
+  assert.ok(Math.abs(cooling.evaluate('temperature', Math.log(2) / 0.05) - 50) < 1e-5);
+  assert.ok(oscillator.evaluate('energy', 3) < oscillator.evaluate('energy', 0));
+  assert.ok(Math.abs(charging.evaluate('voltage', 1) - 5 * (1 - Math.exp(-1))) < 1e-5);
 });
 test('a static electrical schematic scene validates without dynamics', () => {
   const program = {

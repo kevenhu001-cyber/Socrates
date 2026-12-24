@@ -25,11 +25,6 @@
 .header {
   flex: 1;
 }
-.page > .body {
-  width: 100%;
-  max-width: 56rem;
-  margin-inline: auto;
-}
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -419,7 +414,7 @@
 @media (hover: hover) {
   .row:hover {
     border-color: var(--sc-line-strong);
-    background: var(--sc-hover);
+    background: color-mix(in srgb, var(--sc-text) 4%, var(--sc-panel));
   }
   .promptList .promptRow:hover {
     background: var(--prompt-button-hover);
@@ -429,26 +424,13 @@
   .promptRow {
     transition: background-color var(--sc-motion-quick) var(--sc-ease-out);
   }
-  .body {
-    animation: plugins-body-in var(--sc-motion-standard) var(--sc-ease-out) backwards;
-  }
   .detail {
     animation: global(sc-enter) var(--sc-motion-standard) var(--sc-ease-out) both;
   }
   .rowAction.rowAction:not(:disabled) {
     transition:
       background-color var(--sc-motion-fast) var(--sc-ease-out),
-      color var(--sc-motion-fast) var(--sc-ease-out),
-      scale var(--sc-motion-press) var(--sc-ease-out);
-  }
-  .rowAction.rowAction:not(:disabled):active {
-    scale: 0.94;
-  }
-}
-@keyframes plugins-body-in {
-  from {
-    opacity: 0;
-    translate: 0 var(--sc-enter-rise);
+      color var(--sc-motion-fast) var(--sc-ease-out);
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {

@@ -147,3 +147,46 @@ source links enter the gallery.
   scripts; its frame receives the shared transcript style variables so it feels like part
   of the answer. The standalone `image_search` tool remains available.
   State belongs to the mounted answer and is not saved as a conversation edit.
+
+## Native simulation playback
+
+The Web simulation worker keeps the numerical solution for the current parameters
+and reuses time-independent plot samples and preset values when the reader plays
+or scrubs the timeline. History and trajectory views advance with the same clock
+as scenes and metrics. For adaptive ODEs, `dynamics.events` gives the timeline
+solver-detected crossing times. Jumping to a crossing pauses playback and reads
+the model state at that time, after any event reset. The next chat turn can receive
+that event's ordinal and the visible metrics through the widget context.
+
+Web simulations with plots or metrics can capture up to four saved comparison
+runs from current inputs or resolved presets. Each snapshot retains its
+parameters and solver settings. The worker caches the reference solutions and
+samples their curves and metrics on the active clock. Each run uses its own integration duration.
+The chart extends its displayed bounds to fit the displayed runs and marks the
+latest sample on live time histories and phase portraits. AI authors can request
+the `teaching` demonstration contract for runnable classroom examples.
+
+Parameters accept exact decimal or scientific notation values within their
+authored bounds. The slider retains its authored step for coarse exploration.
+The Web settings disclosure offers denser curve sampling within the per-curve
+point limit and shows measured solver statistics when `diagnostics:true` is
+authored. Density changes resample the current and reference solutions in the
+worker. Discrete point and stem series retain their authored sample counts.
+Time histories include samples on either side of solver events so a state reset
+appears at the detected crossing instead of across a display sampling interval.
+
+For authored ODEs with initial values and derivatives, the Web settings can
+override the integration method, step and adaptive tolerances for the current
+run. Method choices respect event support, state dimension and solver limits.
+The worker validates the overridden model with the shared compiler. Specialized
+model solvers continue to use their authored configuration.
+
+The Web Experiment tools disclosure scans one declared parameter over 2–9
+evenly spaced values and evaluates one authored metric at the selected time.
+An isolated worker holds the other inputs and solver settings fixed and
+reports the actual time reached by each run. Scan data and the sampled
+curves and metrics from the current comparison frame export as CSV.
+Versioned local experiment JSON files contain the model source, current
+parameters, time, sampling density, solver overrides, comparison runs, and
+the last completed scan input. Restore a file on a card with the same model
+and use Repeat saved scan to reproduce the table.

@@ -1,4 +1,5 @@
 import { Box, Group, Slider, Text, type SliderProps } from '@mantine/core';
+import type { ReactNode } from 'react';
 import { useLanguage } from '../../../lib/language';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
@@ -7,6 +8,7 @@ import { formatSliderValue, sliderPrecision } from './simulation/valueFormat';
 export default function SurfaceSlider({
   label,
   readout,
+  readoutControl,
   min,
   max,
   step,
@@ -14,9 +16,11 @@ export default function SurfaceSlider({
   onChange,
   marks,
   plainText = false,
+  continuous = marks?.length === 0,
 }: Readonly<{
   label: string;
   readout: string;
+  readoutControl?: ReactNode;
   min: number;
   max: number;
   step: number;
@@ -24,18 +28,21 @@ export default function SurfaceSlider({
   onChange: (value: number) => void;
   plainText?: boolean;
   marks?: SliderProps['marks'];
+  continuous?: boolean;
 }>) {
   const t = useLanguage();
   const tick = (entry: number) => formatSliderValue(entry, step);
   return (
-    <Box className={styles.surfaceControl} data-continuous={marks?.length === 0 || undefined}>
+    <Box className={styles.surfaceControl} data-continuous={continuous || undefined}>
       <Group justify="space-between" gap={8} align="baseline">
         <Text className={styles.surfaceControlLabel}>
           {plainText ? label : <RichText inline text={label} />}
         </Text>
-        <Text className={styles.surfaceControlValue}>
-          {plainText ? readout : <RichText inline text={readout} />}
-        </Text>
+        {readoutControl ?? (
+          <Text className={styles.surfaceControlValue}>
+            {plainText ? readout : <RichText inline text={readout} />}
+          </Text>
+        )}
       </Group>
       <Slider
         min={min}
