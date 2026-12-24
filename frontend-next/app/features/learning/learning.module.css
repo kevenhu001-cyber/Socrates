@@ -207,6 +207,12 @@
   scroll-margin-block-start: var(--sc-sp-6);
 }
 
+/* The panel sits closer to the tabs that own it than to the blocks above. */
+.mapSection,
+.section {
+  margin-block-start: calc(var(--sc-sp-4) * -1);
+}
+
 .sectionHead {
   display: flex;
   flex-direction: column;
@@ -348,16 +354,8 @@
 
 /* ---- AI exercises: a single editorial list instead of a card grid ---- */
 
-.exerciseHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sc-sp-2) var(--sc-sp-3);
-  min-width: 0;
-}
-
 .exerciseFilter {
+  align-self: flex-end;
   display: inline-flex;
   gap: 2px;
   padding: 2px;

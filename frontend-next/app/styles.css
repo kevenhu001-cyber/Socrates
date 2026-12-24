@@ -243,6 +243,18 @@ samp {
   }
 }
 
+/* Press feedback shared by every control. `scale` composes with any existing
+   `transform`, and zero specificity lets a component tune or remove it. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :where(button, [role='button'], nav a) {
+    transition: scale var(--sc-motion-press) var(--sc-ease-out);
+  }
+
+  :where(button:not(:disabled), [role='button']:not([aria-disabled='true']), nav a):active {
+    scale: 0.97;
+  }
+}
+
 .cookieConsent {
   position: fixed;
   right: max(16px, env(safe-area-inset-right));

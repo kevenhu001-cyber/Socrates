@@ -108,9 +108,17 @@
   color: var(--sc-text);
 }
 
+.chevron {
+  transition: translate var(--sc-motion-fast) var(--sc-ease-out);
+}
+
 @media (hover: hover) {
   .row:hover {
     background: var(--sc-hover);
+  }
+
+  .row:hover .chevron {
+    translate: 3px 0;
   }
 }
 

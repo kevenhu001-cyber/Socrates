@@ -2,7 +2,7 @@ import { Alert, Button, Menu } from '@mantine/core';
 import { Modal } from '../../ui/Modal';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { api, apiLegacy } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
@@ -23,7 +23,7 @@ import {
   StarIcon,
   TrashIcon,
 } from '../../ui/icons';
-import { DirectoryRowsSkeleton } from '../workspace/DirectoryFrame';
+import { DirectoryRowsSkeleton, DirectorySegments } from '../workspace/DirectoryFrame';
 import styles from './learning.module.css';
 import { TopicMindMap, type TopicMindMapNode } from './TopicMindMap';
 import { findBlindSpots } from './blindSpots';
@@ -100,6 +100,7 @@ export default function LearningPage() {
   const t = useLanguage();
   const status = useStatusStrings();
   const navigate = useNavigate();
+  const tab = useParams().section === 'mistakes' ? 'exercises' : 'map';
   const queryClient = useQueryClient();
   const account = useAccount();
   const setMode = useChatOptions((state) => state.setMode);
@@ -531,14 +532,6 @@ export default function LearningPage() {
                     {t({ en: 'Focus topics', zh: '关注的主题' })}
                     {topics.length > 0 && <span className={styles.count}>{topics.length}</span>}
                   </h2>
-                  {topics.length > 1 && (
-                    <p className={styles.sectionDescription}>
-                      {t({
-                        en: 'Choose a topic to see its map and exercises.',
-                        zh: '选择主题，查看对应的导图和习题。',
-                      })}
-                    </p>
-                  )}
                 </div>
                 {topics.length > 0 ? (
                   <div className={styles.topicGrid}>
@@ -595,15 +588,34 @@ export default function LearningPage() {
                 )}
               </section>
 
+              <DirectorySegments
+                value={tab}
+                aria-label={t({ en: 'Learning view', zh: '学习内容' })}
+                onChange={(next) =>
+                  void navigate(next === 'exercises' ? '/learning/mistakes' : '/learning', {
+                    replace: true,
+                    preventScrollReset: true,
+                  })
+                }
+              >
+                <DirectorySegments.Option value="map">
+                  {t({ en: 'Mind map', zh: '思维导图' })}
+                </DirectorySegments.Option>
+                <DirectorySegments.Option value="exercises">
+                  {mistakeItems.length > 0
+                    ? t({
+                        en: `Exercises ${mistakeItems.length}`,
+                        zh: `习题 ${mistakeItems.length}`,
+                      })
+                    : t({ en: 'Exercises', zh: '习题' })}
+                </DirectorySegments.Option>
+              </DirectorySegments>
+
+              {tab === 'map' ? (
               <section
                 className={styles.mapSection}
                 aria-label={t({ en: 'Topic mind map', zh: '主题思维导图' })}
               >
-                <div className={styles.sectionHead}>
-                  <h2 className={styles.sectionTitle}>
-                    {t({ en: 'Topic mind map', zh: '主题思维导图' })}
-                  </h2>
-                </div>
                 {selectedTopic && selectedTopic.nodes.length > 0 ? (
                   <div key={selectedTopic.id} className={styles.mapStage}>
                     <TopicMindMap
@@ -648,17 +660,11 @@ export default function LearningPage() {
                 )}
               </section>
 
+              ) : (
               <section
                 className={styles.section}
                 aria-label={t({ en: 'AI generated exercises', zh: 'AI 生成的习题' })}
               >
-                <div className={styles.exerciseHead}>
-                  <h2 className={styles.sectionTitle}>
-                    {t({ en: 'AI exercises', zh: 'AI 习题' })}
-                    {mistakeItems.length > 0 && (
-                      <span className={styles.count}>{mistakeItems.length}</span>
-                    )}
-                  </h2>
                   {mistakeItems.length > 0 && (
                     <div
                       className={styles.exerciseFilter}
@@ -692,7 +698,6 @@ export default function LearningPage() {
                       </button>
                     </div>
                   )}
-                </div>
 
                 {visibleExercises.length > 0 ? (
                   <div
@@ -869,6 +874,7 @@ export default function LearningPage() {
                   </div>
                 )}
               </section>
+              )}
             </>
           )}
         </div>

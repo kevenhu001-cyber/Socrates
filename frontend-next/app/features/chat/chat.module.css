@@ -2970,14 +2970,12 @@
     overflow-wrap: anywhere;
     font-family: inherit;
   }
-  .thread:has(.composerIconButton[aria-expanded='true']) .homeGreeting {
-    visibility: hidden;
-  }
   .composerMenu.toolsMenu {
     max-width: calc(100vw - 26px);
     max-height: min(var(--tool-menu-available, 60dvh), 27rem);
     --sc-tool-menu-bg: var(--sc-phone-menu, var(--sc-float));
     --sc-tool-menu-border: var(--sc-phone-menu-border, var(--sc-line));
+    --sc-menu-row-hover: var(--sc-phone-selected, var(--sc-hover));
     --chat-glass-base: var(--sc-phone-menu, var(--sc-float));
     --chat-glass-strength: 100%;
     --chat-glass-filter: none;
@@ -6518,6 +6516,12 @@ button.surfaceEntityAction {
 .historyContent[inert] {
   visibility: hidden;
 }
+/* A settled conversation cross-fades in where its skeleton was. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .historyContent:not([inert]) {
+    animation: global(sc-fade-in) var(--sc-motion-standard) var(--sc-ease-out);
+  }
+}
 .historySkeleton {
   width: min(calc(100% - 40px), var(--sc-content-width));
   height: 100%;
@@ -6794,7 +6798,7 @@ button.surfaceEntityAction {
   font-weight: var(--sc-weight-regular);
 }
 .composerMenu.toolsMenu .menuRow {
-  gap: 12px;
+  gap: var(--sc-sp-3);
 }
 .composerMenu.toolsMenu .menuRowTitle {
   flex: 0 0 auto;
@@ -6970,18 +6974,10 @@ button.surfaceEntityAction {
     height: 20px;
   }
 
-  /* Empty home: greeting box starts at y=360 and the field at y=424 in a
-     900px viewport. Suggestions are absolute so they do not shift the pair. */
+  /* Keep the invitation and editor centered as a pair in the reading pane. */
   .viewport[data-empty] {
-    gap: 22px;
-    padding-block: var(--sc-sp-3) 8rem;
-  }
-  .homeGreeting {
-    /* The 42px greeting box pins the 24/28.8 line to its top edge
-       (glyph top y=359 in a 900px viewport), so the pair sits 22px above
-       the composer rather than centring inside the box. */
-    align-items: flex-start;
-    min-height: 42px;
+    gap: var(--sc-sp-8);
+    padding-block: var(--sc-sp-3) clamp(4rem, 14dvh, 8rem);
   }
 
   /* One-row desktop composer: 8px inset, 36px controls, 8px rhythm. */
@@ -7091,8 +7087,12 @@ button.surfaceEntityAction {
       visibility: hidden;
     }
   }
+  .homeGreeting {
+    transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  }
+
   .thread:has(.composerIconButton[aria-expanded='true']) .homeGreeting {
-    visibility: hidden;
+    opacity: 0;
   }
 
   /* Phone composer: 84px two-row card on 16px gutters, 28px radius. The
@@ -7457,6 +7457,26 @@ button.surfaceEntityAction {
   }
 }
 
+@media (min-width: 48em) {
+  .composerMenu.toolsMenu > [data-autofocus] {
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+    overflow: hidden;
+  }
+
+  .composerMenu.toolsMenu .desktopToolsList {
+    display: grid;
+    gap: var(--sc-sp-0-5);
+    min-width: 0;
+  }
+
+  .composerMenu.toolsMenu
+    .desktopToolsList
+    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+    font-size: var(--sc-fs-ui);
+  }
+}
 
 /* Desktop dark multiline field: a rounded card that grows downward with the
    wrapped draft while the controls stay on the bottom row. */

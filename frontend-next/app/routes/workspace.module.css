@@ -204,6 +204,67 @@ html[data-show-grid='true'] .main {
   border-radius: var(--sc-radius-control);
 }
 
+.navRowWithAction {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.navRowWithAction > .navLink {
+  flex: 1;
+  min-width: 0;
+}
+
+.nav:not([data-collapsed]) .navRows .navRowWithAction > .navLink {
+  padding-inline-end: var(--sc-control-touch);
+}
+
+.navRowAction {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--sc-sp-1);
+  display: grid;
+  place-items: center;
+  width: var(--sc-control-small);
+  height: var(--sc-control-small);
+  padding: 0;
+  border: 0;
+  border-radius: var(--sc-radius-row);
+  background: transparent;
+  color: var(--sc-nav-text);
+  transform: translateY(-50%);
+  cursor: pointer;
+  transition:
+    opacity var(--sc-motion-fast) var(--sc-ease-out),
+    background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.navRowWithAction:hover > .navLink:not([aria-current='page']),
+.navRowWithAction:focus-within > .navLink:not([aria-current='page']) {
+  background-color: var(--sc-nav-hover);
+}
+
+.navRowAction:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background-color: var(--sc-nav-active);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .navRowAction:not(:is(:focus-visible, [aria-expanded='true'])) {
+    opacity: 0;
+  }
+
+  .navRowWithAction:is(:hover, :focus-within) .navRowAction {
+    opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .navRowAction {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+  }
+}
+
 .sidebarMenu :global(.mantine-Menu-item[data-hovered]) {
   background: var(--sc-nav-hover);
 }
@@ -2281,27 +2342,6 @@ html[data-show-grid='true'] .main {
     line-height: 22px;
     font-weight: 400;
     letter-spacing: normal;
-  }
-  :global([data-mantine-color-scheme='dark'])
-    .rail
-    .nav:not([data-collapsed])
-    .navRowAction {
-    color: #e3e3e3;
-  }
-  :global([data-mantine-color-scheme='dark'])
-    .rail
-    .nav:not([data-collapsed])
-    .navRowWithAction:is(:hover, :focus-within)
-    > a:not([aria-current='page']) {
-    background-color: #1f1f1f;
-    color: #ffffff;
-  }
-  :global([data-mantine-color-scheme='dark'])
-    .rail
-    .nav:not([data-collapsed])
-    .navRowAction:is(:hover, :focus-visible, [aria-expanded='true']) {
-    background-color: #303030;
-    color: #ffffff;
   }
   :global([data-mantine-color-scheme='dark'])
     .rail

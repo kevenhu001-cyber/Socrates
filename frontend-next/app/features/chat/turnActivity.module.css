@@ -106,12 +106,23 @@
 .runTrace + .runTrace {
   margin-block-start: var(--sc-sp-2);
 }
-.runTrace .imageDetail,
+.runTrace .imageDetail {
+  margin: var(--sc-sp-1-5) 0 var(--sc-sp-2);
+  padding: 0;
+  border: 0;
+}
+/* The settled line stays bare; what it discloses reads as one card. */
+.runTrace .targetDetail,
+.runTrace .runContent {
+  max-inline-size: 36rem;
+  margin: var(--sc-sp-1-5) 0 var(--sc-sp-2);
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-menu);
+  background: var(--sc-panel);
+}
 .runTrace .targetDetail {
-  margin: var(--sc-sp-1) 0 var(--sc-sp-2) var(--sc-sp-2);
-  padding-block: var(--sc-sp-1);
-  padding-inline-start: var(--sc-sp-4);
-  border-inline-start: 1px solid var(--sc-line-soft);
+  inline-size: fit-content;
+  padding: var(--sc-sp-2) var(--sc-sp-3);
 }
 .targetDetail {
   color: var(--sc-dimmed);
@@ -148,8 +159,8 @@
   inline-size: fit-content;
   max-inline-size: 100%;
   min-block-size: var(--sc-control-small);
-  margin: 0;
-  padding: 2px var(--sc-sp-1-5) 2px 0;
+  margin: 0 0 0 calc(-1 * var(--sc-sp-2));
+  padding: 2px var(--sc-sp-2);
   border: 0;
   border-radius: var(--sc-radius-row);
   background: transparent;
@@ -161,7 +172,7 @@
   color: var(--sc-dimmed);
 }
 .runTrace .runTrigger:is(:hover, :focus-visible) {
-  background: transparent;
+  background: var(--sc-hover);
   color: var(--sc-text);
 }
 .runTrace .runTrigger:focus-visible {
@@ -264,20 +275,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A continuous vertical path connects only the steps. The icon, first
-   line and duration share a baseline even when a target wraps. */
+/* A continuous vertical path connects only the steps. The icon tile, first
+   line and duration share a centre even when a target wraps. */
 .runTrace .runContent {
-  margin: 0 0 var(--sc-sp-2);
-  padding: 0;
-  border: 0;
+  padding: var(--sc-sp-0-5) var(--sc-sp-3);
 }
 .runStep {
+  --step-mark: 1.75rem;
   position: relative;
   display: grid;
-  grid-template-columns: var(--sc-sp-4) minmax(0, 1fr) auto;
+  grid-template-columns: var(--step-mark) minmax(0, 1fr) auto;
   align-items: start;
-  gap: var(--sc-sp-2);
-  padding-block: var(--sc-sp-2);
+  gap: var(--sc-sp-2-5);
+  padding-block: var(--sc-sp-2-5);
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
@@ -285,14 +295,17 @@
 .runStep:not(:last-child)::after {
   content: '';
   position: absolute;
-  inset-inline-start: var(--sc-sp-2);
-  inset-block: calc(var(--sc-sp-2) + 1.5em) calc(-1 * var(--sc-sp-1));
+  inset-inline-start: calc(var(--step-mark) / 2);
+  inset-block: calc(var(--sc-sp-2-5) + var(--step-mark) + 2px) calc(2px - var(--sc-sp-2-5));
   border-inline-start: 1px solid var(--sc-line);
 }
 .runStepIcon {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.5em;
+  display: grid;
+  place-items: center;
+  block-size: var(--step-mark);
+  border-radius: var(--sc-radius-control);
+  background: var(--sc-soft);
+  color: var(--sc-text);
 }
 .runStepText {
   display: grid;
@@ -302,6 +315,7 @@
 }
 .runStepTitle {
   font-weight: var(--sc-weight-medium);
+  line-height: var(--step-mark);
   color: var(--sc-text);
 }
 .runStepTarget,
@@ -310,7 +324,7 @@
 }
 .runStepMeta {
   text-align: end;
-  line-height: var(--sc-leading-prose);
+  line-height: var(--step-mark);
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
@@ -320,7 +334,7 @@
 }
 @media (max-width: 30em) {
   .runStep {
-    grid-template-columns: var(--sc-sp-4) minmax(0, 1fr);
+    grid-template-columns: var(--step-mark) minmax(0, 1fr);
     row-gap: var(--sc-sp-0-5);
   }
   .runStepMeta {
@@ -389,5 +403,24 @@
 @media (pointer: coarse) {
   .noticeRetry {
     min-block-size: var(--sc-control-touch);
+  }
+}
+
+/* The steps arrive as the list they are, a beat apart. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .runContent[data-state='open'] .runStep {
+    animation: step-in var(--sc-motion-standard) var(--sc-ease-out) backwards;
+  }
+  .runContent[data-state='open'] .runStep:nth-child(2) {
+    animation-delay: var(--sc-motion-source-stagger);
+  }
+  .runContent[data-state='open'] .runStep:nth-child(n + 3) {
+    animation-delay: calc(var(--sc-motion-source-stagger) * 2);
+  }
+}
+@keyframes step-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--sc-enter-rise);
   }
 }
