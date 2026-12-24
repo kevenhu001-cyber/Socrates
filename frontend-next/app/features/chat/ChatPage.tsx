@@ -577,7 +577,7 @@ function ConversationBody({
   const viewport = useRef<HTMLDivElement>(null);
   const viewportScrollToBottom = useRef<((behavior?: ScrollBehavior) => void) | null>(null);
   const dock = useRef<HTMLDivElement>(null);
-  const homeDockTop = useRef<number | null>(null);
+  const homeDockBottom = useRef<number | null>(null);
   const isEmpty = useAuiState((state) => state.thread.isEmpty);
   const sessionId = conversation.activeSessionId ?? session?.id;
   const home = isEmpty && !sessionId;
@@ -734,9 +734,9 @@ function ConversationBody({
     const element = dock.current;
     const scrollport = viewport.current;
     if (!element || !scrollport) return;
-    if (isEmpty) {
+    if (home) {
       const measure = () => {
-        homeDockTop.current = element.getBoundingClientRect().top;
+        homeDockBottom.current = element.getBoundingClientRect().bottom;
       };
       measure();
       const observer = new ResizeObserver(measure);
@@ -746,10 +746,12 @@ function ConversationBody({
     }
     // The same composer moves to the thread footer instead of losing its
     // editor, focus and open UI to a second independently mounted composer.
-    const previous = homeDockTop.current;
-    homeDockTop.current = null;
+    const previous = homeDockBottom.current;
+    homeDockBottom.current = null;
     if (previous == null || shouldReduceMotion()) return;
-    const delta = previous - element.getBoundingClientRect().top;
+    // The field can shrink as the sent draft clears. Its lower edge is the
+    // docking anchor, including on phones where the footer is already there.
+    const delta = previous - element.getBoundingClientRect().bottom;
     if (Math.abs(delta) < 12) return;
     // Move the whole footer, not just the composer: the glass backdrop and
     // bottom treatment travel with the control instead of the input appearing
@@ -767,7 +769,7 @@ function ConversationBody({
       },
     );
     return () => flight.cancel();
-  }, [isEmpty]);
+  }, [home]);
   const openFind = () => {
     const active = document.activeElement;
     findReturnFocus.current =
@@ -1452,7 +1454,7 @@ function ConversationComposer({
     root.current?.querySelector('textarea')?.focus({ preventScroll: true });
   };
   const composerLayout = useRef<number | null>(null);
-  const composerMorph = useRef<Animation[]>([]);
+  const composerMorph = useRef<Animation | null>(null);
   const composerMorphFrame = useRef<number | null>(null);
   const composerFlipFrame = useRef<number | null>(null);
   const composerFlipAt = useRef(new Map<HTMLElement, { x: number; y: number }>());
@@ -1461,46 +1463,44 @@ function ConversationComposer({
   const lineProbe = useRef<HTMLDivElement | null>(null);
   const inlineEditorWidth = useRef(0);
   const [multilineDraft, setMultilineDraft] = useState(false);
-  /* Animate the composer's height as the draft, attachments and chips change
-     it. The DOM already sits at the target layout; the container's used height
-     interpolates back from the previous height. Re-renders from textarea
-     sizing never cancel a running morph; once it settles, any height that
-     changed during the animation catches up. Measuring is deferred to the end
-     of the frame so a cascading render — the draft wrap flipping the composer
-     into its stacked shape in the same commit window — produces one motion to
-     the final height instead of a two-legged correction that visibly slows
-     down mid-way. */
+  // Measure after textarea sizing and the grid shape have both committed.
+  // When the draft changes mid-transition, start from the visible height.
   useLayoutEffect(() => {
     const rootEl = root.current;
     if (!rootEl || composerMorphFrame.current != null) return;
     composerMorphFrame.current = requestAnimationFrame(() => {
       composerMorphFrame.current = null;
       if (!rootEl.isConnected) return;
-      if (composerMorph.current.some((animation) => animation.playState === 'running')) return;
-      const next = composerHeight(rootEl);
+      const running = composerMorph.current;
+      const effect = running?.effect;
       const previous = composerLayout.current;
+      const current = composerHeight(rootEl);
+      // Temporarily detach the height effect to measure the natural grid size.
+      let next = current;
+      if (effect instanceof KeyframeEffect) {
+        effect.target = null;
+        next = composerHeight(rootEl);
+        effect.target = rootEl;
+      }
       composerLayout.current = next;
-      if (previous === null || shouldReduceMotion()) return;
-      if (Math.abs(previous - next) <= 0.5) return;
-      const startHeight = (from: number, to: number) => {
-        rootEl.dataset.morphing = 'true';
-        const animation = rootEl.animate([{ height: `${from}px` }, { height: `${to}px` }], {
-          duration: motion.editor,
-          easing: getComputedStyle(rootEl).getPropertyValue('--sc-ease-editor').trim(),
-        });
-        composerMorph.current.push(animation);
-        const settle = () => {
-          composerMorph.current = composerMorph.current.filter((item) => item !== animation);
-          if (composerMorph.current.length) return;
-          delete rootEl.dataset.morphing;
-          if (shouldReduceMotion()) return;
-          const latest = composerHeight(rootEl);
-          composerLayout.current = latest;
-          if (Math.abs(latest - to) > 0.5) startHeight(to, latest);
-        };
-        animation.finished.then(settle, () => {});
+      if (previous === null) return;
+      const reduce = shouldReduceMotion();
+      if (!reduce && Math.abs(previous - next) <= 0.5) return;
+      running?.cancel();
+      const from = running ? current : previous;
+      if (reduce || Math.abs(from - next) <= 0.5) return;
+      rootEl.dataset.morphing = 'true';
+      const animation = rootEl.animate([{ height: `${from}px` }, { height: `${next}px` }], {
+        duration: motion.editor,
+        easing: getComputedStyle(rootEl).getPropertyValue('--sc-ease-editor').trim(),
+      });
+      composerMorph.current = animation;
+      const settle = () => {
+        if (composerMorph.current !== animation) return;
+        composerMorph.current = null;
+        delete rootEl.dataset.morphing;
       };
-      startHeight(previous, next);
+      animation.finished.then(settle, settle);
     });
   });
   /* Positional continuity while the composer reshapes: when the draft wraps
@@ -2147,13 +2147,45 @@ function AttachmentMenu({
   const aui = useAui();
   const emptyThread = useAuiState((state) => state.thread.isEmpty);
   const research = presetForDirective(directive)?.id === 'research';
-  const openBelow = !mobile && emptyThread;
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [menuOverflow, setMenuOverflow] = useState(false);
-  const [menuOffset, setMenuOffset] = useState({ mainAxis: 6, crossAxis: 0 });
-  const [menuWidth, setMenuWidth] = useState(mobile ? 358 : 720);
+  const [placement, setPlacement] = useState<{
+    position: 'top-start' | 'bottom-start';
+    offset: { mainAxis: number; crossAxis: number };
+    width: number;
+  }>();
+  const measureMenuAnchor = useCallback(() => {
+    const trigger = toolsTrigger.current;
+    const composer = trigger?.closest('[data-composer-root]');
+    if (!trigger || !composer) return;
+    const button = trigger.getBoundingClientRect();
+    const field = composer.getBoundingClientRect();
+    const spaceBelow = document.documentElement.clientHeight - field.bottom;
+    const openBelow = !mobile && emptyThread && (spaceBelow >= 160 || spaceBelow >= field.top);
+    const position = openBelow ? 'bottom-start' : 'top-start';
+    const mainAxis = (openBelow ? field.bottom - button.bottom : button.top - field.top) + 4;
+    const crossAxis = field.left - button.left;
+    setPlacement((previous) =>
+      previous?.position === position && previous.width === field.width &&
+      previous.offset.mainAxis === mainAxis && previous.offset.crossAxis === crossAxis
+        ? previous
+        : { position, offset: { mainAxis, crossAxis }, width: field.width },
+    );
+  }, [emptyThread, mobile]);
+  useLayoutEffect(() => {
+    const composer = toolsTrigger.current?.closest('[data-composer-root]');
+    if (!toolsOpen || !composer) return undefined;
+    measureMenuAnchor();
+    const observer = new ResizeObserver(measureMenuAnchor);
+    observer.observe(composer);
+    window.addEventListener('resize', measureMenuAnchor);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measureMenuAnchor);
+    };
+  }, [measureMenuAnchor, toolsOpen]);
   const syncMenuOverflow = useCallback(() => {
     const node = dropdownRef.current;
     if (!node) return;
@@ -2389,33 +2421,20 @@ function AttachmentMenu({
         onChange={(event) => void addImages(event)}
       />
       <Menu
-        position={openBelow ? 'bottom-start' : 'top-start'}
+        position={placement?.position ?? 'top-start'}
         floatingStrategy={mobile ? 'fixed' : 'absolute'}
         alignItemsLabels="none"
         checkIcon={<CheckIcon size={16} aria-hidden />}
         opened={toolsOpen}
         onChange={setToolsOpen}
-        offset={menuOffset}
+        offset={placement?.offset ?? 4}
         transitionProps={{
           transition: toolsTransition,
           duration: reduceMotion ? 0 : motion.overlay,
-          exitDuration: reduceMotion ? 0 : 120,
+          exitDuration: reduceMotion ? 0 : motion.fast,
           timingFunction: 'var(--sc-ease-out)',
         }}
-        onOpen={() => {
-          const trigger = toolsTrigger.current;
-          const composer = trigger?.closest('[data-composer-root]');
-          if (trigger && composer) {
-            const button = trigger.getBoundingClientRect();
-            const field = composer.getBoundingClientRect();
-            setMenuOffset({
-              mainAxis: (openBelow ? field.bottom - button.bottom : button.top - field.top) + 4,
-              crossAxis: field.left - button.left,
-            });
-            /* The tools panel shares the composer's width on both surfaces. */
-            setMenuWidth(field.width);
-          }
-        }}
+        onOpen={measureMenuAnchor}
         middlewares={{
           flip: false,
           shift: { padding: mobile ? 7 : 16 },
@@ -2429,7 +2448,7 @@ function AttachmentMenu({
             },
           },
         }}
-        width={menuWidth}
+        width={placement?.width}
         classNames={{
           dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
           itemIndicator: styles.menuChecked,

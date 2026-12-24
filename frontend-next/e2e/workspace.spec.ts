@@ -1042,6 +1042,9 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   );
   await page.goto(`/chat/${richId}`);
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  const viewport = page.locator('[data-chat-viewport]');
+  await expect(page.locator('[aria-busy]').filter({ has: viewport }).last())
+    .toHaveAttribute('aria-busy', 'false');
   await expect(page.getByText('History entry 29', { exact: true })).toBeInViewport();
   const latest = page.getByLabel('Jump to latest message');
   await expect(latest).toHaveCSS('animation-name', 'none');
@@ -1064,7 +1067,6 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
       { once: true },
     );
   });
-  const viewport = page.locator('[data-chat-viewport]');
   const scrollAway = () =>
     viewport.evaluate((element) => {
       element.scrollTop = 0;
@@ -1937,6 +1939,28 @@ test('tools open directly and preserve editable drafts', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('open tools stay aligned with the composer when the workspace gets narrower', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const composer = page.locator('[data-composer-root]');
+  const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  const menu = page.getByRole('menu');
+  await tools.click();
+  await expect(menu).toBeVisible();
+
+  await page.setViewportSize({ width: 900, height: 640 });
+  await expect.poll(async () => {
+    const [field, panel] = await Promise.all([composer.boundingBox(), menu.boundingBox()]);
+    return field && panel &&
+      Math.abs(field.x - panel.x) < 2 && Math.abs(field.width - panel.width) < 2 &&
+      (panel.y >= field.y + field.height || panel.y + panel.height <= field.y);
+  }).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(tools).toBeFocused();
+});
+
 test('keyboard reaches composer tools without moving the reader from history', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -1944,12 +1968,14 @@ test('keyboard reaches composer tools without moving the reader from history', a
   await page.goto(`/chat/${chatId}`);
 
   // Let the initial history restore reach its last message before scrolling away.
+  const viewport = page.locator('[data-chat-viewport]');
+  await expect(page.locator('[aria-busy]').filter({ has: viewport }).last())
+    .toHaveAttribute('aria-busy', 'false');
   await expect(page.getByText('History entry 159', { exact: true })).toBeInViewport();
   await page.evaluate(() => document.fonts.ready);
   const earlier = page.getByText('History entry 125', { exact: true });
   await earlier.scrollIntoViewIfNeeded();
   await expect(earlier).toBeInViewport();
-  const viewport = page.locator('[data-chat-viewport]');
   const latest = page.getByRole('button', { name: 'Jump to latest message' });
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
@@ -2215,6 +2241,42 @@ test('desktop composer rests as one compact row and morphs when the draft wraps'
   await input.fill('short');
   await expect(composer).not.toHaveAttribute('data-layout', 'stacked');
   await expect.poll(height).toBe(empty);
+});
+
+test('clearing a draft reverses the composer height transition in flight', async ({ page }) => {
+  await fixture(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const input = page.getByRole('textbox', { name: 'Ask anything' });
+    const composer = page.locator('[data-composer-root]');
+    await expect(input).toBeVisible();
+    const emptyHeight = (await composer.boundingBox())!.height;
+    await input.fill('First line\nSecond line\nThird line\nFourth line');
+    await expect(composer).toHaveAttribute('data-morphing', 'true');
+    await composer.evaluate((root) => {
+      const expansion = root.getAnimations().find((animation) => {
+        const effect = animation.effect;
+        return effect instanceof KeyframeEffect && effect.getKeyframes()[0]?.height;
+      })!;
+      expansion.currentTime = 60;
+      expansion.updatePlaybackRate(0.1);
+    });
+    await input.fill('');
+    // The original expansion would still be running at its slowed playback rate.
+    await expect.poll(() => composer.evaluate((root) => {
+      for (const animation of root.getAnimations()) {
+        const effect = animation.effect;
+        if (!(effect instanceof KeyframeEffect)) continue;
+        const target = effect.getKeyframes().at(-1)?.height;
+        if (target) return Number.parseFloat(String(target));
+      }
+      return null;
+    }), { timeout: 600, intervals: [16, 32] }).toBeCloseTo(emptyHeight, 1);
+    await expect(composer).not.toHaveAttribute('data-morphing');
+    await expect(input).toBeFocused();
+  }
 });
 
 test('project scope sits inline in the composer input and indents the draft', async ({ page }) => {

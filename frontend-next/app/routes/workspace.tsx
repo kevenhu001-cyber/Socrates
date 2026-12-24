@@ -331,6 +331,11 @@ function WorkspaceNavigationShell({
       keepMounted
       closeOnEscape={false}
       transitionProps={{
+        transition: {
+          in: { transform: 'translateX(0)' },
+          out: { transform: 'translateX(-100%)' },
+          transitionProperty: 'transform',
+        },
         duration: reduceMotion ? 0 : motion.drawer,
         timingFunction: 'var(--sc-ease-panel)',
       }}
