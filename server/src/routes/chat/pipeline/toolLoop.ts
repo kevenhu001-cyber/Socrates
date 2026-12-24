@@ -366,9 +366,9 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
                 photos.preview(node, allowPhotosInline, patch),
               );
             },
-            onClose: () => {
+            onClose: (explicit) => {
               if (!inlineSurfaceId) return;
-              const closed = turnEvents.inlineUiClose(inlineSurfaceId, async (nodes) => {
+              const closed = turnEvents.inlineUiClose(inlineSurfaceId, explicit, async (nodes) => {
                 // resolve mutates the array in place and returns void.
                 await photos.resolve(nodes, allowPhotosInline);
                 return nodes;

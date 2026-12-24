@@ -469,6 +469,7 @@ export function createTurnEventController(
        committed instead of discarding controls the user could see. */
     inlineUiClose(
       id: string,
+      explicit: boolean,
       resolvePhotos?: (nodes: TurnUiNode[]) => Promise<TurnUiNode[]>,
     ): { nodes: TurnUiNode[]; pending?: Promise<TurnUiNode[]> } | null {
       const surface = surfaces.get(id);
@@ -492,7 +493,16 @@ export function createTurnEventController(
         : undefined;
       const compiledValid =
         normalized && validateIntelligentUi(normalized).ok && Array.isArray(normalized?.nodes);
-      const committedNodes = compiledValid ? normalized.nodes : previewValid ? previewNodes : null;
+      /* The preview is a salvage path for truncation — Stop or end-of-stream
+         cutting the fence mid-layout. An explicitly closed fence whose program
+         does not compile is the model finishing malformed JSX: fall back to
+         displaying the source rather than committing a misleading partial
+         widget the user cannot distinguish from the intended one. */
+      const committedNodes = compiledValid
+        ? normalized.nodes
+        : !explicit && previewValid
+          ? previewNodes
+          : null;
       if (!committedNodes) {
         abortSurface(id);
         return null;

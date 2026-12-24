@@ -65,8 +65,8 @@ test('inline fence streams progressive ui.add events and commits validated nodes
       body += text;
       ctl.inlineUiBody(surfaceId, body);
     },
-    onClose: () => {
-      ctl.inlineUiClose(surfaceId);
+    onClose: (explicit) => {
+      ctl.inlineUiClose(surfaceId, explicit);
       surfaceId = null;
     },
   });
@@ -93,7 +93,7 @@ test('malformed inline programs abort and leave the fence as client fallback', (
   const ctl = createTurnEventController((event) => events.push(event), 'turn-bad');
   ctl.inlineUiOpen('inline-bad', 0);
   ctl.inlineUiBody('inline-bad', 'this is not valid jsx [[[');
-  ctl.inlineUiClose('inline-bad');
+  ctl.inlineUiClose('inline-bad', true);
   assert.deepEqual(
     events.map((event) => event.type),
     ['ui.begin', 'ui.abort'],
@@ -110,7 +110,7 @@ test('inline close falls back to validated preview nodes when the final program 
     'i-stop',
     'const [q, setQ] = useState(10)\n<panel title="RLC">\n<slider bind={q} label="Q" min={1} max={20}/>\n',
   );
-  const result = ctl.inlineUiClose('i-stop');
+  const result = ctl.inlineUiClose('i-stop', false);
   const commit = events.find((event) => event.type === 'ui.commit');
   assert.ok(commit, 'usable preview controls must survive a truncated fence');
   assert.deepEqual(commit.nodes.map((node) => node.type), ['panel', 'slider']);
@@ -118,12 +118,28 @@ test('inline close falls back to validated preview nodes when the final program 
   assert.equal(result.nodes.length, 2);
 });
 
+test('explicitly closed malformed fence aborts even when preview nodes exist', () => {
+  const events = [];
+  const ctl = createTurnEventController((event) => events.push(event), 't-explicit-bad');
+  ctl.inlineUiOpen('i-exp', 5);
+  // A valid slider streams, then garbage — and the fence is explicitly closed,
+  // so the model finished writing malformed JSX: the source must be shown.
+  ctl.inlineUiBody(
+    'i-exp',
+    'const [q, setQ] = useState(10)\n<panel title="RLC">\n<slider bind={q} label="Q" min={1} max={20}/>\n[[[broken',
+  );
+  const result = ctl.inlineUiClose('i-exp', true);
+  assert.equal(result, null);
+  assert.ok(events.find((event) => event.type === 'ui.abort'));
+  assert.equal(events.some((event) => event.type === 'ui.commit'), false);
+});
+
 test('inline close merges bounded photo resolution into the commit', async () => {
   const events = [];
   const ctl = createTurnEventController((event) => events.push(event), 't-photo');
   ctl.inlineUiOpen('i-photo', 0);
   ctl.inlineUiBody('i-photo', '<panel title="P">\n<image query="bagels"/>\n</panel>\n');
-  const result = ctl.inlineUiClose('i-photo', async (nodes) => {
+  const result = ctl.inlineUiClose('i-photo', true, async (nodes) => {
     for (const node of nodes) {
       if (node.photoQuery) {
         node.images = [
@@ -147,7 +163,7 @@ test('inline close without photos commits synchronously', () => {
   const ctl = createTurnEventController((event) => events.push(event), 't-sync');
   ctl.inlineUiOpen('i-sync', 0);
   ctl.inlineUiBody('i-sync', '<panel title="P">\n<text>hi</text>\n</panel>\n');
-  const result = ctl.inlineUiClose('i-sync');
+  const result = ctl.inlineUiClose('i-sync', true);
   assert.equal(result.pending, undefined);
   assert.ok(events.find((event) => event.type === 'ui.commit'));
 });

@@ -8,7 +8,7 @@
  *   (the position of the opening fence line's first character);
  * - onBody(text): fence body content, exactly as written, excluding the
  *   opening/closing fence lines themselves;
- * - onClose(): the fence closed (or the stream ended inside the fence — the
+ * - onClose(explicit): the fence closed (or the stream ended inside the fence — the
  *   caller then commits whatever the partial body compiled to).
  *
  * Fences inside other code blocks (```plain blocks) are not treated as UI.
@@ -21,7 +21,7 @@
 export type InlineUiFenceEvents = {
   onOpen: (textOffset: number) => void;
   onBody: (text: string) => void;
-  onClose: () => void;
+  onClose: (explicit: boolean) => void;
 };
 
 const UI_OPEN = /^```(sui|socrates-ui)[ \t]*\r?$/;
@@ -40,7 +40,7 @@ export function createInlineUiFenceScanner(events: InlineUiFenceEvents) {
     if (state === 'ui') {
       if (BARE_CLOSE.test(line)) {
         state = 'prose';
-        events.onClose();
+        events.onClose(true);
       } else {
         events.onBody(text);
       }
@@ -75,7 +75,7 @@ export function createInlineUiFenceScanner(events: InlineUiFenceEvents) {
       if (line) lineEnd(false);
       if (state === 'ui') {
         state = 'prose';
-        events.onClose();
+        events.onClose(false);
       }
     },
     get insideUiFence() {
