@@ -528,7 +528,10 @@ export function createUiCompiler() {
     }
     if (
       ((type === 'slider' || type === 'toggle') && !row.bind) ||
-      (type === 'button' && !row.action)
+      (type === 'button' && !row.action) ||
+      /* A button is one action. Both attributes present means the later one
+         would silently overwrite the earlier — reject instead of guessing. */
+      (type === 'button' && seen.has('onClick') && seen.has('followUp'))
     )
       invalid();
     nodes.push(row);
