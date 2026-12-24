@@ -1052,6 +1052,13 @@ function CanvasPanel({
   );
 }
 
+/* A follow-up widget button appends its user message straight to the thread,
+   which still emits composer.send. That send consumes nothing from the
+   composer, so the draft store must not treat it as the reader sending their
+   draft. The sentinel is set for the synchronous append plus the microtask
+   drain, covering both sync and deferred event emission. */
+let followUpSendInFlight = false;
+
 function ConversationDraft({
   storageKey,
   persistent = true,
@@ -1086,7 +1093,7 @@ function ConversationDraft({
      text change is not reliable evidence. Clear the draft at the send event;
      queued messages can still be recalled into a fresh draft explicitly. */
   useAuiEvent('composer.send', ({ messageId }) => {
-    if (messageId || !persistent) return;
+    if (messageId || !persistent || followUpSendInFlight) return;
     if (pending.current) {
       clearTimeout(pending.current.timer);
       pending.current = null;
@@ -1319,7 +1326,14 @@ function ConversationComposer({
          through the composer: the reader's draft — text, attachments,
          connector picks — is not the button's message and must stay exactly
          as it was. */
-      aui.thread.append({ role: 'user', content: [{ type: 'text', text }] });
+      followUpSendInFlight = true;
+      try {
+        aui.thread.append({ role: 'user', content: [{ type: 'text', text }] });
+      } finally {
+        setTimeout(() => {
+          followUpSendInFlight = false;
+        }, 0);
+      }
     };
     document.addEventListener('socrates:send-prompt', onSend);
     return () => document.removeEventListener('socrates:send-prompt', onSend);
