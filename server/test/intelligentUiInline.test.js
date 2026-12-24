@@ -167,3 +167,24 @@ test('inline close without photos commits synchronously', () => {
   assert.equal(result.pending, undefined);
   assert.ok(events.find((event) => event.type === 'ui.commit'));
 });
+
+test('follow_up button actions validate and compile from JSX', async () => {
+  const { compileUiSource } = await import('../src/services/intelligentUiJsx.ts');
+  const { validateIntelligentUi } = await import('../src/services/intelligentUi.ts');
+  const nodes = compileUiSource(
+    '<panel title="Mastery">\n<button followUp="出三道练习题">已掌握，出题</button>\n</panel>',
+  );
+  const button = nodes.find((node) => node.type === 'button');
+  assert.deepEqual(button.action, { type: 'follow_up', text: '出三道练习题' });
+  const validation = validateIntelligentUi({ version: 1, nodes });
+  assert.equal(validation.ok, true);
+});
+
+test('follow_up without text is rejected', async () => {
+  const { validateIntelligentUi } = await import('../src/services/intelligentUi.ts');
+  const validation = validateIntelligentUi({
+    version: 1,
+    nodes: [{ id: 'b1', type: 'button', label: 'go', action: { type: 'follow_up' } }],
+  });
+  assert.equal(validation.ok, false);
+});
