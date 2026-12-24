@@ -29,6 +29,7 @@ export interface UiSurface {
   toolCallId: string;
   phase: 'pending' | 'committed' | 'aborted' | string;
   textOffset?: number;
+  origin?: 'inline' | 'tool' | string;
   nodes: unknown[];
 }
 
