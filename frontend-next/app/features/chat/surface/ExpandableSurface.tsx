@@ -16,11 +16,19 @@ export const ExpandedSurfaceContext = createContext(false);
 type SectionProps = Omit<ComponentPropsWithoutRef<'section'>, 'children' | 'className' | 'role'>;
 
 /** Expansion stays in the normal transcript flow. Keeping one mounted subtree
- * preserves widget state without turning the conversation into a dialog. */
+ * preserves widget state without turning the conversation into a dialog.
+ *
+ * ADR 0031 phase 3: a surface is part of the answer, not a tool artifact, so
+ * it carries no card chrome. The object chrome — provenance caption, the
+ * view-definition escape hatch and the expand control — is one quiet row that
+ * hover/focus reveals on precise pointers and that stays visible on coarse
+ * ones, where hover never comes. */
 export function ExpandableSurface({
   label,
   expandable = true,
   actions,
+  objectActions,
+  provenance,
   className,
   children,
   ...sectionProps
@@ -28,6 +36,8 @@ export function ExpandableSurface({
   label: string;
   expandable?: boolean;
   actions?: ReactNode;
+  objectActions?: ReactNode;
+  provenance?: string;
   className?: string;
   children: ReactNode | ((expanded: boolean) => ReactNode);
 } & SectionProps) {
@@ -39,6 +49,7 @@ export function ExpandableSurface({
     zh: expanded ? '收起交互结果' : '展开交互结果',
   });
   const expandedState = expanded || parentExpanded;
+  const objectChrome = expandable || objectActions || provenance;
 
   return (
     <div className={styles.surfaceDisplay}>
@@ -47,20 +58,24 @@ export function ExpandableSurface({
         className={`${styles.surface}${expanded ? ` ${styles.surfaceExpanded}` : ''}${className ? ` ${className}` : ''}`}
         aria-label={label}
       >
-        {expandable && (
+        {objectChrome && (
           <div className={styles.surfaceObjectChrome}>
-            <Button
-              variant="subtle"
-              size="compact-xs"
-              radius="xl"
-              className={styles.surfaceIconAction}
-              aria-label={expandLabel}
-              title={expandLabel}
-              aria-expanded={expanded}
-              onClick={() => setExpanded((value) => !value)}
-            >
-              {expanded ? <CollapseIcon size={16} /> : <ExpandIcon size={16} />}
-            </Button>
+            {provenance && <span className={styles.surfaceProvenance}>{provenance}</span>}
+            {objectActions}
+            {expandable && (
+              <Button
+                variant="subtle"
+                size="compact-xs"
+                radius="xl"
+                className={styles.surfaceIconAction}
+                aria-label={expandLabel}
+                title={expandLabel}
+                aria-expanded={expanded}
+                onClick={() => setExpanded((value) => !value)}
+              >
+                {expanded ? <CollapseIcon size={16} /> : <ExpandIcon size={16} />}
+              </Button>
+            )}
           </div>
         )}
         <div className={styles.surfaceBody}>

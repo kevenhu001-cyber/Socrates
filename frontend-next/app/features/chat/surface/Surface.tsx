@@ -12,7 +12,8 @@ import {
   Text,
 } from '@mantine/core';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { ChevronDownIcon, ExternalLinkIcon } from '../../../ui/icons';
+import { CheckIcon, ChevronDownIcon, CodeIcon, CopyIcon, ExternalLinkIcon } from '../../../ui/icons';
+import { useCopyFeedback } from '../../../lib/clipboard';
 import { Modal } from '../../../ui/Modal';
 import {
   Component,
@@ -1460,22 +1461,10 @@ function Surface({
     return () => unpublishWidgetContext(widgetId);
   }, [widgetId, documentTitle, details]);
   const roots = nodes.filter((node) => !node.parent);
-  const groupedFigure =
-    roots.length === 1 &&
-    ['panel', 'tabs'].includes(roots[0].type) &&
-    nodes.some((node) =>
-      ['chart', 'visualization', 'physics', 'demonstration'].includes(node.type),
-    );
-  const framed =
-    roots.some(
-      (node) =>
-        node.type === 'panel' &&
-        (children.get(node.id) ?? []).some(
-          (child) => child.type === 'visualization' || child.type === 'chart',
-        ),
-    ) || groupedFigure;
   const resettable = nodes.some((node) => typeof node.bind === 'string');
   const changed = Object.keys(state).some((key) => !Object.is(defaults[key], state[key]));
+  const [defining, setDefining] = useState(false);
+  const definitionLabel = t({ en: 'View definition', zh: '查看定义' });
   if (!roots.length)
     return (
       <output className={styles.surfaceUnsupported}>
@@ -1483,11 +1472,25 @@ function Surface({
       </output>
     );
   return (
-    <ExpandableSurface
-      label={t({ en: 'Interactive result', zh: '交互结果' })}
-      expandable={expandable}
-      className={framed ? styles.surfaceFramed : undefined}
-      data-surface
+    <>
+      <ExpandableSurface
+        label={t({ en: 'Interactive result', zh: '交互结果' })}
+        expandable={expandable}
+        provenance={t({ en: 'Interactive result', zh: '交互结果' })}
+        objectActions={
+          <Button
+            variant="subtle"
+            size="compact-xs"
+            radius="xl"
+            className={styles.surfaceIconAction}
+            aria-label={definitionLabel}
+            title={definitionLabel}
+            onClick={() => setDefining(true)}
+          >
+            <CodeIcon size={16} />
+          </Button>
+        }
+        data-surface
       actions={
         resettable ? (
           <Button
@@ -1529,7 +1532,74 @@ function Surface({
           </Stack>
         </ProgramContext.Provider>
       )}
-    </ExpandableSurface>
+      </ExpandableSurface>
+      {defining && (
+        <SurfaceDefinition
+          source={source}
+          title={documentTitle}
+          onClose={() => setDefining(false)}
+        />
+      )}
+    </>
+  );
+}
+
+/* The view-definition escape hatch (ADR 0031 phase 3): the surface reads as
+ * part of the answer, so the document that produced it stays one click away
+ * rather than framing the widget as a tool artifact. */
+function SurfaceDefinition({
+  source,
+  title,
+  onClose,
+}: Readonly<{ source: string; title?: string; onClose: () => void }>) {
+  const t = useLanguage();
+  const { copy, status } = useCopyFeedback();
+  const pretty = useMemo(() => {
+    try {
+      return JSON.stringify(JSON.parse(source), null, 2);
+    } catch {
+      return source;
+    }
+  }, [source]);
+  const copyLabel =
+    status === 'copied'
+      ? t({ en: 'Copied', zh: '已复制' })
+      : status === 'failed'
+        ? t({ en: 'Copy failed', zh: '复制失败' })
+        : t({ en: 'Copy definition', zh: '复制定义' });
+  return (
+    <Modal
+      opened
+      onClose={onClose}
+      size="lg"
+      title={
+        <span className={styles.surfaceDefinitionTitle}>
+          {t({ en: 'Surface definition', zh: '组件定义' })}
+          {title ? ` · ${title}` : ''}
+        </span>
+      }
+    >
+      <div className={styles.surfaceDefinitionBar}>
+        <Button
+          variant="light"
+          size="compact-xs"
+          radius="xl"
+          onClick={() => void copy(pretty)}
+          leftSection={
+            status === 'copied' ? (
+              <CheckIcon size={14} data-no-autosize />
+            ) : (
+              <CopyIcon size={14} data-no-autosize />
+            )
+          }
+        >
+          {copyLabel}
+        </Button>
+      </div>
+      <pre className={styles.surfaceDefinitionCode} tabIndex={0}>
+        {pretty}
+      </pre>
+    </Modal>
   );
 }
 

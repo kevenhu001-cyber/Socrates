@@ -2939,8 +2939,7 @@
     background: var(--sc-pill);
     color: var(--sc-text);
   }
-  .thread :is(.figureCard, .surfacePanelWidget),
-  .thread .surfaceFramed:not(.surfaceExpanded) {
+  .thread .figureCard {
     border-radius: var(--sc-radius-menu);
   }
   .viewport {
@@ -3498,9 +3497,7 @@
   margin-block: 1em;
 }
 @media (forced-colors: active) {
-  .figureCard,
-  .surfacePanelWidget,
-  .surfaceFramed:not(.surfaceExpanded) {
+  .figureCard {
     border-color: ButtonBorder;
   }
   .surfaceIconAction {
@@ -3540,20 +3537,20 @@
   line-height: var(--sc-leading-normal);
 }
 /* A widget panel or grouped answer figure already supplies the frame. */
-:is(.surfacePanelWidget, .surfaceFramed:not(.surfaceExpanded))
+.surfacePanelWidget
   .figureCard[data-figure-kind='native']:not(.liveSessionPinned .figureCard) {
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-:is(.surfacePanelWidget, .surfaceFramed:not(.surfaceExpanded))
+.surfacePanelWidget
   .figureCard[data-figure-kind='native']:not(.liveSessionPinned .figureCard)
   :is(.figureTitle, .figureStage) {
   padding: 0;
   border: 0;
   background: transparent;
 }
-:is(.surfacePanelWidget, .surfaceFramed:not(.surfaceExpanded))
+.surfacePanelWidget
   .figureCard:not(.liveSessionPinned .figureCard)
   .figureCaption {
   margin-inline: 0;
@@ -3816,6 +3813,38 @@
 .surfaceObjectChrome {
   margin-bottom: var(--sc-sp-1);
 }
+.surfaceProvenance {
+  padding-inline: var(--sc-sp-2);
+  color: var(--sc-faint);
+  font-size: var(--sc-fs-sm);
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .surfaceObjectChrome {
+    position: absolute;
+    inset-block-start: calc(-1 * var(--sc-sp-2));
+    inset-inline-end: 0;
+    z-index: 1;
+    margin-bottom: 0;
+    padding: var(--sc-sp-1);
+    border-radius: var(--sc-radius-row);
+    background: var(--sc-float);
+    box-shadow: var(--sc-shadow-menu-compact);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .surface:is(:hover, :focus-within) .surfaceObjectChrome {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .surfaceObjectChrome {
+    transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  }
+}
 .surfaceIconAction {
   flex: 0 0 28px;
   height: 28px;
@@ -3883,9 +3912,6 @@
   .surfaceReset {
     min-block-size: var(--sc-control-touch);
   }
-  .surfaceFramed:not(.surfaceExpanded):has(.surfaceObjectChrome) .surfacePanelHead {
-    padding-inline-end: calc(var(--sc-control-touch) + var(--sc-sp-3));
-  }
 }
 .surface {
   position: relative;
@@ -3893,40 +3919,6 @@
   margin-block: var(--sc-sp-1);
 }
 
-/* A chart-plus-controls surface is one study object. The frame belongs to
-   the surface itself, while the content panel supplies grouping only. */
-.surfaceFramed:not(.surfaceExpanded) {
-  padding: var(--sc-figure-gutter);
-  border: 1px solid transparent;
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-panel);
-}
-.surfaceFramed:not(.surfaceExpanded) .surfaceObjectChrome {
-  position: absolute;
-  inset-block-start: var(--sc-sp-3);
-  inset-inline-end: var(--sc-sp-3);
-  z-index: 1;
-  margin-bottom: 0;
-}
-.surface:not(.surfaceExpanded, .surfaceFramed):has(.figureCard) .surfaceObjectChrome {
-  position: absolute;
-  inset-block-start: var(--sc-sp-2-5);
-  inset-inline-end: var(--sc-sp-2-5);
-  z-index: 1;
-  margin-bottom: 0;
-}
-.surface:not(.surfaceExpanded, .surfaceFramed):has(.surfaceObjectChrome) .figureTitle {
-  padding-inline-end: calc(var(--figure-gutter) + 2rem);
-}
-.surfaceFramed:not(.surfaceExpanded):has(.surfaceObjectChrome) .surfacePanelHead {
-  padding-inline-end: calc(2rem + var(--sc-sp-3));
-}
-.surfaceFramed:not(.surfaceExpanded) .surfacePanelWidget {
-  padding: 0;
-  border-color: transparent;
-  border-radius: 0;
-  background: transparent;
-}
 .surfaceExpanded {
   padding: var(--sc-figure-gutter);
   border: 1px solid var(--sc-line-soft);
@@ -3975,13 +3967,35 @@
   background: transparent;
 }
 
-/* One quiet frame for a widget that groups a chart and its controls; plain
-   interactive results still draw directly on the transcript canvas. */
+/* A chart-plus-controls panel is one study object. Grouping comes from
+   spacing and the head typography; like every other surface region it draws
+   directly on the transcript canvas (ADR 0031 phase 3). The class still marks
+   the group so nested figures shed their own frames. */
 .surfacePanelWidget {
-  padding: var(--sc-figure-gutter);
-  border: 1px solid transparent;
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-panel);
+  min-width: 0;
+}
+
+.surfaceDefinitionTitle {
+  overflow-wrap: anywhere;
+}
+.surfaceDefinitionBar {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: var(--sc-sp-2);
+}
+.surfaceDefinitionCode {
+  margin: 0;
+  padding: var(--sc-sp-3);
+  max-block-size: min(60vh, 32rem);
+  overflow: auto;
+  border-radius: var(--sc-radius-panel);
+  background: var(--sc-code-surface, var(--sc-code));
+  color: var(--sc-text);
+  font-family: var(--sc-font-mono, monospace);
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-normal);
+  white-space: pre;
+  user-select: text;
 }
 
 .surfacePanelHead {
@@ -4819,11 +4833,6 @@ button.surfaceEntityAction {
 }
 .tabLabel {
   position: relative;
-}
-
-.surfaceFramed:not(.surfaceExpanded):has(.surfaceObjectChrome) .surfaceTabList {
-  max-width: calc(100% - var(--sc-control-touch) - var(--sc-sp-3));
-  margin-inline-end: calc(var(--sc-control-touch) + var(--sc-sp-3));
 }
 
 .surfaceTab {
