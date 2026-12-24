@@ -27,6 +27,7 @@ import {
   getAcAnalysisPrompt,
   getVisualizationPrompt,
   getFunctionSliderPrompt,
+  getIntelligentUiInlinePrompt,
 } from '../../../lib/prompts.js';
 import {
   classifyClientSystemMessages,
@@ -408,10 +409,15 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
               ],
             })
           : '');
+      const inlineSection =
+        process.env.INTELLIGENT_UI_INLINE === '0'
+          ? ''
+          : ((await getIntelligentUiInlinePrompt())?.trim() ?? '');
       blocks.push(
         visual
           .replace('{{MAX_VISUALIZATION_POINTS}}', String(MAX_VISUALIZATION_POINTS))
-          .replace('{{VISUAL_EXAMPLE}}', () => example),
+          .replace('{{VISUAL_EXAMPLE}}', () => example)
+          .replace('{{INLINE_UI_SECTION}}', () => inlineSection),
       );
     }
     if (nameSet.has('get_ui_contract')) blocks.push(GET_UI_CONTRACT_ROUTING_HINT);

@@ -110,10 +110,17 @@ export function normalizeTurnEvent(value) {
         value.operations.length <= 40
         ? { ...surface, baseRevision: value.baseRevision, operations: value.operations }
         : null;
-    case 'ui.begin':
+    case 'ui.begin': {
+      const origin = value.origin === 'inline' || value.origin === 'tool' ? value.origin : undefined;
       return id(value.toolCallId) && offset(value.textOffset)
-        ? { ...surface, toolCallId: value.toolCallId, textOffset: value.textOffset }
+        ? {
+            ...surface,
+            toolCallId: value.toolCallId,
+            textOffset: value.textOffset,
+            ...(origin ? { origin } : {}),
+          }
         : null;
+    }
     case 'ui.add':
       return record(value.node) ? { ...surface, node: value.node } : null;
     case 'ui.patch':
@@ -217,6 +224,7 @@ export function reduceTurnEvent(previous, input) {
         id: event.surfaceId,
         toolCallId: event.toolCallId,
         textOffset: event.textOffset,
+        ...(event.origin ? { origin: event.origin } : {}),
         phase: 'streaming',
         nodes: [],
       },
