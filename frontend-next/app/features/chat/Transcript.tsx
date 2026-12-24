@@ -114,7 +114,7 @@ import {
 } from './sessionContext';
 import { useIncognito } from './incognito';
 import { MATH_HINT, preloadKatexPlugins } from '../../lib/mathHint';
-import { BrandLoading } from '../../ui/BrandMark';
+import { Spinner } from '../../ui/Spinner';
 import styles from './chat.module.css';
 
 const turnAction = {
@@ -2161,7 +2161,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
                 label={t({ en: 'Waiting for a response', zh: '正在等待回复' })}
               >
                 <MarkerIcon>
-                  <BrandLoading
+                  <Spinner
                     delayed
                     size={18}
                     label={t({ en: 'Waiting for a response', zh: '正在等待回复' })}

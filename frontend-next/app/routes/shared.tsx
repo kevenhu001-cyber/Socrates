@@ -7,7 +7,8 @@ import { Transcript } from '../features/chat/Transcript';
 import { isVisibleMessage, toThreadMessage, type SessionDetail } from '../features/chat/messages';
 import { useLanguage } from '../lib/language';
 import { isPublicArtifact, loadShared, type PublicArtifact } from '../lib/publicShare';
-import { BrandLoading, BrandMark } from '../ui/BrandMark';
+import { BrandMark } from '../ui/BrandMark';
+import { Spinner } from '../ui/Spinner';
 import styles from './public.module.css';
 
 const ExamSheet = lazy(() =>
@@ -26,7 +27,7 @@ export default function SharedRoute() {
   });
   const loading = (
     <Center className={styles.state}>
-      <BrandLoading size={28} label={t({ en: 'Loading shared content', zh: '正在加载分享内容' })} />
+      <Spinner size={28} label={t({ en: 'Loading shared content', zh: '正在加载分享内容' })} delayed={false} />
     </Center>
   );
 
@@ -111,7 +112,7 @@ function SharedArtifact({ artifact }: { artifact: PublicArtifact }) {
   const name = artifact.title || t({ en: 'Published artifact', zh: '已发布产物' });
   const loading = (
     <Center className={styles.state}>
-      <BrandLoading size={24} label={t({ en: 'Loading artifact', zh: '正在加载产物' })} />
+      <Spinner size={24} label={t({ en: 'Loading artifact', zh: '正在加载产物' })} delayed={false} />
     </Center>
   );
   const body =

@@ -482,10 +482,12 @@ export default function LearningPage() {
                   aria-label={t({ en: 'Learning overview', zh: '学习概览' })}
                 >
                   <div className={styles.nextStep}>
-                    <h2 className={styles.overviewTitle}>
-                      {t({ en: 'Suggested next step', zh: '建议的下一步' })}
-                    </h2>
-                    <p className={styles.nextStepText}>{nextStepDescription}</p>
+                    <div className={styles.nextStepCopy}>
+                      <h2 className={styles.overviewTitle}>
+                        {t({ en: 'Suggested next step', zh: '建议的下一步' })}
+                      </h2>
+                      <p className={styles.nextStepText}>{nextStepDescription}</p>
+                    </div>
                     {(openMistakes.length > 0 || weakTopics.length > 0) && (
                       <button
                         type="button"
@@ -495,29 +497,6 @@ export default function LearningPage() {
                         {t({ en: 'Review with AI', zh: '让 AI 带我复习' })}
                       </button>
                     )}
-                  </div>
-                  <div className={styles.metrics} aria-label={t({ en: 'Learning metrics', zh: '学习指标' })}>
-                    <div className={styles.metric}>
-                      <span className={styles.metricValue}>{conceptSummary.percent}%</span>
-                      <span className={styles.metricLabel}>
-                        {t({ en: 'Concept mastery', zh: '概念掌握度' })}
-                      </span>
-                      <span className={styles.metricTrack} aria-hidden="true">
-                        <span style={{ width: `${conceptSummary.percent}%` }} />
-                      </span>
-                    </div>
-                    <div className={styles.metric}>
-                      <span className={styles.metricValue}>{openMistakes.length}</span>
-                      <span className={styles.metricLabel}>
-                        {t({ en: 'Exercises to review', zh: '待复习习题' })}
-                      </span>
-                    </div>
-                    <div className={styles.metric}>
-                      <span className={styles.metricValue}>{topics.length}</span>
-                      <span className={styles.metricLabel}>
-                        {t({ en: 'Focus topics', zh: '关注主题' })}
-                      </span>
-                    </div>
                   </div>
                   <div className={styles.learningActions}>
                     <button type="button" className={styles.quietAction} onClick={startFeynman}>
@@ -626,16 +605,17 @@ export default function LearningPage() {
                   </h2>
                 </div>
                 {selectedTopic && selectedTopic.nodes.length > 0 ? (
-                  <TopicMindMap
-                    key={selectedTopic.id}
-                    title={selectedTopic.title}
-                    nodes={selectedTopic.nodes}
-                    onPractice={practiceKnowledgeNode}
-                    onEvidence={(node, button) => {
-                      explanationButton.current = button;
-                      setExplanation(node);
-                    }}
-                  />
+                  <div key={selectedTopic.id} className={styles.mapStage}>
+                    <TopicMindMap
+                      title={selectedTopic.title}
+                      nodes={selectedTopic.nodes}
+                      onPractice={practiceKnowledgeNode}
+                      onEvidence={(node, button) => {
+                        explanationButton.current = button;
+                        setExplanation(node);
+                      }}
+                    />
+                  </div>
                 ) : (
                   <div className={styles.emptyBox}>
                     <DiagramIcon size={20} aria-hidden="true" />
@@ -715,7 +695,10 @@ export default function LearningPage() {
                 </div>
 
                 {visibleExercises.length > 0 ? (
-                  <div className={styles.exerciseList}>
+                  <div
+                    key={`${selectedTopic?.id ?? 'all'}:${showAllExercises ? 'all' : 'topic'}`}
+                    className={styles.exerciseList}
+                  >
                     {visibleExercises.map((item) => {
                       const expanded = openAnswers.has(item.id);
                       return (

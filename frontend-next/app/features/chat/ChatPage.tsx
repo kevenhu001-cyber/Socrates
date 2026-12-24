@@ -63,7 +63,7 @@ import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPrefere
 import { motion } from '../../lib/theme';
 import { HistoryReveal, HistorySkeleton } from './HistoryReveal';
 import { IconButton } from '../../ui/IconButton';
-import { BrandLoading } from '../../ui/BrandMark';
+import { Spinner } from '../../ui/Spinner';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { useAccount } from '../auth/session';
 import { makeExamContext, type ExamContext } from '../exam/examContext';
@@ -394,7 +394,9 @@ function ThreadHeader({
               </Menu.Label>
               <Menu.Item
                 leftSection={<NewChatIcon size={16} />}
-                onClick={() => navigate('/', { state: { newDraft: true } })}
+                onClick={() => {
+                  void navigate('/', { state: { newDraft: true }, viewTransition: true });
+                }}
               >
                 {newChatLabel}
               </Menu.Item>
@@ -471,7 +473,9 @@ function ThreadHeader({
                 <Menu.Item
                   leftSection={<NewChatIcon size={16} />}
                   rightSection={<kbd className={styles.menuKbd}>{platformShortcut('Ctrl+Shift+O')}</kbd>}
-                  onClick={() => navigate('/', { state: { newDraft: true } })}
+                  onClick={() => {
+                    void navigate('/', { state: { newDraft: true }, viewTransition: true });
+                  }}
                 >
                   {newChatLabel}
                 </Menu.Item>
@@ -2698,9 +2702,10 @@ function ShareConversation({
     >
       <Stack gap="md">
         {share.isPending && (
-          <BrandLoading
+          <Spinner
             size={18}
             label={t({ en: 'Loading share settings', zh: '正在加载分享设置' })}
+            delayed={false}
           />
         )}
         {(share.error || change.error || replace.error) && (

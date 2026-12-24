@@ -160,6 +160,7 @@ function ProjectCard({
             <Anchor
               component={Link}
               to={`/projects/${encodeURIComponent(project.id)}`}
+              viewTransition
               className={directory.interactive}
               underline="hover"
               fw={600}
@@ -201,6 +202,7 @@ function SessionRow({ session, t }: { session: SessionSummary; t: Translate }) {
       <Anchor
         component={Link}
         to={`/chat/${encodeURIComponent(session.id)}`}
+        viewTransition
         className={directory.interactive}
         underline="never"
       >
@@ -248,7 +250,7 @@ function ProjectDetail({
     mutationFn: (projectId: string) => createProjectChat(projectId),
     onSuccess: (session) => {
       void queryClient.invalidateQueries({ queryKey: ['sessions'] });
-      navigate(`/chat/${encodeURIComponent(session.id)}`);
+      void navigate(`/chat/${encodeURIComponent(session.id)}`, { viewTransition: true });
     },
   });
 
@@ -259,7 +261,14 @@ function ProjectDetail({
 
   return (
     <Stack gap="lg">
-      <Anchor component={Link} to="/projects" underline="never" c="dimmed" size="sm">
+      <Anchor
+        component={Link}
+        to="/projects"
+        viewTransition
+        underline="never"
+        c="dimmed"
+        size="sm"
+      >
         <Group gap={4} component="span">
           <ArrowLeftIcon size={16} />
           {t({ en: 'All projects', zh: '所有项目' })}

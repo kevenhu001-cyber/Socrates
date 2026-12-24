@@ -72,11 +72,11 @@ Use the owner in `frontend-next/design/COMPONENTS.md` when one exists. Do not cr
 
 Every interactive control must account for default, hover, focus, active, disabled, loading, error, and empty states where applicable. Menus and dialogs return focus correctly. Touch/coarse-pointer targets remain at least 44px in the interaction dimension.
 
-Icons come from the shared semantic vocabulary in `app/ui/icons.tsx`. Provider and connector marks are brand assets, not action icons.
+Icons come from the shared semantic vocabulary in `app/ui/icons.tsx`. Provider and connector marks are brand assets, not action icons. Busy states use the shared `Spinner` (SpinKit's MIT-licensed Fold animation) rather than turning the brand mark into a loading icon.
 
 ## Motion
 
-Motion explains state or orientation: opening overlays, docking the composer, revealing newly arrived content, and concise feedback. Most UI transitions stay in the 100–250ms range. Do not replay history, animate every token, or add decorative page-load choreography.
+Motion explains state or orientation: opening overlays, docking the composer, revealing newly arrived content, concise press feedback, and route changes. Route transitions cross-fade and settle the main reading stage while the surrounding shell stays still, using the View Transitions API where available. Most UI transitions stay in the 100–250ms range. Do not replay history, animate every token, or add decorative page-load choreography.
 
 Reduced motion and forced colors are product requirements. Motion must be interruptible and never required before a control becomes usable.
 

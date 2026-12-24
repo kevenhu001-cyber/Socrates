@@ -280,13 +280,13 @@
   --sc-motion-chart-update: var(--sc-duration-micro);
   --sc-motion-drawer: var(--sc-duration-large);
   --sc-motion-slider: var(--sc-duration-large);
+  --sc-motion-page: var(--sc-duration-large);
   --sc-motion-reveal: var(--sc-duration-slow);
   --sc-motion-dock: var(--sc-duration-slow);
   --sc-motion-source-stagger: 35ms;
   --sc-motion-activity-delay: 240ms;
   --sc-motion-shimmer: 1.45s;
   --sc-motion-activity-pulse: 1.6s;
-  --sc-motion-brand-orbit: 2.6s;
   --sc-ease-slider: var(--sc-ease-emphasized);
   --sc-ease-panel: var(--sc-ease-out);
   --sc-ease-dock: var(--sc-ease-in-out);
@@ -795,12 +795,6 @@
   }
 }
 
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: var(--sc-motion-overlay);
-  animation-timing-function: var(--sc-ease-out);
-}
-
 /* Only mode changes use this choreography. Theme changes retain the root fade. */
 html[data-chat-motion]::view-transition {
   pointer-events: none;
@@ -842,5 +836,71 @@ html[data-chat-motion]::view-transition-new(chat-directory) {
   to {
     opacity: 0;
     translate: 0 -4px;
+  }
+}
+
+/* Route changes animate the main stage while the surrounding shell stays
+   still. Theme switches fade the whole surface, and chat-mode switches let
+   the named elements inside the stage own the motion. */
+[data-route-stage] {
+  view-transition-name: route-stage;
+}
+html:not([data-chat-motion])::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(route-stage) {
+  animation-duration: var(--sc-motion-page);
+  animation-timing-function: var(--sc-ease-out);
+}
+::view-transition-old(route-stage) {
+  animation: route-stage-out var(--sc-motion-fast) var(--sc-ease-in) both;
+}
+::view-transition-new(route-stage) {
+  animation: route-stage-in var(--sc-motion-page) var(--sc-ease-out) both;
+}
+html[data-chat-motion]::view-transition-old(root) {
+  animation: sc-view-fade-out var(--sc-motion-standard) var(--sc-ease-out) both;
+}
+html[data-chat-motion]::view-transition-new(root) {
+  animation: sc-view-fade-in var(--sc-motion-standard) var(--sc-ease-out) both;
+}
+html[data-chat-motion]::view-transition-old(route-stage),
+html[data-chat-motion]::view-transition-new(route-stage) {
+  animation: none;
+}
+html[data-theme-motion]::view-transition-old(root),
+html[data-theme-motion]::view-transition-old(route-stage) {
+  animation: sc-view-fade-out var(--sc-motion-overlay) var(--sc-ease-out) both;
+}
+html[data-theme-motion]::view-transition-new(root),
+html[data-theme-motion]::view-transition-new(route-stage) {
+  animation: sc-view-fade-in var(--sc-motion-overlay) var(--sc-ease-out) both;
+}
+@keyframes sc-view-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sc-view-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes route-stage-out {
+  to {
+    opacity: 0;
+    scale: 0.995;
+    translate: 0 -4px;
+  }
+}
+@keyframes route-stage-in {
+  from {
+    opacity: 0;
+    scale: 0.995;
+    translate: 0 8px;
   }
 }

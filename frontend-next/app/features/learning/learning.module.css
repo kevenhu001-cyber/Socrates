@@ -1,7 +1,7 @@
-/* Learning center: an editorial learning dashboard. The hierarchy is
-   overview → focus topics → mind map → exercises, with quiet surfaces and
-   one restrained data accent. All structural color, type, radius and motion
-   values use canonical --sc-* roles. */
+/* Learning center: a calm, reading-first learning workspace. The page keeps
+   one clear hierarchy — next step, focus topics, mind map, exercises — on
+   neutral surfaces separated by proximity and hairlines rather than nested
+   cards. All structural roles come from --sc-* tokens. */
 
 .page {
   --learning-width: 64rem;
@@ -53,6 +53,7 @@
   font-size: var(--sc-fs-3xl);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-tight);
+  letter-spacing: -0.02em;
 }
 
 .subtitle {
@@ -64,36 +65,44 @@
   line-height: var(--sc-leading-normal);
 }
 
-/* ---- Learning overview and AI next step ---- */
+/* ---- Next step: one quiet surface, one primary action, compact tools ---- */
 
 .overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(19rem, 42%);
-  gap: var(--sc-sp-4) var(--sc-sp-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-sp-3-5);
   min-width: 0;
   padding: var(--sc-sp-5);
+  border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
 
 .nextStep {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sc-sp-3) var(--sc-sp-6);
+  min-width: 0;
+}
+
+.nextStepCopy {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--sc-sp-3);
+  gap: var(--sc-sp-1-5);
   min-width: 0;
 }
 
 .overviewTitle {
   margin: 0;
   color: var(--sc-text);
-  font-size: var(--sc-fs-lg);
+  font-size: var(--sc-fs-base);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
 }
 
 .nextStepText {
-  max-width: 42rem;
+  max-width: 44rem;
   margin: 0;
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-ui);
@@ -102,11 +111,11 @@
 }
 
 .learningActions {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--sc-sp-2);
-  padding-block-start: var(--sc-sp-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-sp-1);
+  padding-block-start: var(--sc-sp-3);
   border-block-start: 1px solid var(--sc-line-soft);
 }
 .learningActions svg {
@@ -120,7 +129,7 @@
   justify-content: center;
   gap: var(--sc-sp-1-5);
   min-height: var(--sc-control);
-  padding-inline: var(--sc-sp-3-5);
+  padding-inline: var(--sc-sp-4);
   border: 0;
   border-radius: var(--sc-radius-pill);
   font: inherit;
@@ -132,7 +141,7 @@
     background-color var(--sc-motion-fast) var(--sc-ease-out),
     color var(--sc-motion-fast) var(--sc-ease-out),
     opacity var(--sc-motion-fast) var(--sc-ease-out),
-    transform var(--sc-motion-fast) var(--sc-ease-emphasized);
+    transform var(--sc-motion-press) var(--sc-ease-out);
 }
 
 .primaryAction {
@@ -145,11 +154,12 @@
 }
 
 .quietAction {
-  padding-inline: var(--sc-sp-1);
+  padding-inline: var(--sc-sp-2-5);
   white-space: normal;
   background: transparent;
-  color: var(--sc-text);
+  color: var(--sc-dimmed);
   border-radius: var(--sc-radius-control);
+  font-weight: var(--sc-weight-regular);
 }
 
 .quietAction:is(:hover, :focus-visible) {
@@ -169,7 +179,7 @@
 
 .primaryAction:active,
 .quietAction:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 .actionCount {
@@ -185,63 +195,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-self: center;
-  min-width: 0;
-}
-
-.metric {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sc-sp-1);
-  min-width: 0;
-  padding-inline: var(--sc-sp-2);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.metric + .metric {
-  border-inline-start: 1px solid var(--sc-line-soft);
-}
-
-.metricValue {
-  color: var(--sc-text);
-  font-size: var(--sc-fs-2xl);
-  font-weight: var(--sc-weight-medium);
-  line-height: var(--sc-leading-tight);
-  font-variant-numeric: tabular-nums;
-}
-
-.metricLabel {
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
-  line-height: var(--sc-leading-snug);
-}
-
-.metricTrack {
-  margin: var(--sc-sp-1) auto 0;
-  width: 65%;
-}
-.metricTrack,
-.topicMasteryTrack {
-  display: block;
-  height: 4px;
-  overflow: hidden;
-  border-radius: var(--sc-radius-pill);
-  background: var(--sc-active);
-}
-
-.metricTrack > span,
-.topicMasteryTrack > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--sc-data-1);
-  transition: width var(--sc-motion-standard) var(--sc-ease-out);
-}
-
 /* ---- Shared section rhythm ---- */
 
 .topicSection,
@@ -251,6 +204,7 @@
   flex-direction: column;
   gap: var(--sc-sp-3);
   min-width: 0;
+  scroll-margin-block-start: var(--sc-sp-6);
 }
 
 .sectionHead {
@@ -291,25 +245,27 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- Focus topic cards ---- */
+/* ---- Focus topics: compact selectors, not a wall of cards ---- */
 
 .topicGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: var(--sc-sp-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-sp-2);
   min-width: 0;
 }
 
 .topicCard {
   display: flex;
+  flex: 1 1 13.5rem;
   flex-direction: column;
-  gap: var(--sc-sp-3);
+  gap: var(--sc-sp-2);
   min-width: 0;
+  max-width: 22rem;
   min-height: 0;
-  padding: var(--sc-sp-4);
+  padding: var(--sc-sp-3) var(--sc-sp-3-5);
   border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-soft);
+  border-radius: var(--sc-radius-panel);
+  background: transparent;
   color: var(--sc-text);
   font: inherit;
   text-align: start;
@@ -318,7 +274,7 @@
     background-color var(--sc-motion-fast) var(--sc-ease-out),
     border-color var(--sc-motion-fast) var(--sc-ease-out),
     box-shadow var(--sc-motion-fast) var(--sc-ease-out),
-    transform var(--sc-motion-fast) var(--sc-ease-emphasized);
+    transform var(--sc-motion-press) var(--sc-ease-out);
 }
 
 .topicCard:hover {
@@ -326,12 +282,12 @@
 }
 
 .topicCard[data-active] {
-  border-color: var(--sc-data-1);
-  background: var(--sc-panel);
+  border-color: var(--sc-line-strong);
+  background: var(--sc-soft);
 }
 
 .topicCard:active {
-  transform: scale(0.99);
+  transform: scale(0.985);
 }
 
 .topicCardTop {
@@ -346,7 +302,7 @@
 .topicCardTitle {
   min-width: 0;
   color: var(--sc-text);
-  font-size: var(--sc-fs-base);
+  font-size: var(--sc-fs-ui);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
   overflow-wrap: anywhere;
@@ -360,15 +316,37 @@
   font-variant-numeric: tabular-nums;
 }
 
+.topicMasteryTrack {
+  display: block;
+  height: 3px;
+  overflow: hidden;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-active);
+}
+
+.topicMasteryTrack > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--sc-data-1);
+  transition: width var(--sc-motion-standard) var(--sc-ease-out);
+}
+
 .topicCardMeta {
   margin-block-start: auto;
   color: var(--sc-dimmed);
-  font-size: var(--sc-fs-sm);
+  font-size: var(--sc-fs-xs);
   line-height: var(--sc-leading-snug);
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- AI exercises ---- */
+/* ---- Topic mind map ---- */
+
+.mapStage {
+  min-width: 0;
+}
+
+/* ---- AI exercises: a single editorial list instead of a card grid ---- */
 
 .exerciseHead {
   display: flex;
@@ -401,7 +379,8 @@
   cursor: pointer;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out),
+    transform var(--sc-motion-press) var(--sc-ease-out);
 }
 
 .filterButton:hover {
@@ -414,12 +393,15 @@
   color: var(--sc-text);
 }
 
+.filterButton:active {
+  transform: scale(0.97);
+}
+
 .exerciseList {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-  align-items: start;
-  gap: var(--sc-sp-3);
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  border-block-start: 1px solid var(--sc-line-soft);
 }
 
 .exerciseRow {
@@ -427,15 +409,14 @@
   flex-direction: column;
   gap: var(--sc-sp-3);
   min-width: 0;
-  min-height: 9rem;
-  padding: var(--sc-sp-4);
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-panel);
+  padding: var(--sc-sp-4) var(--sc-sp-2-5);
+  border-block-end: 1px solid var(--sc-line-soft);
+  background: transparent;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
-.exerciseRow[data-resolved] {
-  background: var(--sc-soft);
+.exerciseRow:hover {
+  background: color-mix(in srgb, var(--sc-text) 2.5%, transparent);
 }
 
 .exerciseRow[data-resolved] .question {
@@ -466,10 +447,6 @@
   padding: var(--sc-sp-3) var(--sc-sp-4);
   border-radius: var(--sc-radius-control);
   background: var(--sc-soft);
-}
-
-.exerciseRow[data-resolved] .answerPanel {
-  background: var(--sc-panel);
 }
 
 .answerRow {
@@ -569,16 +546,12 @@
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
     color var(--sc-motion-fast) var(--sc-ease-out),
-    transform var(--sc-motion-fast) var(--sc-ease-emphasized);
+    transform var(--sc-motion-press) var(--sc-ease-out);
 }
 
 .askButton {
   background: var(--sc-soft);
   color: var(--sc-text);
-}
-
-.exerciseRow[data-resolved] .askButton {
-  background: var(--sc-panel);
 }
 
 .answerToggle:hover,
@@ -726,17 +699,13 @@
 }
 
 @container learning (max-width: 48rem) {
-  .overview {
+  .nextStep {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .metrics {
-    border-block-start: 1px solid var(--sc-line-soft);
-    border-inline-start: 0;
-    padding-block-start: var(--sc-sp-4);
+    align-items: start;
   }
 
   .learningActions {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -776,12 +745,6 @@
     white-space: normal;
   }
 
-  .metric {
-    padding-inline: var(--sc-sp-1);
-  }
-  .metricValue {
-    font-size: var(--sc-fs-xl);
-  }
   .quietAction {
     justify-content: flex-start;
     text-align: start;
@@ -789,17 +752,16 @@
     overflow-wrap: anywhere;
   }
 
-  .topicGrid,
-  .exerciseList {
+  .topicGrid {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
-
   .topicCard {
-    min-height: 0;
+    max-width: none;
   }
 
   .exerciseRow {
-    min-height: 0;
+    padding-inline: var(--sc-sp-1);
   }
 
   .exerciseFoot {
@@ -828,23 +790,24 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .overview,
   .topicCard,
-  .exerciseRow {
+  .exerciseList {
     animation: learning-rise var(--sc-motion-standard) var(--sc-ease-out) backwards;
   }
 
-  .topicCard:nth-child(2),
-  .exerciseRow:nth-child(2) {
+  .topicCard:nth-child(2) {
     animation-delay: var(--sc-motion-source-stagger);
   }
 
-  .topicCard:nth-child(3),
-  .exerciseRow:nth-child(3) {
+  .topicCard:nth-child(3) {
     animation-delay: calc(var(--sc-motion-source-stagger) * 2);
   }
 
-  .topicCard:nth-child(4),
-  .exerciseRow:nth-child(4) {
+  .topicCard:nth-child(4) {
     animation-delay: calc(var(--sc-motion-source-stagger) * 3);
+  }
+
+  .mapStage {
+    animation: learning-swap-in var(--sc-motion-standard) var(--sc-ease-out) backwards;
   }
 
   .answerPanel {
@@ -860,6 +823,17 @@
   from {
     opacity: 0;
     transform: translateY(var(--sc-enter-rise));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes learning-swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--sc-enter-rise-lg));
   }
   to {
     opacity: 1;
@@ -898,7 +872,6 @@
   .answerToggle,
   .askButton,
   .answerToggle svg,
-  .metricTrack > span,
   .topicMasteryTrack > span {
     transition: none;
   }
@@ -906,6 +879,7 @@
   .primaryAction:active,
   .quietAction:active,
   .topicCard:active,
+  .filterButton:active,
   .answerToggle:active,
   .askButton:active {
     transform: none;

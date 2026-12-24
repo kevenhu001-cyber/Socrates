@@ -84,7 +84,7 @@ import {
 import { useLanguage, usePreferences } from './lib/language';
 import { installMarkdownScrollbarAutohide } from './lib/markdownScrollbars';
 import { motion, theme } from './lib/theme';
-import { BrandLoading } from './ui/BrandMark';
+import { Spinner } from './ui/Spinner';
 
 // Mantine stays the single color-scheme owner. The SDK reads the same
 // resolved value on the document, including for overlays portaled to body.
@@ -341,9 +341,10 @@ export function HydrateFallback() {
       {/* No `delayed` here: unlike in-app loaders, the boot document always
         stays up for hundreds of milliseconds while the bundles load, so the
         anti-flash delay only ever produced a blank first paint. */}
-      <BrandLoading
+      <Spinner
         size={32}
         label={language === 'zh' ? '正在加载 Socrates' : 'Loading Socrates'}
+        delayed={false}
       />
       {/* The entry bundle itself may not arrive. A native link works before
         hydration and retains the requested route and query string. */}

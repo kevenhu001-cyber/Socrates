@@ -408,7 +408,7 @@ export default function SettingsPage() {
       </nav>
       {showPane && (
         <div className={styles.panel} ref={pane} role="region" aria-labelledby="settings-heading">
-          <div className={styles.panelContent} data-settings-section={active}>
+          <div key={active} className={styles.panelContent} data-settings-section={active}>
             {!mobile && (
               <header className={styles.pageIntro}>
                 {pageTitle}

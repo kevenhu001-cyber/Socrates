@@ -339,6 +339,10 @@
     box-shadow var(--sc-motion-fast) var(--sc-ease-out);
 }
 
+.composer:focus-within {
+  background-color: color-mix(in srgb, var(--sc-composer-bg, var(--sc-panel)) 96%, var(--sc-text));
+}
+
 .composer:has([data-align='block-start']) {
   grid-template-areas:
     'files files files files files'
@@ -565,6 +569,7 @@
   --color-text-secondary-ghost: var(--sc-composer-icon);
   --color-background-secondary-ghost-hover: var(--sc-hover);
   --color-background-secondary-ghost-active: var(--sc-active);
+  transition: transform var(--sc-motion-press) var(--sc-ease-out);
 }
 .composerIconButton[aria-expanded='true']::before {
   background: var(--sc-active);
@@ -2428,6 +2433,7 @@
   --color-background-secondary-ghost-hover: var(--sc-hover);
   --color-background-secondary-ghost-active: var(--sc-active);
   --color-ring-secondary-ghost: var(--sc-focus);
+  transition: transform var(--sc-motion-press) var(--sc-ease-out);
 }
 .bottom button[aria-expanded='true'],
 .bottom button[aria-pressed='true'] {
@@ -6385,25 +6391,50 @@ button.surfaceEntityAction {
 .sendButton::after {
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out),
+    transform var(--sc-motion-press) var(--sc-ease-out);
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .message[data-author='user'][data-fresh] .userMessage {
+    transform-origin: bottom right;
     animation: fresh-user-in var(--sc-motion-standard) var(--sc-ease-out) both;
+  }
+  .message[data-author='assistant'][data-fresh] .assistantMessage {
+    animation: fresh-assistant-in var(--sc-motion-standard) var(--sc-ease-out) both;
+  }
+  .composer :is(.composerIconButton, .dictationButton):not(:disabled):active {
+    transform: scale(0.94);
+  }
+  .sendButton:not(:disabled):active {
+    transform: scale(0.92);
+  }
+  .message .bottom button:not(:disabled):active {
+    transform: scale(0.94);
   }
 }
 
 @keyframes fresh-user-in {
   from {
-    opacity: 0.65;
+    opacity: 0;
+    translate: 0 6px;
+    scale: 0.985;
+  }
+}
+
+@keyframes fresh-assistant-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--sc-enter-rise);
   }
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .sendButton,
   .sendButton::before,
-  .sendButton::after {
+  .sendButton::after,
+  .composer :is(.composerIconButton, .dictationButton),
+  .message .bottom button {
     transition: none;
   }
 }

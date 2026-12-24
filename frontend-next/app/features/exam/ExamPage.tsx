@@ -37,7 +37,7 @@ import { createChatStream, type ChatStreamController } from '../chat/transport';
 import { ExamSheet } from './ExamSheet';
 import { readExamContext, type ExamContext } from './examContext';
 import { AlertIcon, ExamsIcon } from '../../ui/icons';
-import { BrandLoading } from '../../ui/BrandMark';
+import { Spinner } from '../../ui/Spinner';
 import styles from './exam.module.css';
 
 type ExamRun = { abort: AbortController; stream?: ChatStreamController };
@@ -60,7 +60,7 @@ export default function ExamPage() {
   if (account.isPending)
     return (
       <Center p="xl">
-        <BrandLoading size={28} label={t({ en: 'Loading account', zh: '正在加载账户' })} />
+        <Spinner size={28} label={t({ en: 'Loading account', zh: '正在加载账户' })} delayed={false} />
       </Center>
     );
   if (!account.data)
@@ -131,7 +131,7 @@ function SavedExam({ id, userId }: { id: string; userId: string }) {
   if (query.isPending)
     return (
       <Center p="xl">
-        <BrandLoading size={28} label={t({ en: 'Loading exam', zh: '正在加载考试' })} />
+        <Spinner size={28} label={t({ en: 'Loading exam', zh: '正在加载考试' })} delayed={false} />
       </Center>
     );
   if (!query.data?.examData) {

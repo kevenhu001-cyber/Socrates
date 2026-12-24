@@ -168,6 +168,17 @@ async function fixture(
     sourceCount: 3,
     eventSequence: 1,
   };
+  /* The home review chip reads the legacy mistake book. Keep that background
+     read hermetic for tests that are not exercising learning data; individual
+     learning tests register their own more specific fixtures afterwards. */
+  await page.route('**/api/mistakes**', (route) =>
+    route.fulfill({ json: { items: [], total: 0 } }),
+  );
+  await page.route('**/api/knowledge-boundary**', (route) =>
+    route.fulfill({
+      json: { items: [], summary: { total: 0, fuzzy: 0, internalized: 0, blank: 0 } },
+    }),
+  );
   await page.route('**/api/v2/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());

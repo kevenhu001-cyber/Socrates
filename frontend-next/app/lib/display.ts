@@ -36,9 +36,11 @@ interface PaletteChange {
 let pendingPaletteChange: PaletteChange | undefined;
 
 function transitionPalette(update: () => void) {
+  const root = document.documentElement;
   pendingPaletteChange?.apply();
   pendingPaletteChange?.transition?.skipTransition();
   pendingPaletteChange = undefined;
+  delete root.dataset.themeMotion;
   if (!document.startViewTransition || shouldReduceMotion()) {
     update();
     return;
@@ -53,9 +55,15 @@ function transitionPalette(update: () => void) {
     },
   };
   pendingPaletteChange = change;
+  /* Theme switches fade the whole page; route transitions only animate the
+     main stage. The marker lets the shared view-transition roles tell the two
+     apart while the snapshot is being captured. */
+  root.dataset.themeMotion = 'true';
   change.transition = document.startViewTransition(change.apply);
   const finish = () => {
-    if (pendingPaletteChange === change) pendingPaletteChange = undefined;
+    if (pendingPaletteChange !== change) return;
+    pendingPaletteChange = undefined;
+    delete root.dataset.themeMotion;
   };
   void change.transition.ready.catch(() => undefined);
   void change.transition.finished.then(finish, finish);

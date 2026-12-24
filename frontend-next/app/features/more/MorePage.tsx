@@ -99,7 +99,12 @@ export default function MorePage() {
       </div>
       <nav className={styles.list} aria-label={t({ en: 'More sections', zh: '更多栏目' })}>
         {items.map((item) => (
-          <Link key={item.path} to={item.path} className={styles.row}>
+          <Link
+            key={item.path}
+            to={item.path}
+            viewTransition
+            className={styles.row}
+          >
             <span className={styles.icon}>
               <item.Icon size={20} />
             </span>
@@ -119,7 +124,7 @@ export default function MorePage() {
           type="button"
           className={styles.searchPill}
           aria-label={t({ en: 'Search', zh: '搜索' })}
-          onClick={() => (openSearch ? openSearch() : navigate('/'))}
+          onClick={() => (openSearch ? openSearch() : void navigate('/', { viewTransition: true }))}
         >
           <SearchIcon size={20} />
           <span>{t({ en: 'Search', zh: '搜索' })}</span>

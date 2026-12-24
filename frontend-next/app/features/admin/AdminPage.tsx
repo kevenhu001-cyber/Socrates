@@ -15,7 +15,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useLanguage, type Localized } from '../../lib/language';
-import { BrandLoading } from '../../ui/BrandMark';
+import { Spinner } from '../../ui/Spinner';
 import styles from './admin.module.css';
 
 /* Admin console, ported from the legacy `react/adminModal` surface. The
@@ -270,9 +270,10 @@ export default function AdminPage() {
   if (status.isPending) {
     return (
       <Center className={styles.page}>
-        <BrandLoading
+        <Spinner
           size={28}
           label={t({ en: 'Loading admin console', zh: '正在加载管理控制台' })}
+          delayed={false}
         />
       </Center>
     );
@@ -338,9 +339,10 @@ export default function AdminPage() {
           </form>
         ) : configuration.isPending ? (
           <Center>
-            <BrandLoading
+            <Spinner
               size={22}
               label={t({ en: 'Loading configuration', zh: '正在加载配置' })}
+              delayed={false}
             />
           </Center>
         ) : configuration.error ? (

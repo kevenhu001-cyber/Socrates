@@ -70,7 +70,7 @@ import { actionMenuSize, motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
 import { ActionHint } from '../ui/ActionHint';
-import { BrandLoading } from '../ui/BrandMark';
+import { Spinner } from '../ui/Spinner';
 import { IconButton } from '../ui/IconButton';
 import { toast, Toaster } from '../ui/toast';
 import {
@@ -474,7 +474,7 @@ function useWorkspaceHotkeys({
         (event) => {
           if (!signedIn || !ownsWorkspaceShortcut(event)) return;
           event.preventDefault();
-          void navigate('/');
+          void navigate('/', { viewTransition: true });
         },
         { preventDefault: false },
       ],
@@ -670,6 +670,7 @@ export default function Workspace() {
       <AppShell.Main
         ref={pageScroll}
         className={styles.main}
+        data-route-stage
         data-shell-header={!settingsPage || undefined}
         id="workspace-main"
         tabIndex={-1}
@@ -715,7 +716,7 @@ function BootOverlay({ pending, label }: Readonly<{ pending: boolean; label: str
   if (state === 'gone') return null;
   return (
     <div className={styles.bootOverlay} data-leaving={state === 'leaving' || undefined}>
-      <BrandLoading size={32} label={label} />
+      <Spinner size={32} label={label} delayed={false} />
     </div>
   );
 }
@@ -791,6 +792,7 @@ function Navigation({
             key={path}
             to={path}
             prefetch="intent"
+            viewTransition
             onClick={onNavigate}
             className={styles.navLink}
             aria-label={t(title)}
@@ -830,6 +832,7 @@ function Navigation({
                 <Menu.Item
                   component={Link}
                   to="/library?new=doc"
+                  viewTransition
                   onClick={onNavigate}
                   leftSection={<FileTextIcon size={20} />}
                 >
@@ -838,6 +841,7 @@ function Navigation({
                 <Menu.Item
                   component={Link}
                   to="/library?new=slides"
+                  viewTransition
                   onClick={onNavigate}
                   leftSection={<FilePresentationIcon size={20} />}
                 >
@@ -846,6 +850,7 @@ function Navigation({
                 <Menu.Item
                   component={Link}
                   to="/library?new=checklist"
+                  viewTransition
                   onClick={onNavigate}
                   leftSection={<ListIcon size={20} />}
                 >
@@ -891,6 +896,7 @@ function Navigation({
               component={Link}
               to={path}
               prefetch="intent"
+              viewTransition
               leftSection={<Icon size={19} />}
               onClick={onNavigate}
               aria-current={location.pathname.startsWith(path) ? 'page' : undefined}
@@ -925,6 +931,7 @@ function Navigation({
             component={Link}
             to="/settings"
             prefetch="intent"
+            viewTransition
             state={settingsLinkState}
             onClick={onNavigate}
             leftSection={<GearIcon size={19} />}
@@ -959,6 +966,7 @@ function Navigation({
         className={styles.brand}
         to="/"
         end
+        viewTransition
         aria-label={mobile ? t({ en: 'Home', zh: '主页' }) : undefined}
         onClick={onNavigate}
       >
@@ -1009,7 +1017,13 @@ function Navigation({
       <div className={styles.nav} data-workspace-rail>
         {header}
         <nav className={styles.phoneDirectory} aria-label={t({ en: 'Sections', zh: '栏目' })}>
-          <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
+          <NavLink
+            to="/"
+            end
+            viewTransition
+            className={styles.navLink}
+            onClick={onNavigate}
+          >
             <NewChatIcon />
             <span>{newChat}</span>
           </NavLink>
@@ -1018,6 +1032,7 @@ function Navigation({
               key={path}
               to={path}
               prefetch="intent"
+              viewTransition
               className={styles.navLink}
               onClick={onNavigate}
             >
@@ -1025,7 +1040,13 @@ function Navigation({
               <span>{t(title)}</span>
             </NavLink>
           ))}
-          <NavLink to="/more" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
+          <NavLink
+            to="/more"
+            prefetch="intent"
+            viewTransition
+            className={styles.navLink}
+            onClick={onNavigate}
+          >
             <MoreAppsIcon />
             <span>{more}</span>
           </NavLink>
@@ -1051,6 +1072,7 @@ function Navigation({
           <NavLink
             to="/"
             end
+            viewTransition
             onClick={onNavigate}
             className={styles.newChat}
             aria-label={newChat}
@@ -1083,6 +1105,7 @@ function Navigation({
             <NavLink
               to={projectNavigation.path}
               prefetch="intent"
+              viewTransition
               onClick={onNavigate}
               className={styles.navLink}
               aria-label={t(projectNavigation.title)}
@@ -1269,7 +1292,7 @@ function SearchPalette({
   const go = (href: string) => {
     onClose();
     onNavigate();
-    void navigate(href);
+    void navigate(href, { viewTransition: true });
   };
   const prefetch = (href: string) => {
     const id = /^\/chat\/([^/?#]+)/.exec(href)?.[1];
@@ -1642,9 +1665,10 @@ function ConversationListOptions({
             </Alert>
           )}
           {archived.isPending && (
-            <BrandLoading
+            <Spinner
               size={18}
               label={t({ en: 'Loading archived conversations', zh: '正在加载归档对话' })}
+              delayed={false}
             />
           )}
           {archived.error && (
@@ -1834,7 +1858,12 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
               {t({ en: 'By name', zh: '按名称排列' })}
             </Menu.RadioItem>
             <Menu.Divider />
-            <Menu.Item component={Link} to="/projects" onClick={close}>
+            <Menu.Item
+              component={Link}
+              to="/projects"
+              viewTransition
+              onClick={close}
+            >
               {t({ en: 'Manage projects', zh: '管理项目' })}
             </Menu.Item>
           </Menu.Dropdown>
@@ -1842,6 +1871,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
         <Link
           className={styles.drawerAction}
           to="/projects?create=1"
+          viewTransition
           onClick={close}
           aria-label={t({ en: 'Create project', zh: '创建项目' })}
           title={t({ en: 'Create project', zh: '创建项目' })}
@@ -1875,6 +1905,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
               className={styles.recentLink}
               to={`/projects/${encodeURIComponent(project.id)}`}
               prefetch="intent"
+              viewTransition
               onClick={close}
             >
               <ProjectsIcon size={16} />
@@ -1890,6 +1921,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
                     className={styles.projectChat}
                     to={sessionHref(row)}
                     prefetch="intent"
+                    viewTransition
                     onClick={close}
                   >
                     <span
@@ -2363,6 +2395,7 @@ function RecentLink({
           ref={linkRef}
           to={href}
           prefetch="intent"
+          viewTransition
           onClick={(event) => {
             if (holdFired.current) {
               holdFired.current = false;
@@ -2686,6 +2719,7 @@ function AccountMenu({
             component={Link}
             to="/settings"
             prefetch="intent"
+            viewTransition
             state={settingsLinkState}
             onClick={close}
             leftSection={<GearIcon size={18} />}
@@ -2695,6 +2729,7 @@ function AccountMenu({
           <Menu.Item
             component={Link}
             to="/admin"
+            viewTransition
             onClick={close}
             leftSection={<SecurityIcon size={18} />}
           >

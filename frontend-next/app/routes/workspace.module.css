@@ -234,7 +234,8 @@ html[data-show-grid='true'] .main {
   cursor: pointer;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
+    scale var(--sc-motion-press) var(--sc-ease-out, ease-out);
 }
 
 /* The primary command stays filled at rest; hover and the current route step
@@ -330,7 +331,8 @@ html[data-show-grid='true'] .main {
   cursor: pointer;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
+    scale var(--sc-motion-press) var(--sc-ease-out, ease-out);
 }
 .drawerAction:is(:hover, :focus-visible, [aria-expanded='true']) {
   background: var(--sc-nav-hover);
@@ -504,7 +506,8 @@ html[data-show-grid='true'] .main {
   line-height: 1.25rem;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
+    scale var(--sc-motion-press) var(--sc-ease-out, ease-out);
 }
 
 .projectToggle {
@@ -563,7 +566,8 @@ html[data-show-grid='true'] .main {
   line-height: 1.25rem;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
+    scale var(--sc-motion-press) var(--sc-ease-out, ease-out);
 }
 .recentRow:is(:hover, :focus-within) .recentLink {
   color: var(--sc-nav-active-text);
@@ -663,7 +667,9 @@ html[data-show-grid='true'] .main {
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-tight);
   font-weight: var(--sc-weight-regular);
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
+    scale var(--sc-motion-press) var(--sc-ease-out, ease-out);
 }
 
 .accountIdentity {
@@ -823,6 +829,9 @@ html[data-show-grid='true'] .main {
   font: inherit;
   font-size: var(--sc-fs-md);
   cursor: pointer;
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
+    scale var(--sc-motion-press) var(--sc-ease-out, ease-out);
 }
 
 .paletteResult > svg {
@@ -1542,6 +1551,23 @@ html[data-show-grid='true'] .main {
   }
 }
 
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :is(
+      .navLink,
+      .newChat,
+      .recentLink,
+      .projectChat,
+      .drawerAction,
+      .accountTrigger,
+      .paletteResult
+    ):not(:disabled):active {
+    scale: 0.975;
+  }
+  .navRowAction:not(:disabled):active {
+    scale: 0.94;
+  }
+}
+
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .rail,
   .navLink,
@@ -1551,7 +1577,9 @@ html[data-show-grid='true'] .main {
   .recentAction,
   .sectionActions,
   .accountTrigger,
-  .accountChevron {
+  .accountChevron,
+  .drawerAction,
+  .navRowAction {
     transition: none;
   }
 }
@@ -2172,7 +2200,8 @@ html[data-show-grid='true'] .main {
     cursor: pointer;
     transition:
       opacity var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-      background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+      background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
+      scale var(--sc-motion-press) var(--sc-ease-out, ease-out);
   }
   .rail .nav:not([data-collapsed]) .navRowAction svg {
     width: 20px;

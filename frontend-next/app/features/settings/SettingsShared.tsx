@@ -1,11 +1,11 @@
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { LoadingIndicator } from '@openai/apps-sdk-ui/components/Indicator';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { Select } from '@openai/apps-sdk-ui/components/Select';
 import type { ReactNode } from 'react';
 import { useLanguage } from '../../lib/language';
 import { CheckIcon, ReloadIcon } from '../../ui/icons';
+import { Spinner } from '../../ui/Spinner';
 import { readErrorMessage } from './settings.utils';
 import styles from './settings.module.css';
 
@@ -149,7 +149,7 @@ export function QueryBoundary({
   if (loading)
     return (
       <div className={styles.status} role="status">
-        <LoadingIndicator size={16} aria-hidden="true" />
+        <Spinner size={16} delayed={false} />
         {loadingLabel}
       </div>
     );
@@ -209,7 +209,7 @@ export function MutationStatus({
   const text = isPending ? t({ en: 'Saving…', zh: '正在保存…' }) : savedLabel;
   return (
     <div className={styles.status} role="status" aria-atomic="true">
-      {isPending ? <LoadingIndicator size={14} aria-hidden="true" /> : <CheckIcon size={14} />}
+      {isPending ? <Spinner size={14} delayed={false} /> : <CheckIcon size={14} />}
       <span className={compact ? styles.srOnly : undefined}>{text}</span>
     </div>
   );

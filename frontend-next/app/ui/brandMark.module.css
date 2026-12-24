@@ -3,37 +3,3 @@
   flex: none;
   vertical-align: -0.125em;
 }
-
-.loading {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sc-text);
-}
-
-.animated {
-  transform-origin: center;
-}
-
-@keyframes brand-orbit {
-  to {
-    transform: rotate(1turn);
-  }
-}
-
-/* Loaders stay invisible for a beat so a fast response never flashes the
-   mark; the delay is visual only and does not hold ready content. */
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .animated {
-    animation: brand-orbit var(--sc-motion-brand-orbit) linear infinite;
-    will-change: transform;
-  }
-  .loading[data-delayed] {
-    animation: global(sc-fade-in) var(--sc-motion-quick) var(--sc-ease-out) var(--sc-loading-delay)
-      both;
-  }
-  .loading[data-delayed] .animated {
-    animation-delay: var(--sc-loading-delay);
-  }
-}
-

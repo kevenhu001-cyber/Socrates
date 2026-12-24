@@ -1,6 +1,8 @@
-/* Local adaptation of the shadcn Spinner contract: one control-sized busy
-   indicator with a status role and a name. https://ui.shadcn.com/docs/components/radix/spinner
-   Consumers import this instead of the Mantine Loader directly. */
+/* SpinKit "Fold" loader — copied from SpinKit 2.0.1
+   https://github.com/tobiasahlin/SpinKit (MIT, © 2020 Tobias Ahlin).
+   Full license text: ./spinkit.LICENSE.txt.
+   Geometry and timing stay verbatim; only the custom-property bridge and the
+   reduced-motion / delayed-reveal guards belong to our local wrapper. */
 
 .spinner {
   display: inline-grid;
@@ -11,22 +13,84 @@
   color: inherit;
 }
 
+.fold {
+  inline-size: var(--sk-size, var(--sc-spinner-size, 1rem));
+  block-size: var(--sk-size, var(--sc-spinner-size, 1rem));
+  position: relative;
+  transform: rotateZ(45deg);
+}
+
+.cube {
+  float: left;
+  inline-size: 50%;
+  block-size: 50%;
+  position: relative;
+  transform: scale(1.1);
+}
+
+.cube::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  background-color: var(--sk-color, currentColor);
+  opacity: 0.72;
+  transform-origin: 100% 100%;
+}
+
+.cube:nth-child(2) {
+  transform: scale(1.1) rotateZ(90deg);
+}
+.cube:nth-child(4) {
+  transform: scale(1.1) rotateZ(180deg);
+}
+.cube:nth-child(3) {
+  transform: scale(1.1) rotateZ(270deg);
+}
+
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .spinner[data-delayed] {
     opacity: 0;
     animation: spinner-visible var(--sc-motion-quick) var(--sc-ease-out) var(--sc-loading-delay)
       forwards;
   }
+
+  .cube::before {
+    animation: sk-fold 2.4s infinite linear both;
+  }
+  .cube:nth-child(2)::before {
+    animation-delay: 0.3s;
+  }
+  .cube:nth-child(4)::before {
+    animation-delay: 0.6s;
+  }
+  .cube:nth-child(3)::before {
+    animation-delay: 0.9s;
+  }
+}
+
+@keyframes sk-fold {
+  0%,
+  10% {
+    transform: perspective(140px) rotateX(-180deg);
+    opacity: 0;
+  }
+  25%,
+  75% {
+    transform: perspective(140px) rotateX(0deg);
+    opacity: 1;
+  }
+  90%,
+  100% {
+    transform: perspective(140px) rotateY(180deg);
+    opacity: 0;
+  }
 }
 
 @keyframes spinner-visible {
   to {
     opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .spinner > :global(div) {
-    animation: none;
   }
 }
