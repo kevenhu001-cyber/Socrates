@@ -6407,6 +6407,12 @@ button.surfaceEntityAction {
 .historyContent[inert] {
   visibility: hidden;
 }
+/* A settled conversation cross-fades in where its skeleton was. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .historyContent:not([inert]) {
+    animation: global(sc-fade-in) var(--sc-motion-standard) var(--sc-ease-out);
+  }
+}
 .historySkeleton {
   width: min(calc(100% - 40px), var(--sc-content-width));
   height: 100%;

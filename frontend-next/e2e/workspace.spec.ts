@@ -728,6 +728,7 @@ test('learning dashboard shows empty learning states across narrow and desktop w
     await expect(page.getByRole('region', { name: 'Topic mind map' })).toContainText(
       'No mind map yet',
     );
+    await page.getByRole('radio', { name: 'Exercises' }).click();
     await expect(page.getByRole('region', { name: 'AI generated exercises' })).toContainText(
       'No AI exercises yet',
     );
@@ -9394,15 +9395,19 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
     animations: 'disabled',
   });
 
+  await page.keyboard.press('Tab');
+  for (const target of [calculus, derivativeBranch]) {
+    await target.focus();
+    await expect(target).toHaveCSS('outline-style', 'solid');
+    await expect(target).toHaveCSS('outline-width', '2px');
+  }
+  await page.getByRole('radio', { name: 'Exercises 1' }).click();
+  await expect(page).toHaveURL(/\/learning\/mistakes$/);
   const exercises = page.getByRole('region', { name: 'AI generated exercises' });
   await expect(exercises.getByText('Differentiate 2x.')).toBeVisible();
   await expect(exercises.getByText('Reference answer')).toHaveCount(0);
   await page.keyboard.press('Tab');
-  for (const target of [
-    calculus,
-    derivativeBranch,
-    exercises.getByRole('button', { name: 'Show answer' }),
-  ]) {
+  for (const target of [exercises.getByRole('button', { name: 'Show answer' })]) {
     await target.focus();
     await expect(target).toHaveCSS('outline-style', 'solid');
     await expect(target).toHaveCSS('outline-width', '2px');
@@ -9478,9 +9483,11 @@ test('learning mistake redo starts a tutor retry with the mistake id', async ({
     .getByRole('button', { name: /导数与连续性/ });
   await expect(topicCard).toBeVisible();
   await expect(topicCard).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('radio', { name: '思维导图' }).click();
   await expect(page.getByRole('region', { name: '主题思维导图' })).toContainText(
     '「导数与连续性」还没有思维导图',
   );
+  await page.getByRole('radio', { name: '习题 1' }).click();
 
   const exercises = page.getByRole('region', { name: 'AI 生成的习题' });
   await expect(exercises.getByText(item.questionContent)).toBeVisible();
@@ -9650,15 +9657,18 @@ test('learning dashboard filters exercises by selected topic', async ({ page }, 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/learning');
   const exercises = page.getByRole('region', { name: 'AI generated exercises' });
+  await expect(page.getByRole('group', { name: 'Mind map for Calculus' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Exercises 2' }).click();
   await expect(exercises.getByText('Differentiate x squared.')).toBeVisible();
   await expect(exercises.getByText(/momentum of a 2 kg ball/)).toHaveCount(0);
-  await expect(page.getByRole('group', { name: 'Mind map for Calculus' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Mind map' }).click();
 
   await page
     .getByRole('region', { name: 'Focus topics' })
     .getByRole('button', { name: /Physics/ })
     .click();
   await expect(page.getByRole('group', { name: 'Mind map for Physics' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Exercises 2' }).click();
   await expect(exercises.getByText(/momentum of a 2 kg ball/)).toBeVisible();
   await expect(exercises.getByText('Differentiate x squared.')).toHaveCount(0);
   await page.screenshot({

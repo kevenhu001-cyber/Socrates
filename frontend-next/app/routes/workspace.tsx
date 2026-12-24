@@ -64,7 +64,7 @@ import { MoveConversation, sidebarProjects } from '../features/workspace/Convers
 import { ApiError, api } from '../lib/api';
 import { detachPushSubscription, ensureBrowserPush } from '../lib/pushSubscription';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
-import { useMotionSuppressed } from '../lib/motionPreference';
+import { shouldReduceMotion, useMotionSuppressed } from '../lib/motionPreference';
 import { actionMenuSize, motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
@@ -497,18 +497,38 @@ export interface WorkspaceOutletContext {
   openSearch?: () => void;
 }
 
+/* One entrance for every page change, without remounting the route (the chat
+   composer must survive). Mode switches already run their own transition. */
+function enterPage(el: HTMLElement) {
+  if (shouldReduceMotion() || document.documentElement.dataset.chatMotion) return;
+  el.animate?.(
+    [
+      { opacity: 0, translate: '0 8px' },
+      { opacity: 1, translate: '0 0' },
+    ],
+    { duration: motion.large, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+  );
+}
+
 function useWorkspaceScroll(pathname: string, key: string) {
   const ref = useRef<HTMLElement>(null);
   const positions = useRef(new Map<string, number>());
   const previous = useRef<string | undefined>(undefined);
   const type = useNavigationType();
   // Chat owns its scrollbox and keeps one composer across home/thread routes.
-  const page = pathname === '/' || pathname.startsWith('/chat/') ? '/chat' : pathname;
+  // Learning tabs are one page as well: only their panel changes.
+  const page =
+    pathname === '/' || pathname.startsWith('/chat/')
+      ? '/chat'
+      : pathname.startsWith('/learning')
+        ? '/learning'
+        : pathname;
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     if (previous.current && previous.current !== page) {
       el.scrollTop = type === 'POP' ? (positions.current.get(key) ?? 0) : 0;
+      enterPage(el);
     }
     previous.current = page;
     const remember = () => {

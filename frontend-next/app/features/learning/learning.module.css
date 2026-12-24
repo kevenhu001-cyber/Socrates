@@ -67,9 +67,9 @@
 /* ---- Learning overview and AI next step ---- */
 
 .overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(19rem, 42%);
-  gap: var(--sc-sp-4) var(--sc-sp-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-sp-4);
   min-width: 0;
   padding: var(--sc-sp-5);
   border-radius: var(--sc-radius-figure);
@@ -77,11 +77,16 @@
 }
 
 .nextStep {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--sc-sp-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sc-sp-1) var(--sc-sp-5);
   min-width: 0;
+}
+
+.nextStep > .primaryAction {
+  grid-column: 2;
+  grid-row: 1 / span 2;
 }
 
 .overviewTitle {
@@ -102,11 +107,10 @@
 }
 
 .learningActions {
-  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--sc-sp-2);
-  padding-block-start: var(--sc-sp-4);
+  padding-block-start: var(--sc-sp-3);
   border-block-start: 1px solid var(--sc-line-soft);
 }
 .learningActions svg {
@@ -185,46 +189,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-self: center;
-  min-width: 0;
-}
-
-.metric {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sc-sp-1);
-  min-width: 0;
-  padding-inline: var(--sc-sp-2);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.metric + .metric {
-  border-inline-start: 1px solid var(--sc-line-soft);
-}
-
-.metricValue {
-  color: var(--sc-text);
-  font-size: var(--sc-fs-2xl);
-  font-weight: var(--sc-weight-medium);
-  line-height: var(--sc-leading-tight);
-  font-variant-numeric: tabular-nums;
-}
-
-.metricLabel {
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
-  line-height: var(--sc-leading-snug);
-}
-
-.metricTrack {
-  margin: var(--sc-sp-1) auto 0;
-  width: 65%;
-}
-.metricTrack,
 .topicMasteryTrack {
   display: block;
   height: 4px;
@@ -233,7 +197,6 @@
   background: var(--sc-active);
 }
 
-.metricTrack > span,
 .topicMasteryTrack > span {
   display: block;
   height: 100%;
@@ -251,6 +214,12 @@
   flex-direction: column;
   gap: var(--sc-sp-3);
   min-width: 0;
+}
+
+/* The panel sits closer to the tabs that own it than to the blocks above. */
+.mapSection,
+.section {
+  margin-block-start: calc(var(--sc-sp-4) * -1);
 }
 
 .sectionHead {
@@ -276,14 +245,6 @@
   color: var(--sc-dimmed);
 }
 
-.sectionDescription {
-  max-width: 44rem;
-  margin: 0;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-md);
-  line-height: var(--sc-leading-normal);
-}
-
 .count {
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-sm);
@@ -293,20 +254,29 @@
 
 /* ---- Focus topic cards ---- */
 
+/* One row however many topics there are; the rest scrolls sideways. */
 .topicGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(15rem, 1fr);
   gap: var(--sc-sp-3);
   min-width: 0;
+  margin: calc(var(--sc-sp-1) * -1);
+  padding: var(--sc-sp-1);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-padding-inline: var(--sc-sp-1);
+  scroll-snap-type: inline proximity;
 }
 
 .topicCard {
   display: flex;
   flex-direction: column;
-  gap: var(--sc-sp-3);
+  gap: var(--sc-sp-2);
   min-width: 0;
   min-height: 0;
-  padding: var(--sc-sp-4);
+  padding: var(--sc-sp-3) var(--sc-sp-4);
+  scroll-snap-align: start;
   border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-soft);
@@ -370,16 +340,8 @@
 
 /* ---- AI exercises ---- */
 
-.exerciseHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sc-sp-2) var(--sc-sp-3);
-  min-width: 0;
-}
-
 .exerciseFilter {
+  align-self: flex-end;
   display: inline-flex;
   gap: 2px;
   padding: 2px;
@@ -726,14 +688,15 @@
 }
 
 @container learning (max-width: 48rem) {
-  .overview {
+  .nextStep {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .metrics {
-    border-block-start: 1px solid var(--sc-line-soft);
-    border-inline-start: 0;
-    padding-block-start: var(--sc-sp-4);
+  .nextStep > .primaryAction {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: stretch;
+    margin-block-start: var(--sc-sp-2);
   }
 
   .learningActions {
@@ -776,12 +739,6 @@
     white-space: normal;
   }
 
-  .metric {
-    padding-inline: var(--sc-sp-1);
-  }
-  .metricValue {
-    font-size: var(--sc-fs-xl);
-  }
   .quietAction {
     justify-content: flex-start;
     text-align: start;
@@ -789,7 +746,10 @@
     overflow-wrap: anywhere;
   }
 
-  .topicGrid,
+  .topicGrid {
+    grid-auto-columns: 78%;
+  }
+
   .exerciseList {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -827,6 +787,7 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .overview,
+  .mapSection,
   .topicCard,
   .exerciseRow {
     animation: learning-rise var(--sc-motion-standard) var(--sc-ease-out) backwards;
@@ -898,7 +859,6 @@
   .answerToggle,
   .askButton,
   .answerToggle svg,
-  .metricTrack > span,
   .topicMasteryTrack > span {
     transition: none;
   }
