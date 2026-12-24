@@ -462,25 +462,81 @@ export function createTurnEventController(
         '{"nodes":[{"type":"jsx","source":"' + JSON.stringify(body).slice(1, -1);
       pushSurfaceNodes(id, surface, surface.parser.push(snapshot), onPhoto);
     },
-    inlineUiClose(id: string) {
+    /* Returns the committed nodes so the pipeline can stamp a synthetic
+       tool record for replay/shares/Android, or null when nothing valid
+       commit-worthy exists. When the final program does not compile — a
+       fence cut off mid-layout by Stop — the already-validated preview is
+       committed instead of discarding controls the user could see. */
+    inlineUiClose(
+      id: string,
+      resolvePhotos?: (nodes: TurnUiNode[]) => Promise<TurnUiNode[]>,
+    ): { nodes: TurnUiNode[]; pending?: Promise<TurnUiNode[]> } | null {
       const surface = surfaces.get(id);
       // No aborted early-return: as with the tool path, the validated commit
       // is authoritative even when the provisional preview broke off.
-      if (!surface) return;
+      if (!surface) return null;
       const body = surface.inlineBody.trim();
+      const previewNodes = surface.nodes.filter((node) => surface.published.has(node.id));
+      const previewValid =
+        previewNodes.length > 0 && validateIntelligentUi({ version: 1, nodes: previewNodes }).ok;
       let input: unknown;
       try {
         input = body.startsWith('{')
           ? JSON.parse(body)
           : { version: 1, nodes: [{ type: 'jsx', source: body }] };
       } catch {
-        abortSurface(id);
-        return;
+        input = undefined;
       }
-      const normalized = normalizeIntelligentUiArgs(input) as { nodes?: TurnUiNode[] };
-      if (validateIntelligentUi(normalized).ok && Array.isArray(normalized?.nodes)) {
-        publish({ type: 'ui.commit', surfaceId: id, nodes: normalized.nodes });
-      } else abortSurface(id);
+      const normalized = input
+        ? (normalizeIntelligentUiArgs(input) as { nodes?: TurnUiNode[] })
+        : undefined;
+      const compiledValid =
+        normalized && validateIntelligentUi(normalized).ok && Array.isArray(normalized?.nodes);
+      const committedNodes = compiledValid ? normalized.nodes : previewValid ? previewNodes : null;
+      if (!committedNodes) {
+        abortSurface(id);
+        return null;
+      }
+      const commit = (nodes: TurnUiNode[]) => {
+        const validation = validateIntelligentUi({ version: 1, nodes });
+        publish({
+          type: 'ui.commit',
+          surfaceId: id,
+          nodes: validation.ok ? nodes : committedNodes,
+        });
+        return validation.ok ? nodes : committedNodes;
+      };
+      const hasPhotoQuery = committedNodes.some((node) => node.photoQuery);
+      if (!resolvePhotos || !hasPhotoQuery) {
+        return { nodes: commit(committedNodes) };
+      }
+      // Mirror the tool path: image lookups merge into the committed document
+      // for replay. The wait is bounded so a slow search never stalls the turn;
+      // a miss commits the query-only nodes exactly as the tool path does.
+      /* Resolvers merge images by mutating nodes in place; hand them a copy
+         so a validation failure can still fall back to the pristine
+         query-only document instead of a half-mutated one. */
+      const pristine = JSON.parse(JSON.stringify(committedNodes)) as TurnUiNode[];
+      const resolvable = JSON.parse(JSON.stringify(committedNodes)) as TurnUiNode[];
+      const commitWithFallback = (nodes: TurnUiNode[]) => {
+        const validation = validateIntelligentUi({ version: 1, nodes });
+        publish({
+          type: 'ui.commit',
+          surfaceId: id,
+          nodes: validation.ok ? nodes : pristine,
+        });
+        return validation.ok ? nodes : pristine;
+      };
+      const pending = Promise.race([
+        resolvePhotos(resolvable).catch(() => pristine),
+        new Promise<TurnUiNode[]>((resolve) => {
+          const timer = setTimeout(() => resolve(pristine), 2000);
+          timer.unref?.();
+        }),
+      ])
+        .then((nodes) => commitWithFallback(nodes))
+        .catch(() => pristine);
+      return { nodes: committedNodes, pending };
     },
     toolResult(id: string, ok: boolean, input?: unknown, textOffset = 0) {
       const activity = tools.get(id);

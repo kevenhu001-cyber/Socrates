@@ -99,3 +99,55 @@ test('malformed inline programs abort and leave the fence as client fallback', (
     ['ui.begin', 'ui.abort'],
   );
 });
+
+test('inline close falls back to validated preview nodes when the final program does not compile', () => {
+  const events = [];
+  const ctl = createTurnEventController((event) => events.push(event), 't-stop');
+  ctl.inlineUiOpen('i-stop', 5);
+  // Stream a valid slider inside a panel, but the panel never closes —
+  // the shape of a fence cut off mid-layout when the user presses Stop.
+  ctl.inlineUiBody(
+    'i-stop',
+    'const [q, setQ] = useState(10)\n<panel title="RLC">\n<slider bind={q} label="Q" min={1} max={20}/>\n',
+  );
+  const result = ctl.inlineUiClose('i-stop');
+  const commit = events.find((event) => event.type === 'ui.commit');
+  assert.ok(commit, 'usable preview controls must survive a truncated fence');
+  assert.deepEqual(commit.nodes.map((node) => node.type), ['panel', 'slider']);
+  assert.equal(events.some((event) => event.type === 'ui.abort'), false);
+  assert.equal(result.nodes.length, 2);
+});
+
+test('inline close merges bounded photo resolution into the commit', async () => {
+  const events = [];
+  const ctl = createTurnEventController((event) => events.push(event), 't-photo');
+  ctl.inlineUiOpen('i-photo', 0);
+  ctl.inlineUiBody('i-photo', '<panel title="P">\n<image query="bagels"/>\n</panel>\n');
+  const result = ctl.inlineUiClose('i-photo', async (nodes) => {
+    for (const node of nodes) {
+      if (node.photoQuery) {
+        node.images = [
+          { url: 'https://img.example/x.jpg', thumbnailUrl: 'https://img.example/t.jpg', title: 'x' },
+        ];
+        node.photoDone = true;
+      }
+    }
+    return nodes;
+  });
+  assert.ok(result.pending, 'photo-bearing commits resolve asynchronously');
+  const merged = await result.pending;
+  const commit = events.find((event) => event.type === 'ui.commit');
+  assert.ok(commit, 'commit publishes after the merge');
+  const gallery = commit.nodes.find((node) => node.photoQuery);
+  assert.equal(gallery.images.length, merged.find((node) => node.photoQuery).images.length);
+});
+
+test('inline close without photos commits synchronously', () => {
+  const events = [];
+  const ctl = createTurnEventController((event) => events.push(event), 't-sync');
+  ctl.inlineUiOpen('i-sync', 0);
+  ctl.inlineUiBody('i-sync', '<panel title="P">\n<text>hi</text>\n</panel>\n');
+  const result = ctl.inlineUiClose('i-sync');
+  assert.equal(result.pending, undefined);
+  assert.ok(events.find((event) => event.type === 'ui.commit'));
+});

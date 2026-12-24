@@ -204,6 +204,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
   /* Hoisted for the finalizer: the scanner itself is created once photos
      exists, but the flush must run on every exit path. */
   let inlineScanner: ReturnType<typeof createInlineUiFenceScanner> | null = null;
+  const pendingInlineCommits = new Set<Promise<unknown>>();
   try {
     /* ─── Tool-calling loop ─────────────────────────────────────────
      * The LLM may decide mid-stream to call a native tool. We run
@@ -322,8 +323,31 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
        the bytes appended to fullText, so its offsets are fullText coordinates. */
     let allowPhotosInline = false;
     let inlineSurfaceId: string | null = null;
+    let inlineSurfaceOffset = 0;
     let inlineSurfaceSeq = 0;
     let inlineBody = '';
+    /* Commits waiting on a bounded image lookup join the caption drain at
+       loop end, so turn.done never beats the merged nodes into the runtime. */
+    const stampInlineToolRecord = (
+      id: string,
+      textOffset: number,
+      nodes: import('@socrates/contracts').TurnUiNode[],
+    ) => {
+      /* Replay/shares/Android all rebuild surfaces from tool records. Stamping
+         the committed inline document as a render_intelligent_ui record keeps
+         every client on the existing wire contract — no client-side fallback
+         needs to know the fence ever was inline prose. Web dedups the surface
+         against this record by the shared id. */
+      executedToolCalls.push({
+        id,
+        name: TOOL_NAMES.renderIntelligentUi,
+        input: { version: 1, nodes },
+        textOffset,
+        output: null,
+        status: 'completed',
+        isError: false,
+      });
+    };
     inlineScanner =
       process.env.INTELLIGENT_UI_INLINE === '0'
         ? null
@@ -331,6 +355,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
             onOpen: (textOffset) => {
               inlineSurfaceSeq += 1;
               inlineSurfaceId = `inline-${turnId ?? 'turn'}-${inlineSurfaceSeq}`;
+              inlineSurfaceOffset = textOffset;
               inlineBody = '';
               turnEvents.inlineUiOpen(inlineSurfaceId, textOffset);
             },
@@ -343,7 +368,24 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
             },
             onClose: () => {
               if (!inlineSurfaceId) return;
-              turnEvents.inlineUiClose(inlineSurfaceId);
+              const closed = turnEvents.inlineUiClose(inlineSurfaceId, async (nodes) => {
+                // resolve mutates the array in place and returns void.
+                await photos.resolve(nodes, allowPhotosInline);
+                return nodes;
+              });
+              const id = inlineSurfaceId;
+              const offset = inlineSurfaceOffset;
+              if (closed) {
+                if (closed.pending) {
+                  const task = closed.pending.then((nodes) =>
+                    stampInlineToolRecord(id, offset, nodes),
+                  );
+                  pendingInlineCommits.add(task);
+                  void task.finally(() => pendingInlineCommits.delete(task));
+                } else {
+                  stampInlineToolRecord(id, offset, closed.nodes);
+                }
+              }
               inlineSurfaceId = null;
               inlineBody = '';
             },
@@ -960,11 +1002,14 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
      frames after the final event — pointless on this connection but still
      stamped for the reload. A short drain catches the common fast-finish
      without holding the stream open for a slow provider. */
-  if (pendingToolSummaries.size) {
+  if (pendingToolSummaries.size || pendingInlineCommits.size) {
     const drain = new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, 2500);
       timer.unref?.();
     });
-    await Promise.race([Promise.allSettled([...pendingToolSummaries]), drain]);
+    await Promise.race([
+      Promise.allSettled([...pendingToolSummaries, ...pendingInlineCommits]),
+      drain,
+    ]);
   }
 }
