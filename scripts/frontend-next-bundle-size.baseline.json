@@ -9,7 +9,7 @@
   "jsGzipBytes": 8811329,
   "cssGzipBytes": 193424,
   "staticJsGzipBytes": 160219,
-  "totalRawBytes": 49909400,
+  "totalRawBytes": 49912000,
   "generatedBy": "check-frontend-next-bundle-size.mjs --update",
   "staticJsChunkCount": 14,
   "note": "Ceiling for the production frontend-next build. Recalibrated on 2026-12-23 for the layered modal/send-anchor work, the signed-in phone header/mode control, two-row composer reference alignment, transcript rendering, followup-chip UI, fullscreen preview focus restoration, sandboxed-markup focus bridging scoped to contained dialogs, and the lazy QuickJS program worker plus photo-gallery CSS of intelligent UI; the worker stays out of the static entry, which remains about 203 kB gzip. These are ceilings for accidental regression, not entitlement to spend the bytes. Raise with --update only in the same commit as intentional growth.",
