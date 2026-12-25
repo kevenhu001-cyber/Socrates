@@ -1264,7 +1264,7 @@ html[data-show-grid='true'] .main {
     min-height: 40px;
     text-decoration: none;
     padding-inline: var(--sc-sp-2-5);
-    color: var(--sc-side-text-muted);
+    color: var(--sc-side-section);
     font-weight: var(--sc-weight-medium);
     font-size: var(--sc-fs-md);
     line-height: 1.25rem;
@@ -1311,7 +1311,7 @@ html[data-show-grid='true'] .main {
     min-height: var(--sc-control-touch);
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
-    color: var(--sc-side-text-muted);
+    color: var(--sc-dimmed);
     border-radius: var(--sc-radius-pill);
     text-decoration: none;
   }
@@ -1401,7 +1401,7 @@ html[data-show-grid='true'] .main {
     gap: 10px;
     border-radius: var(--sc-radius-control);
     font-size: var(--sc-fs-ui);
-    color: var(--sc-side-text-muted);
+    color: var(--sc-dimmed);
   }
   .drawer .accountTrigger :global(.mantine-Avatar-root) {
     flex: none;
@@ -1905,7 +1905,7 @@ html[data-show-grid='true'] .main {
     --sc-side-row: var(--sc-control);
     --sc-side-font: var(--sc-fs-md);
     --sc-side-indent: calc(var(--sc-side-pad) + var(--sc-side-icon) + var(--sc-sp-2));
-    --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 80%, transparent);
+    --sc-side-text-muted: var(--sc-text);
     --sc-side-gap: 1px;
     --sc-side-edge: var(--sc-sp-2);
     --sc-side-edge-end: var(--sc-sp-2);

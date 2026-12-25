@@ -2368,7 +2368,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--sc-sp-1);
+  gap: 0;
   padding-block: 0;
   color: var(--sc-message-action-ink, var(--sc-dimmed));
   opacity: 1;
@@ -2441,6 +2441,12 @@
   --color-text-secondary-ghost: var(--sc-text);
   --color-text-secondary-ghost-hover: var(--sc-text);
   --color-background-secondary-ghost-hover: var(--sc-active);
+}
+/* The overflow trigger sits one ink step below the primary actions,
+   matching the reference action row. */
+.bottom .moreAction {
+  --color-text-secondary-ghost: var(--sc-dimmed);
+  --color-text-secondary-ghost-hover: var(--sc-text);
 }
 
 /* Evidence belongs to the same lightweight action row as copy and feedback:

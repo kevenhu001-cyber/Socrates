@@ -1401,7 +1401,7 @@ function MessageActions({
       middlewares={{ shift: { padding: 12 }, size: actionMenuSize }}
     >
       <Menu.Target>
-        <TurnActionButton aria-label={more}>
+        <TurnActionButton aria-label={more} className={styles.moreAction}>
           <EllipsisIcon size={18} data-no-autosize />
         </TurnActionButton>
       </Menu.Target>
