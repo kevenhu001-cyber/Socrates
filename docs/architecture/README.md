@@ -30,11 +30,13 @@ Its architecture, conventions, and known feature gaps are documented in
 [`frontend-next/AGENTS.md`](../../frontend-next/AGENTS.md) and the root
 [`DESIGN.md`](../../DESIGN.md).
 
-The legacy Vite `frontend/` tree has been deleted. Several documents in this
-directory were written while that tree was current and still contain detailed
-legacy UI paths and guard names. Treat those passages as historical migration
-context unless they also describe server, package, or protocol behaviour that
-still exists. Do not resurrect legacy paths from them.
+The legacy Vite `frontend/` tree is not part of the repository — it is kept
+locally (git-ignored) as the reference baseline for `frontend-next/`, never
+built or deployed. Several documents in this directory were written while
+that tree was current and still contain detailed legacy UI paths and guard
+names. Treat those passages as historical migration context unless they
+also describe server, package, or protocol behaviour that still exists. Do
+not port legacy paths from them without checking `frontend-next/` first.
 
 ## Files in this directory
 

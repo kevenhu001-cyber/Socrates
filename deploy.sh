@@ -362,8 +362,8 @@ deploy_marketing_site() {
   fi
 }
 
-# Production SPA source. The legacy Vite tree has been retired; only the
-# React Router build is deployable.
+# Production SPA source. The legacy Vite frontend/ tree is local reference
+# only (git-ignored); only the React Router build is deployable.
 FRONTEND_DIR="${FRONTEND_DIR:-/home/ubuntu/User/Socrates/frontend-next}"
 SPA_DIST_SUBDIR="build/client"
 SERVER_DIR="${SERVER_DIR:-/home/ubuntu/User/Socrates/server}"

@@ -1,7 +1,8 @@
 # Socrates Web SPA
 
 > **Status: production frontend.** `deploy.sh` builds this React Router application.
-> The legacy Vite SPA has been retired; its design tokens, CSS owners, and architecture
+> The legacy Vite SPA (`frontend/`, local-only and git-ignored) is the reference
+> baseline, not the shipped app; its design tokens, CSS owners, and architecture
 > guards do not apply here.
 
 Run this application from `frontend-next/` with Node 22.12 or newer and an existing Socrates API

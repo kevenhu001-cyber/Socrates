@@ -17,10 +17,11 @@ made read [`docs/adr/`](docs/adr/README.md). Subtrees with their own contract:
 | `site/` | Static marketing/docs site (EN + `site/zh/`) on its own vhost. CSS/JS are served `immutable` — every referenced asset carries a `?cb=` version; bump it (via `scripts/sync-site-chrome.mjs` / `npm run site:sync`, or by hand for unlisted sheets) when changing them. | `npm run test:site` |
 | `prompts/` | Server-injected prompt text, one file per feature, loaded via `server/src/lib/prompts.ts`. A prompt string inside a service or route is a bug. | affected server tests |
 | `chat-demo/` | Vendored upstream DeepSeek web client — **read-only reference**. Never modify its contents; port ideas as new code. | — |
+| `frontend/` | **Local reference target, not the shipped frontend** — legacy Vite tree kept on disk as the design/behavior baseline for `frontend-next/`. Git-ignored (never committed); read for reference, port ideas as new code there. | — |
 
 Retired — do not resurrect or document as current components: `mobile/`,
-`capacitor/`, `open-connector/`, `apps/socrates/` (Expo), the `desktop/` web
-export, and the legacy Vite `frontend/` tree. `docs/audits/**` and `docs/plans/**` are dated snapshots, not current
+`capacitor/`, `open-connector/`, `apps/socrates/` (Expo), and the `desktop/` web
+export. `docs/audits/**` and `docs/plans/**` are dated snapshots, not current
 state.
 
 ## Never

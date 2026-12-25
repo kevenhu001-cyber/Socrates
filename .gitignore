@@ -12,6 +12,9 @@ server/dist.previous/
 server/.dist-next.*/
 server/dist.failed.*/
 
+# ── Retired legacy Vite frontend (local reference only, kept on disk) ──
+/frontend/
+
 # ── Android / Gradle ──
 android/.gradle/
 android/.kotlin/

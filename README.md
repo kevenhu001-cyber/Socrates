@@ -109,7 +109,7 @@ API_PORT=8080 npm run dev
 # Web: http://localhost:5180
 ```
 
-`frontend-next/` is the production web app (React Router); `deploy.sh` builds it. The legacy Vite SPA has been retired.
+`frontend-next/` is the production web app (React Router); `deploy.sh` builds it. The legacy Vite SPA (`frontend/`) is not shipped — it is kept locally (git-ignored) as the design/behavior reference for `frontend-next/`.
 
 The Vite development server can use a local API stub when the server is unavailable. For a complete local setup, connect to the running API.
 
