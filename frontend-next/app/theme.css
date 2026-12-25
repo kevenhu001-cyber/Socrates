@@ -578,7 +578,7 @@
     0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2%);
   /* Light chrome roles. Generic ghost hover matches the reference wash. */
   --sc-hover: var(--alpha-05);
-  --sc-side-text-muted: var(--sc-text);
+  --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 80%, transparent);
   --sc-side-section: #8f8f8f;
   --sc-side-new: rgb(0 0 0 / 5%);
   --sc-composer-icon-muted: #8f8f8f;
@@ -656,7 +656,7 @@
   --sc-skeleton-hi: var(--sc-float);
   /* Dark chrome roles. Generic ghost hover matches the reference wash. */
   --sc-hover: var(--alpha-10);
-  --sc-side-text-muted: var(--sc-text);
+  --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 80%, transparent);
   --sc-side-section: #afafaf;
   --sc-side-new: rgb(255 255 255 / 10%);
   --sc-composer-icon-muted: #afafaf;

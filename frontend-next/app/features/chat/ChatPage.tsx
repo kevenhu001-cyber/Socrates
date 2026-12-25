@@ -53,7 +53,7 @@ import {
   useOutletContext,
   useSearchParams,
 } from 'react-router';
-import { api, apiLegacy } from '../../lib/api';
+import { api } from '../../lib/api';
 import { platformShortcut } from '../../lib/shortcut';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
@@ -96,8 +96,6 @@ import { ResearchTimeline } from './ResearchExperience';
 import { isResearchDirective, RESEARCH_MODE } from './researchMode';
 import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
 import { useConversation, type QueuedPrompt } from './useConversation';
-import { FollowupChips } from './FollowupChips';
-import { buildReviewPrompt, mistakeKey, normalizeMistakeList } from '../learning/mistakes';
 import { useSendAnchor } from './useSendAnchor';
 import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
@@ -143,7 +141,6 @@ import {
   ImageCreateColorIcon,
   ResearchTelescopeColorIcon,
   CanvasScribbleColorIcon,
-  LearningIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 import composerUi from './composerUi.module.css';
@@ -602,7 +599,6 @@ function ConversationBody({
   noModel: boolean;
   modelLoadFailure: ReturnType<typeof useModels>['loadFailure'];
 }>) {
-  const t = useLanguage();
   const incognito = useIncognito((state) => state.on);
   const viewport = useRef<HTMLDivElement>(null);
   const viewportScrollToBottom = useRef<((behavior?: ScrollBehavior) => void) | null>(null);
@@ -927,12 +923,6 @@ function ConversationBody({
                   onWorkspace={openWorkspace}
                 />
               </div>
-              <p className={styles.disclaimer}>
-                {t({
-                  en: 'Socrates can make mistakes. Check important info.',
-                  zh: 'Socrates 可能会出错。请核查重要信息。',
-                })}
-              </p>
             </ThreadPrimitive.ViewportFooter>
           </ThreadPrimitive.Viewport>
         </ThreadPrimitive.Root>
@@ -1294,7 +1284,6 @@ function ConversationComposer({
   disabled,
   modelLoadFailure,
   followUp,
-  sessionId,
   conversation,
   initialPrompt,
   initialAutoSend = false,
@@ -1461,18 +1450,6 @@ function ConversationComposer({
     queryFn: fetchProjects,
     enabled: Boolean(projectId),
   });
-  /* Open mistakes power the home review chip: the same normalized cache the
-     learning center owns, fetched only while the composer is a fresh draft. */
-  const reviewMistakes = useQuery({
-    queryKey: mistakeKey,
-    queryFn: async ({ signal }) =>
-      normalizeMistakeList(await apiLegacy('/api/mistakes?limit=200', { signal })),
-    enabled: Boolean(userId && !incognito && !followUp),
-  });
-  const openReviewCount = (reviewMistakes.data?.items ?? []).filter(
-    (item) => !item.isResolved,
-  ).length;
-  const setMode = useChatOptions((state) => state.setMode);
   const project = projectId
     ? projects.data?.projects.find((item) => item.id === projectId)
     : undefined;
@@ -1762,64 +1739,6 @@ function ConversationComposer({
           scope={`${userId}:${draftKey}`}
           addLibraryFile={addLibraryFile}
         />
-      )}
-      <FollowupChips
-        sessionId={incognito ? undefined : sessionId}
-        hidden={Boolean(draft.trim()) || Boolean(attachmentCount) || disabled}
-        onPick={(prompt) => {
-          aui.composer.setText(prompt);
-          if (aui.composer.getState().canSend && !aui.thread.getState().isSendDisabled)
-            aui.composer.send();
-        }}
-      />
-      {!starter &&
-        !draft &&
-        !followUp &&
-        !conversation.running &&
-        !attachmentCount &&
-        !disabled &&
-        openReviewCount > 0 && (
-          <button
-            type="button"
-            className={styles.starter}
-            onClick={() => {
-              /* The loop closes in one tap: tutor mode plus the shared review
-                 handoff, sent through the composer's own follow-up path. */
-              setMode('tutor');
-              aui.composer.setText(buildReviewPrompt(t, { includeMistakesHint: true }));
-              if (aui.composer.getState().canSend && !aui.thread.getState().isSendDisabled)
-                aui.composer.send();
-            }}
-          >
-            <LearningIcon size={16} aria-hidden />
-            <span className={styles.starterLabel}>{t({ en: 'Review', zh: '复习' })}</span>
-            <span className={styles.starterText}>
-              {openReviewCount === 1
-                ? t({ en: '1 exercise waiting for you', zh: '1 道错题待复习' })
-                : t({
-                    en: `${openReviewCount} exercises waiting for you`,
-                    zh: `${openReviewCount} 道错题待复习`,
-                  })}
-            </span>
-            <span className={styles.starterHint}>{t({ en: 'Start', zh: '开始' })}</span>
-          </button>
-        )}
-      {starter && !draft && !followUp && !conversation.running && !attachmentCount && !disabled && (
-        <button
-          type="button"
-          key={starter.id}
-          className={styles.starter}
-          onClick={() => {
-            if (aui.composer.getState().text) return;
-            setComposerText(root.current, t(starter.example));
-            root.current?.querySelector('textarea')?.focus();
-          }}
-        >
-          <starter.Icon size={16} aria-hidden />
-          <span className={styles.starterLabel}>{t({ en: 'Example', zh: '示例' })}</span>
-          <span className={styles.starterText}>{t(starter.example)}</span>
-          <span className={styles.starterHint}>{t({ en: 'Click to fill', zh: '点击填入' })}</span>
-        </button>
       )}
       <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
         <ComposerPrimitive.Root

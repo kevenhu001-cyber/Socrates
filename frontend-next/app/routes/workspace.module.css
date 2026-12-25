@@ -108,7 +108,9 @@ html[data-show-grid='true'] .main {
   inset-block: 0;
   height: 100dvh;
   border: 0;
-  border-inline-end: 1px solid var(--sc-sidebar-line);
+  border-inline-end: 0;
+  /* 1px separator painted inside the box so rows keep the full rail width. */
+  box-shadow: inset -1px 0 0 var(--sc-sidebar-line);
   /* Match the AppShell content offset when the rail changes width. */
   transition: width var(--sc-motion-standard) var(--sc-ease-panel, ease-out);
 }
@@ -1905,7 +1907,7 @@ html[data-show-grid='true'] .main {
     --sc-side-row: 35px;
     --sc-side-font: var(--sc-fs-md);
     --sc-side-indent: calc(var(--sc-side-pad) + var(--sc-side-icon) + var(--sc-sp-2));
-    --sc-side-text-muted: var(--sc-text);
+    --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 80%, transparent);
     --sc-side-gap: 1px;
     --sc-side-edge: var(--sc-sp-2);
     --sc-side-edge-end: var(--sc-sp-2);
@@ -1949,10 +1951,10 @@ html[data-show-grid='true'] .main {
   }
   .rail .nav:not([data-collapsed]) .navRows {
     gap: 1px;
-    padding: 0 var(--sc-side-edge-end) 0 var(--sc-side-edge);
+    padding: 0 16px 0 6px;
   }
   .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
-    gap: 8px;
+    gap: 6px;
     height: var(--sc-side-row);
     min-height: var(--sc-side-row);
     padding: 6px 8px 6px 10px;
@@ -1979,11 +1981,11 @@ html[data-show-grid='true'] .main {
     background-color: var(--sc-nav-hover);
   }
   .rail .navScroll {
-    padding: 20px var(--sc-side-edge-end) 8px var(--sc-side-edge);
+    padding: 20px 16px 8px 6px;
     scrollbar-color: var(--sc-line) transparent;
   }
   .rail .navScroll > .recents + .recents {
-    margin-block-start: 24px;
+    margin-block-start: 20px;
   }
   .rail .drawerHeading {
     min-height: 36px;
@@ -1995,7 +1997,7 @@ html[data-show-grid='true'] .main {
   .rail .sectionLabel {
     align-self: center;
     height: auto;
-    min-height: var(--sc-side-row);
+    min-height: 36px;
     margin-inline-start: 6px;
     padding: 2px 4px;
     border-radius: var(--sc-radius-compact);
@@ -2004,13 +2006,27 @@ html[data-show-grid='true'] .main {
     line-height: var(--sc-leading-snug);
     font-weight: var(--sc-weight-regular);
   }
+  .rail .sectionHead .drawerAction,
+  .rail .sectionHead .sectionActions .chromeButton {
+    width: 24px;
+    height: 24px;
+  }
+  .rail .sectionHead .drawerAction svg,
+  .rail .sectionHead .sectionActions .chromeButton svg {
+    width: 16px;
+    height: 16px;
+  }
+  .rail .sectionHead .sectionActions .chromeButton {
+    --ai-color: var(--sc-dimmed);
+    color: var(--sc-dimmed);
+  }
   .rail .recentRow {
-    --action-gutter: 30px;
-    min-height: var(--sc-side-row);
+    --action-gutter: 24px;
+    min-height: 36px;
   }
   .rail .recentLink {
     gap: 8px;
-    min-height: var(--sc-side-row);
+    min-height: 36px;
     padding: 6px 8px 6px 10px;
     padding-inline-end: calc(var(--action-gutter) + 4px);
     border-radius: var(--sc-side-radius);
@@ -2021,9 +2037,13 @@ html[data-show-grid='true'] .main {
     letter-spacing: normal;
   }
   .rail .recentRow .recentAction {
-    --sc-icon-target: 28px;
-    width: 28px;
-    height: 28px;
+    --sc-icon-target: 20px;
+    width: 20px;
+    height: 20px;
+  }
+  .rail .recentRow .recentAction svg {
+    width: 16px;
+    height: 16px;
   }
   .rail .projectGroup > .recentLink {
     padding-inline-end: var(--sc-side-pad);
@@ -2047,7 +2067,7 @@ html[data-show-grid='true'] .main {
     display: none;
   }
   .rail .recentGroup {
-    margin-block-start: 4px;
+    margin-block-start: 3px;
   }
   .rail .recentGroup + .recentGroup {
     margin-block-start: 0;
@@ -2063,17 +2083,17 @@ html[data-show-grid='true'] .main {
   .rail .accountTrigger {
     color: var(--sc-dimmed);
     min-height: 48px;
-    gap: 10px;
+    gap: 8px;
     padding-inline: 8px;
-    border-radius: var(--sc-radius-control);
+    border-radius: var(--sc-radius-panel);
     font-size: var(--sc-side-font);
     line-height: 20px;
   }
   .rail .accountTrigger :global(.mantine-Avatar-root) {
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    min-height: 28px;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
     font-size: var(--sc-fs-2xs);
     font-weight: var(--sc-weight-bold);
   }
@@ -2237,9 +2257,9 @@ html[data-show-grid='true'] .main {
 
 /* Desktop navigation */
 .projectsEmpty {
-  margin: 0;
-  padding: 4px var(--sc-side-pad, var(--sc-sp-2-5));
-  color: var(--sc-faint);
+  margin: 3px 0 0;
+  padding: 8px var(--sc-side-pad, var(--sc-sp-2-5));
+  color: var(--sc-side-section);
   font-size: var(--sc-fs-md);
   line-height: 1.25rem;
 }
@@ -2325,10 +2345,10 @@ html[data-show-grid='true'] .main {
     gap: 8px;
   }
   :global([data-mantine-color-scheme='dark']) .rail .navHeaderActions .chromeButton {
-    --ai-color: #9c9c9c;
+    --ai-color: var(--sc-side-section);
     width: 36px;
     height: 36px;
-    color: #9c9c9c;
+    color: var(--sc-side-section);
   }
   :global([data-mantine-color-scheme='dark'])
     .rail
@@ -2342,12 +2362,12 @@ html[data-show-grid='true'] .main {
     .nav:not([data-collapsed])
     .navRows
     :is(.navLink, .newChat) {
-    gap: 8px;
+    gap: 6px;
     height: var(--sc-side-row);
     min-height: var(--sc-side-row);
     padding: 6px 8px 6px 10px;
     border-radius: var(--sc-side-radius);
-    color: var(--sc-nav-text);
+    color: var(--sc-side-text-muted);
     font-size: var(--sc-side-font);
     line-height: 22px;
     font-weight: 400;
@@ -2360,6 +2380,7 @@ html[data-show-grid='true'] .main {
     .newChat {
     border-radius: var(--sc-side-radius);
     background: var(--sc-side-new);
+    color: var(--sc-nav-text);
   }
   :global([data-mantine-color-scheme='dark'])
     .rail
@@ -2385,7 +2406,7 @@ html[data-show-grid='true'] .main {
     scrollbar-width: thin;
   }
   :global([data-mantine-color-scheme='dark']) .rail .navScroll > .recents + .recents {
-    margin-block-start: 24px;
+    margin-block-start: 20px;
   }
   :global([data-mantine-color-scheme='dark'])
     .rail
@@ -2395,13 +2416,13 @@ html[data-show-grid='true'] .main {
     color: var(--sc-side-section);
   }
   :global([data-mantine-color-scheme='dark']) .rail .projectsEmpty {
-    padding: 4px 10px;
-    color: var(--sc-faint);
+    padding: 8px 10px;
+    color: var(--sc-side-section);
     font-size: var(--sc-fs-md);
-    line-height: 22px;
+    line-height: 20px;
   }
   :global([data-mantine-color-scheme='dark']) .rail .recentGroup {
-    margin-block-start: 4px;
+    margin-block-start: 3px;
   }
   :global([data-mantine-color-scheme='dark']) .rail .recentGroup + .recentGroup {
     margin-block-start: 0;
@@ -2467,13 +2488,13 @@ html[data-show-grid='true'] .main {
     background: #333333;
   }
   :global([data-mantine-color-scheme='dark']) .rail .sectionHead .drawerAction {
-    width: 32px;
-    height: 32px;
-    color: #d4d4d4;
+    width: 24px;
+    height: 24px;
+    color: var(--sc-dimmed);
   }
   :global([data-mantine-color-scheme='dark']) .rail .sectionHead .drawerAction svg {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
   }
   :global([data-mantine-color-scheme='dark']) .rail .sectionLabel > svg {
     flex: none;
