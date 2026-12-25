@@ -2056,8 +2056,8 @@ html[data-show-grid='true'] .main {
     margin-block-start: 1px;
   }
   .rail .navFooter {
-    min-height: 72px;
-    padding: 8px 8px 12px;
+    min-height: 64px;
+    padding: 8px 6px;
     gap: 8px;
   }
   .rail .accountTrigger {
@@ -2367,8 +2367,9 @@ html[data-show-grid='true'] .main {
     .navRows
     :is(.navLink, .newChat)
     > svg {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
+    stroke-width: 1.5;
     color: currentColor;
   }
   .rail
@@ -2412,7 +2413,7 @@ html[data-show-grid='true'] .main {
     color: var(--sc-side-text-muted);
   }
   :global([data-mantine-color-scheme='dark']) .rail .recentRow .recentAction {
-    color: #8c8c8c;
+    color: var(--sc-dimmed);
   }
   :global([data-mantine-color-scheme='dark'])
     .rail
@@ -2434,7 +2435,7 @@ html[data-show-grid='true'] .main {
     height: 18px;
   }
   :global([data-mantine-color-scheme='dark']) .rail .accountTrigger {
-    color: #ededed;
+    color: var(--sc-dimmed);
   }
   :global([data-mantine-color-scheme='dark']) .rail .accountIdentity > strong {
     color: #ededed;
@@ -2476,14 +2477,14 @@ html[data-show-grid='true'] .main {
   }
   :global([data-mantine-color-scheme='dark']) .rail .sectionLabel > svg {
     flex: none;
-    color: #b0b0b0;
+    color: var(--sc-side-section);
   }
   :global([data-mantine-color-scheme='dark']) .sidebarMenu {
     padding: 8px;
-    border: 1px solid rgb(255 255 255 / 8%);
+    border: 1px solid rgb(255 255 255 / 15%);
     border-radius: var(--sc-radius-menu);
-    background-color: #2b2b2b;
-    box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+    background-color: #303030;
+    box-shadow: 0 4px 8px -2px rgb(0 0 0 / 10%);
   }
   :global([data-mantine-color-scheme='dark'])
     .sidebarMenu
