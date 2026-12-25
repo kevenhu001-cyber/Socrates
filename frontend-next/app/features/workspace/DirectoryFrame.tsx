@@ -4,7 +4,7 @@ import {
   SegmentedControl,
   type SegmentedControlProps,
 } from '@openai/apps-sdk-ui/components/SegmentedControl';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { EmptyState } from '../../ui/EmptyState';
 import { SearchIcon } from '../../ui/icons';
 import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
@@ -25,19 +25,25 @@ export function DirectorySearch({
   label,
   value,
   onChange,
+  className,
+  variant = 'soft',
+  size = '2xl',
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  className?: string;
+  variant?: ComponentProps<typeof Input>['variant'];
+  size?: ComponentProps<typeof Input>['size'];
 }) {
   return (
     <Input
-      className={styles.search}
+      className={className ? `${styles.search} ${className}` : styles.search}
       type="search"
       autoComplete="off"
-      variant="soft"
+      variant={variant}
       pill
-      size="2xl"
+      size={size}
       aria-label={label}
       placeholder={label}
       value={value}

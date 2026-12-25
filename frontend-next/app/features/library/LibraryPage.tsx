@@ -920,6 +920,7 @@ function LibraryScreen() {
                 >
                   <Menu.Target>
                     <Button
+                      color="secondary"
                       variant="outline"
                       pill
                       size="lg"

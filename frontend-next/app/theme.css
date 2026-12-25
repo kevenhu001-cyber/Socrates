@@ -691,7 +691,7 @@
   --sc-voice-confirm: var(--sc-action);
   --sc-composer-icon: #ffffff;
   --sc-phone-mode-muted: #b4b4b4;
-  --sc-phone-chat: #0e0e0e;
+  --sc-phone-chat: #000000;
   --sc-phone-editor: #212121;
   --sc-phone-editor-edge: transparent;
   --sc-phone-menu: #2a2a29;
@@ -705,7 +705,7 @@
   /* Plugins directory tabs ride the canvas as quiet #272727 pills. */
   --sc-phone-tab-thumb: #272727;
   --sc-phone-selected: #383838;
-  --sc-phone-backdrop: #111110;
+  --sc-phone-backdrop: #000000;
   /* Sheet depth comes from the raised cards and control wells rather than a
      separate black stage. */
   --sc-phone-sheet: var(--sc-canvas);
@@ -713,7 +713,7 @@
   --sc-pill: var(--sc-phone-control);
   --sc-phone-card: #212121;
   --sc-phone-drawer: #212121;
-  --sc-phone-drawer-base: #212121;
+  --sc-phone-drawer-base: #000000;
   --sc-phone-drawer-ink: #fff;
   /* The composer fill sits one step above the conversation canvas. */
   --sc-composer-bg: var(--sc-panel);
@@ -754,13 +754,12 @@
 
 @media (max-width: 47.999em) {
   :root {
-    /* The mobile chat header is compact. */
-    --sc-topbar-height: 61px;
+    /* The mobile chrome is a compact 52px header matching the reference. */
+    --sc-topbar-height: 52px;
   }
   :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
-    /* Every phone page canvas — chat, plugins, scheduled tasks — shares the
-       lifted #0e0e0e conversation stage; the desktop stage stays true black. */
-    --sc-canvas: #0e0e0e;
+    /* Phone pages share the reference true-black canvas. */
+    --sc-canvas: #000000;
   }
 }
 

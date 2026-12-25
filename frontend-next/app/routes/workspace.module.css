@@ -469,6 +469,32 @@ html[data-show-grid='true'] .main {
   border-radius: var(--sc-radius-pill);
   background: var(--sc-soft);
 }
+.recentSkeleton span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--sc-skeleton-hi, var(--sc-float)) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .recentSkeleton span::after {
+    animation: recent-loading-shimmer 3s linear infinite;
+  }
+}
+@keyframes recent-loading-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
 .recentSkeleton span:nth-child(1) {
   width: 26%;
   height: 8px;
@@ -840,13 +866,13 @@ html[data-show-grid='true'] .main {
 }
 .nav[data-collapsed] .navLink,
 .nav[data-collapsed] .newChat {
-  width: var(--sc-control-touch);
-  height: var(--sc-control);
+  width: 35px;
+  height: 35px;
   margin-inline: auto;
   padding: 0;
   gap: 0;
   justify-content: center;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--sc-radius-pill);
 }
 .nav[data-collapsed] .navLink > span,
 .nav[data-collapsed] .newChat > span {
@@ -860,12 +886,14 @@ html[data-show-grid='true'] .main {
   flex-direction: column;
   height: auto;
   gap: 6px;
-  padding: 8px 0;
+  padding: 12px 0;
   justify-content: center;
 }
-.nav[data-collapsed] .accountTrigger {
-  width: var(--sc-control-touch);
-  height: var(--sc-control-touch);
+.nav[data-collapsed] .navFooter .accountTrigger {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  margin-inline: auto;
   padding: 0;
   gap: 0;
   justify-content: center;
@@ -1116,7 +1144,7 @@ html[data-show-grid='true'] .main {
   }
 
   .shell[data-quiet-chrome] {
-    --sc-topbar-height: 61px;
+    --sc-topbar-height: 52px;
   }
   .shell[data-quiet-chrome] .header,
   .header[data-chat-header] {
@@ -1151,7 +1179,7 @@ html[data-show-grid='true'] .main {
 
   .drawer .navHeader {
     height: 56px;
-    padding-inline: var(--sc-sp-4) var(--sc-sp-2);
+    padding-inline: var(--sc-sp-4) 5px;
     color: var(--sc-nav-text);
   }
   .drawer .brand {
@@ -1170,7 +1198,7 @@ html[data-show-grid='true'] .main {
     color: var(--sc-side-text-muted);
   }
   .drawer .navHeaderActions {
-    gap: 4px;
+    gap: 0;
   }
   .drawer .navHeaderActions .chromeButton {
     width: var(--sc-control-touch);
@@ -1181,39 +1209,39 @@ html[data-show-grid='true'] .main {
     width: 20px;
     height: 20px;
   }
-  /* Keep the primary directory fixed; only projects and history scroll. */
   .phoneDirectory {
     display: grid;
-    flex: none;
-    padding: 2px var(--sc-sp-3) var(--sc-sp-2-5);
+    gap: 1px;
+    padding-block-end: 0;
   }
   .navScroll {
-    padding: var(--sc-sp-2-5) var(--sc-sp-3) var(--sc-sp-3);
-    gap: var(--sc-sp-2);
+    padding: 4px 16px 12px 6px;
+    gap: 20px;
     scrollbar-width: none;
   }
   .navScroll > .recents + .recents {
-    margin-block-start: var(--sc-sp-4);
+    margin-block-start: 0;
   }
   .navScroll > * {
     flex: none;
   }
   .phoneDirectory .navLink {
-    height: auto;
-    min-height: 46px;
-    padding-inline: var(--sc-sp-3);
-    gap: var(--sc-sp-2-5);
-    border-radius: var(--sc-radius-control);
+    height: 35px;
+    min-height: 35px;
+    padding: 6px 8px 6px 10px;
+    gap: 8px;
+    border-radius: 8px;
     color: var(--sc-side-text-muted);
-    font-size: var(--sc-fs-ui);
-    line-height: 1.25rem;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
   }
   .phoneDirectory .navLink:first-child {
-    font-weight: var(--sc-weight-medium);
+    font-weight: 400;
   }
   .phoneDirectory .navLink > svg {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
     color: inherit;
   }
   /* Keep both modes within thumb reach beside the account. */
@@ -1258,26 +1286,43 @@ html[data-show-grid='true'] .main {
   .drawerHeading {
     display: flex;
     align-items: center;
-    min-height: 40px;
+    min-height: 36px;
   }
   .drawerHeading .sectionLabel {
     flex: 1;
     height: auto;
-    min-height: 40px;
+    min-height: 36px;
+    margin-inline-start: 6px;
+    padding: 2px 4px;
+    border-radius: var(--sc-radius-compact);
     text-decoration: none;
-    padding-inline: var(--sc-sp-2-5);
     color: var(--sc-side-section);
     font-weight: var(--sc-weight-medium);
-    font-size: var(--sc-fs-md);
-    line-height: 1.25rem;
+    font-size: 14px;
+    line-height: 18px;
   }
   .drawer .drawerHeading:has(.drawerAction, .sectionActions) {
-    min-height: 44px;
+    min-height: 36px;
+  }
+  .drawer .sectionHead .sectionLabel > svg {
+    opacity: 0;
+    transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  }
+  .drawer .sectionHead:is(:hover, :focus-within, :has([aria-expanded='true']))
+    .sectionLabel
+    > svg {
+    opacity: 1;
+  }
+  .drawer .sectionHead:not(:hover, :focus-within, :has([aria-expanded='true']))
+    :is(.drawerAction, .sectionActions) {
+    opacity: 0;
+    pointer-events: none;
   }
   .drawer .projectsEmpty {
-    padding: 0 var(--sc-sp-2-5) 6px 22px;
-    font-size: var(--sc-fs-md);
-    line-height: 1.25rem;
+    padding: 8px 10px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--sc-side-section);
   }
   .drawer .projectEmpty {
     padding-inline-start: 38px;
@@ -1326,8 +1371,16 @@ html[data-show-grid='true'] .main {
     background: var(--sc-nav-active);
   }
   .recents .recentRow {
-    min-height: 44px;
-    border-radius: 14px;
+    position: relative;
+    min-height: 36px;
+    border-radius: 8px;
+  }
+  .drawer .recents .recentAction {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 0;
+    translate: 0 -50%;
+    margin: 0;
   }
   .recents .recentRow .recentLink[aria-current] {
     background: transparent;
@@ -1337,12 +1390,12 @@ html[data-show-grid='true'] .main {
     background: var(--sc-nav-active);
   }
   .recents .recentLink {
-    padding-inline: var(--sc-sp-2-5) var(--sc-sp-2);
-    gap: var(--sc-sp-2);
-    min-height: 44px;
-    border-radius: 14px;
-    font-size: var(--sc-fs-ui);
-    line-height: 1.25rem;
+    padding: 6px 40px 6px 10px;
+    gap: 8px;
+    min-height: 36px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 22px;
     color: var(--sc-side-text-muted);
   }
   /* Rows are clean text: the overflow action stays reachable for keyboard
@@ -1383,7 +1436,7 @@ html[data-show-grid='true'] .main {
   .navFooter {
     position: relative;
     gap: var(--sc-sp-2);
-    padding: var(--sc-sp-2) var(--sc-sp-2) calc(var(--sc-sp-2) + env(safe-area-inset-bottom));
+    padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
     background: var(--sc-sidebar);
   }
   .navFooter::before {
@@ -1399,10 +1452,11 @@ html[data-show-grid='true'] .main {
     --sc-avatar: color-mix(in srgb, var(--sc-nav-text) 10%, transparent);
     --sc-avatar-text: var(--sc-nav-text);
     min-height: 48px;
-    padding-inline: var(--sc-sp-2) var(--sc-sp-2);
-    gap: 10px;
-    border-radius: var(--sc-radius-control);
-    font-size: var(--sc-fs-ui);
+    padding-inline: 8px;
+    gap: 8px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 20px;
     color: var(--sc-dimmed);
   }
   .drawer .accountTrigger :global(.mantine-Avatar-root) {
@@ -1444,7 +1498,7 @@ html[data-show-grid='true'] .main {
      sheet and section dock. The header rides the stage; the main surface
      scrolls inside its rounded sheet. */
   .shell[data-tabbed] {
-    --sc-topbar-height: 64px;
+    --sc-topbar-height: 52px;
     display: flex;
     flex-direction: column;
     background: var(--sc-phone-backdrop);
@@ -1467,8 +1521,7 @@ html[data-show-grid='true'] .main {
     flex: none;
     gap: 12px;
     background: var(--sc-phone-backdrop);
-    padding-inline: max(var(--sc-view-gutter), env(safe-area-inset-left))
-      max(var(--sc-view-gutter), env(safe-area-inset-right));
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
   }
   .shell[data-tabbed] .header .chromeButton {
     width: var(--sc-control-touch);
@@ -1478,7 +1531,7 @@ html[data-show-grid='true'] .main {
     background: var(--sc-phone-well);
   }
   .shell:is([data-phone-chat], [data-quiet-chrome]) {
-    --sc-topbar-height: 61px;
+    --sc-topbar-height: 52px;
     --sc-phone-sheet: var(--sc-phone-chat);
     --sc-phone-backdrop: var(--sc-phone-chat);
     --sc-phone-well: transparent;
@@ -1487,6 +1540,10 @@ html[data-show-grid='true'] .main {
     border-radius: 0;
   }
   .shell[data-quiet-chrome] .header {
+    gap: 4px;
+    background: var(--sc-phone-chat);
+  }
+  .shell[data-tabbed]:not([data-flat-chrome]) .header {
     gap: 4px;
     background: var(--sc-phone-chat);
   }
@@ -1516,7 +1573,7 @@ html[data-show-grid='true'] .main {
     backdrop-filter: none;
   }
   .shell:is([data-phone-chat], [data-quiet-chrome]) .header {
-    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
   }
   .shell[data-phone-chat] .header {
     background: linear-gradient(var(--sc-phone-chat), transparent);
@@ -1961,7 +2018,7 @@ html[data-show-grid='true'] .main {
     border-radius: var(--sc-side-radius);
     color: var(--sc-side-text-muted);
     font-size: var(--sc-side-font);
-    line-height: 22px;
+    line-height: 20px;
     font-weight: var(--sc-weight-regular);
     letter-spacing: normal;
   }
@@ -2003,8 +2060,17 @@ html[data-show-grid='true'] .main {
     border-radius: var(--sc-radius-compact);
     color: var(--sc-side-section);
     font-size: var(--sc-side-font);
-    line-height: var(--sc-leading-snug);
-    font-weight: var(--sc-weight-regular);
+    line-height: 18px;
+    font-weight: var(--sc-weight-medium);
+  }
+  .rail .sectionHead .sectionLabel > svg {
+    opacity: 0;
+    transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  }
+  .rail .sectionHead:is(:hover, :focus-within, :has([aria-expanded='true']))
+    .sectionLabel
+    > svg {
+    opacity: 1;
   }
   .rail .sectionHead .drawerAction,
   .rail .sectionHead .sectionActions .chromeButton {
@@ -2151,8 +2217,8 @@ html[data-show-grid='true'] .main {
   /* Phone conversation header uses compact edge controls and a flexible title.
      Data attributes outrank the shell-wide header padding and gap sets. */
   .shell .header[data-chat-header][data-thread] {
-    gap: 8px;
-    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+    gap: 0;
+    padding-inline: max(4px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
   }
   .shell .header[data-chat-header][data-thread] > a,
   .shell .header[data-chat-header][data-thread] > button {
@@ -2178,7 +2244,7 @@ html[data-show-grid='true'] .main {
    control centred on a 36px pill track. */
 @media (max-width: 47.999em) {
   .shell[data-phone-chat] {
-    --sc-topbar-height: 48px;
+    --sc-topbar-height: 52px;
   }
   .shell[data-phone-chat] .header[data-chat-header]:not([data-thread]) {
     padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
@@ -2501,22 +2567,24 @@ html[data-show-grid='true'] .main {
     color: var(--sc-side-section);
   }
   :global([data-mantine-color-scheme='dark']) .sidebarMenu {
-    padding: 8px;
-    border: 1px solid rgb(255 255 255 / 15%);
-    border-radius: var(--sc-radius-menu);
-    background-color: #303030;
-    box-shadow: 0 4px 8px -2px rgb(0 0 0 / 10%);
+    padding: 10px;
+    border: 0;
+    border-radius: 16px;
+    background-color: rgb(48 48 48 / 90%) !important;
+    box-shadow:
+      inset 0 0 0 0.5px rgb(255 255 255 / 15%),
+      0 8px 16px -4px rgb(0 0 0 / 12%) !important;
   }
   :global([data-mantine-color-scheme='dark'])
     .sidebarMenu
     :global(.mantine-Menu-item) {
     position: relative;
-    min-height: 38px;
-    padding: 8px 12px;
+    min-height: 36px;
+    padding: 6px 10px;
     border-radius: 12px;
     color: #ededed;
-    font-size: 15px;
-    line-height: 22px;
+    font-size: 14px;
+    line-height: 20px;
   }
   :global([data-mantine-color-scheme='dark'])
     .sidebarMenu
@@ -2563,8 +2631,8 @@ html[data-show-grid='true'] .main {
   :global([data-mantine-color-scheme='dark'])
     .sidebarMenu
     :global(.mantine-Menu-itemLabel) {
-    font-size: 15px;
-    line-height: 22px;
+    font-size: 14px;
+    line-height: 20px;
   }
   :global([data-mantine-color-scheme='dark'])
     .sidebarMenu
@@ -2580,32 +2648,38 @@ html[data-show-grid='true'] .main {
     height: 20px;
   }
   :global([data-mantine-color-scheme='dark']) .sidebarMenu :global(.mantine-Menu-divider) {
-    margin: 8px 6px;
-    border-color: rgb(255 255 255 / 10%);
+    margin: 8px;
+    border-color: rgb(255 255 255 / 15%);
   }
   :global([data-mantine-color-scheme='dark']) .sidebarMenu :global(.mantine-Menu-label) {
     color: #a3a3a3;
     font-size: 12px;
   }
   :global([data-mantine-color-scheme='dark']) .accountMenuIdentity {
-    gap: 10px;
-    padding: 8px 10px 10px;
+    gap: 6px;
+    padding: 6px 10px;
   }
   :global([data-mantine-color-scheme='dark']) .accountMenuIdentity > :global(.mantine-Avatar-root) {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    min-height: 32px;
-    font-size: 12px;
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    min-height: 20px;
+    font-size: 10px;
+  }
+  :global([data-mantine-color-scheme='dark']) .accountMenuDetails {
+    gap: 0;
+    line-height: 1;
   }
   :global([data-mantine-color-scheme='dark']) .accountMenuDetails > strong {
-    color: #f2f2f2;
-    font-size: 16px;
-    font-weight: 500;
+    color: #ededed;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
   }
   :global([data-mantine-color-scheme='dark']) .accountMenuDetails > span {
-    color: #9f9f9f;
-    font-size: 13px;
+    color: #afafaf;
+    font-size: 12px;
+    line-height: 14px;
     text-transform: capitalize;
   }
   :global([data-mantine-color-scheme='dark']) .accountMenuChevron {
@@ -2626,11 +2700,7 @@ html[data-show-grid='true'] .main {
     background: radial-gradient(circle, var(--sc-hover) 0 18px, transparent 18.5px);
   }
   .shell[data-quiet-chrome][data-phone-chat] .header[data-chat-header] .chromeButton {
-    background: radial-gradient(
-      circle,
-      var(--sc-phone-editor, transparent) 0 18px,
-      transparent 18.5px
-    );
+    background: transparent;
   }
   .shell[data-quiet-chrome][data-phone-chat]
     .header[data-chat-header]
@@ -2652,11 +2722,7 @@ html[data-show-grid='true'] .main {
     background: transparent;
   }
   .shell[data-quiet-chrome][data-phone-chat] .header[data-chat-header] .headerSlot > button {
-    background: radial-gradient(
-      circle,
-      var(--sc-phone-editor, transparent) 0 18px,
-      transparent 18.5px
-    );
+    background: transparent;
   }
   .shell .header[data-chat-header] .headerSlot > button:is(:hover, :focus-visible, :active) {
     background: radial-gradient(circle, var(--sc-hover) 0 18px, transparent 18.5px);
@@ -2678,7 +2744,7 @@ html[data-show-grid='true'] .main {
    a 44px target without stretching desktop density. */
 @media (max-width: 47.999em) {
   .accountMenu {
-    width: calc(min(81vw, 330px) - 16px) !important;
+    width: 244px !important;
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {

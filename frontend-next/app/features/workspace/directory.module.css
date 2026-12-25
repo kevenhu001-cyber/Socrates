@@ -21,9 +21,9 @@
 .title {
   margin: 0;
   min-width: 0;
-  font-size: var(--sc-fs-3xl);
+  font-size: 1.5rem;
   font-weight: var(--sc-weight-medium);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }

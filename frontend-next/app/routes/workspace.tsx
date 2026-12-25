@@ -70,6 +70,7 @@ import { actionMenuSize, motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
 import { ActionHint } from '../ui/ActionHint';
+import { LoadingMark } from '../ui/LoadingMark';
 import { Spinner } from '../ui/Spinner';
 import { IconButton } from '../ui/IconButton';
 import { toast, Toaster } from '../ui/toast';
@@ -322,7 +323,7 @@ function WorkspaceNavigationShell({
       opened={drawerOpened}
       onClose={close}
       position="left"
-      size="min(81vw, 330px)"
+      size="260px"
       styles={{ content: { backgroundColor: 'var(--sc-sidebar)' } }}
       keepMounted
       closeOnEscape={false}
@@ -656,10 +657,8 @@ export default function Workspace() {
             aria-expanded={drawerOpened}
             aria-haspopup="dialog"
           >
-            {homePage ? (
+            {homePage || activeThread ? (
               <PanelIcon size={20} />
-            ) : activeThread ? (
-              <MobileMenuIcon size={24} />
             ) : pluginsPage || tasksPage ? (
               <SidebarIcon size={20} />
             ) : (
@@ -741,7 +740,7 @@ function BootOverlay({ pending, label }: Readonly<{ pending: boolean; label: str
   if (state === 'gone') return null;
   return (
     <div className={styles.bootOverlay} data-leaving={state === 'leaving' || undefined}>
-      <Spinner size={32} label={label} delayed={false} />
+      <LoadingMark size={56} label={label} />
     </div>
   );
 }
@@ -786,7 +785,7 @@ function Navigation({
     ? t({ en: 'Expand sidebar', zh: '展开侧边栏' })
     : t({ en: 'Collapse sidebar', zh: '收起侧边栏' });
   const collapseHint = `${collapseLabel} (${platformShortcut('Ctrl+\\')})`;
-  const historyLabel = t({ en: 'Recent and projects', zh: '最近对话与项目' });
+  const historyLabel = t({ en: 'Recents', zh: '最近' });
   const mode = useChatOptions((state) => state.mode);
   const modeLabel = t({ en: 'Conversation mode', zh: '对话模式' });
   const openHistory = () => {
@@ -807,6 +806,20 @@ function Navigation({
     <ActionHint key={label} label={label} side="right" disabled={!collapsed}>
       {node}
     </ActionHint>
+  );
+  const searchRow = rowTip(
+    searchHint,
+    <button
+      type="button"
+      className={styles.navLink}
+      onClick={onOpenSearch}
+      aria-label={search}
+      aria-keyshortcuts="Control+K Meta+K"
+      title={collapsed ? undefined : searchHint}
+    >
+      <SearchIcon size={20} />
+      <span>{search}</span>
+    </button>,
   );
   const directoryRows = (
     <>
@@ -888,7 +901,7 @@ function Navigation({
       })}
       <Menu
         position="right-start"
-        width={188}
+        width={196}
         offset={8}
         withinPortal
         alignItemsLabels="none"
@@ -996,7 +1009,6 @@ function Navigation({
         onClick={onNavigate}
       >
         <span>Socrates</span>
-        <ChevronDownIcon size={15} aria-hidden />
       </NavLink>
       <div className={styles.navHeaderActions}>
         {!collapsed && (
@@ -1041,42 +1053,42 @@ function Navigation({
     return (
       <div className={styles.nav} data-workspace-rail>
         {header}
-        <nav className={styles.phoneDirectory} aria-label={t({ en: 'Sections', zh: '栏目' })}>
-          <NavLink
-            to="/"
-            end
-            viewTransition
-            className={styles.navLink}
-            onClick={onNavigate}
-          >
-            <NewChatIcon />
-            <span>{newChat}</span>
-          </NavLink>
-          {primaryNavigation.map(({ path, title, Icon }) => (
+        <div className={styles.navScroll}>
+          <nav className={styles.phoneDirectory} aria-label={t({ en: 'Sections', zh: '栏目' })}>
             <NavLink
-              key={path}
-              to={path}
-              prefetch="intent"
-              viewTransition={path !== pluginNavigation.path}
+              to="/"
+              end
+              viewTransition
               className={styles.navLink}
               onClick={onNavigate}
             >
-              <Icon />
-              <span>{t(title)}</span>
+              <NewChatIcon />
+              <span>{newChat}</span>
             </NavLink>
-          ))}
-          <NavLink
-            to="/more"
-            prefetch="intent"
-            viewTransition
-            className={styles.navLink}
-            onClick={onNavigate}
-          >
-            <MoreAppsIcon />
-            <span>{more}</span>
-          </NavLink>
-        </nav>
-        <div className={styles.navScroll}>
+            {primaryNavigation.map(({ path, title, Icon }) => (
+              <NavLink
+                key={path}
+                to={path}
+                prefetch="intent"
+                viewTransition={path !== pluginNavigation.path}
+                className={styles.navLink}
+                onClick={onNavigate}
+              >
+                <Icon />
+                <span>{t(title)}</span>
+              </NavLink>
+            ))}
+            <NavLink
+              to="/more"
+              prefetch="intent"
+              viewTransition
+              className={styles.navLink}
+              onClick={onNavigate}
+            >
+              <MoreAppsIcon />
+              <span>{more}</span>
+            </NavLink>
+          </nav>
           {account && <SidebarProjects user={account.id} close={onNavigate} />}
           {(account || loading) && (
             <RecentConversations user={account?.id ?? ''} close={onNavigate} mobile />
@@ -1108,37 +1120,8 @@ function Navigation({
             <span>{newChat}</span>
           </NavLink>,
         )}
-        {collapsed &&
-          rowTip(
-            searchHint,
-            <button
-              type="button"
-              className={styles.navLink}
-              onClick={onOpenSearch}
-              aria-label={search}
-              aria-keyshortcuts="Control+K Meta+K"
-              title={searchHint}
-            >
-              <SearchIcon size={20} />
-              <span>{search}</span>
-            </button>,
-          )}
-        {directoryRows}
-        {collapsed &&
-          rowTip(
-            t(projectNavigation.title),
-            <NavLink
-              to={projectNavigation.path}
-              prefetch="intent"
-              viewTransition
-              onClick={onNavigate}
-              className={styles.navLink}
-              aria-label={t(projectNavigation.title)}
-            >
-              <ProjectsIcon size={20} />
-              <span>{t(projectNavigation.title)}</span>
-            </NavLink>,
-          )}
+        {collapsed && searchRow}
+        {!collapsed && directoryRows}
         {collapsed && account && (
           <Popover
             opened={historyOpen}
@@ -2067,7 +2050,7 @@ function RecentConversations({
         className={`${styles.drawerHeading} ${styles.sectionHead}`}
       >
         <p className={styles.sectionLabel}>
-          {byProject ? label : t({ en: 'Recent', zh: '最近' })}
+          {byProject ? label : t({ en: 'Recents', zh: '最近' })}
         </p>
         {user && !mobile && (
           <Group gap={mobile ? 0 : 2} className={styles.sectionActions}>
@@ -2686,7 +2669,7 @@ function AccountMenu({
         opened={opened}
         onChange={setOpened}
         position="top-start"
-        width={272}
+        width={244}
         offset={8}
         middlewares={{ flip: true, shift: { padding: 8 }, size: actionMenuSize }}
       >
@@ -2712,7 +2695,7 @@ function AccountMenu({
           {account && (
             <>
               <div className={styles.accountMenuIdentity}>
-                <ProfileAvatar name={name} size={32} />
+                <ProfileAvatar name={name} size={20} />
                 <div className={styles.accountMenuDetails}>
                   <strong title={name}>{name}</strong>
                   {(account.tier || (account.email && account.email !== name)) && (

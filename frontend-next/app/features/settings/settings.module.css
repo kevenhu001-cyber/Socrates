@@ -1,5 +1,5 @@
 .page {
-  --settings-rail: clamp(248px, 20vw, 304px);
+  --settings-rail: 260px;
   --settings-section-gap: 2rem;
   --settings-inset: clamp(1.25rem, 3vw, 3rem);
   height: 100%;
@@ -10,14 +10,14 @@
   background: var(--sc-desktop-chat, var(--sc-canvas));
 }
 .pageIntro {
-  margin-block-end: var(--sc-sp-10);
+  margin-block-end: 32px;
 }
 .pageIntro h1 {
   margin: 0;
-  font-size: var(--sc-fs-3xl);
-  font-weight: var(--sc-weight-medium);
-  line-height: var(--sc-leading-tight);
-  letter-spacing: -0.02em;
+  font-size: 1.5rem;
+  font-weight: var(--sc-weight-regular);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 .pageIntro p {
   margin: var(--sc-sp-1-5) 0 0;
@@ -40,12 +40,13 @@
   overscroll-behavior: contain;
 }
 .search {
-  --input-soft-background-color: color-mix(in srgb, var(--sc-text) 5%, transparent);
-  --input-soft-border-color-focus: color-mix(in srgb, var(--sc-text) 16%, transparent);
+  --input-outline-border-color: color-mix(in srgb, var(--sc-text) 15%, transparent);
+  --input-outline-border-color-hover: color-mix(in srgb, var(--sc-text) 24%, transparent);
+  --input-outline-border-color-focus: color-mix(in srgb, var(--sc-text) 34%, transparent);
   --input-placeholder-text-color: var(--sc-placeholder);
 }
-.search[data-variant='soft']:not([data-disabled]):hover {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc-text) 7%, transparent);
+.search[data-variant='outline']:not([data-disabled]) {
+  background: transparent;
 }
 .search input {
   min-inline-size: 0;
@@ -101,7 +102,7 @@
     color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .returnLink {
-  margin-block-end: var(--sc-sp-2);
+  margin-block-end: var(--sc-sp-4);
 }
 .returnLink:dir(rtl) svg {
   transform: scaleX(-1);
@@ -356,7 +357,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sc-sp-2) var(--sc-sp-4);
-  margin-block-end: var(--sc-sp-3);
+  min-height: 52px;
+  margin-block-end: 0;
+  padding-block-end: 6px;
 }
 .sectionIntro {
   flex: 1 1 12rem;
@@ -364,54 +367,63 @@
 }
 .sectionIntro h2 {
   margin: 0;
-  font-size: var(--sc-fs-md);
-  line-height: 1.45;
-  font-weight: var(--sc-weight-bold);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
 }
 .sectionIntro p,
 .preferenceCopy p {
-  margin: 0.2rem 0 0;
+  margin: 4px 0 0;
   color: var(--sc-dimmed);
-  font-size: var(--sc-fs-sm);
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 20px;
 }
 .sectionIntro p {
-  max-inline-size: 60ch;
+  display: none;
 }
 .preference,
 .record {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sc-sp-2) var(--sc-sp-4);
+  gap: 4px 24px;
   min-inline-size: 0;
-  padding-block: var(--sc-sp-2-5);
+  padding-block: 12px;
 }
 .preference {
   flex-wrap: wrap;
 }
 .preferenceGroup {
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 0;
 }
 .preferenceGroup > p {
   margin-block-start: var(--sc-sp-3-5);
 }
-.preferenceGroup .preference ~ .preference,
-.record + .record {
-  border-block-start: 1px solid var(--sc-line-soft);
+.preferenceGroup .preference:not(:last-child)::after,
+.record:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: 1px;
+  background: rgb(255 255 255 / 15%);
+  pointer-events: none;
 }
 .preferenceCopy {
   flex: 1 1 9rem;
   min-inline-size: 0;
-  font-size: var(--sc-fs-md);
-  line-height: 1.5;
+  padding-block: 2px;
+  font-size: 14px;
+  line-height: 20px;
 }
 .preferenceTitle {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sc-sp-1) var(--sc-sp-2);
-  font-weight: var(--sc-weight-medium);
+  font-weight: 500;
+  line-height: 20px;
 }
 .preferenceTitle label {
   cursor: pointer;
@@ -624,6 +636,27 @@
   min-inline-size: 0;
   max-inline-size: 100%;
 }
+.preferenceSelect {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-soft);
+  color: var(--sc-text);
+  font-size: var(--sc-fs-md);
+  line-height: 18px;
+  gap: 4px;
+}
+.preferenceSelect:hover {
+  background: var(--sc-hover);
+}
+:global([data-mantine-color-scheme='dark']) .preferenceSelect {
+  border-color: rgb(255 255 255 / 15%);
+  background: #303030;
+}
+:global([data-mantine-color-scheme='dark']) .preferenceSelect:hover {
+  background: #3a3a3a;
+}
 .preferenceControl > *,
 .segments {
   max-inline-size: 100%;
@@ -723,27 +756,18 @@
 }
 @media (min-width: 48em) {
   .sectionIntro h2 {
-    font-size: var(--sc-fs-base);
-    font-weight: var(--sc-weight-medium);
-  }
-  .sectionIntro p,
-  .preferenceCopy p {
-    font-size: var(--sc-fs-md);
+    font-size: 16px;
+    font-weight: 500;
   }
   .preference {
-    min-height: 4rem;
-  }
-  .preferenceCopy {
-    font-size: var(--sc-fs-ui);
-  }
-  .preferenceTitle {
-    font-weight: var(--sc-weight-regular);
+    min-height: 0;
   }
 }
 @media (max-width: 47.999em) {
   .page {
-    --settings-inset: 1rem;
+    --settings-inset: 20px;
     --settings-section-gap: 1.25rem;
+    --sc-topbar-height: 52px;
     grid-template: 'topbar' auto 'panel' minmax(0, 1fr) / 1fr;
   }
   .page[data-index] {
@@ -758,6 +782,7 @@
     align-items: center;
     min-height: calc(var(--sc-topbar-height) + env(safe-area-inset-top));
     padding-block-start: env(safe-area-inset-top);
+    padding-inline: 4px calc(4px + env(safe-area-inset-right));
     grid-template-columns: 44px minmax(0, 1fr) 44px;
     background: var(--sc-canvas);
   }
@@ -815,15 +840,31 @@
     transform: scaleX(-1);
   }
   .panel {
-    padding-block-start: var(--sc-sp-5);
+    padding-block-start: 20px;
     border: 0;
     border-radius: 0;
     background: var(--sc-canvas);
   }
+  .pageIntro {
+    margin-block-end: 32px;
+  }
+  .sectionHeader {
+    min-height: 52px;
+    margin-block-end: 0;
+    padding-block-end: 6px;
+  }
+  .sectionIntro h2 {
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 24px;
+  }
+  .sectionIntro p {
+    display: none;
+  }
   .preferenceGroup {
     border-block-start: 0;
-    border-radius: var(--sc-radius-panel);
-    background: var(--sc-group);
+    border-radius: 0;
+    background: transparent;
   }
   .usageGroup {
     border-radius: var(--sc-radius-panel);
@@ -832,7 +873,23 @@
   }
   .preferenceGroup .preference,
   .preferenceGroup .record {
-    padding-inline: var(--sc-sp-3-5);
+    gap: 4px 24px;
+    padding: 12px 0;
+    padding-inline: 0;
+  }
+  .preferenceCopy {
+    flex: 1 1 0;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .preferenceCopy p {
+    margin-block-start: 4px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .preferenceTitle {
+    font-weight: 500;
+    line-height: 20px;
   }
   .preferenceGroup .preference ~ .preference,
   .preferenceGroup .record + .record {
@@ -841,16 +898,21 @@
   }
   .preferenceGroup .preference ~ .preference::before,
   .preferenceGroup .record + .record::before {
+    content: none;
+  }
+  .preferenceGroup .preference:not(:last-child)::after,
+  .preferenceGroup .record:not(:last-child)::after {
     content: '';
     position: absolute;
-    inset-block-start: 0;
-    inset-inline: 0.875rem;
-    border-block-start: 1px solid var(--sc-line-soft);
+    inset-inline: 0;
+    inset-block-end: 0;
+    height: 1px;
+    background: rgb(255 255 255 / 15%);
     pointer-events: none;
   }
   .preferenceGroup > p,
   .preferenceGroup > .status {
-    padding-inline: var(--sc-sp-3-5);
+    padding-inline: 0;
   }
   .preferenceControl:has(.nameEdit, .modelForm) {
     inline-size: 100%;
@@ -937,5 +999,15 @@
   .tab,
   .returnLink {
     transition: none;
+  }
+}
+
+@media (max-width: 47.999em) {
+  .preferenceControl [role='button'] {
+    min-height: 36px;
+    min-width: 0;
+  }
+  .preferenceSelect {
+    min-height: 36px;
   }
 }

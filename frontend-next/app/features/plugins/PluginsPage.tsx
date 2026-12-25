@@ -31,8 +31,8 @@ import {
   AlertIcon,
   ArrowLeftIcon,
   ArrowUpRightIcon,
+  ChevronDownIcon,
   EllipsisIcon,
-  GearIcon,
   InfoIcon,
   PluginsIcon,
   PlusIcon,
@@ -416,58 +416,68 @@ export default function PluginsPage() {
   );
   const search = (
     <DirectorySearch
+      className={styles.headerSearch}
       label={t({ en: 'Search plugins', zh: '搜索插件' })}
       value={query}
       onChange={setQuery}
+      variant="outline"
+      size="lg"
     />
+  );
+  const connectionsLabel = t({ en: 'My connections', zh: '我的连接' });
+  const manageMenu = (
+    <Menu position="bottom-end" width={200}>
+      <Menu.Target>
+        <button
+          type="button"
+          className={styles.manageButton}
+          aria-label={t({ en: 'Plugin settings', zh: '插件设置' })}
+        >
+          <span>{t({ en: 'Manage', zh: '管理' })}</span>
+          <ArrowUpRightIcon size={15} aria-hidden />
+        </button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item
+          leftSection={<ReloadIcon size={16} />}
+          onClick={() => void connectorsQuery.refetch()}
+        >
+          {t({ en: 'Refresh plugins', zh: '刷新插件' })}
+        </Menu.Item>
+        <Menu.Item
+          leftSection={<PluginsIcon size={16} />}
+          onClick={() => {
+            setQuery('');
+            setTab('connected');
+          }}
+        >
+          {connectionsLabel}
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   );
   const connectionCandidates = connectors.filter(
     (connector) =>
       canConnect(connector) && !isConnected(connector) && !isAwaitingAuthorization(connector),
   );
-  const connectionsLabel = t({ en: 'My connections', zh: '我的连接' });
   const heading = (
     <header className={styles.header}>
       <Title order={1} className={styles.title}>
         {t({ en: 'Plugins', zh: '插件' })}
       </Title>
+      {!mobile && search}
       <div className={styles.headerActions}>
-        <Menu position="bottom-end" width={200}>
-          <Menu.Target>
-            <IconButton aria-label={t({ en: 'Plugin settings', zh: '插件设置' })}>
-              <GearIcon size={20} />
-            </IconButton>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item
-              leftSection={<ReloadIcon size={16} />}
-              onClick={() => void connectorsQuery.refetch()}
-            >
-              {t({ en: 'Refresh plugins', zh: '刷新插件' })}
-            </Menu.Item>
-            <Menu.Item
-              leftSection={<PluginsIcon size={16} />}
-              onClick={() => {
-                setQuery('');
-                setTab('connected');
-              }}
-            >
-              {connectionsLabel}
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
         <Menu position="bottom-end" width={256} classNames={{ dropdown: styles.addMenu }}>
           <Menu.Target>
             <SdkButton
               color="primary"
               pill
-              uniform={mobile || undefined}
-              size={mobile ? '2xl' : 'lg'}
-              className={mobile ? styles.addPlugin : undefined}
+              size="lg"
+              className={styles.addPlugin}
               aria-label={t({ en: 'Add plugin', zh: '添加插件' })}
             >
-              <PlusIcon size={mobile ? 20 : 18} />
-              {!mobile && t({ en: 'Add plugin', zh: '添加插件' })}
+              {t({ en: 'Add', zh: '添加' })}
+              <ChevronDownIcon size={16} aria-hidden />
             </SdkButton>
           </Menu.Target>
           <Menu.Dropdown>
@@ -494,8 +504,9 @@ export default function PluginsPage() {
       {detail && !mobile ? (
         detail
       ) : (
-        <Stack gap={mobile ? '1.25rem' : 'lg'} className={styles.body}>
+        <Stack gap={mobile ? '1.25rem' : 8} className={styles.body}>
           {mobile && mobileHeaderSlot ? createPortal(heading, mobileHeaderSlot) : heading}
+          {mobile && <div className={styles.mobileSearch}>{search}</div>}
 
           {data && !configured ? (
             <Alert
@@ -581,7 +592,7 @@ export default function PluginsPage() {
                 {connectionsLabel}
               </DirectorySegments.Option>
             </DirectorySegments>
-            <div className={styles.toolbarSearch}>{search}</div>
+            {manageMenu}
           </div>
 
           <div className={styles.results}>

@@ -262,7 +262,7 @@
   text-align: center;
   font-size: var(--greeting-size);
   line-height: var(--greeting-leading, 1.1667);
-  letter-spacing: -0.02em;
+  letter-spacing: normal;
   font-family: var(--sc-font-display);
   font-weight: var(--sc-weight-regular);
   color: var(--sc-text);
@@ -1389,8 +1389,11 @@
   --color-background-primary-solid-hover: var(--sc-composer-send-hover);
   --color-background-primary-solid-active: var(--sc-composer-send-active);
   --color-text-primary-solid: var(--sc-composer-send-ink);
-  --color-background-disabled: var(--sc-send-disabled-bg);
-  --color-text-disabled: var(--sc-send-disabled-ink);
+  --color-background-disabled: var(--sc-composer-send);
+  --color-text-disabled: var(--sc-composer-send-ink);
+}
+.sendButton:disabled {
+  opacity: 0.5;
 }
 .sendControl .sendButton {
   width: 36px;
@@ -2976,7 +2979,7 @@
     --sc-placeholder: var(--sc-phone-muted, var(--sc-dimmed));
   }
   .transcript {
-    width: min(calc(100% - 2 * var(--sc-sp-4)), var(--sc-content-width));
+    width: min(calc(100% - 52px), var(--sc-content-width));
   }
   .footer {
     width: min(calc(100% - 32px), var(--sc-content-width));
@@ -3305,10 +3308,6 @@
   .mobileSettingsTrigger:is(:focus-visible, [aria-expanded='true']) > span {
     background: var(--sc-phone-selected, var(--sc-phone-control));
     color: inherit;
-  }
-  /* Empty state swaps the disabled send arrow for the blue voice disc. */
-  .composer:not([data-draft]) .sendControl .sendButton:disabled {
-    display: none;
   }
   /* The effort chip rides the right edge of the flexible model column,
      directly beside the trailing voice and send controls. */
@@ -7038,7 +7037,7 @@ button.surfaceEntityAction {
 
   /* Keep the invitation and editor centered as a pair in the reading pane. */
   .viewport[data-empty] {
-    gap: var(--sc-sp-8);
+    gap: var(--sc-sp-6);
     padding-block: var(--sc-sp-3) clamp(4rem, 14dvh, 8rem);
   }
 
@@ -7163,25 +7162,32 @@ button.surfaceEntityAction {
   .footer[data-empty] {
     padding-block: 0 max(var(--sc-sp-6), env(safe-area-inset-bottom));
   }
-  .thread .footer[data-empty],
-  .thread .footer:not([data-empty]) {
-    width: min(calc(100% - 32px), var(--sc-content-width));
+  .thread .footer[data-empty] {
+    width: min(calc(100% - 42px), var(--sc-content-width));
+    margin-inline: 16px auto;
     padding-block-end: max(var(--sc-sp-6), env(safe-area-inset-bottom));
   }
-  :global([data-mantine-color-scheme='dark']) .composer:not([data-voice]) {
-    --sc-shadow-composer: var(--sc-shadow-phone-composer);
+  .thread .footer:not([data-empty]) {
+    width: min(calc(100% - 32px), var(--sc-content-width));
+    margin-inline: auto;
+    padding-block-end: max(var(--sc-sp-6), env(safe-area-inset-bottom));
+  }
+  :global([data-mantine-color-scheme='dark']) .thread .footer .composer:not([data-voice]) {
+    --sc-composer-bg: var(--sc-desktop-field);
+    --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 20%);
   }
   .composer:not([data-voice]),
   .composer:not([data-voice])[data-layout='stacked'] {
     min-height: 84px;
-    padding: 9px 3px 7px;
+    padding: 9px 4px 7px;
     gap: 4px 0;
+    grid-template-rows: auto 36px;
     grid-template-areas:
       'input input input input input'
       'add model context options send';
     grid-template-columns: auto minmax(0, 1fr) auto auto auto;
     border: 0;
-    border-radius: var(--sc-radius-composer);
+    border-radius: var(--sc-radius-chat-field);
     background: var(--sc-composer-bg, var(--sc-panel));
     box-shadow: var(--sc-shadow-composer, none);
   }
@@ -7197,8 +7203,9 @@ button.surfaceEntityAction {
   .composer:not([data-voice])[data-layout='stacked'] .input {
     align-self: start;
     align-items: center;
-    min-height: 26px;
-    padding: 2px 12px 0;
+    min-height: 28px;
+    margin-inline: -4px;
+    padding: 2px 14px 0 15px;
   }
   .composer:not([data-voice]) .input textarea {
     font-size: var(--sc-fs-base);
@@ -7291,21 +7298,32 @@ button.surfaceEntityAction {
     width: 20px;
     height: 20px;
   }
-  .composer:not([data-draft]) .sendControl .sendButton:disabled {
-    display: none;
-  }
 
   /* Phone conversation header: new chat 36px at x=8,
      sidebar 36px at x=52, title control 36px from x=104 (15/20 medium),
      share 36px at x=346. The title sits left of centre next to the leading
      buttons instead of floating in the middle of the bar. */
+  .mobileThreadBar {
+    gap: 0;
+  }
+  .threadNewChat {
+    flex: none;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    margin: 0;
+    color: var(--sc-phone-muted, var(--sc-dimmed));
+  }
+  .threadNewChat svg {
+    width: 20px;
+    height: 20px;
+  }
   .mobileThreadTitleButton {
     position: static;
     translate: none;
     flex: 0 1 auto;
     justify-content: flex-start;
-    margin-inline-start: 8px;
-    max-width: calc(100% - 44px);
+    margin-inline-start: 12px;
+    max-width: calc(100% - 148px);
     min-height: var(--sc-control);
     height: var(--sc-control);
     padding: 0 12px;
@@ -7313,9 +7331,9 @@ button.surfaceEntityAction {
     border-radius: var(--sc-radius-row);
   }
   .mobileThreadTitleText {
-    font-size: var(--sc-fs-ui);
+    font-size: 15px;
     font-weight: var(--sc-weight-medium);
-    line-height: 1.3333;
+    line-height: 20px;
   }
   .mobileThreadTrail {
     gap: 8px;
@@ -7377,10 +7395,10 @@ button.surfaceEntityAction {
 /* ── Desktop dark conversation: pill field, blue author bubble ───────── */
 @media (min-width: 48em) {
   :global([data-mantine-color-scheme='dark']) .threadHeader {
-    padding-inline: 10px 8px;
+    padding-inline: 16px 8px;
   }
   :global([data-mantine-color-scheme='dark']) .threadHeader .threadActions {
-    margin-inline-end: -12px;
+    margin-inline-end: 0;
   }
   /* Keep extra conversation tools one hover or focus stop away, leaving the
      header as quiet as the reference: title on the left, share on the right. */
@@ -7400,7 +7418,9 @@ button.surfaceEntityAction {
     }
   }
   :global([data-mantine-color-scheme='dark']) .threadTitleButton {
-    padding: 0 8px;
+    gap: 6px;
+    padding: 0 12px;
+    border-radius: var(--sc-radius-row);
   }
   :global([data-mantine-color-scheme='dark']) .transcript {
     padding-block: var(--sc-sp-8) var(--sc-sp-4);
@@ -7414,7 +7434,7 @@ button.surfaceEntityAction {
     background: var(--sc-desktop-bubble, #173e76);
     color: var(--sc-desktop-bubble-ink, #f6fafe);
     font-size: var(--sc-fs-base);
-    line-height: 1.5;
+    line-height: 1.625;
   }
   :global([data-mantine-color-scheme='dark']) .message[data-author='user'] .userMessage {
     background: var(--sc-desktop-bubble, #173e76);

@@ -660,7 +660,7 @@ test('scheduled task starters begin an AI scheduling conversation', async ({ pag
   expect(errors).toEqual([]);
 });
 
-test('directory skeletons stay calm while loading', async ({ page }) => {
+test('directory skeletons shimmer while loading', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   let releaseFiles = () => {};
   const holdFiles = new Promise<void>((resolve) => {
@@ -678,10 +678,14 @@ test('directory skeletons stay calm while loading', async ({ page }) => {
     return {
       name: style.animationName,
       image: style.backgroundImage,
+      duration: style.animationDuration,
+      timing: style.animationTimingFunction,
     };
   });
-  expect(sweep.name).toBe('none');
-  expect(sweep.image).toBe('none');
+  expect(sweep.name).not.toBe('none');
+  expect(sweep.image).toContain('linear-gradient');
+  expect(sweep.duration).toBe('3s');
+  expect(sweep.timing).toBe('linear');
   releaseFiles();
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
   expect(errors).toEqual([]);
@@ -757,7 +761,7 @@ test('learning dashboard shows empty learning states across narrow and desktop w
   expect(errors).toEqual([]);
 });
 
-test('mobile settings detail groups preferences into continuous cards', async ({
+test('mobile settings detail keeps preferences in a flat full-width list', async ({
   page,
 }, testInfo) => {
   const { errors } = await fixture(page);
@@ -775,28 +779,30 @@ test('mobile settings detail groups preferences into continuous cards', async ({
       radius: Number.parseFloat(styles.borderTopLeftRadius),
     };
   });
-  expect(groupStyles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+  expect(groupStyles.backgroundColor).toBe('rgba(0, 0, 0, 0)');
   expect(groupStyles.borderTopWidth).toBe('0px');
-  expect(groupStyles.radius).toBeGreaterThanOrEqual(12);
+  expect(groupStyles.radius).toBe(0);
   const rows = group.locator(':scope > div');
   await expect(rows).toHaveCount(2);
   const groupBox = await group.boundingBox();
   const rowBox = await rows.first().boundingBox();
   expect(rowBox!.width).toBe(groupBox!.width);
-  const separator = await rows.nth(1).evaluate((element) => {
+  const separator = await rows.first().evaluate((element) => {
     const rowStyles = getComputedStyle(element);
-    const lineStyles = getComputedStyle(element, '::before');
+    const lineStyles = getComputedStyle(element, '::after');
     return {
       rowBorderTopWidth: rowStyles.borderTopWidth,
-      lineBorderTopWidth: lineStyles.borderTopWidth,
+      lineHeight: lineStyles.height,
       lineLeft: Number.parseFloat(lineStyles.left),
       lineRight: Number.parseFloat(lineStyles.right),
+      lineBackground: lineStyles.backgroundColor,
     };
   });
   expect(separator.rowBorderTopWidth).toBe('0px');
-  expect(separator.lineBorderTopWidth).toBe('1px');
-  expect(separator.lineLeft).toBeGreaterThan(0);
-  expect(separator.lineRight).toBeGreaterThan(0);
+  expect(separator.lineHeight).toBe('1px');
+  expect(separator.lineLeft).toBe(0);
+  expect(separator.lineRight).toBe(0);
+  expect(separator.lineBackground).toBe('rgba(255, 255, 255, 0.15)');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -1750,10 +1756,10 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     await expect(recentLoader).toBeVisible();
     await expect(recentLoader.locator('span')).toHaveCount(4);
     await expectViewportCentered('Loading workspace');
-    const arc = workspaceLoader.locator('circle').last();
-    await expect(arc).toHaveCSS('animation-timing-function', 'linear');
+    const shimmer = workspaceLoader.locator('span[aria-hidden="true"]');
+    await expect(shimmer).toHaveCSS('animation-timing-function', 'cubic-bezier(0.4, 0, 0.2, 1)');
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(arc).toHaveCSS('animation-name', 'none');
+    await expect(shimmer).toHaveCSS('animation-name', 'none');
     await expectViewportCentered('Loading workspace');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await recentLoader.evaluate((element) => element.setAttribute('data-test-continuous', ''));
@@ -1787,8 +1793,12 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     expect(skeletonStyle.names).toContain('recent-loading-in');
     expect(skeletonStyle.names).not.toContain('recent-loading-pulse');
     expect(skeletonStyle.delay).toBe('0.16s');
-    expect(skeletonStyle.bars[0].name).toBe('none');
-    expect(skeletonStyle.bars[1].delay).toBe('0s');
+    for (const bar of skeletonStyle.bars) {
+      expect(bar.name).toContain('recent-loading-shimmer');
+      expect(bar.duration).toBe('3s');
+      expect(bar.timing).toBe('linear');
+      expect(bar.delay).toBe('0s');
+    }
     expect(
       await recentLoader
         .locator('span')
@@ -1828,8 +1838,8 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
         rowBackground: row.backgroundColor,
       };
     });
-    /* Desktop dark rows use the reference rail's 10px selection radius. */
-    expect(linkStyle.radius).toBe('10px');
+    /* Desktop dark rows use the reference rail's 8px selection radius. */
+    expect(linkStyle.radius).toBe('8px');
     expect(linkStyle.background).not.toBe('rgba(0, 0, 0, 0)');
     expect(linkStyle.rowBackground).toBe('rgba(0, 0, 0, 0)');
 
@@ -2194,7 +2204,7 @@ test('empty mobile composer rests as a two-row card and grows after the first li
   const composer = page.locator('[data-composer-root]');
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
-  /* Reference composer geometry: 84px for the two resting rows. */
+  /* Phone composer keeps the compact two-row layout. */
   await expect.poll(height).toBe(84);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const inputBox = await input.boundingBox();
@@ -3908,8 +3918,10 @@ test('searches and opens a conversation by keyboard', async ({ page }) => {
   await page.goto('/');
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('draft in progress');
-  await expect(page.getByRole('button', { name: 'Search chats' })).toBeVisible();
-  await page.getByRole('button', { name: 'Search chats' }).click();
+  const sidebar = page.getByRole('navigation', { name: 'Navigation' });
+  const search = sidebar.getByRole('button', { name: 'Search chats' });
+  await expect(search).toBeVisible();
+  await search.click();
   const dialog = page.getByRole('dialog', { name: 'Search' });
   await expect(dialog).toBeVisible();
   const input = dialog.getByRole('combobox', { name: 'Search' });
@@ -3918,9 +3930,11 @@ test('searches and opens a conversation by keyboard', async ({ page }) => {
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
-  await expect(page.getByRole('button', { name: 'Search chats' })).toBeFocused();
+  await expect(search).toBeFocused();
   await expect(composer).toHaveValue('draft in progress');
-  await page.getByRole('button', { name: 'Search chats' }).click();
+  await sidebar.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect(search.getByText('Search chats')).toBeHidden();
+  await search.click();
   await expect(input).toBeFocused();
   await input.fill('long');
   const option = dialog.getByRole('option', { name: /Long conversation/ });
@@ -4110,9 +4124,7 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       const thread = page.locator('[data-chat-viewport]').locator('..');
       await expect(thread).toHaveCSS('background-color', await cssVarColor(page, '--sc-canvas'));
       if (colorScheme === 'dark')
-        expect(await cssVarColor(page, '--sc-canvas')).toBe(
-          width < 768 ? 'rgb(14, 14, 14)' : 'rgb(0, 0, 0)',
-        );
+        expect(await cssVarColor(page, '--sc-canvas')).toBe('rgb(0, 0, 0)');
       await page.screenshot({
         path: testInfo.outputPath(`home-${width}-${colorScheme}.png`),
         animations: 'disabled',
@@ -4444,7 +4456,7 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await expect(composer).toBeVisible();
   const shell = page.locator('[data-composer-root]');
-  await expect.poll(async () => Math.round((await shell.boundingBox())?.height ?? 0)).toBe(48);
+  await expect.poll(async () => Math.round((await shell.boundingBox())?.height ?? 0)).toBe(52);
   /* The desktop home composer uses the shared reading measure: the editor,
      model entry and tools trigger sit on the same line, with model selection
      absent from the top bar. */
@@ -4488,9 +4500,6 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   await expect
     .poll(async () => composer.evaluate((element) => getComputedStyle(element).textIndent))
     .not.toBe('0px');
-  await expect(
-    page.getByRole('button', { name: /Paint a watercolor of a seaside lighthouse at sunrise/ }),
-  ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('home-quiet-composer.png'),
     animations: 'disabled',
@@ -4712,7 +4721,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
   expect(emptyEditorTone.slice(0, 3)).toEqual(
-    parseRgb(await cssVarColor(page, '--sc-phone-editor')),
+    parseRgb(await cssVarColor(page, '--sc-desktop-field')),
   );
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
@@ -4725,11 +4734,13 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(voice).toBeVisible();
   await expect(voiceShortcut).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
-  /* The empty composer trims the trailing pair to just the mic;
-     the send arrow appears once a draft exists. */
+  /* The empty composer keeps the reference blue send disc disabled beside
+     the mic; it enables once a draft exists. */
   await expect(page.getByRole('button', { name: 'Start dictation' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Record voice message' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(0);
+  const send = page.getByRole('button', { name: 'Send message' });
+  await expect(send).toBeVisible();
+  await expect(send).toBeDisabled();
   for (const control of [tools, voice]) {
     expectTouchTarget(await control.boundingBox());
   }
@@ -4740,7 +4751,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(input).toBeFocused();
   await expect(voice).toBeVisible();
   await input.fill('Hello');
-  await expect(page.getByRole('button', { name: 'Send message' })).toBeEnabled();
+  await expect(send).toBeEnabled();
   await expect(voice).toBeHidden();
   await input.clear();
   await expect(voice).toBeVisible();
@@ -4849,6 +4860,9 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     () => document.documentElement.scrollWidth > window.innerWidth,
   );
   expect(overflows).toBe(false);
+  /* Let the route cross-fade settle before changing the viewport; a resize
+     during an active View Transition aborts it with a browser error. */
+  await page.waitForTimeout(350);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();

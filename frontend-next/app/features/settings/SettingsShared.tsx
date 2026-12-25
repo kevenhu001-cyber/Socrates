@@ -121,6 +121,7 @@ export function PreferenceSelect<T extends string>({
       variant="ghost"
       pill
       block={false}
+      triggerClassName={styles.preferenceSelect}
       dropdownIconType="chevronDown"
       size="md"
       align="end"

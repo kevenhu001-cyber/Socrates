@@ -17,6 +17,7 @@ import {
   MemoryIcon,
   ModelIcon,
   NotificationIcon,
+  PanelIcon,
   SearchIcon,
   SecurityIcon,
   XmarkIcon,
@@ -266,9 +267,9 @@ export default function SettingsPage() {
             className={styles.back}
             aria-label={index ? closeLabel : t({ en: 'Back to settings', zh: '返回设置目录' })}
           >
-            {index ? <XmarkIcon size={18} /> : <ArrowLeftIcon size={18} />}
+            {index ? <XmarkIcon size={18} /> : <PanelIcon size={20} />}
           </ButtonLink>
-          {pageTitle}
+          {index && pageTitle}
         </header>
       )}
       <nav
@@ -311,7 +312,7 @@ export default function SettingsPage() {
           ref={input}
           className={styles.search}
           type="search"
-          variant="soft"
+          variant="outline"
           pill
           size={mobile ? '2xl' : 'lg'}
           startAdornment={<SearchIcon size={16} />}
@@ -396,12 +397,10 @@ export default function SettingsPage() {
       {showPane && (
         <div className={styles.panel} ref={pane} role="region" aria-labelledby="settings-heading">
           <div key={active} className={styles.panelContent} data-settings-section={active}>
-            {!mobile && (
-              <header className={styles.pageIntro}>
-                {pageTitle}
-                <p>{t(detail.description)}</p>
-              </header>
-            )}
+            <header className={styles.pageIntro}>
+              {pageTitle}
+              <p>{t(detail.description)}</p>
+            </header>
             <View key={active} />
           </div>
         </div>

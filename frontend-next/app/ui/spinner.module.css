@@ -3,24 +3,25 @@
   place-items: center;
   flex: none;
   vertical-align: middle;
+  contain: layout paint style;
 }
 
-/* Only the arc moves. The track and the status slot retain the same bounds
-   throughout the loop, including the first frame and static motion modes. */
+/* Only the rotation moves. The track and the status slot retain the same
+   bounds throughout the loop, including the first frame and static motion
+   modes. The stepped cadence matches the reference 2s/60-step spinner. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .spinner[data-delayed] {
     animation: global(sc-fade-in) var(--sc-motion-loading-in) var(--sc-ease-out)
       var(--sc-loading-delay) backwards;
   }
 
-  .arc {
-    transform-origin: center;
-    animation: spin 900ms linear infinite;
+  .spinner {
+    animation: spin 2s steps(60, end) infinite;
   }
 }
 
 @keyframes spin {
   to {
-    transform: rotate(1turn);
+    transform: rotate(360deg);
   }
 }

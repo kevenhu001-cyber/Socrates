@@ -1,0 +1,53 @@
+.mark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  vertical-align: middle;
+}
+
+.base {
+  width: 100%;
+  height: 100%;
+  color: color-mix(in srgb, var(--sc-text) 45%, transparent);
+}
+
+.shimmer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    112deg,
+    transparent 22%,
+    color-mix(in srgb, var(--sc-text) 4%, transparent) 38%,
+    color-mix(in srgb, var(--sc-text) 48%, transparent) 49%,
+    color-mix(in srgb, var(--sc-text) 8%, transparent) 56%,
+    transparent 74%
+  );
+  background-repeat: no-repeat;
+  background-size: 220% 100%;
+  background-position: 140% 0;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+:global([data-mantine-color-scheme='dark']) .base {
+  color: color-mix(in srgb, var(--sc-text) 68%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .shimmer {
+    animation: shimmer 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 140% 0;
+  }
+  100% {
+    background-position: -105% 0;
+  }
+}

@@ -24,8 +24,35 @@
 .scSkeletonLine {
   display: block;
   position: relative;
+  overflow: hidden;
   border-radius: var(--sc-radius-pill);
   background: var(--sc-skeleton-base);
+}
+.scSkeletonLine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--sc-skeleton-hi) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .scSkeletonLine::after {
+    animation: sc-skeleton-shimmer 3s linear infinite;
+  }
+}
+@keyframes sc-skeleton-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .scSkeletonGroup {

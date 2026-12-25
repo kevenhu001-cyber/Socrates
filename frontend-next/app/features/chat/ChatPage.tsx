@@ -276,9 +276,7 @@ function HomeTitle() {
   );
 }
 
-/* The mode choice belongs to the moment a conversation starts. Phones carry
-   it in the header; on the desktop home it sits under the invitation, where
-   the same control would otherwise hide two levels deep in the More menu. */
+/* Keep the mode choice in the phone header and above the desktop invitation. */
 function HomeModeSwitch() {
   const mobile = useMediaQuery('(max-width: 47.999em)');
   if (mobile) return null;
@@ -379,6 +377,16 @@ function ThreadHeader({
           {title}
         </Title>
         <div className={styles.mobileThreadBar} data-thread-actions>
+          <IconButton
+            className={styles.threadNewChat}
+            aria-label={newChatLabel}
+            title={newChatLabel}
+            onClick={() => {
+              void navigate('/', { state: { newDraft: true }, viewTransition: true });
+            }}
+          >
+            <NewChatIcon size={20} />
+          </IconButton>
           <Menu position="bottom-end" width={244} returnFocus={!findOpen}>
             <Menu.Target>
               <button
