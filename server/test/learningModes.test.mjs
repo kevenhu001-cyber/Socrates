@@ -18,11 +18,11 @@ describe('RN-6 learning-mode prompts', () => {
     for (const mode of LEARNING_MODE_IDS) {
       const prompt = await getLearningModePrompt(mode);
       assert.ok(prompt, `missing section for ${mode}`);
-      assert.match(prompt, /Reply in the language the learner is using/);
-      assert.match(prompt, /The selected mode narrows the current learning activity/);
+      assert.doesNotMatch(prompt, /Reply in the language|Answer language/);
+      assert.match(prompt, /latest explicit request/);
+      assert.match(prompt, /priority over the client lesson stage/);
       assert.doesNotMatch(prompt, /<(?:quiz|practice|flashcard|correct|o)[ >]/);
-      assert.ok(prompt.length < 4_000, `${mode} prompt grew to ${prompt.length}`);
-      assert.doesNotMatch(prompt, /[—–]/, `${mode} prompt uses a dash the server policy forbids`);
+      assert.ok(prompt.length < 1_000, `${mode} prompt grew to ${prompt.length}`);
     }
   });
 
@@ -33,6 +33,8 @@ describe('RN-6 learning-mode prompts', () => {
     assert.match(prompt, /preferring multiple choice unless free response is requested/);
     assert.match(prompt, /answer key and explanations in the native card's fields/);
     assert.match(prompt, /withhold an unattempted answer unless requested/);
+    assert.match(prompt, /resolve_mistake.*exact mistakeId.*independently/);
+    assert.match(prompt, /Keep stored answers private before the attempt/);
   });
 
   test('recall asks for 3-5 native flashcards with a tool-free fallback', async () => {
@@ -96,10 +98,8 @@ describe('answer-language preference', () => {
     assert.match(buildReplyLanguageTurn('en'), /^\[Answer language: English; server-owned\]/);
   });
 
-  test('a pinned language overrides the language of sources and the message', () => {
-    const block = buildReplyLanguageTurn('en');
-    assert.match(block, /whatever language the user's message, the tool results or the sources use/);
-    assert.match(block, /Keep code, identifiers, URLs and quoted source text unchanged/);
+  test('the turn supplies only the language setting, not a competing formatting policy', () => {
+    assert.equal(buildReplyLanguageTurn('en'), '[Answer language: English; server-owned]');
   });
 
   test('the payload accepts the three known values only', () => {

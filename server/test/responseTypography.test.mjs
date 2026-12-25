@@ -10,21 +10,11 @@ import {
 } from '../src/lib/chatPolicy.js';
 
 function assertProseDefaults(prompt) {
-  assert.match(prompt, /Do not use colons as casual prose transitions or section lead-ins/);
-  assert.match(prompt, /Avoid unnecessary em dashes, en dashes, double hyphens/);
-  assert.match(prompt, /Default to flowing prose paragraphs/);
-  assert.match(prompt, /never wrap ordinary words, metaphors, or abstract nouns in scare quotes/);
-  assert.match(prompt, /For explanations in any mode/);
-  assert.match(prompt, /Do not compress essential reasoning merely to be brief/);
-  assert.match(prompt, /important equations on their own display lines/i);
-  assert.match(prompt, /make the decisive idea tangible/);
-  assert.match(prompt, /one concrete example, a small thought experiment, or a precise analogy/);
-  assert.match(prompt, /Use a list only when the user requests one/);
-  assert.match(prompt, /Follow explicit requests for length, depth, format, or punctuation/);
-  assert.match(
-    prompt,
-    /Preserve required tool, learning-card, code, math, citation, and other structured syntax/,
-  );
+  assert.match(prompt, /Prefer connected paragraphs/);
+  assert.match(prompt, /Follow explicit requests for language, length, depth, format or punctuation/);
+  assert.match(prompt, /complete sentences.*colons or dashes/);
+  assert.match(prompt, /Use LaTeX: `\$\.\.\.\$` inline and `\$\$\.\.\.\$\$` for display/i);
+  assert.doesNotMatch(prompt, /Do not use colons|three or more items|scare quotes|bullet walls/);
 }
 
 test('new conversations receive Chinese prose punctuation without changing code and exact data', () => {
@@ -36,18 +26,12 @@ test('new conversations receive Chinese prose punctuation without changing code 
   const result = appendFinalOutputConstraints(messages);
   const prompt = result[0].content;
   assert.match(prompt, /Chinese prose, use full-width Chinese punctuation: ，。！？；：（）/);
-  assert.match(prompt, /human-readable labels and descriptions in interactive UI cards/);
+  assert.match(prompt, /prose and UI labels/);
   assert.match(prompt, /Keep English passages in normal English punctuation/);
-  /* The preservation list grew (XML and scaffold tag syntax sit between JSON
-     and OpenUI syntax), so pin the guarantee — every one of these stays
-     verbatim — instead of one exact sentence. */
-  assert.match(prompt, /Preserve code, inline code, JSON[^.]*OpenUI syntax/);
-  assert.match(
-    prompt,
-    /URLs, email addresses, file paths, version numbers, decimal points, mathematical notation, exact quotations/,
-  );
-  assert.match(prompt, /Markdown structural syntax must remain ASCII/);
-  assert.match(prompt, /Follow an explicit user request for different punctuation/);
+  assert.match(prompt, /Preserve exact quotations and required syntax.*ASCII Markdown/);
+  for (const literal of ['code', 'JSON', 'OpenUI', 'URLs', 'paths', 'numbers', 'tool data']) {
+    assert.ok(prompt.includes(literal), literal);
+  }
   assert.ok(prompt.endsWith(FINAL_OUTPUT_CONSTRAINTS));
   assertProseDefaults(prompt);
   assert.equal(result[1], user);
@@ -108,9 +92,7 @@ test('saved formatting blocks receive current prose defaults without changing fr
   assert.ok(outbound.includes(identity));
   assert.ok(outbound.endsWith(FINAL_OUTPUT_CONSTRAINTS));
   assert.equal(outbound.split(RESPONSE_TYPOGRAPHY_MARKER).length, 2);
-  assert.match(outbound, /revision 2/);
-  assert.match(outbound, /他说：“先理解‘概念’，再练习。”/);
-  assert.match(outbound, /点击“Settings”（设置）继续。/);
+  assert.match(outbound, /paired quotes “…” ‘…’ without added spaces/);
   assert.doesNotMatch(
     outbound,
     /Old formatting|detailed, rich, self-contained explanation|你好!|见到你,/,

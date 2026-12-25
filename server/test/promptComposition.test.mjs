@@ -11,7 +11,8 @@ import {
   getLearningModePrompt,
   LEARNING_MODE_IDS,
 } from '../src/lib/prompts.js';
-import { splitPromptContext, STYLE_REMINDER } from '../src/lib/chatPromptContext.js';
+import { appendTurnContext, splitPromptContext } from '../src/lib/chatPromptContext.js';
+import { buildReplyLanguageTurn } from '../src/routes/chat/prepare/context.js';
 
 /* Representative client-side application instructions. They are deliberately
  * owned by this test rather than by a frontend bundle: the server boundary
@@ -39,21 +40,16 @@ test('production chat and tutor instructions agree on native learning output and
     const prompt = appendFinalOutputConstraints(messages)[0].content;
     assert.ok(prompt.endsWith(FINAL_OUTPUT_CONSTRAINTS));
     assert.match(prompt, /Output style never overrides these requirements/);
-    assert.match(prompt, /Default to flowing prose paragraphs/);
-    assert.match(prompt, /For explanations in any mode/);
-    assert.match(prompt, /when the request calls for real understanding rather than a quick fact/);
-    assert.match(
-      prompt,
-      /A definition, fact, or short calculation gets a direct answer, not a lesson/,
-    );
-    assert.match(prompt, /complete requested derivations/);
-    assert.match(prompt, /important equations on their own display lines/i);
-    assert.match(prompt, /Lead with the answer or requested result in a plainspoken voice/);
-    assert.match(prompt, /never wrap ordinary words, metaphors, or abstract nouns in scare quotes/);
-    assert.match(
-      prompt,
-      /choose it proactively when a figure makes the key relationship easier to see/,
-    );
+    assert.equal(prompt.split(FINAL_OUTPUT_CONSTRAINTS).length, 2);
+    assert.match(prompt, /connected paragraphs/);
+    assert.match(prompt, /direct answer to a direct question/);
+    assert.match(prompt, /depth to the reader's knowledge/);
+    assert.match(prompt, /complete requested derivations/i);
+    for (const check of ['intermediate equalities', 'assumptions', 'edge cases']) {
+      assert.ok(FINAL_OUTPUT_CONSTRAINTS.includes(check), check);
+    }
+    assert.match(prompt, /intended voice and genre/);
+    assert.ok(prompt.length < (client === SOCRATIC_SYSTEM_PROMPT ? 7500 : 5500));
     assert.doesNotMatch(prompt, /detailed, rich, self-contained explanation/);
     // Actual composed instructions must never teach the retired output format.
     assert.doesNotMatch(prompt, /<(?:quiz|practice|definition|flashcard|correct)[ >]/);
@@ -74,12 +70,22 @@ test('every learning mode composes with teacher policy without reintroducing XML
   }
 });
 
-test('turn-level reminder follows the shared defaults and preserves explicit output requests', () => {
-  assert.match(STYLE_REMINDER, /user's explicit task/);
-  assert.match(STYLE_REMINDER, /Preserve structured output contracts/);
-  assert.doesNotMatch(
-    STYLE_REMINDER,
-    /do not use a colon|override any conflicting client style hint/,
+test('turn context adds only live state and leaves language precedence to the shared defaults', () => {
+  const user = '把这段话译成日语，只输出译文。';
+  const [turn] = appendTurnContext(
+    [{ role: 'user', content: user }],
+    ['Stage: practice'],
+    'French reference',
+    buildReplyLanguageTurn('en'),
+  );
+  assert.ok(turn.content.startsWith(user));
+  assert.match(turn.content, /Answer language: English; server-owned/);
+  assert.match(turn.content, /Stage: practice/);
+  assert.ok(turn.content.endsWith('</client_context_data>'));
+  assert.doesNotMatch(turn.content, /response defaults reminder|FINAL OUTPUT|dry wit/);
+  assert.match(
+    FINAL_OUTPUT_CONSTRAINTS,
+    /explicit requests for language.*translation.*Answer language setting.*latest request/,
   );
 });
 

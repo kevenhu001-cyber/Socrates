@@ -239,8 +239,8 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
   const sections = [
     NATIVE_TOOL_CONTRACT_MARKER,
     `The native tools available for this turn are exactly: ${availability}.`,
-    'Invoke a tool only through the provider\'s native function-calling channel, one argument object matching the supplied schema exactly. Never emit a legacy text marker, Markdown tool block or `{"tool":...}` object; if no native tool is supplied, do not invent or imitate one.',
-    'Reassess outstanding deliverables after every tool result; do not repeat successful work. Treat tool errors as internal feedback: correct retryable arguments one at a time; do not narrate errors or ask the user to retry, and never auto-repeat an uncertain side-effecting action. If recovery is exhausted, answer with verified results and state a material limitation.',
+    'Send one argument object matching the supplied schema exactly, including types, arrays and nesting. Never emit a legacy text marker, Markdown tool block or `{"tool":...}` object. Omit extra wrappers.',
+    'Reassess outstanding deliverables after every tool result. Treat tool errors as internal feedback. Retry only retryable failures with a material correction or change of source; do not repeat successful work.',
   ];
 
   const examples = options.examples || null;
@@ -340,11 +340,10 @@ const TOOL_ROUTING_HINTS_MARKER = '[Server policy: tool-routing-hints]';
 const GET_UI_CONTRACT_ROUTING_HINT =
   'When the compact render_intelligent_ui schema is insufficient, get_ui_contract returns exact craft contracts with verified examples; fetch only the minimal section or page that covers the work.';
 
-/* The tool description covers paging, the question search and the
-   never-infer rule; this keeps only the staging path and the
-   coverage-discipline rules the description does not carry. */
+/* File staging belongs to the code interpreter. This hint also applies
+   on turns with just read_attachment. */
 const READ_ATTACHMENT_ROUTING_HINT = `## Reading file attachments
-When \`code_interpreter\` is available, attached files are also staged as copies at \`/uploads/\`; prefer that path for data files that need real computation (pandas on CSV/XLSX, binary parsing). Use supplied attachment extracts or native images first and fetch only missing material: a partial extract does not establish full-document coverage.`;
+Use supplied extracts or native images first and fetch only missing material. A partial extract does not establish full-document coverage.`;
 
 /* Usage timing and the no-duplication rule live in the tool description;
    the failure rule does not. */
@@ -375,11 +374,6 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
   }
   if (nameSet.has('image_search')) blocks.push(IMAGE_SEARCH_ROUTING_HINT);
   if (nameSet.has('web_fetch')) blocks.push(WEB_FETCH_ROUTING_HINT);
-  if (nameSet.has('web_search') || nameSet.has('web_fetch')) {
-    blocks.push(
-      'Keep lookup recovery offstage: switch sources or revise the query when evidence is missing; do not narrate retries, diagnostics, or error codes. State a material unverified claim as a limitation without implying a successful lookup.',
-    );
-  }
   if (nameSet.has('search_connectors') && nameSet.has('get_connector_spec')) {
     const discovery = (await getToolDiscoveryPrompt())?.trim();
     if (discovery) {

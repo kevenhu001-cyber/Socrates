@@ -28,15 +28,15 @@ const TEACHER_MODE_PROMPT_PATH = path.resolve(REPO_ROOT, 'prompts/teacher-mode.m
  * for code_interpreter. The tool's own `description` field already
  * covers the runnable-Python rules (no top-level await, etc.) — the
  * markdown file complements that with the dispatch logic the model
- * needs to choose between code_interpreter, render_intelligent_ui, and
- * a hand-written ```viz block. The file is intended to be
+ * needs to choose between computation, rendering, and a direct answer.
+ * The file is intended to be
  * hot-reloaded; the loader reads mtime on every call and re-caches
  * when it changes. */
 const CODE_INTERPRETER_PROMPT_PATH = path.resolve(REPO_ROOT, 'prompts/code-interpreter.md');
 const VISUALIZATION_PROMPT_PATH = path.resolve(REPO_ROOT, 'prompts/visualization.md');
 /* RN-6 — per-turn learning-mode behavior for Tutor mode. One markdown file,
  * one `## mode: <id>` section per mode plus a `## shared` section that every
- * mode gets (the next-questions contract). Hot-reloaded like the others. */
+ * mode gets (activity precedence). Hot-reloaded like the others. */
 const LEARNING_MODES_PROMPT_PATH = path.resolve(REPO_ROOT, 'prompts/learning-modes.md');
 
 /* One markdown file, one `## <stage>` section per stage of the durable
@@ -152,7 +152,7 @@ export async function getTeacherModePrompt() {
  * duplicate) the tool's function-calling `description` field: the
  * `description` field is canonical for the runnable-Python rules,
  * while this markdown is canonical for "when to call this tool vs.
- * render_intelligent_ui vs. a hand-written ```viz block".
+ * render_intelligent_ui vs. a direct answer".
  *
  * Returns null if the file can't be read; the caller should fall
  * back to not injecting anything (the `description` field still

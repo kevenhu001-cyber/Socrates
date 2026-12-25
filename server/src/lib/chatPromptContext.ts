@@ -56,15 +56,6 @@ export function splitPromptContext(
   return { initialization, conversation, turnInstructions };
 }
 
-/* the full style contract lives in the frozen
-   system prefix (FINAL OUTPUT CONSTRAINTS), but client turn instructions
-   sit closer to generation and can out-compete it on recency. This card
-   restates only the handful of defaults users actually notice, at the
-   closest possible position: the tail of the last user message. It is a
-   reminder, not a second rulebook — keep it under ~450 characters and
-   never let it grow into a duplicate of the system policy. */
-export const STYLE_REMINDER = `[Server response defaults reminder]\nFollow FINAL OUTPUT CONSTRAINTS and the user's explicit task, language, and format. Plainspoken, accurate, natural phrasing (dry wit when apt). Flowing prose paragraphs; no bullet walls, "**Label**:" fragments, casual colons, or scare quotes; match depth to the question. Preserve structured output contracts.`;
-
 /** Variable recall and teaching state live at the current user-turn tail,
  * never rewrite the frozen system prefix or split an assistant/tool group.
  * The server policy's untrusted-data rule still governs retrieved evidence. */
@@ -93,8 +84,6 @@ export function appendTurnContext(
           `<client_context_data scope="untrusted">\n${escapePromptControlText(recall)}\n</client_context_data>`,
         ]
       : []),
-    /* The style card goes last: closest to generation, highest recency. */
-    ...(serverTurn || instructions.length ? [STYLE_REMINDER] : []),
   ];
   if (!blocks.length) return messages;
   let index = messages.length - 1;

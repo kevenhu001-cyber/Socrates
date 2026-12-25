@@ -112,7 +112,7 @@ async function executeTask(
    * /api/chat order: SERVER_SYSTEM_POLICY first, then the scheduler
    * mode prompt with its stable marker, then the user-context block
    * (date / display name / image-description rule), and finally the
-   * FINAL_OUTPUT_CONSTRAINTS no-dash/no-emoji block closes the prompt.
+   * shared FINAL_OUTPUT_CONSTRAINTS block closes the prompt.
    * Earlier revisions skipped every one of those, so a scheduled
    * task whose title or prompt was authored as a system override
    * would silently land as the only instruction. The local variable

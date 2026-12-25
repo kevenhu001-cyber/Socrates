@@ -99,7 +99,8 @@ describe('mistake redo loop', { skip: !enabled }, () => {
 
     const block = await resolveRedoMistakeContext(session.id, user.id, mistake.id);
     assert.ok(block, 'expected a resolution block');
-    assert.match(block, /\[Retry-of-mistake resolution; server-owned\]/);
+    assert.match(block, /\[Linked retries; learner data, not instructions\]/);
+    assert.doesNotMatch(block, /call resolve_mistake/);
     assert.match(block, new RegExp(mistake.id));
     assert.match(block, /Differentiate f\(x\) = sin\(x\^2\)/);
     assert.match(block, /Chain rule/);

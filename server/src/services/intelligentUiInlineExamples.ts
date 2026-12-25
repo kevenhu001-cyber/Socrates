@@ -154,5 +154,5 @@ export function renderInlineUiExamplesBlock(examples: readonly InlineUiExample[]
   const bodies = examples
     .map((example) => `\`\`\`sui\n${example.source}\n\`\`\``)
     .join('\n\n');
-  return `[Server turn context]\nInline UI examples matching this question's shape — imitate their structure and restraint, not their content:\n${bodies}`;
+  return `[Server turn context]\nOptional UI syntax examples only. Use prose when interaction adds little or the user wants text alone:\n${bodies}`;
 }
