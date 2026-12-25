@@ -147,14 +147,12 @@
   --sc-font-cjk:
     'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Noto Sans SC',
     SimHei;
-  /* 'OpenAI Sans' covers Latin; 'OpenAI Sans SC' covers Chinese. The SC face
-     must stay a separate family — see the @font-face note above. Noto Sans SC
-     and the platform CJK faces stay behind them for characters outside the
-     subset. */
+  /* Reference stack: system sans first (SF on Apple platforms), with the
+     CJK faces kept behind the Latin fallbacks for Chinese coverage. */
   --sc-font-ui:
-    'OpenAI Sans', 'OpenAI Sans SC', -apple-system-body, ui-sans-serif, -apple-system, system-ui,
-    'Segoe UI', Helvetica, Arial, 'Noto Sans SC', var(--sc-font-cjk), 'Apple Color Emoji',
-    'Segoe UI Emoji', 'Segoe UI Symbol', sans-serif;
+    -apple-system-body, ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica,
+    Arial, 'Noto Sans SC', var(--sc-font-cjk), 'Apple Color Emoji', 'Segoe UI Emoji',
+    'Segoe UI Symbol', sans-serif;
   --sc-font-mono:
     ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Noto Sans SC', var(--sc-font-cjk),
     'Liberation Mono', monospace;

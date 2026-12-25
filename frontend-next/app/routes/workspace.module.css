@@ -1902,7 +1902,7 @@ html[data-show-grid='true'] .main {
    ------------------------------------------------------------------------- */
 @media (min-width: 48em) {
   .rail {
-    --sc-side-row: var(--sc-control);
+    --sc-side-row: 35px;
     --sc-side-font: var(--sc-fs-md);
     --sc-side-indent: calc(var(--sc-side-pad) + var(--sc-side-icon) + var(--sc-sp-2));
     --sc-side-text-muted: var(--sc-text);
@@ -1955,7 +1955,7 @@ html[data-show-grid='true'] .main {
     gap: 8px;
     height: var(--sc-side-row);
     min-height: var(--sc-side-row);
-    padding: 6px 10px;
+    padding: 6px 8px 6px 10px;
     border-radius: var(--sc-side-radius);
     color: var(--sc-side-text-muted);
     font-size: var(--sc-side-font);
@@ -1964,11 +1964,10 @@ html[data-show-grid='true'] .main {
     letter-spacing: normal;
   }
   .rail .nav:not([data-collapsed]) .navRows .newChat {
-    border-radius: var(--sc-radius-pill);
+    border-radius: var(--sc-side-radius);
     background: var(--sc-side-new);
     background-clip: padding-box;
     color: var(--sc-nav-text);
-    font-weight: var(--sc-weight-medium);
   }
   .rail
     .nav:not([data-collapsed])
@@ -1996,13 +1995,14 @@ html[data-show-grid='true'] .main {
   .rail .sectionLabel {
     align-self: center;
     height: auto;
-    min-height: 30px;
-    padding: 4px 10px;
+    min-height: var(--sc-side-row);
+    margin-inline-start: 6px;
+    padding: 2px 4px;
     border-radius: var(--sc-radius-compact);
     color: var(--sc-side-section);
-    font-size: var(--sc-fs-md);
+    font-size: var(--sc-side-font);
     line-height: var(--sc-leading-snug);
-    font-weight: var(--sc-weight-medium);
+    font-weight: var(--sc-weight-regular);
   }
   .rail .recentRow {
     --action-gutter: 30px;
@@ -2011,7 +2011,7 @@ html[data-show-grid='true'] .main {
   .rail .recentLink {
     gap: 8px;
     min-height: var(--sc-side-row);
-    padding: 6px 10px;
+    padding: 6px 8px 6px 10px;
     padding-inline-end: calc(var(--action-gutter) + 4px);
     border-radius: var(--sc-side-radius);
     color: var(--sc-side-text-muted);
@@ -2335,7 +2335,7 @@ html[data-show-grid='true'] .main {
     .nav:not([data-collapsed])
     .navRows {
     gap: 1px;
-    padding: 0 var(--sc-side-edge);
+    padding: 0 16px 0 6px;
   }
   :global([data-mantine-color-scheme='dark'])
     .rail
@@ -2345,7 +2345,7 @@ html[data-show-grid='true'] .main {
     gap: 8px;
     height: var(--sc-side-row);
     min-height: var(--sc-side-row);
-    padding: 6px var(--sc-side-pad);
+    padding: 6px 8px 6px 10px;
     border-radius: var(--sc-side-radius);
     color: var(--sc-nav-text);
     font-size: var(--sc-side-font);
@@ -2358,7 +2358,7 @@ html[data-show-grid='true'] .main {
     .nav:not([data-collapsed])
     .navRows
     .newChat {
-    border-radius: var(--sc-radius-pill);
+    border-radius: var(--sc-side-radius);
     background: var(--sc-side-new);
   }
   :global([data-mantine-color-scheme='dark'])
@@ -2379,7 +2379,7 @@ html[data-show-grid='true'] .main {
     color: var(--sc-nav-active-text);
   }
   :global([data-mantine-color-scheme='dark']) .rail .navScroll {
-    padding: var(--sc-sp-5) var(--sc-side-edge) var(--sc-sp-2);
+    padding: var(--sc-sp-5) 16px var(--sc-sp-2) 6px;
     scrollbar-color: #333333 transparent;
     scrollbar-width: thin;
   }
@@ -2391,7 +2391,7 @@ html[data-show-grid='true'] .main {
     .drawerHeading
     .sectionLabel,
   :global([data-mantine-color-scheme='dark']) .rail .sectionLabel {
-    color: var(--sc-dimmed);
+    color: var(--sc-side-section);
   }
   :global([data-mantine-color-scheme='dark']) .rail .projectsEmpty {
     padding: 4px 10px;

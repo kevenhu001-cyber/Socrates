@@ -2758,14 +2758,21 @@
 }
 
 /* Product disclaimer sits beneath the composer, centered in the same reading
-   measure on both the empty home and a live conversation. */
+   measure on both the empty home and a live conversation. It overlays the
+   footer's bottom padding so the composer stays anchored to the reference
+   24px baseline instead of being pushed up by the footnote. */
 .disclaimer {
-  margin: 8px 0 0;
+  position: absolute;
+  inset-inline: 0;
+  bottom: 4px;
+  margin: 0;
+  padding-inline: var(--sc-sp-4);
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-xs);
   line-height: 1.5;
   text-align: center;
   text-wrap: balance;
+  pointer-events: none;
 }
 
 @media (forced-colors: none) {
@@ -6832,10 +6839,6 @@ button.surfaceEntityAction {
   background: var(--sc-hover);
 }
 
-.composer:not([data-draft]) .sendControl .sendButton:disabled {
-  display: none;
-}
-
 /* Tools menu: compact desktop command surface / phone-width sheet. */
 .composerMenu.toolsMenu {
   container: tools / inline-size;
@@ -7421,11 +7424,11 @@ button.surfaceEntityAction {
 
   /* One-row 48px pill composer. */
   :global([data-mantine-color-scheme='dark']) .footer:not([data-empty]) {
-    padding-block-end: 26px;
+    padding-block-end: 24px;
   }
   :global([data-mantine-color-scheme='dark']) .thread .composer:not([data-voice]) {
-    min-height: 48px;
-    padding: 6px;
+    min-height: var(--sc-chat-bar-height);
+    padding: 8px;
     gap: 0;
     border-radius: var(--sc-radius-chat-field);
     background: var(--sc-composer-bg);
@@ -7439,7 +7442,7 @@ button.surfaceEntityAction {
   :global([data-mantine-color-scheme='dark']) .composer .input {
     align-self: center;
     min-height: 0;
-    margin-inline: 6px 0;
+    margin-inline: 8px 0;
     padding-inline: 0;
   }
   :global([data-mantine-color-scheme='dark']) .composer .input textarea {
@@ -7447,7 +7450,7 @@ button.surfaceEntityAction {
     padding: 0;
     color: var(--chat-ink);
     font-size: var(--sc-fs-base);
-    line-height: 22px;
+    line-height: var(--sc-leading-prose);
   }
   :global([data-mantine-color-scheme='dark']) .composer .input textarea::placeholder {
     color: var(--sc-placeholder);
@@ -7464,8 +7467,8 @@ button.surfaceEntityAction {
     color: var(--sc-composer-icon-muted);
   }
   :global([data-mantine-color-scheme='dark']) .composer .composerIconButton svg {
-    width: 21px;
-    height: 21px;
+    width: 20px;
+    height: 20px;
   }
   :global([data-mantine-color-scheme='dark']) .composer .dictationButton svg {
     width: 20px;
@@ -7478,27 +7481,30 @@ button.surfaceEntityAction {
   }
   :global([data-mantine-color-scheme='dark']) .composer .composerModelTrigger {
     min-width: 0;
-    min-height: 32px;
-    padding: 0;
-    border-radius: 999px;
-    color: #e6e6e6;
-    font-size: 15px;
-    line-height: 22px;
+    min-height: var(--sc-control);
+    padding: 0 12px 0 14px;
+    border-radius: var(--sc-radius-row);
+    color: var(--sc-composer-icon-muted);
+    font-size: var(--sc-fs-md);
+    line-height: var(--sc-leading-normal);
+    font-weight: var(--sc-weight-regular);
   }
   :global([data-mantine-color-scheme='dark']) .composer .composerModelText {
-    min-height: 32px;
-    padding-inline: 8px;
-    gap: 0;
-    border-radius: 999px;
+    min-height: 0;
+    padding-inline: 0;
+    gap: var(--sc-sp-1);
+    border-radius: inherit;
   }
   :global([data-mantine-color-scheme='dark']) .composer .composerModelChevron {
-    display: none;
+    display: block;
+    width: 16px;
+    height: 16px;
   }
   :global([data-mantine-color-scheme='dark'])
     .composer
     .composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true'])
     .composerModelText {
-    background: color-mix(in srgb, #ffffff 7%, transparent);
+    background: var(--sc-hover);
   }
   :global([data-mantine-color-scheme='dark']) .composer .composerOptions {
     align-self: center;
