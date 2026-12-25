@@ -233,7 +233,7 @@
 }
 
 .homeGreeting {
-  --greeting-size: clamp(var(--sc-fs-2xl), 2.3vw, 1.75rem);
+  --greeting-size: 1.5rem;
   --greeting-leading: 1.2;
   position: relative;
   display: flex;
@@ -264,7 +264,7 @@
   line-height: var(--greeting-leading, 1.1667);
   letter-spacing: -0.02em;
   font-family: var(--sc-font-display);
-  font-weight: var(--sc-weight-medium);
+  font-weight: var(--sc-weight-regular);
   color: var(--sc-text);
   text-wrap: balance;
 }
@@ -2836,8 +2836,18 @@
   inset-inline-end: 50%;
   translate: 50% 0;
   transform: translateY(-100%);
-  background: var(--sc-panel);
-  box-shadow: var(--sc-shadow-compact-control);
+  inline-size: 32px;
+  block-size: 32px;
+  min-inline-size: 32px;
+  min-block-size: 32px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sc-dimmed);
+}
+.scrollToBottom:is(:hover, :focus-visible) {
+  background: var(--sc-hover);
+  color: var(--sc-text);
 }
 
 /* A 48rem transcript with room for the jump button in the outer gutter. */
