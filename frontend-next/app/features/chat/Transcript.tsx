@@ -984,6 +984,43 @@ function ToolRow(props: ToolCallMessagePartProps) {
   );
 }
 
+/* A finished interpreter run reads as one canvas card: a slim header naming
+   the runtime, the source on the card plane, then the console output on an
+   inset wash — the same three-band shape the reference execution card uses. */
+function ExecutionResultCard({
+  result,
+  input,
+}: Readonly<{
+  result: unknown;
+  input: Record<string, JsonValue> | undefined;
+}>) {
+  const code = typeof input?.code === 'string' ? input.code : '';
+  const language =
+    typeof input?.language === 'string' && input.language.trim()
+      ? input.language.trim()
+      : 'python';
+  const record = result && typeof result === 'object' ? (result as Record<string, unknown>) : null;
+  const text =
+    typeof result === 'string'
+      ? result
+      : record && typeof record.text === 'string'
+        ? record.text
+        : '';
+  const message = record && typeof record.message === 'string' ? record.message : '';
+  if (!code && !text && !message) return null;
+  return (
+    <div className={styles.executionCard}>
+      <div className={styles.executionHeader}>
+        <TerminalIcon size={20} aria-hidden />
+        <span className={styles.executionTitle}>{language}</span>
+      </div>
+      {code ? <pre className={styles.executionCode}>{code}</pre> : null}
+      {message ? <p className={styles.executionMessage}>{message}</p> : null}
+      {text ? <pre className={styles.executionOutput}>{text}</pre> : null}
+    </div>
+  );
+}
+
 function ToolResult({ toolName, toolCallId, args, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
   const queryClient = useQueryClient();
@@ -1041,6 +1078,8 @@ function ToolResult({ toolName, toolCallId, args, result, isError }: ToolCallMes
       </Text>
     );
   } else if (site) resultView = <SiteResult site={site} />;
+  else if (toolName === 'code_interpreter' && state === 'done' && result !== undefined)
+    resultView = <ExecutionResultCard result={result} input={input} />;
   else if (
     !streamingSurface &&
     running &&

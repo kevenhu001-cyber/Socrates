@@ -2,9 +2,10 @@
 .result {
   min-width: 0;
   color: var(--sc-text);
-  background: var(--sc-panel);
+  /* Reference tool cards sit on the canvas plane: border + 24px radius only. */
+  background: var(--sc-canvas);
   border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-menu);
+  border-radius: var(--sc-radius-code-block);
 }
 .result {
   width: min(100%, 30rem);

@@ -119,7 +119,7 @@
   margin: 0;
   max-height: min(56dvh, 28rem);
   object-fit: contain;
-  border-radius: inherit;
+  border-radius: var(--sc-radius-image);
 }
 
 .tile[data-attachment-image] img:global(.scSkeletonLine) {

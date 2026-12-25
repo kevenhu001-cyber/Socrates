@@ -562,11 +562,12 @@
 .sendControl {
   grid-area: send;
 }
-/* Trailing controls use the composer foreground, not the dimmed rung. */
+/* Trailing icon controls use the muted tertiary rung, like the reference
+   composer's attach/dictate glyphs. */
 .composerIconButton,
 .dictationButton {
   --button-ring-color: var(--sc-focus);
-  --color-text-secondary-ghost: var(--sc-composer-icon);
+  --color-text-secondary-ghost: var(--sc-composer-icon-muted);
   --color-background-secondary-ghost-hover: var(--sc-hover);
   --color-background-secondary-ghost-active: var(--sc-active);
 }
@@ -1388,12 +1389,12 @@
   --color-background-primary-solid-hover: var(--sc-composer-send-hover);
   --color-background-primary-solid-active: var(--sc-composer-send-active);
   --color-text-primary-solid: var(--sc-composer-send-ink);
-  --color-background-disabled: var(--sc-composer-send);
-  --color-text-disabled: var(--sc-composer-send-ink);
+  --color-background-disabled: var(--sc-send-disabled-bg);
+  --color-text-disabled: var(--sc-send-disabled-ink);
 }
 .sendControl .sendButton {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
 }
 
 .configureModel {
@@ -1646,7 +1647,7 @@
   border-radius: var(--sc-radius-bubble);
   background: var(--sc-bubble, var(--sc-soft));
   color: var(--sc-bubble-text, inherit);
-  font-size: var(--sc-fs-body);
+  font-size: var(--sc-fs-base);
   white-space: pre-wrap;
 }
 
@@ -2045,7 +2046,7 @@
 .markdown img {
   max-width: 100%;
   height: auto;
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--sc-radius-image);
   vertical-align: middle;
 }
 .markdown :global(.katex) {
@@ -2553,10 +2554,10 @@
     padding-inline: var(--sc-sp-4);
   }
   .footer:not([data-empty]) .composer :is(.composerIconButton, .dictationButton, .sendButton) {
-    --button-size: var(--sc-control-small);
-    width: var(--sc-control-small);
-    height: var(--sc-control-small);
-    min-width: var(--sc-control-small);
+    --button-size: var(--sc-control);
+    width: var(--sc-control);
+    height: var(--sc-control);
+    min-width: var(--sc-control);
   }
   .footer:not([data-empty]) .composer .composerIconButton svg {
     width: 22px;
@@ -2707,10 +2708,10 @@
     min-height: var(--sc-control-small);
   }
   .composer :is(.composerIconButton, .dictationButton, .sendButton) {
-    --button-size: var(--sc-control-small);
-    width: var(--sc-control-small);
-    height: var(--sc-control-small);
-    min-width: var(--sc-control-small);
+    --button-size: var(--sc-control);
+    width: var(--sc-control);
+    height: var(--sc-control);
+    min-width: var(--sc-control);
   }
   .composer :is(.composerIconButton, .dictationButton) {
     --color-text-secondary-ghost: var(--chat-ink);
@@ -3400,7 +3401,7 @@
   border: 1px solid var(--sc-code-border, var(--sc-line-soft));
   border-block-end: 0;
   border-radius: var(--sc-radius-code-block) var(--sc-radius-code-block) 0 0;
-  background: var(--sc-code-surface, var(--sc-code));
+  background: var(--sc-code-block-bg, var(--sc-code-surface, var(--sc-code)));
   color: var(--sc-code-header-ink, var(--sc-dimmed));
   font-size: var(--sc-fs-xs);
   font-weight: var(--sc-weight-regular);
@@ -3445,9 +3446,9 @@
   border-start-end-radius: 0;
   border-end-start-radius: var(--sc-radius-code-block);
   border-end-end-radius: var(--sc-radius-code-block);
-  background: var(--sc-code-surface, var(--sc-code));
-  font-size: var(--sc-fs-base);
-  line-height: var(--sc-leading-prose);
+  background: var(--sc-code-block-bg, var(--sc-code-surface, var(--sc-code)));
+  font-size: var(--sc-fs-md);
+  line-height: 1.5;
 }
 .markdown .codeHeader + pre:not(:last-child) {
   margin-block-end: var(--sc-sp-4);
@@ -3654,6 +3655,72 @@
   line-height: 1.6;
 }
 .vizFallback {
+  margin: 0;
+  padding: var(--sc-sp-4);
+  overflow-x: auto;
+  border-radius: var(--sc-radius-code-block);
+  background: var(--sc-code-block-bg);
+  color: var(--sc-text);
+  font-family: var(--sc-font-mono);
+  font-size: var(--sc-fs-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+/* Code-interpreter result card: canvas plane, hairline border, 24px radius;
+   a 48px header row, transparent 12px mono source, inset output wash. */
+.executionCard {
+  inline-size: 100%;
+  margin-block: var(--sc-sp-3);
+  overflow: hidden;
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-code-block);
+  background: var(--sc-canvas);
+  color: var(--sc-text);
+}
+.executionHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-sp-2);
+  min-block-size: 48px;
+  padding: 6px 6px 6px var(--sc-sp-5);
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-medium);
+  line-height: var(--sc-leading-snug);
+}
+.executionTitle {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.executionCode {
+  margin: 0;
+  padding: 0 var(--sc-sp-5) var(--sc-sp-3);
+  overflow-x: auto;
+  color: var(--sc-text);
+  font-family: var(--sc-font-mono);
+  font-size: var(--sc-fs-xs);
+  line-height: 1.5;
+  white-space: pre;
+}
+.executionMessage {
+  margin: 0;
+  padding: 0 var(--sc-sp-5) var(--sc-sp-3);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-normal);
+  overflow-wrap: anywhere;
+}
+.executionOutput {
+  margin: 0 var(--sc-sp-3) var(--sc-sp-3);
+  padding: var(--sc-sp-4);
+  overflow-wrap: anywhere;
+  border-radius: var(--sc-radius-code-block);
+  background: var(--sc-code-block-bg);
+  color: var(--sc-text);
+  font-family: var(--sc-font-mono);
+  font-size: var(--sc-fs-xs);
+  line-height: 1.5;
   white-space: pre-wrap;
 }
 .vizDiagram .mermaidHost {
@@ -7320,14 +7387,14 @@ button.surfaceEntityAction {
   :global([data-mantine-color-scheme='dark']) .userMessage {
     padding: 10px 16px;
     border-radius: 22px;
-    background: var(--sc-desktop-bubble, #183e76);
-    color: var(--sc-desktop-bubble-ink, #f4f7fd);
-    font-size: 15px;
+    background: var(--sc-desktop-bubble, #173e76);
+    color: var(--sc-desktop-bubble-ink, #f6fafe);
+    font-size: var(--sc-fs-base);
     line-height: 1.5;
   }
   :global([data-mantine-color-scheme='dark']) .message[data-author='user'] .userMessage {
-    background: var(--sc-desktop-bubble, #183e76);
-    color: var(--sc-desktop-bubble-ink, #f4f7fd);
+    background: var(--sc-desktop-bubble, #173e76);
+    color: var(--sc-desktop-bubble-ink, #f6fafe);
   }
 
   /* Empty home: keep the invitation and 48px field on the reference axis. */
@@ -7376,9 +7443,9 @@ button.surfaceEntityAction {
   :global([data-mantine-color-scheme='dark'])
     .composer
     :is(.composerIconButton, .dictationButton) {
-    --color-text-secondary-ghost: #e6e6e6;
-    --ai-color: #e6e6e6;
-    color: #e6e6e6;
+    --color-text-secondary-ghost: var(--sc-composer-icon-muted);
+    --ai-color: var(--sc-composer-icon-muted);
+    color: var(--sc-composer-icon-muted);
   }
   :global([data-mantine-color-scheme='dark']) .composer .composerIconButton svg {
     width: 21px;

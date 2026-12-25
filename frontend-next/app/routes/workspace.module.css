@@ -201,7 +201,7 @@ html[data-show-grid='true'] .main {
 .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
   gap: 10px;
   padding-inline: 10px;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--sc-radius-row);
 }
 
 .navRowWithAction {
@@ -298,9 +298,14 @@ html[data-show-grid='true'] .main {
     color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
 }
 
-/* Only the current destination gets a persistent fill. */
+/* Only the current destination gets a persistent fill. New chat is the one
+   filled pill in the rail; the other destinations stay ghost rows. */
 .newChat {
   font-weight: var(--sc-weight-medium);
+}
+.nav:not([data-collapsed]) .navRows .newChat {
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-side-new);
 }
 
 .navLink > svg,
@@ -505,12 +510,13 @@ html[data-show-grid='true'] .main {
   display: flex;
   align-items: center;
   gap: 4px;
-  height: var(--sc-control-small);
+  height: var(--sc-control);
   margin: 0;
   padding-inline: 10px;
   border: 0;
+  border-radius: var(--sc-radius-row);
   background: transparent;
-  color: var(--sc-sidebar-muted);
+  color: var(--sc-side-section);
   font: inherit;
   font-size: var(--sc-fs-md);
   line-height: 1.25rem;
@@ -615,8 +621,8 @@ html[data-show-grid='true'] .main {
   padding-inline: 10px 3px;
   border: 0 solid transparent;
   background-clip: padding-box;
-  border-radius: var(--sc-radius-pill);
-  color: var(--sc-sidebar-muted);
+  border-radius: var(--sc-radius-row);
+  color: color-mix(in srgb, var(--sc-nav-text) 80%, transparent);
   text-decoration: none;
   font-size: var(--sc-fs-md);
   line-height: 1.25rem;
@@ -1897,15 +1903,15 @@ html[data-show-grid='true'] .main {
 @media (min-width: 48em) {
   .rail {
     --sc-side-row: var(--sc-control);
-    --sc-side-font: var(--sc-fs-ui);
+    --sc-side-font: var(--sc-fs-md);
     --sc-side-indent: calc(var(--sc-side-pad) + var(--sc-side-icon) + var(--sc-sp-2));
-    --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 74%, transparent);
+    --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 80%, transparent);
     --sc-side-gap: 1px;
     --sc-side-edge: var(--sc-sp-2);
     --sc-side-edge-end: var(--sc-sp-2);
     --sc-side-pad: 10px;
     --sc-side-icon: 18px;
-    --sc-side-radius: var(--sc-radius-control);
+    --sc-side-radius: var(--sc-radius-row);
     color: var(--sc-desktop-chat-ink, var(--sc-text));
   }
   .rail .nav:not([data-collapsed]) {
@@ -1958,6 +1964,8 @@ html[data-show-grid='true'] .main {
     letter-spacing: normal;
   }
   .rail .nav:not([data-collapsed]) .navRows .newChat {
+    border-radius: var(--sc-radius-pill);
+    background: var(--sc-side-new);
     background-clip: padding-box;
     color: var(--sc-nav-text);
     font-weight: var(--sc-weight-medium);
@@ -1991,8 +1999,8 @@ html[data-show-grid='true'] .main {
     min-height: 30px;
     padding: 4px 10px;
     border-radius: var(--sc-radius-compact);
-    color: var(--sc-faint);
-    font-size: var(--sc-fs-sm);
+    color: var(--sc-side-section);
+    font-size: var(--sc-fs-md);
     line-height: var(--sc-leading-snug);
     font-weight: var(--sc-weight-medium);
   }
@@ -2338,12 +2346,20 @@ html[data-show-grid='true'] .main {
     height: var(--sc-side-row);
     min-height: var(--sc-side-row);
     padding: 6px var(--sc-side-pad);
-    border-radius: var(--sc-radius-control);
+    border-radius: var(--sc-side-radius);
     color: var(--sc-nav-text);
     font-size: var(--sc-side-font);
     line-height: 22px;
     font-weight: 400;
     letter-spacing: normal;
+  }
+  :global([data-mantine-color-scheme='dark'])
+    .rail
+    .nav:not([data-collapsed])
+    .navRows
+    .newChat {
+    border-radius: var(--sc-radius-pill);
+    background: var(--sc-side-new);
   }
   :global([data-mantine-color-scheme='dark'])
     .rail

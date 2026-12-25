@@ -228,6 +228,8 @@
      the inline code pill uses a 0.25em corner and code fences 24px corners. */
   --sc-radius-bubble: 22px;
   --sc-radius-code-block: 24px;
+  /* Generated and inline transcript images use a 16px corner. */
+  --sc-radius-image: 16px;
   --sc-radius-inline-code: 0.25em;
   --sc-radius-pill: 999px;
   /* Phone menu rows use a 14px corner (desktop compact rows use the
@@ -363,32 +365,36 @@
 :root[data-mantine-color-scheme] {
   --sc-canvas: var(--gray-25);
   /* Keep navigation one step below controls, with a quiet edge against the stage. */
-  --sc-sidebar: #f5f5f5;
-  --sc-sidebar-hover: rgb(0 0 0 / 4%);
-  --sc-sidebar-fill: rgb(0 0 0 / 9%);
+  --sc-sidebar: #fcfcfc;
+  /* Row hover and selected rows share the reference ghost wash: ~5% ink. */
+  --sc-sidebar-hover: var(--alpha-05);
+  --sc-sidebar-fill: var(--alpha-05);
   --sc-soft: var(--color-surface-tertiary);
   --sc-group: var(--sc-soft);
   --sc-panel: var(--color-surface);
   --sc-float: var(--color-surface-elevated);
   --sc-dialog: var(--color-surface-elevated);
   --sc-composer-bg: var(--color-surface);
-  /* Blue highlights selected modes and branded actions. */
-  --sc-action: #3e66bf;
-  --sc-action-hover: color-mix(in srgb, #3e66bf 88%, white);
+  /* Blue highlights selected modes and branded actions. Values follow the
+     reference accent ramp: #2c67c5 → darker #1f4e94 on hover/press. */
+  --sc-action: #2c67c5;
+  --sc-action-hover: #1f4e94;
   --sc-action-text: #ffffff;
   /* Selected switches use the control-family action blue in both themes:
      quieter than the old blue-400 track and identical to every other
      selected/branded control fill. */
   --switch-track-color-checked: var(--sc-action);
   --sc-composer-line: var(--color-border);
-  /* Composer surface and action roles.
-     Send is monochrome in both schemes (scheme blocks define the ink pair);
-     blue stays on focus, links and real voice controls. */
+  /* Composer surface and action roles. Send is the ChatGPT accent disc in
+     both schemes: #2c67c5 → #1f4e94 hover → #173e76 active, white glyph. */
   --sc-composer-border: var(--sc-line);
-  --sc-composer-send: var(--sc-text);
-  --sc-composer-send-hover: var(--sc-text);
-  --sc-composer-send-active: var(--sc-text);
-  --sc-composer-send-ink: var(--sc-panel);
+  --sc-composer-send: #2c67c5;
+  --sc-composer-send-hover: #1f4e94;
+  --sc-composer-send-active: #173e76;
+  --sc-composer-send-ink: #ffffff;
+  /* Disabled send is a quiet wash with tertiary ink, not the accent fill. */
+  --sc-send-disabled-bg: var(--alpha-05);
+  --sc-send-disabled-ink: var(--sc-faint);
   /* Directive/project chips are text, so they use the text-level link
      family rather than the deeper control fill. */
   --sc-composer-token: var(--sc-link);
@@ -440,7 +446,7 @@
   --sc-phone-drawer-ink: #000;
   --sc-phone-track: rgb(13 13 13 / 5%);
   --sc-phone-segment-thumb: #ffffff;
-  --sc-mode-shadow: 0 1px 3px rgb(0 0 0 / 10%), 0 0 0 1px rgb(0 0 0 / 4%);
+  --sc-mode-shadow: 0 1px 6px rgb(0 0 0 / 5%);
   /* Capability glyphs in the phone tools sheet are tinted; utility rows stay monochrome. Image, research and
      canvas rows draw multicolor glyphs instead, so their hues live in the
      icon artwork itself. */
@@ -503,9 +509,9 @@
 :root[data-mantine-color-scheme='light'] {
   /* Light tokens: the brand navy user bubble carries over from dark (one
      product voice across schemes), 10% ink edges, white composer with a
-     layered shadow, monochrome black send disc and muted placeholder. */
-  --sc-bubble: #183e76;
-  --sc-bubble-text: #f4f7fd;
+     layered shadow, accent-blue send disc and muted placeholder. */
+  --sc-bubble: #173e76;
+  --sc-bubble-text: #f6fafe;
   --sc-phone-bubble: var(--sc-bubble);
   --sc-sidebar-line: rgb(0 0 0 / 6%);
   --sc-code-surface: #f3f3f3;
@@ -516,10 +522,10 @@
   --sc-table-rule: rgb(13 13 13 / 5%);
   --sc-message-action-ink: #8f8f8f;
   --sc-phone-menu-border: rgb(0 0 0 / 10%);
-  --sc-composer-border: rgb(0 0 0 / 10%);
-  --sc-composer-send: #000000;
-  --sc-composer-send-hover: #262626;
-  --sc-composer-send-active: #3d3d3d;
+  --sc-composer-border: transparent;
+  --sc-composer-send: #2c67c5;
+  --sc-composer-send-hover: #1f4e94;
+  --sc-composer-send-active: #173e76;
   --sc-composer-send-ink: #ffffff;
   --sc-placeholder: #707070;
   --sc-phone-editor-edge: rgb(0 0 0 / 10%);
@@ -571,15 +577,17 @@
   --shadow-200: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
   --shadow-400: 0 18px 48px rgb(0 0 0 / 12%);
   --sc-shadow-composer:
-    0 0 0 1px rgb(0 0 0 / 8%), 0 2px 5px rgb(0 0 0 / 4%), 0 6px 24px rgb(0 0 0 / 4%);
-  /* Light chrome roles. */
+    0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2%);
+  /* Light chrome roles. Generic ghost hover matches the reference wash. */
+  --sc-hover: var(--alpha-05);
   --sc-side-text-muted: rgb(13 13 13 / 80%);
   --sc-side-section: #8f8f8f;
   --sc-side-new: rgb(0 0 0 / 5%);
   --sc-composer-icon-muted: #8f8f8f;
   --sc-tool-menu-bg: #ffffff;
   --sc-tool-menu-border: rgb(0 0 0 / 10%);
-  --sc-tool-menu-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+  --sc-code-block-bg: var(--alpha-05);
+  --sc-tool-menu-shadow: 0 4px 8px -2px rgb(0 0 0 / 10%);
   --sc-model-card-bg: #ffffff;
   --sc-model-card-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 8%), 0 8px 16px -4px rgb(0 0 0 / 8%);
   --sc-home-suggestion-hover: rgb(0 0 0 / 4%);
@@ -587,10 +595,14 @@
 }
 
 :root[data-mantine-color-scheme='dark'] {
+  /* Dark text ladder matches the reference: #ededed / #cdcdcd / #afafaf. */
+  --sc-text: #ededed;
+  --sc-dimmed: #cdcdcd;
+  --sc-faint: #afafaf;
   /* Dark tokens: blue author bubble, 15% white edges, raised composer with
-     an inset highlight, monochrome white send disc and muted placeholder. */
-  --sc-bubble: #183e76;
-  --sc-bubble-text: #f4f7fd;
+     an inset highlight, accent-blue send disc and muted placeholder. */
+  --sc-bubble: #173e76;
+  --sc-bubble-text: #f6fafe;
   --sc-sidebar-line: rgb(255 255 255 / 8%);
   --sc-code-surface: #303030;
   --sc-code-border: rgb(255 255 255 / 5%);
@@ -600,11 +612,11 @@
   --sc-table-rule: rgb(255 255 255 / 6%);
   --sc-message-action-ink: #afafaf;
   --sc-phone-menu-border: rgb(255 255 255 / 15%);
-  --sc-composer-border: rgb(255 255 255 / 15%);
-  --sc-composer-send: #ffffff;
-  --sc-composer-send-hover: #e5e5e5;
-  --sc-composer-send-active: #d4d4d4;
-  --sc-composer-send-ink: #000000;
+  --sc-composer-border: transparent;
+  --sc-composer-send: #2c67c5;
+  --sc-composer-send-hover: #1f4e94;
+  --sc-composer-send-active: #173e76;
+  --sc-composer-send-ink: #ffffff;
   --sc-placeholder: #a3a3a3;
   --sc-chart-primary: #60b5ff;
   --sc-chart-line: rgb(255 255 255 / 16%);
@@ -637,21 +649,23 @@
   --sc-tone-pink: var(--pink-300);
   --shadow-200: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
   --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
-  --sc-shadow-composer: inset 0 0 0 1px rgb(255 255 255 / 8%);
+  --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 20%);
   --sc-shadow-menu-card:
     0 8px 16px rgb(0 0 0 / 32%), inset 0 0 1px rgb(255 255 255 / 20%), 0 0 1px rgb(0 0 0 / 62%);
   /* The soft step (#131313) sinks below the raised #191919 canvas, so skeleton
      rows borrow the content plane and sweep toward the overlay plane. */
   --sc-skeleton-base: var(--sc-panel);
   --sc-skeleton-hi: var(--sc-float);
-  /* Dark chrome roles. */
+  /* Dark chrome roles. Generic ghost hover matches the reference wash. */
+  --sc-hover: var(--alpha-10);
   --sc-side-text-muted: rgb(237 237 237 / 80%);
   --sc-side-section: #afafaf;
   --sc-side-new: rgb(255 255 255 / 10%);
   --sc-composer-icon-muted: #afafaf;
   --sc-tool-menu-bg: #303030;
   --sc-tool-menu-border: rgb(255 255 255 / 15%);
-  --sc-tool-menu-shadow: none;
+  --sc-code-block-bg: var(--alpha-10);
+  --sc-tool-menu-shadow: 0 4px 8px -2px rgb(0 0 0 / 10%);
   --sc-model-card-bg: color-mix(in srgb, #303030 90%, transparent);
   --sc-model-card-shadow:
     inset 0 0 0 0.5px rgb(255 255 255 / 15%), 0 8px 16px -4px rgb(0 0 0 / 12%);
@@ -662,17 +676,17 @@
 /* A black reading stage, a quiet navigation rail and raised controls. */
 :root[data-mantine-color-scheme='dark'] {
   --sc-canvas: #000000;
-  --sc-sidebar: #0e0e0e;
+  --sc-sidebar: #000000;
   /* Keep row highlights quieter than a selected switch. White alpha adapts
      to both the black drawer and the raised desktop/settings rails. */
-  --sc-sidebar-hover: var(--alpha-06);
-  --sc-sidebar-fill: var(--alpha-12);
+  --sc-sidebar-hover: var(--alpha-10);
+  --sc-sidebar-fill: var(--alpha-10);
   /* 3:1 against even the lighter phone track; white labels stay above 5:1. */
   --sc-segment-selected: color-mix(in srgb, var(--gray-500) 60%, var(--gray-550));
   --segmented-control-thumb-background: var(--sc-segment-selected);
   --sc-edit-surface: #303030;
   --sc-desktop-track: #1b1b1b;
-  --sc-desktop-ink: #ffffff;
+  --sc-desktop-ink: #ededed;
   --sc-desktop-subtle: var(--gray-700);
   --sc-dark-inset-surface: #212121;
   /* Phone stage and shared Chat/Tutor switch. */
@@ -712,12 +726,12 @@
    --sc-panel and --sc-composer-bg instead. */
 :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
   --sc-desktop-chat: #000000;
-  --sc-desktop-field: #212121;
+  --sc-desktop-field: #1b1b1b;
   --sc-desktop-chat-ink: #ededed;
   /* Desktop conversation replica roles: quiet charcoal pill field, blue
      author bubble, raised document card over a darker action tray. */
-  --sc-desktop-bubble: #183e76;
-  --sc-desktop-bubble-ink: #f4f7fd;
+  --sc-desktop-bubble: #173e76;
+  --sc-desktop-bubble-ink: #f6fafe;
   --sc-desktop-doc: #303030;
   --sc-desktop-doc-tray: #1a1a1a;
   --sc-desktop-doc-edge: rgb(255 255 255 / 14%);
@@ -735,8 +749,8 @@
 
 @media (min-width: 48em) {
   :root {
-    --sc-rail-width: 286px;
-    --sc-chat-width: 720px;
+    --sc-rail-width: 268px;
+    --sc-chat-width: 768px;
   }
 }
 
