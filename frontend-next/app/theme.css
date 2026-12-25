@@ -749,7 +749,7 @@
 
 @media (min-width: 48em) {
   :root {
-    --sc-rail-width: 268px;
+    --sc-rail-width: 260px;
     --sc-chat-width: 768px;
   }
 }
