@@ -1763,17 +1763,25 @@ function LinkPreviews({ text }: Readonly<{ text: string }>) {
 
 /* A centered divider stamps the turn's time over the first user message of
    a group — same day shows the clock, older groups get the date with it. */
-function formatDividerTime(value: Date, locale: string, yesterday: string): string {
+function formatDividerTime(
+  value: Date,
+  locale: string,
+  labels: { today: string; yesterday: string },
+): { lead: string; time: string } {
   const now = new Date();
-  const sameDay = value.toDateString() === now.toDateString();
-  const yesterdayDate = new Date(now);
-  yesterdayDate.setDate(now.getDate() - 1);
   const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(
     value,
   );
-  if (sameDay) return time;
-  if (value.toDateString() === yesterdayDate.toDateString()) return `${yesterday} ${time}`;
-  return `${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(value)} ${time}`;
+  if (value.toDateString() === now.toDateString()) return { lead: labels.today, time };
+  const yesterdayDate = new Date(now);
+  yesterdayDate.setDate(now.getDate() - 1);
+  if (value.toDateString() === yesterdayDate.toDateString()) {
+    return { lead: labels.yesterday, time };
+  }
+  return {
+    lead: new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(value),
+    time,
+  };
 }
 
 function useOrderedResponsePages() {
@@ -2106,13 +2114,16 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
   const filteredMarkup = useAuiState(
     (state) => state.message.metadata?.custom?.filteredToolMarkup === true,
   );
-  // Keep the reading flow uninterrupted within a day.
+  // Keep the reading flow uninterrupted within a day; the first user turn
+  // always carries a stamp, matching the reference transcript.
   const divider = useAuiState((state) => {
     if (state.message.role !== 'user') return '';
     const created = state.message.createdAt;
     if (!created) return '';
     const rows = state.thread.messages;
     const index = rows.findIndex((row) => row.id === state.message.id);
+    if (index < 0) return '';
+    if (index === rows.findIndex((row) => row.role === 'user')) return created;
     if (index <= 0) return '';
     const previous = rows[index - 1]!.createdAt;
     if (!previous) return '';
@@ -2154,11 +2165,17 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
         {divider && (
           <div className={styles.dayDivider}>
             <time dateTime={divider.toISOString()}>
-              {formatDividerTime(
-                divider,
-                t({ en: 'en', zh: 'zh' }),
-                t({ en: 'Yesterday', zh: '昨天' }),
-              )}
+              {(() => {
+                const parts = formatDividerTime(divider, t({ en: 'en', zh: 'zh' }), {
+                  today: t({ en: 'Today', zh: '今天' }),
+                  yesterday: t({ en: 'Yesterday', zh: '昨天' }),
+                });
+                return (
+                  <>
+                    <span className={styles.dayDividerLead}>{parts.lead}</span> {parts.time}
+                  </>
+                );
+              })()}
             </time>
           </div>
         )}

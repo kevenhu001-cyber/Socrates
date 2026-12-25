@@ -1664,9 +1664,30 @@
   margin-block-start: 1em;
 }
 
-/* A single subtle divider marks a change of day on phones. */
+/* Centered day/time divider stamps the first user turn of a group and any
+   change of day. It lives inside the right-aligned fit-content message box,
+   so the message asks for the full transcript row and the bubble returns to
+   the right edge. */
 .dayDivider {
-  display: none;
+  display: block;
+  width: 100%;
+  padding-block: var(--sc-sp-4);
+  text-align: center;
+  font-size: var(--sc-fs-md);
+  line-height: 20px;
+  color: var(--sc-faint);
+}
+.dayDividerLead {
+  font-weight: var(--sc-weight-medium);
+}
+.message[data-author='user']:has(> .dayDivider) {
+  width: 100%;
+  max-width: none;
+}
+.message[data-author='user']:has(> .dayDivider) .userMessage {
+  width: fit-content;
+  max-width: min(70%, 42rem);
+  margin-inline-start: auto;
 }
 
 .assistantMessage {
@@ -2424,7 +2445,7 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: var(--sc-sp-1);
+  gap: 0;
 }
 .bottom button {
   --button-size: var(--turn-action-size);
@@ -2447,6 +2468,10 @@
 .bottom .moreAction {
   --color-text-secondary-ghost: var(--sc-dimmed);
   --color-text-secondary-ghost-hover: var(--sc-text);
+}
+.bottom .moreAction svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* Evidence belongs to the same lightweight action row as copy and feedback:
@@ -3090,26 +3115,6 @@
   }
   .composer {
     border-color: var(--sc-phone-editor-edge, var(--sc-composer-border));
-  }
-  /* Centered day/time divider between message groups: the divider lives
-     inside the right-aligned fit-content message box, so it asks its own
-     row to span the transcript and pushes the bubble back to the right. */
-  .dayDivider {
-    display: block;
-    width: 100%;
-    margin-block: var(--sc-sp-1) var(--sc-sp-2-5);
-    text-align: center;
-    font-size: var(--sc-fs-sm);
-    color: var(--sc-dimmed);
-  }
-  .message[data-author='user']:has(> .dayDivider) {
-    width: 100%;
-    max-width: none;
-  }
-  .message[data-author='user']:has(> .dayDivider) .userMessage {
-    width: fit-content;
-    max-width: min(70%, 42rem);
-    margin-inline-start: auto;
   }
   .assistantMessage .markdown:not([data-rich-text]) {
     font-size: var(--sc-fs-base);
