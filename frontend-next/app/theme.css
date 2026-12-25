@@ -376,8 +376,10 @@
   --sc-action: #3e66bf;
   --sc-action-hover: color-mix(in srgb, #3e66bf 88%, white);
   --sc-action-text: #ffffff;
-  /* Selected switches use the blue-400 track in both themes. */
-  --switch-track-color-checked: var(--blue-400);
+  /* Selected switches use the control-family action blue in both themes:
+     quieter than the old blue-400 track and identical to every other
+     selected/branded control fill. */
+  --switch-track-color-checked: var(--sc-action);
   --sc-composer-line: var(--color-border);
   /* Composer surface and action roles.
      Send is monochrome in both schemes (scheme blocks define the ink pair);
@@ -387,7 +389,9 @@
   --sc-composer-send-hover: var(--sc-text);
   --sc-composer-send-active: var(--sc-text);
   --sc-composer-send-ink: var(--sc-panel);
-  --sc-composer-token: var(--sc-action);
+  /* Directive/project chips are text, so they use the text-level link
+     family rather than the deeper control fill. */
+  --sc-composer-token: var(--sc-link);
   --sc-composer-icon: var(--sc-text);
   --sc-code: var(--color-surface-secondary);
   --sc-text: var(--color-text);
@@ -404,7 +408,8 @@
      soft well sinks below the raised canvas there. */
   --sc-skeleton-base: var(--sc-soft);
   --sc-skeleton-hi: var(--sc-panel);
-  /* Focus border in both themes. */
+  /* Focus border in both themes: the bright step of the action blue family,
+     kept lighter than the fill so rings hold 3:1 even on raised dark surfaces. */
   --sc-focus: #3a83f7;
   --sc-link: var(--color-text-info);
   --sc-brand-fill: var(--color-background-primary-solid);
@@ -672,7 +677,6 @@
   --sc-dark-inset-surface: #212121;
   /* Phone stage and shared Chat/Tutor switch. */
   --sc-voice-confirm: var(--sc-action);
-  --sc-composer-token: #b6c8f6;
   --sc-composer-icon: #ffffff;
   --sc-phone-mode-muted: #b4b4b4;
   --sc-phone-chat: #0e0e0e;

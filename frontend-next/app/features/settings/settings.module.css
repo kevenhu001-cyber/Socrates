@@ -524,7 +524,7 @@
   width: 24px;
   height: 6px;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-action);
+  background: var(--sc-bubble);
 }
 .previewChat::after {
   bottom: 5px;

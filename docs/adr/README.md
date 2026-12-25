@@ -92,7 +92,8 @@
 | 0029 | 自研身份层：弃用 Clerk，登录仅限官方部署 | Accepted | 0021、clerk-migration.md（Superseded） |
 | 0030 | 建立产品自有的跨端 UI 系统 | Accepted | 0020、0023、0027、`docs/design/README.md` |
 | 0031 | Intelligent UI 内联单遍生成：回答文本流即 UI 程序 | Proposed | 0028、0030、`docs/architecture/intelligent-ui.md` |
+| 0032 | 修订跨端 UI 宪章：真黑材质、navy 气泡、双行 composer、彩色 launcher、蓝色收敛 | Accepted | 0030、`docs/design/README.md` |
 
-> 0004–0008 为预留号段（留给在审/草稿中的 P1 决策），当前未分配。新 ADR 从 0032 起取号。
+> 0004–0008 为预留号段（留给在审/草稿中的 P1 决策），当前未分配。新 ADR 从 0033 起取号。
 
 后续新增 ADR 须在本表追加一行。

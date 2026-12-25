@@ -144,7 +144,7 @@ export default function MermaidDiagram({ code, fill = false }: { code: string; f
     const canvas = readThemeColor('--sc-canvas', dark ? '#000000' : '#ffffff');
     const muted = readThemeColor('--sc-dimmed', dark ? '#b3b3b3' : '#5c5c5c');
     const line = readThemeColor('--sc-line', dark ? 'rgb(255 255 255 / 16%)' : 'rgb(0 0 0 / 12%)');
-    const primary = readThemeColor('--sc-action', '#3a83f7');
+    const primary = readThemeColor('--sc-action', '#3e66bf');
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',

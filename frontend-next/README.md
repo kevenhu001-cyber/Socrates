@@ -43,7 +43,7 @@ the existing session, file and artifact IDs. Never attach an old root or import 
 entry inside a migrated route.
 
 Use Apps SDK UI for migrated controls; keep layouts, drawers and dialogs on Mantine. Feature styles belong beside their route or components. The
-desktop composers put the model and thinking-level entry inside the message box, while Chat/Tutor lives in navigation. The quiet idle phone composer leaves that entry out until composition begins or a non-default choice is active. On phones the attachment
+desktop composers put the model and thinking-level entry inside the message box, while Chat/Tutor lives in navigation. On phones the composer is intentionally two rows: the input row plus a quiet control row that keeps attachment, the model entry and dictation visible at low weight. On phones the attachment
 menu carries capture, project, plugin and template entries.
 Incognito is available in the upper-right corner. Search lives in the navigation drawer.
 The palette, wordmark and visual controls belong to Socrates.
