@@ -920,7 +920,7 @@ function LibraryScreen() {
                 >
                   <Menu.Target>
                     <Button
-                      color="primary"
+                      variant="outline"
                       pill
                       size="lg"
                       loading={(uploadMutation.isPending && !draft) || isStudioPending}

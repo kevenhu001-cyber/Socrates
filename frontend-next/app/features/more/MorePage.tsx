@@ -1,16 +1,7 @@
 import type { ReactElement } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router';
 import { useLanguage } from '../../lib/language';
-import {
-  ChevronRightIcon,
-  ExamsIcon,
-  GearIcon,
-  LibraryIcon,
-  PluginsIcon,
-  ProjectsIcon,
-  ScheduledIcon,
-  SearchIcon,
-} from '../../ui/icons';
+import { ChevronRightIcon, GearIcon, SearchIcon } from '../../ui/icons';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { DirectoryHeader } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
@@ -21,7 +12,6 @@ type MoreItem = {
   path: string;
   title: { en: string; zh: string };
   description: { en: string; zh: string };
-  Icon: typeof LibraryIcon;
   Glyph: () => ReactElement;
 };
 
@@ -35,7 +25,6 @@ const items: MoreItem[] = [
       en: 'Files you uploaded and artifacts generated in chats.',
       zh: '已上传的文件和对话中生成的产物。',
     },
-    Icon: LibraryIcon,
     Glyph: LibraryGlyph,
   },
   {
@@ -45,7 +34,6 @@ const items: MoreItem[] = [
       en: 'Group related chats and keep instructions in one place.',
       zh: '把相关对话分组，并将指令集中保存。',
     },
-    Icon: ProjectsIcon,
     Glyph: ProjectsGlyph,
   },
   {
@@ -55,7 +43,6 @@ const items: MoreItem[] = [
       en: 'Connect apps and let Socrates use their tools.',
       zh: '连接应用，让 Socrates 使用它们的工具。',
     },
-    Icon: PluginsIcon,
     Glyph: PluginsGlyph,
   },
   {
@@ -65,7 +52,6 @@ const items: MoreItem[] = [
       en: 'Generate a practice exam and review saved answers.',
       zh: '生成练习考试并复习已保存的答案。',
     },
-    Icon: ExamsIcon,
     Glyph: ExamsGlyph,
   },
   {
@@ -75,14 +61,12 @@ const items: MoreItem[] = [
       en: 'Plan a recurring task and let Socrates run it.',
       zh: '安排重复任务，让 Socrates 自动执行。',
     },
-    Icon: ScheduledIcon,
     Glyph: ScheduledGlyph,
   },
   {
     path: '/settings',
     title: { en: 'Settings', zh: '设置' },
     description: { en: 'Appearance, language, models and privacy.', zh: '外观、语言、模型与隐私。' },
-    Icon: GearIcon,
     Glyph: () => <GearIcon size={32} aria-hidden />,
   },
 ];
@@ -106,14 +90,11 @@ export default function MorePage() {
             className={styles.row}
           >
             <span className={styles.icon}>
-              <item.Icon size={20} />
+              <item.Glyph />
             </span>
             <span className={styles.text}>
               <span className={styles.title}>{t(item.title)}</span>
               <span className={styles.description}>{t(item.description)}</span>
-            </span>
-            <span className={styles.glyph}>
-              <item.Glyph />
             </span>
             <ChevronRightIcon size={16} className={styles.chevron} />
           </Link>

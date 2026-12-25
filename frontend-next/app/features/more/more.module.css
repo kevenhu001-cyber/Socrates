@@ -41,6 +41,13 @@
   color: var(--sc-text);
 }
 
+/* The launcher glyph artwork is shared across form factors (one entry, one
+   icon language); the directory row scales it into the tile uniformly. */
+.icon svg {
+  width: 26px;
+  height: 26px;
+}
+
 .text {
   display: grid;
   gap: 2px;
@@ -60,10 +67,6 @@
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.glyph {
-  display: none;
 }
 
 .chevron {
@@ -158,16 +161,22 @@
     background: var(--sc-phone-card, var(--sc-soft));
   }
 
-  .icon,
   .description,
   .chevron {
     display: none;
   }
 
-  .glyph {
-    display: flex;
+  .icon {
     order: 2;
     align-self: flex-start;
+    width: auto;
+    height: auto;
+    background: none;
+  }
+
+  .icon svg {
+    width: auto;
+    height: auto;
   }
 
   .text {

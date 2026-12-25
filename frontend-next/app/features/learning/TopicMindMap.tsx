@@ -335,7 +335,7 @@ export function TopicMindMap({
             <Button
               className={styles.detailAction}
               size="compact-sm"
-              variant="light"
+              variant="outline"
               onClick={() => onPractice(selected)}
             >
               {t({ en: 'Practice with AI', zh: '让 AI 练习这个知识点' })}
