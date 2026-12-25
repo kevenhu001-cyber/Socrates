@@ -1195,13 +1195,13 @@
   justify-content: center;
   min-width: 0;
   max-width: 100%;
-  min-height: 32px;
+  min-height: 36px;
   padding: 0;
   border-radius: var(--sc-radius-pill);
   background: transparent;
-  color: var(--sc-composer-icon);
+  color: var(--sc-composer-icon-muted);
   font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-medium);
+  font-weight: var(--sc-weight-regular);
   line-height: var(--sc-leading-snug);
   white-space: nowrap;
 }
@@ -1210,16 +1210,16 @@
   align-items: center;
   gap: var(--sc-sp-1);
   min-width: 0;
-  min-height: 32px;
-  padding-inline: 10px;
+  min-height: 36px;
+  padding-inline: var(--sc-sp-3-5) var(--sc-sp-3);
   border-radius: inherit;
-  background: var(--sc-hover);
+  background: transparent;
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .composerModelName {
   min-width: 0;
   overflow: hidden;
-  color: var(--sc-composer-icon);
+  color: var(--sc-composer-icon-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1237,7 +1237,7 @@
   transform: rotate(180deg);
 }
 .composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) .composerModelText {
-  background: var(--sc-active);
+  background: var(--sc-hover);
 }
 .modelSettingsPanel:is(.modelSettingsPanel) {
   border-radius: var(--sc-radius-dialog);
