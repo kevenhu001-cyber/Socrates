@@ -1,6 +1,20 @@
+import type { DemonstrationParameter } from '@socrates/core/demonstration';
 import { z } from 'zod';
 import { downloadCsvRows } from '../../../../lib/download';
-import { MAX_COMPARISONS, MAX_SCAN_POINTS, type SimulationFrame } from './protocol';
+import {
+  MAX_COMPARISONS,
+  MAX_SCAN_POINTS,
+  type RawSource,
+  type Scan2DInput,
+  type ScanInput,
+  type ScanMetric,
+  type SimulationFrame,
+  type SolverControls,
+} from './protocol';
+
+export const EXPERIMENT_ARTIFACT_TYPE = 'socrates-experiment';
+export const EXPERIMENT_FILE_VERSION = 2;
+const MAX_EXPERIMENT_BYTES = 400_000;
 
 const values = z.record(z.string(), z.number());
 const solver = z
@@ -12,14 +26,56 @@ const solver = z
   })
   .optional();
 const time = z.number().nonnegative().max(300);
+const density = z.union([z.literal(1), z.literal(2), z.literal(4)]);
+const source = z.union([
+  z.object({
+    kind: z.literal('physics'),
+    scene: z.string().min(1).max(200),
+    parameters: z.record(z.string(), z.unknown()),
+  }),
+  z.object({
+    kind: z.literal('demonstration'),
+    program: z.unknown(),
+  }),
+]);
+const scan1d = z.object({
+  config: z.object({
+    parameter: z.string().min(1).max(64),
+    view: z.number().int().min(0).max(7),
+    metric: z.number().int().min(0).max(5),
+    min: z.number(),
+    max: z.number(),
+    count: z.number().int().min(2).max(MAX_SCAN_POINTS),
+  }),
+  values,
+  solver,
+  time,
+});
+const scan2d = z.object({
+  config: z.object({
+    xParameter: z.string().min(1).max(64),
+    yParameter: z.string().min(1).max(64),
+    view: z.number().int().min(0).max(7),
+    metric: z.number().int().min(0).max(5),
+    xMin: z.number(),
+    xMax: z.number(),
+    xCount: z.number().int().min(2).max(MAX_SCAN_POINTS),
+    yMin: z.number(),
+    yMax: z.number(),
+    yCount: z.number().int().min(2).max(MAX_SCAN_POINTS),
+  }),
+  values,
+  solver,
+  time,
+});
 
 export const experimentFile = z.object({
-  version: z.literal(1),
-  kind: z.literal('socrates-experiment'),
-  source: z.unknown(),
+  version: z.union([z.literal(1), z.literal(2)]),
+  kind: z.literal(EXPERIMENT_ARTIFACT_TYPE),
+  source,
   values,
   time,
-  density: z.union([z.literal(1), z.literal(2), z.literal(4)]),
+  density,
   solver,
   comparisons: z
     .array(
@@ -32,24 +88,131 @@ export const experimentFile = z.object({
     )
     .max(MAX_COMPARISONS)
     .refine((entries) => new Set(entries.map(({ id }) => id)).size === entries.length),
-  scan: z
-    .object({
-      config: z.object({
-        parameter: z.string(),
-        view: z.number().int().min(0).max(7),
-        metric: z.number().int().min(0).max(5),
-        min: z.number(),
-        max: z.number(),
-        count: z.number().int().min(2).max(MAX_SCAN_POINTS),
-      }),
-      values,
-      solver,
-      time,
-    })
-    .optional(),
+  scan: scan1d.optional(),
+  scan2d: scan2d.optional(),
+  scanMode: z.enum(['1d', '2d']).optional(),
 });
 
-export type ExperimentFile = z.infer<typeof experimentFile>;
+export type ExperimentFile = Omit<z.infer<typeof experimentFile>, 'source' | 'scan' | 'scan2d'> & {
+  source: RawSource;
+  scan?: ScanInput;
+  scan2d?: Scan2DInput;
+};
+
+/** Parse a saved file, artifact source or pasted JSON. Version 1 files remain
+ * valid and simply have no 2D scan. */
+export function parseExperimentText(text: string): ExperimentFile | null {
+  if (!text || text.length > MAX_EXPERIMENT_BYTES) return null;
+  try {
+    const result = experimentFile.safeParse(JSON.parse(text));
+    return result.success ? (result.data as ExperimentFile) : null;
+  } catch {
+    return null;
+  }
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
+  if (value && typeof value === 'object')
+    return (
+      '{' +
+      Object.keys(value as Record<string, unknown>)
+        .sort()
+        .map(
+          (key) =>
+            JSON.stringify(key) + ':' + canonicalJson((value as Record<string, unknown>)[key]),
+        )
+        .join(',') +
+      '}'
+    );
+  return JSON.stringify(value) ?? 'null';
+}
+
+/** Compare model sources semantically so key order from a fresh generation
+ * does not prevent restoring an experiment into the matching simulation. */
+export function sameSource(a: unknown, b: unknown): boolean {
+  return canonicalJson(a) === canonicalJson(b);
+}
+
+/** Extract the token from a shared experiment link (`/a/:token`). */
+export function extractExperimentShareToken(text: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.startsWith('{')) return null;
+  const match = /(?:^|[/\s])a\/([A-Za-z0-9_-]{8,200})(?=[/?#\s]|$)/.exec(trimmed);
+  return match?.[1] ?? null;
+}
+
+/** Whether a parsed experiment can be restored inside a model with the given
+ * parameters, metrics and solver support. */
+export function experimentFitsModel(
+  experiment: ExperimentFile,
+  parameters: readonly DemonstrationParameter[],
+  metrics: readonly ScanMetric[],
+  solverControls?: SolverControls,
+): boolean {
+  const byId = new Map(parameters.map((parameter) => [parameter.id, parameter]));
+  const validValues = (entries: Record<string, number>) =>
+    Object.entries(entries).every(([id, value]) => {
+      const parameter = byId.get(id);
+      return Boolean(
+        parameter && Number.isFinite(value) && value >= parameter.min && value <= parameter.max,
+      );
+    });
+  const validSolver = (option: ExperimentFile['solver']) =>
+    !option || Boolean(solverControls?.methods.includes(option.method));
+  const validMetric = (config: { view: number; metric: number }) =>
+    metrics.some((entry) => entry.view === config.view && entry.metric === config.metric);
+  const validRange = (
+    min: number,
+    max: number,
+    count: number,
+    parameter: DemonstrationParameter | undefined,
+  ) =>
+    Boolean(
+      parameter &&
+      Number.isFinite(min) &&
+      Number.isFinite(max) &&
+      min < max &&
+      min >= parameter.min &&
+      max <= parameter.max &&
+      Number.isInteger(count) &&
+      count >= 2 &&
+      count <= MAX_SCAN_POINTS,
+    );
+
+  const validScan1 = (scan: ScanInput | undefined) => {
+    if (!scan) return true;
+    const { config } = scan;
+    return (
+      validValues(scan.values) &&
+      validSolver(scan.solver) &&
+      validMetric(config) &&
+      validRange(config.min, config.max, config.count, byId.get(config.parameter))
+    );
+  };
+  const validScan2 = (scan: Scan2DInput | undefined) => {
+    if (!scan) return true;
+    const { config } = scan;
+    return (
+      validValues(scan.values) &&
+      validSolver(scan.solver) &&
+      validMetric(config) &&
+      config.xParameter !== config.yParameter &&
+      validRange(config.xMin, config.xMax, config.xCount, byId.get(config.xParameter)) &&
+      validRange(config.yMin, config.yMax, config.yCount, byId.get(config.yParameter))
+    );
+  };
+
+  return (
+    validValues(experiment.values) &&
+    validSolver(experiment.solver) &&
+    experiment.comparisons.every(
+      (entry) => validValues(entry.values) && validSolver(entry.solver),
+    ) &&
+    validScan1(experiment.scan) &&
+    validScan2(experiment.scan2d)
+  );
+}
 
 export function exportSimulation(
   title: string,

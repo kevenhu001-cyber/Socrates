@@ -1,9 +1,14 @@
 import { AssistantRuntimeProvider, useExternalStoreRuntime } from '@assistant-ui/react';
 import { Button, Center, Stack, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Link, useParams } from 'react-router';
 import { Transcript } from '../features/chat/Transcript';
+import { TranscriptReadOnlyContext } from '../features/chat/sessionContext';
+import {
+  EXPERIMENT_ARTIFACT_TYPE,
+  parseExperimentText,
+} from '../features/chat/surface/simulation/experimentFile';
 import { isVisibleMessage, toThreadMessage, type SessionDetail } from '../features/chat/messages';
 import { useLanguage } from '../lib/language';
 import { isPublicArtifact, loadShared, type PublicArtifact } from '../lib/publicShare';
@@ -16,6 +21,7 @@ const ExamSheet = lazy(() =>
 );
 const MermaidDiagram = lazy(() => import('../features/chat/Mermaid'));
 const RichBlock = lazy(() => import('../features/chat/RichBlock'));
+const Simulation = lazy(() => import('../features/chat/surface/simulation/Simulation'));
 
 export default function SharedRoute() {
   const { token } = useParams();
@@ -27,7 +33,11 @@ export default function SharedRoute() {
   });
   const loading = (
     <Center className={styles.state}>
-      <Spinner size={28} label={t({ en: 'Loading shared content', zh: '正在加载分享内容' })} delayed={false} />
+      <Spinner
+        size={28}
+        label={t({ en: 'Loading shared content', zh: '正在加载分享内容' })}
+        delayed={false}
+      />
     </Center>
   );
 
@@ -112,9 +122,42 @@ function SharedArtifact({ artifact }: { artifact: PublicArtifact }) {
   const name = artifact.title || t({ en: 'Published artifact', zh: '已发布产物' });
   const loading = (
     <Center className={styles.state}>
-      <Spinner size={24} label={t({ en: 'Loading artifact', zh: '正在加载产物' })} delayed={false} />
+      <Spinner
+        size={24}
+        label={t({ en: 'Loading artifact', zh: '正在加载产物' })}
+        delayed={false}
+      />
     </Center>
   );
+  const experiment = useMemo(
+    () =>
+      artifact.type === EXPERIMENT_ARTIFACT_TYPE ? parseExperimentText(artifact.source) : null,
+    [artifact.source, artifact.type],
+  );
+  if (artifact.type === EXPERIMENT_ARTIFACT_TYPE && experiment) {
+    return (
+      <>
+        <header className={styles.readingHeader}>
+          <Title order={1}>
+            <Suspense fallback={name}>
+              <RichBlock inline text={name} />
+            </Suspense>
+          </Title>
+          <Text size="xs" c="dimmed">
+            {t({ en: 'Interactive experiment', zh: '交互实验' })} · v{artifact.version}
+          </Text>
+        </header>
+        <div className={styles.artifactBody}>
+          <TranscriptReadOnlyContext.Provider value>
+            <Suspense fallback={loading}>
+              <Simulation source={experiment.source} initialExperiment={experiment} />
+            </Suspense>
+          </TranscriptReadOnlyContext.Provider>
+        </div>
+      </>
+    );
+  }
+
   const body =
     type === 'mermaid' ? (
       <Suspense fallback={loading}>

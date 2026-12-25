@@ -1,0 +1,322 @@
+.importRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sc-sp-2);
+  flex-wrap: wrap;
+}
+
+.importField {
+  flex: 1 1 15rem;
+  min-inline-size: 0;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-sp-2);
+  padding-block-start: var(--sc-sp-1);
+}
+
+.importedExperiment {
+  max-block-size: min(72dvh, 48rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  margin-inline: calc(-1 * var(--mantine-spacing-md));
+  padding-inline: var(--mantine-spacing-md);
+}
+
+/* Parameter scan controls */
+.scanHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-sp-2);
+  flex-wrap: wrap;
+}
+
+.axisColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--sc-sp-3);
+}
+
+.axisColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-sp-2);
+  min-inline-size: 0;
+}
+
+.axisFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sc-sp-2);
+}
+
+/* 2D parameter scan heatmap — cells carry color only; values live in the
+   readout, keyboard labels and table view. */
+.heatFigure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-sp-2);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.heatViewport {
+  overflow-x: auto;
+  padding: 3px 3px 2px;
+  scrollbar-width: thin;
+}
+
+.heatPlot {
+  --heat-cols: 5;
+  --heat-rows: 5;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: var(--sc-sp-1-5) var(--sc-sp-2);
+  align-items: stretch;
+  inline-size: min(100%, 34rem);
+  min-inline-size: calc(3.25rem + var(--heat-cols) * 2.5rem + (var(--heat-cols) - 1) * 2px);
+  margin-inline: auto;
+}
+
+.heatYLabel {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  justify-self: center;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  max-block-size: 100%;
+  overflow: hidden;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.heatYTicks {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  grid-template-rows: repeat(var(--heat-rows), minmax(0, 1fr));
+  gap: 2px;
+  align-items: center;
+  justify-items: end;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.heatGrid {
+  grid-column: 3;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--heat-cols), minmax(0, 1fr));
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.heatXTicks {
+  grid-column: 3;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--heat-cols), minmax(0, 1fr));
+  gap: 2px;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.heatXTicks span,
+.heatYTicks span {
+  white-space: nowrap;
+}
+
+.heatXLabel {
+  grid-column: 3;
+  grid-row: 3;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.heatCell {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.5rem;
+  aspect-ratio: 1.5;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sc-radius-compact);
+  background: var(--sc-soft);
+  cursor: pointer;
+  transition:
+    filter var(--sc-motion-fast) var(--sc-ease-out),
+    box-shadow var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.heatCell:hover {
+  filter: brightness(1.06);
+  z-index: 1;
+}
+
+.heatCell:focus-visible {
+  outline: none;
+}
+
+.heatCell[data-selected='true'] {
+  box-shadow: 0 0 0 2px var(--sc-text);
+  z-index: 2;
+}
+
+.heatMissing {
+  background:
+    repeating-linear-gradient(45deg, var(--sc-line-soft) 0 4px, transparent 4px 8px), var(--sc-soft);
+}
+
+.heatReadout {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--sc-sp-1) var(--sc-sp-2);
+  min-block-size: 1.5rem;
+  padding-inline: 1px;
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-snug);
+}
+
+.heatReadoutValue {
+  color: var(--sc-text);
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--sc-leading-tight);
+}
+
+.heatReadoutUnit {
+  color: var(--sc-dimmed);
+  font-size: 0.72em;
+  font-weight: var(--sc-weight-medium);
+  white-space: nowrap;
+}
+
+.heatReadoutWhere {
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.heatLegend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-sp-1);
+  inline-size: min(100%, 20rem);
+  margin-inline: auto;
+  padding-block-start: var(--sc-sp-1);
+}
+
+.heatLegendBar {
+  block-size: 0.375rem;
+  border-radius: var(--sc-radius-pill);
+}
+
+.heatLegendTicks {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sc-sp-2);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.heatLegendTicks[data-kind='diverging'] {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+
+.heatLegendTicks[data-kind='diverging'] span:nth-child(2) {
+  text-align: center;
+}
+
+.heatLegendTicks[data-kind='diverging'] span:last-child {
+  text-align: end;
+}
+
+.heatLegendNote {
+  display: flex;
+  justify-content: center;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-2xs);
+}
+
+.heatMissingKey {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-sp-1);
+  white-space: nowrap;
+}
+
+.heatMissingSwatch {
+  display: inline-block;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(45deg, var(--sc-line-strong) 0 1.5px, transparent 1.5px 4px),
+    var(--sc-soft);
+}
+
+.heatTableDetails summary {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sc-control-small);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  cursor: pointer;
+}
+
+.heatTableDetails summary:hover {
+  color: var(--sc-text);
+}
+
+.heatTableDetails[open] summary {
+  margin-block-end: var(--sc-sp-2);
+}
+
+.heatTableScroll {
+  max-inline-size: 100%;
+}
+
+.heatTable {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+  .heatTableDetails summary {
+    min-block-size: var(--sc-control-touch);
+  }
+}
+
+@media (forced-colors: active) {
+  .heatCell {
+    forced-color-adjust: none;
+  }
+
+  .heatCell[data-selected='true'] {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+}

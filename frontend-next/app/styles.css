@@ -50,6 +50,20 @@
   color: var(--sc-text-danger);
 }
 
+/* Metadata badges keep the UI type ladder: sentence case, medium weight and
+   a readable 11-12px label instead of Mantine's 9px all-caps default. */
+.mantine-Badge-root.mantine-Badge-root {
+  --badge-fz-xs: var(--sc-fs-2xs);
+  --badge-fz-sm: var(--sc-fs-xs);
+  --badge-height-xs: 1.25rem;
+  --badge-height-sm: 1.375rem;
+  --badge-padding-x-xs: 0.4375rem;
+  --badge-padding-x-sm: 0.5rem;
+  text-transform: none;
+  font-weight: var(--sc-weight-medium);
+  letter-spacing: 0;
+}
+
 html,
 body {
   margin: 0;

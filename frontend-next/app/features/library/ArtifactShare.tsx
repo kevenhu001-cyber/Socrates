@@ -56,8 +56,8 @@ export function ArtifactShare({ entry, onClose }: { entry: LibraryEntry; onClose
           <>
             <Text size="sm">
               {t({
-                en: 'Anyone with the link can view this artifact. HTML, SVG, Mermaid and Markdown render read-only; other types show their source.',
-                zh: '任何拥有链接的人都可以查看此产物。HTML、SVG、Mermaid 和 Markdown 以只读方式渲染，其他类型显示源码。',
+                en: 'Anyone with the link can view this artifact. Experiments stay interactive; HTML, SVG, Mermaid and Markdown render read-only; other types show their source.',
+                zh: '任何拥有链接的人都可以查看此产物。实验可继续交互；HTML、SVG、Mermaid 和 Markdown 以只读方式渲染，其他类型显示源码。',
               })}
             </Text>
             <Anchor href={href} target="_blank" rel="noopener noreferrer">

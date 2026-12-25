@@ -12,16 +12,24 @@ import { SimulationView } from './SimulationViews';
 import SimulationPlayback from './SimulationPlayback';
 import SimulationParameterInput from './SimulationParameterInput';
 import SimulationSettings from './SimulationSettings';
+import { Modal } from '../../../../ui/Modal';
 import ExperimentTools from './ExperimentTools';
-import type { ExperimentFile } from './experimentFile';
+import {
+  EXPERIMENT_ARTIFACT_TYPE,
+  EXPERIMENT_FILE_VERSION,
+  type ExperimentFile,
+} from './experimentFile';
+import experimentStyles from './simulationExperiment.module.css';
 import type {
   ComparisonInput,
   ParameterValues,
   PlotDensity,
   RawSource,
   SampledView,
+  Scan2DInput,
   ScanInput,
   ScanMetric,
+  ScanMode,
   SimulationFrame,
   SimulationReply,
   SimulationRequest,
@@ -82,12 +90,14 @@ function SimulationCard({
   expanded,
   restored,
   onRestore,
+  onOpenForeign,
 }: {
   sourceText: string;
   title?: string;
   expanded?: boolean;
   restored?: ExperimentFile;
   onRestore: (file: ExperimentFile) => void;
+  onOpenForeign: (file: ExperimentFile, title?: string, link?: string) => void;
 }) {
   const t = useLanguage();
   const source = useMemo<RawSource>(() => {
@@ -119,6 +129,10 @@ function SimulationCard({
   const [density, setDensity] = useState<PlotDensity>(restored?.density ?? 1);
   const [appliedDensity, setAppliedDensity] = useState<PlotDensity>(1);
   const [scanSnapshot, setScanSnapshot] = useState<ScanInput | undefined>(restored?.scan);
+  const [scan2dSnapshot, setScan2dSnapshot] = useState<Scan2DInput | undefined>(restored?.scan2d);
+  const [scanMode, setScanMode] = useState<ScanMode>(
+    restored?.scanMode ?? (restored?.scan2d && !restored?.scan ? '2d' : '1d'),
+  );
   const [sessionStarted, setSessionStarted] = useState(false);
   const [playbackRun, setPlaybackRun] = useState(0);
   const [pipPinned, setPipPinned] = useState(false);
@@ -205,7 +219,8 @@ function SimulationCard({
         setError('');
         return;
       }
-      if (reply.type === 'scan') return;
+      if (reply.type === 'scan' || reply.type === 'scan2d' || reply.type === 'scan-progress')
+        return;
       client.inFlight = false;
       const current = latest.current;
       const sent = client.sent;
@@ -452,8 +467,8 @@ function SimulationCard({
     <ExperimentTools
       source={source}
       snapshot={{
-        version: 1,
-        kind: 'socrates-experiment',
+        version: EXPERIMENT_FILE_VERSION,
+        kind: EXPERIMENT_ARTIFACT_TYPE,
         source,
         values,
         solver,
@@ -461,6 +476,8 @@ function SimulationCard({
         time,
         density,
         scan: scanSnapshot,
+        scan2d: scan2dSnapshot,
+        scanMode,
       }}
       frame={
         frame &&
@@ -474,11 +491,19 @@ function SimulationCard({
       }
       parameters={ready.parameters}
       metrics={ready.scanMetrics}
+      solverControls={ready.solverControls}
       title={sessionTitle}
-      initialScan={restored?.scan}
-      defaults={ready.solverControls?.defaults}
+      initialScan={scanSnapshot}
+      initialScan2D={scan2dSnapshot}
+      initialMode={scanMode}
+      readOnly={readOnly}
       onRestore={onRestore}
-      onScan={setScanSnapshot}
+      onOpenForeign={onOpenForeign}
+      onScan={(nextMode, scan) => {
+        if (nextMode === '1d') setScanSnapshot(scan as ScanInput);
+        else setScan2dSnapshot(scan as Scan2DInput);
+        setScanMode(nextMode);
+      }}
     />
   );
 
@@ -918,17 +943,67 @@ function SimulationCard({
   );
 }
 
-function SimulationInstance(props: { sourceText: string; title?: string; expanded?: boolean }) {
-  const [replay, setReplay] = useState<{ file: ExperimentFile; revision: number }>();
+function SimulationInstance(props: {
+  sourceText: string;
+  title?: string;
+  expanded?: boolean;
+  initialExperiment?: ExperimentFile;
+}) {
+  const t = useLanguage();
+  const { initialExperiment, ...cardProps } = props;
+  const [replay, setReplay] = useState<{ file: ExperimentFile; revision: number } | undefined>(
+    () => (initialExperiment ? { file: initialExperiment, revision: 0 } : undefined),
+  );
+  const [foreign, setForeign] = useState<{
+    file: ExperimentFile;
+    title?: string;
+    link?: string;
+    revision: number;
+  }>();
+  const openForeign = (file: ExperimentFile, title?: string, link?: string) =>
+    setForeign((previous) => ({
+      file,
+      title,
+      link,
+      revision: (previous?.revision ?? 0) + 1,
+    }));
   return (
-    <SimulationCard
-      key={replay?.revision ?? 0}
-      {...props}
-      restored={replay?.file}
-      onRestore={(file) =>
-        setReplay((previous) => ({ file, revision: (previous?.revision ?? 0) + 1 }))
-      }
-    />
+    <>
+      <SimulationCard
+        key={replay?.revision ?? 0}
+        {...cardProps}
+        restored={replay?.file}
+        onRestore={(file) =>
+          setReplay((previous) => ({ file, revision: (previous?.revision ?? 0) + 1 }))
+        }
+        onOpenForeign={openForeign}
+      />
+      {foreign && (
+        <Modal
+          opened
+          onClose={() => setForeign(undefined)}
+          size="xl"
+          title={t({ en: 'Imported experiment', zh: '已导入实验' })}
+          closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
+        >
+          <div className={experimentStyles.importedExperiment}>
+            <SimulationCard
+              key={foreign.revision}
+              sourceText={JSON.stringify(foreign.file.source)}
+              title={foreign.title}
+              expanded
+              restored={foreign.file}
+              onRestore={(file) =>
+                setForeign((previous) =>
+                  previous ? { ...previous, file, revision: previous.revision + 1 } : previous,
+                )
+              }
+              onOpenForeign={openForeign}
+            />
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -936,13 +1011,21 @@ export default function Simulation({
   source,
   title,
   expanded,
+  initialExperiment,
 }: {
   source: RawSource;
   title?: string;
   expanded?: boolean;
+  initialExperiment?: ExperimentFile;
 }) {
   const identity = JSON.stringify(source);
   return (
-    <SimulationInstance key={identity} sourceText={identity} title={title} expanded={expanded} />
+    <SimulationInstance
+      key={identity}
+      sourceText={identity}
+      title={title}
+      expanded={expanded}
+      initialExperiment={initialExperiment}
+    />
   );
 }

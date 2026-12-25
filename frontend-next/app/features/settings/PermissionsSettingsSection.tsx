@@ -3,7 +3,6 @@ import styles from './settings.module.css';
 import { useState } from 'react';
 import {
   Alert,
-  Badge,
   Button,
   Checkbox,
   Code,
@@ -184,6 +183,7 @@ function MintAgentKeyModal({
             })}
           </Text>
           <TextInput
+            variant="filled"
             label={t({ en: 'Label', zh: '名称' })}
             placeholder={t({ en: 'Example: Research agent', zh: '例如：研究代理' })}
             value={label}
@@ -218,6 +218,7 @@ function MintAgentKeyModal({
             </Stack>
           </Checkbox.Group>
           <TextInput
+            variant="filled"
             label={t({ en: 'Expiry (optional)', zh: '到期时间（可选）' })}
             description={t({
               en: 'Leave blank for a key without an expiry. The maximum is one year.',
@@ -233,7 +234,7 @@ function MintAgentKeyModal({
             </Alert>
           ) : null}
           <Group justify="flex-end">
-            <Button variant="light" onClick={close} disabled={createKey.isPending}>
+            <Button variant="subtle" onClick={close} disabled={createKey.isPending}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button type="submit" loading={createKey.isPending}>
@@ -279,7 +280,8 @@ function AgentKeyCredentialModal({
             <CopyButton value={created.credential}>
               {({ copied, copy }) => (
                 <Button
-                  variant="light"
+                  variant="subtle"
+                  color="gray"
                   leftSection={copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
                   onClick={copy}
                 >
@@ -370,36 +372,31 @@ export function PermissionsSettingsSection() {
                       >
                         <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
                           <Group gap="xs">
-                            <Text fw={600}>{key.label}</Text>
-                            <Badge
-                              size="xs"
-                              color={
+                            <Text fw={500}>{key.label}</Text>
+                            <span
+                              className={styles.statusTag}
+                              data-tone={
                                 status === 'active'
-                                  ? 'teal'
+                                  ? 'success'
                                   : status === 'expired'
-                                    ? 'orange'
-                                    : 'gray'
+                                    ? 'warning'
+                                    : 'danger'
                               }
-                              variant="light"
                             >
                               {status === 'active'
                                 ? t({ en: 'Active', zh: '有效' })
                                 : status === 'expired'
                                   ? t({ en: 'Expired', zh: '已过期' })
                                   : t({ en: 'Revoked', zh: '已撤销' })}
-                            </Badge>
+                            </span>
                           </Group>
                           <Text size="xs" c="dimmed">
                             <KeyIcon size={12} style={{ verticalAlign: -1, marginInlineEnd: 4 }} />
                             <code>{key.keyId}</code>
                           </Text>
-                          <Group gap={4}>
-                            {key.scopes.map((scope) => (
-                              <Badge key={scope} size="xs" variant="outline" color="gray">
-                                {scopeLabel(scope)}
-                              </Badge>
-                            ))}
-                          </Group>
+                          <span className={styles.scopeList}>
+                            {key.scopes.map(scopeLabel).join(' · ')}
+                          </span>
                           <Text size="xs" c="dimmed">
                             {t({ en: 'Created ', zh: '创建于 ' })}
                             {formatDateTime(key.createdAt)}
@@ -416,6 +413,7 @@ export function PermissionsSettingsSection() {
                             <IconButton
                               compact
                               color="red"
+                              className={styles.quietDanger}
                               aria-label={t({ en: 'Revoke key', zh: '撤销密钥' })}
                               onClick={() => {
                                 revokeKey.reset();
@@ -465,7 +463,7 @@ export function PermissionsSettingsSection() {
             </Alert>
           )}
           <Group justify="flex-end">
-            <Button variant="light" onClick={() => setRevokeTarget(null)}>
+            <Button variant="subtle" onClick={() => setRevokeTarget(null)}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button

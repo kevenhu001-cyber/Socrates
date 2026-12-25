@@ -364,7 +364,7 @@
   --sc-canvas: var(--gray-25);
   /* Keep navigation one step below controls, with a quiet edge against the stage. */
   --sc-sidebar: #f5f5f5;
-  --sc-sidebar-hover: rgb(0 0 0 / 5%);
+  --sc-sidebar-hover: rgb(0 0 0 / 4%);
   --sc-sidebar-fill: rgb(0 0 0 / 9%);
   --sc-soft: var(--color-surface-tertiary);
   --sc-group: var(--sc-soft);
@@ -660,7 +660,7 @@
   --sc-sidebar: #0e0e0e;
   /* Keep row highlights quieter than a selected switch. White alpha adapts
      to both the black drawer and the raised desktop/settings rails. */
-  --sc-sidebar-hover: var(--alpha-08);
+  --sc-sidebar-hover: var(--alpha-06);
   --sc-sidebar-fill: var(--alpha-12);
   /* 3:1 against even the lighter phone track; white labels stay above 5:1. */
   --sc-segment-selected: color-mix(in srgb, var(--gray-500) 60%, var(--gray-550));

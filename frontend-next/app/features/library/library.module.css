@@ -514,8 +514,8 @@
   height: 1.3rem;
   margin-inline-end: var(--sc-sp-2);
   border-radius: var(--sc-radius-circle);
-  background: var(--sc-data-3);
-  color: white;
+  background: var(--sc-avatar);
+  color: var(--sc-avatar-text);
   font-size: var(--sc-fs-2xs);
 }
 .size {

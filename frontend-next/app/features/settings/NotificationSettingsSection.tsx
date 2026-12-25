@@ -2,7 +2,6 @@ import { settingFields } from './settingFields';
 import { useEffect, useRef, useState } from 'react';
 import { Group, Stack, Text } from '@mantine/core';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
-import { Badge } from '@openai/apps-sdk-ui/components/Badge';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { Switch } from '@openai/apps-sdk-ui/components/Switch';
 import { api } from '../../lib/api';
@@ -123,9 +122,6 @@ export function NotificationSettingsSection() {
           ? t({ en: 'Not granted yet', zh: '尚未授权' })
           : t({ en: 'Unavailable in this browser', zh: '当前浏览器不支持通知' });
 
-  const permissionColor =
-    permission === 'granted' ? 'success' : permission === 'denied' ? 'danger' : 'secondary';
-
   const notificationsEnabled = Boolean(
     account.data && account.data.user.preferences.notifications !== false,
   );
@@ -156,9 +152,14 @@ export function NotificationSettingsSection() {
       <SettingsSection
         title={t(settingFields.browserPermission.label)}
         action={
-          <Badge color={permissionColor} pill>
+          <span
+            className={styles.statusTag}
+            data-tone={
+              permission === 'granted' ? 'success' : permission === 'denied' ? 'danger' : undefined
+            }
+          >
             {permissionLabel}
-          </Badge>
+          </span>
         }
       >
         <Stack gap="md">
@@ -188,7 +189,7 @@ export function NotificationSettingsSection() {
             {permission === 'default' ? (
               <Button
                 color="secondary"
-                variant="soft"
+                variant="ghost"
                 loading={requesting}
                 onClick={() => void requestPermission()}
               >

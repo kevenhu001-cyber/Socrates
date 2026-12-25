@@ -96,6 +96,7 @@ const TYPE_FILTERS = [
   { value: 'code', en: 'Code & text', zh: '代码与文本' },
   { value: 'audio', en: 'Audio', zh: '音频' },
   { value: 'video', en: 'Video', zh: '视频' },
+  { value: 'experiment', en: 'Experiments', zh: '实验' },
   { value: 'other', en: 'Other', zh: '其他' },
 ] as const;
 
@@ -1009,12 +1010,7 @@ function LibraryScreen() {
         </header>
         <div className={`${directory.phoneSheet} ${styles.body}`}>
           {previewTarget && (
-            <FilePreviewModal
-              opened
-              entry={previewTarget}
-              t={t}
-              onClose={closePreview}
-            />
+            <FilePreviewModal opened entry={previewTarget} t={t} onClose={closePreview} />
           )}
           {studioError}
           <div className={styles.toolbar}>

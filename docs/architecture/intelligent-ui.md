@@ -183,10 +183,30 @@ model solvers continue to use their authored configuration.
 
 The Web Experiment tools disclosure scans one declared parameter over 2–9
 evenly spaced values and evaluates one authored metric at the selected time.
-An isolated worker holds the other inputs and solver settings fixed and
-reports the actual time reached by each run. Scan data and the sampled
-curves and metrics from the current comparison frame export as CSV.
-Versioned local experiment JSON files contain the model source, current
-parameters, time, sampling density, solver overrides, comparison runs, and
-the last completed scan input. Restore a file on a card with the same model
-and use Repeat saved scan to reproduce the table.
+Models with two adjustable parameters can switch to a 2D grid scan (2–9
+points per axis) rendered as a heatmap with a sequential or zero-centered
+diverging color scale, keyboard cell navigation, a hover/focus readout, and
+a table view. The worker holds other inputs and solver settings fixed,
+reports progress and each run's actual reached time, and reuses cached
+results for repeated requests. The scan dimension toggle, compact axis
+fields, and heatmap use borderless controls, no per-cell numbers, and a
+single readout so the data stays visually dominant. Scan data and the
+sampled curves and metrics from the current comparison frame export as CSV.
+
+Versioned experiment JSON files (version 2; version 1 files still load)
+contain the model source, current parameters, time, sampling density, solver
+overrides, comparison runs, the last completed 1D and 2D scan inputs, and the
+active scan mode. Restore a file on a card with the same model and use
+Repeat saved scan to reproduce the table or heatmap.
+
+Experiment tools also reuse the existing Library artifact store for
+cross-conversation reproduction. Save to Library stores the experiment
+snapshot as a `socrates-experiment` artifact; Copy share link publishes it
+as an unlisted artifact and copies `/a/:token`, which renders the experiment
+interactively in read-only mode. The Library preview renders experiment
+artifacts interactively too. Pasting an `/a/:token` link or raw experiment
+JSON into another conversation's Experiment tools restores it inline when
+the model source matches (key order is ignored) or opens the imported model
+in a separate modal view when it differs. Restoring validates parameter
+ranges, scan bounds, metric selection and solver support against the card
+before applying state.

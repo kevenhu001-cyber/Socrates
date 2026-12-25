@@ -83,6 +83,7 @@ const fileTypes = {
   spreadsheet: { en: 'Spreadsheet', zh: '表格', color: 'var(--sc-file-spreadsheet-ink)' },
   code: { en: 'Code', zh: '代码', color: 'var(--sc-file-code-ink)' },
   document: { en: 'Document', zh: '文档', color: 'var(--sc-file-document-ink)' },
+  experiment: { en: 'Experiment', zh: '实验', color: 'var(--sc-file-code-ink)' },
   other: { en: 'File', zh: '文件', color: 'var(--sc-dimmed)' },
 };
 

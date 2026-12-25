@@ -28,6 +28,8 @@ import type {
   Point,
   RawSource,
   SampledView,
+  Scan2DInput,
+  Scan2DPoint,
   ScanInput,
   ScanPoint,
   SceneShape,
@@ -39,6 +41,7 @@ import type {
 } from './protocol';
 import { MAX_COMPARISONS, MAX_SCAN_POINTS } from './protocol';
 import { plotSamples } from './plotSamples';
+import { scanAxis } from './scanMath';
 
 /* The shared canonical compiler runs off the main thread: program lowering,
    solver runs and curve sampling are generator-chunked, and this worker drains
@@ -536,25 +539,80 @@ function frame(
   };
 }
 
-function scan({ config, values, solver, time }: ScanInput): ScanPoint[] {
+type ScanCacheEntry = { points: ScanPoint[] } | { points: Scan2DPoint[] };
+const scanCache = new Map<string, ScanCacheEntry>();
+const SCAN_CACHE_LIMIT = 8;
+
+function stableKey(value: unknown): string {
+  if (Array.isArray(value)) return '[' + value.map(stableKey).join(',') + ']';
+  if (value && typeof value === 'object')
+    return (
+      '{' +
+      Object.keys(value as Record<string, unknown>)
+        .sort()
+        .map(
+          (key) => JSON.stringify(key) + ':' + stableKey((value as Record<string, unknown>)[key]),
+        )
+        .join(',') +
+      '}'
+    );
+  return JSON.stringify(value) ?? 'null';
+}
+
+function readCache<T>(key: string): T | undefined {
+  const entry = scanCache.get(key);
+  if (!entry) return undefined;
+  /* Refresh recency so the last few experiments stay instant to replay. */
+  scanCache.delete(key);
+  scanCache.set(key, entry);
+  return entry.points as T;
+}
+
+function writeCache(key: string, points: ScanPoint[] | Scan2DPoint[]) {
+  if (scanCache.size >= SCAN_CACHE_LIMIT) {
+    const oldest = scanCache.keys().next().value;
+    if (oldest !== undefined) scanCache.delete(oldest);
+  }
+  scanCache.set(key, { points } as ScanCacheEntry);
+}
+
+function validScanRange(
+  min: number,
+  max: number,
+  count: number,
+  parameter: { min: number; max: number },
+) {
+  return (
+    Number.isFinite(min) &&
+    Number.isFinite(max) &&
+    min < max &&
+    min >= parameter.min &&
+    max <= parameter.max &&
+    Number.isInteger(count) &&
+    count >= 2 &&
+    count <= MAX_SCAN_POINTS
+  );
+}
+
+function scan1d(
+  { config, values, solver, time }: ScanInput,
+  progress?: (done: number, total: number) => void,
+): { points: ScanPoint[]; cached: boolean } {
   const parameter = program?.parameters?.find((entry) => entry.id === config.parameter);
   const view = program?.views[config.view];
   const item = view?.kind === 'metrics' ? view.values[config.metric] : undefined;
   const { min, max, count } = config;
-  if (
-    !parameter ||
-    !item ||
-    !Number.isInteger(count) ||
-    count < 2 ||
-    count > MAX_SCAN_POINTS ||
-    !(min < max && min >= parameter.min && max <= parameter.max)
-  ) {
+  if (!parameter || !item || !validScanRange(min, max, count, parameter)) {
     throw new Error('Invalid parameter scan range, count or metric');
   }
+  const key = 'scan:' + stableKey({ config, values, solver: solver ?? null, time });
+  const cached = readCache<ScanPoint[]>(key);
+  if (cached) return { points: cached, cached: true };
   const execute = solverFactory(solver);
+  const axis = scanAxis(min, max, count);
   const results: ScanPoint[] = [];
-  for (let i = 0; i < count; i++) {
-    const x = i === count - 1 ? max : min + (max - min) * (i / (count - 1));
+  for (let i = 0; i < axis.length; i++) {
+    const x = axis[i]!;
     try {
       const work = execute({ ...values, [parameter.id]: x });
       let step = work.next();
@@ -573,8 +631,67 @@ function scan({ config, values, solver, time }: ScanInput): ScanPoint[] {
         note: (error instanceof Error ? error.message : String(error)).slice(0, 180),
       });
     }
+    progress?.(i + 1, axis.length);
   }
-  return results;
+  writeCache(key, results);
+  return { points: results, cached: false };
+}
+
+function scan2d(
+  { config, values, solver, time }: Scan2DInput,
+  progress?: (done: number, total: number) => void,
+): { points: Scan2DPoint[]; cached: boolean } {
+  const xParameter = program?.parameters?.find((entry) => entry.id === config.xParameter);
+  const yParameter = program?.parameters?.find((entry) => entry.id === config.yParameter);
+  const view = program?.views[config.view];
+  const item = view?.kind === 'metrics' ? view.values[config.metric] : undefined;
+  if (
+    !xParameter ||
+    !yParameter ||
+    xParameter.id === yParameter.id ||
+    !item ||
+    !validScanRange(config.xMin, config.xMax, config.xCount, xParameter) ||
+    !validScanRange(config.yMin, config.yMax, config.yCount, yParameter)
+  ) {
+    throw new Error('Invalid 2D parameter scan range, count or metric');
+  }
+  const key = 'scan2d:' + stableKey({ config, values, solver: solver ?? null, time });
+  const cached = readCache<Scan2DPoint[]>(key);
+  if (cached) return { points: cached, cached: true };
+  const execute = solverFactory(solver);
+  const xs = scanAxis(config.xMin, config.xMax, config.xCount);
+  const ys = scanAxis(config.yMin, config.yMax, config.yCount);
+  const total = xs.length * ys.length;
+  const results: Scan2DPoint[] = [];
+  let done = 0;
+  /* Row-major order: y ascending on the outside, x ascending within a row. */
+  for (const y of ys) {
+    for (const x of xs) {
+      try {
+        const work = execute({ ...values, [xParameter.id]: x, [yParameter.id]: y });
+        let step = work.next();
+        while (!step.done) step = work.next();
+        const runtime = step.value;
+        const at = Math.min(runtime.duration, Math.max(0, time));
+        runtime.resetBudget();
+        const value = read(runtime, item.expression, at);
+        const note = runtime.warnings[0]?.message;
+        results.push({ x, y, time: at, value, note });
+      } catch (error) {
+        results.push({
+          x,
+          y,
+          time,
+          value: null,
+          note: (error instanceof Error ? error.message : String(error)).slice(0, 180),
+        });
+      }
+      done += 1;
+      progress?.(done, total);
+    }
+  }
+  writeCache(key, results);
+  return { points: results, cached: false };
 }
 
 function init(source: RawSource) {
@@ -594,6 +711,7 @@ function init(source: RawSource) {
   const compiled = compileDemonstrationRuntime(candidate);
   program = candidate as DemonstrationProgram;
   factory = compiled;
+  scanCache.clear();
   const authored = program as { title?: unknown; caption?: unknown };
   if (typeof authored.title === 'string') readyTitle = authored.title;
   if (typeof authored.caption === 'string') readyCaption = authored.caption;
@@ -601,6 +719,7 @@ function init(source: RawSource) {
 
 port.onmessage = (event: MessageEvent<SimulationRequest>) => {
   const request = event.data;
+  const requestId = 'id' in request ? request.id : undefined;
   try {
     if (request.type === 'init') {
       init(request.source);
@@ -628,7 +747,31 @@ port.onmessage = (event: MessageEvent<SimulationRequest>) => {
       return;
     }
     if (request.type === 'scan') {
-      port.postMessage({ type: 'scan', points: scan(request) });
+      const started = performance.now();
+      const result = scan1d(request, (done, total) =>
+        port.postMessage({ type: 'scan-progress', id: request.id, done, total }),
+      );
+      port.postMessage({
+        type: 'scan',
+        id: request.id,
+        points: result.points,
+        elapsedMs: result.cached ? 0 : Math.round((performance.now() - started) * 10) / 10,
+        cached: result.cached,
+      } satisfies SimulationReply);
+      return;
+    }
+    if (request.type === 'scan2d') {
+      const started = performance.now();
+      const result = scan2d(request, (done, total) =>
+        port.postMessage({ type: 'scan-progress', id: request.id, done, total }),
+      );
+      port.postMessage({
+        type: 'scan2d',
+        id: request.id,
+        points: result.points,
+        elapsedMs: result.cached ? 0 : Math.round((performance.now() - started) * 10) / 10,
+        cached: result.cached,
+      } satisfies SimulationReply);
       return;
     }
     const result = frame(
@@ -645,7 +788,7 @@ port.onmessage = (event: MessageEvent<SimulationRequest>) => {
   } catch (error) {
     port.postMessage({
       type: 'error',
-      id: request.type === 'frame' ? request.id : undefined,
+      id: requestId,
       detail: (error instanceof Error ? error.message : String(error)).slice(0, 300),
     } satisfies SimulationReply);
   }

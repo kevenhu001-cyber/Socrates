@@ -100,6 +100,7 @@ export function ChangePasswordModal({
             })}
           </Text>
           <PasswordInput
+            variant="filled"
             label={t({ en: 'Current password', zh: '当前密码' })}
             value={oldPassword}
             autoComplete="current-password"
@@ -107,6 +108,7 @@ export function ChangePasswordModal({
             onChange={(event) => setOldPassword(event.currentTarget.value)}
           />
           <PasswordInput
+            variant="filled"
             label={t({ en: 'New password', zh: '新密码' })}
             description={t({ en: '8–64 characters.', zh: '8–64 个字符。' })}
             value={newPassword}
@@ -115,6 +117,7 @@ export function ChangePasswordModal({
             onChange={(event) => setNewPassword(event.currentTarget.value)}
           />
           <PasswordInput
+            variant="filled"
             label={t({ en: 'Confirm new password', zh: '确认新密码' })}
             value={confirmPassword}
             autoComplete="new-password"
@@ -127,7 +130,7 @@ export function ChangePasswordModal({
             </Alert>
           ) : null}
           <Group justify="flex-end">
-            <Button variant="light" onClick={close} disabled={pending}>
+            <Button variant="subtle" onClick={close} disabled={pending}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button type="submit" loading={pending} disabled={!oldPassword || !newPassword}>
@@ -188,7 +191,7 @@ export function SignOutModal({ opened, onClose }: { opened: boolean; onClose: ()
           </Alert>
         ) : null}
         <Group justify="flex-end">
-          <Button variant="light" onClick={onClose} disabled={pending}>
+          <Button variant="subtle" onClick={onClose} disabled={pending}>
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
           <Button loading={pending} onClick={() => void submit()}>
@@ -259,6 +262,7 @@ export function DeleteAccountModal({
           })}
         </Alert>
         <TextInput
+          variant="filled"
           label={t({ en: `Type ${required} to confirm`, zh: `输入 ${required} 以确认` })}
           value={confirmation}
           autoComplete="off"
@@ -270,7 +274,7 @@ export function DeleteAccountModal({
           </Alert>
         ) : null}
         <Group justify="flex-end">
-          <Button variant="light" onClick={close} disabled={pending}>
+          <Button variant="subtle" onClick={close} disabled={pending}>
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
           <Button color="red" loading={pending} disabled={!canDelete} onClick={() => void submit()}>

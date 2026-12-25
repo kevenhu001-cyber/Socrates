@@ -86,7 +86,8 @@
   display: flex;
   align-items: center;
   gap: var(--sc-sp-2);
-  padding: max(var(--sc-sp-2), env(safe-area-inset-top)) var(--sc-sp-2) var(--sc-sp-2) var(--sc-sp-3);
+  padding: max(var(--sc-sp-2), env(safe-area-inset-top)) var(--sc-sp-2) var(--sc-sp-2)
+    var(--sc-sp-3);
   border-block-end: 1px solid var(--sc-line-soft);
 }
 
@@ -114,6 +115,12 @@
 .viewer {
   position: relative;
   color: var(--sc-text);
+}
+
+.experimentPreview {
+  inline-size: min(100%, 56rem);
+  margin-inline: auto;
+  padding: var(--sc-sp-2) var(--sc-sp-1) var(--sc-sp-6);
 }
 .media {
   position: relative;

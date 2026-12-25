@@ -1055,8 +1055,10 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   await page.goto(`/chat/${richId}`);
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
   const viewport = page.locator('[data-chat-viewport]');
-  await expect(page.locator('[aria-busy]').filter({ has: viewport }).last())
-    .toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('[aria-busy]').filter({ has: viewport }).last()).toHaveAttribute(
+    'aria-busy',
+    'false',
+  );
   await expect(page.getByText('History entry 29', { exact: true })).toBeInViewport();
   const latest = page.getByLabel('Jump to latest message');
   await expect(latest).toHaveCSS('animation-name', 'none');
@@ -1324,9 +1326,7 @@ test('mobile chat header matches the signed-in reference with centered mode', as
   /* Mode switches in the header; the drawer carries no mode controls. */
   await mode.getByRole('radio', { name: 'Tutor', exact: true }).click();
   await expect(mode.getByRole('radio', { name: 'Tutor', exact: true })).toBeChecked();
-  await expect(
-    page.getByRole('heading', { name: /What would you like to learn\?/ }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: /What would you like to learn\?/ })).toBeVisible();
   await mode.getByRole('radio', { name: 'Chat', exact: true }).click();
   await expect(mode.getByRole('radio', { name: 'Chat', exact: true })).toBeChecked();
   await openNav.click();
@@ -1961,7 +1961,9 @@ test('tools open directly and preserve editable drafts', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('open tools stay aligned with the composer when the workspace gets narrower', async ({ page }) => {
+test('open tools stay aligned with the composer when the workspace gets narrower', async ({
+  page,
+}) => {
   await fixture(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
@@ -1972,12 +1974,18 @@ test('open tools stay aligned with the composer when the workspace gets narrower
   await expect(menu).toBeVisible();
 
   await page.setViewportSize({ width: 900, height: 640 });
-  await expect.poll(async () => {
-    const [field, panel] = await Promise.all([composer.boundingBox(), menu.boundingBox()]);
-    return field && panel &&
-      Math.abs(field.x - panel.x) < 2 && Math.abs(field.width - panel.width) < 2 &&
-      (panel.y >= field.y + field.height || panel.y + panel.height <= field.y);
-  }).toBe(true);
+  await expect
+    .poll(async () => {
+      const [field, panel] = await Promise.all([composer.boundingBox(), menu.boundingBox()]);
+      return (
+        field &&
+        panel &&
+        Math.abs(field.x - panel.x) < 2 &&
+        Math.abs(field.width - panel.width) < 2 &&
+        (panel.y >= field.y + field.height || panel.y + panel.height <= field.y)
+      );
+    })
+    .toBe(true);
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(tools).toBeFocused();
@@ -1991,8 +1999,10 @@ test('keyboard reaches composer tools without moving the reader from history', a
 
   // Let the initial history restore reach its last message before scrolling away.
   const viewport = page.locator('[data-chat-viewport]');
-  await expect(page.locator('[aria-busy]').filter({ has: viewport }).last())
-    .toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('[aria-busy]').filter({ has: viewport }).last()).toHaveAttribute(
+    'aria-busy',
+    'false',
+  );
   await expect(page.getByText('History entry 159', { exact: true })).toBeInViewport();
   await page.evaluate(() => document.fonts.ready);
   const earlier = page.getByText('History entry 125', { exact: true });
@@ -2287,15 +2297,21 @@ test('clearing a draft reverses the composer height transition in flight', async
     });
     await input.fill('');
     // The original expansion would still be running at its slowed playback rate.
-    await expect.poll(() => composer.evaluate((root) => {
-      for (const animation of root.getAnimations()) {
-        const effect = animation.effect;
-        if (!(effect instanceof KeyframeEffect)) continue;
-        const target = effect.getKeyframes().at(-1)?.height;
-        if (target) return Number.parseFloat(String(target));
-      }
-      return null;
-    }), { timeout: 600, intervals: [16, 32] }).toBeCloseTo(emptyHeight, 1);
+    await expect
+      .poll(
+        () =>
+          composer.evaluate((root) => {
+            for (const animation of root.getAnimations()) {
+              const effect = animation.effect;
+              if (!(effect instanceof KeyframeEffect)) continue;
+              const target = effect.getKeyframes().at(-1)?.height;
+              if (target) return Number.parseFloat(String(target));
+            }
+            return null;
+          }),
+        { timeout: 600, intervals: [16, 32] },
+      )
+      .toBeCloseTo(emptyHeight, 1);
     await expect(composer).not.toHaveAttribute('data-morphing');
     await expect(input).toBeFocused();
   }
@@ -4037,7 +4053,9 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
   expect(errors).toEqual([]);
 });
 
-test('pressing navigation and composer controls keeps their hit boxes stationary', async ({ page }) => {
+test('pressing navigation and composer controls keeps their hit boxes stationary', async ({
+  page,
+}) => {
   await fixture(page);
   await page.goto('/');
   const rail = page.locator('[data-workspace-rail]:visible');
@@ -5747,7 +5765,11 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
         kind: 'quiz',
         q: 'Which is even?',
         options: [
-          { letter: 'A', text: 'Three', explanation: 'Three is odd. [Proof](https://example.test/odd-proof)' },
+          {
+            letter: 'A',
+            text: 'Three',
+            explanation: 'Three is odd. [Proof](https://example.test/odd-proof)',
+          },
           { letter: 'B', text: 'Four', explanation: 'Four is divisible by two.' },
         ],
         correct: 'B',
@@ -7298,7 +7320,9 @@ test('simulation timeline jumps to solver events and updates after parameter edi
   await experiment.getByRole('button', { name: 'Repeat saved scan' }).click();
   await expect(scanRows).toHaveCount(6);
   expect(await scanRows.allTextContents()).toEqual(originalScan);
-  await experiment.getByRole('table').screenshot({ path: testInfo.outputPath('parameter-scan-desktop-light.png') });
+  await experiment
+    .getByRole('table')
+    .screenshot({ path: testInfo.outputPath('parameter-scan-desktop-light.png') });
 
   await page.evaluate(() => localStorage.setItem('e2e-scheme', 'dark'));
   await page.setViewportSize({ width: 320, height: 760 });
@@ -7317,7 +7341,430 @@ test('simulation timeline jumps to solver events and updates after parameter edi
   await experimentSummary.click();
   await card.getByRole('button', { name: /^Scan at / }).click();
   await expect(scanRows).toHaveCount(6);
-  await experiment.getByRole('table').screenshot({ path: testInfo.outputPath('parameter-scan-phone-dark.png') });
+  await experiment
+    .getByRole('table')
+    .screenshot({ path: testInfo.outputPath('parameter-scan-phone-dark.png') });
+  expect(errors).toEqual([]);
+});
+
+test('2D parameter scans render a heatmap and reproduce across conversations', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem(
+        'mantine-color-scheme-value',
+        localStorage.getItem('e2e-scheme') || 'light',
+      );
+    } catch {
+      /* Sandboxed frames may have no storage access. */
+    }
+  });
+  const { errors } = await fixture(page);
+
+  const oscillator = {
+    version: 1,
+    title: 'Tunable oscillator',
+    diagnostics: true,
+    parameters: [
+      { id: 'k', label: 'Stiffness', value: 4, min: 1, max: 8, step: 0.5, unit: 'N/m' },
+      { id: 'c', label: 'Damping', value: 0.4, min: 0, max: 5, step: 0.1, unit: 'N·s/m' },
+    ],
+    definitions: { energy: '0.5*v^2+0.5*k*q^2' },
+    dynamics: {
+      method: 'rk45',
+      initial: { q: 1, v: 0 },
+      derivatives: { q: 'v', v: '-k*q-c*v' },
+      duration: 8,
+      step: 0.05,
+    },
+    views: [
+      {
+        kind: 'plot',
+        history: true,
+        label: 'Displacement',
+        x: [0, 8],
+        y: [-1.05, 1.05],
+        xLabel: 'Time (s)',
+        yLabel: 'Displacement (m)',
+        curves: [{ expression: 'q' }],
+      },
+      {
+        kind: 'metrics',
+        values: [
+          { label: 'Mechanical energy', expression: 'energy', unit: 'J', digits: 3 },
+          { label: 'Peak speed', expression: 'sqrt(2*energy)', unit: 'm/s', digits: 3 },
+        ],
+      },
+      { kind: 'controls' },
+    ],
+  };
+  const cooling = {
+    version: 1,
+    title: 'Cooling curve',
+    parameters: [
+      { id: 'k', label: 'Cooling rate', value: 0.05, min: 0.02, max: 0.2, step: 0.01, unit: '1/s' },
+    ],
+    dynamics: {
+      method: 'rk45',
+      initial: { temperature: 80 },
+      derivatives: { temperature: '-k*(temperature-20)' },
+      duration: 60,
+      step: 0.25,
+    },
+    views: [
+      {
+        kind: 'plot',
+        history: true,
+        label: 'Cooling curve',
+        x: [0, 60],
+        y: [20, 80],
+        xLabel: 'Time (s)',
+        yLabel: 'Temperature (°C)',
+        curves: [{ expression: 'temperature' }],
+      },
+      {
+        kind: 'metrics',
+        values: [{ label: 'Temperature', expression: 'temperature', unit: '°C' }],
+      },
+      { kind: 'controls' },
+    ],
+  };
+
+  const session = (id: string, title: string, program: object, nodeTitle: string) => ({
+    id,
+    title,
+    messages: [
+      { id: `${id}-q`, role: 'user', rawText: `Show the ${nodeTitle} experiment.` },
+      {
+        id: `${id}-a`,
+        role: 'assistant',
+        rawText: `Adjust the controls on ${nodeTitle}.`,
+        toolCalls: [{ id: `${id}-call`, name: 'render_intelligent_ui', input: {} }],
+        turnRuntime: {
+          uiSurfaces: [
+            {
+              id: `${id}-surface`,
+              toolCallId: `${id}-call`,
+              phase: 'committed',
+              nodes: [{ id: `${id}-sim`, type: 'demonstration', title: nodeTitle, program }],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  await page.route('**/api/v2/sessions/scan-a-1111?*', (route) =>
+    route.fulfill({
+      json: session('scan-a-1111', 'Oscillator lab', oscillator, 'Tunable oscillator'),
+    }),
+  );
+  await page.route('**/api/v2/sessions/scan-b-2222?*', (route) =>
+    route.fulfill({ json: session('scan-b-2222', 'Second lab', oscillator, 'Tunable oscillator') }),
+  );
+
+  type StoredArtifact = {
+    id: string;
+    type: string;
+    title: string;
+    source: string;
+    language: string;
+    version: number;
+    visibility: string;
+    shareToken: string | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+  const artifacts = new Map<string, StoredArtifact>();
+  const tokens = new Map<string, string>();
+  let artifactSequence = 0;
+  const foreignExperiment = {
+    version: 2,
+    kind: 'socrates-experiment',
+    source: { kind: 'demonstration', program: cooling },
+    values: { k: 0.1 },
+    time: 3,
+    density: 1,
+    comparisons: [],
+  };
+  artifacts.set('foreign-art', {
+    id: 'foreign-art',
+    type: 'socrates-experiment',
+    title: 'Cooling experiment',
+    source: JSON.stringify(foreignExperiment),
+    language: 'json',
+    version: 1,
+    visibility: 'unlisted',
+    shareToken: 'foreign-experiment-token',
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  });
+  tokens.set('foreign-experiment-token', 'foreign-art');
+
+  await page.route(/\/api\/v2\/artifacts(?:\?.*)?$/, (route) => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      const body = request.postDataJSON() as {
+        type: string;
+        title: string;
+        source: string;
+        language?: string;
+      };
+      artifactSequence += 1;
+      const id = `exp-art-${artifactSequence}`;
+      const row: StoredArtifact = {
+        id,
+        type: body.type,
+        title: body.title,
+        source: body.source,
+        language: body.language ?? 'json',
+        version: 1,
+        visibility: 'private',
+        shareToken: null,
+        createdAt: '2026-12-25T00:00:00.000Z',
+        updatedAt: '2026-12-25T00:00:00.000Z',
+      };
+      artifacts.set(id, row);
+      return route.fulfill({ status: 201, json: row });
+    }
+    return route.fulfill({ json: { artifacts: [...artifacts.values()] } });
+  });
+  await page.route(/\/api\/v2\/artifacts\/[^/]+\/share$/, (route) => {
+    const request = route.request();
+    const segments = new URL(request.url()).pathname.split('/');
+    const row = artifacts.get(decodeURIComponent(segments.at(-2)!));
+    if (!row) return route.fulfill({ status: 404, json: { message: 'Artifact not found' } });
+    if (request.method() === 'POST') {
+      const body = request.postDataJSON() as { visibility?: string };
+      row.shareToken = 'experiment-token-123456';
+      row.visibility = body.visibility === 'public' ? 'public' : 'unlisted';
+      tokens.set(row.shareToken, row.id);
+      return route.fulfill({
+        status: 201,
+        json: { token: row.shareToken, url: `/a/${row.shareToken}`, visibility: row.visibility },
+      });
+    }
+    if (request.method() === 'DELETE') {
+      row.shareToken = null;
+      row.visibility = 'private';
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ status: 405, json: {} });
+  });
+  await page.route(/\/api\/v2\/artifacts\/[^/]+$/, (route) => {
+    const request = route.request();
+    const row = artifacts.get(
+      decodeURIComponent(new URL(request.url()).pathname.split('/').at(-1)!),
+    );
+    if (!row) return route.fulfill({ status: 404, json: { message: 'Artifact not found' } });
+    if (request.method() === 'PATCH') {
+      const body = request.postDataJSON() as { title?: string; source?: string };
+      if (body.title !== undefined) row.title = body.title;
+      if (body.source !== undefined) {
+        row.source = body.source;
+        row.version += 1;
+      }
+      return route.fulfill({ json: row });
+    }
+    return route.fulfill({ json: row });
+  });
+  await page.route(/\/api\/v2\/public\/artifacts\/[^/]+$/, (route) => {
+    const token = decodeURIComponent(new URL(route.request().url()).pathname.split('/').at(-1)!);
+    const artifactId = tokens.get(token);
+    const row = artifactId ? artifacts.get(artifactId) : undefined;
+    if (!row || row.visibility === 'private')
+      return route.fulfill({
+        status: 404,
+        json: { code: 'NOT_FOUND', message: 'Artifact not found' },
+      });
+    return route.fulfill({
+      json: {
+        kind: 'artifact',
+        id: row.id,
+        type: row.type,
+        title: row.title,
+        source: row.source,
+        language: row.language,
+        version: row.version,
+        visibility: row.visibility,
+        updatedAt: row.updatedAt,
+      },
+    });
+  });
+
+  await page.goto('/chat/scan-a-1111');
+  const card = page.getByRole('region', { name: 'Tunable oscillator', exact: true });
+  await expect(card).toBeVisible();
+  const damping = card.getByRole('textbox', { name: 'Damping exact value' });
+  await damping.fill('1.2');
+  await damping.press('Enter');
+  await expect(card.getByRole('textbox', { name: 'Damping exact value' })).toHaveValue('1.2');
+  const time = card.getByRole('slider', { name: 'Time', exact: true });
+  for (let index = 0; index < 10; index++) await time.press('ArrowRight');
+  await expect(time).toHaveAttribute('aria-valuetext', '1.00 / 8.00 s');
+
+  const toolsSummary = card.getByText('Experiment tools', { exact: true });
+  await toolsSummary.click();
+  const tools = toolsSummary.locator('xpath=..');
+  const dimensions = tools.getByRole('radiogroup', { name: 'Scan dimensions' });
+  await dimensions.getByRole('radio', { name: '2D heatmap' }).click();
+  await expect(tools.getByRole('button', { name: 'Scan grid at 1 s' })).toBeVisible();
+  await tools.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('parameter-scan-controls-desktop-light.png') });
+  await tools.getByRole('button', { name: 'Scan grid at 1 s' }).click();
+
+  const heatmap = tools.getByRole('group', { name: /Heatmap cells/ });
+  await expect(heatmap.getByRole('button')).toHaveCount(25);
+  const expectedLabel = await heatmap
+    .locator('[data-xi="2"][data-yi="1"]')
+    .getAttribute('aria-label');
+  expect(expectedLabel).toMatch(/Mechanical energy: [\d.]+ J/);
+  const selected = heatmap.locator('[data-selected="true"]');
+  await expect(selected).toHaveAttribute('data-xi', '2');
+  await expect(selected).toHaveAttribute('data-yi', '1');
+  await selected.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(heatmap.locator('[data-selected="true"]')).toHaveAttribute('data-xi', '3');
+  await page.keyboard.press('ArrowUp');
+  await expect(heatmap.locator('[data-selected="true"]')).toHaveAttribute('data-yi', '2');
+  const readout = tools.locator('[data-heat-readout]');
+  await expect(readout).toContainText('6.25');
+  await expect(readout).toContainText('2.5');
+
+  await tools.getByText('Value table', { exact: true }).click();
+  const table = tools.getByRole('table');
+  await expect(table.getByRole('row')).toHaveCount(6);
+  await expect(table.getByRole('columnheader')).toHaveCount(6);
+  await expect(table.getByRole('row').nth(5).getByRole('cell').first()).not.toHaveText('—');
+  await tools.getByText('Value table', { exact: true }).click();
+  await tools.locator('figure').screenshot({
+    path: testInfo.outputPath('parameter-scan-heatmap-desktop-light.png'),
+  });
+
+  const scanDownload = page.waitForEvent('download');
+  await tools.getByRole('button', { name: 'Export scan CSV' }).click();
+  const scanCsv = readFileSync(await (await scanDownload).path(), 'utf8');
+  expect(scanCsv).toContain('"x_parameter","x_value","y_parameter","y_value"');
+  expect(scanCsv.split('\r\n')).toHaveLength(26);
+
+  const savedDownload = page.waitForEvent('download');
+  await tools.getByRole('button', { name: 'Save experiment', exact: true }).click();
+  const savedSnapshot = JSON.parse(readFileSync(await (await savedDownload).path(), 'utf8'));
+  expect(savedSnapshot).toMatchObject({ version: 2, scanMode: '2d' });
+  expect(savedSnapshot.scan2d.config).toMatchObject({
+    xParameter: 'k',
+    yParameter: 'c',
+    xCount: 5,
+    yCount: 5,
+  });
+  expect(savedSnapshot.values.c).toBeCloseTo(1.2, 8);
+
+  await tools.getByRole('button', { name: 'Save to Library' }).click();
+  await expect(tools.getByText('Saved to Library.', { exact: true })).toBeVisible();
+  await expect(tools.getByRole('button', { name: 'Update in Library' })).toBeVisible();
+  await tools.getByRole('button', { name: 'Copy share link' }).click();
+  const openShare = tools.getByRole('link', { name: 'Open share page' });
+  await expect(openShare).toHaveAttribute('href', '/a/experiment-token-123456');
+  await expect(tools.getByText('Share link ready to paste.', { exact: true })).toBeVisible();
+  const shareHref = (await openShare.getAttribute('href'))!;
+  await tools.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('experiment-tools-desktop-light.png') });
+
+  await page.goto('/chat/scan-b-2222');
+  const secondCard = page.getByRole('region', { name: 'Tunable oscillator', exact: true });
+  await expect(secondCard).toBeVisible();
+  await expect(secondCard.getByRole('textbox', { name: 'Damping exact value' })).toHaveValue('0.4');
+  const secondSummary = secondCard.getByText('Experiment tools', { exact: true });
+  await secondSummary.click();
+  const secondTools = secondSummary.locator('xpath=..');
+  await secondTools
+    .getByRole('textbox', { name: 'Experiment link or JSON' })
+    .fill(`https://socrates.example${shareHref}`);
+  await secondTools.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(secondCard.getByRole('textbox', { name: 'Damping exact value' })).toHaveValue('1.2');
+  const restoredSummary = secondCard.getByText('Experiment tools', { exact: true });
+  await restoredSummary.click();
+  const restoredTools = restoredSummary.locator('xpath=..');
+  const restoredDimensions = restoredTools.getByRole('radiogroup', { name: 'Scan dimensions' });
+  await expect(restoredDimensions.getByRole('radio', { name: '2D heatmap' })).toBeChecked();
+  await restoredTools.getByRole('button', { name: 'Repeat saved scan' }).click();
+  const restoredHeatmap = restoredTools.getByRole('group', { name: /Heatmap cells/ });
+  await expect(restoredHeatmap.getByRole('button')).toHaveCount(25);
+  await expect(restoredHeatmap.locator('[data-xi="2"][data-yi="1"]')).toHaveAttribute(
+    'aria-label',
+    expectedLabel!,
+  );
+
+  await restoredTools
+    .getByRole('textbox', { name: 'Experiment link or JSON' })
+    .fill('https://socrates.example/a/foreign-experiment-token');
+  await restoredTools.getByRole('button', { name: 'Import', exact: true }).click();
+  const imported = page.getByRole('dialog', { name: 'Imported experiment' });
+  await expect(imported).toBeVisible();
+  await expect(
+    imported.getByRole('region', { name: 'Cooling experiment', exact: true }),
+  ).toBeVisible();
+  await expect(imported.getByRole('textbox', { name: 'Cooling rate exact value' })).toHaveValue(
+    '0.1',
+  );
+  await imported.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(imported).toHaveCount(0);
+
+  await page.goto(shareHref);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Tunable oscillator experiment' }),
+  ).toBeVisible();
+  const sharedCard = page.getByRole('region', { name: 'Tunable oscillator', exact: true });
+  await expect(sharedCard).toBeVisible();
+  await expect(sharedCard.getByRole('textbox', { name: 'Damping exact value' })).toHaveValue('1.2');
+  const sharedSummary = sharedCard.getByText('Experiment tools', { exact: true });
+  await sharedSummary.click();
+  const sharedTools = sharedSummary.locator('xpath=..');
+  await expect(sharedTools.getByRole('button', { name: 'Save to Library' })).toHaveCount(0);
+  await expect(sharedTools.getByRole('button', { name: 'Copy share link' })).toHaveCount(0);
+  await expect(
+    sharedTools.getByRole('radiogroup', { name: 'Scan dimensions' }).getByRole('radio', {
+      name: '2D heatmap',
+    }),
+  ).toBeChecked();
+  await sharedTools.getByRole('button', { name: 'Repeat saved scan' }).click();
+  await expect(
+    sharedTools.getByRole('group', { name: /Heatmap cells/ }).getByRole('button'),
+  ).toHaveCount(25);
+
+  await page.evaluate(() => localStorage.setItem('e2e-scheme', 'dark'));
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('/chat/scan-a-1111');
+  const phoneCard = page.getByRole('region', { name: 'Tunable oscillator', exact: true });
+  await expect(phoneCard).toBeVisible();
+  const phoneTime = phoneCard.getByRole('slider', { name: 'Time', exact: true });
+  for (let index = 0; index < 10; index++) await phoneTime.press('ArrowRight');
+  const phoneSummary = phoneCard.getByText('Experiment tools', { exact: true });
+  await phoneSummary.click();
+  const phoneTools = phoneSummary.locator('xpath=..');
+  await phoneTools
+    .getByRole('radiogroup', { name: 'Scan dimensions' })
+    .getByRole('radio', { name: '2D heatmap' })
+    .click();
+  await phoneTools.scrollIntoViewIfNeeded();
+  await page.mouse.move(2, 2);
+  await page.screenshot({ path: testInfo.outputPath('parameter-scan-controls-phone-dark.png') });
+  await phoneTools.getByRole('button', { name: 'Scan grid at 1 s' }).click();
+  await expect(
+    phoneTools.getByRole('group', { name: /Heatmap cells/ }).getByRole('button'),
+  ).toHaveCount(25);
+  await page.mouse.move(2, 2);
+  await phoneTools.locator('figure').scrollIntoViewIfNeeded();
+  await phoneTools.locator('figure').screenshot({
+    path: testInfo.outputPath('parameter-scan-heatmap-phone-dark.png'),
+  });
+  const pageOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(pageOverflow).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });
 
@@ -9136,7 +9583,9 @@ test('workbench previews files, offers connected apps and reads pages', async ({
   await search.fill('page');
   await panel.getByRole('button', { name: 'page.html' }).click();
   await expect(
-    page.frameLocator('iframe[title="page.html"]').getByRole('heading', { name: 'Inline page preview' }),
+    page
+      .frameLocator('iframe[title="page.html"]')
+      .getByRole('heading', { name: 'Inline page preview' }),
   ).toBeVisible();
   await expect(panel.locator('[data-focus-bridge]')).toHaveCount(0);
   await panel.getByRole('button', { name: 'Back', exact: true }).click();

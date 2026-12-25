@@ -11,6 +11,7 @@ import {
   FileTextIcon,
   FileVideoIcon,
   ImageIcon,
+  SlidersIcon,
   type UiIcon,
 } from '../../ui/icons';
 import type { LibraryEntry, Translate } from './types';
@@ -186,7 +187,15 @@ export function isImageEntry(entry: LibraryEntry): boolean {
 }
 
 export type LibraryTypeFilter =
-  'all' | 'image' | 'document' | 'spreadsheet' | 'code' | 'audio' | 'video' | 'other';
+  | 'all'
+  | 'image'
+  | 'document'
+  | 'spreadsheet'
+  | 'code'
+  | 'audio'
+  | 'video'
+  | 'experiment'
+  | 'other';
 export type LibraryDateFilter = 'any' | '7d' | '30d' | 'month';
 
 const DOCUMENT_EXTENSIONS = new Set([
@@ -208,6 +217,7 @@ const SPREADSHEET_KINDS = new Set(['csv', 'xls', 'xlsx', 'ods']);
 
 export function libraryTypeBucket(entry: LibraryEntry): Exclude<LibraryTypeFilter, 'all'> {
   if (entry.source === 'artifact') {
+    if (entry.kind === 'socrates-experiment') return 'experiment';
     if (entry.kind === 'svg') return 'image';
     if (entry.kind === 'html' || entry.kind === 'react' || entry.kind === 'code') return 'code';
     return 'document';
@@ -241,6 +251,7 @@ export function libraryDateCutoff(filter: LibraryDateFilter): number {
 
 export function libraryEntryIcon(entry: LibraryEntry): UiIcon {
   if (entry.source === 'artifact') {
+    if (entry.kind === 'socrates-experiment') return SlidersIcon;
     if (entry.kind === 'svg') return ImageIcon;
     if (entry.kind === 'mermaid') return DiagramIcon;
     if (entry.kind === 'html' || entry.kind === 'react') return CodeIcon;
@@ -269,6 +280,8 @@ export function libraryEntryIcon(entry: LibraryEntry): UiIcon {
 
 export function entryTypeLabel(entry: LibraryEntry, t: Translate): string {
   if (entry.source === 'artifact') {
+    if (entry.kind === 'socrates-experiment')
+      return t({ en: 'Interactive experiment', zh: '交互实验' });
     const kind = entry.kind || 'artifact';
     return t({ en: `Artifact · ${kind}`, zh: `产物 · ${kind}` });
   }

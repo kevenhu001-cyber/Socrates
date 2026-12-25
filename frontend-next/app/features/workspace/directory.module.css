@@ -239,13 +239,6 @@
   .toolbar {
     align-items: stretch;
   }
-  /* Phone directory search rides the canvas: transparent interior, hairline
-     rim — not the desktop's filled soft well. The doubled class outranks the
-     SDK container fill whether or not the field sits inside the toolbar. */
-  .search.search {
-    background: transparent;
-    box-shadow: inset 0 0 0 1px var(--sc-line-strong);
-  }
   .row {
     padding-block: var(--sc-sp-3-5);
   }

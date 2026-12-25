@@ -5,8 +5,6 @@ import { useMediaQuery } from '@mantine/hooks';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useLanguage, type Localized } from '../../lib/language';
-import { useAccount } from '../auth/session';
-import { ProfileAvatar } from '../chat/models';
 import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
 import {
@@ -151,7 +149,6 @@ const sections = groups.flatMap((group) => group.sections);
 
 export default function SettingsPage() {
   const t = useLanguage();
-  const account = useAccount();
   const navigate = useNavigate();
   const location = useLocation();
   const { section } = useParams<{ section?: string }>();
@@ -314,7 +311,7 @@ export default function SettingsPage() {
           ref={input}
           className={styles.search}
           type="search"
-          variant={mobile ? 'soft' : 'outline'}
+          variant="soft"
           pill
           size={mobile ? '2xl' : 'lg'}
           startAdornment={<SearchIcon size={16} />}
@@ -350,16 +347,6 @@ export default function SettingsPage() {
             void navigate(`/settings/${results[0].id}`, { state: resultState(results[0].target) });
           }}
         />
-        {!mobile && !needle && account.data && (
-          <Link to="/settings/account" state={resultState()} className={styles.profileShortcut}>
-            <ProfileAvatar name={account.data.displayName || account.data.email} size={32} />
-            <span>
-              {account.data.displayName || account.data.email}
-              <small>{t({ en: 'Account details', zh: '账户详情' })}</small>
-            </span>
-            <ChevronRightIcon size={16} aria-hidden />
-          </Link>
-        )}
         {groups.map(({ label, sections: items }) => {
           const visible = results.filter((result) => items.some((item) => item.id === result.id));
           if (!visible.length) return null;

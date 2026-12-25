@@ -180,7 +180,7 @@ export function SessionsModal({
             {!session.current && (
               <Button
                 size="xs"
-                variant="light"
+                variant="subtle"
                 color="red"
                 loading={pendingId === session.id}
                 onClick={() => void revoke(session.id)}
@@ -192,7 +192,7 @@ export function SessionsModal({
         ))}
         {others.length > 0 && (
           <Button
-            variant="light"
+            variant="subtle"
             color="red"
             loading={revokingOthers}
             onClick={() => void revokeOthers()}
@@ -327,7 +327,7 @@ export function PasskeysModal({
             </Stack>
             <Button
               size="xs"
-              variant="light"
+              variant="subtle"
               color="red"
               loading={pendingDelete === passkey.id}
               onClick={() => void remove(passkey.id)}
@@ -487,7 +487,7 @@ export function TotpModal({
               <Code block>{recoveryCodes.join('\n')}</Code>
               <CopyButton value={recoveryCodes.join('\n')}>
                 {({ copied, copy }) => (
-                  <Button size="xs" variant="light" onClick={copy} leftSection={copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}>
+                  <Button size="xs" variant="subtle" onClick={copy} leftSection={copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}>
                     {copied ? t({ en: 'Copied', zh: '已复制' }) : t({ en: 'Copy codes', zh: '复制恢复码' })}
                   </Button>
                 )}
@@ -528,6 +528,7 @@ export function TotpModal({
             </Text>
             <Code block style={{ wordBreak: 'break-all' }}>{enroll.otpauthUrl}</Code>
             <TextInput
+              variant="filled"
               label={t({ en: 'Authentication code', zh: '验证码' })}
               value={code}
               onChange={(event) => setCode(event.currentTarget.value.replace(/\s/g, ''))}
@@ -536,7 +537,7 @@ export function TotpModal({
               maxLength={6}
             />
             <Group justify="flex-end">
-              <Button variant="light" onClick={() => { setEnroll(null); setCode(''); }}>
+              <Button variant="subtle" onClick={() => { setEnroll(null); setCode(''); }}>
                 {t({ en: 'Cancel', zh: '取消' })}
               </Button>
               <Button loading={pending} disabled={code.trim().length !== 6} onClick={() => void confirmEnroll()}>
@@ -552,6 +553,7 @@ export function TotpModal({
               {t({ en: 'Two-factor authentication is on.', zh: '两步验证已开启。' })}
             </Alert>
             <TextInput
+              variant="filled"
               label={t({ en: 'Authentication or recovery code', zh: '验证码或恢复码' })}
               description={t({
                 en: 'Enter a current code to turn two-factor off.',
@@ -564,7 +566,7 @@ export function TotpModal({
             <Group justify="flex-end">
               <Button
                 color="red"
-                variant="light"
+                variant="subtle"
                 loading={pending}
                 disabled={!disableCode.trim()}
                 onClick={() => void disable()}

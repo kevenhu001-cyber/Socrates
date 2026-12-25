@@ -1178,7 +1178,6 @@ html[data-show-grid='true'] .main {
     display: grid;
     flex: none;
     padding: 2px var(--sc-sp-3) var(--sc-sp-2-5);
-    border-block-end: 1px solid color-mix(in srgb, var(--sc-nav-text) 9%, transparent);
   }
   .navScroll {
     padding: var(--sc-sp-2-5) var(--sc-sp-3) var(--sc-sp-3);
@@ -1389,8 +1388,8 @@ html[data-show-grid='true'] .main {
     background: linear-gradient(transparent, var(--sc-sidebar));
   }
   .drawer .accountTrigger {
-    --sc-avatar: #087f70;
-    --sc-avatar-text: white;
+    --sc-avatar: color-mix(in srgb, var(--sc-nav-text) 10%, transparent);
+    --sc-avatar-text: var(--sc-nav-text);
     min-height: 48px;
     padding-inline: var(--sc-sp-2) var(--sc-sp-2);
     gap: 10px;
@@ -1878,11 +1877,12 @@ html[data-show-grid='true'] .main {
     font-size: var(--sc-fs-md);
   }
   .rail .accountTrigger :global(.mantine-Avatar-root) {
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
-    min-height: 24px;
-    font-size: var(--sc-fs-xs);
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+    font-size: var(--sc-fs-2xs);
+    font-weight: var(--sc-weight-bold);
   }
   .rail .accountChevron {
     width: 14px;
@@ -1905,21 +1905,21 @@ html[data-show-grid='true'] .main {
     --sc-side-edge-end: var(--sc-sp-2);
     --sc-side-pad: 10px;
     --sc-side-icon: 18px;
-    --sc-side-radius: var(--sc-radius-row);
+    --sc-side-radius: var(--sc-radius-control);
     color: var(--sc-desktop-chat-ink, var(--sc-text));
   }
   .rail .nav:not([data-collapsed]) {
     --sc-nav-text: var(--sc-desktop-chat-ink, var(--sc-text));
   }
   .rail .navHeader {
-    height: var(--sc-chat-bar-height);
+    height: 60px;
     gap: 8px;
-    padding-inline: 10px 8px;
+    padding: 0 8px 9px 16px;
   }
   .rail .brand {
     gap: 6px;
     min-height: 32px;
-    padding: 0 6px;
+    padding: 0;
     border-radius: var(--sc-radius-row);
     color: var(--sc-desktop-chat-ink, var(--sc-text));
     font-size: var(--sc-fs-lg);
@@ -1943,17 +1943,17 @@ html[data-show-grid='true'] .main {
   }
   .rail .nav:not([data-collapsed]) .navRows {
     gap: 1px;
-    padding: 8px var(--sc-side-edge-end) 0 var(--sc-side-edge);
+    padding: 0 var(--sc-side-edge-end) 0 var(--sc-side-edge);
   }
   .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
     gap: 8px;
     height: var(--sc-side-row);
     min-height: var(--sc-side-row);
-    padding: 6px 8px 6px 10px;
-    border-radius: var(--sc-radius-row);
+    padding: 6px 10px;
+    border-radius: var(--sc-side-radius);
     color: var(--sc-side-text-muted);
     font-size: var(--sc-side-font);
-    line-height: 1.4286;
+    line-height: 22px;
     font-weight: var(--sc-weight-regular);
     letter-spacing: normal;
   }
@@ -1972,7 +1972,7 @@ html[data-show-grid='true'] .main {
     background-color: var(--sc-nav-hover);
   }
   .rail .navScroll {
-    padding: 24px var(--sc-side-edge-end) 8px var(--sc-side-edge);
+    padding: 20px var(--sc-side-edge-end) 8px var(--sc-side-edge);
     scrollbar-color: var(--sc-line) transparent;
   }
   .rail .navScroll > .recents + .recents {
@@ -1980,31 +1980,42 @@ html[data-show-grid='true'] .main {
   }
   .rail .drawerHeading {
     min-height: 36px;
-    margin-inline: 6px 0;
-    gap: 4px;
+    margin-inline: 0;
+    gap: 2px;
     padding: 0;
   }
   .rail .drawerHeading .sectionLabel,
   .rail .sectionLabel {
-    align-self: stretch;
+    align-self: center;
     height: auto;
-    padding: 2px 4px;
+    min-height: 30px;
+    padding: 4px 10px;
     border-radius: var(--sc-radius-compact);
     color: var(--sc-faint);
     font-size: var(--sc-fs-sm);
-    line-height: 1.2857;
+    line-height: var(--sc-leading-snug);
     font-weight: var(--sc-weight-medium);
+  }
+  .rail .recentRow {
+    --action-gutter: 30px;
+    min-height: var(--sc-side-row);
   }
   .rail .recentLink {
     gap: 8px;
     min-height: var(--sc-side-row);
-    padding-block: 6px;
-    border-radius: var(--sc-radius-row);
+    padding: 6px 10px;
+    padding-inline-end: calc(var(--action-gutter) + 4px);
+    border-radius: var(--sc-side-radius);
     color: var(--sc-side-text-muted);
     font-size: var(--sc-side-font);
-    line-height: 1.4286;
+    line-height: 22px;
     font-weight: var(--sc-weight-regular);
     letter-spacing: normal;
+  }
+  .rail .recentRow .recentAction {
+    --sc-icon-target: 28px;
+    width: 28px;
+    height: 28px;
   }
   .rail .projectGroup > .recentLink {
     padding-inline-end: var(--sc-side-pad);
@@ -2028,26 +2039,45 @@ html[data-show-grid='true'] .main {
     display: none;
   }
   .rail .recentGroup {
-    margin-block-start: 3px;
+    margin-block-start: 4px;
   }
   .rail .recentGroup + .recentGroup {
-    margin-block-start: 1px;
+    margin-block-start: 0;
   }
   .rail .recentGroup .recentRow + .recentRow {
     margin-block-start: 1px;
   }
   .rail .navFooter {
-    min-height: 64px;
-    padding: 6px;
+    min-height: 72px;
+    padding: 8px 8px 12px;
     gap: 8px;
   }
   .rail .accountTrigger {
     color: var(--sc-dimmed);
-    min-height: 52px;
-    gap: 8px;
-    padding-inline: 8px 6px;
-    border-radius: var(--sc-radius-row);
+    min-height: 48px;
+    gap: 10px;
+    padding-inline: 8px;
+    border-radius: var(--sc-radius-control);
     font-size: var(--sc-side-font);
+    line-height: 20px;
+  }
+  .rail .accountTrigger :global(.mantine-Avatar-root) {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+    font-size: var(--sc-fs-2xs);
+    font-weight: var(--sc-weight-bold);
+  }
+  .rail .accountIdentity {
+    gap: 1px;
+  }
+  .rail .accountIdentity > strong {
+    font-weight: var(--sc-weight-medium);
+  }
+  .rail .accountPlan {
+    font-size: var(--sc-fs-sm);
+    line-height: 17px;
   }
 }
 
@@ -2271,7 +2301,7 @@ html[data-show-grid='true'] .main {
     padding: 0 8px 9px 16px;
   }
   :global([data-mantine-color-scheme='dark']) .rail .brand {
-    gap: 8px;
+    gap: 6px;
     padding: 0;
     color: var(--sc-text);
     font-size: var(--sc-fs-lg);
@@ -2340,26 +2370,12 @@ html[data-show-grid='true'] .main {
   :global([data-mantine-color-scheme='dark']) .rail .navScroll > .recents + .recents {
     margin-block-start: 24px;
   }
-  :global([data-mantine-color-scheme='dark']) .rail .drawerHeading {
-    min-height: 35px;
-    margin-inline: 0;
-    padding: 0;
-  }
   :global([data-mantine-color-scheme='dark'])
     .rail
     .drawerHeading
     .sectionLabel,
   :global([data-mantine-color-scheme='dark']) .rail .sectionLabel {
-    display: flex;
-    align-items: center;
-    align-self: center;
-    height: auto;
-    min-height: 30px;
-    padding: 4px 10px;
     color: var(--sc-dimmed);
-    font-size: var(--sc-fs-sm);
-    line-height: var(--sc-leading-snug);
-    font-weight: var(--sc-weight-medium);
   }
   :global([data-mantine-color-scheme='dark']) .rail .projectsEmpty {
     padding: 4px 10px;
@@ -2376,28 +2392,10 @@ html[data-show-grid='true'] .main {
   :global([data-mantine-color-scheme='dark']) .rail .recentGroup .recentRow + .recentRow {
     margin-block-start: 1px;
   }
-  :global([data-mantine-color-scheme='dark']) .rail .recentRow {
-    --action-gutter: 30px;
-    min-height: 36px;
-  }
   :global([data-mantine-color-scheme='dark']) .rail .recentLink {
-    gap: 8px;
-    min-height: 36px;
-    padding: 6px 10px;
-    border-radius: var(--sc-radius-control);
     color: var(--sc-side-text-muted);
-    font-size: var(--sc-side-font);
-    line-height: 22px;
-    font-weight: 400;
-    letter-spacing: normal;
-  }
-  :global([data-mantine-color-scheme='dark']) .rail .recentRow .recentLink {
-    padding-inline-end: 10px;
   }
   :global([data-mantine-color-scheme='dark']) .rail .recentRow .recentAction {
-    --sc-icon-target: 28px;
-    width: 28px;
-    height: 28px;
     color: #8c8c8c;
   }
   :global([data-mantine-color-scheme='dark'])
@@ -2419,42 +2417,14 @@ html[data-show-grid='true'] .main {
     width: 18px;
     height: 18px;
   }
-  :global([data-mantine-color-scheme='dark']) .rail .navFooter {
-    min-height: 72px;
-    padding: 8px 8px 12px;
-    gap: 8px;
-  }
   :global([data-mantine-color-scheme='dark']) .rail .accountTrigger {
-    min-height: 48px;
-    gap: 10px;
-    padding-inline: 8px;
-    border-radius: 10px;
     color: #ededed;
-    font-size: 15px;
-    line-height: 20px;
-  }
-  :global([data-mantine-color-scheme='dark'])
-    .rail
-    .accountTrigger
-    :global(.mantine-Avatar-root) {
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    min-height: 28px;
-    font-size: 11px;
-    font-weight: 600;
-  }
-  :global([data-mantine-color-scheme='dark']) .rail .accountIdentity {
-    gap: 1px;
   }
   :global([data-mantine-color-scheme='dark']) .rail .accountIdentity > strong {
-    font-weight: 500;
     color: #ededed;
   }
   :global([data-mantine-color-scheme='dark']) .rail .accountPlan {
     color: #9a9a9a;
-    font-size: 13px;
-    line-height: 17px;
   }
   :global([data-mantine-color-scheme='dark'])
     .rail

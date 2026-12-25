@@ -1,7 +1,7 @@
 import { settingFields } from './settingFields';
 import styles from './settings.module.css';
 import { useState } from 'react';
-import { Badge, Button, Group, Stack, Text } from '@mantine/core';
+import { Button, Group, Stack, Text } from '@mantine/core';
 import { Modal } from '../../ui/Modal';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
@@ -36,38 +36,6 @@ import {
 import { preferenceString, readErrorMessage } from './settings.utils';
 import type { ApiKeyRow, ProviderCapabilities } from './settings.types';
 
-function CapabilityBadges({
-  capabilities,
-}: {
-  capabilities: ProviderCapabilities | null | undefined;
-}) {
-  const t = useLanguage();
-  if (
-    !capabilities ||
-    !(capabilities.isReasoning || capabilities.supportsEffort || capabilities.supportsInstant)
-  )
-    return null;
-  return (
-    <Group gap={4}>
-      {capabilities.isReasoning ? (
-        <Badge size="xs" variant="light" color="gray">
-          {t({ en: 'Reasoning', zh: '推理' })}
-        </Badge>
-      ) : null}
-      {capabilities.supportsEffort ? (
-        <Badge size="xs" variant="light" color="gray">
-          {t({ en: 'Adjustable effort', zh: '思考强度' })}
-        </Badge>
-      ) : null}
-      {capabilities.supportsInstant ? (
-        <Badge size="xs" variant="light" color="gray">
-          {t({ en: 'Instant', zh: '即时回答' })}
-        </Badge>
-      ) : null}
-    </Group>
-  );
-}
-
 export function ModelsSettingsSection() {
   const t = useLanguage();
   const account = useAccountQuery();
@@ -86,6 +54,7 @@ export function ModelsSettingsSection() {
   const preferences = account.data?.user.preferences;
   const savedImage = preferenceString(preferences, 'imageModel', '');
   const imageModel = imageDraft ?? savedImage;
+  const imageDirty = imageModel.trim() !== savedImage;
   const currentImageSave = saveImage.variables?.imageModel === imageModel.trim();
   const imageSaved = currentImageSave && saveImage.isSuccess;
   const savedImageLabel = t({ en: 'Image model saved.', zh: '图片模型已保存。' });
@@ -167,6 +136,20 @@ export function ModelsSettingsSection() {
         provider.url ??
         t({ en: 'Unknown provider', zh: '未知服务商' }));
 
+  const capabilityLabels = (
+    provider: ApiKeyRow | null | undefined,
+    builtIn?: ProviderCapabilities | null,
+  ) => {
+    const capabilities = provider ? provider.capabilities : builtIn;
+    return [
+      provider?.isMultimodal ? t({ en: 'Vision', zh: '视觉' }) : null,
+      capabilities?.isReasoning ? t({ en: 'Reasoning', zh: '推理' }) : null,
+      capabilities?.supportsEffort ? t({ en: 'Adjustable effort', zh: '思考强度' }) : null,
+      capabilities?.supportsInstant ? t({ en: 'Instant', zh: '即时回答' }) : null,
+    ].filter((label): label is string => Boolean(label));
+  };
+  const activeCapabilities = capabilityLabels(activeProvider, keysQuery.data?.builtInCapabilities);
+
   return (
     <Stack className={styles.modelSettings} gap="lg">
       <QueryBoundary
@@ -181,8 +164,8 @@ export function ModelsSettingsSection() {
             <SdkButton
               size="sm"
               pill
-              color="secondary"
-              variant="soft"
+              color="primary"
+              variant="solid"
               disabled={!presets.length}
               onClick={() => setEditor({ mode: 'create', provider: null })}
             >
@@ -202,18 +185,18 @@ export function ModelsSettingsSection() {
                 <ProviderMark providerId={activeProvider?.providerId ?? null} size={20} />
               </span>
               <div className={styles.providerCopy}>
-                <Group gap={6} wrap="nowrap">
-                  <Text component="p" size="sm" fw={600} truncate>
+                <div className={styles.providerTitle}>
+                  <Text component="p" size="sm" fw={500} truncate>
                     {activeProvider
                       ? activeProvider.label && activeProvider.label !== 'Default'
                         ? activeProvider.label
                         : activeProvider.model
                       : t({ en: 'Built-in model', zh: '内置模型' })}
                   </Text>
-                  <Badge size="xs" color="teal" leftSection={<CheckCircleIcon size={12} />}>
+                  <span className={styles.statusTag} data-tone="success">
                     {t({ en: 'Active', zh: '当前' })}
-                  </Badge>
-                </Group>
+                  </span>
+                </div>
                 <Text component="p" size="xs" c="dimmed" truncate>
                   {activeProvider
                     ? [
@@ -226,20 +209,9 @@ export function ModelsSettingsSection() {
                         .join(' · ')
                     : t({ en: 'Currently used for chats', zh: '当前用于对话' })}
                 </Text>
-                <span className={styles.providerBadges}>
-                  {activeProvider?.isMultimodal && (
-                    <Badge size="xs" variant="light" color="gray">
-                      {t({ en: 'Vision', zh: '视觉' })}
-                    </Badge>
-                  )}
-                  <CapabilityBadges
-                    capabilities={
-                      activeProvider
-                        ? activeProvider.capabilities
-                        : keysQuery.data?.builtInCapabilities
-                    }
-                  />
-                </span>
+                {activeCapabilities.length > 0 && (
+                  <span className={styles.providerMeta}>{activeCapabilities.join(' · ')}</span>
+                )}
               </div>
               {activeProvider && (
                 <SdkButton
@@ -257,73 +229,73 @@ export function ModelsSettingsSection() {
 
             {providers
               .filter((provider) => !provider.isActive)
-              .map((provider) => (
-                <div key={provider.id} className={styles.providerRow}>
-                  <span className={styles.modelMark}>
-                    <ProviderMark providerId={provider.providerId} size={20} />
-                  </span>
-                  <div className={styles.providerCopy}>
-                    <Group gap={6} wrap="nowrap">
-                      <Text component="p" size="sm" fw={600} truncate>
-                        {provider.label && provider.label !== 'Default'
-                          ? provider.label
-                          : provider.model}
+              .map((provider) => {
+                const capabilities = capabilityLabels(provider);
+                return (
+                  <div key={provider.id} className={styles.providerRow}>
+                    <span className={styles.modelMark}>
+                      <ProviderMark providerId={provider.providerId} size={20} />
+                    </span>
+                    <div className={styles.providerCopy}>
+                      <div className={styles.providerTitle}>
+                        <Text component="p" size="sm" fw={500} truncate>
+                          {provider.label && provider.label !== 'Default'
+                            ? provider.label
+                            : provider.model}
+                        </Text>
+                        {!provider.hasKey ? (
+                          <span className={styles.providerFlag}>
+                            {t({ en: 'No key', zh: '无密钥' })}
+                          </span>
+                        ) : null}
+                      </div>
+                      <Text component="p" size="xs" c="dimmed" truncate>
+                        {providerName(provider)}
+                        {provider.model ? ` · ${provider.model}` : ''}
                       </Text>
-                      {provider.isMultimodal ? (
-                        <Badge size="xs" variant="light" color="gray">
-                          {t({ en: 'Vision', zh: '视觉' })}
-                        </Badge>
-                      ) : null}
-                      {!provider.hasKey ? (
-                        <Badge size="xs" variant="light" color="red">
-                          {t({ en: 'No key', zh: '无密钥' })}
-                        </Badge>
-                      ) : null}
+                      <span className={styles.providerMeta}>
+                        <KeyIcon size={12} />
+                        {provider.keyHint || '—'}…
+                        {capabilities.length ? ` · ${capabilities.join(' · ')}` : ''}
+                      </span>
+                    </div>
+                    <Group gap={4} wrap="nowrap" className={styles.providerActions}>
+                      <ActionHint label={t({ en: 'Use this provider', zh: '使用此服务商' })}>
+                        <IconButton
+                          compact
+                          aria-label={t({ en: 'Use this provider', zh: '使用此服务商' })}
+                          onClick={() => activate(provider)}
+                        >
+                          <CheckCircleIcon size={16} />
+                        </IconButton>
+                      </ActionHint>
+                      <ActionHint label={t({ en: 'Edit provider', zh: '编辑服务商' })}>
+                        <IconButton
+                          compact
+                          aria-label={t({ en: 'Edit provider', zh: '编辑服务商' })}
+                          onClick={() => setEditor({ mode: 'edit', provider })}
+                        >
+                          <PencilIcon size={16} />
+                        </IconButton>
+                      </ActionHint>
+                      <ActionHint label={t({ en: 'Delete provider', zh: '删除服务商' })}>
+                        <IconButton
+                          compact
+                          color="red"
+                          className={styles.quietDanger}
+                          aria-label={t({ en: 'Delete provider', zh: '删除服务商' })}
+                          onClick={() => {
+                            setActionError(null);
+                            setConfirmDelete(provider);
+                          }}
+                        >
+                          <TrashIcon size={16} />
+                        </IconButton>
+                      </ActionHint>
                     </Group>
-                    <Text component="p" size="xs" c="dimmed" truncate>
-                      {providerName(provider)}
-                      {provider.model ? ` · ${provider.model}` : ''}
-                    </Text>
-                    <Text component="p" size="xs" c="dimmed" truncate>
-                      <KeyIcon size={12} style={{ verticalAlign: -1, marginInlineEnd: 4 }} />
-                      {provider.keyHint || '—'}…
-                    </Text>
                   </div>
-                  <Group gap={4} wrap="nowrap" className={styles.providerActions}>
-                    <ActionHint label={t({ en: 'Use this provider', zh: '使用此服务商' })}>
-                      <IconButton
-                        compact
-                        aria-label={t({ en: 'Use this provider', zh: '使用此服务商' })}
-                        onClick={() => activate(provider)}
-                      >
-                        <CheckCircleIcon size={16} />
-                      </IconButton>
-                    </ActionHint>
-                    <ActionHint label={t({ en: 'Edit provider', zh: '编辑服务商' })}>
-                      <IconButton
-                        compact
-                        aria-label={t({ en: 'Edit provider', zh: '编辑服务商' })}
-                        onClick={() => setEditor({ mode: 'edit', provider })}
-                      >
-                        <PencilIcon size={16} />
-                      </IconButton>
-                    </ActionHint>
-                    <ActionHint label={t({ en: 'Delete provider', zh: '删除服务商' })}>
-                      <IconButton
-                        compact
-                        color="red"
-                        aria-label={t({ en: 'Delete provider', zh: '删除服务商' })}
-                        onClick={() => {
-                          setActionError(null);
-                          setConfirmDelete(provider);
-                        }}
-                      >
-                        <TrashIcon size={16} />
-                      </IconButton>
-                    </ActionHint>
-                  </Group>
-                </div>
-              ))}
+                );
+              })}
 
             {providers.length === 0 && (
               <Text size="sm" c="dimmed" className={styles.providerEmpty}>
@@ -361,11 +333,12 @@ export function ModelsSettingsSection() {
                   className={styles.modelForm}
                   onSubmit={(event) => {
                     event.preventDefault();
-                    if (!saveImage.isPending && imageModel.trim() !== savedImage) saveImageModel();
+                    if (!saveImage.isPending && imageDirty) saveImageModel();
                   }}
                 >
                   <Input
                     id="settings-image-model"
+                    variant="soft"
                     size="sm"
                     startAdornment={<ImageIcon size={15} />}
                     placeholder="gpt-image-1"
@@ -376,11 +349,11 @@ export function ModelsSettingsSection() {
                   <SdkButton
                     size="sm"
                     pill
-                    color="secondary"
-                    variant="soft"
+                    color={imageDirty ? 'primary' : 'secondary'}
+                    variant={imageDirty ? 'solid' : 'ghost'}
                     type="submit"
                     loading={saveImage.isPending}
-                    disabled={imageModel.trim() === savedImage}
+                    disabled={!imageDirty}
                     disabledTone={imageSaved ? 'relaxed' : undefined}
                   >
                     <span className={styles.modelSaveLabel}>
@@ -461,7 +434,7 @@ export function ModelsSettingsSection() {
           </Text>
           {actionError && <Alert color="danger" variant="soft" description={actionError} />}
           <Group justify="flex-end">
-            <Button variant="light" onClick={() => setConfirmDelete(null)}>
+            <Button variant="subtle" onClick={() => setConfirmDelete(null)}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button color="red" loading={deleteKey.isPending} onClick={() => void removeProvider()}>

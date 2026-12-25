@@ -42,6 +42,32 @@ export type ScanInput = {
   time: number;
 };
 export type ScanPoint = { x: number; time: number; value: number | null; note?: string };
+export type ScanMode = '1d' | '2d';
+export type Scan2DConfig = {
+  xParameter: string;
+  yParameter: string;
+  view: number;
+  metric: number;
+  xMin: number;
+  xMax: number;
+  xCount: number;
+  yMin: number;
+  yMax: number;
+  yCount: number;
+};
+export type Scan2DInput = {
+  config: Scan2DConfig;
+  values: ParameterValues;
+  solver?: SolverOptions;
+  time: number;
+};
+export type Scan2DPoint = {
+  x: number;
+  y: number;
+  time: number;
+  value: number | null;
+  note?: string;
+};
 export type ScanMetric = { view: number; metric: number; label?: string; unit?: string };
 
 export type RawSource =
@@ -50,7 +76,8 @@ export type RawSource =
 
 export type SimulationRequest =
   | { type: 'init'; source: RawSource }
-  | ({ type: 'scan' } & ScanInput)
+  | ({ type: 'scan'; id?: number } & ScanInput)
+  | ({ type: 'scan2d'; id?: number } & Scan2DInput)
   | {
       type: 'frame';
       id: number;
@@ -218,6 +245,20 @@ export type SimulationReply =
       solverControls?: SolverControls;
       scanMetrics: ScanMetric[];
     }
-  | { type: 'scan'; points: ScanPoint[] }
+  | {
+      type: 'scan';
+      id?: number;
+      points: ScanPoint[];
+      elapsedMs: number;
+      cached: boolean;
+    }
+  | {
+      type: 'scan2d';
+      id?: number;
+      points: Scan2DPoint[];
+      elapsedMs: number;
+      cached: boolean;
+    }
+  | { type: 'scan-progress'; id?: number; done: number; total: number }
   | { type: 'frame'; id: number; frame: SimulationFrame }
   | { type: 'error'; id?: number; detail: string };

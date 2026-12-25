@@ -87,6 +87,7 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
         >
           <TextInput
             autoFocus
+            variant="filled"
             aria-label={label}
             placeholder={t({ en: 'Your name', zh: '你的名字' })}
             value={draft}
@@ -345,7 +346,7 @@ export function AccountSettingsSection() {
                 zh: '修改后其他设备会被退出登录。',
               })}
             >
-              <Button color="secondary" variant="soft" onClick={() => setPasswordOpen(true)}>
+              <Button color="secondary" variant="ghost" onClick={() => setPasswordOpen(true)}>
                 {t({ en: 'Change password', zh: '更改密码' })}
               </Button>
             </PreferenceRow>
@@ -362,7 +363,7 @@ export function AccountSettingsSection() {
               zh: '添加验证器应用作为登录第二重验证。',
             })}
           >
-            <Button color="secondary" variant="soft" onClick={() => setTotpOpen(true)}>
+            <Button color="secondary" variant="ghost" onClick={() => setTotpOpen(true)}>
               {t({ en: 'Manage', zh: '管理' })}
             </Button>
           </PreferenceRow>
@@ -373,7 +374,7 @@ export function AccountSettingsSection() {
               zh: '使用设备的生物识别或 PIN 码登录。',
             })}
           >
-            <Button color="secondary" variant="soft" onClick={() => setPasskeysOpen(true)}>
+            <Button color="secondary" variant="ghost" onClick={() => setPasskeysOpen(true)}>
               {t({ en: 'Manage', zh: '管理' })}
             </Button>
           </PreferenceRow>
@@ -384,7 +385,7 @@ export function AccountSettingsSection() {
               zh: '查看并退出其他设备上的会话。',
             })}
           >
-            <Button color="secondary" variant="soft" onClick={() => setSessionsOpen(true)}>
+            <Button color="secondary" variant="ghost" onClick={() => setSessionsOpen(true)}>
               {t({ en: 'Manage', zh: '管理' })}
             </Button>
           </PreferenceRow>
@@ -395,7 +396,7 @@ export function AccountSettingsSection() {
               zh: '退出后，其他设备仍保持登录。',
             })}
           >
-            <Button color="secondary" variant="soft" onClick={() => setSignOutOpen(true)}>
+            <Button color="secondary" variant="ghost" onClick={() => setSignOutOpen(true)}>
               {t({ en: 'Sign out', zh: '退出登录' })}
             </Button>
           </PreferenceRow>
@@ -409,7 +410,7 @@ export function AccountSettingsSection() {
             >
               <Button
                 color="danger"
-                variant="soft"
+                variant="ghost"
                 aria-label={t(settingFields.deleteAccount.label)}
                 onClick={() => setDeleteOpen(true)}
               >

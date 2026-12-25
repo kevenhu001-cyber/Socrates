@@ -14,6 +14,10 @@ import { IconButton } from '../../ui/IconButton';
 import { DownloadIcon, ExternalLinkIcon, XmarkIcon } from '../../ui/icons';
 import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import { fetchFileContent } from './api';
+import {
+  EXPERIMENT_ARTIFACT_TYPE,
+  parseExperimentText,
+} from '../chat/surface/simulation/experimentFile';
 import { canOpenOriginal, downloadLibraryEntry } from './preview/download';
 import {
   fetchExecutionText,
@@ -34,6 +38,7 @@ import chatStyles from '../chat/chat.module.css';
 import styles from './preview/viewer.module.css';
 
 const MermaidDiagram = lazy(() => import('../chat/Mermaid'));
+const Simulation = lazy(() => import('../chat/surface/simulation/Simulation'));
 
 interface FilePreviewModalProps {
   opened: boolean;
@@ -363,6 +368,21 @@ function MarkdownPreview({ text, t }: { text: string; t: Translate }) {
   );
 }
 
+function ExperimentPreview({ entry, t }: FileProps) {
+  const experiment = useMemo(
+    () => (entry.sourceText ? parseExperimentText(entry.sourceText) : null),
+    [entry.sourceText],
+  );
+  if (!experiment) return <TextPreview entry={entry} t={t} />;
+  return (
+    <div className={styles.experimentPreview}>
+      <Suspense fallback={<Loading t={t} />}>
+        <Simulation source={experiment.source} initialExperiment={experiment} />
+      </Suspense>
+    </div>
+  );
+}
+
 function TextPreview({
   entry,
   t,
@@ -466,6 +486,8 @@ function TextPreview({
 
 function FileContents(props: FileProps & { localUrl?: string }) {
   const { entry, generated, t, localFile, localUrl } = props;
+  if (entry.source === 'artifact' && entry.kind === EXPERIMENT_ARTIFACT_TYPE)
+    return <ExperimentPreview {...props} />;
   const kind = generated ? getExecutionPreviewKind(entry) : getPreviewKind(entry);
   const src = localFile ? localUrl : inlineFileUrl(entry.id);
   switch (kind) {
@@ -476,7 +498,9 @@ function FileContents(props: FileProps & { localUrl?: string }) {
     case 'pdf':
       return src ? (
         <PdfPreview url={src} revision={entry.updatedAt ?? entry.uploadedAt} t={t} />
-      ) : <Loading t={t} />;
+      ) : (
+        <Loading t={t} />
+      );
     case 'docx':
     case 'pptx':
     case 'xlsx':
@@ -543,8 +567,14 @@ export function FilePreviewModal({
   );
 }
 
-export function PdfCitation({ title, page, reference }: {
-  title: string; page: number; reference: string;
+export function PdfCitation({
+  title,
+  page,
+  reference,
+}: {
+  title: string;
+  page: number;
+  reference: string;
 }) {
   const t = useLanguage();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -648,7 +678,9 @@ function FullscreenPreviewFrame({
   focusReturn,
   title = entry?.name,
 }: FilePreviewModalProps & {
-  children: React.ReactNode; localUrl?: string; title?: string;
+  children: React.ReactNode;
+  localUrl?: string;
+  title?: string;
 }) {
   const open = t({ en: 'Open original', zh: '打开原文件' });
   const download = t({ en: 'Download', zh: '下载' });
@@ -691,12 +723,7 @@ function FullscreenPreviewFrame({
             )}
             {localFile ? (
               localUrl && (
-                <a
-                  href={localUrl}
-                  download={localFile.name}
-                  title={download}
-                  aria-label={download}
-                >
+                <a href={localUrl} download={localFile.name} title={download} aria-label={download}>
                   <DownloadIcon size={19} />
                 </a>
               )
@@ -712,12 +739,7 @@ function FullscreenPreviewFrame({
             )}
           </div>
         )}
-        <IconButton
-          className={styles.round}
-          title={close}
-          aria-label={close}
-          onClick={onClose}
-        >
+        <IconButton className={styles.round} title={close} aria-label={close} onClick={onClose}>
           <XmarkIcon size={18} />
         </IconButton>
       </header>

@@ -135,6 +135,7 @@ function ProviderEditorForm({
         {mode === 'create' ? (
           <>
             <Select
+              variant="filled"
               label={t({ en: 'Provider', zh: '服务商' })}
               data={[
                 ...presets.map((preset) => ({ value: preset.id, label: preset.label })),
@@ -165,6 +166,7 @@ function ProviderEditorForm({
                 </label>
                 <Input
                   id="provider-base-url"
+                  variant="soft"
                   startAdornment={<LinkIcon size={15} />}
                   placeholder="https://your-endpoint.example.com/v1"
                   inputMode="url"
@@ -197,6 +199,7 @@ function ProviderEditorForm({
         ) : null}
 
         <PasswordInput
+          variant="filled"
           label={t({ en: 'API key', zh: 'API 密钥' })}
           description={
             mode === 'edit'
@@ -228,6 +231,7 @@ function ProviderEditorForm({
           <label htmlFor="provider-model-id">{t({ en: 'Model ID', zh: '模型 ID' })}</label>
           <Input
             id="provider-model-id"
+            variant="soft"
             placeholder="model-id"
             value={model}
             required
@@ -255,6 +259,7 @@ function ProviderEditorForm({
               <label htmlFor="provider-label">{t({ en: 'Connection name', zh: '连接名称' })}</label>
               <Input
                 id="provider-label"
+                variant="soft"
                 maxLength={120}
                 value={label}
                 placeholder={t({ en: 'Defaults to the provider name', zh: '默认使用服务商名称' })}
@@ -276,6 +281,7 @@ function ProviderEditorForm({
               />
             </PreferenceRow>
             <Select
+              variant="filled"
               label={t({ en: 'Instant-answer encoding', zh: '即时回答编码' })}
               description={t({
                 en: 'Optional override for how this provider represents "no thinking". Leave the default to use the capability registry.',

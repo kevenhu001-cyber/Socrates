@@ -100,6 +100,7 @@ export function DataSettingsSection() {
               >
                 <Stack gap="md">
                   <PasswordInput
+                    variant="filled"
                     label={t({ en: 'Current password', zh: '当前密码' })}
                     description={t({
                       en: 'Required to confirm it is you. The password is not stored or included in the export.',
@@ -111,7 +112,13 @@ export function DataSettingsSection() {
                     onChange={(event) => setPassword(event.currentTarget.value)}
                   />
                   <Group justify="flex-end">
-                    <Button type="submit" color="primary" loading={pending} disabled={!password}>
+                    <Button
+                      type="submit"
+                      color={password ? 'primary' : 'secondary'}
+                      variant={password ? 'solid' : 'ghost'}
+                      loading={pending}
+                      disabled={!password}
+                    >
                       <DownloadIcon size={16} />
                       {t({ en: 'Download export', zh: '下载导出文件' })}
                     </Button>
@@ -136,11 +143,11 @@ export function DataSettingsSection() {
 
       <SettingsSection title={t(settingFields.filesAndConnections.label)}>
         <Group gap="xs">
-          <ButtonLink as={Link} to="/library" color="secondary" variant="soft">
+          <ButtonLink as={Link} to="/library" color="secondary" variant="ghost">
             <LibraryIcon size={18} />
             {t({ en: 'Open Library', zh: '打开资料库' })}
           </ButtonLink>
-          <ButtonLink as={Link} to="/plugins" color="secondary" variant="soft">
+          <ButtonLink as={Link} to="/plugins" color="secondary" variant="ghost">
             <PluginsIcon size={18} />
             {t({ en: 'Manage connections', zh: '管理连接' })}
           </ButtonLink>

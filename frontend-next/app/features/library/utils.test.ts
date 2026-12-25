@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LibraryEntry } from './types';
-import { getPreviewKind } from './utils';
+import { entryTypeLabel, getPreviewKind, libraryEntryIcon, libraryTypeBucket } from './utils';
 
 function fileEntry(overrides: Partial<LibraryEntry>): LibraryEntry {
   return {
@@ -39,5 +39,16 @@ describe('getPreviewKind office formats', () => {
   it('keeps artifacts and pdf on their existing paths', () => {
     expect(getPreviewKind(fileEntry({ source: 'artifact', name: 'notes.docx' }))).toBe('text');
     expect(getPreviewKind(fileEntry({ name: 'paper.pdf' }))).toBe('pdf');
+  });
+
+  it('recognizes interactive experiment artifacts for filtering and labels', () => {
+    const entry = fileEntry({
+      source: 'artifact',
+      kind: 'socrates-experiment',
+      name: 'Oscillator experiment',
+    });
+    expect(libraryTypeBucket(entry)).toBe('experiment');
+    expect(entryTypeLabel(entry, (text) => text.en)).toBe('Interactive experiment');
+    expect(libraryEntryIcon(entry)).toBeTruthy();
   });
 });

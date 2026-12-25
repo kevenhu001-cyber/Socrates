@@ -1,14 +1,7 @@
 import { settingFields } from './settingFields';
 import styles from './settings.module.css';
 import { useState } from 'react';
-import {
-  Badge,
-  Button,
-  Divider,
-  Group,
-  Stack,
-  Text,
-} from '@mantine/core';
+import { Button, Group, Stack, Text } from '@mantine/core';
 import { Modal } from '../../ui/Modal';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Input } from '@openai/apps-sdk-ui/components/Input';
@@ -16,7 +9,7 @@ import { Textarea } from '@openai/apps-sdk-ui/components/Textarea';
 import { Switch } from '@openai/apps-sdk-ui/components/Switch';
 import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
-import { MemoryIcon, TrashIcon } from '../../ui/icons';
+import { TrashIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { QueryBoundary, SettingsSection } from './SettingsShared';
 import {
@@ -72,12 +65,12 @@ export function MemorySettingsSection() {
         zh: '助手可在之后的对话中参考这些记忆。',
       })}
       action={
-        <Group gap="xs">
-          <Badge color="gray" leftSection={<MemoryIcon size={12} />}>
+        <Group gap="sm">
+          <span className={styles.countLabel}>
             {memories.hasNextPage
               ? t({ en: `${rows.length}+ saved`, zh: `${rows.length}+ 条` })
               : t({ en: `${rows.length} saved`, zh: `${rows.length} 条` })}
-          </Badge>
+          </span>
           {rows.length > 0 ? (
             <Button
               size="xs"
@@ -117,15 +110,18 @@ export function MemorySettingsSection() {
             />
           </div>
           <Group justify="flex-end">
-            <Button loading={addMemory.isPending} disabled={!value.trim()} onClick={submit}>
+            <Button
+              variant={value.trim() ? 'filled' : 'subtle'}
+              loading={addMemory.isPending}
+              disabled={!value.trim()}
+              onClick={submit}
+            >
               {t({ en: 'Add memory', zh: '添加记忆' })}
             </Button>
           </Group>
         </Stack>
 
         {actionError && <Alert color="danger" variant="soft" description={actionError} />}
-
-        <Divider />
 
         <QueryBoundary
           loading={memories.isPending && !memories.data}
@@ -202,6 +198,7 @@ export function MemorySettingsSection() {
                       <IconButton
                         compact
                         color="red"
+                        className={styles.quietDanger}
                         aria-label={t({ en: 'Delete memory', zh: '删除记忆' })}
                         aria-describedby={`memory-${memory.id}`}
                         loading={deleteMemory.isPending && deleteMemory.variables === memory.id}
@@ -269,7 +266,7 @@ export function MemorySettingsSection() {
             />
           )}
           <Group justify="flex-end">
-            <Button variant="light" onClick={() => setConfirmClear(false)}>
+            <Button variant="subtle" onClick={() => setConfirmClear(false)}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button
