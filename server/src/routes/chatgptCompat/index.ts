@@ -142,7 +142,7 @@ async function handleMe(req: Request, res: Response): Promise<void> {
           region: 'Oregon',
           region_code: 'OR',
           first_name: name,
-          email_domain_type: 'missing',
+          email_domain_type: 'gmail',
         });
         return;
       }
