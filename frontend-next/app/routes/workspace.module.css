@@ -593,8 +593,7 @@ html[data-show-grid='true'] .main {
   font-family: inherit;
   font-weight: var(--sc-weight-regular);
 }
-.projectGroup .projectToggle,
-.projectGroup .projectEmpty {
+.projectGroup .projectToggle {
   color: var(--sc-faint);
 }
 .projectGroup .recentLink > svg {
@@ -608,14 +607,6 @@ html[data-show-grid='true'] .main {
 .projectChat[aria-current='page'] {
   background: var(--sc-nav-active);
   color: var(--sc-nav-active-text);
-}
-
-.projectEmpty {
-  margin: 0;
-  padding: 5px 10px 9px 36px;
-  color: var(--sc-sidebar-muted);
-  font-size: var(--sc-fs-md);
-  line-height: 1.25rem;
 }
 
 .recentRow {
@@ -1384,10 +1375,6 @@ html[data-show-grid='true'] .main {
     :is(.drawerAction, .sectionActions) {
     opacity: 1;
   }
-  .drawer .projectEmpty {
-    padding-inline-start: 38px;
-    font-size: var(--sc-fs-md);
-  }
   .drawer .projectChat {
     min-height: 44px;
     padding-inline-start: 38px;
@@ -1478,7 +1465,8 @@ html[data-show-grid='true'] .main {
   /* Rows are clean text with a quiet overflow action that stays reachable
      for keyboard, touch, and press-and-hold. */
   .drawer .recents .recentAction:not(:is(:focus-visible, [aria-expanded='true'])) {
-    opacity: 1;
+    opacity: 0;
+    pointer-events: none;
   }
   .drawer .recents .recentAction svg {
     width: 14px;
@@ -1633,11 +1621,10 @@ html[data-show-grid='true'] .main {
   }
 
   /* The More launcher drops the stage/sheet split: backdrop, header and
-     main share the sheet tone, so the header wells flip to the control
-     tone to stay visible on it. */
+     main share one quiet tone, so its chrome stays as bare glyphs. */
   .shell[data-flat-chrome] {
     --sc-phone-backdrop: var(--sc-phone-sheet);
-    --sc-phone-well: var(--sc-phone-control);
+    --sc-phone-well: transparent;
   }
   .shell[data-flat-chrome] .main {
     border-radius: 0;
@@ -1985,10 +1972,6 @@ html[data-show-grid='true'] .main {
     font-size: var(--sc-side-font);
     letter-spacing: normal;
   }
-  .rail .projectEmpty {
-    padding: 8px var(--sc-side-pad) 12px var(--sc-side-indent);
-    font-size: var(--sc-side-font);
-  }
   .rail .navRows svg {
     width: var(--sc-side-icon);
     height: var(--sc-side-icon);
@@ -2133,21 +2116,7 @@ html[data-show-grid='true'] .main {
   }
   .rail .nav:not([data-collapsed])
     :is(.navLink, .recentLink, .projectChat, .newChat):is([aria-current='page'], [data-active]) {
-    position: relative;
     font-weight: var(--sc-weight-medium);
-  }
-  .rail .nav:not([data-collapsed])
-    :is(.navLink, .recentLink, .projectChat, .newChat):is([aria-current='page'], [data-active])::before {
-    content: '';
-    position: absolute;
-    inset-inline-start: var(--sc-sp-0-5);
-    inset-block: 0;
-    margin-block: auto;
-    width: 2px;
-    height: 16px;
-    border-radius: var(--sc-radius-pill);
-    background: var(--sc-focus);
-    pointer-events: none;
   }
   .rail .navScroll {
     padding: var(--sc-sp-4) var(--sc-side-edge-end) var(--sc-sp-2) var(--sc-side-edge);
@@ -2499,6 +2468,18 @@ html[data-show-grid='true'] .main {
   .rail .nav:not([data-collapsed]) .navRowAction:is(:hover, :focus-visible, [aria-expanded='true']) {
     background-color: var(--sc-active);
     color: var(--sc-text);
+  }
+}
+
+/* Section utilities are secondary chrome: present when the section is in use,
+   quiet otherwise. Touch and coarse-pointer drawers keep them persistently visible. */
+@media (min-width: 48em) and (hover: hover) and (pointer: fine) {
+  .rail .sectionHead .sectionActions {
+    opacity: 0;
+    transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  }
+  .rail .sectionHead:is(:hover, :focus-within, :has([aria-expanded='true'])) .sectionActions {
+    opacity: 1;
   }
 }
 

@@ -4983,7 +4983,10 @@ test('sidebar keeps project previews aligned and expands older chats', async ({
   const active = rail.getByRole('link', { name: titles[0] });
   const toggle = rail.getByRole('button', { name: '展开显示' });
   await expect(active).toHaveAttribute('aria-current', 'page');
-  await expect(rail.getByText('暂无聊天')).toBeVisible();
+  await expect(rail.getByRole('link', { name: 'MindLink', exact: true })).toHaveAccessibleDescription(
+    '暂无聊天',
+  );
+  await expect(rail.getByText('暂无聊天')).toHaveCount(0);
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(rail.getByText(titles[5])).toHaveCount(0);
   const x = (row: Locator) =>
@@ -5581,6 +5584,37 @@ test('mobile navigation reaches the project and library directories', async ({
   };
   await page.goto('/');
   const firstDrawer = await openDrawer();
+  await expect(
+    firstDrawer.getByRole('button', { name: 'Conversation actions', exact: true }).first(),
+  ).toHaveCSS('opacity', '0');
+  const heldConversation = firstDrawer.getByRole('link', { name: 'Long conversation', exact: true });
+  await heldConversation.evaluate((link) => {
+    const row = link.parentElement;
+    if (!row) return;
+    const bounds = row.getBoundingClientRect();
+    const touch = new Touch({
+      identifier: 1,
+      target: row,
+      clientX: bounds.left + 40,
+      clientY: bounds.top + bounds.height / 2,
+    });
+    row.dispatchEvent(
+      new TouchEvent('touchstart', {
+        touches: [touch],
+        targetTouches: [touch],
+        changedTouches: [touch],
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(firstDrawer.locator('button[aria-description="Long conversation"]')).toHaveCSS(
+    'opacity',
+    '1',
+  );
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toBeHidden();
   await firstDrawer.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page).toHaveURL('/more');
   await expect(firstDrawer).toBeHidden();
@@ -11222,7 +11256,9 @@ test('projects index aligns directory actions and starts project chats', async (
   expect((await create.boundingBox())!.height).toBeCloseTo(36, 0);
   expect((await row.boundingBox())!.height).toBeCloseTo(71, 0);
   await expect(page.getByText('1w', { exact: true })).toBeVisible();
-  await expect(start).toBeVisible();
+  await expect(start).toHaveCSS('opacity', '0');
+  await row.hover();
+  await expect(start).toHaveCSS('opacity', '1');
   expect((await start.boundingBox())!.width).toBeCloseTo(32, 0);
   await start.click();
   await expect(page).toHaveURL(`/chat/${newId}`);

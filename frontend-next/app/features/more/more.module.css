@@ -36,16 +36,14 @@
   flex: none;
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: var(--sc-radius-row);
-  background: var(--sc-soft);
   color: var(--sc-text);
 }
 
 /* The launcher glyph artwork is shared across form factors (one entry, one
-   icon language); the directory row scales it into the tile uniformly. */
+   icon language); the row itself carries the interaction state. */
 .icon svg {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
 }
 
 .text {

@@ -81,7 +81,7 @@
 
 .input:focus,
 .input:focus-within {
-  border-color: rgb(2 133 255);
+  border-color: var(--sc-focus);
 }
 
 .field {
@@ -107,7 +107,7 @@
 }
 
 .nameShell:focus-within {
-  border-color: #4a8cff;
+  border-color: var(--sc-focus);
 }
 
 .nameIconButton {
@@ -323,19 +323,10 @@
   color: #afafaf;
 }
 
-:global([data-mantine-color-scheme='dark']) .input:focus,
-:global([data-mantine-color-scheme='dark']) .input:focus-within {
-  border-color: #4a8cff;
-}
-
 :global([data-mantine-color-scheme='dark']) .nameShell {
   border-color: #4a4a4a;
   background: transparent;
   color: #ededed;
-}
-
-:global([data-mantine-color-scheme='dark']) .nameShell:focus-within {
-  border-color: #4a8cff;
 }
 
 :global([data-mantine-color-scheme='dark']) .nameIconButton {

@@ -1942,6 +1942,11 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
               prefetch="intent"
               viewTransition
               onClick={close}
+              aria-description={
+                chats.length === 0 && sessions.isSuccess
+                  ? t({ en: 'No chats yet', zh: '暂无聊天' })
+                  : undefined
+              }
             >
               <ProjectsIcon size={16} />
               <span title={project.name} className={styles.recentTitle}>
@@ -1986,13 +1991,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
                   </button>
                 )}
               </div>
-            ) : (
-              sessions.isSuccess && (
-                <p className={styles.projectEmpty}>
-                  {t({ en: 'No chats yet', zh: '暂无聊天' })}
-                </p>
-              )
-            )}
+            ) : null}
           </div>
         );
       })}
@@ -2104,15 +2103,6 @@ function RecentConversations({
               organize={organize}
               mobile={mobile}
             />
-            <Link
-              className={styles.drawerAction}
-              to="/"
-              onClick={close}
-              aria-label={t({ en: 'New chat outside a project', zh: '在项目外开始新对话' })}
-              title={t({ en: 'New chat outside a project', zh: '在项目外开始新对话' })}
-            >
-              <NewChatIcon size={16} />
-            </Link>
           </Group>
         )}
       </Group>

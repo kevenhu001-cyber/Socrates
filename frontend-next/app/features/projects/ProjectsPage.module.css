@@ -117,8 +117,8 @@
 .tableHeader {
   min-height: 40px;
   padding-block: 8px;
-  border-block-end: 1px solid rgb(255 255 255 / 5%);
-  color: #afafaf;
+  border-block-end: 1px solid var(--sc-line-soft);
+  color: var(--sc-dimmed);
   font-size: 12px;
   line-height: 18px;
 }
@@ -168,7 +168,7 @@
 }
 
 .projectRowWrapper {
-  border-block-end: 1px solid rgb(255 255 255 / 15%);
+  border-block-end: 1px solid var(--sc-line);
 }
 
 .projectRow {
@@ -193,7 +193,7 @@
 
 .projectRow:hover::before,
 .projectRow:focus-within::before {
-  background: rgb(255 255 255 / 10%);
+  background: var(--sc-hover);
 }
 
 .rowMain,
@@ -258,7 +258,7 @@
   justify-content: flex-end;
   gap: 4px;
   min-width: 0;
-  color: #afafaf;
+  color: var(--sc-faint);
 }
 
 .rowActions button:hover,
@@ -269,11 +269,27 @@
 }
 
 .rowActions button {
-  --button-color: #afafaf;
+  --button-color: var(--sc-faint);
   width: 32px;
   height: 32px;
   min-width: 32px;
   min-height: 32px;
+  transition:
+    opacity var(--sc-motion-fast) var(--sc-ease-out),
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+/* Row utilities appear with the row's interaction context rather than
+   competing with every project name at rest. */
+@media (min-width: 48em) and (hover: hover) and (pointer: fine) {
+  .rowActions button {
+    opacity: 0;
+  }
+  .projectRow:is(:hover, :focus-within) .rowActions button,
+  .rowActions button:is(:focus-visible, [aria-expanded='true']) {
+    opacity: 1;
+  }
 }
 
 .emptyArea {
@@ -282,20 +298,6 @@
   align-items: flex-start;
   gap: var(--sc-sp-4);
   padding-block-start: var(--sc-sp-2);
-}
-
-:global([data-mantine-color-scheme='light']) .tableHeader {
-  border-block-end-color: rgb(0 0 0 / 5%);
-  color: #6f6f6f;
-}
-
-:global([data-mantine-color-scheme='light']) .projectRowWrapper {
-  border-block-end-color: rgb(0 0 0 / 10%);
-}
-
-:global([data-mantine-color-scheme='light']) .projectRow:hover::before,
-:global([data-mantine-color-scheme='light']) .projectRow:focus-within::before {
-  background: rgb(0 0 0 / 5%);
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
@@ -365,18 +367,6 @@
 .projectRowWrapper:has(> .projectRow:is(:hover, :focus-within)),
 .projectRowWrapper:has(+ .projectRowWrapper > .projectRow:is(:hover, :focus-within)) {
   border-block-end-color: transparent;
-}
-
-:global([data-mantine-color-scheme='light']) .rowActions {
-  color: #6f6f6f;
-}
-
-:global([data-mantine-color-scheme='light']) .rowActions button {
-  --button-color: #6f6f6f;
-}
-
-:global([data-mantine-color-scheme='light']) .rowActions button:is(:hover, :focus-visible, [aria-expanded='true']) {
-  --button-color: var(--sc-text);
 }
 
 .createButton > span {

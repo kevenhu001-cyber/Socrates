@@ -244,21 +244,23 @@ export default function TasksPage() {
                     zh: '选择一个示例，或在对话中描述任务。Socrates 会确认时间并为你创建。',
                   })}
             />
-            {TASK_TEMPLATES.map((preset) => {
-              const TemplateIcon = templateIcons[preset.icon];
-              return <Paper key={preset.id} component="button" type="button" onClick={() => openCreate(preset)}
-                className={directory.starter} radius={0}>
-                <Group wrap="nowrap">
-                  <span className={showStarters ? directory.starterEmoji : directory.starterIcon} aria-hidden="true">
-                    {showStarters ? preset.emoji : <TemplateIcon size={19} />}
-                  </span>
-                  <Stack gap={3} flex={1} className={directory.starterText}>
-                    <Text fw={600}>{t(preset.title)}</Text>
-                    <Text size="sm" c="dimmed">{t(preset.description)}</Text>
-                  </Stack>
-                </Group>
-              </Paper>;
-            })}
+            <div className={directory.starterGroup}>
+              {TASK_TEMPLATES.map((preset) => {
+                const TemplateIcon = templateIcons[preset.icon];
+                return <Paper key={preset.id} component="button" type="button" onClick={() => openCreate(preset)}
+                  className={directory.starter} radius={0}>
+                  <Group wrap="nowrap">
+                    <span className={directory.starterIcon} aria-hidden="true">
+                      <TemplateIcon size={19} />
+                    </span>
+                    <Stack gap={3} flex={1} className={directory.starterText}>
+                      <Text fw={600}>{t(preset.title)}</Text>
+                      <Text size="sm" c="dimmed">{t(preset.description)}</Text>
+                    </Stack>
+                  </Group>
+                </Paper>;
+              })}
+            </div>
             {showStarters && <Group justify="center" mt="lg">{createButton}</Group>}
           </Stack>
         ) : visibleTasks.length === 0 ? (

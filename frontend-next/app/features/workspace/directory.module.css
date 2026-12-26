@@ -161,18 +161,24 @@
   border-radius: 0;
   padding: var(--sc-sp-6) 0 var(--sc-sp-1);
 }
+.starterGroup {
+  overflow: hidden;
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-panel);
+  background: var(--sc-panel);
+}
 .starter {
   width: 100%;
   text-align: start;
   color: inherit;
   background: transparent;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-panel);
+  border: 0;
+  border-radius: 0;
   padding: var(--sc-sp-4);
   cursor: pointer;
 }
 .starter + .starter {
-  margin-block-start: var(--sc-sp-4);
+  border-block-start: 1px solid var(--sc-line-soft);
 }
 .starterIcon {
   display: inline-flex;
@@ -182,24 +188,19 @@
   block-size: 1.375rem;
   color: var(--sc-dimmed);
 }
-.starterEmoji {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 1.375rem;
-  block-size: 1.375rem;
-  font-size: var(--sc-fs-lg);
-  line-height: 1;
-}
 .starterText {
   min-width: 0;
 }
 .starter:focus-visible {
-  border-color: var(--sc-line-strong);
+  outline: 2px solid var(--sc-focus);
+  outline-offset: -2px;
+}
+.starter:is(:hover, :focus-visible) .starterIcon {
+  color: var(--sc-text);
 }
 @media (hover: hover) {
   .starter:hover {
-    background: var(--sc-soft);
+    background: var(--sc-hover);
   }
   .row:has(.interactive:hover) {
     background: var(--sc-soft);
@@ -229,11 +230,6 @@
   [data-task-starters] .starter {
     min-height: var(--sc-control-touch);
     padding: var(--sc-sp-4);
-    background: var(--sc-panel);
-    border-color: var(--sc-line-soft);
-  }
-  [data-task-starters] .starter + .starter {
-    margin-block-start: var(--sc-sp-2);
   }
   [data-task-starters] .starter > :global(.mantine-Group-root) {
     gap: 12px;
@@ -322,9 +318,7 @@
 }
 .row,
 .starter {
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    border-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .row:has(.interactive:focus-visible) {
   background: var(--sc-soft);
@@ -333,7 +327,6 @@
 .starter:active,
 [data-task-starters] .starter:active {
   background: var(--sc-active);
-  border-color: var(--sc-line-strong);
   transition-duration: var(--sc-motion-press);
 }
 
