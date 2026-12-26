@@ -51,6 +51,7 @@ import {
   ShareIcon,
   StopReadingIcon,
   TerminalIcon,
+  ThinkingIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
   TrashIcon,
@@ -100,7 +101,16 @@ import { AnswerOutline } from './AnswerOutline';
 import { FindInConversation } from './FindInConversation';
 import { visualizationRendererKind } from './viz/rendererKind';
 import { ToolRunTrace, type ToolRunView } from './ToolRunTrace';
-import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '../../ui/ai/Trace';
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from '../../ui/ai/Trace';
 import { Marker, MarkerContent, MarkerIcon } from '../../ui/ai/Marker';
 import activityStyles from './turnActivity.module.css';
 import {
@@ -698,7 +708,7 @@ function RunningTitle({ title }: { title: string }) {
     return () => clearTimeout(timer);
   }, [title, motionSuppressed]);
   return (
-    <TraceTitle className={activityStyles.runTitle}>
+    <TraceTitle className={activityStyles.runTitle} title={title}>
       <span className={activityStyles.runTitleStack}>
         {layers.map((layer, index) => (
           <span
@@ -839,7 +849,7 @@ function LiveActivity() {
     <TraceLine status="running" className={activityStyles.runHeader}>
       <TraceIcon className={activityStyles.runIcon}>
         {!tool ? (
-          <BulbIcon size={16} className={styles.toolGlyphRunning} />
+          <ThinkingIcon size={18} />
         ) : mark ? (
           <img
             className={styles.toolMark}
@@ -850,7 +860,7 @@ function LiveActivity() {
             height={16}
           />
         ) : (
-          <Glyph size={16} className={styles.toolGlyphRunning} />
+          <Glyph size={18} />
         )}
       </TraceIcon>
       <RunningTitle title={title} />
@@ -1147,23 +1157,48 @@ function ToolResult({ toolName, toolCallId, args, result, isError }: ToolCallMes
 type TurnActivityProps = Pick<DataMessagePartProps<TurnObservationPart['data']>, 'id' | 'data'>;
 
 function TurnActivity({ data }: Readonly<TurnActivityProps>) {
+  const t = useLanguage();
   const running = useAuiState((state) => state.message.status?.type === 'running');
   const hasToolActivity = useAuiState((state) =>
     state.message.content.some((part) => part.type === 'tool-call'),
   );
   const sourceEvidence = useOrderedResponsePages().length > 0;
   const summary = data.summary?.trim();
-  /* Internal timing beats stay quiet after the turn settles. Live work and
-     successful sources already carry web evidence; without them the public
-     summary is the only trustworthy account of a failed, empty or non-web turn. */
-  if (!summary || (hasToolActivity && (running || sourceEvidence))) return null;
+  if (running || data.kind !== 'reasoning' || data.phase === 'running') return null;
+  // Sources and tool rows already explain turns with successful web evidence.
+  if (hasToolActivity && (!summary || sourceEvidence)) return null;
+  const duration = formatDurationMs(data.durationMs);
+  const interrupted = data.phase === 'stopped' || data.phase === 'failed';
+  if (!summary && !duration && !interrupted) return null;
+  const title =
+    data.phase === 'stopped'
+      ? t({ en: 'Thinking stopped', zh: '思考已停止' })
+      : data.phase === 'failed'
+        ? t({ en: 'Thinking incomplete', zh: '思考未完成' })
+        : duration
+          ? t({ en: `Thought for ${duration}`, zh: `思考用时 ${duration}` })
+          : t({ en: 'Thinking summary', zh: '思考摘要' });
+  const line = (
+    <TraceLine className={activityStyles.runHeader}>
+      <TraceIcon className={activityStyles.runIcon}>
+        <ThinkingIcon size={18} />
+      </TraceIcon>
+      <TraceTitle className={activityStyles.runTitle}>{title}</TraceTitle>
+    </TraceLine>
+  );
+  if (!summary)
+    return (
+      <Trace className={activityStyles.runTrace} data-turn-summary>
+        {line}
+      </Trace>
+    );
   return (
-    <div className={activityStyles.publicSummary} data-turn-summary>
-      <span className={activityStyles.publicSummaryText} data-turn-summary-text>
-        <span>{summary}</span>
-        <ChevronRightIcon size={16} data-no-autosize />
-      </span>
-    </div>
+    <TraceCollapsible className={activityStyles.runTrace} data-turn-summary>
+      <TraceCollapsibleTrigger className={activityStyles.runTrigger}>{line}</TraceCollapsibleTrigger>
+      <TraceCollapsibleContent className={activityStyles.thinkingSummary} dir="auto">
+        {summary}
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
   );
 }
 

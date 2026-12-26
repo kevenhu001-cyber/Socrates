@@ -53,6 +53,7 @@ import {
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import {
   changeMode,
+  ChatModeSwitch,
   normalizeRetiredDirective,
   ProfileAvatar,
   useChatOptions,
@@ -340,8 +341,8 @@ function WorkspaceNavigationShell({
           out: { transform: 'translateX(-100%)' },
           transitionProperty: 'transform',
         },
-        duration: reduceMotion ? 0 : motion.base,
-        timingFunction: 'cubic-bezier(0, 0, 0.2, 1)',
+        duration: reduceMotion ? 0 : motion.drawer,
+        timingFunction: 'var(--sc-ease-panel)',
       }}
     >
       <Drawer.Overlay className={styles.drawerOverlay} />
@@ -672,6 +673,11 @@ export default function Workspace() {
           >
             {homePage || activeThread ? <PanelIcon size={20} /> : <SidebarIcon size={20} />}
           </IconButton>
+          {account.data && homePage && (
+            <div className={styles.mobileModeCenter}>
+              <ChatModeSwitch className={styles.phoneModeSwitch} />
+            </div>
+          )}
           <MobileHeaderContent
             showSlot={activeThread || pluginsPage || projectsIndexPage || Boolean(account.data && homePage)}
             account={account.data}
@@ -926,6 +932,7 @@ function Navigation({
           >
             <MoreAppsIcon size={20} />
             <span>{t({ en: 'More', zh: '更多' })}</span>
+            {!collapsed && <ChevronRightIcon className={styles.navDisclosure} size={14} />}
           </button>
         </Menu.Target>
         <Menu.Dropdown className={styles.sidebarMenu}>
@@ -1007,6 +1014,7 @@ function Navigation({
         aria-label={mobile ? t({ en: 'Home', zh: '主页' }) : undefined}
         onClick={onNavigate}
       >
+        {!mobile && <BrandMark size={19} />}
         <span>Socrates</span>
       </NavLink>
       <div className={styles.navHeaderActions}>
@@ -1856,7 +1864,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
           }
         >
           {label}
-          <ChevronDownIcon size={12} aria-hidden />
+          <ChevronRightIcon size={12} aria-hidden />
         </NavLink>
         <Group gap={4} className={styles.sectionActions}>
           <Menu position="bottom-start">
@@ -2474,9 +2482,9 @@ function RecentLink({
         opened={menuOpened}
         onChange={setMenuOpened}
         returnFocus={!renaming}
-        position="bottom-start"
+        position={mobile ? 'bottom-start' : 'right-start'}
         width={240}
-        offset={6}
+        offset={mobile ? 6 : 8}
         shadow="md"
       >
         <Menu.Target>
@@ -2734,6 +2742,7 @@ function AccountMenu({
             }}
           >
             <AccountTriggerContent account={account} name={name} />
+            <ChevronDownIcon className={styles.accountChevron} size={14} />
           </UnstyledButton>
         </Menu.Target>
         <Menu.Dropdown className={`${styles.sidebarMenu} ${styles.accountMenu}`}>

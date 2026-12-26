@@ -102,6 +102,10 @@
   gap: 3px;
 }
 
+.modeSwitchBoundary {
+  display: contents;
+}
+
 .previewAttachmentGroup[data-align='block-start'] [data-slot='attachment-group'] {
   scrollbar-width: none;
 }

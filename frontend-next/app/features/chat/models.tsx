@@ -73,15 +73,6 @@ function effortOptionId(reasoning: ReasoningLevel, speed: 'standard' | 'fast'): 
   return 'auto';
 }
 
-export function compactModelIdle(
-  mobile: boolean,
-  modelId: string | null | undefined,
-  reasoning: ReasoningLevel,
-  speed: 'standard' | 'fast',
-) {
-  return mobile && modelId == null && effortOptionId(reasoning, speed) === 'auto';
-}
-
 function applyEffortOption(
   id: EffortOptionId,
   setReasoning: (level: ReasoningLevel) => void,
@@ -412,27 +403,49 @@ export function ChatModeSwitch({
 }) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
+  function selectMode(next: 'chat' | 'tutor') {
+    if (next === mode) return;
+    changeMode(next, 'inline');
+    onSelect?.();
+  }
   return (
-    <SegmentedControl
-      size="md"
-      pill
-      block
-      className={className}
-      value={mode}
-      onChange={(next) => {
-        if (next !== 'chat' && next !== 'tutor') return;
-        changeMode(next, 'inline');
-        onSelect?.();
+    <div
+      className={composerUi.modeSwitchBoundary}
+      onKeyDownCapture={(event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+        const { key } = event;
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) return;
+        // The SDK roves focus on arrow keys. A radio group also selects the focused value.
+        event.preventDefault();
+        event.stopPropagation();
+        const otherMode = mode === 'chat' ? 'tutor' : 'chat';
+        const next = key === 'Home' ? 'chat' : key === 'End' ? 'tutor' : otherMode;
+        event.currentTarget
+          .querySelector<HTMLElement>(`[data-chat-mode-option="${next}"]`)
+          ?.focus({ preventScroll: true });
+        selectMode(next);
       }}
-      aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
     >
-      <SegmentedControl.Option value="chat">
-        {t({ en: 'Chat', zh: '聊天' })}
-      </SegmentedControl.Option>
-      <SegmentedControl.Option value="tutor">
-        {t({ en: 'Tutor', zh: '辅导' })}
-      </SegmentedControl.Option>
-    </SegmentedControl>
+      <SegmentedControl
+        size="md"
+        pill
+        block
+        className={className}
+        data-chat-mode-switch
+        value={mode}
+        onChange={(next) => {
+          if (next === 'chat' || next === 'tutor') selectMode(next);
+        }}
+        aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
+      >
+        <SegmentedControl.Option value="chat" data-chat-mode-option="chat">
+          {t({ en: 'Chat', zh: '聊天' })}
+        </SegmentedControl.Option>
+        <SegmentedControl.Option value="tutor" data-chat-mode-option="tutor">
+          {t({ en: 'Tutor', zh: '辅导' })}
+        </SegmentedControl.Option>
+      </SegmentedControl>
+    </div>
   );
 }
 
@@ -452,6 +465,7 @@ function ModelPicker({
 }) {
   const t = useLanguage();
   const { model, models, pending, loadFailure } = useModels();
+  const selectedModelId = useChatOptions((state) => state.modelId);
   const select = useChatOptions((state) => state.setModel);
   const reasoning = useChatOptions((state) => state.reasoning);
   const setReasoning = useChatOptions((state) => state.setReasoning);
@@ -578,12 +592,14 @@ function ModelPicker({
             {...triggerProps}
             type="button"
             className={`${mobile ? styles.mobileSettingsTrigger : styles.effortButton} ${styles.composerModelTrigger}`}
+            data-selected-model={(model && model.id === selectedModelId) || undefined}
             title={triggerTitle}
           >
             <span className={styles.composerModelText}>
               <ThinkingIcon className={styles.composerModelThinking} size={20} />
               <span className={styles.composerModelName}>{modelTitle}</span>
               <span className={styles.composerModelMode}>{triggerEffort}</span>
+              <ChevronDownIcon className={styles.composerModelChevron} size={14} />
             </span>
           </UnstyledButton>
         ) : (

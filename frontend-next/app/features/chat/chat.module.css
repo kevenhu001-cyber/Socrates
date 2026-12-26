@@ -230,7 +230,7 @@
 }
 
 .homeGreeting {
-  --greeting-size: 1.5rem;
+  --greeting-size: clamp(var(--sc-fs-2xl), 3vw, 2.125rem);
   --greeting-leading: 1.2;
   position: relative;
   display: flex;
@@ -261,7 +261,7 @@
   line-height: var(--greeting-leading, 1.1667);
   letter-spacing: normal;
   font-family: var(--sc-font-display);
-  font-weight: var(--sc-weight-regular);
+  font-weight: var(--sc-weight-medium);
   color: var(--sc-text);
   text-wrap: balance;
 }
@@ -307,6 +307,12 @@
 }
 .homeModeSwitch.homeModeSwitch [role='radio'][data-state='on'] {
   color: var(--sc-text);
+}
+
+@media (max-width: 47.999em) {
+  .homeModeSwitch.homeModeSwitch {
+    display: none;
+  }
 }
 
 .composeArea {
@@ -527,7 +533,7 @@
 }
 
 .input textarea::placeholder {
-  color: var(--sc-placeholder, var(--sc-dimmed));
+  color: var(--sc-dimmed);
 }
 .input textarea:focus-visible {
   outline: none;
@@ -560,8 +566,7 @@
   grid-area: send;
   margin-inline-start: 8px;
 }
-/* Trailing icon controls use the muted tertiary rung, like the reference
-   composer's attach/dictate glyphs. */
+/* Attachment and dictation share the same quiet command treatments. */
 .composerIconButton,
 .dictationButton {
   --button-ring-color: var(--sc-focus);
@@ -571,6 +576,17 @@
 }
 .composerIconButton[aria-expanded='true']::before {
   background: var(--sc-active);
+  opacity: 1;
+}
+
+.composerIconButton[aria-expanded='true'] svg {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .composerIconButton svg {
+    transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+  }
 }
 
 .composerMenu {
@@ -1401,15 +1417,12 @@
 
 .sendButton {
   --button-ring-color: var(--sc-focus);
-  --color-background-primary-solid: var(--sc-action);
-  --color-background-primary-solid-hover: var(--sc-action-hover);
-  --color-background-primary-solid-active: var(--sc-action-hover);
-  --color-text-primary-solid: var(--sc-action-text);
-  --color-background-disabled: var(--sc-action);
-  --color-text-disabled: var(--sc-action-text);
-}
-.sendButton:disabled {
-  opacity: 0.5;
+  --color-background-primary-solid: var(--sc-text);
+  --color-background-primary-solid-hover: color-mix(in srgb, var(--sc-text) 86%, var(--sc-canvas));
+  --color-background-primary-solid-active: color-mix(in srgb, var(--sc-text) 74%, var(--sc-canvas));
+  --color-text-primary-solid: var(--sc-canvas);
+  --color-background-disabled: var(--sc-send-disabled-bg);
+  --color-text-disabled: var(--sc-send-disabled-ink);
 }
 .sendControl .sendButton {
   width: 36px;
@@ -2447,12 +2460,6 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .toolGlyphRunning {
-    animation: breathe var(--sc-motion-activity-pulse) var(--sc-ease-pulse)
-      var(--sc-motion-activity-delay) infinite;
-  }
-}
 @keyframes breathe {
   0%,
   100% {
@@ -3162,14 +3169,12 @@
   inset-inline-end: 50%;
   translate: 50% 0;
   transform: translateY(-100%);
-  z-index: 30;
+  z-index: calc(var(--sc-z-header) + var(--sc-z-sticky));
   display: flex;
   align-items: center;
   justify-content: center;
-  inline-size: 32px;
-  block-size: 32px;
-  min-inline-size: 32px;
-  min-block-size: 32px;
+  inline-size: var(--sc-control-small);
+  block-size: var(--sc-control-small);
   padding: 0;
   border: 0 solid currentColor;
   border-radius: 9999px;
@@ -3180,9 +3185,7 @@
   font-weight: 400;
   line-height: 24px;
   cursor: pointer;
-  transition:
-    width 0.12s cubic-bezier(0, 0, 0.2, 1),
-    opacity 0.12s cubic-bezier(0, 0, 0.2, 1);
+  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
   .scrollToBottom {
@@ -3194,15 +3197,29 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  inline-size: 100%;
-  block-size: 100%;
+  inline-size: var(--sc-control-small);
+  block-size: var(--sc-control-small);
   padding: 0;
-  border: 1px solid light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 15%));
-  border-radius: 9999px;
-  background: var(--sc-canvas);
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-circle);
+  background: var(--sc-panel);
   color: var(--sc-text);
   box-shadow: 0 2px 4px -1px rgb(0 0 0 / 8%);
   pointer-events: none;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.scrollToBottom:not(:disabled):is(:hover, :focus-visible) .scrollToBottomChip {
+  background: var(--sc-float);
+}
+.scrollToBottom:not(:disabled):active .scrollToBottomChip {
+  background: var(--sc-active);
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .scrollToBottom {
+    inset-block-start: calc(-1 * var(--sc-sp-2-5));
+    inline-size: var(--sc-control-touch);
+    block-size: var(--sc-control-touch);
+  }
 }
 .scrollToBottom:disabled {
   visibility: visible;
@@ -7105,7 +7122,7 @@ button.surfaceEntityAction {
   color: inherit;
 }
 .composer .composerModelMode {
-  flex: 0 1 auto;
+  flex: none;
   overflow: hidden;
   text-overflow: ellipsis;
   color: inherit;
@@ -7341,7 +7358,7 @@ button.surfaceEntityAction {
     container: invitation / size;
   }
   .homeGreeting {
-    --greeting-size: var(--sc-fs-2xl);
+    --greeting-size: var(--sc-fs-3xl);
     --greeting-leading: 1.2;
     max-width: 100%;
   }
@@ -7384,10 +7401,10 @@ button.surfaceEntityAction {
   }
   .composer:not([data-voice]),
   .composer:not([data-voice])[data-layout='stacked'] {
-    min-height: 127px;
+    min-height: 104px;
     padding: 0 8px 8px;
     gap: 0;
-    grid-template-rows: minmax(83px, auto) 36px;
+    grid-template-rows: minmax(52px, auto) var(--sc-control-touch);
     grid-template-areas:
       'input input input input input'
       'add model context options send';
@@ -7409,9 +7426,9 @@ button.surfaceEntityAction {
   .composer:not([data-voice])[data-layout='stacked'] .input {
     align-self: start;
     align-items: start;
-    min-height: 83px;
+    min-height: 52px;
     margin-inline: -8px;
-    padding: 15px 14px 42px 15px;
+    padding: 12px 14px 14px 15px;
   }
   .composer:not([data-voice]) .input textarea {
     font-size: var(--sc-fs-base);
@@ -7446,7 +7463,7 @@ button.surfaceEntityAction {
   }
   .composer .mobileSettingsTrigger {
     min-width: 0;
-    max-width: min(12rem, 42vw);
+    max-width: min(100%, 12rem, 42vw);
     min-height: var(--sc-control-touch);
     margin-block: 0;
     justify-content: center;
@@ -7465,11 +7482,6 @@ button.surfaceEntityAction {
   .composer .mobileSettingsTrigger .composerModelMode {
     color: inherit;
     font-weight: var(--sc-weight-medium);
-  }
-  /* The phone composer chip reads as the effort level only ("Medium ⌄");
-     the model name stays in the picker and the accessible label. */
-  .composer .mobileSettingsTrigger .composerModelName {
-    display: none;
   }
   .composer .mobileSettingsTrigger .composerModelChevron {
     color: inherit;
@@ -7531,10 +7543,10 @@ button.surfaceEntityAction {
     translate: none;
     flex: 0 1 auto;
     justify-content: flex-start;
-    margin-inline-start: 16px;
+    margin-inline-start: var(--sc-sp-2);
     max-width: calc(100% - 148px);
-    min-height: var(--sc-control);
-    height: var(--sc-control);
+    min-height: var(--sc-control-touch);
+    height: var(--sc-control-touch);
     padding: 0 12px;
     gap: 4px;
     border-radius: var(--sc-radius-row);
@@ -7555,10 +7567,10 @@ button.surfaceEntityAction {
     box-shadow: none;
   }
   .mobileThreadTrail button {
-    width: var(--sc-control);
-    height: var(--sc-control);
-    min-width: var(--sc-control);
-    min-height: var(--sc-control);
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     padding: 0;
     border-radius: var(--sc-radius-circle);
   }
@@ -7944,12 +7956,12 @@ button.surfaceEntityAction {
     height: min(768px, calc(100dvh - 116px));
     min-height: 0;
     align-items: stretch;
-    grid-template-rows: minmax(0, 1fr) 36px;
+    grid-template-rows: minmax(0, 1fr) var(--sc-control-touch);
     padding-block-end: 8px;
   }
 
   .composer[data-expanded]:has([data-align='block-start']) {
-    grid-template-rows: auto minmax(0, 1fr) 36px;
+    grid-template-rows: auto minmax(0, 1fr) var(--sc-control-touch);
   }
 
   .thread .footer[data-expanded-composer] {
@@ -7995,13 +8007,25 @@ button.surfaceEntityAction {
 @media (max-width: 47.999em), (pointer: coarse) {
   .thread .footer .composer .sendButton::before,
   .thread .footer .composer .sendButton::after {
-    inset: 0;
+    inset: calc((var(--sc-control-touch) - var(--sc-control)) / 2);
   }
 }
 
 .composer .composerIconButton,
 .composer .dictationButton {
+  --color-text-secondary-ghost: var(--sc-dimmed);
+  --ai-color: var(--sc-dimmed);
+  color: var(--sc-dimmed);
+}
+
+.composer .composerIconButton[aria-expanded='true'],
+.composer :is(.composerIconButton, .dictationButton):is(:hover, :focus-visible) {
   --color-text-secondary-ghost: var(--sc-text);
-  --ai-color: var(--sc-text);
   color: var(--sc-text);
+}
+
+.composer .composerModelTrigger[data-selected-model] .composerModelName {
+  display: block;
+  max-inline-size: 12ch;
+  color: inherit;
 }

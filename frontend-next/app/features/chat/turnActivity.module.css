@@ -1,25 +1,4 @@
 /* One live region follows the answer, with room for a changing action and host. */
-.publicSummary {
-  display: flex;
-  align-items: flex-end;
-  min-block-size: 40px;
-  margin-block: 0 var(--sc-sp-4);
-  color: var(--sc-message-action-ink, var(--sc-faint));
-  font-size: var(--sc-fs-base);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.publicSummaryText {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sc-sp-1);
-  min-block-size: 24px;
-  margin-inline-start: calc(-1 * var(--sc-sp-1));
-  padding-inline: var(--sc-sp-1);
-  border-radius: 6px;
-  line-height: 24px;
-}
-
 .entry [data-slot='trace-line'] {
   min-block-size: var(--sc-control-small);
 }
@@ -135,6 +114,15 @@
   max-inline-size: 36rem;
   margin: var(--sc-sp-1-5) 0 var(--sc-sp-2);
 }
+.runTrace .thinkingSummary {
+  max-inline-size: 60ch;
+  margin-block: var(--sc-sp-2);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  line-height: var(--sc-leading-prose);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .targetDetail {
   color: var(--sc-faint);
   font-size: var(--sc-fs-base);
@@ -176,7 +164,7 @@
   border: 0;
   border-radius: var(--sc-radius-compact);
   background: transparent;
-  color: var(--sc-faint);
+  color: var(--sc-dimmed);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-snug);
 }
@@ -287,20 +275,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Bare step rows: a 16px glyph, then one truncating tertiary line — no
-   card, tiles or connector, matching the reference activity list. */
 .runTrace .runContent {
   display: grid;
-  gap: var(--sc-sp-3);
-  padding: var(--sc-sp-1) var(--sc-sp-6) var(--sc-sp-1);
+  gap: var(--sc-sp-2);
+  padding-block: var(--sc-sp-1);
 }
 .runStep {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--sc-sp-2);
   min-block-size: 1.5rem;
-  color: var(--sc-faint);
-  font-size: var(--sc-fs-base);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
 }
 .runStepIcon {
@@ -308,6 +294,8 @@
   flex: none;
   align-items: center;
   color: inherit;
+  align-self: start;
+  margin-block-start: var(--sc-sp-0-5);
 }
 .runStepIcon > :is(svg, img) {
   inline-size: 16px;
@@ -316,19 +304,19 @@
 .runStepText {
   flex: 1 1 auto;
   min-inline-size: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .runStepTitle {
   font-weight: var(--sc-weight-regular);
 }
 .runStepTarget {
+  display: block;
   color: inherit;
+  font-size: var(--sc-fs-sm);
 }
 .runStepMeta {
   flex: none;
-  color: var(--sc-faint);
+  color: var(--sc-dimmed);
   font-size: var(--sc-fs-sm);
   font-variant-numeric: tabular-nums;
 }

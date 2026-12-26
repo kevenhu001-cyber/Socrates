@@ -14,13 +14,14 @@
 }
 .pageIntro h1 {
   margin: 0;
-  font-size: 1.5rem;
-  font-weight: var(--sc-weight-regular);
+  font-size: var(--sc-fs-3xl);
+  font-weight: var(--sc-weight-bold);
   line-height: 1.2;
   letter-spacing: -0.01em;
 }
 .pageIntro p {
   margin: var(--sc-sp-1-5) 0 0;
+  max-inline-size: 60ch;
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-base);
   line-height: var(--sc-leading-normal);
@@ -172,9 +173,6 @@
 .panelContent {
   width: min(100%, 48rem);
   margin-inline: auto;
-}
-.panelContent[data-settings-section='models'] > .pageIntro {
-  margin-block-end: 1.375rem;
 }
 .panelContent[data-settings-section='models'] > .pageIntro {
   margin-block-end: 1.375rem;
@@ -357,9 +355,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sc-sp-2) var(--sc-sp-4);
-  min-height: 52px;
   margin-block-end: 0;
-  padding-block-end: 6px;
+  padding-block-end: var(--sc-sp-2);
 }
 .sectionIntro {
   flex: 1 1 12rem;
@@ -367,9 +364,9 @@
 }
 .sectionIntro h2 {
   margin: 0;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 500;
+  font-size: var(--sc-fs-base);
+  line-height: var(--sc-leading-normal);
+  font-weight: var(--sc-weight-bold);
 }
 .sectionIntro p,
 .preferenceCopy p {
@@ -407,7 +404,7 @@
   inset-inline: 0;
   inset-block-end: 0;
   height: 1px;
-  background: rgb(255 255 255 / 15%);
+  background: var(--sc-line);
   pointer-events: none;
 }
 .preferenceCopy {
@@ -859,20 +856,7 @@
     background: var(--sc-canvas);
   }
   .pageIntro {
-    margin-block-end: 32px;
-  }
-  .sectionHeader {
-    min-height: 52px;
-    margin-block-end: 0;
-    padding-block-end: 6px;
-  }
-  .sectionIntro h2 {
-    font-size: 16px;
-    font-weight: 500;
-    line-height: 24px;
-  }
-  .sectionIntro p {
-    display: none;
+    margin-block-end: var(--sc-sp-6);
   }
   .preferenceGroup {
     border-block-start: 0;
@@ -895,6 +879,9 @@
     font-size: 14px;
     line-height: 20px;
   }
+  .preference:has(.preferenceSelect) .preferenceCopy {
+    flex-basis: min(11rem, 100%);
+  }
   .preferenceCopy p {
     margin-block-start: 4px;
     font-size: 14px;
@@ -912,16 +899,6 @@
   .preferenceGroup .preference ~ .preference::before,
   .preferenceGroup .record + .record::before {
     content: none;
-  }
-  .preferenceGroup .preference:not(:last-child)::after,
-  .preferenceGroup .record:not(:last-child)::after {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    inset-block-end: 0;
-    height: 1px;
-    background: rgb(255 255 255 / 15%);
-    pointer-events: none;
   }
   .preferenceGroup > p,
   .preferenceGroup > .status {
@@ -971,7 +948,8 @@
     height: var(--sc-control-touch);
     transform: translate(-50%, -50%);
   }
-  .preferenceControl [role='button'] {
+  .preferenceControl [role='button'],
+  .preferenceControl .preferenceSelect {
     min-height: 44px;
     min-width: 44px;
   }
@@ -1012,19 +990,5 @@
   .tab,
   .returnLink {
     transition: none;
-  }
-}
-
-@media (max-width: 47.999em) {
-  .tab,
-  .returnLink {
-    min-height: 44px;
-  }
-  .preferenceControl [role='button'] {
-    min-height: 36px;
-    min-width: 0;
-  }
-  .preferenceSelect {
-    min-height: 36px;
   }
 }

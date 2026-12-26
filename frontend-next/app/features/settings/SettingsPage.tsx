@@ -17,7 +17,6 @@ import {
   MemoryIcon,
   ModelIcon,
   NotificationIcon,
-  PanelIcon,
   SearchIcon,
   SecurityIcon,
   XmarkIcon,
@@ -267,7 +266,7 @@ export default function SettingsPage() {
             className={styles.back}
             aria-label={index ? closeLabel : t({ en: 'Back to settings', zh: '返回设置目录' })}
           >
-            {index ? <XmarkIcon size={18} /> : <PanelIcon size={20} />}
+            {index ? <XmarkIcon size={18} /> : <ArrowLeftIcon size={20} />}
           </ButtonLink>
           {index && pageTitle}
         </header>

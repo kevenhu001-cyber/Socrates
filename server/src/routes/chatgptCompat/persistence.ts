@@ -22,14 +22,18 @@ try {
       scAlias.set(k, v);
     }
   }
-} catch { /* corrupt alias file is non-fatal */ }
+} catch {
+  /* empty-catch: intentional — The persisted aliases are a cache. Login can establish fresh aliases. */
+}
 
 export function bindScAlias(cookieValue: string, userId: string): void {
   if (!cookieValue) return;
   scAlias.set(cookieValue, userId);
   try {
     writeFileSync(ALIAS_FILE, JSON.stringify(Object.fromEntries(scAlias)));
-  } catch { /* best effort */ }
+  } catch {
+    /* empty-catch: intentional — The in-memory alias still serves this process if the cache write fails. */
+  }
 }
 
 export function userIdForScCookie(cookieValue: string): string | null {

@@ -560,7 +560,11 @@ const liveSockets = new Set<WebSocket>();
 export function broadcastCelsius(payload: unknown): void {
   const data = JSON.stringify(payload);
   for (const sock of liveSockets) {
-    try { sock.send(data); } catch { /* ignore */ }
+    try {
+      sock.send(data);
+    } catch {
+      /* empty-catch: intentional — A disconnected socket must not stop delivery to the other subscribers. */
+    }
   }
 }
 

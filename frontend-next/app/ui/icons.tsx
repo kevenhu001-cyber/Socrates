@@ -401,12 +401,8 @@ export function PluginsIcon({ size = 20, ...props }: IconProps) {
 export const ExamsIcon = icon(GraduationCap);
 export const ScheduledIcon = icon(Clock);
 export const GearIcon = icon(Settings);
-export const ComposerPlusIcon = solid(
-  'M10 2.453c.484 0 .875.39.875.875v5.797h5.797c.484 0 .875.39.875.875 0 .484-.39.875-.875.875h-5.797v5.797c0 .484-.39.875-.875.875a.874.874 0 0 1-.875-.875v-5.797H3.328A.874.874 0 0 1 2.453 10c0-.484.39-.875.875-.875h5.797V3.328c0-.484.39-.875.875-.875',
-);
-export const ComposerSendIcon = solid(
-  'M9.33467 16.6663V4.93978L4.6374 9.63704L4.1667 9.16634L3.69599 8.69661L9.52998 2.86263L9.63447 2.77767C9.8925 2.60753 10.2433 2.63564 10.4704 2.86263L16.3034 8.69661L16.3884 8.80111C16.5588 9.05922 16.5306 9.40982 16.3034 9.63704C16.0762 9.86414 15.7255 9.89242 15.4675 9.722L15.363 9.63704L10.6647 4.9388V16.6663C10.6647 17.0336 10.367 17.3314 9.99971 17.3314C9.63259 17.3312 9.33467 17.0335 9.33467 16.6663ZM4.6374 9.63704C4.3777 9.89674 3.95569 9.89674 3.69599 9.63704C3.43657 9.37744 3.43668 8.95628 3.69599 8.69661L4.6374 9.63704Z',
-);
+export const ComposerPlusIcon = outline('M10 3.5v13M3.5 10h13');
+export const ComposerSendIcon = outline('M10 16.5v-13m-5 5 5-5 5 5');
 export const PlusIcon = icon(PlusComposer);
 export const ArrowUpIcon = icon(ArrowUp);
 export const SendIcon = icon(ArrowUpLg);
@@ -538,26 +534,9 @@ export const SignInIcon = icon(EnterLogin);
 export const SignOutIcon = icon(Logout);
 export const MailIcon = icon(Mail);
 export const MicIcon = icon(MicLgDictate);
-export function ComposerMicIcon({ size = 20, ...props }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 20 20"
-      fill="currentColor"
-      aria-hidden
-      focusable="false"
-      {...props}
-    >
-      <path d="M3.563 10.844a.68.68 0 0 1 .874.36A6 6 0 0 0 10 14.953a6 6 0 0 0 5.563-3.75.68.68 0 0 1 .874-.36c.329.14.5.531.36.86a7.32 7.32 0 0 1-6.125 4.562v2.03c0 .36-.313.657-.672.657a.664.664 0 0 1-.672-.656v-2.031a7.32 7.32 0 0 1-6.125-4.563c-.14-.328.031-.719.36-.86" />
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M10 1.203c2.203 0 4 1.797 4 4v3.734c0 2.22-1.797 4-4 4s-4-1.78-4-4V5.204c0-2.203 1.797-4 4-4m0 1.344a2.667 2.667 0 0 0-2.672 2.656v3.734A2.67 2.67 0 0 0 10 11.61a2.67 2.67 0 0 0 2.672-2.671V5.203A2.667 2.667 0 0 0 10 2.547"
-      />
-    </svg>
-  );
-}
+export const ComposerMicIcon = outline(
+  'M7 8.5v-3a3 3 0 0 1 6 0v3a3 3 0 0 1-6 0ZM4 8.5a6 6 0 0 0 12 0M10 14.5v3',
+);
 export function WaveformIcon({ size = 20, ...props }: IconProps) {
   return (
     <svg

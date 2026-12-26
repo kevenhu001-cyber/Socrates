@@ -234,6 +234,11 @@ samp {
 }
 
 @media (forced-colors: active) {
+  [data-chat-mode-switch] [role='radio'][aria-checked='true'] {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.25em;
+  }
+
   :focus-visible {
     outline: 2px solid Highlight;
     outline-offset: -2px;

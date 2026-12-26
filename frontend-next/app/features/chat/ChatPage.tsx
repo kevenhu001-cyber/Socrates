@@ -59,7 +59,7 @@ import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
 import { Skeleton } from '../../ui/Skeleton';
 import { toast } from '../../ui/toast';
-import { shouldReduceMotion } from '../../lib/motionPreference';
+import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
 import { motion } from '../../lib/theme';
 import { HistoryReveal } from './HistoryReveal';
 import { IconButton } from '../../ui/IconButton';
@@ -77,7 +77,7 @@ import {
 } from './messages';
 import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import {
-  compactModelIdle,
+  ChatModeSwitch,
   ComposerModelControls,
   ModelLookupNotice,
   useChatOptions,
@@ -262,15 +262,13 @@ function markModeEntrance(node: HTMLElement | null) {
   if (node && document.documentElement.dataset.chatMotion) node.dataset.modeEntrance = 'true';
 }
 
-function HomeTitle() {
+function HomeTitle({ signedIn = false }: { signedIn?: boolean }) {
   const t = useLanguage();
-  const [invitationIndex] = useState(() => Math.floor(Math.random() * 4));
-  const invitation = [
-    t({ en: 'Ready when you are.', zh: '我随时准备好了。' }),
-    t({ en: 'What’s on your mind today?', zh: '今天你在想什么？' }),
-    t({ en: 'What’s on the agenda today?', zh: '今天有什么安排？' }),
-    t({ en: 'Where should we begin?', zh: '我们从哪里开始？' }),
-  ][invitationIndex];
+  const mode = useChatOptions((state) => state.mode);
+  const invitation =
+    signedIn && mode === 'tutor'
+      ? t({ en: 'What would you like to learn?', zh: '今天想学点什么？' })
+      : t({ en: 'What would you like to talk about?', zh: '今天想聊点什么？' });
   return (
     <div className={styles.homeGreeting}>
       <Title key={invitation} ref={markModeEntrance} order={1} className={styles.homeTitle}>
@@ -858,7 +856,8 @@ function ConversationBody({
             {isEmpty ? (
               home && (
                 <div className={styles.home}>
-                  <HomeTitle />
+                  <ChatModeSwitch className={styles.homeModeSwitch} />
+                  <HomeTitle signedIn />
                 </div>
               )
             ) : (
@@ -1435,12 +1434,7 @@ function ConversationComposer({
      templates. Picking one replaces the draft with the template body. */
   const draft = useAuiState((state) => state.composer.text);
   const mobile = useMediaQuery('(max-width: 47.999em)');
-  const narrowMobile = useMediaQuery('(max-width: 22em)');
   const directive = useChatOptions((state) => state.directive);
-  const modelId = useChatOptions((state) => state.modelId);
-  const reasoning = useChatOptions((state) => state.reasoning);
-  const speed = useChatOptions((state) => state.speed);
-  const compactModel = compactModelIdle(Boolean(mobile), modelId, reasoning, speed);
   const projects = useQuery({
     queryKey: ['projects'],
     queryFn: fetchProjects,
@@ -1639,12 +1633,12 @@ function ConversationComposer({
     onManage: templatesDisclosure.open,
   });
   const starter = presetForDirective(directive);
-  const placeholder = incognito
-    ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
-    : t({ en: 'Ask ChatGPT', zh: '询问 ChatGPT' });
   const inputLabel = followUp
     ? t({ en: 'Follow up', zh: '继续提问' })
     : t({ en: 'Ask anything', zh: '有什么想问的？' });
+  const placeholder = incognito
+    ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
+    : inputLabel;
   const examDraft = draft.trim();
   const examReply =
     !examDraft && !incognito && !conversation.running
@@ -1762,13 +1756,7 @@ function ConversationComposer({
           data-slot="input-group"
           ref={root}
           data-draft={Boolean(draft.trim() || attachmentCount) || undefined}
-          data-layout={
-            selectedConnectors.length > 0 ||
-            (mobile && narrowMobile && !compactModel) ||
-            multilineDraft
-              ? 'stacked'
-              : undefined
-          }
+          data-layout={selectedConnectors.length > 0 || multilineDraft ? 'stacked' : undefined}
           data-can-expand={multilineDraft || undefined}
           data-expanded={expandedComposer || undefined}
           onClick={(event) => {
@@ -1913,14 +1901,12 @@ function ConversationComposer({
               {expandedComposer ? <CollapseArrowsIcon size={20} /> : <ExpandArrowsIcon size={20} />}
             </SdkButton>
           )}
-          {!compactModel && (
-            <div className={styles.composerModel}>
-              <ComposerModelControls
-                mobile={Boolean(mobile)}
-                docked={Boolean(followUp || conversation.running)}
-              />
-            </div>
-          )}
+          <div className={styles.composerModel}>
+            <ComposerModelControls
+              mobile={Boolean(mobile)}
+              docked={Boolean(followUp || conversation.running)}
+            />
+          </div>
           <div className={styles.composerContext}>
             {selectedConnectors.map((connector) => (
               <Button
@@ -2183,6 +2169,7 @@ function AttachmentMenu({
   const t = useLanguage();
   const [open, { open: show, close }] = useDisclosure(false);
   const mobile = useMediaQuery('(max-width: 47.999em)');
+  const reduceMotion = useMotionSuppressed();
   const aui = useAui();
   const emptyThread = useAuiState((state) => state.thread.isEmpty);
   const research = presetForDirective(directive)?.id === 'research';
@@ -2471,8 +2458,8 @@ function AttachmentMenu({
         offset={placement?.offset ?? 4}
         transitionProps={{
           transition: toolsTransition,
-          duration: 0,
-          exitDuration: 0,
+          duration: reduceMotion ? 0 : motion.fast,
+          exitDuration: reduceMotion ? 0 : motion.micro,
           timingFunction: 'var(--sc-ease-out)',
         }}
         onOpen={measureMenuAnchor}

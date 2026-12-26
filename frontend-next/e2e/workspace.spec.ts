@@ -806,7 +806,7 @@ test('mobile settings detail keeps preferences in a flat full-width list', async
   expect(separator.lineHeight).toBe('1px');
   expect(separator.lineLeft).toBe(0);
   expect(separator.lineRight).toBe(0);
-  expect(separator.lineBackground).toBe('rgba(255, 255, 255, 0.15)');
+  expect(separator.lineBackground).toBe(await cssVarColor(page, '--sc-line'));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -1268,7 +1268,7 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   expect(errors).toEqual([]);
 });
 
-test('mobile chat header matches the signed-in reference with centered mode', async ({
+test('mobile chat header centers the mode switch between reachable controls', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1278,15 +1278,9 @@ test('mobile chat header matches the signed-in reference with centered mode', as
   await page.goto('/');
   const header = page.locator('header[data-chat-header]:visible');
   await expect(header).toBeVisible();
-  expect(Math.round((await header.boundingBox())!.height)).toBe(48);
-  await expect(header).toHaveCSS('padding-left', '4px');
-  /* The signed-in phone reference header is bare: no filled discs, hairlines
-     or shadows — a 20px panel glyph on the canvas. */
   const openNav = header.getByRole('button', { name: 'Open navigation' });
   const navBox = await openNav.boundingBox();
-  expect(Math.round(navBox!.x)).toBe(4);
-  expect(Math.round(navBox!.width)).toBe(44);
-  expect(Math.round(navBox!.height)).toBe(44);
+  expectTouchTarget(navBox);
   await expect(openNav).toHaveCSS('border-radius', '50%');
   await expect(openNav).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(openNav).toHaveCSS('box-shadow', 'none');
@@ -1297,23 +1291,20 @@ test('mobile chat header matches the signed-in reference with centered mode', as
   const navIcon = await openNav.locator('svg').boundingBox();
   expect(Math.round(navIcon!.width)).toBe(20);
   expect(Math.round(navIcon!.height)).toBe(20);
-  /* Chat/Tutor rides the header centre on a #1b1b1b track with a #212121 thumb. */
   const mode = header.getByRole('radiogroup', { name: 'Conversation mode' });
   await expect(mode).toBeVisible();
   const modeBox = await mode.boundingBox();
-  expect(Math.round(modeBox!.width)).toBe(186);
-  expect(Math.round(modeBox!.height)).toBe(36);
   expect(Math.abs(modeBox!.x + modeBox!.width / 2 - 195)).toBeLessThan(1.5);
-  await expect(mode).toHaveCSS('background-color', 'rgb(27, 27, 27)');
+  await expect(mode).toHaveCSS('background-color', await cssVarColor(page, '--sc-phone-track'));
   await expect(mode.getByRole('radio')).toHaveCount(2);
   await expect(mode.getByRole('radio', { name: 'Chat', exact: true })).toBeChecked();
   await expect(header.getByRole('link', { name: 'Socrates', exact: true })).toHaveCount(0);
   const incognito = header.getByRole('button', { name: 'Incognito chat' });
   await expect(incognito).toBeVisible();
   const incognitoBox = await incognito.boundingBox();
-  expect(Math.round(incognitoBox!.width)).toBe(44);
-  expect(Math.round(incognitoBox!.height)).toBe(44);
-  expect(Math.round(390 - (incognitoBox!.x + incognitoBox!.width))).toBe(4);
+  expectTouchTarget(incognitoBox);
+  expect(navBox!.x + navBox!.width).toBeLessThanOrEqual(modeBox!.x);
+  expect(modeBox!.x + modeBox!.width).toBeLessThanOrEqual(incognitoBox!.x);
   await expect(incognito).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const viewport = page.locator('[data-chat-viewport]');
   await expect(viewport).toHaveCSS('scrollbar-width', 'none');
@@ -1332,18 +1323,20 @@ test('mobile chat header matches the signed-in reference with centered mode', as
   const drawer = page.getByRole('dialog', { name: 'Navigation' });
   await expect(drawer.getByRole('radiogroup')).toHaveCount(0);
   await expect(drawer.getByRole('radio')).toHaveCount(0);
+  const newChat = drawer.getByRole('link', { name: 'New chat', exact: true });
+  await expect(newChat).toHaveAttribute('aria-current', 'page');
+  expectTouchTarget(await newChat.boundingBox());
   await page.keyboard.press('Escape');
   /* The conversation header keeps the same compact bare chrome. */
   await page.goto(`/chat/${richId}`);
   const threadHeader = page.locator('header[data-chat-header]:visible');
   await expect(threadHeader).toBeVisible();
-  expect(Math.round((await threadHeader.boundingBox())!.height)).toBe(48);
+  await expect(threadHeader.getByRole('radiogroup', { name: 'Conversation mode' })).toHaveCount(0);
   const threadNav = threadHeader.getByRole('button', { name: 'Open navigation' });
   const threadNavBox = await threadNav.boundingBox();
   expect(threadNavBox!.x).toBeGreaterThanOrEqual(8);
   expect(threadNavBox!.x).toBeLessThanOrEqual(16);
-  expect(Math.round(threadNavBox!.width)).toBe(44);
-  expect(Math.round(threadNavBox!.height)).toBe(44);
+  expectTouchTarget(threadNavBox);
   await expect(threadNav).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(threadNav).toHaveCSS('border-radius', '50%');
   await expect(threadHeader.getByRole('button', { name: 'Conversation options' })).toBeVisible();
@@ -1743,7 +1736,9 @@ test('conversation prose and message actions use the production reading system',
   expect(errors).toEqual([]);
 });
 
-test('settled turn summaries keep the reference disclosure row spacing', async ({ page }) => {
+test('settled thinking shows timing and discloses only the public summary', async ({
+  page,
+}, testInfo) => {
   const { errors } = await fixture(page);
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
     route.fulfill({
@@ -1756,50 +1751,42 @@ test('settled turn summaries keep the reference disclosure row spacing', async (
             id: 'sample-assistant',
             role: 'assistant',
             rawText: 'A concise answer.',
-            summary: 'Applied the power rule.',
+            reasoningContent: 'Private provider scratch work.',
+            turnRuntime: {
+              activities: [
+                { id: 'think', kind: 'reasoning', phase: 'done', startedAt: 100, endedAt: 4300 },
+                { id: 'summary', kind: 'reasoning_summary', phase: 'done', text: 'Applied the power rule.' },
+              ],
+            },
           },
         ],
       },
     }),
   );
 
-  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/chat/${richId}`);
-  const summary = page.locator('[data-turn-summary]').first();
-  const markdown = page.locator('[data-author="assistant"] [data-status="complete"]').first();
-  await expect(markdown).toBeVisible();
+  const answer = page.getByText('A concise answer.', { exact: true });
+  const summary = page.locator('[data-turn-summary]');
+  const trigger = summary.getByRole('button', { name: 'Thought for 4.2s' });
+  const details = summary.getByText('Applied the power rule.');
+  await expect(answer).toBeVisible();
   for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
-    await expect(summary).toHaveCSS('min-height', '40px');
-    await expect(summary).toHaveCSS('height', '40px');
-    const summaryIcon = summary.locator('svg');
-    expect((await summaryIcon.boundingBox())!.width).toBeCloseTo(16, 0);
-    expect((await summaryIcon.boundingBox())!.height).toBeCloseTo(16, 0);
-    const geometry = await page.evaluate(() => {
-      const rect = (selector: string) => {
-        const node = document.querySelector(selector);
-        if (!node) return null;
-        const box = node.getBoundingClientRect();
-        return { x: box.x, y: box.y, height: box.height };
-      };
-      return {
-        actions: rect('[data-author="user"] [data-turn-actions]'),
-        summary: rect('[data-turn-summary]'),
-        summaryText: rect('[data-turn-summary-text]'),
-        markdown: rect('[data-author="assistant"] [data-status="complete"]'),
-      };
+    await page.setViewportSize({ width, height: 844 });
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(details).toBeHidden();
+    expect((await trigger.boundingBox())!.y).toBeLessThan((await answer.boundingBox())!.y);
+    if (width === 390) expectTouchTarget(await trigger.boundingBox());
+    await trigger.press('Enter');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(details).toBeVisible();
+    await expect(page.getByText('Private provider scratch work.')).toHaveCount(0);
+    await page.screenshot({
+      path: testInfo.outputPath(`thinking-summary-${width}.png`),
+      animations: 'disabled',
     });
-    if (!geometry.actions || !geometry.summary || !geometry.summaryText || !geometry.markdown)
-      throw new Error('Turn summary geometry is missing');
-    expect(Math.abs(geometry.summary.y - (geometry.actions.y + geometry.actions.height))).toBeLessThan(
-      1.5,
-    );
-    expect(Math.abs(geometry.summaryText.x - geometry.summary.x + 4)).toBeLessThan(1.5);
-    expect(Math.abs(geometry.summaryText.y - geometry.summary.y - 16)).toBeLessThan(1.5);
-    expect(Math.abs(geometry.summaryText.height - 24)).toBeLessThan(1.5);
-    expect(
-      Math.abs(geometry.markdown.y - (geometry.summary.y + geometry.summary.height) - 16),
-    ).toBeLessThan(1.5);
+    await trigger.press('Space');
+    await expect(details).toBeHidden();
+    await expect(trigger).toBeFocused();
   }
   expect(errors).toEqual([]);
 });
@@ -3151,7 +3138,18 @@ test('short tool bursts replace the current action and preserve sources', async 
               );
               window.addEventListener(
                 'fixture-first-result',
-                () => search('search-one', 'first.test'),
+                () => {
+                  note('thinking-again', 'reasoning', 200);
+                  search('search-one', 'first.test');
+                },
+                { once: true },
+              );
+              window.addEventListener('fixture-thinking', () =>
+                emit('turn_event', {
+                  version: 1, turnId: 'calm-turn', at: 5, seq: ++seq,
+                  type: 'activity.upsert',
+                  activity: { id: 'thinking-again', kind: 'reasoning', phase: 'running', startedAt: 10 },
+                }),
                 { once: true },
               );
               window.addEventListener(
@@ -3252,6 +3250,13 @@ test('short tool bursts replace the current action and preserve sources', async 
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-first-failure')));
   await expect(activity).toHaveCount(0);
   await expect(assistant.getByText('private first failure')).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-thinking')));
+  await expect(activity).toHaveAttribute('role', 'status');
+  await expect(activity).toHaveText('Thinking');
+  await page.screenshot({
+    path: testInfo.outputPath('thinking-live.png'),
+    animations: 'disabled',
+  });
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-first-result')));
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-burst')));
   await expect(assistant.getByText('Compared evidence from several sites.')).toHaveCount(0);
@@ -3435,8 +3440,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('navigation', { name: 'Chat shortcuts' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Conversation options' }).click();
-  await page.getByRole('menuitem', { name: 'New chat', exact: true }).click();
+  await page.getByRole('button', { name: 'New chat', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   await page.addInitScript(() => {
     localStorage.setItem(
@@ -4452,14 +4456,13 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
       if (width > 768) {
         await page.getByRole('button', { name: 'More', exact: true }).click();
       }
-      /* Phones switch mode from the navigation drawer; desktops use the More
-         menu's radios. */
+      /* The phone switches inline and the desktop also supports the More menu. */
       let option: Locator;
-      const phoneMode = page.getByRole('radiogroup', { name: 'Conversation mode' });
+      const inlineMode = page.getByRole('radiogroup', { name: 'Conversation mode' });
       if (width > 768) {
         option = page.getByRole('menuitemradio', { name, exact: true });
       } else {
-        option = phoneMode.getByRole('radio', { name, exact: true });
+        option = inlineMode.getByRole('radio', { name, exact: true });
       }
       await option.click();
       if (name === 'Tutor') {
@@ -4496,11 +4499,7 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
           page.getByRole('heading', { name: /What would you like to talk about\?/ }),
         ).toBeVisible();
       }
-      if (width > 768) {
-        await expect(option).toBeChecked();
-      } else {
-        await expect(phoneMode.getByRole('radio', { name, exact: true })).toBeChecked();
-      }
+      await expect(inlineMode.getByRole('radio', { name, exact: true })).toBeChecked();
       await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
       // Inspect the live nodes after the transition layer has gone away.
       // Waiting for visibility alone would miss a second fade from opacity 0.
@@ -4558,7 +4557,8 @@ test('inline mode changes stay local and route snapshots avoid a second entrance
   const root = page.locator('html');
   for (const name of ['Tutor', 'Chat']) {
     const mode = page.getByRole('radio', { name, exact: true });
-    await mode.click();
+    await page.getByRole('radio', { checked: true }).press('ArrowRight');
+    await expect(mode).toBeFocused();
     await expect(mode).toBeChecked();
     await expect(draft).toHaveValue('Keep this draft');
     await expect(root).not.toHaveAttribute('data-snapshot');
@@ -4598,10 +4598,66 @@ test('pressing navigation and composer controls keeps their hit boxes stationary
   }
   await library.click();
   await expect(library).toHaveAttribute('aria-current', 'page');
-  await expect(rail.getByRole('link', { name: 'New chat', exact: true })).toHaveCSS(
-    'background-color',
-    'rgba(0, 0, 0, 0)',
+  await expect(rail.getByRole('link', { name: 'New chat', exact: true })).not.toHaveAttribute(
+    'aria-current',
   );
+});
+
+test('desktop sidebar keeps titles steady and menus return keyboard focus', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 1200, height: 780 });
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.route('**/api/v2/projects*', (route) =>
+    route.fulfill({ json: { projects: [{ id: 'research', name: 'Calculus notes' }] } }),
+  );
+  await page.goto('/');
+  const rail = page.locator('[data-workspace-rail]:visible');
+  const more = rail.getByRole('button', { name: 'More', exact: true });
+  await more.press('Enter');
+  const mode = page.getByRole('menuitemradio', { name: 'Chat', exact: true });
+  await expect(mode).toBeChecked();
+  await page.screenshot({
+    path: testInfo.outputPath('desktop-light-menu.png'),
+    animations: 'disabled',
+  });
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  const recent = rail.getByRole('link', { name: 'Understanding derivatives' });
+  await recent.click();
+  await expect(recent).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'Example', exact: true })).toBeVisible();
+  const title = recent.locator('span').first();
+  const rowActions = rail
+    .getByRole('button', { name: 'Conversation actions', exact: true })
+    .and(page.locator('[aria-description="Understanding derivatives"]'));
+  await page.mouse.move(680, 100);
+  const restingTitle = await title.boundingBox();
+  await recent.hover();
+  expect(await title.boundingBox()).toEqual(restingTitle);
+  await rowActions.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Delete', exact: true })).toBeVisible();
+  expect(await title.boundingBox()).toEqual(restingTitle);
+  await expect(page.getByRole('menuitem', { name: 'Delete', exact: true })).toHaveCSS(
+    'color',
+    await cssVarColor(page, '--sc-text-danger'),
+  );
+  await page.screenshot({
+    path: testInfo.outputPath('desktop-dark-menu.png'),
+    animations: 'disabled',
+  });
+  await page.keyboard.press('Escape');
+  await expect(rowActions).toBeFocused();
+  await page.setViewportSize({ width: 860, height: 640 });
+  await rowActions.press('Enter');
+  await expect(page.getByRole('menu')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
 });
 
 test('collapsed rail exposes the brand, hover expansion glyph, and empty-rail expansion', async ({
@@ -5181,6 +5237,7 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await expect(mediumTrigger).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(mediumTrigger).toBeFocused();
+  await expect(mediumTrigger.getByText('Study model', { exact: true })).toBeVisible();
   await expect(effortSlider).toBeHidden();
   /* Reopen under reduced motion: no transition, but the popover must still
      return focus to the collapsed trigger. */
@@ -5283,14 +5340,13 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(voice).toBeVisible();
   await expect(voiceShortcut).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
-  /* The empty composer keeps the reference blue send disc disabled beside
-     the mic; it enables once a draft exists. */
+  /* Send stays disabled until a draft exists. */
   await expect(page.getByRole('button', { name: 'Start dictation' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Record voice message' })).toHaveCount(0);
   const send = page.getByRole('button', { name: 'Send message' });
   await expect(send).toBeVisible();
   await expect(send).toBeDisabled();
-  for (const control of [tools, voice]) {
+  for (const control of [tools, voice, send]) {
     expectTouchTarget(await control.boundingBox());
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
@@ -5320,6 +5376,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.setViewportSize({ width: 390, height: 844 });
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
+  await expect(tools).toHaveAttribute('aria-expanded', 'true');
+  await expect(tools.locator('svg')).toHaveCSS('transform', /^matrix\(0\.707/);
   /* Hints are title tooltips on the compact card, not visible row text. */
   await expect(menu.getByRole('menuitemcheckbox', { name: /Deep research/ })).toBeVisible();
   /* Opening Tools from idle must not grow the composer behind the menu. */
@@ -5373,6 +5431,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(tools).toBeFocused();
+  await expect(tools.locator('svg')).toHaveCSS('transform', 'none');
   await tools.click();
   await expect(menu.getByRole('menuitem', { name: /Canvas/ })).toBeAttached();
   await menu.getByRole('menuitem', { name: 'Canvas' }).click();
@@ -11173,7 +11232,7 @@ test('projects index aligns directory actions and starts project chats', async (
   await page.goto('/projects');
   await expect(page.getByRole('button', { name: 'Create project' })).toBeVisible();
   const mobileCreate = await page.getByRole('button', { name: 'Create project' }).boundingBox();
-  expect(mobileCreate!.height).toBeCloseTo(36, 0);
+  expectTouchTarget(mobileCreate);
   expect(390 - mobileCreate!.x - mobileCreate!.width).toBeCloseTo(20, 0);
   await expect(page.getByText('1w', { exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Start new chat in Research' })).toBeHidden();

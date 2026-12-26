@@ -49,7 +49,7 @@ export function ToolRunTrace({ run, fileId }: Readonly<{ run: ToolRunView; fileI
       <TraceTitle className={styles.runTitle}>
         <bdi title={title}>{title}</bdi>
       </TraceTitle>
-      {run.steps.length > 1 && run.detail && (
+      {run.detail && (
         <>
           <span className={styles.runDot} aria-hidden>
             ·
@@ -61,7 +61,7 @@ export function ToolRunTrace({ run, fileId }: Readonly<{ run: ToolRunView; fileI
   );
   if (!viewed && run.steps.length === 1 && !lead.target) {
     return (
-      <Trace className={styles.runTrace} data-tool-run-trace title={run.detail || undefined}>
+      <Trace className={styles.runTrace} data-tool-run-trace>
         {line}
       </Trace>
     );
@@ -99,7 +99,6 @@ export function ToolRunTrace({ run, fileId }: Readonly<{ run: ToolRunView; fileI
       {run.steps.length === 1 ? (
         <TraceCollapsibleContent className={styles.targetDetail}>
           <bdi>{lead.target}</bdi>
-          {run.detail && <span> · {run.detail}</span>}
         </TraceCollapsibleContent>
       ) : (
         <TraceCollapsibleContent className={styles.runContent} role="list">

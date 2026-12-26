@@ -55,7 +55,7 @@ export function dpopJkt(dpopHeader: string | undefined): string {
     const parsed = JSON.parse(Buffer.from(head, 'base64url').toString());
     if (parsed?.jwk) return jwkThumbprint(parsed.jwk);
   } catch {
-    /* malformed client header — treat as absent */
+    /* empty-catch: intentional — Use the same fallback for an unreadable header as for an absent one. */
   }
   return '';
 }

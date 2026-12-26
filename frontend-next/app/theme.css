@@ -750,12 +750,6 @@
   }
 }
 
-@media (max-width: 47.999em), (pointer: coarse) {
-  :root {
-    --sc-control-touch: 36px;
-  }
-}
-
 @media (max-width: 47.999em) {
   :root {
     /* The mobile chrome is a compact 52px header matching the reference. */

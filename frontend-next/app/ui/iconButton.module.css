@@ -5,8 +5,22 @@
 .root[data-compact] {
   --sc-icon-target: var(--sc-control-small);
 }
-.root:not(:disabled):is([aria-expanded='true'], [aria-pressed='true']) {
+.root:not(:disabled, [data-disabled], [data-loading]):is(
+    [aria-expanded='true'],
+    [aria-pressed='true']
+  ) {
   background-color: var(--sc-active);
+}
+
+.root[data-variant='subtle']:not(:disabled, [data-disabled], [data-loading]):active {
+  background-color: var(--sc-active);
+  opacity: 1;
+  transition-duration: var(--sc-motion-press);
+}
+
+.root:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: -2px;
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
