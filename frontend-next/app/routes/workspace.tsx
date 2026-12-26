@@ -703,6 +703,7 @@ export default function Workspace() {
         ref={pageScroll}
         className={styles.main}
         data-route-stage
+        data-settings-stage={settingsPage || undefined}
         data-shell-header={!settingsPage || undefined}
         id="workspace-main"
         tabIndex={-1}

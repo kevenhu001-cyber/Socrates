@@ -58,10 +58,17 @@ Custom canvas preferences remain user-controlled reading preferences. They must 
 - Navigation is quiet. Conversation history, learning, library, plugins, projects, tasks, and settings stay available without competing with the current question.
 - Layout measurements are implementation values, not religious constants. Preserve relationships, hierarchy, hit targets, and reading comfort before exact pixels.
 
+### Page headers
+
+Library, Learning, Projects, Plugins, Exams, Scheduled tasks and More share one frame: `--sc-directory-width`, centred, with a 24px medium title and an optional one-line description directly below it. Titles land at the same position on every page, so moving between them changes the content and not the frame. Use `DirectoryHeader`; do not restate its measurements in a page module.
+
+Only the current destination in the sidebar has a fill. Section icons are monochrome.
+
 ### Inline results
 
 Apply the [OpenAI plugin UI guidelines](https://developers.openai.com/plugins/concepts/ui-guidelines) to conversational results, using Socrates typography, colors and controls:
 
+- Tool result cards share one shape: a hairline border on the canvas, a 20px corner, a header row, and bands separated by hairlines. Never put a rounded well inside a card. For code execution the output leads and the source is one click away.
 - Give a card one job. Put the title and essential information before one primary action and, if needed, one secondary action. Do not repeat the composer or restate the card in prose.
 - Preview long lists and tables with a count and an explicit way to reveal the rest. Sort the complete data, not just the preview. Let the transcript handle vertical scrolling; keep wide data keyboard-accessible.
 - Give related images equal visual weight, legible captions and reachable sources. Keep full credits available when preview text is shortened. Expanded views should use the extra space and preserve the reader’s inline state on return.
@@ -76,9 +83,29 @@ Icons come from the shared semantic vocabulary in `app/ui/icons.tsx`. Provider a
 
 ## Motion
 
-Motion explains state or orientation: opening overlays, docking the composer, revealing newly arrived content, concise press feedback, and route changes. Route transitions cross-fade and settle the main reading stage while the surrounding shell stays still, using the View Transitions API where available. Most UI transitions stay in the 100–250ms range. Do not replay history, animate every token, or add decorative page-load choreography.
+Motion explains state or orientation. One moment is authored; everything else is quiet.
 
-Reduced motion and forced colors are product requirements. Motion must be interruptible and never required before a control becomes usable.
+**The authored moment is the thought thread.** Tool work reads as one line in the answer's column. While work runs, finished work and the current step hang on the same hairline. Opening a settled run draws that hairline downward and each step arrives as the line reaches it. No other surface competes with it: no staggered page sections, no hover lifts, no bounce.
+
+**Tiers** (`app/theme.css`, mirrored for Mantine and timers in `app/lib/theme.ts`):
+
+| Tier | Duration | Use |
+|---|---|---|
+| micro | 100ms | press-in, exits |
+| fast | 150ms | hover and colour, chevrons, menus entering |
+| base | 200ms | content entering, dialogs, press release |
+| large | 300ms | route stage, drawers, panels that travel |
+| slow | 420ms | the docked composer |
+
+Arrivals use `--sc-ease-out` and leave faster than they came. Loop cadences such as shimmer are periods, not tiers. State the role; do not write literal durations or curves in a module.
+
+**Page changes.** Every link that changes the main stage uses the View Transitions API. The old stage clears first, then the new one fades in and rises 8px; the sidebar never moves. Settings brings its own rail, so it only fades.
+
+**Press.** The content of a control dips; its frame does not. Hit areas, neighbours and anchored popovers stay where they were. A completed copy draws its check mark once.
+
+**Overlays.** Menus and popovers grow from the edge nearest their trigger. Dialogs settle from slightly below. The search palette is instant.
+
+Do not replay history, animate every token, or add decorative page-load choreography. Reduced motion and forced colors are product requirements: spatial movement is removed and colour feedback stays. Motion must be interruptible and never required before a control becomes usable.
 
 ## Accessibility and resilience
 

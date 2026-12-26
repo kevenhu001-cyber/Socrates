@@ -2658,6 +2658,38 @@
 .waiting > span {
   color: inherit;
 }
+/* The same line the live activity uses, so the first real step replaces it in place. */
+.waiting {
+  gap: var(--sc-sp-2);
+  font-size: var(--sc-fs-body);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .waiting {
+    animation: global(sc-fade-in) var(--sc-motion-standard) var(--sc-ease-out)
+      var(--sc-loading-delay) both;
+  }
+  .waiting > .waitingText {
+    background: linear-gradient(
+        100deg,
+        var(--sc-dimmed) 35%,
+        var(--sc-text) 50%,
+        var(--sc-dimmed) 65%
+      )
+      0 0 / 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: waiting-sweep var(--sc-motion-shimmer) linear infinite;
+  }
+}
+@keyframes waiting-sweep {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -80% 0;
+  }
+}
 
 .turnRecovery {
   display: flex;
@@ -3830,9 +3862,9 @@
   container: figure / inline-size;
   min-width: 0;
   margin-block: 0;
-  border: 1px solid transparent;
+  border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-figure);
-  background: var(--sc-panel);
+  background: var(--sc-canvas);
 }
 .figureCard[data-figure-kind='document'] {
   margin-block: 1em;
@@ -4003,8 +4035,8 @@
   line-height: 1.5;
   white-space: pre-wrap;
 }
-/* Code-interpreter result card: canvas plane, hairline border, 24px radius;
-   a 48px header row, transparent 12px mono source, inset output wash. */
+/* Code-interpreter result card: canvas plane and one hairline border; header,
+   source and output are bands separated by hairlines, never nested wells. */
 .executionCard {
   inline-size: 100%;
   margin-block: var(--sc-sp-3);
@@ -4049,11 +4081,10 @@
   overflow-wrap: anywhere;
 }
 .executionOutput {
-  margin: 0 var(--sc-sp-3) var(--sc-sp-3);
-  padding: var(--sc-sp-4);
+  margin: 0;
+  padding: var(--sc-sp-3) var(--sc-sp-5) var(--sc-sp-4);
   overflow-wrap: anywhere;
-  border-radius: var(--sc-radius-code-block);
-  background: var(--sc-code-block-bg);
+  border-block-start: 1px solid var(--sc-line-soft);
   color: var(--sc-text);
   font-family: var(--sc-font-mono);
   font-size: var(--sc-fs-xs);
@@ -6393,7 +6424,26 @@ button.surfaceEntityAction {
 .pendingFigure i[data-figure] {
   width: 100%;
   height: clamp(9rem, 36vw, 21rem);
+  border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-figure);
+  background: transparent;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .pendingFigure i[data-figure]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 35%, var(--sc-hover) 50%, transparent 65%);
+    animation: pending-sweep var(--sc-motion-shimmer) linear infinite;
+  }
+}
+@keyframes pending-sweep {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 100% 0;
+  }
 }
 
 /* While an exercise streams, reserve the study object it will become rather

@@ -212,6 +212,59 @@ html {
   transform: none;
 }
 
+/* Press: the content of a control dips, its frame does not, so hit areas,
+   neighbours and anchored popovers stay where they were. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :where(button, [role='button']):not(:disabled) > :where(svg, img, span) {
+    transition: scale var(--sc-motion-standard) var(--sc-ease-out);
+  }
+  :where(button, [role='button']):not(:disabled):active > :where(svg, img, span) {
+    scale: var(--sc-press-scale);
+    transition-duration: var(--sc-motion-press);
+  }
+  /* A completed copy draws its check mark once. */
+  [data-drawn],
+  [data-copy-status='copied'] svg {
+    animation: sc-draw var(--sc-motion-standard) var(--sc-ease-out) both;
+  }
+}
+@keyframes sc-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* Floating surfaces scale from the side that touches their trigger. */
+:is(.mantine-Menu-dropdown, .mantine-Popover-dropdown) {
+  &[data-position^='bottom'] {
+    transform-origin: top;
+  }
+  &[data-position='bottom-start'] {
+    transform-origin: top left;
+  }
+  &[data-position='bottom-end'] {
+    transform-origin: top right;
+  }
+  &[data-position^='top'] {
+    transform-origin: bottom;
+  }
+  &[data-position='top-start'] {
+    transform-origin: bottom left;
+  }
+  &[data-position='top-end'] {
+    transform-origin: bottom right;
+  }
+  &[data-position^='right'] {
+    transform-origin: left;
+  }
+  &[data-position^='left'] {
+    transform-origin: right;
+  }
+}
+
 /* Mantine v9 trims button/chip label boxes to the Latin cap height
    (text-box-trim). That clips CJK glyphs above the cap line and Latin
    descenders below the alphabetic baseline, so bilingual labels render

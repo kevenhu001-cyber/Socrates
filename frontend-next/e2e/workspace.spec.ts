@@ -1551,11 +1551,11 @@ test('conversation prose and message actions use the production reading system',
       }),
     )
     .toBe('4px rgba(255, 255, 255, 0.2) 2px');
-  /* Unified 24px-radius code card: 49px bordered header segment, 12/20 source, compact actions. */
+  /* Unified 20px-radius code card: 49px bordered header segment, 12/20 source, compact actions. */
   const codeHeader = assistant.locator('[data-slot="code-block-header"]');
   await expect(codeHeader).toHaveCSS('height', '49px');
   await expect(codeHeader).toHaveCSS('background-color', 'rgb(0, 0, 0)');
-  await expect(codeHeader).toHaveCSS('border-top-left-radius', '24px');
+  await expect(codeHeader).toHaveCSS('border-top-left-radius', '20px');
   await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS('font-size', '14px');
   await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS(
     'color',
@@ -1578,7 +1578,7 @@ test('conversation prose and message actions use the production reading system',
   await expect(pre).toHaveCSS('font-size', '12px');
   await expect(pre).toHaveCSS('line-height', '20px');
   await expect(pre).toHaveCSS('padding', '0px 20px 12px');
-  await expect(pre).toHaveCSS('border-bottom-left-radius', '24px');
+  await expect(pre).toHaveCSS('border-bottom-left-radius', '20px');
   const headerBox = await codeHeader.boundingBox();
   const preBox = await pre.boundingBox();
   const wrapBox = await wrapCode.boundingBox();

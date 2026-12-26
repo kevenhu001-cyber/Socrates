@@ -416,3 +416,58 @@
     translate: 0 var(--sc-enter-rise);
   }
 }
+
+/* The thought thread: opening a settled run draws its hairline downward and
+   each step arrives as the line reaches it. */
+.runTrace .runContent {
+  position: relative;
+  border-inline-start-color: transparent;
+}
+.runTrace .runContent::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -1px;
+  inline-size: 1px;
+  background: var(--sc-line);
+  transform-origin: top;
+}
+/* Work still running hangs from the finished work above it. */
+.runTrace[data-tool-run-trace] + .entry[data-status='running'] {
+  position: relative;
+}
+.runTrace[data-tool-run-trace] + .entry[data-status='running']::before {
+  content: '';
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: var(--sc-sp-2);
+  block-size: var(--sc-sp-2);
+  inline-size: 1px;
+  background: var(--sc-line);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .runContent[data-state='open']::before {
+    animation: thread-draw var(--sc-duration-large) var(--sc-ease-out) both;
+  }
+  .runContent[data-state='open'] .runStep:nth-child(n) {
+    animation-delay: var(--sc-duration-fast);
+  }
+  .runContent[data-state='open'] .runStep:nth-child(1) {
+    animation-delay: var(--sc-motion-source-stagger);
+  }
+  .runContent[data-state='open'] .runStep:nth-child(2) {
+    animation-delay: var(--sc-duration-micro);
+  }
+  /* A step that finishes while the answer is live settles in; history never replays. */
+  :global([data-status='running']) .runTrace[data-tool-run-trace] {
+    animation: step-in var(--sc-motion-standard) var(--sc-ease-out) backwards;
+  }
+}
+@keyframes thread-draw {
+  from {
+    scale: 1 0;
+  }
+}
+.runTrace .runContent {
+  max-inline-size: 36rem;
+}

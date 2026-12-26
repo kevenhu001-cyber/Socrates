@@ -124,7 +124,6 @@ import {
 } from './sessionContext';
 import { useIncognito } from './incognito';
 import { MATH_HINT, preloadKatexPlugins } from '../../lib/mathHint';
-import { Spinner } from '../../ui/Spinner';
 import styles from './chat.module.css';
 
 const turnAction = {
@@ -1371,7 +1370,7 @@ function MessageActions({
   else if (status === 'failed') copyLabel = t({ en: 'Copy failed', zh: '复制失败' });
   const copyGlyph =
     status === 'copied' ? (
-      <CheckIcon size={18} data-no-autosize />
+      <CheckIcon size={18} data-no-autosize data-drawn />
     ) : (
       <CopyIcon size={18} data-no-autosize />
     );
@@ -2231,12 +2230,11 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
                 label={t({ en: 'Waiting for a response', zh: '正在等待回复' })}
               >
                 <MarkerIcon>
-                  <Spinner
-                    delayed
-                    size={18}
-                    label={t({ en: 'Waiting for a response', zh: '正在等待回复' })}
-                  />
+                  <ThinkingIcon size={18} />
                 </MarkerIcon>
+                <MarkerContent className={styles.waitingText} aria-hidden>
+                  {t({ en: 'Thinking', zh: '正在思考' })}
+                </MarkerContent>
               </Marker>
             )}
           </div>

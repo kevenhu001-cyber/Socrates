@@ -226,7 +226,7 @@
   /* The conversation user bubble is 22px with 10/16 padding;
      the inline code pill uses a 6px corner and code fences 24px corners. */
   --sc-radius-bubble: 22px;
-  --sc-radius-code-block: 24px;
+  --sc-radius-code-block: 20px;
   /* Generated and inline transcript images use a 16px corner. */
   --sc-radius-image: 16px;
   --sc-radius-inline-code: 6px;
@@ -244,15 +244,15 @@
        micro 100  press feedback
        fast  150  hover/color, chevrons, small reveals, exits
        base  200  content entering, overlays, menus, toasts
-       large 250  drawers, sliders, panels that travel
-       slow  350  the docked composer and page-level reveals
+       large 300  route stage, drawers, panels that travel
+       slow  420  the docked composer and page-level reveals
      Loop cadences (shimmer, sweep, pulse, orbit) are periods, not tiers. */
   --sc-duration-micro: 100ms;
   --sc-duration-fast: 150ms;
   --sc-duration-base: 200ms;
-  --sc-duration-large: 250ms;
+  --sc-duration-large: 300ms;
   --sc-duration-editor: 300ms;
-  --sc-duration-slow: 350ms;
+  --sc-duration-slow: 420ms;
   /* Easing baseline: enter decelerates, exit accelerates, move does both;
      emphasized overshoots nothing but settles late for travelling chrome. */
   --sc-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -267,6 +267,7 @@
   --sc-enter-rise: 4px;
   --sc-enter-rise-lg: 8px;
   --sc-enter-scale: 0.985;
+  --sc-press-scale: 0.96;
 
   --sc-motion-press: var(--sc-duration-micro);
   --sc-motion-fast: var(--sc-duration-fast);
@@ -282,7 +283,7 @@
   --sc-motion-chart-update: var(--sc-duration-micro);
   --sc-motion-drawer: var(--sc-duration-large);
   --sc-motion-slider: var(--sc-duration-base);
-  --sc-motion-page: var(--sc-duration-fast);
+  --sc-motion-page: var(--sc-duration-large);
   --sc-motion-reveal: var(--sc-duration-slow);
   --sc-motion-source-stagger: 35ms;
   --sc-motion-activity-delay: 240ms;
@@ -865,12 +866,22 @@ html:not([data-chat-motion])::view-transition {
 }
 /* Composite the new page over an opaque old frame. Independent fades or
    scaling both snapshots dim the canvas and blur type halfway through. */
-::view-transition-group(route-stage),
-::view-transition-old(route-stage) {
+::view-transition-group(route-stage) {
   animation: none;
 }
+/* The old stage clears first, then the new one arrives and settles upward. */
+::view-transition-old(route-stage) {
+  animation: sc-view-fade-out var(--sc-duration-micro) var(--sc-ease-in) both;
+}
 ::view-transition-new(route-stage) {
-  animation: sc-view-fade-in var(--sc-motion-page) var(--sc-ease-out) both;
+  animation: sc-view-rise-in var(--sc-motion-page) var(--sc-ease-out) var(--sc-duration-micro) both;
+}
+/* Settings brings its own rail, so its stage only fades. */
+html:has([data-settings-stage])::view-transition-new(route-stage) {
+  animation-name: sc-view-fade-in;
+}
+html[data-theme-motion]::view-transition-old(route-stage) {
+  animation: none;
 }
 /* Keep stationary chrome out of the crossfade, including menu mode changes. */
 html:not([data-theme-motion])::view-transition-old(root),
@@ -891,6 +902,17 @@ html[data-theme-motion]::view-transition-new(route-stage) {
 @keyframes sc-view-fade-in {
   from {
     opacity: 0;
+  }
+}
+@keyframes sc-view-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sc-view-rise-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--sc-enter-rise-lg);
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {

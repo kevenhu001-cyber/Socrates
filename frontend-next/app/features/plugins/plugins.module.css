@@ -1,6 +1,4 @@
 .page.page {
-  max-width: 51rem;
-  padding-block-start: 60px;
   background: var(--sc-canvas);
 }
 .page > :not(.detail) {

@@ -7,7 +7,7 @@ import {
 
 /* Mirrors the duration tiers in app/theme.css for Mantine transitions and for
    timers that unmount an element after its CSS exit has played. */
-const duration = { micro: 100, fast: 150, base: 200, large: 250, editor: 300, slow: 350 } as const;
+const duration = { micro: 100, fast: 150, base: 200, large: 300, editor: 300, slow: 420 } as const;
 export const motion = {
   ...duration,
   overlay: duration.base,
@@ -41,8 +41,20 @@ const primaryVariants: VariantColorsResolver = (input) => {
   return colors;
 };
 
+/* Menus and popovers grow from the edge nearest their trigger (the origin
+   follows Floating UI's placement in styles.css); dialogs settle from below. */
+const growTransition = {
+  in: { opacity: 1, transform: 'scale(1)' },
+  out: { opacity: 0, transform: 'scale(0.96)' },
+  transitionProperty: 'opacity, transform',
+};
+const settleTransition = {
+  in: { opacity: 1, transform: 'translateY(0) scale(1)' },
+  out: { opacity: 0, transform: 'translateY(8px) scale(0.985)' },
+  transitionProperty: 'opacity, transform',
+};
 const overlayTransition = {
-  transition: 'fade' as const,
+  transition: growTransition,
   duration: motion.fast,
   exitDuration: motion.micro,
   timingFunction: 'var(--sc-ease-out)',
@@ -132,7 +144,11 @@ export const theme = createTheme({
         centered: true,
         radius: 'var(--sc-radius-dialog)',
         padding: 'lg',
-        transitionProps: overlayTransition,
+        transitionProps: {
+          ...overlayTransition,
+          transition: settleTransition,
+          duration: motion.overlay,
+        },
         closeButtonProps: { 'aria-label': 'Close' },
       },
       styles: {
@@ -160,7 +176,11 @@ export const theme = createTheme({
     Skeleton: { classNames: { root: 'scSkeleton' } },
     Switch: { defaultProps: { color: 'var(--sc-accent)' } },
     Tooltip: {
-      defaultProps: { openDelay: 400, radius: 'sm', transitionProps: overlayTransition },
+      defaultProps: {
+        openDelay: 400,
+        radius: 'sm',
+        transitionProps: { ...overlayTransition, transition: 'fade' as const },
+      },
     },
   },
 });

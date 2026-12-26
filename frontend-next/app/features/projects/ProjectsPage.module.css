@@ -1,9 +1,3 @@
-.page.page {
-  max-width: 1440px;
-  padding-block-start: 60px;
-  padding-inline: 49px 58px;
-}
-
 .indexHeader {
   display: flex;
   align-items: center;
