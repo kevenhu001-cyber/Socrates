@@ -239,11 +239,25 @@ export async function listConversations(userId: string): Promise<object> {
         title: s.title || 'New chat',
         create_time: (s.createdAt?.getTime() ?? 0) / 1000,
         update_time: (s.updatedAt?.getTime() ?? 0) / 1000,
-        snippet: s.preview || '',
+        mapping: null,
+        current_node: null,
+        conversation_template_id: null,
+        gizmo_id: null,
         is_archived: false,
+        is_starred: false,
+        safe_urls: [],
+        blocked_urls: [],
+        default_model_slug: 'auto',
+        snippet: s.preview || '',
+        memory_scope: 'global_enabled',
+        owner: null,
+        async_status: null,
+        normalized_url: null,
+        workspace_id: null,
+        do_not_show: null,
       };
     });
-    return { items, cursor: null };
+    return { items, total: items.length, limit: 50, offset: 0, has_missing_conversations: false, cursor: null };
   } catch (err) {
     console.error('[chatgpt-compat] listConversations failed:', (err as Error).message);
     return { items: [], cursor: null };

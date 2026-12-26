@@ -34,6 +34,7 @@ import {
 import { eq } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
 import { users } from '../../db/schema/auth.js';
+import { getActiveApiKey } from '../../services/core/apiKey.js';
 import { compatUserIdFrom, handleConversationInit, handleConversationSend } from './conversation.js';
 import { listConversations, loadConversation } from './persistence.js';
 import { COMPAT_USER_ID, mintJwt, nowSeconds, uuidHex } from './tokens.js';
@@ -93,6 +94,28 @@ function switchWorkspace(_req: Request, res: Response): void {
   });
 }
 
+
+/** Models list stamped with the real provider's model name. */
+async function handleModels(req: Request, res: Response): Promise<void> {
+  try {
+    const provider = await getActiveApiKey(null);
+    if (provider?.model) {
+      const raw = readFileSync(path.join(fixtureDir, 'models.json'), 'utf8');
+      const body = JSON.parse(raw) as { models?: Array<{ slug?: string; title?: string; description?: string }> };
+      const first = body.models?.[0];
+      if (first) {
+        first.title = provider.model;
+        first.slug = provider.model;
+        first.description = `Socrates backend model: ${provider.model}`;
+      }
+      res.json(body);
+      return;
+    }
+  } catch (err) {
+    console.warn('[chatgpt-compat] models provider lookup failed:', (err as Error).message);
+  }
+  fixture('models.json')(req, res);
+}
 
 /** /me shaped from the real Socrates user behind the bearer token. */
 async function handleMe(req: Request, res: Response): Promise<void> {
@@ -163,11 +186,16 @@ export function buildCompatRouter(): Router {
   router.get('/api/me', fixture('me.json'));
   router.get('/backend-api/accounts/check/v4-2023-04-27', fixture('accounts_check.json'));
   router.post('/backend-api/accounts/switch-workspace-token', switchWorkspace);
-  router.get('/backend-api/models', fixture('models.json'));
+  router.get('/backend-api/models', (req, res) => { void handleModels(req, res); });
   router.get('/backend-anon/models', fixture('anon_models.json'));
   router.get('/backend-api/conversations', (req, res) => { void handleListConversations(req, res); });
   router.get('/backend-api/conversation/:id', (req, res) => { void handleGetConversation(req, res); });
   router.get('/backend-api/memories', fixture('memories.json'));
+  router.get('/backend-api/pins', (_req, res) => res.json([]));
+  router.get('/backend-api/calpico/chatgpt/rooms', (_req, res) => res.json({ items: [] }));
+  router.get('/backend-api/calpico/chatgpt/rooms/summary', (_req, res) => res.json({}));
+  router.get('/backend-api/websites/access', (_req, res) => res.json({ allowed: false }));
+  router.get('/backend-api/college-plan/availability', (_req, res) => res.json({ available: false }));
   router.get('/backend-api/locked_chats/status', fixture('locked_chats.json'));
   router.get('/backend-api/dictation/custom_dictionary', fixture('custom_dictionary.json'));
   router.get('/backend-api/gizmos/snorlax/sidebar', fixture('gizmos_sidebar.json'));
@@ -191,6 +219,12 @@ export function buildCompatRouter(): Router {
   router.get('/public-api/dynamic-delivery/config', fixture('dynamic_delivery.json'));
   router.get('/public-api/mobile/app_support_status/v1', appSupport);
 
+  // Debug: inject a celsius push — POST /debug/ws-push {type,payload,...}
+  router.post('/debug/ws-push', (req: Request, res: Response) => {
+    broadcastCelsius(req.body ?? {});
+    res.json({ sent: true, sockets: undefined });
+  });
+
   // Telemetry + unknown endpoints: acknowledge and move on.
   router.use((req: Request, res: Response) => {
     if (!req.path.startsWith('/ces/')) {
@@ -206,8 +240,19 @@ interface CelsiusCommand {
   command?: { type?: string; topic_id?: string };
 }
 
+const liveSockets = new Set<WebSocket>();
+
+export function broadcastCelsius(payload: unknown): void {
+  const data = JSON.stringify(payload);
+  for (const sock of liveSockets) {
+    try { sock.send(data); } catch { /* ignore */ }
+  }
+}
+
 function attachCelsiusWebSocket(wss: WebSocketServer): void {
   wss.on('connection', (socket: WebSocket, req) => {
+    liveSockets.add(socket);
+    socket.on('close', () => liveSockets.delete(socket));
     console.log('[chatgpt-compat] ws connected', req.url);
     socket.on('message', (raw) => {
       let cmds: CelsiusCommand[];
