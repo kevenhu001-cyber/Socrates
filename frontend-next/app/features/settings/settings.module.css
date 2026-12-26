@@ -636,6 +636,19 @@
   min-inline-size: 0;
   max-inline-size: 100%;
 }
+.toolbarAction.toolbarAction {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-sp-1);
+  height: 36px;
+  padding-inline: 12px;
+  border: 1px solid transparent;
+  line-height: 18px;
+  color: #ff6764;
+}
+:global([data-mantine-color-scheme='light']) .toolbarAction.toolbarAction {
+  color: #e02e2a;
+}
 .preferenceSelect {
   min-height: 36px;
   padding: 0 12px;
@@ -1003,6 +1016,10 @@
 }
 
 @media (max-width: 47.999em) {
+  .tab,
+  .returnLink {
+    min-height: 44px;
+  }
   .preferenceControl [role='button'] {
     min-height: 36px;
     min-width: 0;

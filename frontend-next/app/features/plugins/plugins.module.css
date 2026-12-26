@@ -29,6 +29,7 @@
   flex-wrap: nowrap;
   margin-block-end: 0;
   padding-block-end: 12px;
+  gap: var(--sc-sp-3);
 }
 .headerSearch {
   flex: none;
@@ -63,6 +64,13 @@
 }
 .page [role='radio'] {
   font-weight: 500;
+  line-height: 20px;
+}
+.page [role='radio'][data-state='off'] {
+  color: color-mix(in srgb, var(--sc-text) 86%, transparent);
+}
+.page [role='radio'][data-state='on'] {
+  color: var(--sc-text);
 }
 .page [role='radiogroup'] {
   --segmented-control-background: transparent;
@@ -101,14 +109,30 @@
   outline: 2px solid var(--sc-focus, var(--sc-link));
   outline-offset: -2px;
 }
-.addPlugin {
-  --button-gap: 4px;
-  --button-icon-size: 16px;
+.addPlugin.addPlugin {
+  --color-background-primary-solid: #ededed;
+  --color-background-primary-solid-hover: rgb(255 255 255 / 80%);
+  --color-background-primary-solid-active: rgb(255 255 255 / 80%);
+  padding-inline: 12px 8px;
+  border: 1px solid rgb(255 255 255 / 15%);
+  line-height: 18px;
+  --button-gap: var(--sc-sp-1);
+  --button-icon-size: 20px;
 }
-.addPlugin::before,
-.addPlugin::after {
-  inset: 4px;
+
+:global([data-mantine-color-scheme='light']) .addPlugin.addPlugin {
+  border-color: rgb(0 0 0 / 10%);
+  --color-background-primary-solid: #0d0d0d;
+  --color-background-primary-solid-hover: #303030;
+  --color-background-primary-solid-active: #303030;
 }
+
+@media (min-width: 48em) {
+  .addPlugin.addPlugin {
+    min-width: 80px;
+  }
+}
+
 .addMenu {
   max-inline-size: calc(100vw - 2 * var(--sc-view-gutter));
   max-block-size: min(22rem, 60dvh);
@@ -123,17 +147,18 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 28px;
   margin: 0;
   font-size: 1.125rem;
   font-weight: var(--sc-weight-medium);
-  line-height: 1.55;
+  line-height: 24px;
 }
 .resultsHead {
   display: flex;
   align-items: center;
   gap: 6px;
   margin-block-end: 16px;
-  padding: 0 8px 8px;
+  padding: 0 0 8px;
 }
 .count {
   color: var(--sc-dimmed);
@@ -141,7 +166,7 @@
   font-variant-numeric: tabular-nums;
 }
 .results {
-  margin-block-start: 24px;
+  margin-block-start: 25px;
 }
 .list {
   display: grid;
@@ -506,27 +531,38 @@
     transition: none;
   }
 }
+@media (max-width: 47.999em), (pointer: coarse) {
+  .addPlugin,
+  .manageButton {
+    min-height: var(--sc-control-touch);
+  }
+}
 @media (max-width: 47.999em) {
   .page.page {
-    padding-block-start: 13px;
-    padding-inline: 16px 26px;
+    padding-block-start: 12px;
+    padding-inline: var(--sc-sp-4);
   }
   .header {
     flex-wrap: wrap;
     gap: 12px;
     padding-block-end: 0;
-    padding-inline: 0 22px;
+    padding-inline: 0;
   }
   .mobileSearch {
     width: 100%;
+    padding-block-end: 12px;
   }
   .headerSearch {
     inline-size: 100%;
     max-inline-size: none;
     margin-inline-start: 0;
   }
+
   .headerActions {
     gap: var(--sc-sp-2);
+  }
+  .addPlugin.addPlugin {
+    min-width: 0;
   }
   .toolbar {
     flex-direction: row;
@@ -542,45 +578,38 @@
   }
   .header .title {
     font-size: var(--sc-fs-lg);
+    line-height: 28px;
     min-height: 36px;
   }
   .page input[type='search'] {
-    height: 36px;
-    font-size: var(--sc-fs-base);
-  }
-  .page [role='radiogroup'] {
-    --segmented-control-background: transparent;
-    --segmented-control-thumb-background: var(--sc-segment-selected, var(--sc-group));
-    --segmented-control-thumb-shadow: none;
-    --segmented-control-option-gutter: 10px;
-    --segmented-control-gutter: 0px;
-    --segmented-control-size: 36px;
-    gap: 4px;
-  }
-  /* The active directory tab is a quiet raised pill on the phone canvas,
-     not the desktop switch's brighter thumb. */
-  :global([data-mantine-color-scheme='dark']) .page [role='radiogroup'] {
-    --segmented-control-thumb-background: var(--sc-phone-tab-thumb);
+    font-size: 14px;
+    line-height: 20px;
   }
   .page [role='radio'] {
     font-size: var(--sc-fs-md);
   }
   .results {
-    margin-block-start: 6px;
+    margin-block-start: 24px;
+    margin-inline: -8px;
+  }
+  .resultsHead {
+    padding-inline: 8px;
   }
   .sectionTitle {
+    min-height: 28px;
     font-size: var(--sc-fs-lg);
+    line-height: 24px;
   }
   .list,
   .loadingGrid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+    gap: 8px 0;
     margin-inline: 0;
   }
   .row {
-    padding: 8px 0;
+    padding: 8px;
     border: 0;
-    border-radius: 0;
+    border-radius: 16px;
     background: transparent;
   }
   .row:hover {
@@ -590,29 +619,30 @@
   .row[data-connected] .rowAction.rowAction {
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
+    padding-inline-start: 8px;
     background: transparent;
   }
   .loadingCard {
-    padding: 8px 0;
+    padding: 8px;
     border: 0;
-    border-radius: 0;
+    border-radius: 16px;
     background: transparent;
   }
   .rowDetails {
-    min-height: 56px;
+    min-height: 3rem;
   }
   .description {
     font-size: var(--sc-fs-md);
   }
   .rowText {
-    gap: 5px;
+    gap: 2px;
   }
   .rowName {
     font-size: var(--sc-fs-base);
   }
   .mark {
-    border-color: var(--sc-line);
-    border-radius: var(--sc-radius-row);
+    border-color: var(--sc-phone-menu-border, var(--sc-line));
+    border-radius: 8px;
   }
   .mark img {
     width: 24px;
@@ -638,4 +668,8 @@
   .promptList .promptRow {
     font-size: var(--sc-fs-md);
   }
+}
+
+.addPlugin svg {
+  margin-inline: 0;
 }

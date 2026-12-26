@@ -86,7 +86,7 @@ export default function MorePage() {
           <Link
             key={item.path}
             to={item.path}
-            viewTransition={item.path !== '/plugins'}
+            prefetch="intent"
             className={styles.row}
           >
             <span className={styles.icon}>
@@ -105,7 +105,7 @@ export default function MorePage() {
           type="button"
           className={styles.searchPill}
           aria-label={t({ en: 'Search', zh: '搜索' })}
-          onClick={() => (openSearch ? openSearch() : void navigate('/', { viewTransition: true }))}
+          onClick={() => (openSearch ? openSearch() : void navigate('/'))}
         >
           <SearchIcon size={20} />
           <span>{t({ en: 'Search', zh: '搜索' })}</span>

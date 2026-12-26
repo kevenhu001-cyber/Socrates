@@ -176,10 +176,10 @@
   --sc-leading-snug: 1.4;
   --sc-leading-normal: 1.5;
   --sc-leading-prose: 1.625;
-  /* Fixed line boxes for transcript markdown: 18px H2 at 28px and
-     14px table rows at 20px. */
+  /* Fixed line boxes for transcript markdown: 20px H2 at 28px and
+     14px table rows at 26px. */
   --sc-leading-heading: 28px;
-  --sc-leading-table: 20px;
+  --sc-leading-table: 26px;
   /* Weight roles: regular text, medium emphasis, bold labels, strong display. */
   --sc-weight-regular: 400;
   --sc-weight-medium: 500;
@@ -203,6 +203,7 @@
   --sc-content-width: 48rem;
   --sc-workbench-width: 27.5rem;
   --sc-directory-width: 64rem;
+  --sc-directory-top: clamp(var(--sc-sp-6), 4vh, var(--sc-sp-10));
   --sc-view-gutter: clamp(1rem, 3.2vw, 1.5rem);
   --sc-figure-gutter: clamp(0.75rem, 2.4vw, 1.125rem);
   --sc-page-bottom: max(3rem, env(safe-area-inset-bottom));
@@ -223,12 +224,12 @@
   --sc-radius-chat-field: 26px;
   --sc-radius-figure: 20px;
   /* The conversation user bubble is 22px with 10/16 padding;
-     the inline code pill uses a 0.25em corner and code fences 24px corners. */
+     the inline code pill uses a 6px corner and code fences 24px corners. */
   --sc-radius-bubble: 22px;
   --sc-radius-code-block: 24px;
   /* Generated and inline transcript images use a 16px corner. */
   --sc-radius-image: 16px;
-  --sc-radius-inline-code: 0.25em;
+  --sc-radius-inline-code: 6px;
   --sc-radius-pill: 999px;
   /* Phone menu rows use a 14px corner (desktop compact rows use the
      10px --sc-radius-control). Consumer: chat.module.css mobile tools list. */
@@ -280,10 +281,9 @@
   --sc-motion-chart-in: var(--sc-motion-standard);
   --sc-motion-chart-update: var(--sc-duration-micro);
   --sc-motion-drawer: var(--sc-duration-large);
-  --sc-motion-slider: var(--sc-duration-large);
-  --sc-motion-page: var(--sc-duration-base);
+  --sc-motion-slider: var(--sc-duration-base);
+  --sc-motion-page: var(--sc-duration-fast);
   --sc-motion-reveal: var(--sc-duration-slow);
-  --sc-motion-dock: var(--sc-duration-slow);
   --sc-motion-source-stagger: 35ms;
   --sc-motion-activity-delay: 240ms;
   --sc-motion-shimmer: 1.45s;
@@ -337,6 +337,8 @@
   --sc-shadow-phone-menu: 0 8px 32px rgb(0 0 0 / 12%);
   --sc-shadow-picker: 0 10px 26px rgb(0 0 0 / 18%);
   --sc-shadow-compact-control: 0 1px 4px rgb(0 0 0 / 18%);
+  /* Fine raised-control edge: task checkboxes and floating block-action pills. */
+  --sc-shadow-xs: 0 1px 2px -1px rgb(0 0 0 / 8%);
   /* Fullscreen presenter stage in the slide editor: a fixed media surface that
      never flips with the app's appearance, like the other paper/media roles.
      Consumers: library/studio SlidesEditor presenter chrome only. */
@@ -364,7 +366,7 @@
   --sc-canvas: var(--gray-25);
   /* Keep navigation one step below controls, with a quiet edge against the stage. */
   --sc-sidebar: #fcfcfc;
-  /* Row hover and selected rows share the reference ghost wash: ~5% ink. */
+  /* Keep hover quieter than the current destination. */
   --sc-sidebar-hover: var(--alpha-05);
   --sc-sidebar-fill: var(--alpha-05);
   --sc-soft: var(--color-surface-tertiary);
@@ -383,15 +385,9 @@
      selected/branded control fill. */
   --switch-track-color-checked: var(--sc-action);
   --sc-composer-line: var(--color-border);
-  /* Composer surface and action roles. Send is the ChatGPT accent disc in
-     both schemes: #2c67c5 → #1f4e94 hover → #173e76 active, white glyph. */
+  /* Send and stop inherit the primary monochrome button palette. */
   --sc-composer-border: var(--sc-line);
-  --sc-composer-send: #2c67c5;
-  --sc-composer-send-hover: #1f4e94;
-  --sc-composer-send-active: #173e76;
-  --sc-composer-send-ink: #ffffff;
-  /* Disabled send is a quiet wash with tertiary ink, not the accent fill. */
-  --sc-send-disabled-bg: var(--alpha-05);
+  --sc-send-disabled-bg: var(--alpha-10);
   --sc-send-disabled-ink: var(--sc-faint);
   /* Directive/project chips are text, so they use the text-level link
      family rather than the deeper control fill. */
@@ -441,7 +437,7 @@
   --sc-phone-well: var(--sc-phone-control);
   --sc-phone-drawer: var(--sc-panel);
   --sc-phone-drawer-base: #fff;
-  --sc-phone-drawer-ink: #000;
+  --sc-phone-drawer-ink: #0d0d0d;
   --sc-phone-track: rgb(13 13 13 / 5%);
   --sc-phone-segment-thumb: #ffffff;
   --sc-mode-shadow: 0 1px 6px rgb(0 0 0 / 5%);
@@ -463,7 +459,7 @@
   --sc-nav-hover: var(--sc-hover);
   --sc-nav-active: var(--sc-active);
   --sc-nav-active-text: var(--sc-text);
-  --sc-composer-icon: var(--sc-text);
+  --sc-composer-icon: #8f8f8f;
   --sc-bubble-text: var(--sc-text);
   --sc-brand: var(--sc-text);
   --sc-brand-hover: var(--color-background-primary-solid-hover);
@@ -507,33 +503,36 @@
 :root[data-mantine-color-scheme='light'] {
   /* Light tokens: the brand navy user bubble carries over from dark (one
      product voice across schemes), 10% ink edges, white composer with a
-     layered shadow, accent-blue send disc and muted placeholder. */
-  --sc-bubble: #173e76;
-  --sc-bubble-text: #f6fafe;
+     layered shadow, monochrome send disc and muted placeholder. */
+  --sc-bubble: #e8f3fe;
+  --sc-bubble-text: #0c274a;
   --sc-phone-bubble: var(--sc-bubble);
   --sc-sidebar-line: rgb(0 0 0 / 6%);
   --sc-code-surface: #f3f3f3;
   --sc-code-border: rgb(0 0 0 / 5%);
   --sc-code-header-ink: #5d5d5d;
-  --sc-inline-code-bg: rgb(238 238 238 / 82%);
-  --sc-quote-bar: rgb(13 13 13 / 10%);
-  --sc-table-rule: rgb(13 13 13 / 5%);
+  --sc-inline-code-bg: color-mix(in srgb, var(--sc-code-block-bg) 60%, var(--sc-text) 6%);
+  --sc-quote-bar: rgb(0 0 0 / 15%);
+  --sc-table-rule: #0000000d;
   --sc-message-action-ink: #8f8f8f;
+  --sc-md-link: #0169cc;
+  --sc-task-checkbox-checked: #ededed;
   --sc-phone-menu-border: rgb(0 0 0 / 10%);
   --sc-composer-border: transparent;
-  --sc-composer-send: #2c67c5;
-  --sc-composer-send-hover: #1f4e94;
-  --sc-composer-send-active: #173e76;
-  --sc-composer-send-ink: #ffffff;
-  --sc-placeholder: #707070;
+  --sc-placeholder: #8f8f8f;
+  --sc-phone-muted: #8f8f8f;
   --sc-phone-editor-edge: rgb(0 0 0 / 10%);
   --sc-chart-primary: #1874cc;
   --sc-chart-line: rgb(0 0 0 / 12%);
   --sc-chart-grid: rgb(0 0 0 / 5%);
-  --sc-code-keyword: #8839b3;
-  --sc-code-string: #176638;
-  --sc-code-number: #8a4708;
-  --sc-code-title: #005e9a;
+  --sc-code-comment: #4f4f4f;
+  --sc-code-keyword: #ab4f7a;
+  --sc-code-literal: #ac4f23;
+  --sc-code-string: #3a843f;
+  --sc-code-variable: #643cae;
+  --sc-code-attribute: #b8802b;
+  --sc-code-name: #1f4e94;
+  --sc-code-error: #ba2623;
   /* Phone chrome in light: the stage behind the white sheet needs a real
      gray step (white-on-white reads flat), cards/indicators on the sheet
      take the soft gray, and header wells pop white like raised buttons —
@@ -569,7 +568,7 @@
      it must clear AA on every surface: the SDK tertiary step measures 3.15:1
      on the light canvas and 2.9:1 on the bubble. This step measures 4.9:1 /
      4.5:1 and stays distinct from --sc-dimmed (6.4:1). */
-  --sc-faint: #6f6f6f;
+  --sc-faint: #8f8f8f;
   /* Layered paper shadows: a tight contact edge plus a wide ambient bloom,
      instead of a single tight shadow step. */
   --shadow-200: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
@@ -579,12 +578,11 @@
   /* Light chrome roles. Generic ghost hover matches the reference wash. */
   --sc-hover: var(--alpha-05);
   --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 80%, transparent);
-  --sc-side-section: #8f8f8f;
-  --sc-side-new: rgb(0 0 0 / 5%);
-  --sc-composer-icon-muted: #8f8f8f;
+  --sc-side-section: var(--sc-faint);
+  --sc-composer-icon-muted: var(--sc-faint);
   --sc-tool-menu-bg: #ffffff;
   --sc-tool-menu-border: rgb(0 0 0 / 10%);
-  --sc-code-block-bg: var(--alpha-05);
+  --sc-code-block-bg: #0000000d;
   --sc-tool-menu-shadow: 0 4px 8px -2px rgb(0 0 0 / 10%);
   --sc-model-card-bg: #ffffff;
   --sc-model-card-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 8%), 0 8px 16px -4px rgb(0 0 0 / 8%);
@@ -598,32 +596,33 @@
   --sc-dimmed: #cdcdcd;
   --sc-faint: #afafaf;
   /* Dark tokens: blue author bubble, 15% white edges, raised composer with
-     an inset highlight, accent-blue send disc and muted placeholder. */
+     an inset highlight, monochrome send disc and muted placeholder. */
   --sc-bubble: #173e76;
   --sc-bubble-text: #f6fafe;
   --sc-sidebar-line: rgb(255 255 255 / 8%);
   --sc-code-surface: #303030;
   --sc-code-border: rgb(255 255 255 / 5%);
   --sc-code-header-ink: #cdcdcd;
-  --sc-inline-code-bg: rgb(42 42 42 / 82%);
-  --sc-quote-bar: rgb(255 255 255 / 12%);
-  --sc-table-rule: rgb(255 255 255 / 6%);
+  --sc-inline-code-bg: color-mix(in srgb, var(--sc-code-block-bg) 60%, var(--sc-text) 6%);
+  --sc-quote-bar: rgb(255 255 255 / 20%);
+  --sc-table-rule: #ffffff0d;
   --sc-message-action-ink: #afafaf;
+  --sc-md-link: #339cff;
+  --sc-task-checkbox-checked: #303030;
   --sc-phone-menu-border: rgb(255 255 255 / 15%);
   --sc-composer-border: transparent;
-  --sc-composer-send: #2c67c5;
-  --sc-composer-send-hover: #1f4e94;
-  --sc-composer-send-active: #173e76;
-  --sc-composer-send-ink: #ffffff;
-  --sc-placeholder: #a3a3a3;
+  --sc-placeholder: #afafaf;
   --sc-chart-primary: #60b5ff;
   --sc-chart-line: rgb(255 255 255 / 16%);
   --sc-chart-grid: rgb(255 255 255 / 7%);
-  --sc-code-keyword: #c5a3ff;
-  --sc-code-string: #82cf99;
-  --sc-code-number: #f4d784;
-  --sc-code-title: #f4d784;
-  --sc-code-variable: var(--sc-code-keyword);
+  --sc-code-comment: #b9b9b9;
+  --sc-code-keyword: #f8a6c8;
+  --sc-code-literal: #f1a275;
+  --sc-code-string: #83d197;
+  --sc-code-variable: #b897f4;
+  --sc-code-attribute: #f9dc78;
+  --sc-code-name: #63a8f8;
+  --sc-code-error: #ff8583;
   --sc-shadow-phone-composer: 0 2px 8px rgb(0 0 0 / 8%);
   --sc-code: #0a0a0a;
   --sc-group: #212121;
@@ -658,11 +657,10 @@
   --sc-hover: var(--alpha-10);
   --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 80%, transparent);
   --sc-side-section: #afafaf;
-  --sc-side-new: rgb(255 255 255 / 10%);
-  --sc-composer-icon-muted: #afafaf;
+  --sc-composer-icon-muted: var(--sc-faint);
   --sc-tool-menu-bg: #303030;
   --sc-tool-menu-border: rgb(255 255 255 / 15%);
-  --sc-code-block-bg: var(--alpha-10);
+  --sc-code-block-bg: #ffffff1a;
   --sc-tool-menu-shadow: 0 4px 8px -2px rgb(0 0 0 / 10%);
   --sc-model-card-bg: color-mix(in srgb, #303030 90%, transparent);
   --sc-model-card-shadow:
@@ -677,7 +675,7 @@
   --sc-sidebar: #000000;
   /* Keep row highlights quieter than a selected switch. White alpha adapts
      to both the black drawer and the raised desktop/settings rails. */
-  --sc-sidebar-hover: var(--alpha-10);
+  --sc-sidebar-hover: var(--alpha-05);
   --sc-sidebar-fill: var(--alpha-10);
   /* 3:1 against even the lighter phone track; white labels stay above 5:1. */
   --sc-segment-selected: color-mix(in srgb, var(--gray-500) 60%, var(--gray-550));
@@ -689,13 +687,13 @@
   --sc-dark-inset-surface: #212121;
   /* Phone stage and shared Chat/Tutor switch. */
   --sc-voice-confirm: var(--sc-action);
-  --sc-composer-icon: #ffffff;
+  --sc-composer-icon: #afafaf;
   --sc-phone-mode-muted: #b4b4b4;
   --sc-phone-chat: #000000;
   --sc-phone-editor: #212121;
   --sc-phone-editor-edge: transparent;
   --sc-phone-menu: #2a2a29;
-  --sc-phone-text: #ffffff;
+  --sc-phone-text: #ededed;
   --sc-phone-muted: #afafaf;
   --sc-phone-dimmed: #afafaf;
   --sc-phone-bubble: var(--sc-bubble);
@@ -714,7 +712,7 @@
   --sc-phone-card: #212121;
   --sc-phone-drawer: #212121;
   --sc-phone-drawer-base: #000000;
-  --sc-phone-drawer-ink: #fff;
+  --sc-phone-drawer-ink: #ededed;
   /* The composer fill sits one step above the conversation canvas. */
   --sc-composer-bg: var(--sc-panel);
 }
@@ -749,6 +747,12 @@
   :root {
     --sc-rail-width: 260px;
     --sc-chat-width: 768px;
+  }
+}
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  :root {
+    --sc-control-touch: 36px;
   }
 }
 
@@ -813,7 +817,7 @@ html[data-chat-motion]::view-transition {
   pointer-events: none;
 }
 html[data-chat-motion]::view-transition-group(*) {
-  animation-duration: var(--sc-motion-dock);
+  animation-duration: var(--sc-motion-standard);
   animation-timing-function: var(--sc-ease-slider);
 }
 html[data-chat-motion]::view-transition-old(*),
@@ -874,14 +878,13 @@ html:not([data-chat-motion])::view-transition {
 ::view-transition-new(route-stage) {
   animation: sc-view-fade-in var(--sc-motion-page) var(--sc-ease-out) both;
 }
-html:not([data-chat-motion], [data-theme-motion])::view-transition-old(root) {
+/* Keep stationary chrome out of the crossfade, including menu mode changes. */
+html:not([data-theme-motion])::view-transition-old(root),
+html[data-chat-motion]::view-transition-old(route-stage) {
   display: none;
 }
-html[data-chat-motion]::view-transition-old(root) {
-  animation: sc-view-fade-out var(--sc-motion-standard) var(--sc-ease-out) both;
-}
-html[data-chat-motion]::view-transition-new(root) {
-  animation: sc-view-fade-in var(--sc-motion-standard) var(--sc-ease-out) both;
+html:not([data-theme-motion])::view-transition-group(root) {
+  animation: none;
 }
 html[data-chat-motion]::view-transition-old(route-stage),
 html[data-chat-motion]::view-transition-new(route-stage) {
@@ -890,11 +893,6 @@ html[data-chat-motion]::view-transition-new(route-stage) {
 html[data-theme-motion]::view-transition-new(root),
 html[data-theme-motion]::view-transition-new(route-stage) {
   animation: sc-view-fade-in var(--sc-motion-overlay) var(--sc-ease-out) both;
-}
-@keyframes sc-view-fade-out {
-  to {
-    opacity: 0;
-  }
 }
 @keyframes sc-view-fade-in {
   from {

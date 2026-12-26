@@ -4,7 +4,7 @@
   max-width: var(--sc-directory-width);
   min-height: 100%;
   margin-inline: auto;
-  padding: clamp(var(--sc-sp-6), 4vh, var(--sc-sp-12)) var(--sc-view-gutter) var(--sc-page-bottom);
+  padding: var(--sc-directory-top) var(--sc-view-gutter) var(--sc-page-bottom);
 }
 .header {
   display: flex;
@@ -21,7 +21,7 @@
 .title {
   margin: 0;
   min-width: 0;
-  font-size: 1.5rem;
+  font-size: var(--sc-fs-2xl);
   font-weight: var(--sc-weight-medium);
   letter-spacing: -0.01em;
   line-height: 1.2;
@@ -64,7 +64,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--sc-sp-3);
 }
 .search {
   --input-soft-background-color: var(--sc-soft);
@@ -72,6 +72,11 @@
   --input-soft-border-color-focus: var(--sc-line-strong);
   width: 100%;
   min-width: 0;
+}
+.headerSearch {
+  flex: 0 1 15rem;
+  width: 15rem;
+  max-width: 100%;
 }
 .toolbar > .search {
   flex: 1 1 10rem;
@@ -202,7 +207,7 @@
 }
 @media (max-width: 47.999em) {
   .page {
-    padding-block-start: 1.35rem;
+    padding-block-start: var(--sc-sp-4);
   }
   .page[data-task-starters] {
     padding: 0 12px var(--sc-page-bottom);
@@ -260,8 +265,8 @@
     padding: 0 var(--sc-view-gutter) 12px;
   }
   .page[data-phone-directory] .title {
-    font-size: var(--sc-fs-3xl);
-    font-weight: var(--sc-weight-bold);
+    font-size: var(--sc-fs-2xl);
+    font-weight: var(--sc-weight-medium);
   }
   .page[data-phone-directory] .phoneSheet {
     display: flex;
@@ -298,10 +303,16 @@
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  /* Slim capsule: wide horizontal targets carry the
-     touch affordance, so the track itself stays lean instead of 44px tall. */
   .segmented.segmented {
-    --segmented-control-size: 34px;
+    --segmented-control-size: var(--sc-control-touch);
+    --segmented-control-gutter: 0px;
+  }
+  .search.search {
+    --input-size: var(--sc-control-touch);
+    --input-font-size: var(--sc-fs-base);
+  }
+  .headerSearch {
+    width: 100%;
   }
 }
 @media (max-width: 30em) {

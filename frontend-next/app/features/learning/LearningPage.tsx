@@ -1,4 +1,5 @@
 import { Alert, Button, Menu } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { Modal } from '../../ui/Modal';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
@@ -97,6 +98,9 @@ function statusBand(item: TopicConcept) {
    exercises collected from tutor conversations. Actions that need the tutor
    hand off to the main chat with a prepared prompt. */
 export default function LearningPage() {
+  const mobile = useMediaQuery('(max-width: 47.999em)', undefined, {
+    getInitialValueInEffect: false,
+  });
   const t = useLanguage();
   const status = useStatusStrings();
   const navigate = useNavigate();
@@ -436,6 +440,32 @@ export default function LearningPage() {
     );
 
   const topicLabel = selectedTopic?.title || fallbackTopic;
+  const canReview = openMistakes.length > 0 || weakTopics.length > 0;
+  const exercises = [
+    { label: t({ en: 'Feynman challenge', zh: '费曼挑战' }), Icon: BulbIcon, onClick: startFeynman },
+    {
+      label: t({ en: 'Blind spots', zh: '盲区诊断' }),
+      Icon: ResearchIcon,
+      onClick: startBlindSpots,
+      count: blindSpots.length,
+    },
+    { label: t({ en: 'Active recall', zh: '主动回忆' }), Icon: MemoryIcon, onClick: startRecall },
+    { label: t({ en: 'New AI exercises', zh: 'AI 出新题' }), Icon: LearningIcon, onClick: startNewExercises },
+  ].map(({ label, Icon, onClick, count }) => {
+    const badge = count ? <span className={styles.actionCount}>{count}</span> : null;
+    return mobile ? (
+      <Menu.Item key={label} leftSection={<Icon size={16} />} rightSection={badge} onClick={onClick}>
+        {label}
+      </Menu.Item>
+    ) : (
+      <button key={label} type="button" className={styles.quietAction} onClick={onClick}>
+        <Icon size={16} />
+        {label}
+        {badge}
+      </button>
+    );
+  });
+
   
   return (
     <div className={styles.page}>
@@ -489,37 +519,32 @@ export default function LearningPage() {
                       </h2>
                       <p className={styles.nextStepText}>{nextStepDescription}</p>
                     </div>
-                    {(openMistakes.length > 0 || weakTopics.length > 0) && (
-                      <button
-                        type="button"
-                        className={styles.primaryAction}
-                        onClick={startSuggestedNextStep}
-                      >
-                        {t({ en: 'Review with AI', zh: '让 AI 带我复习' })}
-                      </button>
+                    {(canReview || mobile) && (
+                      <div className={styles.stepActions}>
+                        {canReview && (
+                          <button
+                            type="button"
+                            className={styles.primaryAction}
+                            onClick={startSuggestedNextStep}
+                          >
+                            {t({ en: 'Review with AI', zh: '让 AI 带我复习' })}
+                          </button>
+                        )}
+                        {mobile && (
+                          <Menu position="bottom-end">
+                            <Menu.Target>
+                              <button type="button" className={styles.quietAction}>
+                                {t({ en: 'More practice', zh: '更多练习' })}
+                                <ChevronDownIcon size={16} />
+                              </button>
+                            </Menu.Target>
+                            <Menu.Dropdown>{exercises}</Menu.Dropdown>
+                          </Menu>
+                        )}
+                      </div>
                     )}
                   </div>
-                  <div className={styles.learningActions}>
-                    <button type="button" className={styles.quietAction} onClick={startFeynman}>
-                      <BulbIcon size={16} />
-                      {t({ en: 'Feynman challenge', zh: '费曼挑战' })}
-                    </button>
-                    <button type="button" className={styles.quietAction} onClick={startBlindSpots}>
-                      <ResearchIcon size={16} />
-                      {t({ en: 'Blind spots', zh: '盲区诊断' })}
-                      {blindSpots.length > 0 && (
-                        <span className={styles.actionCount}>{blindSpots.length}</span>
-                      )}
-                    </button>
-                    <button type="button" className={styles.quietAction} onClick={startRecall}>
-                      <MemoryIcon size={16} />
-                      {t({ en: 'Active recall', zh: '主动回忆' })}
-                    </button>
-                    <button type="button" className={styles.quietAction} onClick={startNewExercises}>
-                      <LearningIcon size={16} />
-                      {t({ en: 'New AI exercises', zh: 'AI 出新题' })}
-                    </button>
-                  </div>
+                  {!mobile && <div className={styles.learningActions}>{exercises}</div>}
                 </section>
               )}
 

@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Alert, Button, Select, Textarea, TextInput } from '@mantine/core';
 import { Modal } from '../../ui/Modal';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertIcon, BulbIcon, ChevronDownIcon, ProjectsIcon } from '../../ui/icons';
+import { AlertIcon, BulbRaysIcon, ChevronDownIcon, ProjectsIcon } from '../../ui/icons';
 import { saveProject } from './api';
 import type { Project, ProjectInput, ProjectMemoryMode, Translate } from './types';
 import styles from './ProjectFormModal.module.css';
@@ -27,7 +27,10 @@ export function ProjectFormModal({ opened, project, t, onClose, initialName = ''
   const [description, setDescription] = useState('');
   const [systemPrompt, setSystemPrompt] = useState('');
   const [memoryMode, setMemoryMode] = useState<ProjectMemoryMode>('default');
-  const [color, setColor] = useState('#c69a2d');
+  const [color, setColor] = useState<string | null>(null);
+  const nameId = useId();
+  const moreRef = useRef<HTMLDetailsElement | null>(null);
+  const colorInputRef = useRef<HTMLInputElement | null>(null);
 
   const mutation = useMutation({
     mutationFn: (input: ProjectInput) => saveProject(project?.id ?? null, input),
@@ -44,7 +47,7 @@ export function ProjectFormModal({ opened, project, t, onClose, initialName = ''
     setDescription(project?.description ?? '');
     setSystemPrompt(project?.systemPrompt ?? '');
     setMemoryMode(project?.memoryMode === 'project-only' ? 'project-only' : 'default');
-    setColor(project?.color || '#c69a2d');
+    setColor(project?.color || null);
     resetMutation();
   }, [opened, project, resetMutation, initialName]);
 
@@ -76,7 +79,8 @@ export function ProjectFormModal({ opened, project, t, onClose, initialName = ''
           : t({ en: 'Create project', zh: '创建项目' })
       }
       centered
-      size={480}
+      transitionProps={{ duration: 0, exitDuration: 0 }}
+      size={512}
       classNames={{
         content: styles.content,
         header: styles.header,
@@ -84,6 +88,7 @@ export function ProjectFormModal({ opened, project, t, onClose, initialName = ''
         body: styles.body,
         close: styles.close,
         overlay: styles.overlay,
+        inner: styles.inner,
       }}
       closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
     >
@@ -97,28 +102,47 @@ export function ProjectFormModal({ opened, project, t, onClose, initialName = ''
             {readableError(mutation.error, t)}
           </Alert>
         ) : null}
-        <TextInput
-          classNames={{ label: styles.label, input: styles.input, section: styles.inputSection }}
-          label={t({ en: 'Name', zh: '项目名称' })}
-          placeholder={t({ en: 'Research, writing, a course…', zh: '科研、写作、一门课程…' })}
-          leftSection={<ProjectsIcon size={18} />}
-          value={name}
-          maxLength={80}
-          required
-          withAsterisk={false}
-          data-autofocus
-          onChange={(event) => setName(event.currentTarget.value)}
-        />
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor={nameId}>
+            {t({ en: 'Project name', zh: '项目名称' })}
+          </label>
+          <div className={styles.nameShell}>
+            <button
+              type="button"
+              className={styles.nameIconButton}
+              aria-label={t({ en: 'Change project color', zh: '更改项目颜色' })}
+              title={t({ en: 'Change project color', zh: '更改项目颜色' })}
+              onClick={() => {
+                if (moreRef.current) moreRef.current.open = true;
+                requestAnimationFrame(() => colorInputRef.current?.focus());
+              }}
+            >
+              <ProjectsIcon size={20} style={{ color: color ?? undefined }} />
+            </button>
+            <input
+              id={nameId}
+              className={styles.nameControl}
+              placeholder={t({ en: 'Copenhagen Trip', zh: '哥本哈根之旅' })}
+              value={name}
+              maxLength={80}
+              required
+              data-autofocus
+              onChange={(event) => setName(event.currentTarget.value)}
+            />
+          </div>
+        </div>
         <div className={styles.note}>
-          <BulbIcon size={18} aria-hidden />
+          <span className={styles.noteIcon}>
+            <BulbRaysIcon size={20} aria-hidden />
+          </span>
           <p>
             {t({
-              en: 'Projects keep chats, files, and custom instructions together. Use one for ongoing work, or simply to keep things tidy.',
+              en: 'Projects keep chats, files, and custom instructions in one place. Use them for ongoing work, or just to keep things tidy.',
               zh: '项目功能可将聊天、文件和自定义指令集中保存。可将其用于持续进行的工作，或仅用于保持内容整洁有序。',
             })}
           </p>
         </div>
-        <details className={styles.more}>
+        <details className={styles.more} ref={moreRef}>
           <summary className={styles.moreSummary}>
             <span>{t({ en: 'More options', zh: '更多选项' })}</span>
             <ChevronDownIcon size={14} aria-hidden />
@@ -159,8 +183,9 @@ export function ProjectFormModal({ opened, project, t, onClose, initialName = ''
               classNames={{ label: styles.label, input: styles.colorInput }}
               label={t({ en: 'Color', zh: '颜色' })}
               type="color"
-              value={color}
+              value={color ?? '#c69a2d'}
               w={96}
+              ref={colorInputRef}
               onChange={(event) => setColor(event.currentTarget.value)}
             />
           </div>

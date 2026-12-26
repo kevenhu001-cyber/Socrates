@@ -59,7 +59,7 @@ import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
 import { Skeleton } from '../../ui/Skeleton';
 import { toast } from '../../ui/toast';
-import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
+import { shouldReduceMotion } from '../../lib/motionPreference';
 import { motion } from '../../lib/theme';
 import { HistoryReveal } from './HistoryReveal';
 import { IconButton } from '../../ui/IconButton';
@@ -77,7 +77,6 @@ import {
 } from './messages';
 import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import {
-  ChatModeSwitch,
   compactModelIdle,
   ComposerModelControls,
   ModelLookupNotice,
@@ -111,8 +110,10 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CodeIcon,
+  CollapseArrowsIcon,
   DiagramIcon,
   ExamsIcon,
+  ExpandArrowsIcon,
   FileTextIcon,
   ImageIcon,
   IncognitoIcon,
@@ -125,12 +126,12 @@ import {
   PencilIcon,
   PhotosIcon,
   PluginsIcon,
-  PlusIcon,
+  ComposerPlusIcon,
   ProjectsIcon,
   ReloadIcon,
   ResearchIcon,
   SearchIcon,
-  SendIcon,
+  ComposerSendIcon,
   ShareIcon,
   ProjectScopeIcon,
   StackIcon,
@@ -263,10 +264,13 @@ function markModeEntrance(node: HTMLElement | null) {
 
 function HomeTitle() {
   const t = useLanguage();
-  const chat = useChatOptions((state) => state.mode === 'chat');
-  const invitation = chat
-    ? t({ en: 'What would you like to talk about?', zh: '今天想聊点什么？' })
-    : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
+  const [invitationIndex] = useState(() => Math.floor(Math.random() * 4));
+  const invitation = [
+    t({ en: 'Ready when you are.', zh: '我随时准备好了。' }),
+    t({ en: 'What’s on your mind today?', zh: '今天你在想什么？' }),
+    t({ en: 'What’s on the agenda today?', zh: '今天有什么安排？' }),
+    t({ en: 'Where should we begin?', zh: '我们从哪里开始？' }),
+  ][invitationIndex];
   return (
     <div className={styles.homeGreeting}>
       <Title key={invitation} ref={markModeEntrance} order={1} className={styles.homeTitle}>
@@ -274,13 +278,6 @@ function HomeTitle() {
       </Title>
     </div>
   );
-}
-
-/* Keep the mode choice in the phone header and above the desktop invitation. */
-function HomeModeSwitch() {
-  const mobile = useMediaQuery('(max-width: 47.999em)');
-  if (mobile) return null;
-  return <ChatModeSwitch className={styles.homeModeSwitch} />;
 }
 
 function ThreadHeader({
@@ -385,7 +382,7 @@ function ThreadHeader({
               void navigate('/', { state: { newDraft: true }, viewTransition: true });
             }}
           >
-            <NewChatIcon size={20} />
+            <NewChatIcon size={16} />
           </IconButton>
           <Menu position="bottom-end" width={244} returnFocus={!findOpen}>
             <Menu.Target>
@@ -396,7 +393,7 @@ function ThreadHeader({
                 aria-label={t({ en: 'Conversation options', zh: '对话选项' })}
               >
                 <span className={styles.mobileThreadTitleText}>{title}</span>
-                <ChevronDownIcon size={16} aria-hidden />
+                <ChevronDownIcon size={12} aria-hidden />
               </button>
             </Menu.Target>
             <Menu.Dropdown className={styles.messageActionMenu} data-conversation-menu>
@@ -405,14 +402,6 @@ function ThreadHeader({
                   {title}
                 </Text>
               </Menu.Label>
-              <Menu.Item
-                leftSection={<NewChatIcon size={16} />}
-                onClick={() => {
-                  void navigate('/', { state: { newDraft: true }, viewTransition: true });
-                }}
-              >
-                {newChatLabel}
-              </Menu.Item>
               {parentPath && (
                 <Menu.Item component={Link} to={parentPath} leftSection={<BranchIcon size={16} />}>
                   {parentLabel}
@@ -869,7 +858,6 @@ function ConversationBody({
             {isEmpty ? (
               home && (
                 <div className={styles.home}>
-                  <HomeModeSwitch />
                   <HomeTitle />
                 </div>
               )
@@ -1493,6 +1481,25 @@ function ConversationComposer({
   const lineProbe = useRef<HTMLDivElement | null>(null);
   const inlineEditorWidth = useRef(0);
   const [multilineDraft, setMultilineDraft] = useState(false);
+  const [composerExpanded, setComposerExpanded] = useState(false);
+  useEffect(() => {
+    if (!multilineDraft) setComposerExpanded(false);
+  }, [multilineDraft]);
+  const expandedComposer = composerExpanded && multilineDraft;
+  /* The footer owns the composer's bottom anchoring. Mirroring expansion onto
+     it in a layout effect keeps the tall card anchored in the same commit;
+     a :has() rule can invalidate a frame late and visibly shift the card. */
+  useLayoutEffect(() => {
+    const footer = root.current?.closest('[data-chat-footer]');
+    const viewport = root.current?.closest('[data-chat-viewport]');
+    if (!(footer instanceof HTMLElement) || !(viewport instanceof HTMLElement)) return undefined;
+    footer.toggleAttribute('data-expanded-composer', expandedComposer);
+    viewport.toggleAttribute('data-expanded-composer', expandedComposer);
+    return () => {
+      footer.removeAttribute('data-expanded-composer');
+      viewport.removeAttribute('data-expanded-composer');
+    };
+  }, [expandedComposer]);
   // Measure after textarea sizing and the grid shape have both committed.
   // When the draft changes mid-transition, start from the visible height.
   useLayoutEffect(() => {
@@ -1634,7 +1641,7 @@ function ConversationComposer({
   const starter = presetForDirective(directive);
   const placeholder = incognito
     ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
-    : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
+    : t({ en: 'Ask ChatGPT', zh: '询问 ChatGPT' });
   const inputLabel = followUp
     ? t({ en: 'Follow up', zh: '继续提问' })
     : t({ en: 'Ask anything', zh: '有什么想问的？' });
@@ -1762,6 +1769,8 @@ function ConversationComposer({
               ? 'stacked'
               : undefined
           }
+          data-can-expand={multilineDraft || undefined}
+          data-expanded={expandedComposer || undefined}
           onClick={(event) => {
             // The blank part of the writing surface is also a target for the editor.
             const target = event.target;
@@ -1834,7 +1843,7 @@ function ConversationComposer({
               {...slash.inputProps}
               data-slot="input-group-control"
               minRows={1}
-              maxRows={draft ? 8 : 1}
+              maxRows={expandedComposer || multilineDraft ? undefined : draft ? 8 : 1}
               placeholder={project && !draft ? '' : composerPlaceholder}
               aria-label={inputLabel}
               submitMode={mobile ? 'ctrlEnter' : 'enter'}
@@ -1880,12 +1889,38 @@ function ConversationComposer({
             />
             <div ref={lineProbe} aria-hidden className={styles.lineProbe} />
           </div>
-          <div className={styles.composerModel}>
-            <ComposerModelControls
-              mobile={Boolean(mobile)}
-              docked={Boolean(followUp || conversation.running)}
-            />
-          </div>
+          {multilineDraft && (
+            <SdkButton
+              type="button"
+              color="secondary"
+              variant="ghost"
+              uniform
+              pill
+              className={styles.composerExpand}
+              data-composer-expand
+              aria-label={
+                expandedComposer ? t({ en: 'Collapse', zh: '收起' }) : t({ en: 'Expand', zh: '展开' })
+              }
+              title={
+                expandedComposer ? t({ en: 'Collapse', zh: '收起' }) : t({ en: 'Expand', zh: '展开' })
+              }
+              onClick={(event) => {
+                event.stopPropagation();
+                setComposerExpanded((current) => !current);
+                root.current?.querySelector('textarea')?.focus({ preventScroll: true });
+              }}
+            >
+              {expandedComposer ? <CollapseArrowsIcon size={20} /> : <ExpandArrowsIcon size={20} />}
+            </SdkButton>
+          )}
+          {!compactModel && (
+            <div className={styles.composerModel}>
+              <ComposerModelControls
+                mobile={Boolean(mobile)}
+                docked={Boolean(followUp || conversation.running)}
+              />
+            </div>
+          )}
           <div className={styles.composerContext}>
             {selectedConnectors.map((connector) => (
               <Button
@@ -1967,7 +2002,7 @@ function ConversationComposer({
                     className={styles.sendButton}
                     aria-label={t({ en: 'Send message', zh: '发送消息' })}
                   >
-                    <SendIcon size={20} data-no-autosize />
+                    <ComposerSendIcon size={20} data-no-autosize />
                   </SdkButton>
                 </ComposerPrimitive.Send>
               ) : (
@@ -1980,7 +2015,7 @@ function ConversationComposer({
                   disabled
                   aria-label={t({ en: 'Send message', zh: '发送消息' })}
                 >
-                  <SendIcon size={20} data-no-autosize />
+                  <ComposerSendIcon size={20} data-no-autosize />
                 </SdkButton>
               )}
             </AuiIf>
@@ -2148,7 +2183,6 @@ function AttachmentMenu({
   const t = useLanguage();
   const [open, { open: show, close }] = useDisclosure(false);
   const mobile = useMediaQuery('(max-width: 47.999em)');
-  const reduceMotion = useMotionSuppressed();
   const aui = useAui();
   const emptyThread = useAuiState((state) => state.thread.isEmpty);
   const research = presetForDirective(directive)?.id === 'research';
@@ -2437,8 +2471,8 @@ function AttachmentMenu({
         offset={placement?.offset ?? 4}
         transitionProps={{
           transition: toolsTransition,
-          duration: reduceMotion ? 0 : motion.overlay,
-          exitDuration: reduceMotion ? 0 : motion.fast,
+          duration: 0,
+          exitDuration: 0,
           timingFunction: 'var(--sc-ease-out)',
         }}
         onOpen={measureMenuAnchor}
@@ -2460,12 +2494,12 @@ function AttachmentMenu({
           dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
           itemIndicator: styles.menuChecked,
         }}
-        withInitialFocusPlaceholder={!mobile}
+        withInitialFocusPlaceholder={false}
         styles={{
           dropdown: {
             backgroundColor: 'var(--sc-tool-menu-bg)',
             borderColor: 'var(--sc-tool-menu-border)',
-            boxShadow: 'var(--sc-tool-menu-shadow)',
+            boxShadow: 'none',
           },
         }}
       >
@@ -2480,7 +2514,7 @@ function AttachmentMenu({
             className={styles.composerIconButton}
             aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
           >
-            <PlusIcon size={20} />
+            <ComposerPlusIcon size={20} />
           </SdkButton>
         </Menu.Target>
         <Menu.Dropdown

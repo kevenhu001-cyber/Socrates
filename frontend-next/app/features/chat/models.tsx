@@ -16,6 +16,7 @@ import {
   GearIcon,
   ImageIcon,
   SearchIcon,
+  ThinkingIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 import composerUi from './composerUi.module.css';
@@ -373,19 +374,25 @@ export function useModels() {
   };
 }
 
-// Capture the final layout in one commit, including the rail outside the chat tree.
+// A menu selection closes a portal over the workspace. The inline switch
+// already moves its own thumb and the new heading has a local CSS entrance.
 let modeTransition: ViewTransition | undefined;
 
-export function changeMode(next: 'chat' | 'tutor') {
+export function changeMode(next: 'chat' | 'tutor', source: 'menu' | 'inline') {
   const root = document.documentElement;
   modeTransition?.skipTransition();
   const apply = () => useChatOptions.getState().setMode(next);
-  if (!document.startViewTransition || shouldReduceMotion()) {
+  if (source === 'inline' || !document.startViewTransition || shouldReduceMotion()) {
+    modeTransition = undefined;
+    delete root.dataset.chatMotion;
     apply();
     return;
   }
   root.dataset.chatMotion = next;
-  const transition = document.startViewTransition(() => flushSync(apply));
+  const transition = document.startViewTransition(() => {
+    // A skipped transition can still run its update after a newer selection.
+    if (modeTransition === transition) flushSync(apply);
+  });
   modeTransition = transition;
   const finish = () => {
     if (modeTransition !== transition) return;
@@ -414,7 +421,7 @@ export function ChatModeSwitch({
       value={mode}
       onChange={(next) => {
         if (next !== 'chat' && next !== 'tutor') return;
-        changeMode(next);
+        changeMode(next, 'inline');
         onSelect?.();
       }}
       aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
@@ -461,7 +468,9 @@ function ModelPicker({
   const [offset, setOffset] = useState({ mainAxis: 6, crossAxis: 0 });
   const activeEffort = effortOptionId(reasoning, speed);
   const activeEffortIndex = effortOptions.findIndex((option) => option.id === activeEffort);
-  const effort = t(effortOptions.find((option) => option.id === activeEffort)!.label);
+  const selectedEffort = effortOptions[activeEffortIndex]!;
+  const effort = t(selectedEffort.label);
+  const triggerEffort = activeEffort === 'auto' ? t({ en: 'Think', zh: '思考' }) : effort;
   const effortLabel = t({ en: 'Reasoning effort', zh: '思考强度' });
   const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
   const modelTitle = model ? modelName(model) : t({ en: 'Choose a model', zh: '选择模型' });
@@ -572,8 +581,9 @@ function ModelPicker({
             title={triggerTitle}
           >
             <span className={styles.composerModelText}>
+              <ThinkingIcon className={styles.composerModelThinking} size={20} />
               <span className={styles.composerModelName}>{modelTitle}</span>
-              <span className={styles.composerModelMode}>{effort}</span>
+              <span className={styles.composerModelMode}>{triggerEffort}</span>
             </span>
           </UnstyledButton>
         ) : (
@@ -652,9 +662,9 @@ function ModelPicker({
               onClick={() => show('model')}
             >
               <span className={styles.effortValueLabel}>{modelTitle}</span>
-              <span className={styles.effortValueEffort}>{effort}</span>
               <ChevronRightIcon size={12} aria-hidden />
             </UnstyledButton>
+            <div className={styles.effortHeading}>{effortLabel}</div>
             <div
               className={styles.effortSlider}
               style={
@@ -665,19 +675,14 @@ function ModelPicker({
             >
               <div className={styles.effortTrack} aria-hidden="true">
                 <span className={styles.effortFill} />
-                {effortOptions.map((option, index) => (
-                  <span
-                    key={option.id}
-                    className={styles.effortDot}
-                    data-active={index <= activeEffortIndex || undefined}
-                    style={
-                      {
-                        '--effort-ratio': index / (effortOptions.length - 1),
-                      } as CSSProperties
-                    }
-                  />
-                ))}
                 <span className={styles.effortThumb} />
+              </div>
+              <div className={styles.effortLabels} aria-hidden="true">
+                {effortOptions.map((option) => (
+                  <span key={option.id} data-active={option.id === activeEffort || undefined}>
+                    {t(option.label)}
+                  </span>
+                ))}
               </div>
               <input
                 type="range"
@@ -688,7 +693,7 @@ function ModelPicker({
                 value={activeEffortIndex}
                 aria-label={effortLabel}
                 aria-valuetext={effort}
-                title={t(effortOptions.find((option) => option.id === activeEffort)!.hint)}
+                title={t(selectedEffort.hint)}
                 data-autofocus
                 onChange={(event) => {
                   const option = effortOptions[Number(event.currentTarget.value)];

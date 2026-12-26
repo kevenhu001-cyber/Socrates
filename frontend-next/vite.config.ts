@@ -173,6 +173,11 @@ const mantineShellModules = [
   'node_modules/@mantine/core/esm/components/Text/',
 ];
 
+// Number local classes in stylesheet order, never in route import order.
+// A per-file namespace keeps server and client names identical even when
+// their module graphs differ. Leave vendor selectors and keyframes readable.
+const classIds = new Map<string, Map<string, string>>();
+
 export default defineConfig({
   plugins: [
     localApiStub(),
@@ -185,11 +190,23 @@ export default defineConfig({
   ],
   css: {
     modules: {
-      // Scope locals by module, not source line: moving a rule shouldn't rename
-      // unrelated classes in both the stylesheet and its JS consumers.
-      generateScopedName(local, filename) {
+      generateScopedName(local, filename, css) {
         const path = relative(import.meta.dirname, filename).replaceAll('\\', '/');
-        return `_${hash('sha256', path, 'base64url').slice(0, 6)}_${local}`;
+        const prefix = hash('sha256', path, 'base64url').slice(0, 6);
+        if (
+          process.env.NODE_ENV !== 'production' ||
+          !path.startsWith('app/') ||
+          css.includes(`@keyframes ${local}`)
+        ) {
+          return `_${prefix}_${local}`;
+        }
+        let ids = classIds.get(path);
+        if (!ids) {
+          ids = new Map();
+          classIds.set(path, ids);
+        }
+        if (!ids.has(local)) ids.set(local, ids.size.toString(36));
+        return `_${prefix}${ids.get(local)}`;
       },
     },
   },

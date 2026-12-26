@@ -458,6 +458,7 @@ function Construction({ spec }: { spec: VizSpec }) {
           <path
             key={`curve-${index}`}
             className={styles.geoCurve}
+            data-geo-curve
             d={curve
               .map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`)
               .join(' ')}

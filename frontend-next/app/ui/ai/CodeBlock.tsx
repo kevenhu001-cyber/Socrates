@@ -1,12 +1,17 @@
 import { useState } from 'react';
-import { Group, VisuallyHidden } from '@mantine/core';
-import { Modal } from '../Modal';
-import { useDisclosure, useMediaQuery } from '@mantine/hooks';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { VisuallyHidden } from '@mantine/core';
 import hljs from 'highlight.js/lib/common';
 import powershell from 'highlight.js/lib/languages/powershell';
 import { IconButton } from '../IconButton';
-import { AlertIcon, CheckIcon, CodeIcon, CopyIcon, ExpandIcon } from '../icons';
+import {
+  AlertIcon,
+  CodeCopiedIcon,
+  CodeCopyIcon,
+  CodeIcon,
+  RunCodeIcon,
+  WrapCodeIcon,
+  WrappedCodeIcon,
+} from '../icons';
 import { useLanguage } from '../../lib/language';
 import { useCopyFeedback } from '../../lib/clipboard';
 import styles from '../../features/chat/chat.module.css';
@@ -28,37 +33,74 @@ function copyLabelFor(status: CopyStatus, t: ReturnType<typeof useLanguage>) {
 }
 
 function copyIconFor(status: CopyStatus) {
-  if (status === 'copied') return CheckIcon;
+  if (status === 'copied') return CodeCopiedIcon;
   if (status === 'failed') return AlertIcon;
-  return CopyIcon;
+  return CodeCopyIcon;
+}
+
+const languageNames: Record<string, string> = {
+  bash: 'Bash',
+  c: 'C',
+  cpp: 'C++',
+  csharp: 'C#',
+  css: 'CSS',
+  go: 'Go',
+  html: 'HTML',
+  java: 'Java',
+  javascript: 'JavaScript',
+  js: 'JavaScript',
+  json: 'JSON',
+  jsx: 'JSX',
+  markdown: 'Markdown',
+  php: 'PHP',
+  plaintext: 'Plain text',
+  python: 'Python',
+  ruby: 'Ruby',
+  rust: 'Rust',
+  scss: 'SCSS',
+  sh: 'Bash',
+  sql: 'SQL',
+  ts: 'TypeScript',
+  tsx: 'TSX',
+  typescript: 'TypeScript',
+  xml: 'XML',
+  yaml: 'YAML',
+  yml: 'YAML',
+};
+
+function codeLanguageLabel(language?: string) {
+  if (!language) return undefined;
+  const key = language.toLowerCase();
+  if (languageNames[key]) return languageNames[key];
+  const highlighted = hljs.getLanguage(key)?.name;
+  if (highlighted) return highlighted.split(',')[0];
+  return language.charAt(0).toUpperCase() + language.slice(1);
 }
 
 export function CodeBlockHeader({ language, code, label: title }: Readonly<CodeBlockProps>) {
   const t = useLanguage();
-  const [expanded, modal] = useDisclosure(false);
   const [wrap, setWrap] = useState(false);
-  const wrapLabel = t({ en: 'Wrap lines', zh: '自动换行' });
-  // The inline sheet and full-screen reader share the same reading preference.
-  // Leave short snippets free of an action that would have no visible effect.
-  const wrapAction = /[^\r\n]{32}/.test(code) && (
-    <Button
-      type="button"
-      color="secondary"
-      variant={wrap ? 'soft' : 'ghost'}
-      size="sm"
-      className={block.wrapAction}
+  const wrapLabel = t({ en: 'Enable word wrap', zh: '启用自动换行' });
+  // The inline sheet keeps one persistent wrapping preference while open.
+  const WrapStatusIcon = wrap ? WrappedCodeIcon : WrapCodeIcon;
+  const wrapAction = (
+    <IconButton
+      compact
+      className={styles.codeAction}
+      aria-label={wrapLabel}
+      title={wrapLabel}
       aria-pressed={wrap}
       onClick={() => setWrap(!wrap)}
     >
-      {wrapLabel}
-    </Button>
+      <WrapStatusIcon size={20} />
+    </IconButton>
   );
-  const mobile = useMediaQuery('(max-width: 47.999em)');
   const { status, copy } = useCopyFeedback();
-  const heading = title || language || t({ en: 'Code', zh: '代码' });
+  const heading = title || codeLanguageLabel(language) || t({ en: 'Code', zh: '代码' });
   const label = copyLabelFor(status, t);
   const CopyStatusIcon = copyIconFor(status);
-  const expand = t({ en: 'Expand code', zh: '展开代码' });
+  const runnable = ['py', 'python'].includes(language?.toLowerCase() ?? '');
+  const runLabel = t({ en: 'Run code', zh: '运行代码' });
   return (
     <div
       data-slot="code-block-header"
@@ -66,68 +108,38 @@ export function CodeBlockHeader({ language, code, label: title }: Readonly<CodeB
       data-language={language || undefined}
       data-wrap={wrap || undefined}
     >
-      <span className={styles.codeLanguage}>
-        <CodeIcon size={18} aria-hidden />
+      <span className={styles.codeLanguage} data-slot="code-language">
+        <CodeIcon size={20} aria-hidden />
         {heading}
       </span>
-      <Group gap={2} wrap="nowrap" className={block.actions}>
+      <div className={block.actions}>
         {wrapAction}
         <IconButton
           compact
           className={styles.codeAction}
-          aria-label={expand}
-          title={expand}
-          onClick={modal.open}
-        >
-          <ExpandIcon size={16} />
-        </IconButton>
-        <IconButton
-          compact
-          className={styles.codeAction}
+          data-copy-status={status}
           onClick={() => void copy(code)}
           aria-label={label}
           title={label}
         >
-          <CopyStatusIcon size={16} />
+          <CopyStatusIcon size={20} />
         </IconButton>
-      </Group>
-      {!expanded && (
-        <output>
-          <VisuallyHidden>{status === 'idle' ? '' : label}</VisuallyHidden>
-        </output>
-      )}
-      <Modal
-        opened={expanded}
-        onClose={modal.close}
-        size="lg"
-        fullScreen={mobile}
-        classNames={{
-          content: block.preview,
-          header: block.previewHeader,
-          close: block.previewClose,
-        }}
-        title={heading}
-        closeButtonProps={{ 'aria-label': t({ en: 'Close code preview', zh: '关闭代码预览' }) }}
-      >
-        <Group justify="flex-end" mb="sm">
-          {wrapAction}
-          <Button
+        {runnable && (
+          <button
             type="button"
-            color="secondary"
-            variant="soft"
-            pill
-            size="sm"
-            onClick={() => void copy(code)}
+            className={`${styles.codeAction} ${styles.codeRunAction}`}
+            data-compact
+            disabled
+            aria-label={runLabel}
           >
-            <CopyStatusIcon size={15} />
-            {label}
-          </Button>
-          <VisuallyHidden aria-live="polite">{status === 'idle' ? '' : label}</VisuallyHidden>
-        </Group>
-        <pre className={styles.expandedCode} data-wrap={wrap || undefined}>
-          <HighlightedCode language={language ?? ''} code={code} />
-        </pre>
-      </Modal>
+            <RunCodeIcon size={20} />
+            <span>{t({ en: 'Run', zh: '运行' })}</span>
+          </button>
+        )}
+      </div>
+      <output>
+        <VisuallyHidden>{status === 'idle' ? '' : label}</VisuallyHidden>
+      </output>
     </div>
   );
 }

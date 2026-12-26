@@ -23,9 +23,6 @@
 .composerIconButton svg {
   transition: transform var(--sc-motion-fast) var(--sc-ease-out);
 }
-.composerIconButton[aria-expanded='true'] svg {
-  transform: rotate(45deg);
-}
 .threadActions {
   grid-column: 3;
   min-width: 0;
@@ -288,7 +285,7 @@
   flex: none;
   width: 186px;
   height: 36px;
-  margin-block-end: 20px;
+  margin-block-end: var(--sc-sp-4);
   padding: 0 2px;
   white-space: nowrap;
 }
@@ -561,6 +558,7 @@
 }
 .sendControl {
   grid-area: send;
+  margin-inline-start: 8px;
 }
 /* Trailing icon controls use the muted tertiary rung, like the reference
    composer's attach/dictate glyphs. */
@@ -987,13 +985,6 @@
   overflow: visible;
 }
 
-/* Once a draft exists, the trailing pair gives priority
-   to Send and the microphone leaves the composer. Voice input can still
-   start from an empty draft. */
-.composer[data-draft]:not([data-voice]) :is([data-dictation-trigger], [data-voice-shortcut]) {
-  display: none;
-}
-
 .composerContext {
   grid-area: context;
   display: flex;
@@ -1187,8 +1178,7 @@
   background: color-mix(in srgb, var(--sc-composer-bg) 92%, var(--sc-text));
 }
 
-/* Composer model entry inside the message box: a quiet pill showing the
-   model name and current thinking level, opening the slider card. */
+/* The composer shows effort. Its popover exposes the full model name. */
 .composerModelTrigger {
   display: inline-flex;
   align-items: center;
@@ -1197,6 +1187,7 @@
   max-width: 100%;
   min-height: 36px;
   padding: 0;
+  border: 1px solid transparent;
   border-radius: var(--sc-radius-pill);
   background: transparent;
   color: var(--sc-composer-icon-muted);
@@ -1215,6 +1206,10 @@
   border-radius: inherit;
   background: transparent;
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.composerModelThinking {
+  flex: none;
+  color: inherit;
 }
 .composerModelName {
   min-width: 0;
@@ -1248,78 +1243,85 @@
   max-block-size: none;
   overflow: visible;
 }
-.modelSettingsPanel[data-view='effort'] {
-  align-items: center;
-  gap: var(--sc-sp-3);
-  padding: var(--sc-sp-3-5) var(--sc-sp-4) var(--sc-sp-4);
-}
 .effortValuePill {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--sc-sp-1);
+  justify-content: space-between;
+  gap: var(--sc-sp-2);
   min-height: var(--sc-control);
-  padding-inline: var(--sc-sp-3);
-  border-radius: var(--sc-radius-control);
-  background: var(--sc-hover);
-  color: var(--picker-ink);
-  font-size: var(--sc-fs-base);
+  padding-inline: var(--sc-sp-2);
+  border-radius: var(--sc-radius-row);
+  color: var(--sc-text);
+  font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
-  line-height: var(--sc-leading-snug);
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .effortValuePill:is(:hover, :focus-visible) {
-  background: var(--sc-active);
+  background: var(--sc-hover);
 }
 .effortValuePill > svg {
   flex: none;
-  color: var(--picker-muted);
+  color: var(--sc-dimmed);
 }
+.effortValueLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.effortHeading {
+  border-top: 1px solid var(--sc-line);
+  margin-top: var(--sc-sp-1);
+  padding: var(--sc-sp-3) var(--sc-sp-2) var(--sc-sp-1);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+}
+/* Four equal touch zones. The native thumb is one zone wide, so both
+   endpoints and both inner stops land on the centers of their labels. */
 .effortSlider {
+  container-type: inline-size;
   position: relative;
-  width: 100%;
-  height: 28px;
+  min-height: var(--sc-control-touch);
+  padding-block: 28px var(--sc-sp-1);
 }
 .effortTrack {
   position: absolute;
-  inset: 4px 0;
+  top: 12px;
+  inset-inline: 12.5%;
+  height: 4px;
   border-radius: var(--sc-radius-pill);
-  background: color-mix(in srgb, var(--sc-text) 14%, transparent);
+  background: var(--sc-line-strong);
 }
 .effortFill {
   position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: calc(13px + (100% - 26px) * var(--effort-ratio, 0));
+  inset: 0;
+  transform-origin: left;
+  transform: scaleX(var(--effort-ratio));
   border-radius: inherit;
   background: var(--sc-action);
 }
-.effortDot {
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline-start: calc(13px + (100% - 26px) * var(--effort-ratio, 0));
-  width: 4px;
-  height: 4px;
-  translate: -50% -50%;
-  border-radius: var(--sc-radius-circle);
-  background: color-mix(in srgb, var(--sc-text) 32%, transparent);
-}
-.effortDot[data-active] {
-  background: color-mix(in srgb, var(--sc-on-saturated) 55%, transparent);
-}
 .effortThumb {
   position: absolute;
-  inset-block-start: 50%;
-  inset-inline-start: calc(13px + (100% - 26px) * var(--effort-ratio, 0));
-  width: 26px;
-  height: 26px;
+  top: 50%;
+  left: 0;
+  transform: translateX(calc(75cqi * var(--effort-ratio)));
+  width: 16px;
+  height: 16px;
   translate: -50% -50%;
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-circle);
   background: var(--sc-slider-thumb);
   box-shadow: var(--sc-shadow-compact-control);
-  pointer-events: none;
-  transition: box-shadow var(--sc-motion-fast) var(--sc-ease-out);
+}
+.effortLabels {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  color: var(--sc-faint);
+  font-size: var(--sc-fs-xs);
+  text-align: center;
+}
+.effortLabels [data-active] {
+  color: var(--sc-text);
+  font-weight: var(--sc-weight-medium);
 }
 .effortInput {
   position: absolute;
@@ -1328,25 +1330,39 @@
   height: 100%;
   margin: 0;
   appearance: none;
-  -webkit-appearance: none;
   background: transparent;
   opacity: 0;
   cursor: pointer;
 }
 .effortInput::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 26px;
-  height: 26px;
+  width: 25cqi;
+  height: var(--sc-control-touch);
 }
 .effortInput::-moz-range-thumb {
-  width: 26px;
-  height: 26px;
+  width: 25cqi;
+  height: var(--sc-control-touch);
   border: 0;
 }
 .effortSlider:has(.effortInput:focus-visible) .effortThumb {
-  box-shadow:
-    0 0 0 2px var(--sc-focus),
-    var(--sc-shadow-compact-control);
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .effortSlider:not(:active) :is(.effortThumb, .effortFill) {
+    transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+  }
+}
+@media (forced-colors: active) {
+  .effortTrack {
+    background: GrayText;
+  }
+  .effortThumb {
+    background: Highlight;
+  }
+  .effortLabels [data-active] {
+    text-decoration: underline;
+  }
 }
 .modelSettingsLabel {
   padding: var(--sc-sp-2) 9px var(--sc-sp-1);
@@ -1385,12 +1401,12 @@
 
 .sendButton {
   --button-ring-color: var(--sc-focus);
-  --color-background-primary-solid: var(--sc-composer-send);
-  --color-background-primary-solid-hover: var(--sc-composer-send-hover);
-  --color-background-primary-solid-active: var(--sc-composer-send-active);
-  --color-text-primary-solid: var(--sc-composer-send-ink);
-  --color-background-disabled: var(--sc-composer-send);
-  --color-text-disabled: var(--sc-composer-send-ink);
+  --color-background-primary-solid: var(--sc-action);
+  --color-background-primary-solid-hover: var(--sc-action-hover);
+  --color-background-primary-solid-active: var(--sc-action-hover);
+  --color-text-primary-solid: var(--sc-action-text);
+  --color-background-disabled: var(--sc-action);
+  --color-text-disabled: var(--sc-action-text);
 }
 .sendButton:disabled {
   opacity: 0.5;
@@ -1535,6 +1551,16 @@
 .virtualRow:not([data-index='0']) .message[data-author='user'] {
   margin-block-start: calc(var(--sc-sp-12) + var(--sc-sp-3));
 }
+.transcript
+  > .message
+  ~ .message[data-author='assistant']:has([data-assistant-parts] > [data-turn-summary]:first-child),
+.virtualRow:not([data-index='0'])
+  .message[data-author='assistant']:has([data-assistant-parts] > [data-turn-summary]:first-child) {
+  margin-block-start: 0;
+}
+.message[data-author='assistant']:has([data-assistant-parts] > [data-turn-summary]:first-child) {
+  padding-block-start: 0;
+}
 
 /* Floating single-row pill in the browser-find mold: it rides the top edge
    of the transcript without a full-width chrome strip. */
@@ -1627,9 +1653,9 @@
 }
 
 .message[data-author='user'] {
-  align-self: flex-end;
-  width: fit-content;
-  max-width: min(70%, 42rem);
+  align-self: stretch;
+  width: 100%;
+  max-width: none;
 }
 
 .userMessage,
@@ -1643,10 +1669,10 @@
   /* Find highlights sit on the same navy surface in both color schemes. */
   --sc-find-ink: var(--sc-bubble-text);
   width: fit-content;
-  max-width: 100%;
+  max-width: min(70%, 42rem);
   margin-inline-start: auto;
   padding: var(--sc-sp-2-5) var(--sc-sp-4);
-  line-height: var(--sc-leading-prose);
+  line-height: var(--sc-leading-normal);
   border-radius: var(--sc-radius-bubble);
   background: var(--sc-bubble, var(--sc-soft));
   color: var(--sc-bubble-text, inherit);
@@ -1656,7 +1682,7 @@
 
 /* Ignore Markdown's inter-block whitespace while preserving typed line breaks. */
 .userMessage .markdown {
-  line-height: inherit;
+  line-height: var(--sc-leading-prose);
   white-space: normal;
 }
 .userMessage .markdown p {
@@ -1672,7 +1698,8 @@
    so the message asks for the full transcript row and the bubble returns to
    the right edge. */
 .dayDivider {
-  display: block;
+  display: flex;
+  justify-content: center;
   width: 100%;
   padding-block: var(--sc-sp-4);
   text-align: center;
@@ -1680,8 +1707,12 @@
   line-height: 20px;
   color: var(--sc-faint);
 }
+.dayDivider time {
+  display: block;
+  line-height: 20px;
+}
 .dayDividerLead {
-  font-weight: var(--sc-weight-medium);
+  font-weight: inherit;
 }
 .message[data-author='user']:has(> .dayDivider) {
   width: 100%;
@@ -1699,14 +1730,14 @@
 
 .markdown {
   font-size: inherit;
+  line-break: strict;
   line-height: var(--sc-leading-prose);
-  overflow-wrap: break-word;
-  text-rendering: optimizeLegibility;
+  overflow-wrap: anywhere;
 }
 
 .assistantMessage .markdown:not([data-rich-text]) {
   font-size: var(--sc-fs-body);
-  line-height: var(--sc-leading-prose);
+  line-height: 26px;
 }
 
 /* Tool boundaries split a single answer into multiple Markdown roots. */
@@ -1799,26 +1830,42 @@
   color: var(--sc-text);
   background: var(--sc-active);
 }
-/* Reading prose links stay in the text ink with a dotted rule; the blue
-   underline is reserved for chrome outside the reading column. */
+/* Assistant prose links use the reference inline-mention treatment: accent
+   medium-weight text at rest, with a fine dashed underline only on hover. */
 .markdown a:not(.citationLink) {
-  color: inherit;
-  text-decoration: underline dotted var(--sc-faint);
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 3px;
+  color: var(--sc-md-link);
+  font-weight: var(--sc-weight-medium);
+  text-decoration-line: none;
 }
-.markdown a:not(.citationLink):is(:hover, :focus-visible) {
-  text-decoration-color: currentColor;
+.markdown a:not(.citationLink):hover {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 0.5px;
+  text-underline-offset: 2px;
+}
+.message[data-author='user'] .markdown a:not(.citationLink) {
+  color: inherit;
 }
 .markdown :where(p, ul, ol) {
-  margin-block: var(--sc-sp-2) 0;
+  margin: 0;
 }
-.markdown :where(blockquote, .tableScroll) {
-  margin-block: var(--sc-sp-4) 0;
+.markdown .tableContainer {
+  margin-block-start: var(--sc-sp-4);
 }
 /* Keep earlier lines fixed when a streamed paragraph gains another word. */
 .markdown p {
+  margin-block-end: var(--sc-sp-1);
   text-wrap: wrap;
+}
+.markdown > p:not(:first-child) {
+  margin-block-start: var(--sc-sp-2);
+}
+.markdown > p + p:not(:first-child) {
+  margin-block: var(--sc-sp-4);
+}
+.markdown > :is(h1, h2, h3) + p:not(:first-child),
+.markdown > p + :is(ul, ol) {
+  margin-block-start: 0;
 }
 .markdown :where(strong, b) {
   font-weight: var(--sc-weight-bold);
@@ -1837,38 +1884,53 @@
   background: color-mix(in srgb, var(--sc-action) 18%, transparent);
   color: var(--sc-text);
 }
-/* Transcript markdown: H2 18/28 at 600, 16/26 body
-   headings below it, lists 32px from the reading edge with no marker dimming. */
+/* Transcript markdown: H2 20/28 at 600, 16/26 body
+   headings below it, lists 26px from the reading edge with no marker dimming. */
 .markdown :where(h1, h2, h3, h4, h5, h6) {
-  margin-block: var(--sc-sp-6) 0;
+  margin-block: var(--sc-sp-4) 0;
   color: var(--sc-text);
   font-weight: var(--sc-weight-bold);
-  letter-spacing: 0;
+  letter-spacing: normal;
   scroll-margin-block-start: var(--sc-sp-8);
-  text-wrap: balance;
+  text-wrap: wrap;
 }
 .markdown h1 {
-  font-size: var(--sc-fs-xl);
-  line-height: var(--sc-leading-snug);
+  margin-block-end: var(--sc-sp-2);
+  font-size: var(--sc-fs-2xl);
+  line-height: 2rem;
 }
 .markdown h2 {
-  font-size: var(--sc-fs-lg);
+  margin-block-end: var(--sc-sp-1);
+  font-size: var(--sc-fs-xl);
   line-height: var(--sc-leading-heading);
 }
 .markdown h3 {
-  font-size: var(--sc-fs-base);
-  line-height: var(--sc-leading-prose);
+  margin-block-end: var(--sc-sp-1);
+  font-size: var(--sc-fs-lg);
+  line-height: var(--sc-leading-heading);
 }
-.markdown :where(h4, h5, h6) {
+.markdown h4 {
   font-size: var(--sc-fs-base);
-  line-height: var(--sc-leading-prose);
+  line-height: 1.5rem;
 }
-.markdown :where(ol, ul) {
-  padding-inline-start: var(--sc-sp-8);
+.markdown :where(h5, h6) {
+  margin-block: 0;
+  font-size: var(--sc-fs-base);
+  line-height: 26px;
+}
+.markdown ul {
+  padding-inline-start: 1.625rem;
+}
+.markdown ol {
+  padding-inline-start: max(1.625rem, (var(--markdown-list-digits, 1) + 2) * 1ch);
+  font-weight: var(--sc-weight-bold);
+}
+.markdown ol > li {
+  font-weight: var(--sc-weight-regular);
 }
 .markdown li {
-  padding-inline-start: var(--sc-sp-1);
-  margin-inline-start: calc(-1 * var(--sc-sp-1));
+  padding-inline-start: var(--sc-sp-1-5);
+  margin-inline-start: 0;
 }
 .markdown li + li {
   margin-top: 0;
@@ -1876,34 +1938,91 @@
 .markdown li > p {
   margin-block: 0;
 }
+.markdown li > p + p {
+  margin-block-start: var(--sc-sp-4);
+}
 .markdown li > :where(ul, ol) {
-  margin-block: var(--sc-sp-1) 0;
+  margin-block: 0;
 }
 .markdown li::marker {
   color: inherit;
+  font-weight: var(--sc-weight-bold);
 }
-.markdown li:has(> input[type='checkbox']) {
+.markdown ul:global(.contains-task-list) {
+  padding-inline-start: 0;
   list-style: none;
 }
-.markdown input[type='checkbox'] {
-  margin: 0 0.42em 0 -1.35em;
-  accent-color: var(--sc-action);
-  vertical-align: -0.08em;
+.markdown li:global(.task-list-item) {
+  --markdown-task-checkbox-margin: 0;
+  padding-inline-start: 0;
+  list-style: none;
+}
+.markdown li:global(.task-list-item):has(> p) {
+  --markdown-task-checkbox-margin: var(--sc-sp-1);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.markdown li:global(.task-list-item) > :first-child {
+  margin-block-start: var(--markdown-task-checkbox-margin);
+}
+.markdown li:global(.task-list-item) > :not(:first-child) {
+  grid-column: 2;
+}
+.taskCheckbox {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: 14px;
+  block-size: 14px;
+  flex-shrink: 0;
+  margin-inline-end: var(--sc-sp-1-5);
+  vertical-align: -2px;
+  border: 1px solid var(--sc-line-strong);
+  border-radius: 4px;
+  color: var(--sc-text);
+  box-shadow: var(--sc-shadow-xs);
+  cursor: default;
+}
+.taskCheckbox[data-state='checked'] {
+  background: var(--sc-task-checkbox-checked);
+}
+.taskCheckboxInput {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.taskCheckboxIcon {
+  inline-size: 12px;
+  block-size: 12px;
+  fill: currentColor;
+}
+.taskCheckbox[data-state='unchecked'] .taskCheckboxIcon {
+  visibility: hidden;
 }
 .markdown blockquote {
   position: relative;
-  margin-inline: 0;
-  padding: 0 0 0 var(--sc-sp-4);
+  margin: 0 0 var(--sc-sp-2);
+  padding: var(--sc-sp-2) 0 var(--sc-sp-2) var(--sc-sp-6);
   border: 0;
   color: inherit;
+  line-height: 1.5rem;
 }
 .markdown blockquote::before {
   content: '';
   position: absolute;
-  inset-block: 0;
+  inset-block: var(--sc-sp-2);
   inset-inline-start: 0;
   width: 4px;
-  border-inline: 2px solid var(--sc-quote-bar, var(--sc-line));
+  border-radius: 2px;
+  background: var(--sc-quote-bar, var(--sc-line-strong));
+}
+.markdown blockquote > p {
+  margin-block: 0;
+  line-height: 26px;
 }
 .markdown blockquote > :first-child {
   margin-block-start: 0;
@@ -1912,9 +2031,14 @@
   margin-block-end: 0;
 }
 .markdown hr {
-  margin-block: var(--sc-sp-6);
+  clear: both;
+  height: 0;
+  margin-block: 1.75rem;
   border: 0;
-  border-top: 1px solid var(--sc-line);
+  border-top: 1px solid var(--sc-line-strong);
+}
+.markdown hr + * {
+  margin-block-start: 0;
 }
 .markdown > :first-child {
   margin-block-start: 0;
@@ -1934,7 +2058,7 @@
     .markdown[aria-busy='true']
     > :where(ol, ul):last-child
     > li:last-child {
-    animation: stream-block-in var(--sc-motion-standard) var(--sc-ease-out);
+    animation: stream-block-in 150ms cubic-bezier(0.37, 0.55, 0.86, 0.88);
   }
   /* The streaming caret breathes on the activity pulse cadence, so a
      provider pause still reads as alive instead of stalled. */
@@ -1956,7 +2080,7 @@
 
 @keyframes stream-block-in {
   from {
-    opacity: 0.55;
+    opacity: 0;
   }
   to {
     opacity: 1;
@@ -1990,21 +2114,21 @@
    from capture-phase scroll events and clears it once scrolling stops. The
    thin gutter stays reserved either way, so the thumb fading in never
    reflows the block. */
-.markdown :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html)) {
+.markdown :is(pre, .tableScroll, :global(.katex-display)) {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
-.markdown :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))[data-scrolling] {
+.markdown :is(pre, .tableScroll, :global(.katex-display))[data-scrolling] {
   scrollbar-color: color-mix(in srgb, var(--sc-text) 16%, transparent) transparent;
 }
 /* Safari only learned scrollbar-color in 26.2; everywhere older the
    pseudo-elements below paint the same hidden-until-scrolled bar. */
-.markdown :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))::-webkit-scrollbar {
+.markdown :is(pre, .tableScroll, :global(.katex-display))::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 .markdown
-  :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))::-webkit-scrollbar-thumb {
+  :is(pre, .tableScroll, :global(.katex-display))::-webkit-scrollbar-thumb {
   border-radius: var(--sc-radius-pill);
   background: transparent;
 }
@@ -2012,8 +2136,7 @@
   :is(
     pre,
     .tableScroll,
-    :global(.katex-display),
-    :global(.katex-html)
+    :global(.katex-display)
   )[data-scrolling]::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--sc-text) 16%, transparent);
 }
@@ -2029,43 +2152,208 @@
   line-height: 1.6;
 }
 .markdown :not(pre) > code {
-  padding: 0.05em 0.28em;
+  display: inline;
+  padding: 1px 6px;
   border: 0;
   border-radius: var(--sc-radius-inline-code);
   background: var(--sc-inline-code-bg, var(--sc-soft));
   color: inherit;
   font-family: var(--sc-font-mono);
-  font-size: 0.93em;
-  font-weight: var(--sc-weight-medium);
+  font-size: 0.92em;
+  font-weight: var(--sc-weight-regular);
   overflow-wrap: anywhere;
+  word-break: break-word;
+  box-decoration-break: clone;
 }
 .markdown .tableScroll {
   scrollbar-gutter: auto;
 }
-.markdown table {
+.markdown .tableContainer {
+  position: relative;
   width: 100%;
-  border-collapse: collapse;
+  min-width: 100%;
+}
+/* Let the pointer travel from the table into the actions floating one block
+   above it without dropping the hover state. */
+.markdown .tableContainer:hover::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: var(--sc-sp-4);
+}
+.markdown .tableContainer:hover .tableActionsPill {
+  opacity: 1;
+  pointer-events: auto;
+}
+.tableActions {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 100%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--sc-sp-1);
+  width: fit-content;
+  color: var(--sc-faint);
+  pointer-events: none;
+  user-select: none;
+}
+.tableActionsPill {
+  --table-action-ring: rgb(0 0 0 / 10%);
+  display: flex;
+  align-items: center;
+  gap: var(--sc-sp-1);
+  padding: 2px;
+  border: 0;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-canvas);
+  box-shadow:
+    0 0 0 1px var(--table-action-ring),
+    0 1px 2px -1px rgb(0 0 0 / 8%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+}
+:global([data-mantine-color-scheme='dark']) .tableActionsPill {
+  --table-action-ring: rgb(255 255 255 / 15%);
+}
+.tableActionsPill:focus-within,
+.tableActionsPill:has([aria-expanded='true']),
+.tableContainer:focus-within .tableActionsPill {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (forced-colors: active) {
+  .tableActionsPill {
+    border: 1px solid ButtonBorder;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.tableAction {
+  min-width: var(--sc-control);
+  min-height: var(--sc-control);
+  color: var(--sc-message-action-ink);
+}
+.tableAction:hover {
+  background: var(--sc-hover);
+  color: var(--sc-text);
+}
+.tableAction[data-copy-status='copied'] {
+  color: var(--sc-text);
+}
+.tableInner {
+  flex-shrink: 0;
+  width: fit-content;
+  min-width: 100%;
+}
+.tableScroll {
+  --table-fade-left: 0px;
+  --table-fade-right: 0px;
+  display: flex;
+}
+.tableContainer[data-scrollable] > .tableScroll {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black var(--table-fade-left),
+    black calc(100% - var(--table-fade-right)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black var(--table-fade-left),
+    black calc(100% - var(--table-fade-right)),
+    transparent 100%
+  );
+}
+.tablePreview {
+  max-width: min(70rem, 100%);
+  overflow: hidden;
+  background: var(--sc-float);
+}
+.tablePreviewBody {
+  display: flex;
+  min-height: 0;
+  padding: var(--sc-sp-8) 0;
+}
+@media (min-width: 40rem) {
+  .tablePreviewBody {
+    padding-inline: var(--sc-sp-8);
+  }
+}
+.tablePreviewScroller {
+  width: 100%;
+  min-width: 0;
+  overflow: auto;
+}
+.markdown table {
+  width: fit-content;
+  min-width: 100%;
+  border-collapse: separate;
   border-spacing: 0;
   font-size: var(--sc-fs-md);
+  font-variant-numeric: tabular-nums;
   line-height: var(--sc-leading-table);
 }
+.markdown [data-col-size='sm'] {
+  min-width: calc(var(--sc-content-width) * 4 / 24);
+  max-width: calc(var(--sc-content-width) * 6 / 24);
+}
+.markdown [data-col-size='md'] {
+  min-width: calc(var(--sc-content-width) * 6 / 24);
+  max-width: calc(var(--sc-content-width) * 8 / 24);
+}
+.markdown [data-col-size='lg'] {
+  min-width: calc(var(--sc-content-width) * 8 / 24);
+  max-width: calc(var(--sc-content-width) * 12 / 24);
+}
+.markdown [data-col-size='xl'] {
+  min-width: calc(var(--sc-content-width) * 14 / 24);
+  max-width: calc(var(--sc-content-width) * 18 / 24);
+}
+.markdown td[data-numeric] {
+  min-width: calc(3ch + var(--sc-sp-6));
+  max-width: none;
+  white-space: nowrap;
+}
+.markdown :is(th, td)[align='left'] {
+  text-align: left;
+}
+.markdown :is(th, td)[align='center'] {
+  text-align: center;
+}
+.markdown :is(th, td)[align='right'] {
+  text-align: right;
+}
 .markdown :where(th, td) {
-  padding: var(--sc-sp-2);
-  border-block-end: 1px solid var(--sc-table-rule, var(--sc-line-soft));
+  max-width: calc(var(--sc-content-width) * 0.75);
+  padding: 0 var(--sc-sp-6) 0 0;
+  border-block-end: 0;
+  overflow-wrap: break-word;
   text-align: start;
+  unicode-bidi: plaintext;
   vertical-align: top;
+  white-space: normal;
+  word-break: normal;
 }
 .markdown th {
+  padding-block: var(--sc-sp-2);
+  border-block-end: 1px solid var(--sc-line-strong);
   font-weight: var(--sc-weight-bold);
+  line-height: 1rem;
+}
+.markdown td {
+  padding-block: var(--sc-sp-2-5);
+}
+.markdown tbody tr:not(:last-child) td {
+  border-block-end: 1px solid var(--sc-table-rule, var(--sc-line-soft));
 }
 .markdown tbody tr:last-child td {
   border-block-end: 0;
-}
-.markdown .tableScroll :where(th, td):first-child {
-  padding-inline-start: 0;
-}
-.markdown :where(th, td):last-child {
-  padding-inline-end: 0;
+  padding-block-end: var(--sc-sp-6);
 }
 .markdown img {
   max-width: 100%;
@@ -2073,24 +2361,23 @@
   border-radius: var(--sc-radius-image);
   vertical-align: middle;
 }
+.markdownImage {
+  display: block;
+  margin-block: var(--sc-sp-3);
+  object-fit: contain;
+}
 .markdown :global(.katex) {
   color: var(--sc-text);
-  font-size: 1.04em;
   text-rendering: auto;
 }
 .markdown :global(.katex-display) {
-  margin-block: var(--sc-sp-4);
-  padding: var(--sc-sp-2-5) var(--sc-sp-2);
-  border-radius: var(--sc-radius-control);
-}
-.markdown :global(.katex-display) > :global(.katex) {
-  display: block;
-  padding-inline: var(--sc-sp-1);
-  text-align: center;
-}
-.markdown :global(.katex-display) :global(.katex-html) {
-  overflow-x: auto;
-  overflow-y: hidden;
+  display: flow-root;
+  max-width: 100%;
+  margin-block: 0;
+  padding-block: var(--sc-sp-4);
+  overflow: auto hidden;
+  font-size: var(--sc-fs-base);
+  line-height: 1.625;
 }
 .markdown :global(.katex-error) {
   color: var(--sc-text-danger);
@@ -2385,8 +2672,8 @@
 
 /* Reserve an action row while generating so its arrival does not shift the scrollport. */
 .bottom {
-  /* Message action row: 32px visual targets with 20px glyphs and a
-     4px gap on desktop; phones keep 44px touch targets. */
+  /* Message action row: 32px visual targets with 20px glyphs and no
+     inter-button gap on desktop or phone. */
   --turn-action-size: var(--sc-control-small);
   --turn-action-glyph: 20px;
   display: flex;
@@ -2395,12 +2682,14 @@
   gap: 0;
   padding-block: 0;
   color: var(--sc-message-action-ink, var(--sc-dimmed));
+  font-size: var(--sc-fs-base);
+  line-height: 1.5;
   opacity: 1;
   transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .bottom {
-    --turn-action-size: var(--sc-control-touch);
+    --turn-action-size: var(--sc-control-small);
     --turn-action-glyph: 20px;
   }
 }
@@ -2413,7 +2702,7 @@
   --turn-action-ink: var(--sc-message-action-ink, var(--sc-dimmed));
   position: relative;
   margin-inline-start: calc(-1 * var(--sc-sp-1-5));
-  margin-block-start: var(--sc-sp-1);
+  margin-block-start: var(--sc-sp-3);
   gap: 0;
   min-block-size: var(--turn-action-size);
 }
@@ -2455,6 +2744,8 @@
   min-width: var(--turn-action-size);
   min-height: var(--turn-action-size);
   border-radius: var(--sc-radius-circle);
+  font-size: var(--sc-fs-base);
+  line-height: 1.5;
   --color-text-secondary-ghost: var(--turn-action-ink, var(--sc-dimmed));
   --color-background-secondary-ghost-hover: var(--sc-hover);
   --color-background-secondary-ghost-active: var(--sc-active);
@@ -2534,9 +2825,11 @@
 }
 
 .message[data-author='user'] .bottom {
+  --turn-action-ink: var(--sc-message-action-ink, var(--sc-dimmed));
   justify-content: end;
   padding-block: 0;
   margin-block-start: var(--sc-sp-1);
+  margin-inline-end: var(--sc-sp-1);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -2749,8 +3042,6 @@
   }
   .composer :is(.composerIconButton, .dictationButton) {
     --color-text-secondary-ghost: var(--chat-ink);
-    --color-background-primary-solid: var(--sc-desktop-ink, var(--sc-action));
-    --color-text-primary-solid: var(--sc-desktop-chat, var(--sc-action-text));
   }
   .composer .composerIconButton svg {
     width: 22px;
@@ -2845,7 +3136,7 @@
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and
   (background-color: color-mix(in srgb, black, transparent)) {
   @media (forced-colors: none) {
-    :is(.composerMenu, .findBar, .footer:not([data-empty])) {
+    :is(.composerMenu:not(.toolsMenu), .findBar, .footer:not([data-empty])) {
       --chat-glass-tint: color-mix(
         in srgb,
         var(--chat-glass-base) var(--chat-glass-strength, 88%),
@@ -2867,41 +3158,57 @@
 
 .scrollToBottom {
   position: absolute;
-  inset-block-start: -0.375rem;
+  inset-block-start: -1rem;
   inset-inline-end: 50%;
   translate: 50% 0;
   transform: translateY(-100%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   inline-size: 32px;
   block-size: 32px;
   min-inline-size: 32px;
   min-block-size: 32px;
   padding: 0;
+  border: 0 solid currentColor;
+  border-radius: 9999px;
   background: transparent;
   box-shadow: none;
   color: var(--sc-dimmed);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  cursor: pointer;
+  transition:
+    width 0.12s cubic-bezier(0, 0, 0.2, 1),
+    opacity 0.12s cubic-bezier(0, 0, 0.2, 1);
 }
-.scrollToBottom:is(:hover, :focus-visible) {
-  background: var(--sc-hover);
-  color: var(--sc-text);
-}
-
-/* A 48rem transcript with room for the jump button in the outer gutter. */
-@container chat-scroll (min-width: 56rem) {
+@media (prefers-reduced-motion: reduce) {
   .scrollToBottom {
-    inset-inline-end: auto;
-    inset-inline-start: calc(100% + var(--sc-sp-3));
-    translate: none;
+    transition: none;
   }
 }
 
+.scrollToBottomChip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: 1px solid light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 15%));
+  border-radius: 9999px;
+  background: var(--sc-canvas);
+  color: var(--sc-text);
+  box-shadow: 0 2px 4px -1px rgb(0 0 0 / 8%);
+  pointer-events: none;
+}
 .scrollToBottom:disabled {
-  visibility: hidden;
-}
-
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .scrollToBottom:not(:disabled) {
-    animation: global(sc-enter) var(--sc-motion-fast) var(--sc-ease-out);
-  }
+  visibility: visible;
+  opacity: 0;
+  pointer-events: none;
+  cursor: default;
 }
 
 .virtualTranscript {
@@ -2938,30 +3245,6 @@
   .thread .assistantMessage [data-activity-id] + .markdown {
     margin-block-start: var(--sc-sp-1);
   }
-  .thread .message[data-author='user'] {
-    position: relative;
-  }
-  .thread .message[data-author='user'] .bottom {
-    position: absolute;
-    inset-inline-end: 0;
-    inset-block-start: calc(100% + var(--sc-sp-1));
-    z-index: 2;
-    margin-block-start: 0;
-    padding: var(--sc-sp-1);
-    background: var(--sc-pill);
-    box-shadow: var(--sc-shadow-float);
-    border-radius: var(--sc-radius-pill);
-    flex-wrap: nowrap;
-    visibility: hidden;
-  }
-  .thread .message[data-author='user']:focus-within,
-  .thread .message[data-author='user']:has([aria-expanded='true']) {
-    z-index: 2;
-  }
-  .thread .message[data-author='user']:is(:focus-within, :has([aria-expanded='true'])) .bottom {
-    visibility: visible;
-    opacity: 1;
-  }
   .thread .message[data-author='user'] .bottom > time {
     display: none;
   }
@@ -2979,7 +3262,7 @@
     --sc-placeholder: var(--sc-phone-muted, var(--sc-dimmed));
   }
   .transcript {
-    width: min(calc(100% - 52px), var(--sc-content-width));
+    width: min(calc(100% - 32px), var(--sc-content-width));
   }
   .footer {
     width: min(calc(100% - 32px), var(--sc-content-width));
@@ -2988,13 +3271,6 @@
     padding-block-end: max(var(--sc-sp-4), env(safe-area-inset-bottom));
     --chat-glass-strength: 100%;
     --chat-glass-filter: none;
-  }
-  .footer .scrollToBottom {
-    width: 44px;
-    height: 44px;
-    border-radius: var(--sc-radius-circle);
-    background: var(--sc-pill);
-    color: var(--sc-text);
   }
   .thread .figureCard {
     border-radius: var(--sc-radius-menu);
@@ -3024,10 +3300,10 @@
   .composerMenu.toolsMenu {
     max-width: calc(100vw - 26px);
     max-height: min(var(--tool-menu-available, 60dvh), 27rem);
-    --sc-tool-menu-bg: var(--sc-phone-menu, var(--sc-float));
+    --sc-tool-menu-bg: var(--sc-float);
     --sc-tool-menu-border: var(--sc-phone-menu-border, var(--sc-line));
     --sc-menu-row-hover: var(--sc-phone-selected, var(--sc-hover));
-    --chat-glass-base: var(--sc-phone-menu, var(--sc-float));
+    --chat-glass-base: var(--sc-float);
     --chat-glass-strength: 100%;
     --chat-glass-filter: none;
     padding: var(--sc-sp-1-5);
@@ -3062,7 +3338,7 @@
   .toolsMenu .mobileToolsList .menuIcon {
     width: 20px;
     height: 20px;
-    color: var(--sc-phone-text, var(--sc-text));
+    color: var(--sc-text);
   }
   .toolsMenu .mobileToolsList .menuIcon[data-tint='write'] {
     color: var(--sc-phone-tint-write);
@@ -3085,7 +3361,7 @@
   }
   .toolsMenu .mobileToolsList .menuRowTitle {
     flex: 0 1 auto;
-    font-weight: var(--sc-weight-medium);
+    font-weight: var(--sc-weight-regular);
   }
   .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus, :hover)) {
     background: var(--sc-phone-selected, var(--sc-hover));
@@ -3100,11 +3376,11 @@
     padding-block: var(--sc-sp-4);
   }
   .transcript {
-    padding-block-start: var(--sc-sp-4);
+    padding-block-start: var(--sc-sp-8);
   }
   .transcript > .message ~ .message[data-author='assistant'],
   .virtualRow:not([data-index='0']) .message[data-author='assistant'] {
-    margin-block-start: calc(var(--sc-sp-4) + var(--sc-sp-1));
+    margin-block-start: var(--sc-sp-4);
   }
   .transcript > .message ~ .message[data-author='user'],
   .virtualRow:not([data-index='0']) .message[data-author='user'] {
@@ -3124,9 +3400,6 @@
   }
   .message[data-author='user'] .bottom {
     padding-block: 0;
-  }
-  .assistantMessage .markdown :global(.katex-display) {
-    padding-block: 0.25em;
   }
   .waiting {
     min-height: var(--sc-control-touch);
@@ -3402,9 +3675,6 @@
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .codeHeader .codeLanguage svg {
-    display: none;
-  }
   .codeHeader .codeAction[data-compact] {
     --sc-icon-target: var(--sc-control-touch);
     min-inline-size: var(--sc-control-touch);
@@ -3414,71 +3684,94 @@
 .codeHeader .codeAction[data-compact]:hover {
   background: var(--sc-hover);
 }
-/* The transcript code card: one 24px-radius
-   surface (#303030 dark / #f3f3f3 light) with a 1px 5% edge, a 48px header
-   carrying only a 12px language label, and a 44px copy target inset 8px from
-   the top-right; the source body is 16/26 with 0/16/16 padding. */
+/* The transcript code card: one 24px-radius washed canvas with a 1px 5%
+   edge, a 49px bordered header segment carrying a 14/20 language label, and
+   36px actions; the source body is 12/20. */
 .markdown .codeHeader {
   position: relative;
   display: flex;
   align-items: center;
-  height: 48px;
-  margin-block: var(--sc-sp-4) 0;
-  padding: 0 104px 0 var(--sc-sp-4);
+  height: 49px;
+  margin-block: var(--sc-sp-5) 0;
+  padding: 0 6px 0 var(--sc-sp-4);
   border: 1px solid var(--sc-code-border, var(--sc-line-soft));
   border-block-end: 0;
   border-radius: var(--sc-radius-code-block) var(--sc-radius-code-block) 0 0;
-  background: var(--sc-code-block-bg, var(--sc-code-surface, var(--sc-code)));
-  color: var(--sc-code-header-ink, var(--sc-dimmed));
-  font-size: var(--sc-fs-xs);
-  font-weight: var(--sc-weight-regular);
-  line-height: var(--sc-leading-normal);
-}
-.markdown .codeHeader > div {
-  position: absolute;
-  inset-block-start: 8px;
-  inset-inline-end: 8px;
-  gap: 0;
+  background-color: var(--sc-canvas);
+  background-image: linear-gradient(var(--sc-code-block-bg), var(--sc-code-block-bg));
+  color: var(--sc-text);
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-medium);
+  line-height: 20px;
 }
 .markdown .codeHeader .codeLanguage {
-  gap: 0;
-  color: var(--sc-code-header-ink, var(--sc-dimmed));
-  font-size: var(--sc-fs-xs);
-  font-weight: var(--sc-weight-regular);
-}
-.markdown .codeHeader .codeLanguage svg {
-  display: none;
+  color: var(--sc-text);
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-medium);
 }
 .markdown .codeHeader .codeAction[data-compact] {
-  --sc-icon-target: var(--sc-control-touch);
-  min-inline-size: var(--sc-control-touch);
-  min-block-size: var(--sc-control-touch);
+  --sc-icon-target: var(--sc-control);
+  min-inline-size: var(--sc-control);
+  min-block-size: var(--sc-control);
   padding-inline: 0;
   border-radius: var(--sc-radius-pill);
-  color: var(--sc-code-header-ink, var(--sc-dimmed));
+  color: var(--sc-text);
+}
+.markdown .codeHeader .codeAction[data-copy-status='copied'] {
+  color: var(--sc-text);
+}
+.markdown .codeHeader .codeRunAction[data-compact] {
+  gap: var(--sc-sp-1);
+  min-inline-size: 0;
+  padding: 0 var(--sc-sp-3);
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-pill);
+  cursor: default;
+  opacity: 0.4;
+}
+:global([data-mantine-color-scheme='dark']) .markdown .codeHeader .codeRunAction[data-compact] {
+  border-color: rgb(255 255 255 / 15%);
 }
 .markdown .codeHeader .codeAction[data-compact]:hover {
   background: var(--sc-hover);
 }
+.markdown .codeHeader .codeRunAction[data-compact]:hover {
+  background: transparent;
+}
 .markdown > .codeHeader:first-child {
   margin-block-start: 0;
+}
+.markdown li > .codeHeader:first-child {
+  margin-block-start: 0;
+}
+.markdown li > p + .codeHeader {
+  margin-block-start: var(--sc-sp-2);
 }
 .markdown .codeHeader + pre {
   white-space: pre;
   margin-block-start: 0;
-  padding: 0 var(--sc-sp-4) var(--sc-sp-4);
+  padding: 0 var(--sc-sp-4) var(--sc-sp-3);
   border: 1px solid var(--sc-code-border, var(--sc-line-soft));
   border-block-start: 0;
   border-start-start-radius: 0;
   border-start-end-radius: 0;
   border-end-start-radius: var(--sc-radius-code-block);
   border-end-end-radius: var(--sc-radius-code-block);
-  background: var(--sc-code-block-bg, var(--sc-code-surface, var(--sc-code)));
-  font-size: var(--sc-fs-md);
-  line-height: 1.5;
+  background-color: var(--sc-canvas);
+  background-image: linear-gradient(var(--sc-code-block-bg), var(--sc-code-block-bg));
+  font-size: var(--sc-fs-xs);
+  line-height: 20px;
+}
+@media (min-width: 48em) {
+  .markdown .codeHeader {
+    padding-inline-start: var(--sc-sp-5);
+  }
+  .markdown .codeHeader + pre {
+    padding: 0 var(--sc-sp-5) var(--sc-sp-3);
+  }
 }
 .markdown .codeHeader + pre:not(:last-child) {
-  margin-block-end: var(--sc-sp-4);
+  margin-block-end: var(--sc-sp-5);
 }
 .markdown .codeHeader[data-wrap] + pre,
 .expandedCode[data-wrap] {
@@ -5411,8 +5704,8 @@ button.surfaceEntityAction {
    green whether chosen or revealed; the wrong pick alone turns red. */
 .surfaceLearnOption[data-mark='selected'] .surfaceLearnLetter {
   border-color: transparent;
-  background: var(--sc-composer-send);
-  color: var(--sc-composer-send-ink);
+  background: var(--sc-action);
+  color: var(--sc-action-text);
 }
 .surfaceLearnOption[data-mark='correct'] .surfaceLearnLetter,
 .surfaceLearnOption[data-mark='missed'] .surfaceLearnLetter {
@@ -6038,18 +6331,6 @@ button.surfaceEntityAction {
 .markdown .tableScroll {
   font-variant-numeric: tabular-nums;
 }
-.markdown :global(.katex-display) {
-  margin-block: 0.85em;
-  padding: var(--sc-sp-2) var(--sc-sp-0-5);
-}
-.markdown :global(.katex-display > .katex) {
-  width: max-content;
-  margin-inline: auto;
-  font-size: 1.22em;
-}
-.markdown :global(.katex) {
-  font-size: 1.09em;
-}
 .markdown :global(.katex-error) {
   color: var(--sc-dimmed);
   white-space: pre-wrap;
@@ -6064,11 +6345,6 @@ button.surfaceEntityAction {
 }
 .markdown[data-rich-text] > :last-child {
   margin-block-end: 0;
-}
-@media (max-width: 40em) {
-  .markdown :global(.katex) {
-    font-size: 1.02em;
-  }
 }
 .pendingFigure {
   display: grid;
@@ -6849,6 +7125,7 @@ button.surfaceEntityAction {
   max-height: min(var(--tool-menu-available, 23.625rem), 23.625rem);
   padding: 8px;
   border-radius: var(--sc-radius-menu);
+  box-shadow: none;
 }
 .composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
   min-height: var(--sc-control);
@@ -6919,9 +7196,7 @@ button.surfaceEntityAction {
   }
 }
 
-/* Model / effort card: 280 × 84, right-aligned to the trigger, tucked 4px
-   above it on phones, 8px clear of docked fields, or flush below the desktop
-   home field. */
+/* Align the picker with its trigger and keep it clear of multiline drafts. */
 .modelSettingsPanel:is(.modelSettingsPanel) {
   border: 0;
   padding: 4px;
@@ -6929,76 +7204,8 @@ button.surfaceEntityAction {
   box-shadow: var(--sc-model-card-shadow);
 }
 .modelSettingsPanel[data-view='effort'] {
-  align-items: stretch;
-  gap: 0;
-  padding: 4px;
+  padding: var(--sc-sp-2);
 }
-.modelSettingsPanel[data-view='effort'] .effortValuePill {
-  align-self: center;
-  max-width: 100%;
-  min-height: var(--sc-control-small);
-  margin-block: 2px;
-  padding: 4px;
-  gap: 4px;
-  border-radius: var(--sc-radius-row);
-  background: transparent;
-  color: var(--sc-desktop-chat-ink, var(--sc-text));
-  font-size: var(--sc-fs-md);
-  line-height: 1.4286;
-  font-weight: var(--sc-weight-regular);
-}
-.modelSettingsPanel[data-view='effort'] .effortValuePill:is(:hover, :focus-visible) {
-  background: var(--sc-hover);
-}
-.effortValueLabel {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: var(--sc-weight-medium);
-}
-.effortValueEffort {
-  flex: none;
-  color: var(--sc-dimmed);
-  font-weight: var(--sc-weight-regular);
-}
-.modelSettingsPanel[data-view='effort'] .effortValuePill > svg {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  color: var(--sc-dimmed);
-}
-.modelSettingsPanel[data-view='effort'] .effortSlider {
-  height: 40px;
-}
-.modelSettingsPanel[data-view='effort'] .effortTrack {
-  inset: 8px;
-  border-radius: var(--sc-radius-panel);
-  background: color-mix(in srgb, var(--sc-desktop-chat-ink, var(--sc-text)) 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc-text) 15%, transparent);
-}
-.effortSlider:not(:active) .effortFill {
-  transition: width var(--sc-motion-fast) var(--sc-ease-out);
-}
-.effortSlider:not(:active) .effortThumb {
-  transition:
-    inset-inline-start var(--sc-motion-fast) var(--sc-ease-out),
-    box-shadow var(--sc-motion-fast) var(--sc-ease-out);
-}
-.modelSettingsPanel[data-view='effort'] .effortThumb {
-  width: 28px;
-  height: 28px;
-  border: 0;
-}
-.effortInput::-webkit-slider-thumb {
-  width: 28px;
-  height: 28px;
-}
-.effortInput::-moz-range-thumb {
-  width: 28px;
-  height: 28px;
-}
-
 @media (min-width: 48em) {
   /* Conversation header: 52px bar, 36px title/share controls. */
   .threadHeader {
@@ -7037,8 +7244,11 @@ button.surfaceEntityAction {
 
   /* Keep the invitation and editor centered as a pair in the reading pane. */
   .viewport[data-empty] {
-    gap: var(--sc-sp-6);
-    padding-block: var(--sc-sp-3) clamp(4rem, 14dvh, 8rem);
+    gap: 22px;
+    padding-block: var(--sc-sp-3) 8rem;
+  }
+  .homeTitle {
+    min-height: 42px;
   }
 
   /* One-row desktop composer: 8px inset, 36px controls, 8px rhythm. */
@@ -7119,9 +7329,7 @@ button.surfaceEntityAction {
 }
 
 @media (max-width: 47.999em) {
-  /* Empty home: the invitation is vertically centred in the space between
-     the 48px header and the 84px two-row composer, with a 48px bottom pad
-     lifting it slightly above the geometric midpoint (reference capture). */
+  /* Center the invitation in the space left above the two-row composer. */
   .viewport[data-empty] {
     container: chat-home / size;
   }
@@ -7134,7 +7342,7 @@ button.surfaceEntityAction {
   }
   .homeGreeting {
     --greeting-size: var(--sc-fs-2xl);
-    --greeting-leading: 1.1667;
+    --greeting-leading: 1.2;
     max-width: 100%;
   }
   .homeTitle {
@@ -7156,15 +7364,13 @@ button.surfaceEntityAction {
     opacity: 0;
   }
 
-  /* Phone composer: 84px two-row card on 16px gutters, 28px radius. The
-     input owns the first row; the controls sit on the second: bare plus,
-     trailing reasoning chip, bare mic and the blue dictate-and-send disc. */
+  /* Reserve space for the editor and a separate row of full touch targets. */
   .footer[data-empty] {
     padding-block: 0 max(var(--sc-sp-6), env(safe-area-inset-bottom));
   }
   .thread .footer[data-empty] {
-    width: min(calc(100% - 42px), var(--sc-content-width));
-    margin-inline: 16px auto;
+    width: min(calc(100% - 32px), var(--sc-content-width));
+    margin-inline: auto;
     padding-block-end: max(var(--sc-sp-6), env(safe-area-inset-bottom));
   }
   .thread .footer:not([data-empty]) {
@@ -7178,10 +7384,10 @@ button.surfaceEntityAction {
   }
   .composer:not([data-voice]),
   .composer:not([data-voice])[data-layout='stacked'] {
-    min-height: 84px;
-    padding: 9px 4px 7px;
-    gap: 4px 0;
-    grid-template-rows: auto 36px;
+    min-height: 127px;
+    padding: 0 8px 8px;
+    gap: 0;
+    grid-template-rows: minmax(83px, auto) 36px;
     grid-template-areas:
       'input input input input input'
       'add model context options send';
@@ -7202,10 +7408,10 @@ button.surfaceEntityAction {
   .composer:not([data-voice]) .input,
   .composer:not([data-voice])[data-layout='stacked'] .input {
     align-self: start;
-    align-items: center;
-    min-height: 28px;
-    margin-inline: -4px;
-    padding: 2px 14px 0 15px;
+    align-items: start;
+    min-height: 83px;
+    margin-inline: -8px;
+    padding: 15px 14px 42px 15px;
   }
   .composer:not([data-voice]) .input textarea {
     font-size: var(--sc-fs-base);
@@ -7231,7 +7437,7 @@ button.surfaceEntityAction {
   }
   .composer:not([data-voice])
     :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut) {
-    margin-block: -4px;
+    margin-block: 0;
   }
   .composer .composerIconButton,
   .composer .dictationButton {
@@ -7242,7 +7448,7 @@ button.surfaceEntityAction {
     min-width: 0;
     max-width: min(12rem, 42vw);
     min-height: var(--sc-control-touch);
-    margin-block: -6px;
+    margin-block: 0;
     justify-content: center;
     color: var(--sc-phone-muted, var(--sc-dimmed));
     font-size: var(--sc-fs-md);
@@ -7252,6 +7458,9 @@ button.surfaceEntityAction {
     min-height: 36px;
     padding-inline: 12px;
     background: transparent;
+  }
+  .composer .mobileSettingsTrigger .composerModelThinking {
+    display: none;
   }
   .composer .mobileSettingsTrigger .composerModelMode {
     color: inherit;
@@ -7291,8 +7500,8 @@ button.surfaceEntityAction {
     height: 20px;
   }
   .thread .footer[data-empty] .composer .dictationButton:not([data-generating]) svg {
-    width: 19px;
-    height: 19px;
+    width: 20px;
+    height: 20px;
   }
   .thread .footer[data-empty] .composer .sendButton:not([data-generating]) svg {
     width: 20px;
@@ -7314,15 +7523,15 @@ button.surfaceEntityAction {
     color: var(--sc-phone-muted, var(--sc-dimmed));
   }
   .threadNewChat svg {
-    width: 20px;
-    height: 20px;
+    width: 16px;
+    height: 16px;
   }
   .mobileThreadTitleButton {
     position: static;
     translate: none;
     flex: 0 1 auto;
     justify-content: flex-start;
-    margin-inline-start: 12px;
+    margin-inline-start: 16px;
     max-width: calc(100% - 148px);
     min-height: var(--sc-control);
     height: var(--sc-control);
@@ -7332,8 +7541,12 @@ button.surfaceEntityAction {
   }
   .mobileThreadTitleText {
     font-size: 15px;
-    font-weight: var(--sc-weight-medium);
+    font-weight: 510;
     line-height: 20px;
+  }
+  .mobileThreadTitleButton > svg {
+    width: 12px;
+    height: 12px;
   }
   .mobileThreadTrail {
     gap: 8px;
@@ -7364,8 +7577,8 @@ button.surfaceEntityAction {
     height: 20px;
   }
   .thread .footer .composer .dictationButton:not([data-generating]) svg {
-    width: 19px;
-    height: 19px;
+    width: 20px;
+    height: 20px;
   }
   .thread .footer .composer .sendButton:not([data-generating]) svg {
     width: 20px;
@@ -7380,15 +7593,13 @@ button.surfaceEntityAction {
 /* Phone/coarse-pointer controls keep their 44px implementation target even
    where a later desktop rule states a 36px visual rung. */
 @media (max-width: 47.999em), (pointer: coarse) {
-  .modelSettingsPanel[data-view='effort'] .effortValuePill,
-  .modelSettingsPanel[data-view='effort'] .effortSlider {
+  .modelSettingsPanel[data-view='effort'] .effortValuePill {
     min-height: var(--sc-control-touch);
   }
   .composerMenu.toolsMenu
     :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
     min-height: var(--sc-control-touch);
-    font-size: var(--sc-fs-ui);
-    border-radius: var(--sc-radius-menu-item);
+    border-radius: 12px;
   }
 }
 
@@ -7400,22 +7611,9 @@ button.surfaceEntityAction {
   :global([data-mantine-color-scheme='dark']) .threadHeader .threadActions {
     margin-inline-end: 0;
   }
-  /* Keep extra conversation tools one hover or focus stop away, leaving the
-     header as quiet as the reference: title on the left, share on the right. */
-  :global([data-mantine-color-scheme='dark']) .threadHeader .threadActions > * {
-    transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    :global([data-mantine-color-scheme='dark'])
-      .threadHeader:has(.threadTitle)
-      .threadActions:not(:hover, :focus-within)
-      > *:not(:last-child),
-    :global([data-mantine-color-scheme='dark'])
-      .threadHeader:not(:has(.threadTitle))
-      .threadActions:not(:hover, :focus-within)
-      > *:not(:first-child) {
-      opacity: 0;
-    }
+  /* Keep tools discoverable without making every action a filled button. */
+  .threadHeader .threadActions > button:not([aria-pressed='true']) {
+    color: var(--sc-dimmed);
   }
   :global([data-mantine-color-scheme='dark']) .threadTitleButton {
     gap: 6px;
@@ -7428,26 +7626,24 @@ button.surfaceEntityAction {
   :global([data-mantine-color-scheme='dark']) .message[data-author='user'] {
     max-width: min(70%, 42rem);
   }
+  :global([data-mantine-color-scheme='dark'])
+    .message[data-author='user']:has(> .dayDivider) {
+    max-width: none;
+  }
   :global([data-mantine-color-scheme='dark']) .userMessage {
     padding: 10px 16px;
     border-radius: 22px;
     background: var(--sc-desktop-bubble, #173e76);
     color: var(--sc-desktop-bubble-ink, #f6fafe);
     font-size: var(--sc-fs-base);
-    line-height: 1.625;
+    line-height: 1.5;
   }
   :global([data-mantine-color-scheme='dark']) .message[data-author='user'] .userMessage {
     background: var(--sc-desktop-bubble, #173e76);
     color: var(--sc-desktop-bubble-ink, #f6fafe);
   }
 
-  /* Empty home: keep the invitation and 48px field on the reference axis. */
-  :global([data-mantine-color-scheme='dark']) .viewport[data-empty] {
-    gap: 22px;
-    padding-block: 13px calc(8rem + 4px);
-  }
-
-  /* One-row 48px pill composer. */
+  /* Docked composer */
   :global([data-mantine-color-scheme='dark']) .footer:not([data-empty]) {
     padding-block-end: 24px;
   }
@@ -7499,34 +7695,33 @@ button.surfaceEntityAction {
     width: 20px;
     height: 20px;
   }
-  :global([data-mantine-color-scheme='dark']) .composer .composerModel {
+  .composer .composerModel {
     align-self: center;
     min-height: 0;
-    margin-inline-end: 2px;
+    margin-inline-end: 0;
   }
-  :global([data-mantine-color-scheme='dark']) .composer .composerModelTrigger {
+  .composer .composerModelTrigger {
     min-width: 0;
     min-height: var(--sc-control);
     padding: 0 12px 0 14px;
-    border-radius: var(--sc-radius-row);
+    border-radius: var(--sc-radius-pill);
     color: var(--sc-composer-icon-muted);
-    font-size: var(--sc-fs-md);
-    line-height: var(--sc-leading-normal);
+    font-size: var(--sc-fs-base);
+    line-height: var(--sc-leading-prose);
     font-weight: var(--sc-weight-regular);
   }
-  :global([data-mantine-color-scheme='dark']) .composer .composerModelText {
+  .composer .composerModelText {
     min-height: 0;
     padding-inline: 0;
     gap: var(--sc-sp-1);
     border-radius: inherit;
   }
-  :global([data-mantine-color-scheme='dark']) .composer .composerModelChevron {
+  .composer .composerModelChevron {
     display: block;
     width: 16px;
     height: 16px;
   }
-  :global([data-mantine-color-scheme='dark'])
-    .composer
+  .composer
     .composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true'])
     .composerModelText {
     background: var(--sc-hover);
@@ -7539,54 +7734,27 @@ button.surfaceEntityAction {
   }
 }
 
-@media (min-width: 48em) {
-  .composerMenu.toolsMenu > [data-autofocus] {
-    position: absolute;
-    inline-size: 0;
-    block-size: 0;
-    overflow: hidden;
-  }
-
-  .composerMenu.toolsMenu .desktopToolsList {
-    display: grid;
-    gap: var(--sc-sp-0-5);
-    min-width: 0;
-  }
-
-  .composerMenu.toolsMenu
-    .desktopToolsList
-    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    font-size: var(--sc-fs-ui);
-  }
-}
-
-/* Desktop dark multiline field: a rounded card that grows downward with the
+/* Desktop multiline field: a rounded card that grows downward with the
    wrapped draft while the controls stay on the bottom row. */
 @media (min-width: 48em) {
-  :global([data-mantine-color-scheme='dark'])
-    .thread
-    .composer:not([data-voice])[data-layout='stacked'] {
+  .thread .composer:not([data-voice])[data-layout='stacked'] {
     min-height: 96px;
-    padding: 10px 6px 6px;
-    row-gap: 4px;
-    border-radius: 26px;
+    padding: 15px 8px 8px;
+    row-gap: 16px;
+    border-radius: var(--sc-radius-chat-field);
     align-items: center;
     grid-template-areas:
       'input input input input input input'
-      'add model context context options send';
-    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+      'add context context model options send';
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
   }
-  :global([data-mantine-color-scheme='dark'])
-    .thread
-    .composer:not([data-voice])[data-layout='stacked']:has([data-align='block-start']) {
+  .thread .composer:not([data-voice])[data-layout='stacked']:has([data-align='block-start']) {
     grid-template-areas:
       'files files files files files files'
       'input input input input input input'
-      'add model context context options send';
+      'add context context model options send';
   }
-  :global([data-mantine-color-scheme='dark'])
-    .composer:not([data-voice])[data-layout='stacked']
-    .input {
+  .composer:not([data-voice])[data-layout='stacked'] .input {
     align-self: start;
     margin-inline: 6px 0;
     padding: 0;
@@ -7611,20 +7779,20 @@ button.surfaceEntityAction {
     --tools-kbd-ink: var(--sc-dimmed);
     --tools-scroll: rgb(0 0 0 / 28%);
     max-height: min(var(--tool-menu-available, 25rem), 25rem);
-    border: 1px solid rgb(255 255 255 / 12%);
+    border: 1px solid var(--sc-tool-menu-border, var(--sc-line));
     border-radius: var(--sc-radius-menu);
-    box-shadow: 0 14px 36px rgb(0 0 0 / 45%);
+    box-shadow: none;
     padding: 8px;
     scrollbar-width: thin;
     scrollbar-color: var(--tools-scroll) transparent;
   }
   :global([data-mantine-color-scheme='dark']) .composerMenu.toolsMenu {
     --tools-row-ink: #ededed;
-    --tools-row-icon: #d4d4d4;
-    --tools-row-title: #f2f2f2;
-    --tools-row-hint: #9a9a9a;
-    --tools-row-hover: #404040;
-    --tools-row-checked: #3a3a3a;
+    --tools-row-icon: #ededed;
+    --tools-row-title: #ededed;
+    --tools-row-hint: #afafaf;
+    --tools-row-hover: rgb(255 255 255 / 10%);
+    --tools-row-checked: rgb(255 255 255 / 10%);
     --tools-kbd-bg: #4a4a4a;
     --tools-kbd-ink: #ededed;
     --tools-scroll: #4a4a4a;
@@ -7644,17 +7812,17 @@ button.surfaceEntityAction {
   }
   .composerMenu.toolsMenu .desktopToolsList {
     display: grid;
-    gap: 2px;
+    gap: 0;
     min-width: 0;
   }
   .composerMenu.toolsMenu
     :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
     min-height: 36px;
-    padding: 7px 10px;
+    padding: 6px 8px;
     border-radius: 12px;
     color: var(--tools-row-ink);
-    font-size: 15px;
-    line-height: 22px;
+    font-size: 14px;
+    line-height: 20px;
     font-weight: 400;
     transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
   }
@@ -7663,8 +7831,8 @@ button.surfaceEntityAction {
     background: var(--tools-row-hover);
   }
   .composerMenu.toolsMenu .menuRow {
-    gap: 10px;
-    min-height: 22px;
+    gap: 12px;
+    min-height: 20px;
   }
   .composerMenu.toolsMenu .menuIcon {
     width: 20px;
@@ -7675,13 +7843,13 @@ button.surfaceEntityAction {
     flex: 0 0 auto;
     max-width: 80%;
     color: var(--tools-row-title);
-    font-weight: 500;
+    font-weight: 400;
   }
   .composerMenu.toolsMenu .menuRowHint {
     flex: 0 1 auto;
     color: var(--tools-row-hint);
-    font-size: 15px;
-    line-height: 22px;
+    font-size: 14px;
+    line-height: 20px;
     font-weight: 400;
   }
   .composerMenu.toolsMenu .menuKbd {
@@ -7689,13 +7857,13 @@ button.surfaceEntityAction {
     margin-inline-start: auto;
     display: inline-flex;
     align-items: center;
-    padding: 3px 8px;
+    padding: 2px 6px;
     border-radius: 8px;
     background: var(--tools-kbd-bg);
     color: var(--tools-kbd-ink);
     font-family: inherit;
     font-size: 12px;
-    line-height: 16px;
+    line-height: 12px;
   }
   .composerMenu.toolsMenu
     :is(
@@ -7711,4 +7879,129 @@ button.surfaceEntityAction {
     font-size: 12px;
     line-height: 16px;
   }
+}
+
+/* Multiline composer expansion: the writing surface becomes a tall focus card
+   while the action row remains anchored to its lower edge. The state reuses the
+   composer's existing 300ms exponential height morph. */
+.composer {
+  position: relative;
+}
+
+.composerExpand {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  color: var(--sc-composer-icon-muted);
+}
+
+.composerExpand::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: var(--sc-radius-circle);
+}
+
+.composerExpand svg {
+  width: 20px;
+  height: 20px;
+}
+
+.composer[data-voice] .composerExpand {
+  display: none;
+}
+
+@media (min-width: 48em) {
+  .composer[data-can-expand] .input {
+    margin-inline-start: 10px !important;
+    padding-inline-end: 50px !important;
+  }
+
+  .composer[data-expanded] {
+    height: min(768px, calc(100dvh - 180px));
+    min-height: 0;
+    align-items: stretch;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .composer[data-expanded]:has([data-align='block-start']) {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+}
+
+@media (max-width: 47.999em) {
+  .composer[data-can-expand] .input {
+    padding: 15px 18px 16px !important;
+  }
+
+  .composer[data-expanded] {
+    height: min(768px, calc(100dvh - 116px));
+    min-height: 0;
+    align-items: stretch;
+    grid-template-rows: minmax(0, 1fr) 36px;
+    padding-block-end: 8px;
+  }
+
+  .composer[data-expanded]:has([data-align='block-start']) {
+    grid-template-rows: auto minmax(0, 1fr) 36px;
+  }
+
+  .thread .footer[data-expanded-composer] {
+    padding-block-end: max(18px, env(safe-area-inset-bottom));
+  }
+}
+
+.composer[data-layout='stacked'][data-can-expand] .input {
+  overflow-y: auto;
+}
+
+.composer[data-layout='stacked'][data-can-expand]:not([data-expanded]) .input {
+  max-height: 208px;
+}
+
+.composer[data-layout='stacked'][data-expanded] .input {
+  align-self: stretch;
+  align-items: start;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.composer[data-layout='stacked'][data-expanded] .input textarea {
+  max-height: none;
+  overflow: visible;
+}
+
+.composer[data-expanded] :is(.addControl, .sendControl, .composerOptions, .composerModel, .composerContext) {
+  align-self: end;
+}
+
+@media (min-width: 48em) {
+  .viewport[data-empty][data-expanded-composer] {
+    gap: 0;
+    padding-block: 13px 65px;
+  }
+
+  .viewport[data-empty][data-expanded-composer] .home {
+    display: none;
+  }
+}
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .thread .footer .composer .sendButton::before,
+  .thread .footer .composer .sendButton::after {
+    inset: 0;
+  }
+}
+
+.composer .composerIconButton,
+.composer .dictationButton {
+  --color-text-secondary-ghost: var(--sc-text);
+  --ai-color: var(--sc-text);
+  color: var(--sc-text);
 }

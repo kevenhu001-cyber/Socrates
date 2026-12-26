@@ -223,7 +223,9 @@ export default function PluginsPage() {
   const t = useLanguage();
   const queryClient = useQueryClient();
   const mobileHeaderSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
-  const mobile = useMediaQuery('(max-width: 47.999em)');
+  const mobile = useMediaQuery('(max-width: 47.999em)', undefined, {
+    getInitialValueInEffect: false,
+  });
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('app');
@@ -461,7 +463,7 @@ export default function PluginsPage() {
       canConnect(connector) && !isConnected(connector) && !isAwaitingAuthorization(connector),
   );
   const heading = (
-    <header className={styles.header}>
+    <header className={styles.header} data-directory-header>
       <Title order={1} className={styles.title}>
         {t({ en: 'Plugins', zh: '插件' })}
       </Title>
@@ -477,7 +479,7 @@ export default function PluginsPage() {
               aria-label={t({ en: 'Add plugin', zh: '添加插件' })}
             >
               {t({ en: 'Add', zh: '添加' })}
-              <ChevronDownIcon size={16} aria-hidden />
+              <ChevronDownIcon size={20} aria-hidden />
             </SdkButton>
           </Menu.Target>
           <Menu.Dropdown>
@@ -500,11 +502,11 @@ export default function PluginsPage() {
     </header>
   );
   return (
-    <div className={`${directory.page} ${styles.page}`}>
+    <div className={`${directory.page} ${styles.page}`} data-plugins-index>
       {detail && !mobile ? (
         detail
       ) : (
-        <Stack gap={mobile ? '1.25rem' : 8} className={styles.body}>
+        <Stack gap={8} className={styles.body}>
           {mobile && mobileHeaderSlot ? createPortal(heading, mobileHeaderSlot) : heading}
           {mobile && <div className={styles.mobileSearch}>{search}</div>}
 

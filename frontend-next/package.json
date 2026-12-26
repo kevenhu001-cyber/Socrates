@@ -30,7 +30,7 @@
     "@docx-editor.dev/fonts": "^2.44.0",
     "@docx-editor.dev/i18n": "^2.44.0",
     "@docx-editor.dev/react": "^2.44.0",
-    "@jitl/quickjs-singlefile-browser-release-sync": "^0.32.0",
+    "@jitl/quickjs-wasmfile-release-sync": "^0.32.0",
     "@mantine/core": "9.9.1",
     "@mantine/hooks": "9.9.1",
     "@openai/apps-sdk-ui": "0.2.2",

@@ -24,11 +24,10 @@
 .inner {
   display: flex;
   flex-direction: column;
-  gap: var(--sc-sp-8);
+  gap: var(--sc-sp-6);
   width: min(100%, var(--sc-directory-width));
   margin-inline: auto;
-  padding: clamp(var(--sc-sp-6), 4vh, var(--sc-sp-10)) var(--sc-view-gutter)
-    var(--sc-sp-12);
+  padding: var(--sc-directory-top) var(--sc-view-gutter) var(--sc-sp-12);
 }
 
 .header {
@@ -47,9 +46,12 @@
 }
 
 .title {
+  display: flex;
+  align-items: center;
+  min-height: var(--sc-control);
   margin: 0;
   color: var(--sc-text);
-  font-size: var(--sc-fs-3xl);
+  font-size: var(--sc-fs-2xl);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-tight);
   letter-spacing: -0.02em;
@@ -107,6 +109,12 @@
   font-size: var(--sc-fs-ui);
   line-height: var(--sc-leading-prose);
   overflow-wrap: anywhere;
+}
+
+.stepActions {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-sp-2);
 }
 
 .learningActions {
@@ -700,7 +708,6 @@
   }
 
   .inner {
-    gap: var(--sc-sp-6);
     padding-block-start: var(--sc-sp-4);
   }
 
@@ -708,9 +715,7 @@
     padding: var(--sc-sp-4);
   }
 
-  .title {
-    font-size: var(--sc-fs-2xl);
-  }
+
   .emptyBox {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -724,9 +729,12 @@
   .primaryAction,
   .quietAction {
     justify-content: center;
-    width: 100%;
     padding-inline: var(--sc-sp-2);
     white-space: normal;
+  }
+
+  .primaryAction {
+    flex: 1;
   }
 
   .quietAction {

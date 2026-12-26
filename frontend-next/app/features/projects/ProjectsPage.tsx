@@ -6,7 +6,9 @@ import {
   DirectorySearch,
 } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
+import projectStyles from './ProjectsPage.module.css';
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Alert,
   Anchor,
@@ -22,11 +24,13 @@ import {
   Title,
 } from '@mantine/core';
 import { Modal } from '../../ui/Modal';
+import { useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Link,
   useNavigate,
   useParams,
+  useOutletContext,
   useSearchParams,
   type ShouldRevalidateFunction,
 } from 'react-router';
@@ -38,6 +42,7 @@ import {
   AlertIcon,
   ArrowLeftIcon,
   ChatIcon,
+  ChevronDownIcon,
   EllipsisIcon,
   NewChatIcon,
   PencilIcon,
@@ -50,9 +55,13 @@ import { Spinner } from '../../ui/Spinner';
 import { createProjectChat, deleteProject, fetchProjects, fetchRecentSessions } from './api';
 import { ProjectFormModal } from './ProjectFormModal';
 import type { Project, SessionSummary, Translate } from './types';
+import type { WorkspaceOutletContext } from '../../routes/workspace';
 
 const PROJECTS_QUERY_KEY = ['projects'] as const;
 const RECENT_SESSIONS_QUERY_KEY = ['sessions', 'recent'] as const;
+
+type ProjectSortKey = 'name' | 'updated';
+type ProjectSort = { key: ProjectSortKey; direction: 'ascending' | 'descending' };
 
 const isProjects = (path: string) => path === '/projects' || path.startsWith('/projects/');
 
@@ -94,6 +103,37 @@ function formatDate(value: string | undefined, t: Translate): string {
     month: 'short',
     day: 'numeric',
   }).format(date);
+}
+
+function formatProjectUpdated(value: string | undefined, t: Translate): string {
+  if (!value) return '—';
+  const then = new Date(value).getTime();
+  if (!Number.isFinite(then)) return '—';
+  const now = Date.now();
+  if (now - then < 60_000) return t({ en: 'just now', zh: '刚刚' });
+  const minutes = Math.max(1, Math.floor((now - then) / 60_000));
+  if (minutes < 60) return t({ en: `${minutes}m`, zh: `${minutes}分钟` });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return t({ en: `${hours}h`, zh: `${hours}小时` });
+  const startOfDay = (time: number) => {
+    const date = new Date(time);
+    date.setHours(0, 0, 0, 0);
+    return date.getTime();
+  };
+  const days = Math.max(1, Math.round((startOfDay(now) - startOfDay(then)) / 86_400_000));
+  if (days >= 365) {
+    const years = Math.floor(days / 365);
+    return t({ en: `${years}y`, zh: `${years}年` });
+  }
+  if (days >= 30) {
+    const months = Math.floor(days / 30);
+    return t({ en: `${months}mo`, zh: `${months}个月` });
+  }
+  if (days >= 7) {
+    const weeks = Math.floor(days / 7);
+    return t({ en: `${weeks}w`, zh: `${weeks}周` });
+  }
+  return t({ en: `${days}d`, zh: `${days}天` });
 }
 
 function safeColor(color: string | null | undefined): string | null {
@@ -142,55 +182,70 @@ function ProjectCard({
   t,
   onEdit,
   onDelete,
+  onStartChat,
+  startingChat,
 }: {
   project: Project;
   t: Translate;
   onEdit: (project: Project) => void;
   onDelete: (project: Project) => void;
+  onStartChat: (project: Project) => void;
+  startingChat: boolean;
 }) {
+  const navigate = useNavigate();
   const color = safeColor(project.color);
+  const detailPath = `/projects/${encodeURIComponent(project.id)}`;
   return (
-    <Paper className={directory.row}>
-      <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <Group align="flex-start" wrap="nowrap" gap="sm" style={{ minWidth: 0 }}>
-          <span className={directory.rowMark} aria-hidden="true">
-            <ProjectsIcon style={{ color: color ?? undefined }} />
+    <div className={projectStyles.projectRowWrapper} data-project-row>
+      <div
+        className={projectStyles.projectRow}
+        role="presentation"
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest('a,button')) return;
+          navigate(detailPath, { viewTransition: true });
+        }}
+      >
+        <div className={projectStyles.rowMain}>
+          <span className={projectStyles.rowLeading} aria-hidden="true">
+            <ProjectsIcon size={16} style={{ color: color ?? undefined }} />
           </span>
-          <Stack gap={4} style={{ minWidth: 0 }}>
+          <div className={projectStyles.rowNameWrap}>
             <Anchor
               component={Link}
-              to={`/projects/${encodeURIComponent(project.id)}`}
+              to={detailPath}
               viewTransition
-              className={directory.interactive}
-              underline="hover"
-              fw={600}
+              className={`${projectStyles.rowName} ${directory.interactive}`}
+              underline="never"
               style={{ color: 'inherit' }}
             >
               {project.name}
             </Anchor>
-            {project.description && (
-              <Text size="sm" c="dimmed" lineClamp={2}>
-                {project.description}
-              </Text>
-            )}
-            <Group gap="xs" mt={2}>
-              <Text size="xs" c="dimmed">
-                {memoryLabel(project, t)}
-              </Text>
-              <Text size="xs" c="dimmed">
-                {formatDate(project.createdAt, t)}
-              </Text>
-            </Group>
-          </Stack>
-        </Group>
-        <ProjectMenu
-          name={project.name}
-          t={t}
-          onEdit={() => onEdit(project)}
-          onDelete={() => onDelete(project)}
-        />
-      </Group>
-    </Paper>
+          </div>
+        </div>
+        <div className={projectStyles.rowUpdated}>
+          {formatProjectUpdated(project.updatedAt || project.createdAt, t)}
+        </div>
+        <div className={projectStyles.rowActions}>
+          <ProjectMenu
+            name={project.name}
+            t={t}
+            onEdit={() => onEdit(project)}
+            onDelete={() => onDelete(project)}
+          />
+          <IconButton
+            className={projectStyles.startChatButton}
+            aria-label={t({ en: `Start new chat in ${project.name}`, zh: `在“${project.name}”中开始新对话` })}
+            disabled={startingChat}
+            onClick={(event) => {
+              event.stopPropagation();
+              onStartChat(project);
+            }}
+          >
+            <NewChatIcon size={16} />
+          </IconButton>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -389,12 +444,17 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const t = useLanguage();
+  const mobileHeaderSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
+  const mobile = useMediaQuery('(max-width: 47.999em)', undefined, {
+    getInitialValueInEffect: false,
+  });
   const rawProjectId = projectIdProp ?? params.projectId ?? searchParams.get('projectId') ?? null;
   const projectId = rawProjectId ? rawProjectId : null;
   const createIntent = useCreateIntent();
   const creatingFromSidebar = !projectId && createIntent.requested;
 
   const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<ProjectSort>({ key: 'updated', direction: 'descending' });
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Project | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
@@ -410,6 +470,14 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
     },
   });
 
+  const startChatMutation = useMutation({
+    mutationFn: (project: Project) => createProjectChat(project.id),
+    onSuccess: (session) => {
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] });
+      void navigate(`/chat/${encodeURIComponent(session.id)}`, { viewTransition: true });
+    },
+  });
+
   const projects = useMemo(() => projectsQuery.data?.projects ?? [], [projectsQuery.data]);
   const visibleProjects = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -422,6 +490,50 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
         .includes(needle),
     );
   }, [projects, query]);
+  const sortedVisibleProjects = useMemo(() => {
+    const direction = sort.direction === 'ascending' ? 1 : -1;
+    const collator = new Intl.Collator(t({ en: 'en-US', zh: 'zh-CN' }));
+    return [...visibleProjects].sort((a, b) => {
+      if (sort.key === 'name') return collator.compare(a.name, b.name) * direction;
+      const aTime = Date.parse(a.updatedAt || a.createdAt || '') || 0;
+      const bTime = Date.parse(b.updatedAt || b.createdAt || '') || 0;
+      return (aTime - bTime) * direction;
+    });
+  }, [visibleProjects, sort, t]);
+
+  function toggleSort(key: ProjectSortKey) {
+    setSort((current) => ({
+      key,
+      direction:
+        current.key === key
+          ? current.direction === 'descending'
+            ? 'ascending'
+            : 'descending'
+          : key === 'name'
+            ? 'ascending'
+            : 'descending',
+    }));
+  }
+
+  function sortButton(key: ProjectSortKey, label: string) {
+    const active = sort.key === key;
+    const ariaLabel = active
+      ? `${label} ${sort.direction === 'ascending' ? t({ en: 'Ascending', zh: '升序' }) : t({ en: 'Descending', zh: '降序' })}`
+      : undefined;
+    return (
+      <button
+        type="button"
+        className={`${projectStyles.sortButton} ${key === 'updated' ? projectStyles.updatedSort : ''}`}
+        aria-label={ariaLabel}
+        data-active={active || undefined}
+        data-direction={active ? sort.direction : undefined}
+        onClick={() => toggleSort(key)}
+      >
+        <span>{label}</span>
+        {active ? <ChevronDownIcon size={16} aria-hidden /> : null}
+      </button>
+    );
+  }
 
   const selectedProject = projectId
     ? (projects.find((project) => project.id === projectId) ?? null)
@@ -445,19 +557,53 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
     createIntent.clear();
   }
 
+  const directoryHasEntries = projects.length > 0 || query.trim().length > 0;
+  const createControl = directoryHasEntries ? (
+    <SdkButton
+      color="primary"
+      pill
+      size="lg"
+      className={projectStyles.createButton}
+      aria-label={t({ en: 'Create project', zh: '创建项目' })}
+      onClick={openCreate}
+    >
+      <PlusIcon size={16} />
+      {t({ en: 'Create', zh: '创建' })}
+    </SdkButton>
+  ) : null;
+  const searchControl = directoryHasEntries ? (
+    <DirectorySearch
+      label={t({ en: 'Search projects', zh: '搜索项目' })}
+      value={query}
+      onChange={setQuery}
+      className={projectStyles.headerSearch}
+      variant="outline"
+      size="lg"
+    />
+  ) : null;
+  const emptyDescription = (
+    <Text className={projectStyles.subtitle}>
+      {t({
+        en: 'Create a project to keep related chats, files, and instructions together',
+        zh: '创建项目，把相关对话、文件和指令整理在一起',
+      })}
+    </Text>
+  );
+  const mobileIndexHeader = (
+    <div className={projectStyles.mobileTopbar} data-directory-header>
+      <Title order={1} className={projectStyles.mobileTitle}>
+        {t({ en: 'Projects', zh: '项目' })}
+      </Title>
+      {createControl}
+    </div>
+  );
+
   return (
     <div
-      className={directory.page}
-      data-phone-directory={!projectId || undefined}
-      data-phone-empty={
-        (!projectId &&
-          !projectsQuery.isPending &&
-          !projectsQuery.isError &&
-          projects.length === 0) ||
-        undefined
-      }
+      className={`${directory.page} ${projectStyles.page}`}
+      data-projects-index={!projectId || undefined}
     >
-      <Stack gap="lg">
+      <Stack gap={projectId ? 'lg' : 0}>
         {projectId ? (
           projectsQuery.isPending ? (
             <Stack gap="md">
@@ -506,28 +652,44 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
           )
         ) : (
           <>
-            <DirectoryHeader
-              title={t({ en: 'Projects', zh: '项目' })}
-              action={
-                /* An empty directory puts its single call to action in the
-                   empty state, where the reader already is. */
-                projects.length === 0 && !query ? undefined : (
-                  <SdkButton color="primary" pill size="lg" onClick={openCreate}>
-                    <PlusIcon size={18} />
-                    {t({ en: 'Create project', zh: '创建项目' })}
-                  </SdkButton>
-                )
-              }
-            />
-            <div className={directory.phoneSheet}>
-              {(projects.length > 0 || query) && (
-                <DirectorySearch
-                  label={t({ en: 'Search projects', zh: '搜索项目' })}
-                  value={query}
-                  onChange={setQuery}
-                />
-              )}
-
+            {mobile && mobileHeaderSlot ? createPortal(mobileIndexHeader, mobileHeaderSlot) : null}
+            {!mobile || !mobileHeaderSlot ? (
+              <header className={projectStyles.indexHeader}>
+                <div className={projectStyles.titleGroup}>
+                  <Title order={1} className={projectStyles.title}>
+                    {t({ en: 'Projects', zh: '项目' })}
+                  </Title>
+                  {projectsQuery.isSuccess && !projects.length && emptyDescription}
+                </div>
+                <div className={projectStyles.headerActions}>
+                  {searchControl}
+                  {createControl}
+                </div>
+              </header>
+            ) : null}
+            {mobile && mobileHeaderSlot && searchControl ? (
+              <div
+                className={projectStyles.mobileSearch}
+                onPointerDown={(event) => {
+                  if (event.target !== event.currentTarget) return;
+                  event.preventDefault();
+                  event.currentTarget.querySelector('input')?.focus();
+                }}
+              >
+                {searchControl}
+              </div>
+            ) : null}
+            {startChatMutation.isError ? (
+              <Alert
+                color="red"
+                icon={<AlertIcon size={18} />}
+                title={t({ en: 'Could not start the project chat', zh: '无法开始项目对话' })}
+                style={{ marginBlockEnd: 16 }}
+              >
+                {readableError(startChatMutation.error, t)}
+              </Alert>
+            ) : null}
+            <div>
               {projectsQuery.isPending ? (
                 <DirectoryRowsSkeleton
                   rows={3}
@@ -547,21 +709,20 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                   </Stack>
                 </Alert>
               ) : projects.length === 0 ? (
-                <DirectoryEmpty
-                  icon={<ProjectsIcon size={24} />}
-                  title={t({ en: 'No projects yet', zh: '还没有项目' })}
-                  description={t({
-                    en: 'Keep related chats, files and instructions together.',
-                    zh: '把同一主题的对话、文件和指令放在一起。',
-                  })}
-                  action={
-                    <SdkButton color="primary" pill size="lg" onClick={openCreate}>
-                      <PlusIcon size={18} />
-                      {t({ en: 'Create project', zh: '创建项目' })}
-                    </SdkButton>
-                  }
-                />
-              ) : visibleProjects.length === 0 ? (
+                <div className={projectStyles.emptyArea}>
+                  {mobile && mobileHeaderSlot && emptyDescription}
+                  <SdkButton
+                    color="primary"
+                    pill
+                    size="lg"
+                    className={projectStyles.createButton}
+                    onClick={openCreate}
+                  >
+                    <PlusIcon size={16} />
+                    {t({ en: 'New project', zh: '新建项目' })}
+                  </SdkButton>
+                </div>
+              ) : sortedVisibleProjects.length === 0 ? (
                 <DirectoryEmpty
                   icon={<SearchIcon size={24} />}
                   title={t({ en: 'No matching projects', zh: '没有匹配的项目' })}
@@ -572,10 +733,12 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                   action={
                     <Group justify="center" gap="xs">
                       {query.trim().length <= 80 && (
-                        <Button onClick={() => {
-                          openCreate();
-                          setInitialName(query.trim());
-                        }}>
+                        <Button
+                          onClick={() => {
+                            openCreate();
+                            setInitialName(query.trim());
+                          }}
+                        >
                           {t({ en: 'Create with this name', zh: '用此名称创建项目' })}
                         </Button>
                       )}
@@ -586,17 +749,28 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                   }
                 />
               ) : (
-                <Stack gap={0}>
-                  {visibleProjects.map((project) => (
-                    <ProjectCard
-                      key={project.id}
-                      project={project}
-                      t={t}
-                      onEdit={openEdit}
-                      onDelete={setDeleteTarget}
-                    />
-                  ))}
-                </Stack>
+                <>
+                  <div className={projectStyles.tableHeader}>
+                    {sortButton('name', t({ en: 'Name', zh: '名称' }))}
+                    {sortButton('updated', t({ en: 'Updated', zh: '更新时间' }))}
+                    <span />
+                  </div>
+                  <div className={projectStyles.projectRows}>
+                    {sortedVisibleProjects.map((project) => (
+                      <ProjectCard
+                        key={project.id}
+                        project={project}
+                        t={t}
+                        onEdit={openEdit}
+                        onDelete={setDeleteTarget}
+                        onStartChat={(project) => startChatMutation.mutate(project)}
+                        startingChat={
+                          startChatMutation.isPending && startChatMutation.variables?.id === project.id
+                        }
+                      />
+                    ))}
+                  </div>
+                </>
               )}
             </div>
           </>

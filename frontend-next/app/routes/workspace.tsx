@@ -41,11 +41,18 @@ import {
   type ReactElement,
   type RefObject,
 } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useViewTransitionState,
+} from 'react-router';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import {
   changeMode,
-  ChatModeSwitch,
   normalizeRetiredDirective,
   ProfileAvatar,
   useChatOptions,
@@ -70,6 +77,7 @@ import { actionMenuSize, motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
 import { ActionHint } from '../ui/ActionHint';
+import { BrandMark } from '../ui/BrandMark';
 import { LoadingMark } from '../ui/LoadingMark';
 import { Spinner } from '../ui/Spinner';
 import { IconButton } from '../ui/IconButton';
@@ -88,7 +96,6 @@ import {
   GearIcon,
   HelpIcon,
   HomeIcon,
-  MobileMenuIcon,
   PanelIcon,
   MoreAppsIcon,
   LanguageIcon,
@@ -333,11 +340,11 @@ function WorkspaceNavigationShell({
           out: { transform: 'translateX(-100%)' },
           transitionProperty: 'transform',
         },
-        duration: reduceMotion ? 0 : motion.drawer,
-        timingFunction: 'var(--sc-ease-panel)',
+        duration: reduceMotion ? 0 : motion.base,
+        timingFunction: 'cubic-bezier(0, 0, 0.2, 1)',
       }}
     >
-      <Drawer.Overlay backgroundOpacity={0.6} />
+      <Drawer.Overlay className={styles.drawerOverlay} />
       <Drawer.Content
         data-workspace-drawer
         aria-label={navLabel}
@@ -480,7 +487,7 @@ function useWorkspaceHotkeys({
         (event) => {
           if (!signedIn || !ownsWorkspaceShortcut(event)) return;
           event.preventDefault();
-          void navigate('/', { viewTransition: true });
+          void navigate('/');
         },
         { preventDefault: false },
       ],
@@ -494,17 +501,16 @@ export interface WorkspaceOutletContext {
   openSearch?: () => void;
 }
 
-/* One entrance for every page change, without remounting the route (the chat
-   composer must survive). Mode switches already run their own transition. */
+/* Frequent workspace destinations use a single, interruptible compositor
+   fade. Keeping the new content visible from the first paint avoids a blank
+   frame and lets the sidebar and mobile drawer respond during navigation.
+   Detail links that request a native crossfade skip this animation below. */
 function enterPage(el: HTMLElement) {
   if (shouldReduceMotion() || document.documentElement.dataset.chatMotion) return;
-  el.animate?.(
-    [
-      { opacity: 0, translate: '0 8px' },
-      { opacity: 1, translate: '0 0' },
-    ],
-    { duration: motion.large, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
-  );
+  return el.animate?.([{ opacity: 0.65 }, { opacity: 1 }], {
+    duration: motion.fast,
+    easing: 'ease-out',
+  });
 }
 
 function useWorkspaceScroll(pathname: string, key: string) {
@@ -512,6 +518,7 @@ function useWorkspaceScroll(pathname: string, key: string) {
   const positions = useRef(new Map<string, number>());
   const previous = useRef<string | undefined>(undefined);
   const type = useNavigationType();
+  const transitioning = useViewTransitionState(pathname);
   // Chat owns its scrollbox and keeps one composer across home/thread routes.
   // Learning tabs are one page as well: only their panel changes.
   const page =
@@ -523,9 +530,12 @@ function useWorkspaceScroll(pathname: string, key: string) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    let entrance: Animation | undefined;
     if (previous.current && previous.current !== page) {
       el.scrollTop = type === 'POP' ? (positions.current.get(key) ?? 0) : 0;
-      enterPage(el);
+      // The browser already fades the stage. Fading its contents as well
+      // makes the incoming page start transparent and delays readable text.
+      if (!transitioning) entrance = enterPage(el);
     }
     previous.current = page;
     const remember = () => {
@@ -533,8 +543,11 @@ function useWorkspaceScroll(pathname: string, key: string) {
     };
     remember();
     el.addEventListener('scroll', remember, { passive: true });
-    return () => el.removeEventListener('scroll', remember);
-  }, [key, page, type]);
+    return () => {
+      entrance?.cancel();
+      el.removeEventListener('scroll', remember);
+    };
+  }, [key, page, type, transitioning]);
   return ref;
 }
 
@@ -559,9 +572,9 @@ export default function Workspace() {
   const activeThread = location.pathname.startsWith('/chat/');
   const homePage = location.pathname === '/';
   const pluginsPage = location.pathname === '/plugins';
+  const projectsIndexPage = location.pathname === '/projects';
   const morePage = location.pathname === '/more';
-  const tasksPage =
-    location.pathname === '/scheduled' || location.pathname.startsWith('/scheduled/');
+
   const settingsPage =
     location.pathname === '/settings' || location.pathname.startsWith('/settings/');
   const keyboardAware = Boolean(mobile && (homePage || activeThread));
@@ -627,7 +640,7 @@ export default function Workspace() {
       inert={(mobile && drawerOpened) || undefined}
       withBorder={false}
       disabled={settingsPage}
-      data-quiet-chrome={homePage || pluginsPage || tasksPage || undefined}
+      data-quiet-chrome={(!activeThread && !morePage) || undefined}
       data-flat-chrome={morePage || undefined}
       data-tabbed={tabbed || undefined}
       data-phone-chat={(keyboardAware && tabbed) || undefined}
@@ -657,21 +670,10 @@ export default function Workspace() {
             aria-expanded={drawerOpened}
             aria-haspopup="dialog"
           >
-            {homePage || activeThread ? (
-              <PanelIcon size={20} />
-            ) : pluginsPage || tasksPage ? (
-              <SidebarIcon size={20} />
-            ) : (
-              <MobileMenuIcon size={24} />
-            )}
+            {homePage || activeThread ? <PanelIcon size={20} /> : <SidebarIcon size={20} />}
           </IconButton>
-          {homePage && account.data && (
-            <div className={styles.mobileModeCenter}>
-              <ChatModeSwitch className={styles.phoneModeSwitch} />
-            </div>
-          )}
           <MobileHeaderContent
-            showSlot={activeThread || pluginsPage || Boolean(account.data && homePage)}
+            showSlot={activeThread || pluginsPage || projectsIndexPage || Boolean(account.data && homePage)}
             account={account.data}
             pending={account.isPending}
             signIn={signIn}
@@ -830,7 +832,6 @@ function Navigation({
             key={path}
             to={path}
             prefetch="intent"
-            viewTransition={path !== pluginNavigation.path}
             onClick={onNavigate}
             className={styles.navLink}
             aria-label={t(title)}
@@ -870,7 +871,6 @@ function Navigation({
                 <Menu.Item
                   component={Link}
                   to="/library?new=doc"
-                  viewTransition
                   onClick={onNavigate}
                   leftSection={<FileTextIcon size={20} />}
                 >
@@ -879,7 +879,6 @@ function Navigation({
                 <Menu.Item
                   component={Link}
                   to="/library?new=slides"
-                  viewTransition
                   onClick={onNavigate}
                   leftSection={<FilePresentationIcon size={20} />}
                 >
@@ -888,7 +887,6 @@ function Navigation({
                 <Menu.Item
                   component={Link}
                   to="/library?new=checklist"
-                  viewTransition
                   onClick={onNavigate}
                   leftSection={<ListIcon size={20} />}
                 >
@@ -920,7 +918,10 @@ function Navigation({
             aria-label={t({ en: 'More', zh: '更多' })}
             data-workspace-more
             data-active={
-              menuNavigation.some(({ path }) => location.pathname.startsWith(path)) || undefined
+              menuNavigation.some(
+                ({ path }) =>
+                  (collapsed || path !== projectNavigation.path) && location.pathname.startsWith(path),
+              ) || undefined
             }
           >
             <MoreAppsIcon size={20} />
@@ -934,7 +935,6 @@ function Navigation({
               component={Link}
               to={path}
               prefetch="intent"
-              viewTransition
               leftSection={<Icon size={19} />}
               onClick={onNavigate}
               aria-current={location.pathname.startsWith(path) ? 'page' : undefined}
@@ -948,7 +948,7 @@ function Navigation({
             aria-label={modeLabel}
             value={mode}
             onChange={(next) => {
-              if (next === 'chat' || next === 'tutor') changeMode(next);
+              if (next === 'chat' || next === 'tutor') changeMode(next, 'menu');
             }}
           >
             <Menu.RadioItem value="chat" closeMenuOnClick>
@@ -969,7 +969,7 @@ function Navigation({
             component={Link}
             to="/settings"
             prefetch="intent"
-            viewTransition
+            viewTransition={!reduceMotion}
             state={settingsLinkState}
             onClick={onNavigate}
             leftSection={<GearIcon size={19} />}
@@ -1004,7 +1004,6 @@ function Navigation({
         className={styles.brand}
         to="/"
         end
-        viewTransition
         aria-label={mobile ? t({ en: 'Home', zh: '主页' }) : undefined}
         onClick={onNavigate}
       >
@@ -1042,7 +1041,14 @@ function Navigation({
             aria-expanded={mobile ? undefined : !collapsed}
             title={collapseHint}
           >
-            <SidebarIcon size={20} />
+            {collapsed ? (
+              <span className={styles.railToggleIcons} aria-hidden>
+                <BrandMark size={20} className={styles.railToggleBrand} />
+                <SidebarIcon size={20} className={styles.railToggleAction} />
+              </span>
+            ) : (
+              <SidebarIcon size={20} />
+            )}
           </SdkButton>
         </ActionHint>
       </div>
@@ -1055,13 +1061,7 @@ function Navigation({
         {header}
         <div className={styles.navScroll}>
           <nav className={styles.phoneDirectory} aria-label={t({ en: 'Sections', zh: '栏目' })}>
-            <NavLink
-              to="/"
-              end
-              viewTransition
-              className={styles.navLink}
-              onClick={onNavigate}
-            >
+            <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
               <NewChatIcon />
               <span>{newChat}</span>
             </NavLink>
@@ -1070,7 +1070,6 @@ function Navigation({
                 key={path}
                 to={path}
                 prefetch="intent"
-                viewTransition={path !== pluginNavigation.path}
                 className={styles.navLink}
                 onClick={onNavigate}
               >
@@ -1081,7 +1080,6 @@ function Navigation({
             <NavLink
               to="/more"
               prefetch="intent"
-              viewTransition
               className={styles.navLink}
               onClick={onNavigate}
             >
@@ -1101,7 +1099,18 @@ function Navigation({
     );
   }
   return (
-    <div className={styles.nav} data-workspace-rail data-collapsed={collapsed || undefined}>
+    <div
+      className={styles.nav}
+      data-workspace-rail
+      data-collapsed={collapsed || undefined}
+      onClick={(event) => {
+        if (!collapsed || !(event.target instanceof Element)) return;
+        if (event.target.closest('button, a, input, textarea, select, [role="button"], [role="link"]')) {
+          return;
+        }
+        onToggle();
+      }}
+    >
       {header}
       <div className={styles.navRows}>
         {rowTip(
@@ -1109,7 +1118,6 @@ function Navigation({
           <NavLink
             to="/"
             end
-            viewTransition
             onClick={onNavigate}
             className={styles.newChat}
             aria-label={newChat}
@@ -1256,6 +1264,7 @@ function SearchPalette({
   const t = useLanguage();
   const navigate = useNavigate();
   const client = useQueryClient();
+  const mobile = useMediaQuery('(max-width: 47.999em)');
   const [query, setQuery] = useState('');
   const [remoteQuery, setRemoteQuery] = useState('');
   const sessions = useInfiniteQuery({
@@ -1300,7 +1309,7 @@ function SearchPalette({
   const go = (href: string) => {
     onClose();
     onNavigate();
-    void navigate(href, { viewTransition: !href.startsWith('/plugins') });
+    void navigate(href);
   };
   const prefetch = (href: string) => {
     const id = /^\/chat\/([^/?#]+)/.exec(href)?.[1];
@@ -1324,8 +1333,10 @@ function SearchPalette({
       group: 'page' as const,
       content: (
         <>
-          <Icon size={16} />
-          {t(title)}
+          <span className={styles.paletteIcon}>
+            <Icon size={20} />
+          </span>
+          <span className={styles.paletteText}>{t(title)}</span>
         </>
       ),
     })),
@@ -1335,8 +1346,10 @@ function SearchPalette({
       group: 'chat' as const,
       content: (
         <>
-          <ChatIcon size={18} />
-          <span className={styles.recentTitle}>
+          <span className={styles.paletteIcon}>
+            <ChatIcon size={20} />
+          </span>
+          <span className={`${styles.paletteText} ${styles.recentTitle}`}>
             {row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}
           </span>
         </>
@@ -1349,8 +1362,10 @@ function SearchPalette({
       remote: true,
       content: (
         <>
-          <ChatIcon size={18} />
-          <span>
+          <span className={styles.paletteIcon}>
+            <ChatIcon size={20} />
+          </span>
+          <span className={styles.paletteText}>
             {hit.kind === 'session' || titles.has(hit.sessionId) ? (
               <span>{titles.get(hit.sessionId) || hit.title || hit.topic}</span>
             ) : null}
@@ -1407,10 +1422,25 @@ function SearchPalette({
       opened={opened}
       onClose={onClose}
       radius="lg"
-      size={600}
+      size={720}
+      fullScreen={mobile}
+      transitionProps={{ duration: 0, exitDuration: 0 }}
+      overlayProps={{ transitionProps: { duration: 0, exitDuration: 0 } }}
+      styles={{
+        content: {
+          backgroundColor: 'var(--sc-palette-bg)',
+          border: '1px solid var(--sc-phone-menu-border)',
+          boxShadow: '0 16px 32px -8px rgb(0 0 0 / 19%)',
+        },
+        overlay: { backgroundColor: 'transparent', backdropFilter: 'none' },
+      }}
       withCloseButton={false}
       title={t({ en: 'Search', zh: '搜索' })}
-      classNames={{ content: styles.paletteSheet, body: styles.paletteBody, header: styles.srOnly }}
+      classNames={{
+        content: styles.paletteSheet,
+        body: styles.paletteBody,
+        header: styles.srOnly,
+      }}
     >
       <div className={styles.paletteHeader}>
         <TextInput
@@ -1423,8 +1453,7 @@ function SearchPalette({
           classNames={{ input: styles.paletteInput }}
           size="md"
           variant="unstyled"
-          placeholder={t({ en: 'Search sections and conversations', zh: '搜索分区和对话' })}
-          leftSection={<SearchIcon size={18} />}
+          placeholder={t({ en: 'Search…', zh: '搜索…' })}
           data-autofocus
           role="combobox"
           aria-expanded={opened}
@@ -1448,7 +1477,7 @@ function SearchPalette({
       </div>
       <div ref={resultsRef} className={styles.paletteResults}>
         <Stack
-          gap={2}
+          gap={0}
           id={resultsId}
           role="listbox"
           aria-label={t({ en: 'Search results', zh: '搜索结果' })}
@@ -1458,7 +1487,7 @@ function SearchPalette({
               {option.group !== options[index - 1]?.group && (
                 <p className={styles.paletteSection} aria-hidden="true">
                   {option.group === 'page' && t({ en: 'Pages', zh: '页面' })}
-                  {option.group === 'chat' && t({ en: 'Chats', zh: '对话' })}
+                  {option.group === 'chat' && t({ en: 'Recent chats', zh: '最近对话' })}
                   {option.group === 'hit' && t({ en: 'In messages', zh: '消息内容' })}
                 </p>
               )}
@@ -1510,21 +1539,6 @@ function SearchPalette({
               </small>
             </output>
           )}
-      </div>
-      <div className={styles.paletteFooter} aria-hidden="true">
-        <span>
-          <kbd>↑</kbd>
-          <kbd>↓</kbd>
-          {t({ en: 'Navigate', zh: '移动' })}
-        </span>
-        <span>
-          <kbd>↵</kbd>
-          {t({ en: 'Open', zh: '打开' })}
-        </span>
-        <span>
-          <kbd>esc</kbd>
-          {t({ en: 'Close', zh: '关闭' })}
-        </span>
       </div>
     </Modal>
   );
@@ -1619,7 +1633,7 @@ function ConversationListOptions({
   });
   return (
     <>
-      <Menu position="bottom-end" withinPortal>
+      <Menu position="bottom-start" withinPortal>
         <Menu.Target>
           <SdkButton
             color="secondary"
@@ -1832,60 +1846,68 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
   return (
     <nav className={styles.recents} aria-label={label}>
       <div className={`${styles.drawerHeading} ${styles.sectionHead}`}>
-        <NavLink className={styles.sectionLabel} to="/projects" prefetch="intent" onClick={close}>
-          {label}
-          <ChevronDownIcon size={15} aria-hidden />
-        </NavLink>
-        <Menu position="top-end">
-          <Menu.Target>
-            <UnstyledButton
-              className={styles.drawerAction}
-              aria-label={t({ en: 'Project list options', zh: '项目列表选项' })}
-              title={t({ en: 'Project list options', zh: '项目列表选项' })}
-            >
-              <SlidersIcon size={20} />
-            </UnstyledButton>
-          </Menu.Target>
-          <Menu.Dropdown className={styles.sidebarMenu}>
-            <Menu.RadioItem
-              value="default"
-              checked={!byName}
-              checkIcon={<CheckIcon size={16} />}
-              closeMenuOnClick
-              onChange={() => setByName(false)}
-            >
-              {t({ en: 'Default order', zh: '默认排序' })}
-            </Menu.RadioItem>
-            <Menu.RadioItem
-              value="name"
-              checked={byName}
-              checkIcon={<CheckIcon size={16} />}
-              closeMenuOnClick
-              onChange={() => setByName(true)}
-            >
-              {t({ en: 'By name', zh: '按名称排列' })}
-            </Menu.RadioItem>
-            <Menu.Divider />
-            <Menu.Item
-              component={Link}
-              to="/projects"
-              viewTransition
-              onClick={close}
-            >
-              {t({ en: 'Manage projects', zh: '管理项目' })}
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
-        <Link
-          className={styles.drawerAction}
-          to="/projects?create=1"
-          viewTransition
+        <NavLink
+          className={styles.sectionLabel}
+          to="/projects"
+          prefetch="intent"
           onClick={close}
-          aria-label={t({ en: 'Create project', zh: '创建项目' })}
-          title={t({ en: 'Create project', zh: '创建项目' })}
+          aria-description={
+            projects.isSuccess && !items.length ? t({ en: 'No projects', zh: '没有项目' }) : undefined
+          }
         >
-          <PlusIcon size={20} />
-        </Link>
+          {label}
+          <ChevronDownIcon size={12} aria-hidden />
+        </NavLink>
+        <Group gap={4} className={styles.sectionActions}>
+          <Menu position="bottom-start">
+            <Menu.Target>
+              <UnstyledButton
+                className={styles.drawerAction}
+                aria-label={t({ en: 'Project list options', zh: '项目列表选项' })}
+                title={t({ en: 'Project list options', zh: '项目列表选项' })}
+              >
+                <SlidersIcon size={16} />
+              </UnstyledButton>
+            </Menu.Target>
+            <Menu.Dropdown className={styles.sidebarMenu}>
+              <Menu.RadioItem
+                value="default"
+                checked={!byName}
+                checkIcon={<CheckIcon size={16} />}
+                closeMenuOnClick
+                onChange={() => setByName(false)}
+              >
+                {t({ en: 'Default order', zh: '默认排序' })}
+              </Menu.RadioItem>
+              <Menu.RadioItem
+                value="name"
+                checked={byName}
+                checkIcon={<CheckIcon size={16} />}
+                closeMenuOnClick
+                onChange={() => setByName(true)}
+              >
+                {t({ en: 'By name', zh: '按名称排列' })}
+              </Menu.RadioItem>
+              <Menu.Divider />
+              <Menu.Item
+                component={Link}
+                to="/projects"
+                onClick={close}
+              >
+                {t({ en: 'Manage projects', zh: '管理项目' })}
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+          <Link
+            className={styles.drawerAction}
+            to="/projects?create=1"
+            onClick={close}
+            aria-label={t({ en: 'Create project', zh: '创建项目' })}
+            title={t({ en: 'Create project', zh: '创建项目' })}
+          >
+            <PlusIcon size={16} />
+          </Link>
+        </Group>
       </div>
       {projects.isPending && (
         <SkeletonGroup aria-busy="true">
@@ -1896,9 +1918,6 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
         <UnstyledButton className={styles.showMore} onClick={() => void projects.refetch()}>
           {t({ en: 'Retry projects', zh: '重新加载项目' })}
         </UnstyledButton>
-      )}
-      {projects.isSuccess && !items.length && (
-        <p className={styles.projectsEmpty}>{t({ en: 'No projects', zh: '没有项目' })}</p>
       )}
       {ordered.map((project) => {
         const chats = rows.filter((row) => row.projectId === project.id);
@@ -1929,7 +1948,6 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
                     className={styles.projectChat}
                     to={sessionHref(row)}
                     prefetch="intent"
-                    viewTransition
                     onClick={close}
                   >
                     <span
@@ -2052,8 +2070,8 @@ function RecentConversations({
         <p className={styles.sectionLabel}>
           {byProject ? label : t({ en: 'Recents', zh: '最近' })}
         </p>
-        {user && !mobile && (
-          <Group gap={mobile ? 0 : 2} className={styles.sectionActions}>
+        {user && (
+          <Group gap={mobile ? 0 : 4} className={styles.sectionActions}>
             {!mobile && (
               <ActionHint label={filterLabel}>
                 <SdkButton
@@ -2078,6 +2096,15 @@ function RecentConversations({
               organize={organize}
               mobile={mobile}
             />
+            <Link
+              className={styles.drawerAction}
+              to="/"
+              onClick={close}
+              aria-label={t({ en: 'New chat outside a project', zh: '在项目外开始新对话' })}
+              title={t({ en: 'New chat outside a project', zh: '在项目外开始新对话' })}
+            >
+              <NewChatIcon size={16} />
+            </Link>
           </Group>
         )}
       </Group>
@@ -2403,7 +2430,6 @@ function RecentLink({
           ref={linkRef}
           to={href}
           prefetch="intent"
-          viewTransition
           onClick={(event) => {
             if (holdFired.current) {
               holdFired.current = false;
@@ -2426,12 +2452,31 @@ function RecentLink({
           {mobile && row.kind === 'exam' && <ExamsIcon size={16} />}
         </NavLink>
       )}
+      {!mobile && !renaming && (
+        <SdkButton
+          className={`${styles.recentAction} ${styles.recentPinAction}`}
+          variant="ghost"
+          color="secondary"
+          size="sm"
+          uniform
+          disabled={pin.isPending}
+          aria-label={
+            row.pinned
+              ? t({ en: 'Unpin conversation', zh: '取消置顶对话' })
+              : t({ en: 'Pin conversation', zh: '置顶对话' })
+          }
+          onClick={() => pin.mutate()}
+        >
+          {row.pinned ? <UnpinIcon size={14} /> : <PinIcon size={14} />}
+        </SdkButton>
+      )}
       <Menu
         opened={menuOpened}
         onChange={setMenuOpened}
         returnFocus={!renaming}
-        position="bottom-end"
-        width={190}
+        position="bottom-start"
+        width={240}
+        offset={6}
         shadow="md"
       >
         <Menu.Target>
@@ -2451,6 +2496,13 @@ function RecentLink({
         </Menu.Target>
         <Menu.Dropdown className={styles.sidebarMenu}>
           <Menu.Item
+            leftSection={row.pinned ? <UnpinIcon size={16} /> : <PinIcon size={16} />}
+            disabled={pin.isPending}
+            onClick={() => pin.mutate()}
+          >
+            {row.pinned ? t({ en: 'Unpin', zh: '取消置顶' }) : t({ en: 'Pin', zh: '置顶' })}
+          </Menu.Item>
+          <Menu.Item
             leftSection={<PencilIcon size={16} />}
             onClick={() => {
               if (!rename.isError) setTitle(row.title || row.topic || '');
@@ -2460,13 +2512,6 @@ function RecentLink({
             }}
           >
             {t({ en: 'Rename', zh: '重命名' })}
-          </Menu.Item>
-          <Menu.Item
-            leftSection={row.pinned ? <UnpinIcon size={16} /> : <PinIcon size={16} />}
-            disabled={pin.isPending}
-            onClick={() => pin.mutate()}
-          >
-            {row.pinned ? t({ en: 'Unpin', zh: '取消置顶' }) : t({ en: 'Pin', zh: '置顶' })}
           </Menu.Item>
           <Menu.Item
             leftSection={<LinkIcon size={15} />}
@@ -2670,8 +2715,8 @@ function AccountMenu({
         onChange={setOpened}
         position="top-start"
         width={244}
-        offset={8}
-        middlewares={{ flip: true, shift: { padding: 8 }, size: actionMenuSize }}
+        offset={5}
+        middlewares={{ flip: true, shift: { padding: 7 }, size: actionMenuSize }}
       >
         <Menu.Target>
           <UnstyledButton

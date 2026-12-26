@@ -5,6 +5,7 @@ import {
   MessagePrimitive,
   ThreadPrimitive,
   useAuiState,
+  useThreadViewport,
   type DataMessagePartProps,
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
@@ -33,7 +34,6 @@ import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
   AlertIcon,
-  ArrowDownIcon,
   ArrowUpRightIcon,
   BranchIcon,
   BulbIcon,
@@ -49,13 +49,13 @@ import {
   ReadAloudIcon,
   ReloadIcon,
   ShareIcon,
-  ShareNetworkIcon,
   StopReadingIcon,
   TerminalIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
   TrashIcon,
   WrenchIcon,
+  ScrollBottomIcon,
   SearchIcon,
   ProjectsIcon,
   LibraryIcon,
@@ -353,7 +353,7 @@ function SourceList({ sources }: Readonly<{ sources: LinkedSource[] }>) {
 
 function SourceBrowser({ pages }: Readonly<{ pages: LinkedSource[] }>) {
   return (
-    <div className={styles.sourceScroll}>
+    <div className={styles.sourceScroll} data-source-scroll>
       <SourceList sources={pages} />
     </div>
   );
@@ -1157,7 +1157,14 @@ function TurnActivity({ data }: Readonly<TurnActivityProps>) {
      successful sources already carry web evidence; without them the public
      summary is the only trustworthy account of a failed, empty or non-web turn. */
   if (!summary || (hasToolActivity && (running || sourceEvidence))) return null;
-  return <div className={activityStyles.publicSummary}>{summary}</div>;
+  return (
+    <div className={activityStyles.publicSummary} data-turn-summary>
+      <span className={activityStyles.publicSummaryText} data-turn-summary-text>
+        <span>{summary}</span>
+        <ChevronRightIcon size={16} data-no-autosize />
+      </span>
+    </div>
+  );
 }
 
 const parts = {
@@ -1279,9 +1286,6 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
   );
 }
 
-/* Touch history has no hover. Keep a discoverable More target instead of a
-   permanent toolbar under every bubble; its actions use the same handlers. */
-const TouchActions = createContext(false);
 const FreshMessagesContext = createContext<ReadonlySet<string>>(new Set());
 
 // The edit composer replaces the whole message, including its focus target.
@@ -1305,16 +1309,8 @@ function MessageActions({
   const t = useLanguage();
   const showShare = useContext(ShareConversationContext);
   const actions = useContext(MessageActionsContext);
-  const touch = useContext(TouchActions);
   const id = useAuiState((s) => s.message.id);
   const assistant = useAuiState((s) => s.message.role === 'assistant');
-  const latest = useAuiState((s) => {
-    const rows = s.thread.messages;
-    for (let i = rows.length - 1; i >= 0; i--) {
-      if (rows[i].role === s.message.role) return rows[i].id === s.message.id;
-    }
-    return false;
-  });
   const running = useAuiState((s) => s.message.status?.type === 'running');
   const recovery = useAuiState(
     (s) =>
@@ -1350,11 +1346,9 @@ function MessageActions({
     <ReadAloudIcon size={18} data-no-autosize />
   );
   const reading = assistant && speech.available;
-  const history = !assistant && touch && !latest;
   const hasMenu = assistant
-    ? !recovery ||
-      Boolean(actions?.branch || actions?.reExplain || actions?.remove || reading || showShare)
-    : touch || Boolean(actions?.branch || actions?.remove);
+    ? !recovery || Boolean(actions?.branch || actions?.reExplain || actions?.remove)
+    : false;
   const editOrigin = useContext(EditOriginContext);
   const rememberEdit = (fromMenu: boolean) => {
     const viewport = editOrigin?.viewport?.current;
@@ -1380,8 +1374,11 @@ function MessageActions({
   );
   const previous = t({ en: 'Previous version', zh: '上一个版本' });
   const next = t({ en: 'Next version', zh: '下一个版本' });
+  const feedback = t({ en: 'Feedback', zh: '反馈' });
   const more = t({ en: 'More actions', zh: '更多操作' });
-  const share = t({ en: 'Share conversation', zh: '分享对话' });
+  const share = assistant
+    ? t({ en: 'Share conversation', zh: '分享对话' })
+    : t({ en: 'Share prompt', zh: '分享提示词' });
   const branchLabel = t({ en: 'Branch from here', zh: '从这里分支' });
   const reExplainLabel = t({ en: 'Explain another way', zh: '换个角度解释' });
   const deleteLabel = t({ en: 'Delete message', zh: '删除消息' });
@@ -1415,21 +1412,6 @@ function MessageActions({
             <time dateTime={date?.toISOString()}>{timeLabel}</time>
           </Menu.Label>
         )}
-        {!assistant && history && text && (
-          <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>
-            {copyLabel}
-          </Menu.Item>
-        )}
-        {!assistant && (
-          <ActionBarPrimitive.Edit asChild>
-            <Menu.Item
-              onClickCapture={() => rememberEdit(true)}
-              leftSection={<PencilIcon size={16} />}
-            >
-              {edit}
-            </Menu.Item>
-          </ActionBarPrimitive.Edit>
-        )}
         {canRegenerate && (
           <ActionBarPrimitive.Reload asChild>
             <Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item>
@@ -1440,21 +1422,6 @@ function MessageActions({
             {reExplainLabel}
           </Menu.Item>
         )}
-        {reading && (
-          <Menu.Item
-            leftSection={speechGlyph}
-            aria-pressed={speech.playing}
-            onClick={speech.toggle}
-          >
-            {speech.label}
-          </Menu.Item>
-        )}
-        {assistant && showShare && (
-          <Menu.Item leftSection={<ShareNetworkIcon size={16} />} onClick={showShare}>
-            {share}
-          </Menu.Item>
-        )}
-
         {!assistant && hasRevisionActions && actions?.branch && <Menu.Divider />}
         {actions?.branch && (
           <Menu.Item leftSection={<BranchIcon size={16} />} onClick={() => actions.branch?.(id)}>
@@ -1487,6 +1454,47 @@ function MessageActions({
       </Menu.Dropdown>
     </Menu>
   );
+  const feedbackMenu = assistant && !incognito && actions?.saveFeedback && (
+    <Menu
+      position="bottom-start"
+      radius="var(--sc-radius-dialog)"
+      shadow="md"
+      withinPortal
+      middlewares={{ shift: { padding: 12 }, size: actionMenuSize }}
+    >
+      <Menu.Target>
+        <TurnActionButton
+          aria-label={feedback}
+          aria-pressed={rating.accepted !== 'none'}
+          selected={rating.accepted !== 'none'}
+        >
+          {rating.accepted === 'down' ? (
+            <ThumbsDownIcon size={18} data-no-autosize />
+          ) : (
+            <ThumbsUpIcon size={18} data-no-autosize />
+          )}
+        </TurnActionButton>
+      </Menu.Target>
+      <Menu.Dropdown className={`${styles.messageActionMenu} ${styles.turnMenu}`}>
+        <Menu.Item
+          leftSection={<ThumbsUpIcon size={16} />}
+          aria-disabled={rating.pending || undefined}
+          aria-pressed={rating.accepted === 'up'}
+          onClick={() => void rating.vote('up')}
+        >
+          {up}
+        </Menu.Item>
+        <Menu.Item
+          leftSection={<ThumbsDownIcon size={16} />}
+          aria-disabled={rating.pending || undefined}
+          aria-pressed={rating.accepted === 'down'}
+          onClick={() => void rating.vote('down')}
+        >
+          {down}
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
+  );
   return (
     <ActionBarPrimitive.Root
       {...bar}
@@ -1514,7 +1522,6 @@ function MessageActions({
           </TurnActionButton>
         </div>
       )}
-      {!assistant && moreMenu}
       {text && (
         <TurnActionButton aria-label={copyLabel} onClick={() => void copy(text)}>
           {copyGlyph}
@@ -1525,43 +1532,20 @@ function MessageActions({
           <VisuallyHidden>{status === 'idle' ? '' : copyLabel}</VisuallyHidden>
         </output>
       )}
-      {!assistant && showShare && (
+      {feedbackMenu}
+      {reading && (
+        <TurnActionButton
+          aria-label={speech.label}
+          aria-pressed={speech.playing}
+          onClick={speech.toggle}
+        >
+          {speechGlyph}
+        </TurnActionButton>
+      )}
+      {showShare && (
         <TurnActionButton aria-label={share} onClick={showShare}>
           <ShareIcon size={18} data-no-autosize />
         </TurnActionButton>
-      )}
-      {assistant && !incognito && actions?.saveFeedback && (
-        <div
-          className={styles.ratingGroup}
-          role="group"
-          aria-label={t({ en: 'Response feedback', zh: '回复评价' })}
-        >
-          <TurnActionButton
-            aria-label={up}
-            aria-disabled={rating.pending}
-            selected={rating.accepted === 'up'}
-            aria-pressed={rating.accepted === 'up'}
-            onClick={() => void rating.vote('up')}
-          >
-            <ThumbsUpIcon size={18} data-no-autosize />
-          </TurnActionButton>
-          <TurnActionButton
-            aria-label={down}
-            aria-disabled={rating.pending}
-            selected={rating.accepted === 'down'}
-            aria-pressed={rating.accepted === 'down'}
-            onClick={() => void rating.vote('down')}
-          >
-            <ThumbsDownIcon size={18} data-no-autosize />
-          </TurnActionButton>
-        </div>
-      )}
-      {canRegenerate && (
-        <ActionBarPrimitive.Reload asChild>
-          <TurnActionButton aria-label={retry}>
-            <ReloadIcon size={18} data-no-autosize />
-          </TurnActionButton>
-        </ActionBarPrimitive.Reload>
       )}
       {!assistant && (
         <ActionBarPrimitive.Edit asChild>
@@ -1582,11 +1566,6 @@ function MessageActions({
           setOrigin={setSourcesOrigin}
           compact
         />
-      )}
-      {!touch && !assistant && !hasMenu && timeLabel && (
-        <Text component="time" size="xs" c="dimmed" dateTime={date?.toISOString()}>
-          {timeLabel}
-        </Text>
       )}
       {rating.failed && (
         <span role="alert" className={styles.feedbackError}>
@@ -1769,7 +1748,7 @@ function formatDividerTime(
   labels: { today: string; yesterday: string },
 ): { lead: string; time: string } {
   const now = new Date();
-  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(
+  const time = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(
     value,
   );
   if (value.toDateString() === now.toDateString()) return { lead: labels.today, time };
@@ -2095,7 +2074,7 @@ function AssistantParts() {
   return (
     <>
       {outlineCandidate && <AnswerOutline parts={partsRoot} />}
-      <div ref={partsRoot} className={activityStyles.parts}>
+      <div ref={partsRoot} className={activityStyles.parts} data-assistant-parts>
         <ToolRuns.Provider value={runs}>
           <MessagePrimitive.Parts components={parts} />
           {running && <LiveActivity />}
@@ -2318,7 +2297,6 @@ export function Transcript({
   onPreview?: PreviewConversationFile;
 }>) {
   const t = useLanguage();
-  const touch = useMediaQuery('(hover: none), (pointer: coarse)');
   const count = useAuiState((state) => state.thread.messages.length);
   const origin = useRef<EditOrigin | null>(null);
   const editOrigin = useMemo(() => ({ origin, viewport }), [viewport]);
@@ -2347,7 +2325,6 @@ export function Transcript({
         <TranscriptReadOnlyContext.Provider value={Boolean(readOnly)}>
           <VariantContext.Provider value={variantContext}>
             <EditOriginContext.Provider value={editOrigin}>
-              <TouchActions.Provider value={Boolean(touch)}>
                 <FreshMessagesContext.Provider value={freshMessages}>
                   <ToolTraceContext.Provider value={steps}>
                     <SurfaceIndexContext.Provider value={surfaces}>
@@ -2392,7 +2369,6 @@ export function Transcript({
                     </SurfaceIndexContext.Provider>
                   </ToolTraceContext.Provider>
                 </FreshMessagesContext.Provider>
-              </TouchActions.Provider>
             </EditOriginContext.Provider>
           </VariantContext.Provider>
         </TranscriptReadOnlyContext.Provider>
@@ -2455,19 +2431,20 @@ function VirtualTranscript({
 export function ScrollToBottom() {
   const t = useLanguage();
   const allowMotion = !useMotionSuppressed();
+  const atBottom = useThreadViewport((state) => state.isAtBottom);
   return (
     <ThreadPrimitive.ScrollToBottom asChild behavior={allowMotion ? 'smooth' : 'instant'}>
-      <Button
-        color="secondary"
-        variant="soft"
-        size="lg"
-        uniform
-        pill
+      <button
+        type="button"
         className={styles.scrollToBottom}
-        aria-label={t({ en: 'Jump to latest message', zh: '跳转到最新消息' })}
+        aria-label={t({ en: 'Scroll to bottom', zh: '滚动到底部' })}
+        aria-hidden={atBottom || undefined}
+        tabIndex={atBottom ? -1 : undefined}
       >
-        <ArrowDownIcon size={17} />
-      </Button>
+        <span className={styles.scrollToBottomChip}>
+          <ScrollBottomIcon size={20} />
+        </span>
+      </button>
     </ThreadPrimitive.ScrollToBottom>
   );
 }

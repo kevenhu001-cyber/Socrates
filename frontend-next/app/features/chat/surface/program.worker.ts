@@ -1,6 +1,11 @@
-import variant from '@jitl/quickjs-singlefile-browser-release-sync';
-import { newQuickJSWASMModuleFromVariant, type QuickJSContext } from 'quickjs-emscripten-core';
+import baseVariant from '@jitl/quickjs-wasmfile-release-sync';
+import wasmLocation from '@jitl/quickjs-wasmfile-release-sync/wasm?url';
+import { newQuickJSWASMModuleFromVariant, newVariant, type QuickJSContext } from 'quickjs-emscripten-core';
 import runtime from '../../../../../packages/core/src/uiSandbox/runtime.txt?raw';
+
+// Let the worker fetch the same engine as a cacheable binary instead of
+// decoding a large base64 string during startup.
+const variant = newVariant(baseVariant, { wasmLocation });
 
 // The VM has no host bindings. Only a bounded JSON string crosses back.
 let vm: QuickJSContext | undefined;

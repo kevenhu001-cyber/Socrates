@@ -33,7 +33,33 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function useCopyFeedback(duration = 1600) {
+export type CopyPayload = string | { plainText: string; htmlText?: string };
+
+/* Tables and rich transcript fragments need both representations when the
+   platform supports them: HTML for sheets/documents and plain text elsewhere.
+   Fall back to the plain-text path whenever richer clipboard writes are
+   unavailable or denied. */
+export async function copyRichText(payload: CopyPayload): Promise<boolean> {
+  if (typeof payload === 'string') return copyText(payload);
+  if (!payload.plainText) return false;
+  try {
+    if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+      const item: Record<string, Blob> = {
+        'text/plain': new Blob([payload.plainText], { type: 'text/plain' }),
+      };
+      if (payload.htmlText)
+        item['text/html'] = new Blob([payload.htmlText], { type: 'text/html' });
+      await navigator.clipboard.write([new ClipboardItem(item)]);
+      return true;
+    }
+  } catch {
+    // empty-catch: intentional — rich clipboard support is best-effort; the
+    // text-only fallback below owns the user-visible failure state.
+  }
+  return copyText(payload.plainText);
+}
+
+export function useCopyFeedback(duration = 2000) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const active = useRef(false);
   const mounted = useRef(false);
@@ -47,11 +73,12 @@ export function useCopyFeedback(duration = 1600) {
     };
   }, []);
 
-  const copy = async (text: string) => {
-    if (active.current || !text) return;
+  const copy = async (payload: CopyPayload) => {
+    const empty = typeof payload === 'string' ? !payload : !payload.plainText;
+    if (active.current || empty) return;
     active.current = true;
     clearTimeout(timer.current);
-    const written = await copyText(text);
+    const written = await copyRichText(payload).catch(() => false);
     active.current = false;
     if (!mounted.current) return;
     setStatus(written ? 'copied' : 'failed');

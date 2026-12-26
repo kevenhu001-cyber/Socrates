@@ -6,18 +6,29 @@ import ReactMarkdown, { type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import {
+  Children,
+  cloneElement,
+  isValidElement,
   lazy,
   Suspense,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentPropsWithoutRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
 } from 'react';
 import { useLanguage } from '../../lib/language';
+import { VisuallyHidden } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { Skeleton } from '../../ui/Skeleton';
 import { useDisplayPrefs } from '../../lib/display';
+import { useCopyFeedback } from '../../lib/clipboard';
 import { CodeBlockHeader, HighlightedCode } from '../../ui/ai/CodeBlock';
 import styles from './chat.module.css';
 import {
@@ -31,6 +42,9 @@ import { isSearchTool } from './messages';
 import { mathText } from '../../lib/mathText';
 import { MATH_HINT, loadedKatex, preloadKatexPlugins } from '../../lib/mathHint';
 import { EvidenceCitation } from '../../ui/ai/EvidenceCitation';
+import { IconButton } from '../../ui/IconButton';
+import { Modal } from '../../ui/Modal';
+import { AlertIcon, CodeCopiedIcon, CodeCopyIcon, ExpandIcon } from '../../ui/icons';
 import { emptyToolRecords, MessageToolRecordsContext } from './sessionContext';
 import { PendingFigure } from './PendingFigure';
 import OpenUiView from './surface/openui/OpenUiView';
@@ -131,19 +145,410 @@ function SurfaceSyntax(props: Readonly<SyntaxHighlighterProps>) {
   );
 }
 
+function markdownTextOf(value: ReactNode): string {
+  if (typeof value === 'string' || typeof value === 'number') return String(value);
+  if (Array.isArray(value)) return value.map(markdownTextOf).join('');
+  if (isValidElement<{ children?: ReactNode }>(value)) return markdownTextOf(value.props.children);
+  return '';
+}
+
+function markdownHasImage(value: ReactNode): boolean {
+  if (Array.isArray(value)) return value.some(markdownHasImage);
+  if (!isValidElement<{ children?: ReactNode; imageComponent?: unknown }>(value)) return false;
+  if (
+    value.type === 'img' ||
+    value.type === MarkdownImage ||
+    value.type === TranscriptImage ||
+    value.props.imageComponent != null
+  )
+    return true;
+  return markdownHasImage(value.props.children);
+}
+
+function markdownColumnSizes(children: ReactNode) {
+  const rows: { text: string; image: boolean }[][] = [];
+  Children.forEach(children, (section) => {
+    if (!isValidElement<{ children?: ReactNode }>(section)) return;
+    Children.forEach(section.props.children, (row) => {
+      if (!isValidElement<{ children?: ReactNode }>(row)) return;
+      const cells = Children.toArray(row.props.children).map((cell) => ({
+        text: markdownTextOf(cell),
+        image: markdownHasImage(cell),
+      }));
+      if (cells.length) rows.push(cells);
+    });
+  });
+  const columns = Math.max(0, ...rows.map((row) => row.length));
+  return Array.from({ length: columns }, (_, column) => {
+    const length = Math.max(0, ...rows.map((row) => row[column]?.text.length ?? 0));
+    const image = rows.some((row) => row[column]?.image);
+    if (length > 160) return 'xl';
+    if (length > 100 || image) return 'lg';
+    if (length <= 40) return 'sm';
+    return 'md';
+  });
+}
+
+function withMarkdownColumnSizes(children: ReactNode, sizes: readonly string[]) {
+  const sizedRow = (row: ReactNode) => {
+    if (!isValidElement<{ children?: ReactNode }>(row)) return row;
+    return cloneElement(
+      row,
+      undefined,
+      Children.map(row.props.children, (cell, index) => {
+        if (!isValidElement(cell)) return cell;
+        return cloneElement(cell as ReactElement<Record<string, unknown>>, {
+          'data-col-size': sizes[index],
+        });
+      }),
+    );
+  };
+  return Children.map(children, (section) => {
+    if (!isValidElement<{ children?: ReactNode }>(section)) return section;
+    return cloneElement(
+      section,
+      undefined,
+      Children.map(section.props.children, sizedRow),
+    );
+  });
+}
+
+function MarkdownTableCell({
+  node: _node,
+  children,
+  ...rest
+}: ComponentPropsWithoutRef<'td'> & ExtraProps) {
+  void _node;
+  const numeric = /^(?=.*\d)[\d\s,.%+-]+$/.test(markdownTextOf(children));
+  return (
+    <td {...rest} data-numeric={numeric || undefined}>
+      {children}
+    </td>
+  );
+}
+
+const markdownCopyAttributes: Record<string, readonly string[]> = {
+  A: ['href', 'title'],
+  BLOCKQUOTE: ['cite'],
+  IMG: ['src', 'srcset', 'sizes', 'alt', 'title', 'width', 'height'],
+  LI: ['value'],
+  OL: ['start', 'reversed'],
+  Q: ['cite'],
+  TD: ['align', 'colspan', 'rowspan'],
+  TH: ['align', 'colspan', 'rowspan'],
+  TIME: ['datetime'],
+};
+
+function markdownTablePayload(table: HTMLTableElement) {
+  const rows = [...table.rows].map((row) =>
+    [...row.cells].map((cell) =>
+      (cell.innerText || cell.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/\|/g, '\\|'),
+    ),
+  );
+  const [header = [], ...body] = rows;
+  const cellAlignment = (cell: HTMLTableCellElement) => {
+    switch (cell.getAttribute('align') ?? cell.style.textAlign) {
+      case 'left':
+        return ':---';
+      case 'center':
+        return ':---:';
+      case 'right':
+        return '---:';
+      default:
+        return '---';
+    }
+  };
+  const alignment = [...(table.rows[0]?.cells ?? [])].map(cellAlignment);
+  const lines = [
+    `| ${header.join(' | ')} |`,
+    `| ${alignment.join(' | ')} |`,
+    ...body.map((row) => `| ${row.join(' | ')} |`),
+  ];
+  const cleanTable = table.cloneNode(true) as HTMLTableElement;
+  const originalCells = [...table.rows].flatMap((row) => [...row.cells]);
+  const cleanCells = [...cleanTable.rows].flatMap((row) => [...row.cells]);
+  originalCells.forEach((cell, index) => {
+    const marker = cellAlignment(cell);
+    if (marker !== '---')
+      cleanCells[index]?.setAttribute(
+        'align',
+        marker === '---:' ? 'right' : marker === ':---:' ? 'center' : 'left',
+      );
+  });
+  for (const element of [cleanTable, ...cleanTable.querySelectorAll('*')]) {
+    for (const attribute of [...element.attributes]) {
+      if (!markdownCopyAttributes[element.tagName]?.includes(attribute.name))
+        element.removeAttribute(attribute.name);
+    }
+  }
+  return { plainText: lines.join('\n'), htmlText: cleanTable.outerHTML };
+}
+
 function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>) {
   const t = useLanguage();
+  const mobile = useMediaQuery('(max-width: 47.999em)');
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [scrollable, setScrollable] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const { status, copy } = useCopyFeedback();
+
+  useEffect(() => {
+    const node = scrollerRef.current;
+    if (!node) return undefined;
+    const update = () => {
+      const horizontal = Math.max(0, node.scrollWidth - node.clientWidth);
+      const canScroll = horizontal > 1;
+      const offset = Math.abs(node.scrollLeft);
+      const remaining = Math.max(0, horizontal - offset);
+      setScrollable((current) => (current === canScroll ? current : canScroll));
+      const leadingFade = canScroll ? Math.min(16, offset) : 0;
+      const trailingFade = canScroll ? Math.min(16, remaining) : 0;
+      const rtl = getComputedStyle(node).direction === 'rtl';
+      node.style.setProperty('--table-fade-left', `${rtl ? trailingFade : leadingFade}px`);
+      node.style.setProperty('--table-fade-right', `${rtl ? leadingFade : trailingFade}px`);
+    };
+    update();
+    const resize =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update);
+    resize?.observe(node);
+    if (node.firstElementChild) resize?.observe(node.firstElementChild);
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        update();
+      });
+    };
+    const mutations =
+      typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(schedule);
+    mutations?.observe(node, { childList: true, subtree: true, characterData: true });
+    node.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      resize?.disconnect();
+      mutations?.disconnect();
+      node.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+
+  const scrollLabel = t({ en: 'Scrollable table', zh: '可横向滚动的表格' });
+  const copyLabel =
+    status === 'copied'
+      ? t({ en: 'Copied', zh: '已复制' })
+      : status === 'failed'
+        ? t({ en: 'Copy failed', zh: '复制失败' })
+        : t({ en: 'Copy table', zh: '复制表格' });
+  const expandLabel = t({ en: 'Expand table', zh: '展开表格' });
+  const previewLabel = t({ en: 'Table preview', zh: '表格预览' });
+  const CopyStatusIcon =
+    status === 'copied' ? CodeCopiedIcon : status === 'failed' ? AlertIcon : CodeCopyIcon;
+  const sizedChildren = withMarkdownColumnSizes(children, markdownColumnSizes(children));
+  const copyTable = () => {
+    const table = scrollerRef.current?.querySelector('table');
+    if (table) void copy(markdownTablePayload(table));
+  };
+  const scrollKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.defaultPrevented ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      (event.altKey && !(navigator.platform ?? '').startsWith('Mac')) ||
+      (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') ||
+      !scrollerRef.current ||
+      scrollerRef.current.scrollWidth <= scrollerRef.current.clientWidth
+    )
+      return;
+    event.preventDefault();
+    scrollerRef.current.scrollBy({
+      left:
+        (event.key === 'ArrowLeft' ? -1 : 1) *
+        (event.altKey ? scrollerRef.current.clientWidth : 40),
+    });
+  };
+  const table = <table>{sizedChildren}</table>;
   return (
     <div
-      className={styles.tableScroll}
-      role="region"
-      tabIndex={0}
-      aria-label={t({ en: 'Scrollable table', zh: '可横向滚动的表格' })}
-      data-slot="markdown-table"
+      className={styles.tableContainer}
+      data-markdown-table
+      data-scrollable={scrollable || undefined}
+      tabIndex={-1}
+      onKeyDown={scrollKeys}
     >
-      <table>{children}</table>
+      <div className={styles.tableActions} data-table-actions data-markdown-copy="exclude">
+        <div className={styles.tableActionsPill} data-table-action-pill>
+          <IconButton
+            compact
+            className={styles.tableAction}
+            aria-label={copyLabel}
+            title={copyLabel}
+            data-copy-status={status}
+            onClick={copyTable}
+          >
+            <CopyStatusIcon size={20} />
+          </IconButton>
+          <IconButton
+            compact
+            className={styles.tableAction}
+            aria-label={expandLabel}
+            title={expandLabel}
+            aria-expanded={expanded}
+            aria-haspopup="dialog"
+            onClick={() => setExpanded(true)}
+          >
+            <ExpandIcon size={20} />
+          </IconButton>
+        </div>
+        <VisuallyHidden aria-live="polite">{status === 'idle' ? '' : copyLabel}</VisuallyHidden>
+      </div>
+      <div
+        ref={scrollerRef}
+        className={styles.tableScroll}
+        {...(scrollable
+          ? {
+              role: 'region',
+              tabIndex: 0,
+              'aria-label': scrollLabel,
+            }
+          : {})}
+        data-slot="markdown-table"
+        data-horizontal-scroll
+        dir="auto"
+      >
+        <div className={styles.tableInner}>{table}</div>
+      </div>
+      <Modal
+        opened={expanded}
+        onClose={() => setExpanded(false)}
+        size="auto"
+        fullScreen={mobile}
+        title={previewLabel}
+        closeButtonProps={{
+          'aria-label': t({ en: 'Close table preview', zh: '关闭表格预览' }),
+        }}
+        classNames={{ content: styles.tablePreview, body: styles.tablePreviewBody }}
+      >
+        <div
+          className={`${styles.markdown} ${styles.tablePreviewScroller}`}
+          role="region"
+          tabIndex={0}
+          aria-label={scrollLabel}
+          dir="auto"
+        >
+          <div className={styles.tableInner}>{table}</div>
+        </div>
+      </Modal>
     </div>
   );
+}
+
+function MarkdownCheckbox({
+  node: _node,
+  type,
+  checked,
+  defaultChecked,
+  disabled,
+  ...rest
+}: ComponentPropsWithoutRef<'input'> & ExtraProps) {
+  void _node;
+  const t = useLanguage();
+  if (type !== 'checkbox') return <input type={type} checked={checked} disabled={disabled} {...rest} />;
+  const selected = Boolean(checked ?? defaultChecked);
+  return (
+    <span
+      className={styles.taskCheckbox}
+      data-state={selected ? 'checked' : 'unchecked'}
+      role="checkbox"
+      aria-checked={selected}
+      aria-readonly="true"
+      aria-label={
+        selected
+          ? t({ en: 'Task checked', zh: '任务已勾选' })
+          : t({ en: 'Task unchecked', zh: '任务未勾选' })
+      }
+    >
+      <input
+        {...rest}
+        type="checkbox"
+        checked={selected}
+        disabled={disabled ?? true}
+        readOnly
+        tabIndex={-1}
+        aria-hidden="true"
+        className={styles.taskCheckboxInput}
+      />
+      <svg className={styles.taskCheckboxIcon} viewBox="0 0 12 12" aria-hidden="true">
+        <path d="M9.244 2.025a.76.76 0 0 1 1.05-.197.76.76 0 0 1 .187 1.05l-4.79 6.938a.826.826 0 0 1-1.257.121l-2.84-2.821a.753.753 0 0 1 0-1.06c.29-.29.76-.29 1.06 0l2.259 2.24z" />
+      </svg>
+    </span>
+  );
+}
+
+function MarkdownListItem({
+  node: _node,
+  children,
+  ...rest
+}: ComponentPropsWithoutRef<'li'> & ExtraProps) {
+  void _node;
+  const items = Children.toArray(children);
+  const firstIndex = items.findIndex(isValidElement);
+  const first = items[firstIndex];
+  if (!isValidElement<{ children?: ReactNode }>(first) || first.type !== 'p')
+    return <li {...rest}>{children}</li>;
+  const paragraphChildren = Children.toArray(first.props.children);
+  const checkbox = paragraphChildren[0];
+  if (!isValidElement(checkbox) || checkbox.type !== MarkdownCheckbox)
+    return <li {...rest}>{children}</li>;
+  const textChildren = paragraphChildren.slice(1);
+  if (typeof textChildren[0] === 'string') {
+    const withoutMarkerSpace = textChildren[0].replace(/^\s+/, '');
+    if (withoutMarkerSpace) textChildren[0] = withoutMarkerSpace;
+    else textChildren.shift();
+  }
+  const paragraph = cloneElement(
+    first as ReactElement<{ children?: ReactNode }>,
+    undefined,
+    textChildren,
+  );
+  return (
+    <li {...rest}>
+      {checkbox}
+      {paragraph}
+      {items
+        .slice(firstIndex + 1)
+        .filter((item) => typeof item !== 'string' || item.trim() !== '')}
+    </li>
+  );
+}
+
+function MarkdownOrderedList({
+  children,
+  className,
+  start,
+}: Readonly<ComponentPropsWithoutRef<'ol'>>) {
+  const count = Children.toArray(children).filter(isValidElement).length;
+  const last = (start ?? 1) + Math.max(0, count - 1);
+  const style = { '--markdown-list-digits': String(last).length } as CSSProperties;
+  return (
+    <ol className={className} start={start} style={style}>
+      {children}
+    </ol>
+  );
+}
+
+
+function MarkdownImage({
+  node: _node,
+  ...props
+}: ComponentPropsWithoutRef<'img'> & ExtraProps) {
+  void _node;
+  return <TranscriptImage {...props} className={styles.markdownImage} />;
 }
 
 /* Verified citation chips carry the site mark ahead of the domain label,
@@ -227,8 +632,12 @@ const markdownComponents = {
   CodeHeader,
   SyntaxHighlighter: CodeSyntax,
   table: MarkdownTable,
+  td: MarkdownTableCell,
+  ol: MarkdownOrderedList,
+  li: MarkdownListItem,
+  input: MarkdownCheckbox,
   a: CitationAnchor,
-  img: TranscriptImage,
+  img: MarkdownImage,
 };
 const plainRemarkPlugins = [remarkGfm];
 const noRehypePlugins: RehypePlugins = [];

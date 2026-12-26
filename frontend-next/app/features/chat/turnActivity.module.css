@@ -1,11 +1,23 @@
 /* One live region follows the answer, with room for a changing action and host. */
 .publicSummary {
-  max-inline-size: 68ch;
-  margin-block: 0 var(--sc-sp-2);
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-sm);
-  line-height: var(--sc-leading-normal);
+  display: flex;
+  align-items: flex-end;
+  min-block-size: 40px;
+  margin-block: 0 var(--sc-sp-4);
+  color: var(--sc-message-action-ink, var(--sc-faint));
+  font-size: var(--sc-fs-base);
+  line-height: 1.5;
   overflow-wrap: anywhere;
+}
+.publicSummaryText {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-sp-1);
+  min-block-size: 24px;
+  margin-inline-start: calc(-1 * var(--sc-sp-1));
+  padding-inline: var(--sc-sp-1);
+  border-radius: 6px;
+  line-height: 24px;
 }
 
 .entry [data-slot='trace-line'] {

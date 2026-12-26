@@ -1,22 +1,15 @@
 .mark {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-block;
+  mask: url('./brandMark.svg?inline') center / contain no-repeat;
   flex: none;
   vertical-align: middle;
-}
-
-.base {
-  width: 100%;
-  height: 100%;
-  color: color-mix(in srgb, var(--sc-text) 45%, transparent);
+  background-color: color-mix(in srgb, var(--sc-text) 45%, transparent);
 }
 
 .shimmer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+  display: block;
+  width: 100%;
+  height: 100%;
   background-image: linear-gradient(
     112deg,
     transparent 22%,
@@ -28,13 +21,10 @@
   background-repeat: no-repeat;
   background-size: 220% 100%;
   background-position: 140% 0;
-  mask-position: center;
-  mask-repeat: no-repeat;
-  mask-size: contain;
 }
 
-:global([data-mantine-color-scheme='dark']) .base {
-  color: color-mix(in srgb, var(--sc-text) 68%, transparent);
+:global([data-mantine-color-scheme='dark']) .mark {
+  background-color: color-mix(in srgb, var(--sc-text) 68%, transparent);
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
@@ -49,5 +39,13 @@
   }
   100% {
     background-position: -105% 0;
+  }
+}
+
+
+@media (forced-colors: active) {
+  .mark {
+    forced-color-adjust: none;
+    background-color: CanvasText;
   }
 }

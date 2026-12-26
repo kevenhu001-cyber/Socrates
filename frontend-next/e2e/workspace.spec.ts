@@ -695,13 +695,17 @@ test('library first use keeps direct upload visible across phone and desktop', a
   page,
 }, testInfo) => {
   const { errors } = await fixture(page);
-  for (const width of [390, 1440]) {
+  for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto('/library');
     const upload = page.getByRole('button', { name: 'Upload files' });
     await expect(upload).toBeVisible();
     const card = page.locator('[data-slot="library-first-use-card"]');
-    if (width === 390) {
+    if (width < 768) {
+      const create = await page.getByRole('button', { name: 'Create', exact: true }).boundingBox();
+      expectTouchTarget(create);
+      const title = await page.getByRole('heading', { name: 'Library', exact: true }).boundingBox();
+      expect(Math.abs(title!.y + title!.height / 2 - create!.y - create!.height / 2)).toBeLessThan(1);
       await expect(card).toBeVisible();
       const box = await card.boundingBox();
       expect(box!.height / box!.width).toBeCloseTo(5 / 7, 1);
@@ -867,8 +871,7 @@ test('incognito streams ephemeral requests without creating a session or durable
   expect(request()?.clientTurn).toBeUndefined();
   expect(request()?.turnId).toBeUndefined();
   await expect(page.getByText('The slope is')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Good response' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Poor response' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Feedback' })).toHaveCount(0);
   await expect(page).toHaveURL('/');
   expect(errors).toEqual([]);
 });
@@ -1066,44 +1069,30 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
     'false',
   );
   await expect(page.getByText('History entry 29', { exact: true })).toBeInViewport();
-  const latest = page.getByLabel('Jump to latest message');
+  const latest = page.getByLabel('Scroll to bottom');
   await expect(latest).toHaveCSS('animation-name', 'none');
-  await latest.evaluate((element) => {
-    element.addEventListener(
-      'animationstart',
-      () => {
-        element.setAttribute('data-e2e-entrance', 'started');
-      },
-      { once: true },
-    );
-    element.addEventListener(
-      'animationend',
-      (event) => {
-        if (!(event instanceof AnimationEvent) || event.elapsedTime <= 0) return;
-        if (element.getAttribute('data-e2e-entrance') === 'started') {
-          element.setAttribute('data-e2e-entrance', 'finished');
-        }
-      },
-      { once: true },
-    );
-  });
+  await expect(latest).toBeDisabled();
+  await expect(latest).toHaveCSS('opacity', '0');
+  await expect(latest).toHaveCSS('visibility', 'visible');
   const scrollAway = () =>
     viewport.evaluate((element) => {
       element.scrollTop = 0;
     });
   await scrollAway();
   await expect(latest).toBeEnabled();
-  await expect(latest).toHaveAttribute('data-e2e-entrance', 'finished');
   await expect(latest).toHaveCSS('opacity', '1');
   await latest.click();
-  await expect(latest).toBeHidden();
+  await expect(latest).toBeDisabled();
+  await expect(latest).toHaveCSS('opacity', '0');
+  await expect(latest).toHaveCSS('visibility', 'visible');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await scrollAway();
   await expect(latest).toBeEnabled();
   await expect(latest).toHaveCSS('animation-name', 'none');
   await latest.click();
-  await expect(latest).toBeHidden();
+  await expect(latest).toBeDisabled();
+  await expect(latest).toHaveCSS('opacity', '0');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   const find = page.getByRole('searchbox', { name: 'Find in conversation' });
@@ -1163,7 +1152,9 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   expect(errors).toEqual([]);
 });
 
-test('mobile chrome keeps the title clear and the reading surface quiet', async ({ page }) => {
+test('mobile chrome keeps the title clear and the reading surface quiet', async ({
+  page,
+}, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   const { errors } = await fixture(page);
@@ -1181,9 +1172,10 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   expect(titleBox!.x).toBeGreaterThan(navBox!.x + navBox!.width);
   expect(titleBox!.x + titleBox!.width).toBeLessThan(shareBox!.x);
   const threadActions = page.locator('[data-thread-actions]');
-  await expect(threadActions.getByRole('button', { name: 'New chat', exact: true })).toHaveCount(0);
+  await expect(threadActions.getByRole('button', { name: 'New chat', exact: true })).toBeVisible();
   await options.click();
-  await expect(page.getByRole('menuitem', { name: 'New chat', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'New chat', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Find in conversation' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   const assistant = page.locator('[data-author="assistant"]').last();
@@ -1206,32 +1198,29 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   });
   expect(mobileBubbleType).toBeGreaterThanOrEqual(1.4);
   expect(mobileBubbleType).toBeLessThanOrEqual(1.7);
-  await expect(page.locator('[data-author="user"]').first()).toHaveCSS(
-    'max-width',
-    'min(70%, 672px)',
-  );
+  await expect(userBubble).toHaveCSS('max-width', 'min(70%, 672px)');
   await expect(assistant.locator('p').first()).toHaveCSS('font-size', '16px');
   await expect(assistant.locator('p').first()).toHaveCSS('line-height', '26px');
-  await expect(assistant.locator('h2').first()).toHaveCSS('font-size', '18px');
+  await expect(assistant.locator('h2').first()).toHaveCSS('font-size', '20px');
   await expect(assistant.locator('h2').first()).toHaveCSS('line-height', '28px');
   const quote = assistant.locator('blockquote').first();
   await expect(quote).toHaveCSS('border-left-width', '0px');
-  await expect(quote).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(quote).toHaveCSS('color', 'rgb(237, 237, 237)');
   await expect
     .poll(() =>
       quote.evaluate((element) => {
         const bar = getComputedStyle(element, '::before');
-        return `${bar.width} ${bar.borderLeftWidth} ${bar.borderLeftColor}`;
+        return `${bar.width} ${bar.backgroundColor} ${bar.borderRadius}`;
       }),
     )
-    .toBe('4px 2px rgba(255, 255, 255, 0.12)');
-  await expect(assistant.locator('pre').first()).toHaveCSS('background-color', 'rgb(48, 48, 48)');
-  await expect(assistant.locator('pre').first()).toHaveCSS('font-size', '16px');
-  await expect(assistant.locator('pre').first()).toHaveCSS('line-height', '26px');
+    .toBe('4px rgba(255, 255, 255, 0.2) 2px');
+  await expect(assistant.locator('pre').first()).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(assistant.locator('pre').first()).toHaveCSS('font-size', '12px');
+  await expect(assistant.locator('pre').first()).toHaveCSS('line-height', '20px');
   const codeHeader = assistant.locator('[data-slot="code-block-header"]').first();
-  await expect(codeHeader).toHaveCSS('height', '48px');
-  await expect(codeHeader).toHaveCSS('background-color', 'rgb(48, 48, 48)');
-  await expect(codeHeader.locator('button[aria-label="Copy code"]')).toHaveCSS('width', '44px');
+  await expect(codeHeader).toHaveCSS('height', '49px');
+  await expect(codeHeader).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(codeHeader.locator('button[aria-label="Copy code"]')).toHaveCSS('width', '36px');
   const tableMetrics = await assistant
     .locator('[data-slot="markdown-table"]')
     .evaluate((element) => {
@@ -1258,11 +1247,15 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
     borderWidth: '0px',
     headerBackground: 'rgba(0, 0, 0, 0)',
     headerPosition: 'static',
-    headerMinWidth: '0px',
+    headerMinWidth: '128px',
     fontSize: '14px',
-    lineHeight: '20px',
-    cellPadding: '8px 8px 8px 0px',
-    cellBorder: '1px solid rgba(255, 255, 255, 0.06)',
+    lineHeight: '26px',
+    cellPadding: '10px 24px 10px 0px',
+    cellBorder: '1px solid rgba(255, 255, 255, 0.05)',
+  });
+  await page.screenshot({
+    path: testInfo.outputPath('mobile-dark-chat-markdown.png'),
+    animations: 'disabled',
   });
 
   await page.goto('/');
@@ -1387,14 +1380,43 @@ test('conversation prose and message actions use the production reading system',
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
+  await page.addInitScript(() => {
+    type CapturedClipboard = { plainText: string; htmlText: string; types: string[] } | null;
+    const host = window as unknown as { __capturedClipboard: CapturedClipboard };
+    host.__capturedClipboard = null;
+    const capture = async (items: readonly ClipboardItem[]) => {
+      const item = items[0];
+      const read = async (type: string) =>
+        item?.types.includes(type) ? (await item.getType(type)).text() : '';
+      host.__capturedClipboard = {
+        plainText: await read('text/plain'),
+        htmlText: await read('text/html'),
+        types: [...(item?.types ?? [])],
+      };
+    };
+    Object.defineProperty(navigator.clipboard, 'write', { configurable: true, value: capture });
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: async (text: string) => {
+        host.__capturedClipboard = { plainText: text, htmlText: '', types: ['text/plain'] };
+      },
+    });
+  });
   const { errors } = await fixture(page);
   const transcriptAnswer = [
     '## Sample Heading',
     '',
-    'A paragraph with **bold** and `inline code`.',
+    'A paragraph with **bold**, [linked text](https://example.com), and `inline code`.',
+    '',
+    'A second consecutive paragraph.',
     '',
     '- First item',
     '- Second item',
+    '',
+    'Task list:',
+    '',
+    '- [x] Finished task',
+    '- [ ] Open task',
     '',
     '```python',
     'print("Hello, world!")',
@@ -1402,9 +1424,15 @@ test('conversation prose and message actions use the production reading system',
     '',
     '> This is a blockquote.',
     '',
+    '$$',
+    'x^2 + y^2 = z^2',
+    '$$',
+    '',
+    '---',
+    '',
     '| Name | Value |',
-    '| --- | --- |',
-    '| Alice | 10 |',
+    '| --- | ---: |',
+    '| Alice | 10.5% |',
   ].join('\n');
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
     route.fulfill({
@@ -1420,14 +1448,14 @@ test('conversation prose and message actions use the production reading system',
   );
   await page.goto(`/chat/${richId}`);
   await expect(page.getByRole('heading', { name: 'Sample Heading' })).toBeVisible();
-  const transcript = page.locator('[class*="transcript"]');
+  const transcript = page.locator('[data-chat-transcript]');
   const user = page.locator('[data-author="user"]').first();
   const assistant = page.locator('[data-author="assistant"]').last();
   const bubble = user.locator('[data-slot="message-content"]');
   const column = await assistant.boundingBox();
   const bubbleBox = await bubble.boundingBox();
   const assistantBox = await assistant.boundingBox();
-  expect(Math.round(column!.width)).toBe(720);
+  expect(Math.round(column!.width)).toBe(768);
   await expect(transcript).toHaveCSS('padding-top', `${await cssVarPixels(page, '--sc-sp-8')}px`);
   /* Bubble tokens come from the active scheme and keep AA contrast; geometry
      stays compact and right-aligned inside the reading column. */
@@ -1438,7 +1466,7 @@ test('conversation prose and message actions use the production reading system',
   expect(contrastRatio(bubbleFill, bubbleInk)).toBeGreaterThanOrEqual(4.5);
   await expect(bubble).toHaveCSS('border-radius', '22px');
   await expect(bubble).toHaveCSS('padding', '10px 16px');
-  await expect(bubble).toHaveCSS('font-size', '15px');
+  await expect(bubble).toHaveCSS('font-size', '16px');
   const bubbleType = await bubble.evaluate((element) => {
     const style = getComputedStyle(element);
     return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
@@ -1459,79 +1487,217 @@ test('conversation prose and message actions use the production reading system',
   expect(perceivedGap).toBeGreaterThanOrEqual(40);
   expect(perceivedGap).toBeLessThanOrEqual(80);
   await expect(userActions).toHaveCSS('opacity', '0');
+  await expect(userActions.locator('button')).toHaveCount(3);
+  await expect(userActions.getByRole('button', { name: 'Copy message' })).toHaveCount(1);
+  await expect(userActions.getByRole('button', { name: 'Share prompt' })).toHaveCount(1);
+  await expect(userActions.getByRole('button', { name: 'Edit message' })).toHaveCount(1);
+  await expect(userActions.getByRole('button', { name: 'More actions' })).toHaveCount(0);
   /* Prose and markdown surfaces. */
   const paragraph = assistant.locator('p').first();
   await expect(paragraph).toHaveCSS('font-size', '16px');
   await expect(paragraph).toHaveCSS('line-height', '26px');
   await expect(paragraph.locator('strong')).toHaveCSS('font-weight', '600');
   const heading = assistant.getByRole('heading', { name: 'Sample Heading' });
-  await expect(heading).toHaveCSS('font-size', '18px');
+  await expect(heading).toHaveCSS('font-size', '20px');
   await expect(heading).toHaveCSS('line-height', '28px');
   await expect(heading).toHaveCSS('font-weight', '600');
+  const inlineLink = paragraph.getByRole('link', { name: 'linked text' });
+  await expect(inlineLink).toHaveCSS('color', 'rgb(51, 156, 255)');
+  await expect(inlineLink).toHaveCSS('font-weight', '500');
+  await expect(inlineLink).toHaveCSS('text-decoration-line', 'none');
+  await inlineLink.hover();
+  await expect(inlineLink).toHaveCSS('text-decoration-line', 'underline');
+  await expect(inlineLink).toHaveCSS('text-decoration-style', 'dashed');
+  await expect(inlineLink).toHaveCSS('text-decoration-thickness', '0.5px');
+  await expect(inlineLink).toHaveCSS('text-underline-offset', '2px');
+  await page.mouse.move(0, 0);
   const inlineCode = paragraph.locator('code');
-  await expect(inlineCode).toHaveCSS('background-color', 'rgba(42, 42, 42, 0.82)');
-  await expect(inlineCode).toHaveCSS('color', 'rgb(255, 255, 255)');
-  await expect(inlineCode).toHaveCSS('font-weight', '500');
+  await expect(inlineCode).toHaveCSS(
+    'background-color',
+    'color(srgb 0.965048 0.965048 0.965048 / 0.121176)',
+  );
+  await expect(inlineCode).toHaveCSS('color', 'rgb(237, 237, 237)');
+  await expect(inlineCode).toHaveCSS('font-size', '14.72px');
+  await expect(inlineCode).toHaveCSS('line-height', '26px');
+  await expect(inlineCode).toHaveCSS('font-weight', '400');
+  await expect(inlineCode).toHaveCSS('padding', '1px 6px');
+  await expect(inlineCode).toHaveCSS('border-radius', '6px');
   await expect(inlineCode).toHaveCSS('border-top-width', '0px');
-  const list = assistant.locator('ul');
-  await expect(list).toHaveCSS('padding-left', '32px');
+  const secondParagraph = assistant.getByText('A second consecutive paragraph.');
+  await expect(secondParagraph).toHaveCSS('margin-top', '16px');
+  await expect(secondParagraph).toHaveCSS('margin-bottom', '16px');
+  const list = assistant.locator('ul:not(.contains-task-list)');
+  await expect(list).toHaveCSS('padding-left', '26px');
   await expect(list.locator('li').nth(1)).toHaveCSS('margin-top', '0px');
+  const tasks = assistant.locator('ul.contains-task-list');
+  await expect(tasks).toHaveCSS('padding-left', '0px');
+  await expect(tasks.locator('li').first()).toHaveCSS('padding-left', '0px');
+  const checkedTask = tasks.locator('[data-state="checked"]').first();
+  const uncheckedTask = tasks.locator('[data-state="unchecked"]').first();
+  await expect(checkedTask).toHaveCSS('width', '14px');
+  await expect(checkedTask).toHaveCSS('height', '14px');
+  await expect(checkedTask).toHaveCSS('margin-right', '6px');
+  await expect(checkedTask).toHaveCSS('vertical-align', '-2px');
+  await expect(checkedTask).toHaveCSS('background-color', 'rgb(48, 48, 48)');
+  await expect(uncheckedTask).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(checkedTask).toHaveAttribute('role', 'checkbox');
+  await expect(checkedTask).toHaveAttribute('aria-checked', 'true');
+  await expect(uncheckedTask).toHaveAttribute('aria-label', 'Task unchecked');
   const quote = assistant.locator('blockquote');
-  await expect(quote).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(quote).toHaveCSS('color', 'rgb(237, 237, 237)');
+  await expect(quote).toHaveCSS('line-height', '24px');
+  await expect(quote.locator('p').first()).toHaveCSS('line-height', '26px');
+  await expect(quote).toHaveCSS('padding', '8px 0px 8px 24px');
+  expect(Math.round((await quote.boundingBox())!.height)).toBe(42);
   await expect(quote).toHaveCSS('border-left-width', '0px');
   await expect
     .poll(() =>
       quote.evaluate((element) => {
         const bar = getComputedStyle(element, '::before');
-        return `${bar.width} ${bar.borderLeftColor}`;
+        return `${bar.width} ${bar.backgroundColor} ${bar.borderRadius}`;
       }),
     )
-    .toBe('4px rgba(255, 255, 255, 0.12)');
-  /* Unified 24px-radius code card: 48px header, 16/26 source, 44px copy. */
+    .toBe('4px rgba(255, 255, 255, 0.2) 2px');
+  /* Unified 24px-radius code card: 49px bordered header segment, 12/20 source, compact actions. */
   const codeHeader = assistant.locator('[data-slot="code-block-header"]');
-  await expect(codeHeader).toHaveCSS('height', '48px');
-  await expect(codeHeader).toHaveCSS('background-color', 'rgb(48, 48, 48)');
+  await expect(codeHeader).toHaveCSS('height', '49px');
+  await expect(codeHeader).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await expect(codeHeader).toHaveCSS('border-top-left-radius', '24px');
-  await expect(codeHeader.locator('[class*="codeLanguage"]')).toHaveCSS('font-size', '12px');
-  await expect(codeHeader.locator('[class*="codeLanguage"]')).toHaveCSS(
+  await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS('font-size', '14px');
+  await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS(
     'color',
-    'rgb(205, 205, 205)',
+    'rgb(237, 237, 237)',
   );
+  const wrapCode = codeHeader.getByRole('button', { name: 'Enable word wrap' });
   const copyCode = codeHeader.getByRole('button', { name: 'Copy code' });
-  await expect(copyCode).toHaveCSS('width', '44px');
-  await expect(copyCode).toHaveCSS('height', '44px');
+  const runCode = codeHeader.getByRole('button', { name: 'Run code' });
+  await expect(copyCode).toHaveCSS('width', '36px');
+  await expect(copyCode).toHaveCSS('height', '36px');
+  await expect(copyCode).toHaveCSS('color', 'rgb(237, 237, 237)');
+  await expect(runCode).toBeDisabled();
+  await expect(runCode).toHaveCSS('height', '36px');
+  await expect(runCode).toHaveCSS('padding', '0px 12px');
+  await expect(runCode).toHaveCSS('opacity', '0.4');
+  await expect(runCode).toHaveCSS('border-top-color', 'rgba(255, 255, 255, 0.15)');
   const pre = assistant.locator('pre');
-  await expect(pre).toHaveCSS('background-color', 'rgb(48, 48, 48)');
-  await expect(pre).toHaveCSS('color', 'rgb(255, 255, 255)');
-  await expect(pre).toHaveCSS('font-size', '16px');
-  await expect(pre).toHaveCSS('line-height', '26px');
-  await expect(pre).toHaveCSS('padding', '0px 16px 16px');
+  await expect(pre).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(pre).toHaveCSS('color', 'rgb(237, 237, 237)');
+  await expect(pre).toHaveCSS('font-size', '12px');
+  await expect(pre).toHaveCSS('line-height', '20px');
+  await expect(pre).toHaveCSS('padding', '0px 20px 12px');
   await expect(pre).toHaveCSS('border-bottom-left-radius', '24px');
   const headerBox = await codeHeader.boundingBox();
   const preBox = await pre.boundingBox();
+  const wrapBox = await wrapCode.boundingBox();
   const copyBox = await copyCode.boundingBox();
+  const runBox = await runCode.boundingBox();
   expect(Math.abs(preBox!.y - (headerBox!.y + headerBox!.height))).toBeLessThan(1);
+  expect(Math.abs(copyBox!.x - (wrapBox!.x + wrapBox!.width) - 1)).toBeLessThan(1.5);
+  expect(Math.abs(runBox!.x - (copyBox!.x + copyBox!.width) - 1)).toBeLessThan(1.5);
+  expect(Math.abs(runBox!.width - 76.86)).toBeLessThan(1.5);
   expect(
-    Math.abs(headerBox!.x + headerBox!.width - (copyBox!.x + copyBox!.width) - 9),
+    Math.abs(headerBox!.x + headerBox!.width - (runBox!.x + runBox!.width) - 7),
   ).toBeLessThan(1.5);
-  /* Table: 14/20 cells, 8px inner padding, 6% row rules on the outer edges. */
+  /* Display math keeps KaTeX's native scale inside a zero-margin, 16px-padded
+     scrolling display row. */
+  const mathDisplay = assistant.locator('.katex-display');
+  await expect(mathDisplay).toBeVisible();
+  await expect(mathDisplay).toHaveCSS('margin', '0px');
+  await expect(mathDisplay).toHaveCSS('padding', '16px 0px');
+  await expect(mathDisplay).toHaveCSS('overflow-x', 'auto');
+  await expect(mathDisplay).toHaveCSS('overflow-y', 'hidden');
+  await expect(mathDisplay).toHaveCSS('font-size', '16px');
+  await expect(mathDisplay).toHaveCSS('line-height', '26px');
+  await expect(mathDisplay.locator('.katex').first()).toHaveCSS('font-size', '19.36px');
+  /* The horizontal rule is a 1px weak border with 28px of air on both sides. */
+  const rule = assistant.locator('hr');
+  await expect(rule).toHaveCSS('margin', '28px 0px');
+  await expect(rule).toHaveCSS('border-top-width', '1px');
+  await expect(rule).toHaveCSS('border-top-color', await cssVarColor(page, '--sc-line-strong'));
+  /* Table: 14/26 cells, reference gutters and quiet row rules on the outer edges. */
+  const divider = assistant.locator('hr');
+  await expect(divider).toHaveCSS('margin-top', '28px');
+  await expect(divider).toHaveCSS('margin-bottom', '28px');
+  await expect(divider).toHaveCSS(
+    'border-top-color',
+    await cssVarColor(page, '--sc-line-strong'),
+  );
   const table = assistant.locator('table');
   await expect(table).toHaveCSS('font-size', '14px');
-  await expect(table).toHaveCSS('line-height', '20px');
+  await expect(table).toHaveCSS('line-height', '26px');
   const cells = table.locator('th, td');
-  await expect(cells.first()).toHaveCSS('padding', '8px 8px 8px 0px');
-  await expect(cells.first()).toHaveCSS('border-bottom', '1px solid rgba(255, 255, 255, 0.06)');
+  await expect(cells.first()).toHaveCSS('padding', '8px 24px 8px 0px');
+  await expect(cells.first()).toHaveAttribute('data-col-size', 'sm');
+  await expect(cells.first()).toHaveCSS('max-width', '192px');
+  await expect(table).toHaveCSS('font-variant-numeric', 'tabular-nums');
+  const numericCell = table.locator('td').nth(1);
+  await expect(numericCell).toHaveCSS('max-width', 'none');
+  await expect(numericCell).toHaveCSS('white-space', 'nowrap');
+  await expect(numericCell).toHaveCSS('text-align', 'right');
+  await expect(cells.first()).toHaveCSS(
+    'border-bottom-color',
+    await cssVarColor(page, '--sc-line-strong'),
+  );
   await expect(table.locator('th').first()).toHaveCSS('font-weight', '600');
-  /* Action row: 32px visual targets, 20px glyphs, 4px gap, -4px column pull. */
+  expect(Math.round((await table.boundingBox())!.height)).toBe(93);
+  /* Tables carry the quiet floating copy/expand pill: hidden at rest on a
+     precise pointer, revealed from the table hover/focus target, and the
+     expander round-trips focus through a larger reading surface. */
+  const tableContainer = assistant.locator('[data-markdown-table]');
+  const tableActionPill = assistant.locator('[data-table-action-pill]');
+  const copyTable = tableActionPill.getByRole('button', { name: 'Copy table' });
+  const expandTable = tableActionPill.getByRole('button', { name: 'Expand table' });
+  await expect(tableActionPill).toHaveCSS('opacity', '0');
+  await expect(tableActionPill).toHaveCSS('border-radius', '999px');
+  await expect(copyTable).toHaveCSS('width', '36px');
+  await expect(copyTable).toHaveCSS('height', '36px');
+  const copyTableSvg = await copyTable.locator('svg').boundingBox();
+  expect(Math.round(copyTableSvg!.width)).toBe(20);
+  await tableContainer.hover();
+  await expect(tableActionPill).toHaveCSS('opacity', '1');
+  await copyTable.click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __capturedClipboard: { types: string[] } | null })
+            .__capturedClipboard?.types.length,
+      ),
+    )
+    .toBeGreaterThan(0);
+  const copiedTable = await page.evaluate(
+    () =>
+      (window as unknown as {
+        __capturedClipboard: { plainText: string; htmlText: string; types: string[] } | null;
+      }).__capturedClipboard,
+  );
+  expect(copiedTable?.plainText).toBe('| Name | Value |\n| --- | ---: |\n| Alice | 10.5% |');
+  expect(copiedTable?.types).toContain('text/html');
+  expect(copiedTable?.htmlText).toContain('<table>');
+  expect(copiedTable?.htmlText).toContain('align="right"');
+  expect(copiedTable?.htmlText).not.toContain('data-col-size');
+  expect(copiedTable?.htmlText).not.toContain('data-numeric');
+  await expandTable.click();
+  const tablePreview = page.getByRole('dialog', { name: 'Table preview' });
+  await expect(tablePreview).toBeVisible();
+  await expect(tablePreview.locator('table')).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('table-preview-dark.png'),
+    animations: 'disabled',
+  });
+  await tablePreview.getByRole('button', { name: 'Close table preview' }).click();
+  await expect(tablePreview).toBeHidden();
+  await expect(expandTable).toBeFocused();
+  /* Action row: 32px visual targets, 20px glyphs, no stride gap, -6px column pull. */
   const actions = assistant.locator('[data-turn-actions]');
   const actionsBox = await actions.boundingBox();
   const content = assistant.locator('[data-slot="message-content"]');
   const contentBox = await content.boundingBox();
   expect(Math.round(actionsBox!.height)).toBe(32);
-  expect(Math.abs(actionsBox!.x - column!.x + 4)).toBeLessThan(3);
-  expect(Math.abs(actionsBox!.y - (contentBox!.y + contentBox!.height) - 4)).toBeLessThan(1.5);
+  expect(Math.abs(actionsBox!.x - column!.x + 6)).toBeLessThan(3);
+  expect(Math.abs(actionsBox!.y - (contentBox!.y + contentBox!.height) - 12)).toBeLessThan(1.5);
   const copyResponse = actions.getByRole('button', { name: 'Copy message' });
-  const good = actions.getByRole('button', { name: 'Good response' });
+  const feedback = actions.getByRole('button', { name: 'Feedback' });
   await expect(copyResponse).toHaveCSS('width', '32px');
   await expect(copyResponse).toHaveCSS('height', '32px');
   await expect(copyResponse).toHaveCSS('border-radius', '50%');
@@ -1540,8 +1706,8 @@ test('conversation prose and message actions use the production reading system',
   expect(Math.round(copySvg!.width)).toBe(20);
   expect(Math.round(copySvg!.height)).toBe(20);
   const actionCopyBox = await copyResponse.boundingBox();
-  const goodBox = await good.boundingBox();
-  const actionStride = goodBox!.x - actionCopyBox!.x;
+  const feedbackBox = await feedback.boundingBox();
+  const actionStride = feedbackBox!.x - actionCopyBox!.x;
   expect(actionStride).toBeGreaterThan(16);
   expect(actionStride).toBeLessThanOrEqual(48);
   await page.screenshot({
@@ -1557,16 +1723,220 @@ test('conversation prose and message actions use the production reading system',
   await expect(bubble).toHaveCSS('color', lightBubbleInk);
   expect(contrastRatio(lightBubble, lightBubbleInk)).toBeGreaterThanOrEqual(4.5);
   await expect(paragraph).toHaveCSS('color', 'rgb(13, 13, 13)');
-  await expect(inlineCode).toHaveCSS('background-color', 'rgba(238, 238, 238, 0.82)');
-  await expect(codeHeader).toHaveCSS('background-color', 'rgb(243, 243, 243)');
-  await expect(codeHeader.locator('[class*="codeLanguage"]')).toHaveCSS('color', 'rgb(93, 93, 93)');
-  await expect(pre).toHaveCSS('background-color', 'rgb(243, 243, 243)');
-  await expect(cells.first()).toHaveCSS('border-bottom', '1px solid rgba(13, 13, 13, 0.05)');
+  await expect(inlineLink).toHaveCSS('color', 'rgb(1, 105, 204)');
+  await expect(inlineCode).toHaveCSS(
+    'background-color',
+    'color(srgb 0.0337662 0.0337662 0.0337662 / 0.0905882)',
+  );
+  await expect(codeHeader).toHaveCSS('background-color', 'rgb(252, 252, 252)');
+  await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS('color', 'rgb(13, 13, 13)');
+  await expect(pre).toHaveCSS('background-color', 'rgb(252, 252, 252)');
+  await expect(cells.first()).toHaveCSS(
+    'border-bottom-color',
+    await cssVarColor(page, '--sc-line-strong'),
+  );
   await expect(copyResponse).toHaveCSS('color', 'rgb(143, 143, 143)');
   await page.screenshot({
     path: testInfo.outputPath('transcript-light.png'),
     animations: 'disabled',
   });
+  expect(errors).toEqual([]);
+});
+
+test('settled turn summaries keep the reference disclosure row spacing', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Turn summary sample',
+        messages: [
+          { id: 'sample-user', role: 'user', rawText: 'Show a markdown sample.' },
+          {
+            id: 'sample-assistant',
+            role: 'assistant',
+            rawText: 'A concise answer.',
+            summary: 'Applied the power rule.',
+          },
+        ],
+      },
+    }),
+  );
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/chat/${richId}`);
+  const summary = page.locator('[data-turn-summary]').first();
+  const markdown = page.locator('[data-author="assistant"] [data-status="complete"]').first();
+  await expect(markdown).toBeVisible();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
+    await expect(summary).toHaveCSS('min-height', '40px');
+    await expect(summary).toHaveCSS('height', '40px');
+    const summaryIcon = summary.locator('svg');
+    expect((await summaryIcon.boundingBox())!.width).toBeCloseTo(16, 0);
+    expect((await summaryIcon.boundingBox())!.height).toBeCloseTo(16, 0);
+    const geometry = await page.evaluate(() => {
+      const rect = (selector: string) => {
+        const node = document.querySelector(selector);
+        if (!node) return null;
+        const box = node.getBoundingClientRect();
+        return { x: box.x, y: box.y, height: box.height };
+      };
+      return {
+        actions: rect('[data-author="user"] [data-turn-actions]'),
+        summary: rect('[data-turn-summary]'),
+        summaryText: rect('[data-turn-summary-text]'),
+        markdown: rect('[data-author="assistant"] [data-status="complete"]'),
+      };
+    });
+    if (!geometry.actions || !geometry.summary || !geometry.summaryText || !geometry.markdown)
+      throw new Error('Turn summary geometry is missing');
+    expect(Math.abs(geometry.summary.y - (geometry.actions.y + geometry.actions.height))).toBeLessThan(
+      1.5,
+    );
+    expect(Math.abs(geometry.summaryText.x - geometry.summary.x + 4)).toBeLessThan(1.5);
+    expect(Math.abs(geometry.summaryText.y - geometry.summary.y - 16)).toBeLessThan(1.5);
+    expect(Math.abs(geometry.summaryText.height - 24)).toBeLessThan(1.5);
+    expect(
+      Math.abs(geometry.markdown.y - (geometry.summary.y + geometry.summary.height) - 16),
+    ).toBeLessThan(1.5);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('wide markdown tables expose horizontal scrolling and edge fades', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  const { errors } = await fixture(page);
+  const cell = 'A long table cell with enough text to keep its column wide';
+  const wideTable = [
+    '| First | Second | Third | Fourth | Fifth |',
+    '| --- | --- | --- | --- | --- |',
+    `| ${cell} | ${cell} | ${cell} | ${cell} | ${cell} |`,
+  ].join('\n');
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Wide table sample',
+        messages: [{ id: 'sample-assistant', role: 'assistant', rawText: wideTable }],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const container = page.locator('[data-markdown-table]');
+  const scroller = container.locator('[data-horizontal-scroll]');
+  await expect(scroller).toHaveAttribute('role', 'region');
+  await expect(scroller).toHaveAttribute('aria-label', 'Scrollable table');
+  const initial = await scroller.evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+    leftFade: element.style.getPropertyValue('--table-fade-left'),
+    rightFade: element.style.getPropertyValue('--table-fade-right'),
+  }));
+  expect(initial.scrollWidth).toBeGreaterThan(initial.clientWidth);
+  expect(initial.leftFade).toBe('0px');
+  expect(initial.rightFade).toBe('16px');
+  await scroller.focus();
+  await scroller.press('ArrowRight');
+  await expect
+    .poll(async () =>
+      scroller.evaluate((element) => ({
+        left: element.scrollLeft,
+        leftFade: element.style.getPropertyValue('--table-fade-left'),
+      })),
+    )
+    .toEqual({ left: 40, leftFade: '16px' });
+  await container.hover();
+  await page.getByRole('button', { name: 'Expand table' }).click();
+  const preview = page.getByRole('dialog', { name: 'Table preview' });
+  await expect(preview).toBeVisible();
+  const previewMetrics = await preview
+    .locator('[role="region"]')
+    .evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+  expect(previewMetrics.clientWidth).toBeGreaterThan(initial.clientWidth);
+  expect(errors).toEqual([]);
+});
+
+test('loose task lists keep checkboxes aligned with their paragraphs', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  const { errors } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Loose task sample',
+        messages: [
+          {
+            id: 'sample-assistant',
+            role: 'assistant',
+            rawText: '- [x] Finished task\n\n- [ ] Open task',
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const item = page.locator('li.task-list-item').first();
+  const checkbox = item.getByRole('checkbox').first();
+  const paragraph = item.locator('p').first();
+  await expect(item).toHaveCSS('display', 'grid');
+  await expect(item).toHaveCSS('grid-template-columns', /20px .+/);
+  await expect(checkbox).toHaveCSS('margin-top', '4px');
+  await expect(paragraph).toHaveCSS('grid-column', '2');
+  const positions = await Promise.all([
+    checkbox.boundingBox(),
+    paragraph.boundingBox(),
+  ]);
+  expect(positions[0]).not.toBeNull();
+  expect(positions[1]).not.toBeNull();
+  expect(positions[1]!.x - positions[0]!.x).toBe(20);
+  await item.screenshot({
+    path: testInfo.outputPath('loose-task-list-dark.png'),
+    animations: 'disabled',
+  });
+  expect(errors).toEqual([]);
+});
+
+test('markdown images use block media rhythm', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  const { errors } = await fixture(page);
+  await page.route('https://example.com/sample.svg', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="60"><rect width="160" height="60" fill="#60b5ff"/></svg>',
+    }),
+  );
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Image sample',
+        messages: [
+          {
+            id: 'sample-assistant',
+            role: 'assistant',
+            rawText: '![A wide sample image](https://example.com/sample.svg)',
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const image = page
+    .locator('[data-author="assistant"]')
+    .last()
+    .getByRole('img', { name: 'A wide sample image' });
+  await expect(image).toBeVisible();
+  await expect(image).toHaveCSS('display', 'block');
+  await expect(image).toHaveCSS('margin', '12px 0px');
+  await expect(image).toHaveCSS('object-fit', 'contain');
+  await expect(image).toHaveCSS('border-radius', '16px');
   expect(errors).toEqual([]);
 });
 
@@ -1904,7 +2274,7 @@ test('settling a reply keeps its action row and does not pull the reader from hi
   const reply = page.locator('[data-author="assistant"]').last();
   const actions = reply.locator('[data-turn-actions]');
   const earlier = page.getByText('History entry 125', { exact: true });
-  const latest = page.getByRole('button', { name: 'Jump to latest message' });
+  const latest = page.getByRole('button', { name: 'Scroll to bottom' });
   let actionHeight: number;
   try {
     await composer.fill('Show me the derivative of x².');
@@ -2018,7 +2388,7 @@ test('keyboard reaches composer tools without moving the reader from history', a
   const earlier = page.getByText('History entry 125', { exact: true });
   await earlier.scrollIntoViewIfNeeded();
   await expect(earlier).toBeInViewport();
-  const latest = page.getByRole('button', { name: 'Jump to latest message' });
+  const latest = page.getByRole('button', { name: 'Scroll to bottom' });
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   const input = page.getByRole('textbox', { name: 'Follow up' });
@@ -2204,8 +2574,8 @@ test('empty mobile composer rests as a two-row card and grows after the first li
   const composer = page.locator('[data-composer-root]');
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
-  /* Phone composer keeps the compact two-row layout. */
-  await expect.poll(height).toBe(84);
+  await expect.poll(height).toBeGreaterThanOrEqual(96);
+  expect(await height()).toBeLessThanOrEqual(104);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
@@ -2222,6 +2592,7 @@ test('empty mobile composer rests as a two-row card and grows after the first li
     const editor = root.querySelector('textarea')!.getBoundingClientRect();
     const box = root.getBoundingClientRect();
     const buttons = Array.from(root.querySelectorAll('button'))
+      .filter((button) => !button.hasAttribute('data-composer-expand'))
       .map((button) => button.getBoundingClientRect())
       .filter((rect) => rect.width && rect.height);
     return {
@@ -2229,11 +2600,14 @@ test('empty mobile composer rests as a two-row card and grows after the first li
       editorWidth: editor.width,
       boxWidth: box.width,
       buttonsBelow: buttons.every((rect) => rect.y >= editor.y + editor.height - 1),
+      controlGap: Math.min(...buttons.map((rect) => rect.y - (editor.y + editor.height))),
     };
   });
   expect(geometry.editorX).toBeLessThan(24);
   expect(geometry.editorWidth).toBeGreaterThan(geometry.boxWidth * 0.7);
   expect(geometry.buttonsBelow).toBe(true);
+  expect(geometry.controlGap).toBeGreaterThanOrEqual(8);
+  expect(geometry.controlGap).toBeLessThanOrEqual(28);
   await input.fill('');
   await expect.poll(height).toBe(empty);
   await expect(composer).not.toHaveAttribute('data-layout', 'stacked');
@@ -2268,6 +2642,7 @@ test('desktop composer rests as one compact row and morphs when the draft wraps'
     const editor = root.querySelector('textarea')!.getBoundingClientRect();
     const box = root.getBoundingClientRect();
     const buttons = Array.from(root.querySelectorAll('button'))
+      .filter((button) => !button.hasAttribute('data-composer-expand'))
       .map((button) => button.getBoundingClientRect())
       .filter((rect) => rect.width && rect.height);
     return {
@@ -2275,14 +2650,94 @@ test('desktop composer rests as one compact row and morphs when the draft wraps'
       editorWidth: editor.width,
       boxWidth: box.width,
       buttonsBelow: buttons.every((rect) => rect.y >= editor.y + editor.height - 1),
+      controlGap: Math.min(...buttons.map((rect) => rect.y - (editor.y + editor.height))),
     };
   });
   expect(geometry.editorX).toBeLessThan(32);
   expect(geometry.editorWidth).toBeGreaterThan(geometry.boxWidth * 0.7);
   expect(geometry.buttonsBelow).toBe(true);
+  expect(geometry.controlGap).toBeGreaterThanOrEqual(8);
+  expect(geometry.controlGap).toBeLessThanOrEqual(28);
   await input.fill('short');
   await expect(composer).not.toHaveAttribute('data-layout', 'stacked');
   await expect.poll(height).toBe(empty);
+});
+
+test('long multiline drafts scroll the composer writing surface', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  const composer = page.locator('[data-composer-root]');
+  await input.fill(Array.from({ length: 12 }, (_, index) => `line${index + 1}`).join('\n'));
+  await expect(composer).toHaveAttribute('data-layout', 'stacked');
+  await input.press('End');
+  await input.pressSequentially('x');
+  await expect
+    .poll(() =>
+      input.evaluate((textarea) => ({
+        textHeight: textarea.getBoundingClientRect().height,
+        textScroll: textarea.scrollTop,
+        hostHeight: textarea.parentElement?.clientHeight ?? 0,
+        hostScroll: textarea.parentElement?.scrollTop ?? 0,
+      })),
+    )
+    .toMatchObject({ textHeight: 312, textScroll: 0, hostHeight: 208 });
+  const surface = await input.evaluate((textarea) => ({
+    hostScroll: textarea.parentElement?.scrollTop ?? 0,
+  }));
+  expect(surface.hostScroll).toBeGreaterThan(0);
+  const box = await composer.boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(280);
+  expect(box!.height).toBeLessThanOrEqual(286);
+});
+
+test('multiline composer expands into the tall focus card and collapses back', async ({ page }) => {
+  await fixture(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const viewport of [
+    { width: 1440, height: 900, expandedHeight: 720 },
+    { width: 390, height: 844, expandedHeight: 728 },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto('/');
+    const input = page.getByRole('textbox', { name: 'Ask anything' });
+    const composer = page.locator('[data-composer-root]');
+    await expect(input).toBeVisible();
+    await input.fill('one\ntwo\nthree');
+    await expect(composer).toHaveAttribute('data-layout', 'stacked');
+    const expand = page.getByRole('button', { name: 'Expand', exact: true });
+    await expect(expand).toBeVisible();
+    const stacked = await composer.boundingBox();
+    await expand.click();
+    await expect(composer).toHaveAttribute('data-expanded', 'true');
+    /* The mirrored footer/viewport expansion attributes are committed before
+       paint, but Chromium applies their media-scoped padding on the next
+       frame; measure the settled reduced-motion geometry. */
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    const expanded = await composer.boundingBox();
+    expect(expanded!.height).toBe(viewport.expandedHeight);
+    expect(expanded!.width).toBe(stacked!.width);
+    const collapse = page.getByRole('button', { name: 'Collapse', exact: true });
+    const collapseBox = await collapse.boundingBox();
+    expect(collapseBox!.x + collapseBox!.width).toBeCloseTo(expanded!.x + expanded!.width - 10, 1);
+    expect(collapseBox!.y).toBeCloseTo(expanded!.y + 10, 1);
+    const editorBox = await input.boundingBox();
+    expect(editorBox!.x - expanded!.x).toBeGreaterThanOrEqual(17);
+    expect(editorBox!.x - expanded!.x).toBeLessThanOrEqual(21);
+    expect(editorBox!.width).toBeGreaterThan(expanded!.width * 0.74);
+    const sendBox = await page.getByRole('button', { name: 'Send message' }).boundingBox();
+    expect(expanded!.y + expanded!.height - (sendBox!.y + sendBox!.height)).toBeLessThanOrEqual(10);
+    await collapse.click();
+    await expect(composer).not.toHaveAttribute('data-expanded');
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBe(stacked!.height);
+    await input.fill('short');
+    await expect(composer).not.toHaveAttribute('data-layout', 'stacked');
+    await expect(page.getByRole('button', { name: 'Expand', exact: true })).toHaveCount(0);
+  }
 });
 
 test('clearing a draft reverses the composer height transition in flight', async ({ page }) => {
@@ -3682,9 +4137,11 @@ test('chat glass and settled actions stay aligned through quick changes', async 
       },
     }),
   );
-  await page.route('**/api/v2/messages/glass-assistant/feedback*', (route) =>
-    route.fulfill({ json: { ok: true } }),
-  );
+  const feedbackRatings: unknown[] = [];
+  await page.route('**/api/v2/messages/glass-assistant/feedback*', (route) => {
+    feedbackRatings.push((route.request().postDataJSON() as { rating?: unknown } | null)?.rating);
+    return route.fulfill({ json: { ok: true } });
+  });
   await page.goto(`/chat/${richId}`);
 
   const assistant = page.locator('[data-author="assistant"]').last();
@@ -3697,7 +4154,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   const sourceBrowser = page.getByRole('dialog', { name: '3 sources' });
   const firstSource = sourceBrowser.getByRole('link', { name: /定义 — example\.org/ });
   await expect(firstSource).toBeVisible();
-  await expect(firstSource).toHaveCSS('height', '44px');
+  await expect(firstSource).toHaveCSS('min-height', '36px');
   await expect(sourceBrowser.getByRole('link', { name: /例题 — example\.org/ })).toBeVisible();
   await expect(sourceBrowser.getByRole('link', { name: /计算 — math\.test/ })).toBeVisible();
   await expect(sourceBrowser.getByRole('searchbox')).toHaveCount(0);
@@ -3712,39 +4169,40 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   const bottom = assistant.locator('[data-turn-actions]');
   await expect(bottom.getByRole('button', { name: 'Copy message' })).toBeVisible();
   const moreAction = bottom.getByRole('button', { name: 'More actions' });
-  /* Read-aloud and share live in the more menu; the row stays at the
-     compact copy/feedback/regenerate/more set. */
-  await expect(bottom.getByRole('button', { name: 'Share conversation' })).toHaveCount(0);
-  await expect(bottom.getByRole('button', { name: 'Read aloud' })).toHaveCount(0);
+  /* Copy, feedback, read-aloud, share and overflow mirror the reference row;
+     regeneration and destructive or product-specific actions stay in overflow. */
+  const shareAction = bottom.getByRole('button', { name: 'Share conversation' });
+  await expect(shareAction).toBeVisible();
+  await expect(bottom.getByRole('button', { name: 'Read aloud' })).toBeVisible();
   await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
   await expect(bottom).toBeVisible();
   const before = await bottom.boundingBox();
   const moreX = (await moreAction.boundingBox())!.x;
-  const up = bottom.getByRole('button', { name: 'Good response' });
-  const down = bottom.getByRole('button', { name: 'Poor response' });
-  /* Activate directly: locator.click() performs its own reveal scroll behind
-     the sticky composer, which would move the row before this measurement. */
-  await up.evaluate((element) => (element as HTMLElement).click());
-  await expect(bottom.getByRole('button', { name: 'Remove positive feedback' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  const feedback = bottom.getByRole('button', { name: 'Feedback' });
+  const feedbackMenu = page.getByRole('menu', { name: 'Feedback' });
+  /* Activate the trigger directly: locator.click() performs its own reveal
+     scroll behind the sticky composer, which would move the measured row. */
+  await feedback.evaluate((element) => (element as HTMLElement).click());
+  await feedbackMenu.getByRole('menuitem', { name: 'Good response' }).click();
+  await expect(feedback).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => feedbackRatings.at(-1)).toBe('up');
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
-  await down.evaluate((element) => (element as HTMLElement).click());
-  await expect(bottom.getByRole('button', { name: 'Remove negative feedback' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await feedback.evaluate((element) => (element as HTMLElement).click());
+  await expect(
+    feedbackMenu.getByRole('menuitem', { name: 'Remove positive feedback' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await feedbackMenu.getByRole('menuitem', { name: 'Poor response' }).click();
+  await expect(feedback).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => feedbackRatings.at(-1)).toBe('down');
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
-  await bottom
-    .getByRole('button', { name: 'Remove negative feedback' })
-    .evaluate((element) => (element as HTMLElement).click());
-  await expect(bottom.getByRole('button', { name: 'Poor response' })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
-  await expect(bottom.getByRole('button', { name: 'Good response' })).toBeVisible();
+  await feedback.evaluate((element) => (element as HTMLElement).click());
+  await expect(
+    feedbackMenu.getByRole('menuitem', { name: 'Remove negative feedback' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await feedbackMenu.getByRole('menuitem', { name: 'Remove negative feedback' }).click();
+  await expect(feedback).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(() => feedbackRatings.at(-1)).toBe('none');
   expect((await bottom.boundingBox())!.y).toBe(before!.y);
   expect((await bottom.boundingBox())!.height).toBe(before!.height);
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
@@ -3753,15 +4211,14 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   const replyMenu = page.getByRole('menu', { name: 'More actions' });
   await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
   await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeVisible();
-  await replyMenu.getByRole('menuitem', { name: 'Share conversation' }).click();
+  await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await shareAction.click();
   const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
   await expect(shareDialog).toBeVisible();
   expect(shareVisibility()).toBeNull();
   await page.keyboard.press('Escape');
-  await moreAction.click();
-  await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(moreAction).toBeFocused();
+  await expect(shareAction).toBeFocused();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
   const chrome = page.locator('[data-thread]');
@@ -4067,6 +4524,57 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
   expect(errors).toEqual([]);
 });
 
+test('inline mode changes stay local and route snapshots avoid a second entrance', async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.goto('/');
+  const draft = page.getByRole('textbox', { name: 'Ask anything' });
+  await draft.fill('Keep this draft');
+  await page.evaluate(() => {
+    const stage = document.querySelector('[data-route-stage]')!;
+    const animate = stage.animate.bind(stage);
+    stage.animate = (...args) => {
+      const animation = animate(...args);
+      const frames = (animation.effect as KeyframeEffect).getKeyframes();
+      if (frames[0]?.opacity != null) {
+        const root = document.documentElement;
+        root.dataset.entrances = String(Number(root.dataset.entrances ?? 0) + 1);
+        root.dataset.startOpacity = String(frames[0].opacity);
+      }
+      return animation;
+    };
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (update) => {
+      const root = document.documentElement;
+      root.dataset.snapshot = 'pending';
+      const transition = start(update);
+      void transition.ready.then(() => {
+        root.dataset.snapshot = getComputedStyle(stage).opacity;
+      });
+      return transition;
+    };
+  });
+  const root = page.locator('html');
+  for (const name of ['Tutor', 'Chat']) {
+    const mode = page.getByRole('radio', { name, exact: true });
+    await mode.click();
+    await expect(mode).toBeChecked();
+    await expect(draft).toHaveValue('Keep this draft');
+    await expect(root).not.toHaveAttribute('data-snapshot');
+  }
+  for (const [i, name] of ['Library', 'Learning', 'Plugins', 'New chat'].entries()) {
+    await page.getByRole('link', { name, exact: true }).click();
+    await expect(root).toHaveAttribute('data-entrances', String(i + 1));
+    await expect(root).not.toHaveAttribute('data-snapshot');
+    expect(Number(await root.getAttribute('data-start-opacity'))).toBeGreaterThan(0);
+  }
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+  await expect(root).toHaveAttribute('data-snapshot', '1');
+  await expect(root).toHaveAttribute('data-entrances', '4');
+});
+
 test('pressing navigation and composer controls keeps their hit boxes stationary', async ({
   page,
 }) => {
@@ -4094,6 +4602,30 @@ test('pressing navigation and composer controls keeps their hit boxes stationary
     'background-color',
     'rgba(0, 0, 0, 0)',
   );
+});
+
+test('collapsed rail exposes the brand, hover expansion glyph, and empty-rail expansion', async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const rail = page.locator('[data-workspace-rail]:visible');
+  await rail.getByRole('button', { name: 'Collapse sidebar' }).click();
+  const expand = rail.getByRole('button', { name: 'Expand sidebar' });
+  const brand = expand.locator('[data-brand-mark]');
+  const action = expand.locator('svg');
+  await expect(expand).toBeVisible();
+  await expect(brand).toHaveCSS('opacity', '1');
+  await expect(action).toHaveCSS('opacity', '0');
+  await page.mouse.move(26, 500);
+  await expect(brand).toHaveCSS('opacity', '0');
+  await expect(action).toHaveCSS('opacity', '1');
+  expect(await rail.evaluate((element) => getComputedStyle(element).cursor)).toBe('e-resize');
+  await page.mouse.click(26, 500);
+  await expect
+    .poll(() => rail.evaluate((element) => element.hasAttribute('data-collapsed')))
+    .toBe(false);
 });
 
 test('home defaults to the black dark canvas', async ({ page }) => {
@@ -4190,7 +4722,7 @@ test('desktop tools span the field and settings previews change the theme', asyn
     'border-radius',
     `${await cssVarPixels(page, '--sc-radius-panel')}px`,
   );
-  await expect(upload).toHaveCSS('font-size', '15px');
+  await expect(upload).toHaveCSS('font-size', '14px');
   const uploadPadding = await upload.evaluate((element) =>
     parseFloat(getComputedStyle(element).paddingLeft),
   );
@@ -4279,6 +4811,13 @@ test('desktop tools span the field and settings previews change the theme', asyn
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
   await page.goto('/settings/account');
   await expect(page.getByText('student@example.test', { exact: true })).toBeVisible();
+  const deleteAccount = page.getByRole('button', { name: 'Delete account' });
+  await expect(deleteAccount).toHaveCSS('width', '72px');
+  await expect(deleteAccount).toHaveCSS('height', '36px');
+  await expect(deleteAccount).toHaveCSS('padding', '0px 12px');
+  await expect(deleteAccount).toHaveCSS('border-top-width', '1px');
+  await expect(deleteAccount).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+  await expect(deleteAccount).toHaveCSS('color', 'rgb(255, 103, 100)');
   await page.screenshot({
     path: testInfo.outputPath('settings-account.png'),
     animations: 'disabled',
@@ -4484,7 +5023,9 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   /* The project shelf stays visible with zero projects, and Projects remains
      reachable from More as well. */
   await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
-  await expect(page.getByText('No projects', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toHaveAccessibleDescription(
+    'No projects',
+  );
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'Projects', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -4568,6 +5109,14 @@ test('desktop model entry sits in the message box and opens the slider below', a
     expect(
       Math.abs(panelBox!.x + panelBox!.width - (triggerBox!.x + triggerBox!.width)),
     ).toBeLessThanOrEqual(2);
+    const range = (await slider.boundingBox())!;
+    for (const [index, label] of ['Auto', 'Fast', 'Balanced', 'Deep'].entries()) {
+      await expect(panel.getByText(label, { exact: true })).toBeVisible();
+      await slider.click({ position: { x: (range.width * (index + 0.5)) / 4, y: range.height - 10 } });
+      await expect(slider).toHaveAttribute('aria-valuetext', label);
+    }
+    await slider.press('ArrowLeft');
+    await expect(slider).toHaveAttribute('aria-valuetext', 'Balanced');
     await page.screenshot({
       path: testInfo.outputPath(`desktop-slider-${colorScheme}.png`),
       animations: 'disabled',
@@ -4752,7 +5301,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(voice).toBeVisible();
   await input.fill('Hello');
   await expect(send).toBeEnabled();
-  await expect(voice).toBeHidden();
+  await expect(voice).toBeVisible();
   await input.clear();
   await expect(voice).toBeVisible();
   await expect
@@ -4778,15 +5327,15 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
     .toBe(composer!.height);
   await expect(menu).toHaveCSS('backdrop-filter', 'none');
-  /* The phone tools card reads as a solid raised
-     surface over a 1px 15% white edge. */
+  /* The phone tools card reads as the reference solid raised surface over
+     a 1px 15% white edge. */
   const menuTone = await menu.evaluate((element) => {
     const sample = document.createElement('canvas').getContext('2d')!;
     sample.fillStyle = getComputedStyle(element).backgroundColor;
     sample.fillRect(0, 0, 1, 1);
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
-  expect(menuTone.slice(0, 3)).toEqual(parseRgb(await cssVarColor(page, '--sc-phone-menu')));
+  expect(menuTone.slice(0, 3)).toEqual(parseRgb(await cssVarColor(page, '--sc-float')));
   await expect(menu).toHaveCSS('border-radius', '20px');
   await expect(menu).toHaveCSS('border-top-color', 'rgba(255, 255, 255, 0.15)');
   const menuPadding = await menu.evaluate((element) =>
@@ -4801,8 +5350,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   /* Rows are compact with bare glyphs — no filled icon wells — and the card
      opens at the composer's full width. */
   expectTouchTarget(await firstRow.boundingBox());
-  await expect(firstRow).toHaveCSS('border-radius', '14px');
-  await expect(firstRow).toHaveCSS('font-size', '15px');
+  await expect(firstRow).toHaveCSS('border-radius', '12px');
+  await expect(firstRow).toHaveCSS('font-size', '14px');
   const iconWell = firstRow.locator('span[aria-hidden="true"]').first();
   await expect(iconWell).toHaveCSS('width', '20px');
   await expect(iconWell).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -4848,8 +5397,11 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await expect(page.getByRole('button', { name: 'Filter recent conversations' })).toHaveCount(0);
-  await page
-    .getByRole('dialog', { name: 'Navigation' })
+  const navigation = page.getByRole('dialog', { name: 'Navigation' });
+  await expect(
+    navigation.getByRole('button', { name: 'Conversation list options' }),
+  ).toBeVisible();
+  await navigation
     .getByRole('link', { name: 'More', exact: true })
     .click();
   await expect(page).toHaveURL('/more');
@@ -4977,12 +5529,14 @@ test('mobile navigation reaches the project and library directories', async ({
   await moreSections.getByRole('link', { name: 'Projects', exact: true }).click();
   await expect(page).toHaveURL('/projects');
   await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
-  await expect(page.getByText('No projects yet')).toBeVisible();
+  await expect(
+    page.getByText('Create a project to keep related chats, files, and instructions together'),
+  ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('mobile-projects-empty.png'),
     animations: 'disabled',
   });
-  await page.getByRole('button', { name: 'Create project' }).click();
+  await page.getByRole('button', { name: 'New project' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create project' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
@@ -8381,7 +8935,7 @@ test('geometry SVGs preserve equal units and scope each arrow to its own figure'
   const firstRegion = page.getByRole('region', { name: 'Construction 1' });
   await expect(firstFigure.locator('text').filter({ hasText: /^X$/ })).toBeVisible();
   await expect(firstFigure.locator('text').filter({ hasText: /^Y$/ })).toBeVisible();
-  await expect(firstFigure.locator('path[class*="geoCurve"]')).toHaveCount(1);
+  await expect(firstFigure.locator('path[data-geo-curve]')).toHaveCount(1);
   await expect(firstRegion).not.toContainText('Not drawn');
   const pointCenter = async (label: string) =>
     firstFigure
@@ -8866,16 +9420,16 @@ test('shared appearance and chat controls adapt across desktop and phone', async
     await cssVarColor(page, '--sc-canvas'),
   );
   await expect(page.locator('pre .hljs-keyword').first()).toHaveText('def');
-  await expect(page.locator('pre .hljs-keyword').first()).toHaveCSS('color', 'rgb(197, 163, 255)');
+  await expect(page.locator('pre .hljs-keyword').first()).toHaveCSS('color', 'rgb(248, 166, 200)');
   await expect(page.locator('table')).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('conversation-dark.png'),
     animations: 'disabled',
   });
 
-  await page.getByRole('button', { name: 'Expand code' }).click();
-  await expect(page.getByRole('dialog')).toContainText('def slope(x):');
-  await page.keyboard.press('Escape');
+  const runCode = page.getByRole('button', { name: 'Run code' });
+  await expect(runCode).toBeDisabled();
+  await expect(runCode).toHaveCSS('opacity', '0.4');
   const shareTrigger = page.getByRole('button', { name: 'Share this conversation' });
   await shareTrigger.click();
   const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
@@ -9858,7 +10412,7 @@ test('answer reading tools navigate sections, wrap code and browse sources', asy
   await expect(page.getByRole('menuitem')).toHaveCount(3);
   await page.getByRole('menuitem', { name: /切线与导数/ }).click();
   await expect(answer.getByRole('heading', { name: '切线与导数' })).toBeFocused();
-  const wrap = answer.getByRole('button', { name: 'Wrap lines' });
+  const wrap = answer.getByRole('button', { name: 'Enable word wrap' });
   const sheet = answer.locator('pre');
   await expect(sheet).toContainText(code);
   await expect(sheet).toHaveCSS('white-space', 'pre');
@@ -9868,11 +10422,9 @@ test('answer reading tools navigate sections, wrap code and browse sources', asy
   await expect(sheet).toHaveCSS('white-space', 'pre-wrap');
   expect(await sheet.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('reading-code.png'), animations: 'disabled' });
-  await answer.getByRole('button', { name: 'Expand code' }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.locator('pre')).toHaveCSS('white-space', 'pre-wrap');
-  await dialog.getByRole('button', { name: 'Wrap lines' }).click();
-  await page.keyboard.press('Escape');
+  await expect(answer.getByRole('button', { name: 'Expand code' })).toHaveCount(0);
+  await expect(answer.getByRole('button', { name: 'Run code' })).toBeDisabled();
+  await wrap.click();
   await expect(wrap).toHaveAttribute('aria-pressed', 'false');
   await answer.getByRole('button', { name: '8 sources' }).click();
   const browser = page.getByRole('dialog', { name: '8 sources' });
@@ -9882,7 +10434,7 @@ test('answer reading tools navigate sections, wrap code and browse sources', asy
     'href',
     'https://source3.test/page',
   );
-  const scroll = browser.locator('[class*=sourceScroll]');
+  const scroll = browser.locator('[data-source-scroll]');
   expect(await scroll.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
     true,
   );
@@ -10443,7 +10995,9 @@ test('surface walkthrough', async ({ page }, testInfo) => {
       await page.goto('/' + path);
       const ready = {
         '': page.locator('[data-composer-root] textarea'),
-        projects: page.getByText('No projects yet'),
+        projects: page.getByText(
+          'Create a project to keep related chats, files, and instructions together',
+        ),
         plugins: page.getByText(/· Connected/),
         library:
           width === 390
@@ -10528,7 +11082,8 @@ test('learning AI action buttons start direct tutor prompts', async ({ page }, t
   await page.goto('/learning');
   await expect(page.locator('main [data-composer-root]')).toHaveCount(0);
   await expect(page.getByRole('textbox')).toHaveCount(0);
-  await page.getByRole('button', { name: /Blind spots/ }).click();
+  await page.getByRole('button', { name: 'More practice' }).click();
+  await page.getByRole('menuitem', { name: /Blind spots/ }).click();
   await expect.poll(wasSent).toBe(true);
   await expect(page).toHaveURL(`/chat/${newId}`);
   expect(request()?.mode).toBe('tutor');
@@ -10539,12 +11094,14 @@ test('learning AI action buttons start direct tutor prompts', async ({ page }, t
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await page.goto('/learning');
-  await page.getByRole('button', { name: 'Feynman challenge' }).click();
+  await page.getByRole('button', { name: 'More practice' }).click();
+  await page.getByRole('menuitem', { name: 'Feynman challenge' }).click();
   await expect.poll(() => request()?.messages.at(-1)?.content ?? '').toMatch(/Feynman challenge/i);
   expect(request()?.mode).toBe('tutor');
 
   await page.goto('/learning');
-  await page.getByRole('button', { name: 'New AI exercises' }).click();
+  await page.getByRole('button', { name: 'More practice' }).click();
+  await page.getByRole('menuitem', { name: 'New AI exercises' }).click();
   await expect
     .poll(() => request()?.messages.at(-1)?.content ?? '')
     .toMatch(/Generate a few progressive exercises/i);
@@ -10568,6 +11125,58 @@ test('learning AI action buttons start direct tutor prompts', async ({ page }, t
   expect(request()?.mode).toBe('tutor');
   await expect(page).toHaveURL(`/chat/${newId}`);
   expect(errors).toEqual([]);
+});
+
+test('projects index aligns directory actions and starts project chats', async ({
+  page,
+}) => {
+  const { sessionCreates } = await fixture(page);
+  const updatedAt = new Date(Date.now() - 10 * 86_400_000).toISOString();
+  await page.route('**/api/v2/projects*', (route) =>
+    route.fulfill({
+      json: {
+        projects: [
+          {
+            id: 'research-project',
+            name: 'Research',
+            color: '#7c9cff',
+            memoryMode: 'default',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt,
+          },
+        ],
+      },
+    }),
+  );
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/projects');
+  const search = page.getByRole('searchbox', { name: 'Search projects' });
+  const create = page.getByRole('button', { name: 'Create project' });
+  const row = page.locator('[data-project-row]').first();
+  const start = page.getByRole('button', { name: 'Start new chat in Research' });
+  await expect(search).toBeVisible();
+  await expect(create).toBeVisible();
+  await expect(row).toBeVisible();
+  expect((await search.boundingBox())!.height).toBeCloseTo(36, 0);
+  expect((await create.boundingBox())!.height).toBeCloseTo(36, 0);
+  expect((await row.boundingBox())!.height).toBeCloseTo(71, 0);
+  await expect(page.getByText('1w', { exact: true })).toBeVisible();
+  await expect(start).toBeVisible();
+  expect((await start.boundingBox())!.width).toBeCloseTo(32, 0);
+  await start.click();
+  await expect(page).toHaveURL(`/chat/${newId}`);
+  expect(sessionCreates()).toBe(1);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/projects');
+  await expect(page.getByRole('button', { name: 'Create project' })).toBeVisible();
+  const mobileCreate = await page.getByRole('button', { name: 'Create project' }).boundingBox();
+  expect(mobileCreate!.height).toBeCloseTo(36, 0);
+  expect(390 - mobileCreate!.x - mobileCreate!.width).toBeCloseTo(20, 0);
+  await expect(page.getByText('1w', { exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Start new chat in Research' })).toBeHidden();
 });
 
 test('project creation from search keeps the entered name editable', async ({ page }) => {

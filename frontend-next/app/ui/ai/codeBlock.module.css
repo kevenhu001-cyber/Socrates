@@ -25,25 +25,37 @@
 :global([data-mantine-color-scheme='dark']) .frame {
   --sc-code: var(--sc-group);
 }
-.syntax :global(:is(.hljs-keyword, .hljs-doctag, .hljs-formula)) {
+.syntax :global(:is(.hljs-comment, .hljs-quote)) {
+  color: var(--sc-code-comment);
+  font-style: italic;
+}
+.syntax :global(:is(.hljs-keyword, .hljs-doctag, .hljs-formula, .hljs-operator)) {
   color: var(--sc-code-keyword);
 }
-.syntax :global(:is(.hljs-string, .hljs-regexp, .hljs-addition)) {
+.syntax :global(:is(.hljs-built_in, .hljs-class .hljs-title, .hljs-literal, .hljs-number)) {
+  color: var(--sc-code-literal);
+}
+.syntax :global(:is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-meta-string)) {
   color: var(--sc-code-string);
 }
-.syntax :global(:is(.hljs-number, .hljs-literal, .hljs-type, .hljs-built_in)) {
-  color: var(--sc-code-number);
+.syntax :global(:is(.hljs-variable, .hljs-template-variable, .hljs-type, .hljs-title, .hljs-params, .hljs-selector-class, .hljs-selector-pseudo)) {
+  color: var(--sc-code-variable);
 }
-.syntax :global(:is(.hljs-title, .hljs-name, .hljs-section)) {
-  color: var(--sc-code-title);
+.syntax :global(:is(.hljs-attr, .hljs-attribute, .hljs-section, .hljs-selector-attr)) {
+  color: var(--sc-code-attribute);
 }
-.syntax :global(:is(.hljs-variable, .hljs-params)) {
-  color: var(--sc-code-variable, var(--sc-code-keyword));
+.syntax :global(:is(.hljs-name, .hljs-selector-tag, .hljs-symbol, .hljs-bullet, .hljs-link, .hljs-meta, .hljs-selector-id)) {
+  color: var(--sc-code-name);
 }
-.syntax :global(:is(.hljs-comment, .hljs-meta)) {
-  color: var(--sc-dimmed);
+.syntax :global(.hljs-deletion) {
+  color: var(--sc-code-error);
 }
-
+.syntax :global(.hljs-emphasis) {
+  font-style: italic;
+}
+.syntax :global(.hljs-strong) {
+  font-weight: 700;
+}
 .preview.preview,
 .previewHeader.previewHeader {
   background: var(--sc-canvas);
@@ -56,7 +68,11 @@
 }
 
 .actions {
+  display: flex;
   flex: none;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 1px;
 }
 .wrapAction.wrapAction {
   min-block-size: var(--sc-control-small);

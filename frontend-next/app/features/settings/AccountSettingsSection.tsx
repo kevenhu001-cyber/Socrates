@@ -55,7 +55,7 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
               ref={editButton}
               color="secondary"
               variant="ghost"
-              size="md"
+              size="lg"
               uniform
               aria-label={editLabel}
               onClick={() => {
@@ -410,7 +410,8 @@ export function AccountSettingsSection() {
             >
               <Button
                 color="danger"
-                variant="ghost"
+                variant="soft"
+                className={styles.toolbarAction}
                 aria-label={t(settingFields.deleteAccount.label)}
                 onClick={() => setDeleteOpen(true)}
               >

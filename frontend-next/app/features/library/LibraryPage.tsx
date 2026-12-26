@@ -3,7 +3,16 @@ import directory from '../workspace/directory.module.css';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { Input } from '@openai/apps-sdk-ui/components/Input';
 import styles from './library.module.css';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import {
   Alert,
   Checkbox,
@@ -57,7 +66,6 @@ import {
   uploadFile,
 } from './api';
 import { ArtifactShare } from './ArtifactShare';
-import { FilePreviewModal } from './FilePreviewModal';
 import { downloadLibraryItem, libraryEditorPath } from './libraryEntryActions';
 import { createStudioDocument } from './studio/studioApi';
 import { studioTemplates } from './studio/starterTemplates';
@@ -78,6 +86,11 @@ import {
   type LibraryDateFilter,
   type LibraryTypeFilter,
 } from './utils';
+
+// Opening the directory does not need the document viewers or their parsers.
+const FilePreviewModal = lazy(() =>
+  import('./FilePreviewModal').then(({ FilePreviewModal }) => ({ default: FilePreviewModal })),
+);
 
 type ViewMode = 'list' | 'grid';
 type Category = LibraryTypeFilter | 'presentation';
@@ -488,7 +501,9 @@ function LibraryScreen() {
   const templates = libraryTemplates(t);
   const structuredTemplates = studioTemplates(t);
   const [view, setView] = useState<ViewMode>('list');
-  const mobile = useMediaQuery('(max-width: 47.999em)');
+  const mobile = useMediaQuery('(max-width: 47.999em)', undefined, {
+    getInitialValueInEffect: false,
+  });
   const searchInput = useRef<HTMLInputElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -852,7 +867,7 @@ function LibraryScreen() {
           ) : (
             <Input
               ref={searchInput}
-              className={styles.search}
+              className={`${directory.search} ${directory.headerSearch} ${styles.search}`}
               enterKeyHint="search"
               endAdornment={
                 (query || (mobile && mobileSearchOpen)) && (
@@ -881,7 +896,7 @@ function LibraryScreen() {
               autoComplete="off"
               variant="soft"
               pill
-              size="2xl"
+              size={mobile ? '2xl' : 'lg'}
               aria-label={searchLabel}
               placeholder={t({ en: 'Search by name', zh: '按名称搜索' })}
               value={query}
@@ -924,10 +939,12 @@ function LibraryScreen() {
                       variant="outline"
                       pill
                       size="lg"
+                      className={styles.createButton}
+                      aria-label={createLabel}
                       loading={(uploadMutation.isPending && !draft) || isStudioPending}
                     >
                       <PlusIcon size={17} />
-                      {createLabel}
+                      <span className={styles.createLabel}>{createLabel}</span>
                     </Button>
                   </Menu.Target>
                   <Menu.Dropdown>
@@ -1011,7 +1028,21 @@ function LibraryScreen() {
         </header>
         <div className={`${directory.phoneSheet} ${styles.body}`}>
           {previewTarget && (
-            <FilePreviewModal opened entry={previewTarget} t={t} onClose={closePreview} />
+            <Suspense
+              fallback={
+                <Modal
+                  opened
+                  centered
+                  title={previewTarget.name}
+                  onClose={closePreview}
+                  returnFocus={false}
+                >
+                  <span role="status">{t({ en: 'Loading preview', zh: '正在加载预览' })}</span>
+                </Modal>
+              }
+            >
+              <FilePreviewModal opened entry={previewTarget} t={t} onClose={closePreview} />
+            </Suspense>
           )}
           {studioError}
           <div className={styles.toolbar}>

@@ -11,6 +11,7 @@ export interface Project {
   memoryMode?: ProjectMemoryMode | string | null;
   workspaceId?: string | null;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface ProjectsResponse {

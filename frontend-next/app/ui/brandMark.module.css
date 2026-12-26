@@ -1,5 +1,8 @@
 .mark {
   display: inline-block;
+  background: currentColor;
+  mask: url('./brandMark.svg?inline') center / contain no-repeat;
+  forced-color-adjust: none;
   flex: none;
   vertical-align: -0.125em;
 }

@@ -47,7 +47,7 @@ export function DirectorySearch({
       aria-label={label}
       placeholder={label}
       value={value}
-      startAdornment={<SearchIcon size={16} />}
+      startAdornment={<SearchIcon size={20} />}
       onChange={(event) => onChange(event.currentTarget.value)}
     />
   );

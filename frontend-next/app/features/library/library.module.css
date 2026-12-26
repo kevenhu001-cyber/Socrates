@@ -9,9 +9,6 @@
 .header h1 {
   margin: 0 auto 0 0;
 }
-.header .search {
-  width: min(17rem, 38%);
-}
 .toolbar,
 .scope.scope,
 .tabs,
@@ -117,13 +114,16 @@
   margin: 5px 6px;
   border-color: var(--sc-line-soft);
 }
-@media (pointer: coarse) {
+@media (max-width: 47.999em), (pointer: coarse) {
+  .header.header > button,
+  .scope.scope,
+  .firstUseUpload.firstUseUpload,
   .filters :global(.mantine-Menu-item) {
     min-height: var(--sc-control-touch);
   }
 }
 .shelf {
-  margin-top: 2.125rem;
+  margin-top: var(--sc-sp-4);
 }
 .shelfHeading,
 .templates small,
@@ -670,12 +670,21 @@
     gap: 0.55rem;
   }
 }
+@media (max-width: 22em) {
+  .header .createButton {
+    width: var(--sc-control-touch);
+    padding-inline: 0;
+  }
+  .createLabel {
+    display: none;
+  }
+}
 @media (max-width: 47.999em) {
   .page.page[data-phone-directory] {
     padding: 0;
   }
   .page .header {
-    padding-block-start: var(--sc-sp-1);
+    column-gap: var(--sc-sp-2);
   }
   .header .search {
     order: 3;
