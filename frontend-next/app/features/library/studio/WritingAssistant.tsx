@@ -1,6 +1,12 @@
-import { Alert, Textarea, Text, Stack, Group } from '@mantine/core';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+
+import { Alert } from '../../../ui/Alert';
+import { Textarea } from '../../../ui/Fields';
+
 import { Modal } from '../../../ui/Modal';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../../lib/api';
 import { useLanguage } from '../../../lib/language';
@@ -95,12 +101,10 @@ export function WritingAssistant({
   }
   return (
     <>
-      <Button
+      <HeroButton
+        variant="secondary"
         size="sm"
-        variant="soft"
-        color="secondary"
-        pill
-        onClick={() => {
+        onPress={() => {
           setTarget(capture());
           if (notes)
             setInstruction(
@@ -113,16 +117,16 @@ export function WritingAssistant({
       >
         <BulbIcon size={16} />
         {label}
-      </Button>
+      </HeroButton>
       <Modal opened={!!target} onClose={close} title={label} size="lg" centered>
-        <Stack gap="sm">
-          <Text size="sm" c="dimmed">
+        <div className="flex flex-col" style={{ gap: '0.75rem' }}>
+          <Typography.Paragraph size="sm" color="muted">
             {model
               ? model.label
               : pending
                 ? '…'
                 : t({ en: 'Configure a model in Settings first.', zh: '请先在设置中配置模型。' })}
-          </Text>
+          </Typography.Paragraph>
           {target?.text && (
             <Textarea
               label={
@@ -152,24 +156,23 @@ export function WritingAssistant({
             onChange={(e) => setInstruction(e.currentTarget.value)}
           />
           {target?.text && !notes && (
-            <Group gap="xs">
+            <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
               {[
                 t({ en: 'Polish', zh: '润色' }),
                 t({ en: 'Shorten', zh: '精简' }),
                 t({ en: 'Expand', zh: '扩写' }),
               ].map((item) => (
-                <Button
-                  key={item}
-                  color="secondary"
-                  variant="soft"
+                <HeroButton
+                  variant="secondary"
                   size="sm"
-                  disabled={busy}
-                  onClick={() => setInstruction(item)}
+                  key={item}
+                  isDisabled={busy}
+                  onPress={() => setInstruction(item)}
                 >
                   {item}
-                </Button>
+                </HeroButton>
               ))}
-            </Group>
+            </div>
           )}
           {error && (
             <Alert color="red" role="alert">
@@ -187,28 +190,30 @@ export function WritingAssistant({
               onChange={(e) => setProposal(e.currentTarget.value)}
             />
           )}
-          <Group justify="flex-end" gap="xs">
-            <Button size="sm" color="secondary" variant="ghost" onClick={close}>
+          <div
+            className="flex items-center flex-wrap"
+            style={{ gap: '0.5rem', justifyContent: 'flex-end' }}
+          >
+            <HeroButton variant="ghost" size="sm" onPress={close}>
               {t({ en: 'Cancel', zh: '取消' })}
-            </Button>
-            <Button
+            </HeroButton>
+            <HeroButton
+              variant="secondary"
               size="sm"
-              color="secondary"
-              variant="soft"
-              loading={busy}
-              disabled={!model || !instruction.trim()}
-              onClick={() => void generate()}
+              isPending={busy}
+              isDisabled={!model || !instruction.trim()}
+              onPress={() => void generate()}
             >
+              {busy ? <HeroSpinner size="sm" color="current" /> : null}
               {proposal
                 ? t({ en: 'Try again', zh: '重新生成' })
                 : t({ en: 'Generate', zh: '生成' })}
-            </Button>
+            </HeroButton>
             {proposal && (
-              <Button
+              <HeroButton
                 size="sm"
-                color="primary"
-                disabled={busy || !proposal.trim()}
-                onClick={() => {
+                isDisabled={busy || !proposal.trim()}
+                onPress={() => {
                   try {
                     target?.apply(proposal);
                     close();
@@ -224,10 +229,10 @@ export function WritingAssistant({
                     : target?.text
                       ? t({ en: 'Replace selection', zh: '替换选区' })
                       : t({ en: 'Insert', zh: '插入' })}
-              </Button>
+              </HeroButton>
             )}
-          </Group>
-        </Stack>
+          </div>
+        </div>
       </Modal>
     </>
   );

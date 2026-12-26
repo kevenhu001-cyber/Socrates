@@ -1,24 +1,16 @@
-import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import {
-  DirectoryEmpty,
-  DirectorySearch,
-  DirectorySegments,
-} from '../workspace/DirectoryFrame';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+
+import { Alert } from '../../ui/Alert';
+import { TextInput } from '../../ui/Fields';
+import { DirectoryEmpty, DirectorySearch, DirectorySegments } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  Alert,
-  Badge,
-  Button,
-  Group,
-  Menu,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-  UnstyledButton,
-} from '@mantine/core';
+
+import { Badge } from '../../ui/Status';
+import { Menu } from '../../ui/Menu';
 import { Modal } from '../../ui/Modal';
 import { useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -171,7 +163,7 @@ function ConnectorRow({
       data-connected={connected || undefined}
       data-status={connector.connection?.status}
     >
-      <UnstyledButton className={styles.rowDetails} onClick={onOpen}>
+      <HeroButton variant="ghost" className={styles.rowDetails} onClick={onOpen}>
         <ConnectorLogo connector={connector} />
         <span className={styles.rowText}>
           <span className={styles.rowName}>
@@ -180,7 +172,7 @@ function ConnectorRow({
           </span>
           <span className={styles.description}>{summary(connector, t)}</span>
         </span>
-      </UnstyledButton>
+      </HeroButton>
       <IconButton
         className={styles.rowAction}
         loading={connecting || refreshing}
@@ -422,8 +414,6 @@ export default function PluginsPage() {
       label={t({ en: 'Search plugins', zh: '搜索插件' })}
       value={query}
       onChange={setQuery}
-      variant="outline"
-      size="lg"
     />
   );
   const connectionsLabel = t({ en: 'My connections', zh: '我的连接' });
@@ -464,23 +454,21 @@ export default function PluginsPage() {
   );
   const heading = (
     <header className={styles.header} data-directory-header>
-      <Title order={1} className={styles.title}>
+      <Typography.Heading level={1} className={styles.title}>
         {t({ en: 'Plugins', zh: '插件' })}
-      </Title>
+      </Typography.Heading>
       {!mobile && search}
       <div className={styles.headerActions}>
         <Menu position="bottom-end" width={256} classNames={{ dropdown: styles.addMenu }}>
           <Menu.Target>
-            <SdkButton
-              color="primary"
-              pill
+            <HeroButton
               size="lg"
               className={styles.addPlugin}
               aria-label={t({ en: 'Add plugin', zh: '添加插件' })}
             >
               {t({ en: 'Add', zh: '添加' })}
               <ChevronDownIcon size={20} aria-hidden />
-            </SdkButton>
+            </HeroButton>
           </Menu.Target>
           <Menu.Dropdown>
             <Menu.Label>{t({ en: 'Connect a plugin', zh: '连接插件' })}</Menu.Label>
@@ -506,7 +494,10 @@ export default function PluginsPage() {
       {detail && !mobile ? (
         detail
       ) : (
-        <Stack gap={8} className={styles.body}>
+        <div
+          className={['flex flex-col', styles.body].filter(Boolean).join(' ')}
+          style={{ gap: 8 }}
+        >
           {mobile && mobileHeaderSlot ? createPortal(heading, mobileHeaderSlot) : heading}
           {mobile && <div className={styles.mobileSearch}>{search}</div>}
 
@@ -533,8 +524,16 @@ export default function PluginsPage() {
                   : returnTitle
               }
             >
-              <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-                <Text size="sm">
+              <div
+                className="flex"
+                style={{
+                  gap: '0.75rem',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <Typography.Paragraph size="sm">
                   {returnStatusQuery.isPending
                     ? t({ en: 'Checking the pending connection…', zh: '正在检查待处理的连接…' })
                     : returnStatus === 'connected'
@@ -551,17 +550,21 @@ export default function PluginsPage() {
                             en: 'Finish the authorization in the service, then refresh the status.',
                             zh: '请在服务中完成授权，然后刷新状态。',
                           })}
-                </Text>
-                <Button
-                  size="xs"
-                  variant="light"
-                  leftSection={<ReloadIcon size={16} />}
-                  loading={returnStatusQuery.isFetching}
-                  onClick={() => void returnStatusQuery.refetch()}
+                </Typography.Paragraph>
+                <HeroButton
+                  variant="secondary"
+                  size="sm"
+                  isPending={returnStatusQuery.isFetching}
+                  onPress={() => void returnStatusQuery.refetch()}
                 >
+                  {returnStatusQuery.isFetching ? (
+                    <HeroSpinner size="sm" color="current" />
+                  ) : (
+                    <ReloadIcon size={16} />
+                  )}
                   {t({ en: 'Refresh status', zh: '刷新状态' })}
-                </Button>
-              </Group>
+                </HeroButton>
+              </div>
             </Alert>
           ) : null}
 
@@ -607,9 +610,13 @@ export default function PluginsPage() {
                   zh: '刷新失败，仍显示上次加载的结果。',
                 })}
               >
-                <Button size="xs" variant="light" onClick={() => void connectorsQuery.refetch()}>
+                <HeroButton
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => void connectorsQuery.refetch()}
+                >
                   {t({ en: 'Retry', zh: '重试' })}
-                </Button>
+                </HeroButton>
               </Alert>
             )}
             {connectorsQuery.isPending ? (
@@ -620,12 +627,18 @@ export default function PluginsPage() {
                 icon={<AlertIcon size={18} />}
                 title={t({ en: 'Could not load plugins', zh: '无法加载插件' })}
               >
-                <Stack gap="xs" align="flex-start">
-                  <Text size="sm">{readableError(connectorsQuery.error, t)}</Text>
-                  <Button size="xs" variant="light" onClick={() => void connectorsQuery.refetch()}>
+                <div className="flex flex-col" style={{ gap: '0.5rem', alignItems: 'flex-start' }}>
+                  <Typography.Paragraph size="sm">
+                    {readableError(connectorsQuery.error, t)}
+                  </Typography.Paragraph>
+                  <HeroButton
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => void connectorsQuery.refetch()}
+                  >
                     {t({ en: 'Retry', zh: '重试' })}
-                  </Button>
-                </Stack>
+                  </HeroButton>
+                </div>
               </Alert>
             ) : tab === 'all' && !connectors.some(hasChatActions) ? (
               <DirectoryEmpty
@@ -657,26 +670,26 @@ export default function PluginsPage() {
                 }
                 action={
                   tab === 'connected' && !query.trim() ? (
-                    <Button variant="light" onClick={() => setTab('all')}>
+                    <HeroButton variant="secondary" onPress={() => setTab('all')}>
                       {t({ en: 'Browse all apps', zh: '浏览全部应用' })}
-                    </Button>
+                    </HeroButton>
                   ) : (
-                    <Button variant="light" onClick={() => setQuery('')}>
+                    <HeroButton variant="secondary" onPress={() => setQuery('')}>
                       {t({ en: 'Clear search', zh: '清除搜索' })}
-                    </Button>
+                    </HeroButton>
                   )
                 }
               />
             ) : (
               <>
                 <div className={styles.resultsHead}>
-                  <Title order={2} className={styles.sectionTitle}>
+                  <Typography.Heading level={2} className={styles.sectionTitle}>
                     {query.trim()
                       ? t({ en: 'Search results', zh: '搜索结果' })
                       : tab === 'connected'
                         ? connectionsLabel
                         : t({ en: 'Browse plugins', zh: '浏览插件' })}
-                  </Title>
+                  </Typography.Heading>
                   <span className={styles.count} aria-hidden="true">
                     {visibleConnectors.length}
                   </span>
@@ -704,16 +717,20 @@ export default function PluginsPage() {
               </>
             )}
           </div>
-        </Stack>
+        </div>
       )}
 
       {mobile && (
-        <Modal.Root opened={Boolean(detail)} fullScreen onClose={closeDetail}>
-          <Modal.Overlay />
-          <Modal.Content className={styles.detailModal} aria-label={selectedConnector?.name}>
-            <Modal.Body className={styles.detailSheet}>{detail}</Modal.Body>
-          </Modal.Content>
-        </Modal.Root>
+        <Modal
+          opened={Boolean(detail)}
+          fullScreen
+          onClose={closeDetail}
+          withCloseButton={false}
+          aria-label={selectedConnector?.name}
+          classNames={{ content: styles.detailModal, body: styles.detailSheet }}
+        >
+          {detail}
+        </Modal>
       )}
 
       <Modal
@@ -728,10 +745,10 @@ export default function PluginsPage() {
       >
         {credentialTarget ? (
           <form onSubmit={submitCredentials}>
-            <Stack gap="md">
-              <Text size="sm" c="dimmed">
+            <div className="flex flex-col" style={{ gap: '1rem' }}>
+              <Typography.Paragraph size="sm" color="muted">
                 {authMethodDescription(credentialTarget, t)}
-              </Text>
+              </Typography.Paragraph>
               {connectMutation.isError ? (
                 <Alert color="red" icon={<AlertIcon size={18} />}>
                   {readableError(connectMutation.error, t)}
@@ -763,19 +780,23 @@ export default function PluginsPage() {
                   />
                 ))
               )}
-              <Group justify="flex-end" gap="sm">
-                <Button variant="light" type="button" onClick={closeCredentialModal}>
+              <div
+                className="flex items-center flex-wrap"
+                style={{ gap: '0.75rem', justifyContent: 'flex-end' }}
+              >
+                <HeroButton variant="secondary" type="button" onPress={closeCredentialModal}>
                   {t({ en: 'Cancel', zh: '取消' })}
-                </Button>
-                <Button
+                </HeroButton>
+                <HeroButton
                   type="submit"
-                  loading={connectMutation.isPending}
-                  disabled={credentialFields.length === 0 || !credentialsComplete}
+                  isPending={connectMutation.isPending}
+                  isDisabled={credentialFields.length === 0 || !credentialsComplete}
                 >
+                  {connectMutation.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                   {t({ en: 'Connect', zh: '连接' })}
-                </Button>
-              </Group>
-            </Stack>
+                </HeroButton>
+              </div>
+            </div>
           </form>
         ) : null}
       </Modal>
@@ -789,41 +810,45 @@ export default function PluginsPage() {
         title={t({ en: 'Disconnect this app?', zh: '断开此应用的连接？' })}
         centered
       >
-        <Stack gap="md">
-          <Text size="sm">
+        <div className="flex flex-col" style={{ gap: '1rem' }}>
+          <Typography.Paragraph size="sm">
             {disconnectTarget
               ? t({
                   en: `Socrates will remove the stored connection for “${disconnectTarget.name}”. You can reconnect later.`,
                   zh: `Socrates 将移除“${disconnectTarget.name}”的已保存连接。你可以稍后重新连接。`,
                 })
               : null}
-          </Text>
+          </Typography.Paragraph>
           {disconnectMutation.isError ? (
             <Alert color="red" icon={<AlertIcon size={18} />}>
               {readableError(disconnectMutation.error, t)}
             </Alert>
           ) : null}
-          <Group justify="flex-end" gap="sm">
-            <Button
-              variant="light"
-              onClick={() => {
+          <div
+            className="flex items-center flex-wrap"
+            style={{ gap: '0.75rem', justifyContent: 'flex-end' }}
+          >
+            <HeroButton
+              variant="secondary"
+              onPress={() => {
                 disconnectMutation.reset();
                 setDisconnectTarget(null);
               }}
             >
               {t({ en: 'Cancel', zh: '取消' })}
-            </Button>
-            <Button
-              color="red"
-              loading={disconnectMutation.isPending}
-              onClick={() => {
+            </HeroButton>
+            <HeroButton
+              variant="danger"
+              isPending={disconnectMutation.isPending}
+              onPress={() => {
                 if (disconnectTarget) disconnectMutation.mutate(disconnectTarget);
               }}
             >
+              {disconnectMutation.isPending ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Disconnect', zh: '断开连接' })}
-            </Button>
-          </Group>
-        </Stack>
+            </HeroButton>
+          </div>
+        </div>
       </Modal>
     </div>
   );
@@ -931,10 +956,10 @@ function ConnectorDetail({
   return (
     <>
       <nav className={styles.crumb} aria-label={t({ en: 'Plugin navigation', zh: '插件导航' })}>
-        <UnstyledButton onClick={onBack} data-autofocus>
+        <HeroButton variant="ghost" onClick={onBack} data-autofocus>
           <ArrowLeftIcon size={18} />
           {t({ en: 'Plugins', zh: '插件' })}
-        </UnstyledButton>
+        </HeroButton>
         <span aria-hidden>/</span>
         <span aria-current="page">{name}</span>
       </nav>
@@ -942,23 +967,24 @@ function ConnectorDetail({
         <div className={styles.detailHead}>
           <ConnectorLogo connector={connector} large />
           <div className={styles.detailHeadText}>
-            <Title order={1} className={styles.title}>
+            <Typography.Heading level={1} className={styles.title}>
               {name}
-            </Title>
-            <Text size="sm" c="dimmed">
+            </Typography.Heading>
+            <Typography.Paragraph size="sm" color="muted">
               {summary(connector, t)}
-            </Text>
+            </Typography.Paragraph>
           </div>
           {showConnect ? (
-            <SdkButton color="primary" pill loading={connecting} onClick={onConnect}>
+            <HeroButton isPending={connecting} onPress={onConnect}>
+              {connecting ? <HeroSpinner size="sm" color="current" /> : null}
               {isRecoverableStatus(connector.connection?.status)
                 ? t({ en: 'Reconnect', zh: '重新连接' })
                 : t({ en: 'Connect', zh: '连接' })}
-            </SdkButton>
+            </HeroButton>
           ) : ready ? (
-            <SdkButton color="primary" pill onClick={() => onPrompt(prompts[0])}>
+            <HeroButton onPress={() => onPrompt(prompts[0])}>
               {t({ en: 'Try now', zh: '立即试用' })}
-            </SdkButton>
+            </HeroButton>
           ) : null}
         </div>
 
@@ -975,14 +1001,15 @@ function ConnectorDetail({
           >
             {prompts.map((prompt) =>
               ready ? (
-                <UnstyledButton
+                <HeroButton
+                  variant="ghost"
                   key={prompt}
                   className={styles.promptRow}
                   onClick={() => onPrompt(prompt)}
                 >
                   <span>{prompt}</span>
                   <ArrowUpRightIcon size={17} aria-hidden />
-                </UnstyledButton>
+                </HeroButton>
               ) : (
                 <div className={styles.promptRow} key={prompt}>
                   {prompt}
@@ -993,9 +1020,9 @@ function ConnectorDetail({
         )}
 
         <section className={styles.detailSection}>
-          <Title order={2} className={styles.sectionTitle}>
+          <Typography.Heading level={2} className={styles.sectionTitle}>
             {t({ en: 'About', zh: '关于' })}
-          </Title>
+          </Typography.Heading>
           <p>
             {actions?.length
               ? t({
@@ -1030,94 +1057,91 @@ function ConnectorDetail({
 
         <section className={styles.detailSection}>
           <div className={styles.toolHeader}>
-            <Title order={2} className={styles.sectionTitle}>
+            <Typography.Heading level={2} className={styles.sectionTitle}>
               {t({ en: 'Available tools', zh: '可用工具' })}{' '}
               {actions && <span>{actions.length}</span>}
-            </Title>
+            </Typography.Heading>
             {badge ? (
               <Badge variant="light" color={badge.color} radius="xl">
                 {badge.label}
               </Badge>
             ) : (
-              <Text size="sm" c="dimmed">
+              <Typography.Paragraph size="sm" color="muted">
                 {t({ en: 'Not connected', zh: '未连接' })}
-              </Text>
+              </Typography.Paragraph>
             )}
           </div>
           {actions?.map((action) => (
             <div key={action.name} className={styles.tool}>
               <strong>{toolLabel(action, t)}</strong>
-              <Text size="sm" c="dimmed">
+              <Typography.Paragraph size="sm" color="muted">
                 {action.description}
-              </Text>
+              </Typography.Paragraph>
             </div>
           ))}
           {!actions && (
-            <Text size="sm" c="dimmed">
+            <Typography.Paragraph size="sm" color="muted">
               {t({ en: 'Tool list unavailable', zh: '工具清单暂不可用' })}
-            </Text>
+            </Typography.Paragraph>
           )}
         </section>
 
         <section className={styles.detailSection}>
-          <Title order={2} className={styles.sectionTitle}>
+          <Typography.Heading level={2} className={styles.sectionTitle}>
             {t({ en: 'Connection and permissions', zh: '连接与权限' })}
-          </Title>
+          </Typography.Heading>
           <div className={styles.privacyRow}>
             <SecurityIcon size={16} aria-hidden />
-            <Text size="sm" c="dimmed">
+            <Typography.Paragraph size="sm" color="muted">
               {authMethodDescription(connector, t)}
-            </Text>
+            </Typography.Paragraph>
           </div>
           {hasConnection(connector) && (
             <>
               {connectorAccount(connector) && (
-                <Text size="sm">
+                <Typography.Paragraph size="sm">
                   {t({ en: 'Account', zh: '账户' })}: {connectorAccount(connector)}
-                </Text>
+                </Typography.Paragraph>
               )}
               {connector.connection?.updatedAt && (
-                <Text size="sm" c="dimmed">
+                <Typography.Paragraph size="sm" color="muted">
                   {t({ en: 'Updated', zh: '更新时间' })}:{' '}
                   {formatConnectionDate(connector.connection.updatedAt, t)}
-                </Text>
+                </Typography.Paragraph>
               )}
               {connector.connection?.lastError && (
                 <Alert color="red" icon={<AlertIcon size={18} />}>
                   {connector.connection.lastError}
                 </Alert>
               )}
-              <Group gap="sm">
-                <Button
-                  variant="light"
-                  radius="xl"
+              <div className="flex items-center flex-wrap" style={{ gap: '0.75rem' }}>
+                <HeroButton
+                  variant="secondary"
                   size="sm"
-                  leftSection={<ReloadIcon size={16} />}
-                  loading={refreshing}
-                  onClick={onRefresh}
+                  isPending={refreshing}
+                  onPress={onRefresh}
                 >
+                  {refreshing ? (
+                    <HeroSpinner size="sm" color="current" />
+                  ) : (
+                    <ReloadIcon size={16} />
+                  )}
                   {t({ en: 'Refresh status', zh: '刷新状态' })}
-                </Button>
-                <Button
-                  variant="subtle"
-                  radius="xl"
-                  color="red"
-                  size="sm"
-                  leftSection={<UnlinkIcon size={16} />}
-                  onClick={onDisconnect}
-                >
+                </HeroButton>
+                <HeroButton variant="danger-soft" size="sm" onPress={onDisconnect}>
+                  {<UnlinkIcon size={16} />}
                   {t({ en: 'Disconnect', zh: '断开连接' })}
-                </Button>
-              </Group>
+                </HeroButton>
+              </div>
             </>
           )}
           {!connectable && hasChatActions(connector) && (
-            <Text size="sm" c="dimmed">
+            <Typography.Paragraph size="sm" color="muted">
               {t({
                 en: 'This service is unavailable on this server.',
                 zh: '当前服务器暂未提供此服务。',
               })}
-            </Text>
+            </Typography.Paragraph>
           )}
         </section>
       </article>

@@ -15,7 +15,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4375rem;
-  color: var(--mantine-color-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-body);
   font-family: var(--sc-font-display);
   font-weight: var(--sc-weight-bold);

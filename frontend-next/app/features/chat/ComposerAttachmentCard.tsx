@@ -1,5 +1,5 @@
 import type { Attachment } from '@assistant-ui/react';
-import { VisuallyHidden } from '@mantine/core';
+
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../lib/language';
 import { CheckIcon, XmarkIcon } from '../../ui/icons';
@@ -127,7 +127,7 @@ export function ComposerAttachmentCard({
           {status && (
             <span className={styles.attachmentOverlay} role="status">
               {uploading ? <Spinner size={19} color="white" /> : <CheckIcon size={18} />}
-              <VisuallyHidden>{status}</VisuallyHidden>
+              <span className="sr-only">{status}</span>
             </span>
           )}
         </button>

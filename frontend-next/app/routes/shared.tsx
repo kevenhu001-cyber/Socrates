@@ -1,5 +1,8 @@
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
 import { AssistantRuntimeProvider, useExternalStoreRuntime } from '@assistant-ui/react';
-import { Button, Center, Stack, Text, Title } from '@mantine/core';
+
+import { Button } from '../ui/Button';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useMemo } from 'react';
 import { Link, useParams } from 'react-router';
@@ -32,13 +35,13 @@ export default function SharedRoute() {
     enabled: Boolean(token),
   });
   const loading = (
-    <Center className={styles.state}>
+    <div className={['flex items-center justify-center', styles.state].filter(Boolean).join(' ')}>
       <Spinner
         size={28}
         label={t({ en: 'Loading shared content', zh: '正在加载分享内容' })}
         delayed={false}
       />
-    </Center>
+    </div>
   );
 
   return (
@@ -48,7 +51,7 @@ export default function SharedRoute() {
           <BrandMark size={18} />
           <span>Socrates</span>
         </Link>
-        <Button component={Link} to="/" variant="light" radius="xl" size="sm">
+        <Button component={Link} to="/" variant="light" size="sm">
           {t({ en: 'New chat', zh: '新对话' })}
         </Button>
       </header>
@@ -56,21 +59,23 @@ export default function SharedRoute() {
         {query.isPending ? (
           loading
         ) : query.error || !query.data ? (
-          <Center className={styles.state}>
-            <Stack align="center" gap="sm">
-              <Title order={1} size="h3">
+          <div
+            className={['flex items-center justify-center', styles.state].filter(Boolean).join(' ')}
+          >
+            <div className="flex flex-col" style={{ gap: '0.75rem', alignItems: 'center' }}>
+              <Typography.Heading level={1}>
                 {t({ en: 'This share couldn’t open', zh: '无法打开此分享' })}
-              </Title>
+              </Typography.Heading>
               {query.error?.message && (
-                <Text c="dimmed" size="sm" className={styles.stateDetails}>
+                <Typography.Paragraph size="sm" color="muted" className={styles.stateDetails}>
                   {query.error.message}
-                </Text>
+                </Typography.Paragraph>
               )}
-              <Button variant="light" radius="xl" size="sm" onClick={() => void query.refetch()}>
+              <HeroButton variant="secondary" size="sm" onPress={() => void query.refetch()}>
                 {t({ en: 'Try again', zh: '重试' })}
-              </Button>
-            </Stack>
-          </Center>
+              </HeroButton>
+            </div>
+          </div>
         ) : isPublicArtifact(query.data) ? (
           <SharedArtifact artifact={query.data} />
         ) : query.data.kind === 'exam' && query.data.examData ? (
@@ -96,7 +101,7 @@ function SharedConversation({ session }: { session: SessionDetail }) {
   return (
     <>
       <header className={styles.readingHeader}>
-        <Title order={1}>
+        <Typography.Heading level={1}>
           {(() => {
             const title = session.title || session.topic;
             return title ? (
@@ -107,7 +112,7 @@ function SharedConversation({ session }: { session: SessionDetail }) {
               t({ en: 'Shared conversation', zh: '分享的对话' })
             );
           })()}
-        </Title>
+        </Typography.Heading>
       </header>
       <AssistantRuntimeProvider runtime={runtime}>
         <Transcript readOnly storedMessages={session.messages} />
@@ -121,13 +126,13 @@ function SharedArtifact({ artifact }: { artifact: PublicArtifact }) {
   const type = (artifact.language || artifact.type || '').toLowerCase();
   const name = artifact.title || t({ en: 'Published artifact', zh: '已发布产物' });
   const loading = (
-    <Center className={styles.state}>
+    <div className={['flex items-center justify-center', styles.state].filter(Boolean).join(' ')}>
       <Spinner
         size={24}
         label={t({ en: 'Loading artifact', zh: '正在加载产物' })}
         delayed={false}
       />
-    </Center>
+    </div>
   );
   const experiment = useMemo(
     () =>
@@ -138,14 +143,14 @@ function SharedArtifact({ artifact }: { artifact: PublicArtifact }) {
     return (
       <>
         <header className={styles.readingHeader}>
-          <Title order={1}>
+          <Typography.Heading level={1}>
             <Suspense fallback={name}>
               <RichBlock inline text={name} />
             </Suspense>
-          </Title>
-          <Text size="xs" c="dimmed">
+          </Typography.Heading>
+          <Typography.Paragraph size="xs" color="muted">
             {t({ en: 'Interactive experiment', zh: '交互实验' })} · v{artifact.version}
-          </Text>
+          </Typography.Paragraph>
         </header>
         <div className={styles.artifactBody}>
           <TranscriptReadOnlyContext.Provider value>
@@ -189,14 +194,14 @@ function SharedArtifact({ artifact }: { artifact: PublicArtifact }) {
   return (
     <>
       <header className={styles.readingHeader}>
-        <Title order={1}>
+        <Typography.Heading level={1}>
           <Suspense fallback={name}>
             <RichBlock inline text={name} />
           </Suspense>
-        </Title>
-        <Text size="xs" c="dimmed">
+        </Typography.Heading>
+        <Typography.Paragraph size="xs" color="muted">
           {type || artifact.type} · v{artifact.version}
-        </Text>
+        </Typography.Paragraph>
       </header>
       <div className={styles.artifactBody}>{body}</div>
     </>

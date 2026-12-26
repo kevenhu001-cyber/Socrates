@@ -1,3 +1,4 @@
+import { Button as HeroButton } from '@heroui/react/button';
 /* XLSX grid editor — plain-value cell editing over the preview parser's
    sheet model. Structure edits are limited to appending rows and columns;
    formulas, styles and merges do not survive a save (the studio surfaces a
@@ -12,7 +13,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Alert } from '@mantine/core';
+
+import { Alert } from '../../../ui/Alert';
 import { useLanguage } from '../../../lib/language';
 import { parseXlsx, readArchive, type XlsxSheet } from '../preview/ooxml';
 import { serializeXlsx, workbookHasFormulas } from './xlsxSerialize';
@@ -247,7 +249,11 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
           </Alert>
         )}
         <div className={styles.tools}>
-          <div className={styles.sheetTabs} role="tablist" aria-label={t({ en: 'Sheets', zh: '工作表' })}>
+          <div
+            className={styles.sheetTabs}
+            role="tablist"
+            aria-label={t({ en: 'Sheets', zh: '工作表' })}
+          >
             {sheets.map((item, index) => (
               <button
                 key={index}
@@ -267,12 +273,22 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
             ))}
           </div>
           <div className={styles.structure}>
-            <button type="button" className={styles.structureButton} onClick={addRow}>
+            <HeroButton
+              variant="ghost"
+              type="button"
+              className={styles.structureButton}
+              onPress={addRow}
+            >
               {t({ en: 'Add row', zh: '添加行' })}
-            </button>
-            <button type="button" className={styles.structureButton} onClick={addColumn}>
+            </HeroButton>
+            <HeroButton
+              variant="ghost"
+              type="button"
+              className={styles.structureButton}
+              onPress={addColumn}
+            >
               {t({ en: 'Add column', zh: '添加列' })}
-            </button>
+            </HeroButton>
           </div>
         </div>
         <div className={styles.gridScroll}>
@@ -337,7 +353,7 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
                             }}
                           />
                         ) : (
-                          row[col] ?? ''
+                          (row[col] ?? '')
                         )}
                       </td>
                     );
@@ -347,16 +363,17 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
             </tbody>
           </table>
           {sheet && sheet.rows.length > visibleRows && (
-            <button
+            <HeroButton
+              variant="ghost"
               type="button"
               className={styles.structureButton + ' ' + styles.moreRows}
-              onClick={() => setVisibleRows((count) => count + ROW_CHUNK)}
+              onPress={() => setVisibleRows((count) => count + ROW_CHUNK)}
             >
               {t({
                 en: `Show more rows (${sheet.rows.length - visibleRows} hidden)`,
                 zh: `显示更多行（还有 ${sheet.rows.length - visibleRows} 行）`,
               })}
-            </button>
+            </HeroButton>
           )}
         </div>
       </div>

@@ -1,12 +1,12 @@
-import { useMantineColorScheme, type MantineColorScheme } from '@mantine/core';
+import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { shouldReduceMotion } from './motionPreference';
 
 export const colorSchemeStorageKey = 'mantine-color-scheme-value';
 
-// Run before Mantine resolves its color scheme so existing browsers keep their
-// palette on the first paint after switching from the original frontend.
+export type ColorScheme = 'light' | 'dark' | 'auto';
+
 export const appearanceBootstrap = `try {
   localStorage.removeItem('socrates-theme-style');
   delete document.documentElement.dataset.themeStyle;
@@ -15,9 +15,79 @@ export const appearanceBootstrap = `try {
   if (!localStorage.getItem(key) && ['light', 'dark', 'system'].includes(previous)) {
     localStorage.setItem(key, previous === 'system' ? 'auto' : previous);
   }
+  const stored = localStorage.getItem(key);
+  document.documentElement.dataset.theme = stored === 'light' ||
+    (stored === 'auto' && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
 } catch {
   /* storage blocked — the default appearance applies */
 }`;
+
+const appearanceEvents = new EventTarget();
+const appearanceEvent = 'change';
+let inMemoryScheme: ColorScheme | undefined;
+
+function selectedScheme(): ColorScheme {
+  if (inMemoryScheme) return inMemoryScheme;
+  try {
+    const value = localStorage.getItem(colorSchemeStorageKey);
+    if (value === 'light' || value === 'auto') return value;
+  } catch {
+    // empty-catch: intentional — the current tab can still use the default scheme.
+  }
+  return 'dark';
+}
+
+function resolveScheme(scheme: ColorScheme): 'light' | 'dark' {
+  return scheme === 'auto'
+    ? matchMedia('(prefers-color-scheme: light)').matches
+      ? 'light'
+      : 'dark'
+    : scheme;
+}
+
+function syncScheme() {
+  document.documentElement.dataset.theme = resolveScheme(selectedScheme());
+  appearanceEvents.dispatchEvent(new Event(appearanceEvent));
+}
+
+export function installAppearance() {
+  const system = matchMedia('(prefers-color-scheme: light)');
+  const storage = (event: StorageEvent) => {
+    if (event.key !== null && event.key !== colorSchemeStorageKey) return;
+    inMemoryScheme = undefined;
+    syncScheme();
+  };
+  system.addEventListener('change', syncScheme);
+  window.addEventListener('storage', storage);
+  syncScheme();
+  return () => {
+    system.removeEventListener('change', syncScheme);
+    window.removeEventListener('storage', storage);
+  };
+}
+
+function subscribeAppearance(listener: () => void) {
+  appearanceEvents.addEventListener(appearanceEvent, listener);
+  return () => appearanceEvents.removeEventListener(appearanceEvent, listener);
+}
+
+function setColorScheme(value: ColorScheme) {
+  inMemoryScheme = value;
+  try {
+    localStorage.setItem(colorSchemeStorageKey, value);
+  } catch {
+    // empty-catch: intentional — the preference remains active in this tab.
+  }
+  syncScheme();
+}
+
+export function useResolvedAppearance() {
+  return useSyncExternalStore(
+    subscribeAppearance,
+    () => resolveScheme(selectedScheme()),
+    () => 'dark',
+  );
+}
 
 export function hasLocalColorScheme() {
   try {
@@ -70,14 +140,17 @@ function transitionPalette(update: () => void) {
 }
 
 export function useAppearance() {
-  const { colorScheme, setColorScheme } = useMantineColorScheme({ keepTransitions: true });
-  const changeColorScheme = (value: MantineColorScheme) =>
-    transitionPalette(() => setColorScheme(value));
-  return { colorScheme, changeColorScheme };
+  const colorScheme = useSyncExternalStore(
+    subscribeAppearance,
+    selectedScheme,
+    () => 'dark' as const,
+  );
+  const changeColorScheme = (value: ColorScheme) => transitionPalette(() => setColorScheme(value));
+  return { colorScheme, changeColorScheme, setColorScheme };
 }
 
 /* Device-local reading preferences: interface text size (scales the rem
-   base every Mantine size derives from) and the conversation column
+   base every rem-based size derives from) and the conversation column
    width (the --sc-content-width custom property the transcript reads).
    Kept on-device like the tone preset — they describe this screen, not
    the account. */
@@ -197,7 +270,7 @@ export function applyDisplayPrefs(
   const root = document.documentElement;
   root.style.fontSize = FONT_SIZE[fontScale];
   root.style.setProperty('--sc-content-width', COLUMN_WIDTH[contentWidth]);
-  const dark = root.dataset.mantineColorScheme === 'dark';
+  const dark = root.dataset.theme === 'dark';
   const vars = canvas
     ? customCanvasVars(dark ? canvas.backgroundDark : canvas.backgroundLight, dark)
     : null;

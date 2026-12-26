@@ -399,7 +399,7 @@ button.object:active {
 }
 .formatError,
 .hexInput[aria-invalid='true'] {
-  color: var(--mantine-color-red-text);
+  color: var(--danger-soft-foreground);
 }
 
 @media (pointer: coarse) {

@@ -1,6 +1,10 @@
-import { Menu, Popover } from '@mantine/core';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+
+import { Menu } from '../../../ui/Menu';
+import { Popover } from '../../../ui/Popover';
 import { Modal } from '../../../ui/Modal';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+
 import {
   useEffect,
   useLayoutEffect,
@@ -139,10 +143,11 @@ function Presenter({
     >
       <div className={styles.presentationBody} data-with-notes={withNotes || undefined}>
         <div className={styles.viewport}>
-          <button
+          <HeroButton
+            variant="ghost"
             type="button"
             className={styles.canvas}
-            onClick={next}
+            onPress={next}
             aria-label={[
               slide.title,
               last
@@ -153,7 +158,7 @@ function Presenter({
               .join(' · ')}
           >
             <SlideCanvas elements={slideElementsFor(slide)} readOnly />
-          </button>
+          </HeroButton>
         </div>
         {withNotes && (
           <aside
@@ -556,15 +561,16 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
           >
             <ImageIcon size={18} />
           </IconButton>
-          <button
+          <HeroButton
+            variant="ghost"
             type="button"
             className={styles.addCommentButton}
-            onClick={beginComment}
+            onPress={beginComment}
             aria-label={addComment}
           >
             <ChatIcon size={17} />
             <span>{addComment}</span>
-          </button>
+          </HeroButton>
           <input
             hidden
             type="file"
@@ -577,7 +583,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
             }}
           />
 
-          <Menu position="bottom-start" offset={7} withinPortal>
+          <Menu position="bottom-start" offset={7}>
             <Menu.Target>
               <IconButton compact aria-label={t({ en: 'Slide actions', zh: '幻灯片操作' })}>
                 <EllipsisIcon size={17} />
@@ -645,7 +651,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
         </div>
         <div className={styles.toolEnd}>
           <div className={styles.smallPill}>
-            <Menu position="bottom-end" offset={8} withinPortal>
+            <Menu position="bottom-end" offset={8}>
               <Menu.Target>
                 <IconButton compact aria-label={t({ en: 'Theme', zh: '主题' })}>
                   <DisplayIcon size={18} />
@@ -687,7 +693,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
             </IconButton>
           </div>
           <div className={styles.smallPill}>
-            <Menu position="bottom-end" offset={8} withinPortal>
+            <Menu position="bottom-end" offset={8}>
               <Menu.Target>
                 <button
                   type="button"
@@ -710,19 +716,17 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
                 ))}
               </Menu.Dropdown>
             </Menu>
-            <Menu position="bottom-end" offset={8} withinPortal>
+            <Menu position="bottom-end" offset={8}>
               <Menu.Target>
-                <Button
-                  color="secondary"
-                  variant="soft"
+                <HeroButton
+                  variant="secondary"
                   size="sm"
-                  pill
                   className={styles.presentButton}
                   aria-label={t({ en: 'Present', zh: '演示' })}
                 >
                   <PlayIcon size={17} />
                   <span className={styles.playText}>{t({ en: 'Present', zh: '演示' })}</span>
-                </Button>
+                </HeroButton>
               </Menu.Target>
               <Menu.Dropdown>
                 <Menu.Item
@@ -805,7 +809,8 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
               }}
             >
               {slides.map((slide, position) => (
-                <button
+                <HeroButton
+                  variant="ghost"
                   type="button"
                   key={slide.id}
                   className={styles.thumb}
@@ -815,35 +820,47 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
                     ' · ' +
                     slide.title
                   }
-                  onClick={() => select(slide.id)}
-                  draggable
-                  onDragStart={(e) => {
-                    e.dataTransfer.effectAllowed = 'move';
-                    e.dataTransfer.setData('application/x-socrates-slide', slide.id);
-                  }}
-                  onDragOver={(e) => {
-                    if (e.dataTransfer.types.includes('application/x-socrates-slide'))
-                      e.preventDefault();
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const id = e.dataTransfer.getData('application/x-socrates-slide');
-                    move(
-                      slides.findIndex((s) => s.id === id),
-                      position,
-                    );
-                  }}
+                  onPress={() => select(slide.id)}
+                  render={(attributes) => (
+                    <button
+                      {...attributes}
+                      draggable
+                      onDragStart={(event) => {
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('application/x-socrates-slide', slide.id);
+                      }}
+                      onDragOver={(event) => {
+                        if (event.dataTransfer.types.includes('application/x-socrates-slide'))
+                          event.preventDefault();
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        const id = event.dataTransfer.getData('application/x-socrates-slide');
+                        move(
+                          slides.findIndex((candidate) => candidate.id === id),
+                          position,
+                        );
+                      }}
+                    />
+                  )}
                 >
                   <span>{position + 1}</span>
                   <div className={styles.preview} aria-hidden>
                     <SlideCanvas elements={slideElementsFor(slide)} readOnly />
                   </div>
-                </button>
+                </HeroButton>
               ))}
             </div>
-            <button type="button" className={styles.add} aria-label={label} onClick={() => add()}>
+            <HeroButton
+              variant="ghost"
+              isIconOnly
+              type="button"
+              className={styles.add}
+              aria-label={label}
+              onPress={() => add()}
+            >
               <PlusIcon size={19} />
-            </button>
+            </HeroButton>
           </aside>
         )}
         <div
@@ -899,14 +916,15 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
             >
               <ChevronRightIcon size={17} />
             </IconButton>
-            <button
+            <HeroButton
+              variant="ghost"
               type="button"
               aria-expanded={notesOpen}
-              onClick={() => setNotesOpen(!notesOpen)}
+              onPress={() => setNotesOpen(!notesOpen)}
             >
               <FileTextIcon size={16} />
               {notes}
-            </button>
+            </HeroButton>
           </div>
           {notesOpen && (
             <textarea
@@ -951,7 +969,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
             requestSlideEdit();
           }}
         >
-          <Popover position="top-start" offset={9} withinPortal>
+          <Popover position="top-start" offset={9}>
             <Popover.Target>
               <IconButton
                 compact
@@ -998,7 +1016,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
               requestSlideEdit();
             }}
           />
-          <Menu position="top-end" offset={10} withinPortal>
+          <Menu position="top-end" offset={10}>
             <Menu.Target>
               <button
                 type="button"
@@ -1040,19 +1058,18 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
           <div className={styles.dictation}>
             <DictationButton key={current.id} composer={aiForm} />
           </div>
-          <Button
-            type="submit"
-            color="primary"
+          <HeroButton
             size="lg"
-            pill
-            uniform
+            type="submit"
+            isIconOnly
             className={styles.aiSend}
             aria-label={t({ en: 'Ask AI to edit', zh: '发送 AI 修改指令' })}
-            loading={aiBusy || Boolean(aiRequest)}
-            disabled={!canRequest || !aiDraft.trim() || aiBusy || Boolean(aiRequest)}
+            isPending={aiBusy || Boolean(aiRequest)}
+            isDisabled={!canRequest || !aiDraft.trim() || aiBusy || Boolean(aiRequest)}
           >
+            {aiBusy || Boolean(aiRequest) ? <HeroSpinner size="sm" color="current" /> : null}
             <SendIcon size={19} />
-          </Button>
+          </HeroButton>
         </form>
         {scopeHint && <p className={styles.aiHint}>{scopeHint}</p>}
       </div>
@@ -1084,7 +1101,8 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
                 );
               }}
             >
-              <button
+              <HeroButton
+                variant="ghost"
                 type="button"
                 className={styles.sorterThumb}
                 style={
@@ -1093,7 +1111,6 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
                     '--slide-ink': '#' + palette.ink,
                   } as CSSProperties
                 }
-                draggable
                 aria-current={slide.id === current.id ? 'page' : undefined}
                 aria-label={
                   t({
@@ -1103,17 +1120,23 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
                   ' · ' +
                   slide.title
                 }
-                onDragStart={(event) => {
-                  event.dataTransfer.effectAllowed = 'move';
-                  event.dataTransfer.setData('application/x-socrates-slide', slide.id);
-                }}
-                onClick={() => {
+                render={(attributes) => (
+                  <button
+                    {...attributes}
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('application/x-socrates-slide', slide.id);
+                    }}
+                  />
+                )}
+                onPress={() => {
                   select(slide.id);
                   setSorterOpen(false);
                 }}
               >
                 <SlideCanvas elements={slideElementsFor(slide)} readOnly />
-              </button>
+              </HeroButton>
               <div className={styles.sorterMeta}>
                 <span>
                   {position + 1}

@@ -1,4 +1,6 @@
-import { Table, Text, useComputedColorScheme } from '@mantine/core';
+import { Typography } from '@heroui/react/typography';
+import { Table } from '@heroui/react/table';
+import { useResolvedAppearance } from '../../../../lib/display';
 import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useLanguage } from '../../../../lib/language';
 import { RichText } from '../../RichText';
@@ -48,7 +50,7 @@ export default function ParameterHeatmap({
   current?: { x: number; y: number };
 }) {
   const t = useLanguage();
-  const dark = useComputedColorScheme('light', { getInitialValueInEffect: true }) === 'dark';
+  const dark = useResolvedAppearance() === 'dark';
   const gridRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(() => ({
     xi: nearestIndex(xs, current?.x),
@@ -259,53 +261,53 @@ export default function ParameterHeatmap({
 
       <details className={styles.heatTableDetails}>
         <summary>{t({ en: 'Value table', zh: '数值表' })}</summary>
-        <Table.ScrollContainer minWidth={xs.length * 76 + 92} className={styles.heatTableScroll}>
-          <Table className={styles.heatTable} aria-label={figureLabel}>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>
+        <Table>
+          <Table.ScrollContainer className={styles.heatTableScroll}>
+            <Table.Content className={styles.heatTable} aria-label={figureLabel}>
+              <Table.Header>
+                <Table.Column isRowHeader>
                   <RichText inline text={`${yLabel} / ${xLabel}`} />
-                </Table.Th>
+                </Table.Column>
                 {xs.map((x, index) => (
-                  <Table.Th key={index}>{formatValue(x, 6)}</Table.Th>
+                  <Table.Column key={index}>{formatValue(x, 6)}</Table.Column>
                 ))}
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {[...ys]
-                .map((y, index) => ({ y, index }))
-                .reverse()
-                .map(({ y, index: yi }) => (
-                  <Table.Tr key={yi}>
-                    <Table.Th scope="row">{formatValue(y, 6)}</Table.Th>
-                    {xs.map((_, xi) => {
-                      const cell = grid[yi]?.[xi];
-                      return (
-                        <Table.Td key={xi}>
-                          {cell && cell.value != null && Number.isFinite(cell.value)
-                            ? formatValue(cell.value, 6)
-                            : '—'}
-                          {cell && cell.value == null && cell.note && (
-                            <Text size="xs" c="dimmed">
-                              {cell.note}
-                            </Text>
-                          )}
-                          {cell && cell.value != null && cell.time !== requestedTime && (
-                            <Text size="xs" c="dimmed">
-                              {t({
-                                en: `Reached ${formatValue(cell.time, 6)} s`,
-                                zh: `实际到达 ${formatValue(cell.time, 6)} 秒`,
-                              })}
-                            </Text>
-                          )}
-                        </Table.Td>
-                      );
-                    })}
-                  </Table.Tr>
-                ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+              </Table.Header>
+              <Table.Body>
+                {[...ys]
+                  .map((y, index) => ({ y, index }))
+                  .reverse()
+                  .map(({ y, index: yi }) => (
+                    <Table.Row key={yi}>
+                      <Table.Cell>{formatValue(y, 6)}</Table.Cell>
+                      {xs.map((_, xi) => {
+                        const cell = grid[yi]?.[xi];
+                        return (
+                          <Table.Cell key={xi}>
+                            {cell && cell.value != null && Number.isFinite(cell.value)
+                              ? formatValue(cell.value, 6)
+                              : '—'}
+                            {cell && cell.value == null && cell.note && (
+                              <Typography.Paragraph size="xs" color="muted">
+                                {cell.note}
+                              </Typography.Paragraph>
+                            )}
+                            {cell && cell.value != null && cell.time !== requestedTime && (
+                              <Typography.Paragraph size="xs" color="muted">
+                                {t({
+                                  en: `Reached ${formatValue(cell.time, 6)} s`,
+                                  zh: `实际到达 ${formatValue(cell.time, 6)} 秒`,
+                                })}
+                              </Typography.Paragraph>
+                            )}
+                          </Table.Cell>
+                        );
+                      })}
+                    </Table.Row>
+                  ))}
+              </Table.Body>
+            </Table.Content>
+          </Table.ScrollContainer>
+        </Table>
       </details>
     </figure>
   );

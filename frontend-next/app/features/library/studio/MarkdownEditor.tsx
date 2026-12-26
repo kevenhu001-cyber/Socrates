@@ -1,8 +1,9 @@
+import { Button as HeroButton } from '@heroui/react/button';
+import { Select as HeroSelectField } from '../../../ui/Select';
 import { lazy, Suspense, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { NativeSelect } from '@mantine/core';
+
 import { useLanguage } from '../../../lib/language';
 import { WritingAssistant } from './WritingAssistant';
 import type { WritingDocument } from './studioTypes';
@@ -52,11 +53,14 @@ export default function MarkdownEditor({
   return (
     <div className={styles.editor}>
       <div className={styles.ribbon}>
-        <NativeSelect
-          size="xs"
+        <HeroSelectField
+          allowDeselect={false}
+          onChange={(next) => {
+            if (next === null) return;
+            setMode(next);
+          }}
           aria-label={t({ en: 'View', zh: '视图' })}
           value={mode}
-          onChange={(e) => setMode(e.target.value)}
           data={[
             { value: 'visual', label: t({ en: 'Visual (preview)', zh: '可视化（试用）' }) },
             { value: 'split', label: t({ en: 'Split', zh: '分栏' }) },
@@ -74,46 +78,42 @@ export default function MarkdownEditor({
               }}
             />
             {undo !== null && (
-              <Button
-                size="sm"
-                color="secondary"
+              <HeroButton
                 variant="ghost"
-                onClick={() => {
+                size="sm"
+                onPress={() => {
                   onChange({ ...value, body: undo });
                   setUndo(null);
                 }}
               >
                 {t({ en: 'Undo insertion', zh: '撤销插入' })}
-              </Button>
+              </HeroButton>
             )}
-            <Button
-              size="sm"
-              color="secondary"
+            <HeroButton
               variant="ghost"
+              size="sm"
               aria-label={t({ en: 'Bold', zh: '加粗' })}
-              onClick={() => insert('**', '**', true)}
+              onPress={() => insert('**', '**', true)}
             >
               <b>B</b>
-            </Button>
-            <Button
-              size="sm"
-              color="secondary"
+            </HeroButton>
+            <HeroButton
               variant="ghost"
+              size="sm"
               aria-label={t({ en: 'Italic', zh: '斜体' })}
-              onClick={() => insert('*', '*', true)}
+              onPress={() => insert('*', '*', true)}
             >
               <i>I</i>
-            </Button>
+            </HeroButton>
             {blocks.map(([label, prefix, suffix]) => (
-              <Button
-                key={label}
-                size="sm"
+              <HeroButton
                 variant="ghost"
-                color="secondary"
-                onClick={() => insert(prefix, suffix)}
+                size="sm"
+                key={label}
+                onPress={() => insert(prefix, suffix)}
               >
                 {label}
-              </Button>
+              </HeroButton>
             ))}
           </>
         )}

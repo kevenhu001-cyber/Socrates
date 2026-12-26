@@ -1,7 +1,12 @@
-import { Alert, Group, Stack, Text } from '@mantine/core';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+
+import { Alert } from '../../ui/Alert';
+
+import { RadioGroup } from '../../ui/ChoiceControls';
 import { Modal } from '../../ui/Modal';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { RadioGroup } from '@openai/apps-sdk-ui/components/RadioGroup';
+
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -54,31 +59,26 @@ export function MoveConversation({
       title={t({ en: 'Move to project', zh: '移至项目' })}
       closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
     >
-      <Stack gap="sm">
-        <Text size="sm" c="dimmed" truncate>
+      <div className="flex flex-col" style={{ gap: '0.75rem' }}>
+        <Typography.Paragraph size="sm" color="muted" truncate>
           {row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}
-        </Text>
+        </Typography.Paragraph>
         {projects.isPending ? (
           <Spinner label={t({ en: 'Loading projects', zh: '正在加载项目' })} />
         ) : projects.error ? (
           <Alert color="red">
             {t({ en: 'Could not load projects.', zh: '项目加载失败。' })}{' '}
-            <Button
-              color="secondary"
-              size="sm"
-              variant="ghost"
-              onClick={() => void projects.refetch()}
-            >
+            <HeroButton variant="ghost" size="sm" onPress={() => void projects.refetch()}>
               {t({ en: 'Retry', zh: '重试' })}
-            </Button>
+            </HeroButton>
           </Alert>
         ) : !choices.length && !row.projectId ? (
-          <Text size="sm">
+          <Typography.Paragraph size="sm">
             {t({ en: 'No projects yet.', zh: '还没有项目。' })}{' '}
             <Link to="/projects" onClick={close}>
               {t({ en: 'Create a project', zh: '创建项目' })}
             </Link>
-          </Text>
+          </Typography.Paragraph>
         ) : (
           <RadioGroup
             aria-label={t({ en: 'Destination', zh: '目标项目' })}
@@ -87,11 +87,11 @@ export function MoveConversation({
             onChange={setDestination}
             disabled={move.isPending}
           >
-            <RadioGroup.Item value="none" block>
+            <RadioGroup.Item value="none">
               {t({ en: 'No project', zh: '不归入项目' })}
             </RadioGroup.Item>
             {choices.map((project) => (
-              <RadioGroup.Item key={project.id} value={project.id} block>
+              <RadioGroup.Item key={project.id} value={project.id}>
                 {project.name}
               </RadioGroup.Item>
             ))}
@@ -105,20 +105,23 @@ export function MoveConversation({
             })}
           </Alert>
         )}
-        <Group justify="flex-end" gap="xs">
-          <Button color="secondary" variant="ghost" onClick={close}>
+        <div
+          className="flex items-center flex-wrap"
+          style={{ gap: '0.5rem', justifyContent: 'flex-end' }}
+        >
+          <HeroButton variant="ghost" onPress={close}>
             {t({ en: 'Cancel', zh: '取消' })}
-          </Button>
-          <Button
-            color="primary"
-            disabled={destination === current || !projects.data}
-            loading={move.isPending}
-            onClick={() => move.mutate()}
+          </HeroButton>
+          <HeroButton
+            isDisabled={destination === current || !projects.data}
+            isPending={move.isPending}
+            onPress={() => move.mutate()}
           >
+            {move.isPending ? <HeroSpinner size="sm" color="current" /> : null}
             {t({ en: 'Move', zh: '移动' })}
-          </Button>
-        </Group>
-      </Stack>
+          </HeroButton>
+        </div>
+      </div>
     </Modal>
   );
 }

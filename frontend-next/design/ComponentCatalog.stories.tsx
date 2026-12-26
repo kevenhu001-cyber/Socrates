@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { TextInput, Stack, Group, Menu } from '@mantine/core';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Button as HeroButton } from '@heroui/react/button';
+
+import { Menu } from '../app/ui/Menu';
+import { TextInput } from '../app/ui/Fields';
+
 import { useState } from 'react';
 import { ArcTabs, TabView } from '../app/features/chat/surface/arc/ArcTabs';
 import CodeBlock from '../app/ui/ai/CodeBlock';
@@ -42,14 +45,10 @@ type Story = StoryObj<typeof meta>;
 
 export const Actions: Story = {
   render: () => (
-    <Group align="center">
-      <Button color="primary">Continue</Button>
-      <Button color="secondary" variant="soft">
-        Cancel
-      </Button>
-      <Button color="primary" disabled>
-        Unavailable
-      </Button>
+    <div className="flex flex-wrap gap-4" style={{ alignItems: 'center' }}>
+      <HeroButton>Continue</HeroButton>
+      <HeroButton variant="secondary">Cancel</HeroButton>
+      <HeroButton isDisabled>Unavailable</HeroButton>
       <IconButton aria-label="Copy">
         <CopyIcon />
       </IconButton>
@@ -65,27 +64,23 @@ export const Actions: Story = {
       <IconButton aria-label="Dictate">
         <ComposerMicIcon />
       </IconButton>
-    </Group>
+    </div>
   ),
 };
 
 function DirectoryStatesExample() {
   const [query, setQuery] = useState('');
   return (
-    <Stack>
+    <div className="flex flex-col gap-4">
       <DirectorySearch label="Search files" value={query} onChange={setQuery} />
       <DirectoryRowsSkeleton label="Loading files" />
       <DirectoryEmpty
         icon={<SearchIcon />}
         title="No files found"
         description="Try a different search or add a file."
-        action={
-          <Button color="primary" onClick={() => setQuery('')}>
-            Clear search
-          </Button>
-        }
+        action={<HeroButton onPress={() => setQuery('')}>Clear search</HeroButton>}
       />
-    </Stack>
+    </div>
   );
 }
 
@@ -93,12 +88,12 @@ export const DirectoryStates: Story = { render: () => <DirectoryStatesExample />
 
 export const EmptyStates: Story = {
   render: () => (
-    <Stack>
+    <div className="flex flex-col gap-4">
       <EmptyState
         icon={<SearchIcon />}
         title="No matching files"
         description="Clear the search to see every file in your library."
-        action={<Button color="primary">Clear search</Button>}
+        action={<HeroButton>Clear search</HeroButton>}
       />
       <EmptyState
         size="panel"
@@ -106,26 +101,26 @@ export const EmptyStates: Story = {
         title="No results"
         description="Try another search term, or open the original page in a new tab."
       />
-    </Stack>
+    </div>
   ),
 };
 
 export const Loading: Story = {
   render: () => (
-    <Group align="center" gap="lg">
+    <div className="flex flex-wrap" style={{ gap: '1.25rem', alignItems: 'center' }}>
       <Spinner label="Loading your library" />
       <Spinner size="xs" label="Loading the page" />
-      <Group gap="xs">
+      <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
         <Spinner size="xs" />
         <span>Deleting project…</span>
-      </Group>
-    </Group>
+      </div>
+    </div>
   ),
 };
 
 export const ActionHints: Story = {
   render: () => (
-    <Group>
+    <div className="flex items-center flex-wrap gap-4">
       <ActionHint label="Search conversations" side="bottom">
         <IconButton aria-label="Search conversations">
           <SearchIcon />
@@ -134,18 +129,18 @@ export const ActionHints: Story = {
       <IconButton aria-label="Copy text" title="Copy text">
         <CopyIcon />
       </IconButton>
-    </Group>
+    </div>
   ),
 };
 
 export const ResultHeading: Story = {
   render: () => (
-    <Group wrap="nowrap">
+    <div className="flex items-center gap-4" style={{ flexWrap: 'nowrap' }}>
       <OutcomeHeading icon={FileTextIcon} title="新型电力系统：课程报告与复习计划">
         Markdown · 4 KB
       </OutcomeHeading>
       <MarkdownDownload title="课程报告与复习计划" body="# 课程报告与复习计划" />
-    </Group>
+    </div>
   ),
 };
 
@@ -153,9 +148,7 @@ export const ActionMenu: Story = {
   render: () => (
     <Menu width="target">
       <Menu.Target>
-        <Button color="secondary" variant="soft">
-          File actions
-        </Button>
+        <HeroButton variant="secondary">File actions</HeroButton>
       </Menu.Target>
       <Menu.Dropdown>
         <Menu.Item leftSection={<FileTextIcon />}>Open preview</Menu.Item>
@@ -169,7 +162,7 @@ export const ActionMenu: Story = {
 
 export const TraceActivity: Story = {
   render: () => (
-    <Stack maw="34rem">
+    <div className="flex flex-col gap-4" style={{ maxWidth: '34rem' }}>
       <Trace>
         <TraceCollapsible defaultOpen>
           <TraceCollapsibleTrigger>
@@ -199,36 +192,51 @@ export const TraceActivity: Story = {
         <TraceTitle>Read example.com</TraceTitle>
         <TraceDescription>1 page</TraceDescription>
       </TraceLine>
-    </Stack>
+    </div>
   ),
 };
 
 export const Figures: Story = {
   render: () => (
-    <Stack maw="32rem">
-      <FigureCard title="Derivative at a point" caption="The tangent line meets the curve at x = 1.">
-        <div style={{ height: 120, display: 'grid', placeItems: 'center', color: 'var(--sc-dimmed)' }}>
+    <div className="flex flex-col gap-4" style={{ maxWidth: '32rem' }}>
+      <FigureCard
+        title="Derivative at a point"
+        caption="The tangent line meets the curve at x = 1."
+      >
+        <div
+          style={{ height: 120, display: 'grid', placeItems: 'center', color: 'var(--sc-dimmed)' }}
+        >
           Figure stage
         </div>
       </FigureCard>
       <FigureCard title="Loading figure">
         <FigureStatus>Rendering…</FigureStatus>
       </FigureCard>
-    </Stack>
+    </div>
   ),
 };
 
 export const InteractiveSurfaceExpansion: Story = {
   render: () => (
-    <Stack maw="32rem">
+    <div className="flex flex-col gap-4" style={{ maxWidth: '32rem' }}>
       <ExpandableSurface label="Interactive result">
-        <FigureCard title="Study hours" caption="Controls and charts keep their state when expanded.">
-          <div style={{ height: 140, display: 'grid', placeItems: 'center', color: 'var(--sc-dimmed)' }}>
+        <FigureCard
+          title="Study hours"
+          caption="Controls and charts keep their state when expanded."
+        >
+          <div
+            style={{
+              height: 140,
+              display: 'grid',
+              placeItems: 'center',
+              color: 'var(--sc-dimmed)',
+            }}
+          >
             Interactive figure stage
           </div>
         </FigureCard>
       </ExpandableSurface>
-    </Stack>
+    </div>
   ),
 };
 
@@ -248,8 +256,18 @@ export const LiveSessionPictureInPicture: Story = {
         Scroll this transcript frame to pin the live session.
       </p>
       <LiveSessionPin active label="Pendulum simulation">
-        <FigureCard title="Pendulum simulation" caption="Playback stays available while the conversation scrolls.">
-          <div style={{ height: 150, display: 'grid', placeItems: 'center', color: 'var(--sc-dimmed)' }}>
+        <FigureCard
+          title="Pendulum simulation"
+          caption="Playback stays available while the conversation scrolls."
+        >
+          <div
+            style={{
+              height: 150,
+              display: 'grid',
+              placeItems: 'center',
+              color: 'var(--sc-dimmed)',
+            }}
+          >
             Live simulation stage
           </div>
         </FigureCard>
@@ -268,7 +286,9 @@ export const CodeReading: Story = {
   render: () => (
     <CodeBlock
       language="python"
-      code={'def slope(x):\n    return 2 * x\n\nprint([(position, slope(position)) for position in range(0, 101, 5)])'}
+      code={
+        'def slope(x):\n    return 2 * x\n\nprint([(position, slope(position)) for position in range(0, 101, 5)])'
+      }
     />
   ),
 };

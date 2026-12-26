@@ -1,8 +1,7 @@
-import { Tooltip } from '@openai/apps-sdk-ui/components/Tooltip';
-import type { ReactElement } from 'react';
-import styles from './actionHint.module.css';
+import { Tooltip } from '@heroui/react/tooltip';
+import type { ComponentProps, ReactElement } from 'react';
+import { Focusable } from 'react-aria-components/Tooltip';
 
-/** Keep the trigger's accessible name on the control. The hint is only visual context. */
 export function ActionHint({
   label,
   side = 'top',
@@ -14,18 +13,20 @@ export function ActionHint({
   disabled?: boolean;
   children: ReactElement;
 }>) {
+  if (disabled) return children;
   return (
-    <Tooltip
-      content={label}
-      compact
-      side={side}
-      sideOffset={7}
-      openDelay={350}
-      maxWidth={240}
-      forceOpen={disabled ? false : undefined}
-      contentClassName={styles.hint}
-    >
-      {children}
+    <Tooltip delay={350}>
+      {typeof children.type === 'string' ? (
+        <Focusable>{children as ComponentProps<typeof Focusable>['children']}</Focusable>
+      ) : (
+        children
+      )}
+      <Tooltip.Content
+        placement={side as ComponentProps<typeof Tooltip.Content>['placement']}
+        className="max-w-60"
+      >
+        {label}
+      </Tooltip.Content>
     </Tooltip>
   );
 }

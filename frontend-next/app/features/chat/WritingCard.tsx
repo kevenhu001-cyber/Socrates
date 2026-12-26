@@ -1,6 +1,11 @@
-import { Alert, TextInput } from '@mantine/core';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+
+import { Alert } from '../../ui/Alert';
+import { TextInput } from '../../ui/Fields';
+
 import { useMediaQuery } from '@mantine/hooks';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Components } from 'react-markdown';
@@ -51,7 +56,10 @@ export default function WritingCard({ text }: { text: string }) {
   const rawTitle = firstIndex >= 0 ? plainTitle(lines[firstIndex]!) : '';
   const title =
     Array.from(rawTitle).slice(0, 72).join('') || t({ en: 'Untitled document', zh: '未命名文稿' });
-  const content = lines.slice(firstIndex + 1).join('\n').trim();
+  const content = lines
+    .slice(firstIndex + 1)
+    .join('\n')
+    .trim();
   const preview = content || documentText;
   const original: WritingDocument = { kind: 'writing', title, body: documentText };
   const save = useMutation({
@@ -137,17 +145,22 @@ export default function WritingCard({ text }: { text: string }) {
           <RichText text={preview} components={docComponents} />
         </div>
       </article>
-      <div className={styles.tray} role="group" aria-label={t({ en: 'Suggested edits', zh: '修改建议' })}>
+      <div
+        className={styles.tray}
+        role="group"
+        aria-label={t({ en: 'Suggested edits', zh: '修改建议' })}
+      >
         {suggestions.map((suggestion) => (
-          <button
+          <HeroButton
+            variant="ghost"
             key={suggestion.label}
             type="button"
             className={styles.suggestion}
-            onClick={() => ask(suggestion.prompt)}
+            onPress={() => ask(suggestion.prompt)}
           >
             <SuggestionArrowIcon size={17} aria-hidden />
             <span>{suggestion.label}</span>
-          </button>
+          </HeroButton>
         ))}
       </div>
 
@@ -164,31 +177,21 @@ export default function WritingCard({ text }: { text: string }) {
             <RichText text={preview} components={docComponents} />
           </div>
           <div className={styles.expandedFooter}>
-            <Button
-              size="md"
-              color="secondary"
-              variant="soft"
-              pill
-              onClick={editDocument}
-              disabled={!documentText}
-            >
+            <HeroButton variant="secondary" onPress={editDocument} isDisabled={!documentText}>
               {t({ en: 'Edit', zh: '编辑' })}
-            </Button>
-            <Button
-              size="md"
-              color="secondary"
+            </HeroButton>
+            <HeroButton
               variant="ghost"
-              pill
               aria-live="polite"
-              disabled={!documentText}
-              onClick={() => void copy(documentText)}
+              isDisabled={!documentText}
+              onPress={() => void copy(documentText)}
             >
               {status === 'copied'
                 ? t({ en: 'Copied', zh: '已复制' })
                 : status === 'failed'
                   ? t({ en: 'Copy failed', zh: '复制失败' })
                   : t({ en: 'Copy', zh: '复制' })}
-            </Button>
+            </HeroButton>
             <MarkdownDownload title={title} body={documentText} />
           </div>
         </div>
@@ -219,32 +222,29 @@ export default function WritingCard({ text }: { text: string }) {
               {!discarding && (
                 <div className={editor.footer}>
                   <MarkdownDownload title={draft.title} body={draft.body} />
-                  <Button
-                    color="secondary"
+                  <HeroButton
                     variant="ghost"
                     size="sm"
-                    pill
                     aria-live="polite"
-                    disabled={!draft.body.trim()}
-                    onClick={() => void copy(draft.body)}
+                    isDisabled={!draft.body.trim()}
+                    onPress={() => void copy(draft.body)}
                   >
                     {status === 'copied'
                       ? t({ en: 'Copied', zh: '已复制' })
                       : status === 'failed'
                         ? t({ en: 'Copy failed', zh: '复制失败' })
                         : t({ en: 'Copy', zh: '复制' })}
-                  </Button>
+                  </HeroButton>
                   {!incognito && (
-                    <Button
-                      color="primary"
+                    <HeroButton
                       size="sm"
-                      pill
-                      loading={save.isPending}
-                      disabled={save.isPending || !draft.title.trim() || !draft.body.trim()}
-                      onClick={() => save.mutate(draft)}
+                      isPending={save.isPending}
+                      isDisabled={save.isPending || !draft.title.trim() || !draft.body.trim()}
+                      onPress={() => save.mutate(draft)}
                     >
+                      {save.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                       {t({ en: 'Save copy to Library', zh: '保存副本到资料空间' })}
-                    </Button>
+                    </HeroButton>
                   )}
                 </div>
               )}
@@ -264,18 +264,12 @@ export default function WritingCard({ text }: { text: string }) {
             {discarding && (
               <div className={editor.footer} role="alert">
                 <span>{t({ en: 'Discard unsaved edits?', zh: '放弃未保存的修改？' })}</span>
-                <Button
-                  color="secondary"
-                  variant="ghost"
-                  size="sm"
-                  pill
-                  onClick={() => setDraft(null)}
-                >
+                <HeroButton variant="ghost" size="sm" onPress={() => setDraft(null)}>
                   {t({ en: 'Discard', zh: '放弃' })}
-                </Button>
-                <Button color="primary" size="sm" pill onClick={() => setDiscarding(false)}>
+                </HeroButton>
+                <HeroButton size="sm" onPress={() => setDiscarding(false)}>
                   {t({ en: 'Keep editing', zh: '继续编辑' })}
-                </Button>
+                </HeroButton>
               </div>
             )}
           </div>

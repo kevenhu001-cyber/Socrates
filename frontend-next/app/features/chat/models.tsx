@@ -1,9 +1,16 @@
-import { Avatar, Button, Popover, Text, TextInput, UnstyledButton } from '@mantine/core';
-import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
+import { Link as HeroLink } from '@heroui/react/link';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+
+import { Avatar } from '@heroui/react/avatar';
+import { Popover } from '../../ui/Popover';
+import { Button } from '../../ui/Button';
+import { TextInput } from '../../ui/Fields';
+import { ToggleButton } from '@heroui/react/toggle-button';
+import { ToggleButtonGroup } from '@heroui/react/toggle-button-group';
+
 import { useQuery } from '@tanstack/react-query';
 import { ProviderMark } from '../../ui/ProviderMark';
-import { Link } from 'react-router';
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { shouldReduceMotion } from '../../lib/motionPreference';
@@ -113,21 +120,20 @@ export function ModelLookupNotice({ action }: { action: ModelRetry }) {
   const t = useLanguage();
   return (
     <>
-      <Text component="span" size="sm" role="status" c="dimmed">
+      <span className="text-sm text-muted" role="status">
         {action.retrying
           ? t({ en: 'Loading models…', zh: '正在加载模型…' })
           : t({ en: 'Couldn’t load models.', zh: '无法加载模型。' })}
-      </Text>{' '}
-      <SdkButton
-        type="button"
-        color="secondary"
+      </span>{' '}
+      <HeroButton
         variant="ghost"
         size="sm"
-        disabled={action.retrying}
-        onClick={action.retry}
+        type="button"
+        isDisabled={action.retrying}
+        onPress={action.retry}
       >
         {t({ en: 'Retry', zh: '重试' })}
-      </SdkButton>
+      </HeroButton>
     </>
   );
 }
@@ -164,7 +170,6 @@ function ModelChoices({
         <TextInput
           type="search"
           className={styles.modelSearch}
-          size="sm"
           value={query}
           aria-label={searchLabel}
           placeholder={searchLabel}
@@ -189,7 +194,8 @@ function ModelChoices({
           const showDetail =
             detail && (duplicate || (needle && !name.toLowerCase().includes(needle)));
           return (
-            <UnstyledButton
+            <HeroButton
+              variant="ghost"
               type="button"
               key={item.id}
               className={styles.modelOption}
@@ -210,17 +216,17 @@ function ModelChoices({
                 )}
                 {active && <CheckIcon size={16} aria-hidden />}
               </span>
-            </UnstyledButton>
+            </HeroButton>
           );
         })}
         {!visible.length && !loadFailure && (
-          <Text size="sm" c="dimmed" p="xs" role="status">
+          <Typography.Paragraph size="sm" color="muted" style={{ padding: '0.5rem' }} role="status">
             {needle
               ? t({ en: 'No matching models', zh: '没有匹配的模型' })
               : pending
                 ? t({ en: 'Loading models…', zh: '正在加载模型…' })
                 : t({ en: 'No configured model is available', zh: '暂无可用模型' })}
-          </Text>
+          </Typography.Paragraph>
         )}
       </div>
       {loadFailure && (
@@ -409,43 +415,27 @@ export function ChatModeSwitch({
     onSelect?.();
   }
   return (
-    <div
-      className={composerUi.modeSwitchBoundary}
-      onKeyDownCapture={(event) => {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
-        const { key } = event;
-        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) return;
-        // The SDK roves focus on arrow keys. A radio group also selects the focused value.
-        event.preventDefault();
-        event.stopPropagation();
-        const otherMode = mode === 'chat' ? 'tutor' : 'chat';
-        const next = key === 'Home' ? 'chat' : key === 'End' ? 'tutor' : otherMode;
-        event.currentTarget
-          .querySelector<HTMLElement>(`[data-chat-mode-option="${next}"]`)
-          ?.focus({ preventScroll: true });
-        selectMode(next);
+    <ToggleButtonGroup
+      size="md"
+      fullWidth
+      className={className}
+      data-chat-mode-switch
+      selectionMode="single"
+      disallowEmptySelection
+      selectedKeys={[mode]}
+      onSelectionChange={(keys) => {
+        const next = keys.values().next().value;
+        if (next === 'chat' || next === 'tutor') selectMode(next);
       }}
+      aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
     >
-      <SegmentedControl
-        size="md"
-        pill
-        block
-        className={className}
-        data-chat-mode-switch
-        value={mode}
-        onChange={(next) => {
-          if (next === 'chat' || next === 'tutor') selectMode(next);
-        }}
-        aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
-      >
-        <SegmentedControl.Option value="chat" data-chat-mode-option="chat">
-          {t({ en: 'Chat', zh: '聊天' })}
-        </SegmentedControl.Option>
-        <SegmentedControl.Option value="tutor" data-chat-mode-option="tutor">
-          {t({ en: 'Tutor', zh: '辅导' })}
-        </SegmentedControl.Option>
-      </SegmentedControl>
-    </div>
+      <ToggleButton id="chat" data-chat-mode-option="chat">
+        {t({ en: 'Chat', zh: '聊天' })}
+      </ToggleButton>
+      <ToggleButton id="tutor" data-chat-mode-option="tutor">
+        {t({ en: 'Tutor', zh: '辅导' })}
+      </ToggleButton>
+    </ToggleButtonGroup>
   );
 }
 
@@ -566,7 +556,6 @@ function ModelPicker({
     ref: trigger,
     'aria-label': triggerLabel,
     onKeyDown: handleTriggerKey,
-    onClick: () => toggle(!opened),
   };
   return (
     <Popover
@@ -576,24 +565,18 @@ function ModelPicker({
       position={above ? 'top-start' : entry === 'composer' ? 'bottom-start' : 'bottom-end'}
       width={PICKER_WIDTH}
       offset={offset}
-      floatingStrategy="fixed"
-      trapFocus
       closeOnEscape={false}
-      middlewares={{
-        shift: { padding: mobile ? 7 : 8 },
-        flip: mobile && { crossAxis: false, padding: 8 },
-        size: { padding: 8 },
-      }}
       styles={pickerStyles}
     >
       <Popover.Target>
         {composer ? (
-          <UnstyledButton
+          <HeroButton
+            variant="ghost"
             {...triggerProps}
             type="button"
             className={`${mobile ? styles.mobileSettingsTrigger : styles.effortButton} ${styles.composerModelTrigger}`}
             data-selected-model={(model && model.id === selectedModelId) || undefined}
-            title={triggerTitle}
+            render={(attributes) => <button {...attributes} title={triggerTitle} />}
           >
             <span className={styles.composerModelText}>
               <ThinkingIcon className={styles.composerModelThinking} size={20} />
@@ -601,7 +584,7 @@ function ModelPicker({
               <span className={styles.composerModelMode}>{triggerEffort}</span>
               <ChevronDownIcon className={styles.composerModelChevron} size={14} />
             </span>
-          </UnstyledButton>
+          </HeroButton>
         ) : (
           <Button
             {...triggerProps}
@@ -644,7 +627,8 @@ function ModelPicker({
               }}
             />
             {withEffort && (
-              <UnstyledButton
+              <HeroButton
+                variant="ghost"
                 type="button"
                 className={`${styles.modelManageRow} ${styles.pickerModelRow}`}
                 data-picker-choice
@@ -655,31 +639,31 @@ function ModelPicker({
                   {effort}
                   <ChevronRightIcon size={13} aria-hidden />
                 </span>
-              </UnstyledButton>
+              </HeroButton>
             )}
-            <UnstyledButton
-              component={Link}
-              to="/settings/models"
+            <HeroLink
+              href="/settings/models"
               className={styles.modelManageRow}
               onClick={() => toggle(false)}
             >
               <GearIcon size={16} aria-hidden />
               {t({ en: 'Manage models', zh: '管理模型' })}
-            </UnstyledButton>
+            </HeroLink>
           </>
         ) : (
           <>
-            <UnstyledButton
+            <HeroButton
+              variant="ghost"
               type="button"
               className={styles.effortValuePill}
-              title={triggerTitle}
+              render={(attributes) => <button {...attributes} title={triggerTitle} />}
               aria-label={`${modelLabel}: ${modelTitle}`}
               data-picker-choice
               onClick={() => show('model')}
             >
               <span className={styles.effortValueLabel}>{modelTitle}</span>
               <ChevronRightIcon size={12} aria-hidden />
-            </UnstyledButton>
+            </HeroButton>
             <div className={styles.effortHeading}>{effortLabel}</div>
             <div
               className={styles.effortSlider}
@@ -741,14 +725,11 @@ export function ComposerModelControls({
 export function ProfileAvatar({ name, size = 'sm' }: { name: string; size?: number | 'sm' }) {
   return (
     <Avatar
-      size={size}
+      size="sm"
       aria-hidden
-      styles={{
-        root: { background: 'var(--sc-avatar)' },
-        placeholder: { background: 'transparent', color: 'var(--sc-avatar-text)' },
-      }}
+      style={typeof size === 'number' ? { width: size, height: size } : undefined}
     >
-      {name.trim().slice(0, 2).toUpperCase()}
+      <Avatar.Fallback>{name.trim().slice(0, 2).toUpperCase()}</Avatar.Fallback>
     </Avatar>
   );
 }

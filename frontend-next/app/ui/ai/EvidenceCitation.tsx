@@ -1,6 +1,7 @@
-import { HoverCard, Popover } from 'radix-ui';
+import { Button } from '@heroui/react/button';
+import { Popover } from '@heroui/react/popover';
 import { useMediaQuery } from '@mantine/hooks';
-import { useState, type ComponentPropsWithoutRef } from 'react';
+import { useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { faviconUrlOf } from '@socrates/core/toolCardModel';
 import { useLanguage } from '../../lib/language';
 import { ArrowUpRightIcon, GlobeIcon } from '../icons';
@@ -26,9 +27,7 @@ export function CitationMark({ href, className }: Readonly<{ href: string; class
   );
 }
 
-// shadcn Inline Citation composition: Hover Card on fine pointers, the same
-// source preview opened explicitly on touch. Source URLs are verified by the
-// caller; this component never fetches page contents or parses answer citations.
+// A single source stays a direct link on desktop, with a preview on hover.
 export function EvidenceCitation({
   href,
   children,
@@ -40,6 +39,14 @@ export function EvidenceCitation({
 }: CitationProps) {
   const t = useLanguage();
   const touch = useMediaQuery('(hover: none), (pointer: coarse)');
+  const trigger = useRef<HTMLAnchorElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [hovered, setHovered] = useState(false);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const showPreview = (show: boolean) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setHovered(show), show ? 220 : 160);
+  };
   const domain = new URL(href).hostname.replace(/^www\./, '');
   const label = group
     ? t({ en: `${domain} and ${group.length - 1} more`, zh: `${domain} 等 ${group.length} 个来源` })
@@ -52,7 +59,9 @@ export function EvidenceCitation({
             <CitationMark href={source.url} />
             <span className={styles.headingCopy}>
               <span className={styles.label}>{source.title}</span>
-              <span className={styles.domain}>{new URL(source.url).hostname.replace(/^www\./, '')}</span>
+              <span className={styles.domain}>
+                {new URL(source.url).hostname.replace(/^www\./, '')}
+              </span>
             </span>
             <ArrowUpRightIcon size={16} />
           </a>
@@ -77,10 +86,11 @@ export function EvidenceCitation({
   );
   const previewProps = {
     className: styles.preview,
-    sideOffset: 7,
-    collisionPadding: 12,
-    align: 'start' as const,
+    offset: 7,
+    containerPadding: 12,
+    placement: 'bottom start' as const,
   };
+  const previewLabel = t({ en: 'Source preview', zh: '来源预览' });
   const chip = (
     <span data-citation-pill>
       <CitationMark key={href} href={href} />
@@ -89,33 +99,46 @@ export function EvidenceCitation({
     </span>
   );
   return touch || group ? (
-    <Popover.Root>
-      <Popover.Trigger asChild>
-        <button
-          type="button"
-          className={className}
-          aria-label={label}
-          data-slot="citation-trigger"
-        >
-          {chip}
-        </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content {...previewProps} aria-label={t({ en: 'Source preview', zh: '来源预览' })}>
-          {preview}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <Popover>
+      <Button
+        size="sm"
+        variant="ghost"
+        className={className}
+        aria-label={label}
+        data-slot="citation-trigger"
+      >
+        {chip}
+      </Button>
+      <Popover.Content {...previewProps}>
+        <Popover.Dialog aria-label={previewLabel}>{preview}</Popover.Dialog>
+      </Popover.Content>
+    </Popover>
   ) : (
-    <HoverCard.Root openDelay={220} closeDelay={160}>
-      <HoverCard.Trigger asChild>
-        <a {...anchor} href={href} className={className} data-slot="citation-trigger">
-          {chip}
-        </a>
-      </HoverCard.Trigger>
-      <HoverCard.Portal>
-        <HoverCard.Content {...previewProps}>{preview}</HoverCard.Content>
-      </HoverCard.Portal>
-    </HoverCard.Root>
+    <>
+      <a
+        {...anchor}
+        href={href}
+        ref={trigger}
+        className={className}
+        data-slot="citation-trigger"
+        onMouseEnter={() => showPreview(true)}
+        onMouseLeave={() => showPreview(false)}
+      >
+        {chip}
+      </a>
+      <Popover.Content
+        {...previewProps}
+        triggerRef={trigger}
+        isOpen={hovered}
+        onOpenChange={setHovered}
+        isNonModal
+      >
+        <Popover.Dialog aria-label={previewLabel}>
+          <div onMouseEnter={() => showPreview(true)} onMouseLeave={() => showPreview(false)}>
+            {preview}
+          </div>
+        </Popover.Dialog>
+      </Popover.Content>
+    </>
   );
 }

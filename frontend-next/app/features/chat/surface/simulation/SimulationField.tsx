@@ -1,4 +1,6 @@
-import { Button, Group, Text } from '@mantine/core';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SurfaceSample } from '@socrates/core/demonstrationFields/geometry/types';
 import { fieldHeight, FIELD_WIDTH } from '@socrates/core/demonstrationFields/fieldCommon';
@@ -95,18 +97,8 @@ function SpatialField({
         {frame.faces.map((face) => (
           <polygon key={face.key} points={face.points} fill={face.fill} fillOpacity={0.88} />
         ))}
-        <path
-          d={frame.wire || undefined}
-          stroke="var(--sc-data-1)"
-          strokeWidth={1}
-          fill="none"
-        />
-        <path
-          d={frame.curve || undefined}
-          stroke="var(--sc-data-1)"
-          strokeWidth={2}
-          fill="none"
-        />
+        <path d={frame.wire || undefined} stroke="var(--sc-data-1)" strokeWidth={1} fill="none" />
+        <path d={frame.curve || undefined} stroke="var(--sc-data-1)" strokeWidth={2} fill="none" />
         <path
           d={frame.arrows || undefined}
           stroke="var(--sc-data-2)"
@@ -114,21 +106,24 @@ function SpatialField({
           fill="none"
         />
       </svg>
-      <Group justify="space-between">
+      <div
+        className="flex items-center flex-wrap gap-4"
+        style={{ justifyContent: 'space-between' }}
+      >
         {sample.isoLevel != null && (
-          <Text size="xs" c="dimmed">
+          <Typography.Paragraph size="xs" color="muted">
             {t({ en: 'Isovalue', zh: '等值' })} {Number(sample.isoLevel.toPrecision(4))}
-          </Text>
+          </Typography.Paragraph>
         )}
-        <Button
-          size="compact-xs"
-          variant="subtle"
-          disabled={camera === initialCamera}
-          onClick={() => setCamera(initialCamera)}
+        <HeroButton
+          variant="ghost"
+          size="sm"
+          isDisabled={camera === initialCamera}
+          onPress={() => setCamera(initialCamera)}
         >
           {t({ en: 'Reset view', zh: '重置视角' })}
-        </Button>
-      </Group>
+        </HeroButton>
+      </div>
     </>
   );
 }
@@ -154,9 +149,9 @@ export default function SimulationField({
   return (
     <figure className={styles.simulationField}>
       {view.label && (
-        <Text component="figcaption" size="xs" fw={500}>
+        <figcaption className="text-xs" style={{ fontWeight: 500 }}>
           {view.label}
-        </Text>
+        </figcaption>
       )}
       {sample.surface ? (
         <SpatialField sample={sample.surface} label={label} shaded={view.style === 'shaded'} />
@@ -171,22 +166,22 @@ export default function SimulationField({
         />
       )}
       {sample.slice && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           {t({ en: 'Slice plane', zh: '切片平面' })} {sample.slice.axis} ={' '}
           {Number(sample.slice.position.toPrecision(5))}
-        </Text>
+        </Typography.Paragraph>
       )}
       {sample.colorRange && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           {t({ en: 'Color range', zh: '色标范围' })}{' '}
           {sample.colorRange.map((value) => Number(value.toPrecision(4))).join(' – ')} {unit}
-        </Text>
+        </Typography.Paragraph>
       )}
       {sample.markers?.map(({ x, y, label: mark }, index) => (
-        <Text key={index} size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted" key={index}>
           {mark || t({ en: 'Marker', zh: '标记' })} ({Number(x.toPrecision(5))},{' '}
           {Number(y.toPrecision(5))})
-        </Text>
+        </Typography.Paragraph>
       ))}
     </figure>
   );

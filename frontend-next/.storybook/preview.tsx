@@ -1,10 +1,7 @@
 import type { Preview } from '@storybook/react-vite';
-import { MantineProvider } from '@mantine/core';
-import { AppsSDKUIProvider } from '@openai/apps-sdk-ui/components/AppsSDKUIProvider';
 import { useLayoutEffect, type ReactNode } from 'react';
-import { theme } from '../app/lib/theme';
-import '@mantine/core/styles.css';
-import '../app/sdk-ui.css';
+import '../app/heroui.css';
+import '../app/heroui-controls.css';
 import '../app/theme.css';
 import '../app/styles.css';
 
@@ -15,11 +12,7 @@ function ThemeFrame({ children, mode }: { children: ReactNode; mode: 'light' | '
       delete document.documentElement.dataset.theme;
     };
   }, [mode]);
-  return (
-    <MantineProvider theme={theme} forceColorScheme={mode}>
-      <AppsSDKUIProvider linkComponent="a">{children}</AppsSDKUIProvider>
-    </MantineProvider>
-  );
+  return <>{children}</>;
 }
 
 const preview: Preview = {

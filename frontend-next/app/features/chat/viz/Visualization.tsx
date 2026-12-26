@@ -1,13 +1,10 @@
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
 import { downloadFile as downloadFigure, downloadCsvRows } from '../../../lib/download';
-import {
-  Button,
-  Group,
-  Menu,
-  Table,
-  Text,
-  useComputedColorScheme,
-  VisuallyHidden,
-} from '@mantine/core';
+import { Table } from '@heroui/react/table';
+import { useResolvedAppearance } from '../../../lib/display';
+import { Menu } from '../../../ui/Menu';
+
 import { useMediaQuery } from '@mantine/hooks';
 import {
   Fragment,
@@ -135,9 +132,9 @@ function Chart({
   const t = useLanguage();
   if (!hasChartData(spec)) {
     return (
-      <Text size="sm" c="dimmed">
+      <Typography.Paragraph size="sm" color="muted">
         {t({ en: 'This chart has no data to plot.', zh: '该图表没有可绘制的数据。' })}
-      </Text>
+      </Typography.Paragraph>
     );
   }
   return (
@@ -226,7 +223,7 @@ export function ChartStage({
   const host = useRef<HTMLDivElement>(null);
   const [chart, setChart] = useState<EChartsType | null>(null);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
-  const dark = useComputedColorScheme('light', { getInitialValueInEffect: true }) === 'dark';
+  const dark = useResolvedAppearance() === 'dark';
   const staticMotion = useMediaQuery('(prefers-reduced-motion: reduce), (forced-colors: active)');
   const painted = useRef(false);
   const [renderer] = useState<'canvas' | 'svg'>(() =>
@@ -437,12 +434,12 @@ export function ChartStage({
         aria-hidden={phase !== 'ready' || undefined}
       />
       {keyboard && (
-        <VisuallyHidden id={instructionsId}>
+        <span className="sr-only" id={instructionsId}>
           {t({
             en: 'Use the arrow keys to read data points. Escape clears selection.',
             zh: '用方向键读取数据点，按 Escape 取消选择。',
           })}
-        </VisuallyHidden>
+        </span>
       )}
       {keyboard &&
         (selectionReadout ? (
@@ -452,7 +449,9 @@ export function ChartStage({
             </div>
           ) : null
         ) : (
-          <VisuallyHidden aria-live="polite">{announcement}</VisuallyHidden>
+          <span className="sr-only" aria-live="polite">
+            {announcement}
+          </span>
         ))}
       {phase === 'ready' && spec.template === 'function' && chart && functionPlot && (
         <FunctionReadout chart={chart} dark={dark} normalized={functionPlot} />
@@ -663,7 +662,7 @@ function handleSandboxMessage(
 
 function SandboxedArt({ spec }: Readonly<{ spec: VizSpec }>) {
   const t = useLanguage();
-  const dark = useComputedColorScheme('light', { getInitialValueInEffect: true }) === 'dark';
+  const dark = useResolvedAppearance() === 'dark';
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [height, setHeight] = useState<number | null>(null);
@@ -696,15 +695,15 @@ function SandboxedArt({ spec }: Readonly<{ spec: VizSpec }>) {
   if (!doc) {
     return (
       <>
-        <Text size="sm" c="dimmed">
+        <Typography.Paragraph size="sm" color="muted">
           {t({
             en: 'This embedded figure could not be displayed safely.',
             zh: '该嵌入图形无法安全显示。',
           })}
-        </Text>
-        <Button size="compact-xs" variant="subtle" onClick={repair}>
+        </Typography.Paragraph>
+        <HeroButton variant="ghost" size="sm" onPress={repair}>
           {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-        </Button>
+        </HeroButton>
       </>
     );
   }
@@ -731,17 +730,17 @@ function SandboxedArt({ spec }: Readonly<{ spec: VizSpec }>) {
         )}
       </div>
       {error && (
-        <Group gap={6}>
-          <Text size="xs" c="dimmed">
+        <div className="flex items-center flex-wrap" style={{ gap: 6 }}>
+          <Typography.Paragraph size="xs" color="muted">
             {t({
               en: `This simulation reported an error: ${error}`,
               zh: `该交互模拟报告了一个错误：${error}`,
             })}
-          </Text>
-          <Button size="compact-xs" variant="subtle" onClick={repair}>
+          </Typography.Paragraph>
+          <HeroButton variant="ghost" size="sm" onPress={repair}>
             {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-          </Button>
-        </Group>
+          </HeroButton>
+        </div>
       )}
     </>
   );
@@ -888,9 +887,9 @@ function Geometry({ spec }: Readonly<{ spec: VizSpec }>) {
   const points = geometryPoints(shapes);
   if (!points.length) {
     return (
-      <Text size="sm" c="dimmed">
+      <Typography.Paragraph size="sm" color="muted">
         {t({ en: 'This figure has no shapes to draw.', zh: '该图形没有可绘制的元素。' })}
-      </Text>
+      </Typography.Paragraph>
     );
   }
   const { minX, maxX, minY, maxY, pad, width, height } = geometryBounds(points);
@@ -1083,12 +1082,12 @@ function FigureOutcome({
       <FigureFailureRow
         actions={
           <>
-            <Button size="compact-xs" variant="subtle" onClick={onReset}>
+            <HeroButton variant="ghost" size="sm" onPress={onReset}>
               {t({ en: 'Retry', zh: '重试' })}
-            </Button>
-            <Button size="compact-xs" variant="subtle" onClick={onRepair}>
+            </HeroButton>
+            <HeroButton variant="ghost" size="sm" onPress={onRepair}>
               {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-            </Button>
+            </HeroButton>
           </>
         }
       >
@@ -1099,9 +1098,9 @@ function FigureOutcome({
   if (exportFailed) {
     return (
       <output className={styles.figureStatus}>
-        <Text component="span" size="xs" c="dimmed">
+        <span className="text-xs text-muted">
           {t({ en: 'The figure is not ready to download.', zh: '图形尚未就绪，暂时无法下载。' })}
-        </Text>
+        </span>
       </output>
     );
   }
@@ -1117,33 +1116,33 @@ function FigureDataSection({ data }: Readonly<{ data: FigureData }>) {
   return (
     <div className={styles.figureData}>
       <div className={styles.surfaceTableWrap} role="region" tabIndex={0} aria-label={label}>
-        <Table className={styles.surfaceTable} aria-label={label}>
-          <Table.Thead>
-            <Table.Tr>
+        <Table>
+          <Table.Content className={styles.surfaceTable} aria-label={label}>
+            <Table.Header>
               {data.headings.map((label, index) => (
-                <Table.Th key={headingKeys[index]} scope="col">
+                <Table.Column key={headingKeys[index]} isRowHeader={index === 0}>
                   <RichText inline text={label} />
-                </Table.Th>
+                </Table.Column>
               ))}
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {rows.map((row, index) => {
-              const cellKeys = stableContentKeys(row, 'cell');
-              return (
-                <Table.Tr key={rowKeys[index]}>
-                  {row.map((cell, column) => (
-                    <Table.Td key={cellKeys[column]}>
-                      <RichText inline text={cell || '–'} />
-                    </Table.Td>
-                  ))}
-                </Table.Tr>
-              );
-            })}
-          </Table.Tbody>
+            </Table.Header>
+            <Table.Body>
+              {rows.map((row, index) => {
+                const cellKeys = stableContentKeys(row, 'cell');
+                return (
+                  <Table.Row key={rowKeys[index]}>
+                    {row.map((cell, column) => (
+                      <Table.Cell key={cellKeys[column]}>
+                        <RichText inline text={cell || '–'} />
+                      </Table.Cell>
+                    ))}
+                  </Table.Row>
+                );
+              })}
+            </Table.Body>
+          </Table.Content>
         </Table>
       </div>
-      <Text size="sm" c="dimmed">
+      <Typography.Paragraph size="sm" color="muted">
         {data.rows.length > rows.length
           ? t({
               en: `First ${rows.length} of ${data.rows.length} rows`,
@@ -1153,7 +1152,7 @@ function FigureDataSection({ data }: Readonly<{ data: FigureData }>) {
               en: `${rows.length} row${rows.length === 1 ? '' : 's'}`,
               zh: `共 ${rows.length} 行`,
             })}
-      </Text>
+      </Typography.Paragraph>
     </div>
   );
 }
@@ -1234,9 +1233,9 @@ function VisualizationCard({
 
   if (!spec) {
     return (
-      <Text size="sm" c="dimmed">
+      <Typography.Paragraph size="sm" color="muted">
         {t({ en: 'This figure could not be read.', zh: '该图形无法解析。' })}
-      </Text>
+      </Typography.Paragraph>
     );
   }
   const kind = visualizationRendererKind(spec.template);

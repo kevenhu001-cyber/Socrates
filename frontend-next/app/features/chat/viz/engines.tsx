@@ -1,4 +1,4 @@
-import { useComputedColorScheme } from '@mantine/core';
+import { useResolvedAppearance } from '../../../lib/display';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../../lib/language';
 import type { VizSpec } from './spec';
@@ -46,7 +46,7 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
   const host = useRef<HTMLDivElement>(null);
   const t = useLanguage();
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
-  const dark = useComputedColorScheme('light') === 'dark';
+  const dark = useResolvedAppearance() === 'dark';
 
   useEffect(() => {
     if (phase === 'ready' && host.current) return installVisualizationMath(host.current);
@@ -182,7 +182,7 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
  *  ({type:'box'|'sphere'|'cylinder'|'cone', size:[w,h,d], position:[x,y,z]}). */
 export function ThreeScene({ spec }: { spec: VizSpec }) {
   const host = useRef<HTMLDivElement>(null);
-  const dark = useComputedColorScheme('light') === 'dark';
+  const dark = useResolvedAppearance() === 'dark';
 
   useEffect(() => {
     const element = host.current;

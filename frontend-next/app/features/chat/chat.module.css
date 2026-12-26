@@ -526,7 +526,7 @@
   font: inherit;
   font-size: var(--sc-fs-base);
   line-height: 1.625rem;
-  color: var(--mantine-color-text);
+  color: var(--foreground);
   overflow-wrap: anywhere;
   text-indent: var(--composer-directive-indent, 0px);
   white-space: pre-wrap;
@@ -619,17 +619,9 @@
 .composerMenu [aria-checked='true'] {
   background-color: var(--sc-active);
 }
-.composerMenu :global(.mantine-Menu-itemLabel) {
-  min-width: 0;
-}
 .composerMenu .menuChecked {
   order: 1;
   margin-inline: var(--sc-sp-2) 0;
-}
-.composerMenu :global(.mantine-Menu-itemSection[data-position='left']) {
-  display: grid;
-  place-items: center;
-  inline-size: 20px;
 }
 .menuRow {
   display: flex;
@@ -863,7 +855,7 @@
 .learningMenu [role='menuitem'][data-hovered] {
   background: var(--sc-hover);
 }
-:global([data-mantine-color-scheme='dark']) .learningMenu [role='menuitem'][aria-current='true'] {
+:global([data-theme='dark']) .learningMenu [role='menuitem'][aria-current='true'] {
   background: color-mix(in srgb, var(--sc-desktop-menu, var(--sc-float)) 90%, white);
 }
 @media (pointer: coarse) {
@@ -935,13 +927,6 @@
 .toolsMenu .menuChecked svg {
   width: var(--sc-sp-4);
   height: var(--sc-sp-4);
-}
-.shareVisibility :global(.mantine-RadioGroup-label) {
-  font-weight: var(--sc-weight-medium);
-}
-.shareVisibility :global(:is(.mantine-Radio-label, .mantine-Radio-description)) {
-  font-size: var(--sc-fs-md);
-  line-height: var(--sc-leading-normal);
 }
 .shareActions button {
   min-height: var(--sc-control-small);
@@ -1116,32 +1101,11 @@
   font-weight: var(--sc-weight-regular);
 }
 
-.composerChip :global(.mantine-Button-label) {
-  display: block;
-  height: auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  /* The button's own line-height collapses to the font size, which leaves
-     the label box shorter than the glyphs and overflow:hidden shears their
-     tops off. A taller line box keeps horizontal ellipsis without clipping. */
-  line-height: 1.45;
-}
-
 .contextChip {
   --button-color: var(--sc-link);
   --button-hover-color: var(--sc-link);
   max-width: 10rem;
   flex: 0 0 auto;
-}
-.contextChip :global(.mantine-Button-section) {
-  flex: none;
-}
-.contextChip :global(.mantine-Button-section[data-position='right']) {
-  margin-inline-start: var(--sc-sp-2);
-}
-.contextChip :global(.mantine-Button-section[data-position='left']) {
-  margin-inline-end: var(--sc-sp-2);
 }
 /* Smooth mount/unmount for mode-dependent chips: the slot collapses its
    width instead of popping out, so the composer row reflows gradually. */
@@ -1484,10 +1448,10 @@
 }
 .attachmentCard[data-state='failed'] {
   width: min(100%, 16rem);
-  box-shadow: inset 0 0 0 1px var(--mantine-color-red-text);
+  box-shadow: inset 0 0 0 1px var(--danger-soft-foreground);
 }
 .attachmentCard[data-state='failed'] .attachmentNote {
-  color: var(--mantine-color-red-text);
+  color: var(--danger-soft-foreground);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -1626,7 +1590,7 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: var(--mantine-color-text);
+  color: var(--foreground);
   font: inherit;
   font-size: var(--sc-fs-ui);
 }
@@ -2228,7 +2192,7 @@
   pointer-events: none;
   transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
-:global([data-mantine-color-scheme='dark']) .tableActionsPill {
+:global([data-theme='dark']) .tableActionsPill {
   --table-action-ring: rgb(255 255 255 / 15%);
 }
 .tableActionsPill:focus-within,
@@ -2477,11 +2441,11 @@
 }
 /* Monochrome marks (GitHub, Notion, …) turn white on dark surfaces instead
    of sitting on a light tile. */
-:global(html[data-mantine-color-scheme='dark']) .toolMark[data-mono] {
+:global(html[data-theme='dark']) .toolMark[data-mono] {
   background: transparent;
   filter: invert(1);
 }
-:global(html[data-mantine-color-scheme='dark']) .toolMark:not([data-mono]) {
+:global(html[data-theme='dark']) .toolMark:not([data-mono]) {
   background: var(--sc-mark-tile);
   padding: 2px;
 }
@@ -2532,16 +2496,6 @@
 }
 .sourcesPopover .sourceScroll {
   border-radius: var(--sc-radius-panel);
-}
-.sourceDrawerClose:global(.mantine-Drawer-close) {
-  width: 36px;
-  height: 36px;
-}
-@media (max-width: 47.999em), (pointer: coarse) {
-  .sourceDrawerClose:global(.mantine-Drawer-close) {
-    width: var(--sc-control-touch);
-    height: var(--sc-control-touch);
-  }
 }
 
 /* Expanded evidence stays a preview inside the answer: enough rows to scan and
@@ -2760,9 +2714,6 @@
 .turnMenu.turnMenu:not([data-conversation-menu]) {
   --sc-action-menu-row: var(--sc-control);
 }
-.turnMenu :global(.mantine-Menu-divider) {
-  margin-block: var(--sc-sp-0-5);
-}
 .turnMenu[data-reply-menu] {
   min-inline-size: min(12.5rem, calc(100dvw - 2 * var(--sc-view-gutter)));
 }
@@ -2859,7 +2810,7 @@
 .feedbackError {
   flex: 1 0 100%;
   padding: 2px 8px;
-  color: var(--mantine-color-red-text);
+  color: var(--danger-soft-foreground);
   font-size: var(--sc-fs-xs);
 }
 
@@ -2905,7 +2856,7 @@
 }
 
 @media (min-width: 48em) {
-  :global([data-mantine-color-scheme='dark']:not([data-custom-canvas])) .thread {
+  :global([data-theme='dark']:not([data-custom-canvas])) .thread {
     --sc-composer-bg: var(--sc-desktop-field);
   }
   .thread {
@@ -3297,11 +3248,11 @@
   .thread .message[data-author='user'] .bottom > time {
     display: none;
   }
-  :global([data-mantine-color-scheme='dark']) .thread {
+  :global([data-theme='dark']) .thread {
     --sc-text: var(--sc-phone-text);
     --sc-bubble: var(--sc-phone-bubble);
   }
-  :global([data-mantine-color-scheme='dark']) .thread .footer .composer:not([data-voice]) {
+  :global([data-theme='dark']) .thread .footer .composer:not([data-voice]) {
     --sc-composer-bg: var(--sc-phone-editor);
   }
   .thread {
@@ -3412,9 +3363,6 @@
     flex: 0 1 auto;
     font-weight: var(--sc-weight-regular);
   }
-  .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus, :hover)) {
-    background: var(--sc-phone-selected, var(--sc-hover));
-  }
   .toolsMenu [aria-checked='true']:not(:hover, :focus-visible, [data-hovered]) {
     background: var(--sc-phone-selected, var(--sc-active));
   }
@@ -3435,7 +3383,7 @@
   .virtualRow:not([data-index='0']) .message[data-author='user'] {
     margin-block-start: var(--sc-sp-10);
   }
-  :global([data-mantine-color-scheme='dark']) .footer:not([data-empty]) {
+  :global([data-theme='dark']) .footer:not([data-empty]) {
     --sc-composer-bg: var(--sc-phone-editor);
   }
   .userMessage {
@@ -3455,7 +3403,7 @@
   }
   /* The phone composer keeps a 96px two-row shell; only the
      shadow joins the phone chrome here. */
-  :global([data-mantine-color-scheme='dark']) .composer {
+  :global([data-theme='dark']) .composer {
     --sc-shadow-composer: var(--sc-shadow-phone-composer);
   }
   .composer:has(.attachmentList:not(:empty)) {
@@ -3521,9 +3469,6 @@
   @container compose (max-width: 21rem) {
     .composerContext > button {
       padding-inline: var(--sc-sp-2);
-    }
-    .contextChip :global(.mantine-Button-section[data-position='right']) {
-      margin-inline-start: var(--sc-sp-1);
     }
   }
   /* Chips absorb overflow through their own ellipsis and horizontal scroll;
@@ -3778,7 +3723,7 @@
   cursor: default;
   opacity: 0.4;
 }
-:global([data-mantine-color-scheme='dark']) .markdown .codeHeader .codeRunAction[data-compact] {
+:global([data-theme='dark']) .markdown .codeHeader .codeRunAction[data-compact] {
   border-color: rgb(255 255 255 / 15%);
 }
 .markdown .codeHeader .codeAction[data-compact]:hover {
@@ -3834,7 +3779,7 @@
 }
 
 @media (min-width: 48em) {
-  :global([data-mantine-color-scheme='dark']) :is(.markdown, .expandedCode) {
+  :global([data-theme='dark']) :is(.markdown, .expandedCode) {
     --sc-code: var(--sc-group);
   }
 }
@@ -4169,7 +4114,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--mantine-color-text);
+  color: var(--foreground);
   font-weight: var(--sc-weight-medium);
 }
 
@@ -4296,27 +4241,6 @@
 }
 /* Neutral secondary actions keep the figure surface. Semantic actions
    and disabled controls retain the colors supplied by their renderer. */
-:is(.surface, .figureCard)
-  :global(.mantine-Button-root[data-variant='light']):not(
-    :disabled,
-    [data-disabled],
-    [data-loading],
-    [data-tone]
-  ) {
-  background: var(--sc-panel);
-  border-color: var(--sc-line);
-  color: var(--sc-text);
-}
-:is(.surface, .figureCard)
-  :global(.mantine-Button-root[data-variant='light']):not(
-    :disabled,
-    [data-disabled],
-    [data-loading],
-    [data-tone]
-  ):is(:hover, :active) {
-  background: var(--sc-hover);
-  border-color: var(--sc-line-strong);
-}
 .surfaceReset {
   min-block-size: var(--sc-control-small);
   padding-inline: var(--sc-sp-3);
@@ -4503,7 +4427,7 @@
 }
 
 .surfaceErrorCopy strong {
-  color: var(--mantine-color-text);
+  color: var(--foreground);
   font-weight: var(--sc-weight-medium);
 }
 
@@ -4556,7 +4480,7 @@
   display: flex;
   align-items: center;
   gap: var(--sc-sp-2);
-  color: var(--mantine-color-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-medium);
 }
@@ -4773,7 +4697,7 @@ button.surfaceEntityAction {
 
 .surfaceTable th {
   border-block-end-color: var(--sc-line-strong);
-  color: var(--mantine-color-text);
+  color: var(--foreground);
   font-weight: var(--sc-weight-medium);
   white-space: nowrap;
 }
@@ -4807,8 +4731,8 @@ button.surfaceEntityAction {
 }
 
 .comparison {
-  --comparison-quiet-fill: var(--gray-100);
-  --comparison-primary-fill: var(--gray-150);
+  --comparison-quiet-fill: var(--surface-secondary);
+  --comparison-primary-fill: var(--surface-tertiary);
   display: grid;
   gap: var(--sc-sp-3);
 }
@@ -4830,8 +4754,8 @@ button.surfaceEntityAction {
 
 @media (max-width: 47.999em) {
   .comparison {
-    --comparison-quiet-fill: var(--gray-150);
-    --comparison-primary-fill: var(--gray-0);
+    --comparison-quiet-fill: var(--surface-tertiary);
+    --comparison-primary-fill: var(--white);
   }
 }
 
@@ -4868,10 +4792,10 @@ button.surfaceEntityAction {
   --button-background-color: var(--comparison-primary-fill);
 }
 
-:global([data-mantine-color-scheme='dark'])
+:global([data-theme='dark'])
   .comparison
   button[data-variant='solid']:not([data-disabled]) {
-  --button-background-color: var(--gray-400);
+  --button-background-color: var(--default);
   --button-background-color-hover: color-mix(
     in srgb,
     var(--button-background-color) 92%,
@@ -4880,14 +4804,14 @@ button.surfaceEntityAction {
   --button-background-color-active: color-mix(
     in srgb,
     var(--button-background-color) 82%,
-    var(--gray-0)
+    var(--white)
   );
 }
 
-:global([data-mantine-color-scheme='dark'])
+:global([data-theme='dark'])
   .comparison
   button[data-color='primary'][data-variant='solid']:not([data-disabled]) {
-  --button-background-color: color-mix(in srgb, var(--gray-500), var(--gray-550) 38%);
+  --button-background-color: color-mix(in srgb, var(--default-hover), var(--surface-tertiary) 38%);
 }
 
 .comparison .surfaceMetricRow {
@@ -4898,10 +4822,6 @@ button.surfaceEntityAction {
 
 .comparison .surfaceMetricValue {
   line-height: var(--sc-leading-normal);
-}
-
-.comparison :global(.mantine-Slider-markLabel) {
-  font-size: var(--sc-fs-sm);
 }
 
 .comparison .surfaceControl {
@@ -4943,12 +4863,6 @@ button.surfaceEntityAction {
   }
 }
 
-@media (pointer: coarse), (max-width: 47.999em) {
-  .comparison :is(:global(.mantine-Slider-root), :global(.mantine-Slider-trackContainer)) {
-    min-block-size: var(--sc-control-touch);
-  }
-}
-
 .surfaceControl {
   width: 100%;
   /* Room for the min/mid/max labels under the track before the next row. */
@@ -4975,31 +4889,6 @@ button.surfaceEntityAction {
    pale disc thumb with a hairline edge (dark on the filled ink in dark
    mode, paper on the rail in light), and min/mid/max labels under the
    track with no tick dots competing at transcript size. */
-.surfaceControl :global(.mantine-Slider-track) {
-  height: 4px;
-  background: var(--sc-line-strong);
-}
-
-.surfaceControl :global(.mantine-Slider-bar) {
-  background: var(--mantine-color-text);
-}
-
-.surfaceControl :global(.mantine-Slider-thumb) {
-  width: 20px;
-  height: 20px;
-  background: var(--sc-panel);
-  border: 1px solid var(--sc-line-strong);
-  box-shadow: var(--sc-shadow-compact-control);
-}
-
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .surfaceControl :global(.mantine-Slider-thumb) {
-    transition: scale var(--sc-motion-fast) var(--sc-ease-out);
-  }
-  .surfaceControl :global(.mantine-Slider-thumb):is(:active, [data-dragging]) {
-    scale: 1.15;
-  }
-}
 
 .surfaceControl[data-continuous] {
   padding: 0;
@@ -5007,40 +4896,6 @@ button.surfaceEntityAction {
 .surfaceControl[data-continuous] .surfaceControlValue {
   font-size: var(--sc-fs-base);
   font-weight: var(--sc-weight-medium);
-}
-.surfaceControl[data-continuous] :global(.mantine-Slider-root),
-.surfaceControl[data-continuous] :global(.mantine-Slider-trackContainer) {
-  min-height: var(--sc-control-touch);
-}
-.surfaceControl[data-continuous] :global(.mantine-Slider-root) {
-  padding-inline: var(--sc-sp-3);
-}
-.surfaceControl[data-continuous] :global(.mantine-Slider-track) {
-  height: var(--sc-sp-1-5);
-}
-.surfaceControl[data-continuous] :global(.mantine-Slider-track)::before {
-  background: var(--sc-line-strong);
-}
-.surfaceControl[data-continuous] :global(.mantine-Slider-bar) {
-  background: var(--sc-chart-primary);
-}
-.surfaceControl[data-continuous] :global(.mantine-Slider-thumb) {
-  background: var(--sc-paper);
-  border-color: var(--sc-paper-edge);
-}
-
-.surfaceControl :global(.mantine-Slider-mark) {
-  width: 0;
-  height: 0;
-  border: 0;
-  background: transparent;
-}
-
-.surfaceControl :global(.mantine-Slider-markLabel) {
-  margin-top: 2px;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
-  font-variant-numeric: tabular-nums;
 }
 
 /* Edge tick labels are centred on the track end and would clip outside the
@@ -5100,13 +4955,13 @@ button.surfaceEntityAction {
 
 .surfaceSteps li[data-status='completed'] .surfaceStepIndex {
   background: var(--sc-soft);
-  color: var(--mantine-color-text);
+  color: var(--foreground);
   border-color: transparent;
 }
 
 .surfaceSteps li[data-status='current'] .surfaceStepIndex {
   border-color: var(--sc-line-strong);
-  color: var(--mantine-color-text);
+  color: var(--foreground);
 }
 
 .surfaceStepTitle {
@@ -5147,7 +5002,7 @@ button.surfaceEntityAction {
 }
 
 .surfaceAccordionItem > summary:hover {
-  color: var(--mantine-color-text);
+  color: var(--foreground);
 }
 
 .surfaceAccordionItem > summary {
@@ -5209,110 +5064,8 @@ button.surfaceEntityAction {
 }
 
 /* Arc UI Tabs, adapted to Socrates theme roles. See surface/arc/LICENSE. */
-.surfaceTabList {
-  position: relative;
-  isolation: isolate;
-  width: fit-content;
-  max-width: 100%;
-  min-width: 0;
-  border-radius: var(--sc-radius-pill);
-}
-.tabViewport {
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-radius: inherit;
-}
-.tabStrip {
-  position: relative;
-  display: flex;
-  isolation: isolate;
-  width: max-content;
-  gap: var(--sc-sp-1);
-}
-.tabScrollButton {
-  position: absolute;
-  inset-block: 0;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: var(--sc-control-small);
-  border: 0;
-  border-radius: var(--sc-radius-pill);
-  background: var(--sc-panel);
-  color: var(--sc-text);
-  cursor: pointer;
-}
-.tabScrollButton[aria-disabled='true'] {
-  visibility: hidden;
-}
-.tabScrollButton[aria-disabled='true']:focus-visible {
-  visibility: visible;
-}
-.tabScrollLeft {
-  left: 0;
-}
-.tabScrollRight {
-  right: 0;
-}
-.tabSelection {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  z-index: 0;
-  background: var(--sc-brand-fill);
-  border-radius: var(--sc-radius-pill);
-  pointer-events: none;
-  transition:
-    transform var(--sc-duration-large) var(--sc-ease-out),
-    width var(--sc-duration-large) var(--sc-ease-out),
-    opacity var(--sc-motion-fast) var(--sc-ease-out);
-}
-.tabLabel {
-  position: relative;
-}
-
-.surfaceTab {
-  position: relative;
-  z-index: 1;
-  flex: none;
-  min-height: 36px;
-  padding: 0 var(--sc-sp-3-5);
-  border: 0;
-  border-radius: var(--sc-radius-pill);
-  background: transparent;
-  color: var(--sc-dimmed);
-  font: inherit;
-  font-size: var(--sc-fs-sm);
-  font-weight: var(--sc-weight-medium);
-  cursor: pointer;
-  transition:
-    background var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
-}
-
-.surfaceTab:hover {
-  color: var(--sc-text);
-  background: var(--sc-hover);
-}
-
-.surfaceTab:focus-visible,
-.tabScrollButton:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--sc-focus);
-}
-
-@media (forced-colors: active) {
-  .surfaceTab:focus-visible,
-  .tabScrollButton:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-    box-shadow: none;
-  }
-}
-
-.surfaceTab[aria-selected='true'] {
-  background: transparent;
-  color: var(--sc-on-action);
+.surfaceTabTarget {
+  min-block-size: var(--sc-control-touch);
 }
 
 .surfaceTabPanel {
@@ -6112,7 +5865,7 @@ button.surfaceEntityAction {
 }
 
 .surfaceGeometryLabel {
-  fill: var(--mantine-color-text);
+  fill: var(--foreground);
   dominant-baseline: middle;
 }
 
@@ -6168,7 +5921,7 @@ button.surfaceEntityAction {
 }
 
 .semanticNode text {
-  fill: var(--mantine-color-text);
+  fill: var(--foreground);
   font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-bold);
 }
@@ -6234,7 +5987,7 @@ button.surfaceEntityAction {
 }
 
 .geoLabel {
-  fill: var(--mantine-color-text);
+  fill: var(--foreground);
   stroke: var(--sc-panel);
   stroke-width: 3;
   paint-order: stroke;
@@ -6285,14 +6038,14 @@ button.surfaceEntityAction {
 
 .slashDescription {
   font-size: var(--sc-fs-xs);
-  color: var(--mantine-color-dimmed);
+  color: var(--muted);
 }
 
 .slashGroup {
   padding: 8px 10px 4px;
   font-size: var(--sc-fs-xs);
   font-weight: var(--sc-weight-bold);
-  color: var(--mantine-color-dimmed);
+  color: var(--muted);
 }
 
 .slashTitle > svg,
@@ -6493,9 +6246,6 @@ button.surfaceEntityAction {
   color: var(--sc-text);
   padding-inline: var(--sc-sp-4);
 }
-.simulationViewSlot[data-stage] :global(.mantine-Text-root) {
-  color: inherit;
-}
 .simulationViewSlot[data-stage='scene'] {
   padding-block-start: var(--sc-sp-3);
   text-align: center;
@@ -6528,7 +6278,7 @@ button.surfaceEntityAction {
 }
 
 .simulationFieldCanvas {
-  border-radius: var(--mantine-radius-sm);
+  border-radius: var(--radius);
 }
 
 .simulationSpatial {
@@ -6712,7 +6462,7 @@ button.surfaceEntityAction {
 .openUiCalculatorDisplay {
   display: block;
   text-align: end;
-  font-size: var(--mantine-font-size-xl);
+  font-size: var(--text-xl);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -6728,12 +6478,12 @@ button.surfaceEntityAction {
   max-width: 100%;
   width: auto;
   max-height: 28rem;
-  border-radius: var(--mantine-radius-sm);
+  border-radius: var(--radius);
 }
 
 .openUiFlashcard {
   padding: 12px;
-  border-radius: var(--mantine-radius-sm);
+  border-radius: var(--radius);
   border: 1px solid var(--sc-line);
   text-align: start;
 }
@@ -6795,7 +6545,7 @@ button.surfaceEntityAction {
   --ui-success: var(--sc-data-2);
   --ui-info: var(--sc-data-1);
   border: 1px solid var(--sc-line);
-  border-radius: var(--mantine-radius-sm);
+  border-radius: var(--radius);
 }
 
 .openUiMapPin {
@@ -6805,13 +6555,13 @@ button.surfaceEntityAction {
   height: 28px;
   border: 1px solid var(--sc-line-strong);
   border-radius: var(--sc-radius-circle);
-  color: var(--mantine-color-text);
+  color: var(--foreground);
   background: var(--sc-panel);
   cursor: pointer;
 }
 
 .openUiMapPin[aria-pressed='true'] {
-  color: var(--mantine-color-white);
+  color: var(--white);
   background: var(--sc-brand-fill);
 }
 
@@ -7229,9 +6979,6 @@ button.surfaceEntityAction {
   font-size: var(--sc-fs-xs);
   line-height: 1;
 }
-.composerMenu.toolsMenu :global(.mantine-Menu-item:is(:hover, :focus-visible, [data-hovered])) {
-  background: var(--sc-menu-row-hover);
-}
 .composerMenu.toolsMenu
   :is(
     [role='menuitem'],
@@ -7252,9 +6999,6 @@ button.surfaceEntityAction {
 @container tools (max-width: 29rem) {
   .toolsMenu .menuRowHint {
     display: none;
-  }
-  .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus, :focus-within)) .menuRowHint {
-    display: block;
   }
   .composerMenu.toolsMenu .menuRowTitle {
     flex: 0 1 auto;
@@ -7445,7 +7189,7 @@ button.surfaceEntityAction {
     margin-inline: auto;
     padding-block-end: max(var(--sc-sp-6), env(safe-area-inset-bottom));
   }
-  :global([data-mantine-color-scheme='dark']) .thread .footer .composer:not([data-voice]) {
+  :global([data-theme='dark']) .thread .footer .composer:not([data-voice]) {
     --sc-composer-bg: var(--sc-desktop-field);
     --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 20%);
   }
@@ -7667,32 +7411,32 @@ button.surfaceEntityAction {
 
 /* ── Desktop dark conversation: pill field, blue author bubble ───────── */
 @media (min-width: 48em) {
-  :global([data-mantine-color-scheme='dark']) .threadHeader {
+  :global([data-theme='dark']) .threadHeader {
     padding-inline: 16px 8px;
   }
-  :global([data-mantine-color-scheme='dark']) .threadHeader .threadActions {
+  :global([data-theme='dark']) .threadHeader .threadActions {
     margin-inline-end: 0;
   }
   /* Keep tools discoverable without making every action a filled button. */
   .threadHeader .threadActions > button:not([aria-pressed='true']) {
     color: var(--sc-dimmed);
   }
-  :global([data-mantine-color-scheme='dark']) .threadTitleButton {
+  :global([data-theme='dark']) .threadTitleButton {
     gap: 6px;
     padding: 0 12px;
     border-radius: var(--sc-radius-row);
   }
-  :global([data-mantine-color-scheme='dark']) .transcript {
+  :global([data-theme='dark']) .transcript {
     padding-block: var(--sc-sp-8) var(--sc-sp-4);
   }
-  :global([data-mantine-color-scheme='dark']) .message[data-author='user'] {
+  :global([data-theme='dark']) .message[data-author='user'] {
     max-width: min(70%, 42rem);
   }
-  :global([data-mantine-color-scheme='dark'])
+  :global([data-theme='dark'])
     .message[data-author='user']:has(> .dayDivider) {
     max-width: none;
   }
-  :global([data-mantine-color-scheme='dark']) .userMessage {
+  :global([data-theme='dark']) .userMessage {
     padding: 10px 16px;
     border-radius: 22px;
     background: var(--sc-desktop-bubble, #173e76);
@@ -7700,16 +7444,16 @@ button.surfaceEntityAction {
     font-size: var(--sc-fs-base);
     line-height: 1.5;
   }
-  :global([data-mantine-color-scheme='dark']) .message[data-author='user'] .userMessage {
+  :global([data-theme='dark']) .message[data-author='user'] .userMessage {
     background: var(--sc-desktop-bubble, #173e76);
     color: var(--sc-desktop-bubble-ink, #f6fafe);
   }
 
   /* Docked composer */
-  :global([data-mantine-color-scheme='dark']) .footer:not([data-empty]) {
+  :global([data-theme='dark']) .footer:not([data-empty]) {
     padding-block-end: 24px;
   }
-  :global([data-mantine-color-scheme='dark']) .thread .composer:not([data-voice]) {
+  :global([data-theme='dark']) .thread .composer:not([data-voice]) {
     min-height: var(--sc-chat-bar-height);
     padding: 8px;
     gap: 0;
@@ -7717,43 +7461,43 @@ button.surfaceEntityAction {
     background: var(--sc-composer-bg);
     box-shadow: var(--sc-shadow-composer);
   }
-  :global([data-mantine-color-scheme='dark'])
+  :global([data-theme='dark'])
     .thread
     .composer:not([data-voice]):is(:hover, :focus-within) {
     background: color-mix(in srgb, var(--sc-composer-bg) 97%, var(--sc-text));
   }
-  :global([data-mantine-color-scheme='dark']) .composer .input {
+  :global([data-theme='dark']) .composer .input {
     align-self: center;
     min-height: 0;
     margin-inline: 8px 0;
     padding-inline: 0;
   }
-  :global([data-mantine-color-scheme='dark']) .composer .input textarea {
+  :global([data-theme='dark']) .composer .input textarea {
     min-height: 0;
     padding: 0;
     color: var(--chat-ink);
     font-size: var(--sc-fs-base);
     line-height: var(--sc-leading-prose);
   }
-  :global([data-mantine-color-scheme='dark']) .composer .input textarea::placeholder {
+  :global([data-theme='dark']) .composer .input textarea::placeholder {
     color: var(--sc-placeholder);
     opacity: 1;
   }
-  :global([data-mantine-color-scheme='dark']) .composer .lineProbe {
+  :global([data-theme='dark']) .composer .lineProbe {
     font-size: var(--sc-fs-base);
   }
-  :global([data-mantine-color-scheme='dark'])
+  :global([data-theme='dark'])
     .composer
     :is(.composerIconButton, .dictationButton) {
     --color-text-secondary-ghost: var(--sc-composer-icon-muted);
     --ai-color: var(--sc-composer-icon-muted);
     color: var(--sc-composer-icon-muted);
   }
-  :global([data-mantine-color-scheme='dark']) .composer .composerIconButton svg {
+  :global([data-theme='dark']) .composer .composerIconButton svg {
     width: 20px;
     height: 20px;
   }
-  :global([data-mantine-color-scheme='dark']) .composer .dictationButton svg {
+  :global([data-theme='dark']) .composer .dictationButton svg {
     width: 20px;
     height: 20px;
   }
@@ -7788,7 +7532,7 @@ button.surfaceEntityAction {
     .composerModelText {
     background: var(--sc-hover);
   }
-  :global([data-mantine-color-scheme='dark']) .composer .composerOptions {
+  :global([data-theme='dark']) .composer .composerOptions {
     align-self: center;
     gap: 0;
     min-height: 0;
@@ -7831,9 +7575,9 @@ button.surfaceEntityAction {
   .composerMenu.toolsMenu {
     --chat-glass-base: var(--sc-desktop-menu, var(--sc-float));
     --chat-glass-strength: 100%;
-    --tools-row-ink: var(--mantine-color-text);
+    --tools-row-ink: var(--foreground);
     --tools-row-icon: var(--sc-dimmed);
-    --tools-row-title: var(--mantine-color-text);
+    --tools-row-title: var(--foreground);
     --tools-row-hint: var(--sc-dimmed);
     --tools-row-hover: var(--sc-menu-row-hover);
     --tools-row-checked: var(--sc-active);
@@ -7848,7 +7592,7 @@ button.surfaceEntityAction {
     scrollbar-width: thin;
     scrollbar-color: var(--tools-scroll) transparent;
   }
-  :global([data-mantine-color-scheme='dark']) .composerMenu.toolsMenu {
+  :global([data-theme='dark']) .composerMenu.toolsMenu {
     --tools-row-ink: #ededed;
     --tools-row-icon: #ededed;
     --tools-row-title: #ededed;
@@ -7887,10 +7631,6 @@ button.surfaceEntityAction {
     line-height: 20px;
     font-weight: 400;
     transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
-  }
-  .composerMenu.toolsMenu
-    :global(.mantine-Menu-item:is(:hover, :focus-visible, [data-hovered])) {
-    background: var(--tools-row-hover);
   }
   .composerMenu.toolsMenu .menuRow {
     gap: 12px;

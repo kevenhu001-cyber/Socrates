@@ -1,4 +1,5 @@
-import { Text } from '@mantine/core';
+import { Typography } from '@heroui/react/typography';
+
 import { useMediaQuery } from '@mantine/hooks';
 import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
 import type { DemonstrationObject } from '@socrates/core/demonstration';
@@ -39,11 +40,11 @@ function NoteView({ view }: { view: Extract<SampledView, { kind: 'note' }> }) {
       ? t({ en: 'No data to show at this time.', zh: '当前没有可显示的数据。' })
       : t({ en: 'This view could not be drawn.', zh: '此视图无法绘制。' });
   return (
-    <Text size="sm" c="dimmed" role="note">
+    <Typography.Paragraph size="sm" color="muted" role="note">
       {label}
       {text}
       {view.detail ? ` ${view.detail}` : ''}
-    </Text>
+    </Typography.Paragraph>
   );
 }
 
@@ -112,17 +113,17 @@ function PlotView({
      axes alone would read as a broken chart, so the note says why. */
   if (view.partial && view.curves.length === 0 && view.markers.length === 0) {
     return (
-      <Text size="sm" c="dimmed">
+      <Typography.Paragraph size="sm" color="muted">
         {t({ en: 'This chart has no data to plot.', zh: '该图表没有可绘制的数据。' })}
-      </Text>
+      </Typography.Paragraph>
     );
   }
   return (
     <>
       {view.label && (
-        <Text size="sm" fw={500}>
+        <Typography.Paragraph size="sm" style={{ fontWeight: 500 }}>
           {view.label}
-        </Text>
+        </Typography.Paragraph>
       )}
       <ChartStage
         spec={spec}
@@ -131,9 +132,9 @@ function PlotView({
         selectionReadout={!compact}
       />
       {view.partial && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           {t({ en: 'Some chart elements could not be drawn.', zh: '部分图表元素无法绘制。' })}
-        </Text>
+        </Typography.Paragraph>
       )}
     </>
   );
@@ -239,9 +240,9 @@ function SceneFigure({
   return (
     <>
       {view.label && (
-        <Text size="sm" fw={500}>
+        <Typography.Paragraph size="sm" style={{ fontWeight: 500 }}>
           {view.label}
-        </Text>
+        </Typography.Paragraph>
       )}
       <svg
         ref={svgRef}
@@ -260,14 +261,14 @@ function SceneFigure({
         {nodes}
       </svg>
       {view.shapes.length === 0 && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           {t({ en: 'This scene has nothing to draw.', zh: '此场景没有可绘制的内容。' })}
-        </Text>
+        </Typography.Paragraph>
       )}
       {view.partial && view.shapes.length > 0 && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           {t({ en: 'Some scene objects could not be drawn.', zh: '部分场景对象无法绘制。' })}
-        </Text>
+        </Typography.Paragraph>
       )}
     </>
   );
@@ -280,17 +281,21 @@ function MetricsView({ view, references }: { view: Metrics; references: Referenc
   return (
     <>
       {view.label && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           {view.label}
-        </Text>
+        </Typography.Paragraph>
       )}
       <div className={styles.surfaceMetricRow} data-demonstration>
         {view.items.map((item, index) => {
           const formatted = formatMetricValue(item.value, item.digits);
           return (
             <div key={index} className={styles.surfaceMetric}>
-              {item.label && <Text className={styles.surfaceMetricLabel}>{item.label}</Text>}
-              <Text className={styles.surfaceMetricValue}>
+              {item.label && (
+                <Typography.Paragraph className={styles.surfaceMetricLabel}>
+                  {item.label}
+                </Typography.Paragraph>
+              )}
+              <Typography.Paragraph className={styles.surfaceMetricValue}>
                 {formatted}
                 {item.unit ? (
                   <>
@@ -298,16 +303,16 @@ function MetricsView({ view, references }: { view: Metrics; references: Referenc
                     <span className={styles.surfaceMetricUnit}>{item.unit}</span>
                   </>
                 ) : null}
-              </Text>
+              </Typography.Paragraph>
               {references.map(({ id, name, view: reference }) => {
                 const value = reference.items[index]?.value ?? null;
                 return (
-                  <Text key={id} size="xs" c="dimmed">
+                  <Typography.Paragraph size="xs" color="muted" key={id}>
                     {name}
                     {': '}
                     {formatMetricValue(value, item.digits)}
                     {item.unit ? ` ${item.unit}` : ''}
-                  </Text>
+                  </Typography.Paragraph>
                 );
               })}
             </div>
@@ -350,12 +355,12 @@ export function SimulationView({
           {references
             .filter((entry) => entry.view.kind === 'note')
             .map(({ id, name }) => (
-              <Text key={id} size="xs" c="dimmed" role="note">
+              <Typography.Paragraph size="xs" color="muted" key={id} role="note">
                 {t({
                   en: `${name} has no plot data at this time.`,
                   zh: `${name} 在当前时刻没有图表数据。`,
                 })}
-              </Text>
+              </Typography.Paragraph>
             ))}
         </>
       );

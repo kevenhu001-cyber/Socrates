@@ -1,7 +1,11 @@
-import { Alert } from '@openai/apps-sdk-ui/components/Alert';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
-import { Select } from '@openai/apps-sdk-ui/components/Select';
+import { Button as HeroButton } from '@heroui/react/button';
+
+import { Alert } from '../../ui/Alert';
+
+import { SegmentedControl } from '../../ui/ChoiceControls';
+
+import { Select } from '@heroui/react/select';
+import { ListBox } from '@heroui/react/list-box';
 import type { ReactNode } from 'react';
 import { useLanguage } from '../../lib/language';
 import { CheckIcon, ReloadIcon } from '../../ui/icons';
@@ -81,7 +85,6 @@ export function PreferenceSegments<T extends string>({
       value={value}
       onChange={onChange}
       size="md"
-      pill
       className={styles.segments}
     >
       {options.map((option) => (
@@ -108,28 +111,28 @@ export function PreferenceSelect<T extends string>({
 }) {
   return (
     <Select
-      id={id}
+      aria-label={label}
       value={value}
-      options={options}
-      onChange={(option) => onChange(option.value)}
-      TriggerView={(option) => (
-        <>
-          <span className={styles.srOnly}>{label}: </span>
-          {option.label}
-        </>
-      )}
-      variant="ghost"
-      pill
-      block={false}
-      triggerClassName={styles.preferenceSelect}
-      dropdownIconType="chevronDown"
-      size="md"
-      align="end"
-      listWidth={152}
-      listMinWidth={0}
-      listMaxWidth={192}
-      optionClassName={styles.preferenceOption}
-    />
+      onChange={(key) => {
+        const choice = options.find((option) => option.value === key);
+        if (choice) onChange(choice.value);
+      }}
+    >
+      <Select.Trigger id={id}>
+        <Select.Value />
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover placement="bottom end">
+        <ListBox>
+          {options.map((option) => (
+            <ListBox.Item key={option.value} id={option.value} textValue={option.label}>
+              {option.label}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          ))}
+        </ListBox>
+      </Select.Popover>
+    </Select>
   );
 }
 
@@ -158,7 +161,6 @@ export function QueryBoundary({
     return (
       <Alert
         color="danger"
-        variant="soft"
         title={t({ en: 'Could not load settings', zh: '设置加载失败' })}
         description={readErrorMessage(
           error,
@@ -166,10 +168,10 @@ export function QueryBoundary({
         )}
         actions={
           onRetry && (
-            <Button size="sm" color="secondary" variant="soft" onClick={onRetry}>
+            <HeroButton variant="secondary" size="sm" onPress={onRetry}>
               <ReloadIcon size={16} />
               {t({ en: 'Retry', zh: '重试' })}
-            </Button>
+            </HeroButton>
           )
         }
       />
@@ -200,9 +202,9 @@ export function MutationStatus({
       <div className={styles.status} data-error role="alert">
         {readErrorMessage(error, t({ en: 'Could not save. Try again.', zh: '未能保存，请重试。' }))}
         {onRetry && (
-          <Button size="sm" color="secondary" variant="soft" onClick={onRetry}>
+          <HeroButton variant="secondary" size="sm" onPress={onRetry}>
             {t({ en: 'Retry', zh: '重试' })}
-          </Button>
+          </HeroButton>
         )}
       </div>
     );

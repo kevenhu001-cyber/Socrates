@@ -1,9 +1,11 @@
-import { Box, Group, Slider, Text, type SliderProps } from '@mantine/core';
+import { Typography } from '@heroui/react/typography';
+
+import { Slider } from '@heroui/react/slider';
 import type { ReactNode } from 'react';
 import { useLanguage } from '../../../lib/language';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
-import { formatSliderValue, sliderPrecision } from './simulation/valueFormat';
+import { formatSliderValue } from './simulation/valueFormat';
 
 export default function SurfaceSlider({
   label,
@@ -27,48 +29,55 @@ export default function SurfaceSlider({
   value: number;
   onChange: (value: number) => void;
   plainText?: boolean;
-  marks?: SliderProps['marks'];
+  marks?: readonly { value: number; label?: ReactNode }[];
   continuous?: boolean;
 }>) {
   const t = useLanguage();
   const tick = (entry: number) => formatSliderValue(entry, step);
+  const ticks = marks ?? [
+    { value: min, label: tick(min) },
+    { value: min + (max - min) / 2, label: tick(min + (max - min) / 2) },
+    { value: max, label: tick(max) },
+  ];
   return (
-    <Box className={styles.surfaceControl} data-continuous={continuous || undefined}>
-      <Group justify="space-between" gap={8} align="baseline">
-        <Text className={styles.surfaceControlLabel}>
+    <div className={styles.surfaceControl} data-continuous={continuous || undefined}>
+      <div
+        className="flex flex-wrap"
+        style={{ gap: 8, alignItems: 'baseline', justifyContent: 'space-between' }}
+      >
+        <Typography.Paragraph className={styles.surfaceControlLabel}>
           {plainText ? label : <RichText inline text={label} />}
-        </Text>
+        </Typography.Paragraph>
         {readoutControl ?? (
-          <Text className={styles.surfaceControlValue}>
+          <Typography.Paragraph className={styles.surfaceControlValue}>
             {plainText ? readout : <RichText inline text={readout} />}
-          </Text>
+          </Typography.Paragraph>
         )}
-      </Group>
+      </div>
       <Slider
-        min={min}
-        max={max}
+        minValue={min}
+        maxValue={max}
         step={step}
         value={value}
-        precision={sliderPrecision(min, max, step)}
-        radius="xl"
-        label={null}
-        marks={
-          marks ?? [
-            {
-              value: min,
-              label: <span className={styles.sliderMarkStart}>{tick(min)}</span>,
-            },
-            { value: min + (max - min) / 2, label: tick(min + (max - min) / 2) },
-            {
-              value: max,
-              label: <span className={styles.sliderMarkEnd}>{tick(max)}</span>,
-            },
-          ]
-        }
-        thumbLabel={label || t({ en: 'Value', zh: '数值' })}
-        thumbValueText={readout}
-        onChange={onChange}
-      />
-    </Box>
+        aria-label={label || t({ en: 'Value', zh: '数值' })}
+        onChange={(next) => {
+          if (typeof next === 'number') onChange(next);
+        }}
+      >
+        <Slider.Track>
+          <Slider.Fill />
+          <Slider.Thumb aria-valuetext={readout} />
+        </Slider.Track>
+        {ticks.length > 0 && (
+          <Slider.Marks>
+            {ticks.map((mark) => (
+              <Slider.Mark key={mark.value} value={mark.value}>
+                {mark.label}
+              </Slider.Mark>
+            ))}
+          </Slider.Marks>
+        )}
+      </Slider>
+    </div>
   );
 }

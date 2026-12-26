@@ -1,4 +1,11 @@
-import { Select, Alert, Button, Group, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+
+import { Select } from '../../ui/Select';
+import { Alert } from '../../ui/Alert';
+
+import { Textarea, TextInput } from '../../ui/Fields';
 import { Spinner } from '../../ui/Spinner';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
@@ -203,12 +210,16 @@ export function useSlashTemplates(
         </button>
       </div>
       {templates.isError && (
-        <Text size="xs" c="dimmed" px="sm" py={6}>
+        <Typography.Paragraph
+          size="xs"
+          color="muted"
+          style={{ paddingInline: '0.75rem', paddingBlock: 6 }}
+        >
           {t({
             en: 'Your templates could not load; built-ins are shown.',
             zh: '你的模板加载失败，已显示内置模板。',
           })}
-        </Text>
+        </Typography.Paragraph>
       )}
     </div>
   );
@@ -331,9 +342,12 @@ export function TemplatesManager({ currentUserId }: { currentUserId?: string | n
       : []),
   ].map((value) => ({ value, label: t(categoryLabels[value] ?? { en: value, zh: value }) }));
   return (
-    <Stack gap="md">
-      <Stack gap="sm">
-        <Group grow wrap="nowrap" align="flex-start">
+    <div className="flex flex-col" style={{ gap: '1rem' }}>
+      <div className="flex flex-col" style={{ gap: '0.75rem' }}>
+        <div
+          className="flex gap-4 [&>*]:flex-1 [&>*]:min-w-0"
+          style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}
+        >
           <TextInput
             label={t({ en: 'Title', zh: '标题' })}
             placeholder="/summarize"
@@ -348,8 +362,11 @@ export function TemplatesManager({ currentUserId }: { currentUserId?: string | n
             maxLength={60}
             onChange={(e) => setShortcut(e.currentTarget.value.replace(/^\/+/, ''))}
           />
-        </Group>
-        <Group grow wrap="nowrap" align="flex-start">
+        </div>
+        <div
+          className="flex gap-4 [&>*]:flex-1 [&>*]:min-w-0"
+          style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}
+        >
           <Select
             label={t({ en: 'Category', zh: '分类' })}
             data={categoryOptions}
@@ -364,7 +381,7 @@ export function TemplatesManager({ currentUserId }: { currentUserId?: string | n
             maxLength={200}
             onChange={(e) => setDescription(e.currentTarget.value)}
           />
-        </Group>
+        </div>
         <Textarea
           label={t({ en: 'Prompt body', zh: '提示词正文' })}
           autosize
@@ -388,68 +405,73 @@ export function TemplatesManager({ currentUserId }: { currentUserId?: string | n
           onChange={(e) => setSystemPrompt(e.currentTarget.value)}
         />
         {save.error && <Alert color="red">{save.error.message}</Alert>}
-        <Group justify="flex-end">
+        <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
           {editing && (
-            <Button variant="subtle" size="compact-sm" onClick={reset}>
+            <HeroButton variant="ghost" size="sm" onPress={reset}>
               {t({ en: 'Cancel edit', zh: '取消编辑' })}
-            </Button>
+            </HeroButton>
           )}
-          <Button
-            size="compact-sm"
-            disabled={!title.trim() || !body.trim()}
-            loading={save.isPending}
-            onClick={() => save.mutate()}
+          <HeroButton
+            size="sm"
+            isDisabled={!title.trim() || !body.trim()}
+            isPending={save.isPending}
+            onPress={() => save.mutate()}
           >
+            {save.isPending ? <HeroSpinner size="sm" color="current" /> : null}
             {editing
               ? t({ en: 'Save changes', zh: '保存修改' })
               : t({ en: 'Add template', zh: '添加模板' })}
-          </Button>
-        </Group>
-      </Stack>
-      <Stack gap={4}>
-        <Text size="sm" fw={600}>
+          </HeroButton>
+        </div>
+      </div>
+      <div className="flex flex-col" style={{ gap: 4 }}>
+        <Typography.Paragraph size="sm" style={{ fontWeight: 600 }}>
           {t({ en: 'Your templates', zh: '我的模板' })}
-        </Text>
+        </Typography.Paragraph>
         {templates.isPending && (
           <Spinner label={t({ en: 'Loading templates', zh: '正在加载模板' })} />
         )}
         {!!mine.length &&
           mine.map((entry) => (
-            <Group key={entry.id} justify="space-between" gap="sm" wrap="nowrap">
-              <Stack gap={0} style={{ minWidth: 0 }}>
-                <Text size="sm" truncate>
+            <div
+              className="flex items-center"
+              style={{ gap: '0.75rem', justifyContent: 'space-between', flexWrap: 'nowrap' }}
+              key={entry.id}
+            >
+              <div className="flex flex-col" style={{ gap: 0, ...{ minWidth: 0 } }}>
+                <Typography.Paragraph size="sm" truncate>
                   {entry.title}
                   {entry.shortcut ? ` · /${entry.shortcut}` : ''}
-                </Text>
-                <Text size="xs" c="dimmed" truncate>
+                </Typography.Paragraph>
+                <Typography.Paragraph size="xs" color="muted" truncate>
                   {entry.description || entry.body}
-                </Text>
-              </Stack>
-              <Group gap={4} wrap="nowrap">
-                <Button variant="subtle" size="compact-sm" onClick={() => startEdit(entry)}>
+                </Typography.Paragraph>
+              </div>
+              <div className="flex items-center" style={{ gap: 4, flexWrap: 'nowrap' }}>
+                <HeroButton variant="ghost" size="sm" onPress={() => startEdit(entry)}>
                   {t({ en: 'Edit', zh: '编辑' })}
-                </Button>
-                <Button
-                  variant="subtle"
-                  color="red"
-                  size="compact-sm"
-                  loading={remove.isPending}
-                  onClick={() => remove.mutate(entry.id)}
+                </HeroButton>
+                <HeroButton
+                  variant="danger-soft"
+                  size="sm"
+                  isPending={remove.isPending}
+                  onPress={() => remove.mutate(entry.id)}
                 >
+                  {remove.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                   {t({ en: 'Delete', zh: '删除' })}
-                </Button>
-              </Group>
-            </Group>
+                </HeroButton>
+              </div>
+            </div>
           ))}
         {templates.data && !mine.length && (
-          <Text size="sm" c="dimmed">
+          <Typography.Paragraph size="sm" color="muted">
             {t({
               en: 'No templates yet. Create one above; it will appear in the / menu.',
               zh: '暂无模板，在上方新建后会出现在 / 菜单中。',
             })}
-          </Text>
+          </Typography.Paragraph>
         )}
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   );
 }

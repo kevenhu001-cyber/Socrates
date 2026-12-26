@@ -1,4 +1,10 @@
-import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Link as HeroLink } from '@heroui/react/link';
+import { Typography } from '@heroui/react/typography';
+import { Surface } from '@heroui/react/surface';
+
+import { Alert } from '../../ui/Alert';
 import {
   DirectoryEmpty,
   DirectoryHeader,
@@ -9,25 +15,14 @@ import directory from '../workspace/directory.module.css';
 import projectStyles from './ProjectsPage.module.css';
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  Alert,
-  Anchor,
-  Badge,
-  Button,
-  Group,
-  Menu,
-  Paper,
-  Skeleton,
-  Stack,
-  Text,
-  ThemeIcon,
-  Title,
-} from '@mantine/core';
+
+import { Card } from '@heroui/react/card';
+import { Badge, Skeleton } from '../../ui/Status';
+import { Menu } from '../../ui/Menu';
 import { Modal } from '../../ui/Modal';
 import { useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Link,
   useNavigate,
   useParams,
   useOutletContext,
@@ -158,7 +153,7 @@ function ProjectMenu({
   onDelete: () => void;
 }) {
   return (
-    <Menu position="bottom-end" withinPortal>
+    <Menu position="bottom-end">
       <Menu.Target>
         <IconButton aria-label={`${name}: ${t({ en: 'Project actions', zh: '项目操作' })}`}>
           <EllipsisIcon size={18} />
@@ -210,16 +205,16 @@ function ProjectCard({
             <ProjectsIcon size={16} style={{ color: color ?? undefined }} />
           </span>
           <div className={projectStyles.rowNameWrap}>
-            <Anchor
-              component={Link}
-              to={detailPath}
-              viewTransition
-              className={`${projectStyles.rowName} ${directory.interactive}`}
-              underline="never"
+            <HeroLink
+              href={detailPath}
+              routerOptions={{ viewTransition: true }}
+              className={['no-underline', `${projectStyles.rowName} ${directory.interactive}`]
+                .filter(Boolean)
+                .join(' ')}
               style={{ color: 'inherit' }}
             >
               {project.name}
-            </Anchor>
+            </HeroLink>
           </div>
         </div>
         <div className={projectStyles.rowUpdated}>
@@ -234,7 +229,10 @@ function ProjectCard({
           />
           <IconButton
             className={projectStyles.startChatButton}
-            aria-label={t({ en: `Start new chat in ${project.name}`, zh: `在“${project.name}”中开始新对话` })}
+            aria-label={t({
+              en: `Start new chat in ${project.name}`,
+              zh: `在“${project.name}”中开始新对话`,
+            })}
             disabled={startingChat}
             onClick={(event) => {
               event.stopPropagation();
@@ -253,34 +251,56 @@ function SessionRow({ session, t }: { session: SessionSummary; t: Translate }) {
   const title =
     session.title?.trim() || session.topic?.trim() || t({ en: 'Untitled chat', zh: '未命名对话' });
   return (
-    <Paper className={directory.row}>
-      <Anchor
-        component={Link}
-        to={`/chat/${encodeURIComponent(session.id)}`}
-        viewTransition
-        className={directory.interactive}
-        underline="never"
+    <Card className={directory.row}>
+      <HeroLink
+        href={`/chat/${encodeURIComponent(session.id)}`}
+        routerOptions={{ viewTransition: true }}
+        className={['no-underline', directory.interactive].filter(Boolean).join(' ')}
       >
-        <Group wrap="nowrap" align="flex-start" gap="sm">
-          <ThemeIcon size={34} radius="md" variant="light" color="gray">
+        <div
+          className="flex"
+          style={{ gap: '0.75rem', alignItems: 'flex-start', flexWrap: 'nowrap' }}
+        >
+          <Surface
+            aria-hidden="true"
+            className="inline-grid place-items-center rounded-full"
+            style={{ width: 34, height: 34 }}
+          >
             <ChatIcon size={18} />
-          </ThemeIcon>
-          <Stack gap={2} style={{ minWidth: 0 }}>
-            <Text fw={500} lineClamp={1}>
+          </Surface>
+          <div className="flex flex-col" style={{ gap: 2, ...{ minWidth: 0 } }}>
+            <Typography.Paragraph
+              style={{
+                fontWeight: 500,
+                display: '-webkit-box',
+                overflow: 'hidden',
+                WebkitBoxOrient: 'vertical',
+                WebkitLineClamp: 1,
+              }}
+            >
               {title}
-            </Text>
+            </Typography.Paragraph>
             {session.preview ? (
-              <Text size="sm" c="dimmed" lineClamp={1}>
+              <Typography.Paragraph
+                size="sm"
+                color="muted"
+                style={{
+                  display: '-webkit-box',
+                  overflow: 'hidden',
+                  WebkitBoxOrient: 'vertical',
+                  WebkitLineClamp: 1,
+                }}
+              >
                 {session.preview}
-              </Text>
+              </Typography.Paragraph>
             ) : null}
-            <Text size="xs" c="dimmed">
+            <Typography.Paragraph size="xs" color="muted">
               {formatDate(session.updatedAt || session.createdAt, t)}
-            </Text>
-          </Stack>
-        </Group>
-      </Anchor>
-    </Paper>
+            </Typography.Paragraph>
+          </div>
+        </div>
+      </HeroLink>
+    </Card>
   );
 }
 
@@ -315,46 +335,42 @@ function ProjectDetail({
   );
 
   return (
-    <Stack gap="lg">
-      <Anchor
-        component={Link}
-        to="/projects"
-        viewTransition
-        underline="never"
-        c="dimmed"
-        size="sm"
+    <div className="flex flex-col" style={{ gap: '1.25rem' }}>
+      <HeroLink
+        href="/projects"
+        routerOptions={{ viewTransition: true }}
+        className={['text-sm text-muted no-underline', undefined].filter(Boolean).join(' ')}
       >
-        <Group gap={4} component="span">
+        <span className="flex items-center flex-wrap" style={{ gap: 4 }}>
           <ArrowLeftIcon size={16} />
           {t({ en: 'All projects', zh: '所有项目' })}
-        </Group>
-      </Anchor>
+        </span>
+      </HeroLink>
 
       <DirectoryHeader
         title={project.name}
         action={
-          <Group gap="xs">
-            <SdkButton
-              color="primary"
-              pill
+          <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
+            <HeroButton
               size="lg"
-              loading={createChat.isPending}
-              onClick={() => createChat.mutate(project.id)}
+              isPending={createChat.isPending}
+              onPress={() => createChat.mutate(project.id)}
             >
+              {createChat.isPending ? <HeroSpinner size="sm" color="current" /> : null}
               <NewChatIcon size={18} />
               {t({ en: 'New chat', zh: '新对话' })}
-            </SdkButton>
+            </HeroButton>
             <ProjectMenu name={project.name} t={t} onEdit={onEdit} onDelete={onDelete} />
-          </Group>
+          </div>
         }
       />
-      <Stack gap={4}>
-        {project.description && <Text>{project.description}</Text>}
-        <Text size="xs" c="dimmed">
+      <div className="flex flex-col" style={{ gap: 4 }}>
+        {project.description && <Typography.Paragraph>{project.description}</Typography.Paragraph>}
+        <Typography.Paragraph size="xs" color="muted">
           {memoryLabel(project, t)} · {t({ en: 'Created', zh: '创建于' })}{' '}
           {formatDate(project.createdAt, t)}
-        </Text>
-      </Stack>
+        </Typography.Paragraph>
+      </div>
 
       {createChat.isError ? (
         <Alert color="red" icon={<AlertIcon size={18} />}>
@@ -362,35 +378,40 @@ function ProjectDetail({
         </Alert>
       ) : null}
 
-      <Paper withBorder radius="md" p="md">
-        <Stack gap="sm">
-          <Text fw={600}>{t({ en: 'Project instructions', zh: '项目指令' })}</Text>
+      <Card>
+        <div className="flex flex-col" style={{ gap: '0.75rem' }}>
+          <Typography.Paragraph style={{ fontWeight: 600 }}>
+            {t({ en: 'Project instructions', zh: '项目指令' })}
+          </Typography.Paragraph>
           {project.systemPrompt ? (
-            <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+            <Typography.Paragraph size="sm" style={{ ...{ whiteSpace: 'pre-wrap' } }}>
               {project.systemPrompt}
-            </Text>
+            </Typography.Paragraph>
           ) : (
-            <Text size="sm" c="dimmed">
+            <Typography.Paragraph size="sm" color="muted">
               {t({
                 en: 'No project instructions yet. Add them so every chat starts with the same context.',
                 zh: '尚未添加项目指令。添加后，每次对话都会从相同背景开始。',
               })}
-            </Text>
+            </Typography.Paragraph>
           )}
-        </Stack>
-      </Paper>
+        </div>
+      </Card>
 
-      <Stack gap="sm">
-        <Group justify="space-between">
-          <Title order={2} size="h4">
+      <div className="flex flex-col" style={{ gap: '0.75rem' }}>
+        <div
+          className="flex items-center flex-wrap gap-4"
+          style={{ justifyContent: 'space-between' }}
+        >
+          <Typography.Heading level={2}>
             {t({ en: 'Chats in this project', zh: '此项目中的对话' })}
-          </Title>
+          </Typography.Heading>
           {sessionsQuery.isSuccess ? (
             <Badge variant="light" color="gray">
               {sessions.length}
             </Badge>
           ) : null}
-        </Group>
+        </div>
         {sessionsQuery.isPending ? (
           <DirectoryRowsSkeleton
             rows={3}
@@ -402,12 +423,18 @@ function ProjectDetail({
             icon={<AlertIcon size={18} />}
             title={t({ en: 'Could not load chats', zh: '无法加载对话' })}
           >
-            <Stack gap="xs" align="flex-start">
-              <Text size="sm">{readableError(sessionsQuery.error, t)}</Text>
-              <Button size="xs" variant="light" onClick={() => void sessionsQuery.refetch()}>
+            <div className="flex flex-col" style={{ gap: '0.5rem', alignItems: 'flex-start' }}>
+              <Typography.Paragraph size="sm">
+                {readableError(sessionsQuery.error, t)}
+              </Typography.Paragraph>
+              <HeroButton
+                variant="secondary"
+                size="sm"
+                onPress={() => void sessionsQuery.refetch()}
+              >
                 {t({ en: 'Retry', zh: '重试' })}
-              </Button>
-            </Stack>
+              </HeroButton>
+            </div>
           </Alert>
         ) : sessions.length === 0 ? (
           <DirectoryEmpty
@@ -419,22 +446,22 @@ function ProjectDetail({
             })}
           />
         ) : (
-          <Stack gap={0}>
+          <div className="flex flex-col" style={{ gap: 0 }}>
             {sessions.map((session) => (
               <SessionRow key={session.id} session={session} t={t} />
             ))}
-          </Stack>
+          </div>
         )}
         {sessionsQuery.isSuccess && sessionsQuery.data?.nextCursor ? (
-          <Text size="xs" c="dimmed">
+          <Typography.Paragraph size="xs" color="muted">
             {t({
               en: 'Showing a recent window of chats. Older chats remain available from the sidebar.',
               zh: '仅显示近期的一部分对话，更早的对话仍可在侧栏中找到。',
             })}
-          </Text>
+          </Typography.Paragraph>
         ) : null}
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   );
 }
 
@@ -521,17 +548,18 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
       ? `${label} ${sort.direction === 'ascending' ? t({ en: 'Ascending', zh: '升序' }) : t({ en: 'Descending', zh: '降序' })}`
       : undefined;
     return (
-      <button
+      <HeroButton
+        variant="ghost"
         type="button"
         className={`${projectStyles.sortButton} ${key === 'updated' ? projectStyles.updatedSort : ''}`}
         aria-label={ariaLabel}
         data-active={active || undefined}
         data-direction={active ? sort.direction : undefined}
-        onClick={() => toggleSort(key)}
+        onPress={() => toggleSort(key)}
       >
         <span>{label}</span>
         {active ? <ChevronDownIcon size={16} aria-hidden /> : null}
-      </button>
+      </HeroButton>
     );
   }
 
@@ -559,17 +587,15 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
 
   const directoryHasEntries = projects.length > 0 || query.trim().length > 0;
   const createControl = directoryHasEntries ? (
-    <SdkButton
-      color="primary"
-      pill
+    <HeroButton
       size="lg"
       className={projectStyles.createButton}
       aria-label={t({ en: 'Create project', zh: '创建项目' })}
-      onClick={openCreate}
+      onPress={openCreate}
     >
       <PlusIcon size={16} />
       {t({ en: 'Create', zh: '创建' })}
-    </SdkButton>
+    </HeroButton>
   ) : null;
   const searchControl = directoryHasEntries ? (
     <DirectorySearch
@@ -577,23 +603,21 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
       value={query}
       onChange={setQuery}
       className={projectStyles.headerSearch}
-      variant="outline"
-      size="lg"
     />
   ) : null;
   const emptyDescription = (
-    <Text className={projectStyles.subtitle}>
+    <Typography.Paragraph className={projectStyles.subtitle}>
       {t({
         en: 'Create a project to keep related chats, files, and instructions together',
         zh: '创建项目，把相关对话、文件和指令整理在一起',
       })}
-    </Text>
+    </Typography.Paragraph>
   );
   const mobileIndexHeader = (
     <div className={projectStyles.mobileTopbar} data-directory-header>
-      <Title order={1} className={projectStyles.mobileTitle}>
+      <Typography.Heading level={1} className={projectStyles.mobileTitle}>
         {t({ en: 'Projects', zh: '项目' })}
-      </Title>
+      </Typography.Heading>
       {createControl}
     </div>
   );
@@ -603,26 +627,32 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
       className={`${directory.page} ${projectStyles.page}`}
       data-projects-index={!projectId || undefined}
     >
-      <Stack gap={projectId ? 'lg' : 0}>
+      <div className="flex flex-col" style={{ gap: projectId ? 'lg' : 0 }}>
         {projectId ? (
           projectsQuery.isPending ? (
-            <Stack gap="md">
+            <div className="flex flex-col" style={{ gap: '1rem' }}>
               <Skeleton height={28} width={160} />
               <Skeleton height={120} radius="md" />
               <Skeleton height={200} radius="md" />
-            </Stack>
+            </div>
           ) : projectsQuery.isError ? (
             <Alert
               color="red"
               icon={<AlertIcon size={18} />}
               title={t({ en: 'Could not load this project', zh: '无法加载此项目' })}
             >
-              <Stack gap="xs" align="flex-start">
-                <Text size="sm">{readableError(projectsQuery.error, t)}</Text>
-                <Button size="xs" variant="light" onClick={() => void projectsQuery.refetch()}>
+              <div className="flex flex-col" style={{ gap: '0.5rem', alignItems: 'flex-start' }}>
+                <Typography.Paragraph size="sm">
+                  {readableError(projectsQuery.error, t)}
+                </Typography.Paragraph>
+                <HeroButton
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => void projectsQuery.refetch()}
+                >
                   {t({ en: 'Retry', zh: '重试' })}
-                </Button>
-              </Stack>
+                </HeroButton>
+              </div>
             </Alert>
           ) : selectedProject ? (
             <ProjectDetail
@@ -640,13 +670,10 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                 zh: '它可能已被删除。请返回项目目录选择其他项目。',
               })}
               action={
-                <Button
-                  variant="light"
-                  leftSection={<ArrowLeftIcon size={16} />}
-                  onClick={() => navigate('/projects')}
-                >
+                <HeroButton variant="secondary" onPress={() => navigate('/projects')}>
+                  {<ArrowLeftIcon size={16} />}
                   {t({ en: 'Back to projects', zh: '返回项目' })}
-                </Button>
+                </HeroButton>
               }
             />
           )
@@ -656,9 +683,9 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
             {!mobile || !mobileHeaderSlot ? (
               <header className={projectStyles.indexHeader}>
                 <div className={projectStyles.titleGroup}>
-                  <Title order={1} className={projectStyles.title}>
+                  <Typography.Heading level={1} className={projectStyles.title}>
                     {t({ en: 'Projects', zh: '项目' })}
-                  </Title>
+                  </Typography.Heading>
                   {projectsQuery.isSuccess && !projects.length && emptyDescription}
                 </div>
                 <div className={projectStyles.headerActions}>
@@ -701,26 +728,29 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                   icon={<AlertIcon size={18} />}
                   title={t({ en: 'Could not load projects', zh: '无法加载项目' })}
                 >
-                  <Stack gap="xs" align="flex-start">
-                    <Text size="sm">{readableError(projectsQuery.error, t)}</Text>
-                    <Button size="xs" variant="light" onClick={() => void projectsQuery.refetch()}>
+                  <div
+                    className="flex flex-col"
+                    style={{ gap: '0.5rem', alignItems: 'flex-start' }}
+                  >
+                    <Typography.Paragraph size="sm">
+                      {readableError(projectsQuery.error, t)}
+                    </Typography.Paragraph>
+                    <HeroButton
+                      variant="secondary"
+                      size="sm"
+                      onPress={() => void projectsQuery.refetch()}
+                    >
                       {t({ en: 'Retry', zh: '重试' })}
-                    </Button>
-                  </Stack>
+                    </HeroButton>
+                  </div>
                 </Alert>
               ) : projects.length === 0 ? (
                 <div className={projectStyles.emptyArea}>
                   {mobile && mobileHeaderSlot && emptyDescription}
-                  <SdkButton
-                    color="primary"
-                    pill
-                    size="lg"
-                    className={projectStyles.createButton}
-                    onClick={openCreate}
-                  >
+                  <HeroButton size="lg" className={projectStyles.createButton} onPress={openCreate}>
                     <PlusIcon size={16} />
                     {t({ en: 'New project', zh: '新建项目' })}
-                  </SdkButton>
+                  </HeroButton>
                 </div>
               ) : sortedVisibleProjects.length === 0 ? (
                 <DirectoryEmpty
@@ -731,21 +761,24 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                     zh: '请尝试其他关键词。',
                   })}
                   action={
-                    <Group justify="center" gap="xs">
+                    <div
+                      className="flex items-center flex-wrap"
+                      style={{ gap: '0.5rem', justifyContent: 'center' }}
+                    >
                       {query.trim().length <= 80 && (
-                        <Button
-                          onClick={() => {
+                        <HeroButton
+                          onPress={() => {
                             openCreate();
                             setInitialName(query.trim());
                           }}
                         >
                           {t({ en: 'Create with this name', zh: '用此名称创建项目' })}
-                        </Button>
+                        </HeroButton>
                       )}
-                      <Button variant="subtle" onClick={() => setQuery('')}>
+                      <HeroButton variant="ghost" onPress={() => setQuery('')}>
                         {t({ en: 'Clear search', zh: '清除搜索' })}
-                      </Button>
-                    </Group>
+                      </HeroButton>
+                    </div>
                   }
                 />
               ) : (
@@ -765,7 +798,8 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                         onDelete={setDeleteTarget}
                         onStartChat={(project) => startChatMutation.mutate(project)}
                         startingChat={
-                          startChatMutation.isPending && startChatMutation.variables?.id === project.id
+                          startChatMutation.isPending &&
+                          startChatMutation.variables?.id === project.id
                         }
                       />
                     ))}
@@ -775,7 +809,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
             </div>
           </>
         )}
-      </Stack>
+      </div>
 
       <ProjectFormModal
         initialName={creatingFromSidebar || editing ? '' : initialName}
@@ -794,49 +828,53 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
         title={t({ en: 'Delete this project?', zh: '删除此项目？' })}
         centered
       >
-        <Stack gap="md">
-          <Text size="sm">
+        <div className="flex flex-col" style={{ gap: '1rem' }}>
+          <Typography.Paragraph size="sm">
             {deleteTarget
               ? t({
                   en: `Deleting “${deleteTarget.name}” permanently removes its chats, files, artifacts, and memories. This cannot be undone.`,
                   zh: `删除“${deleteTarget.name}”会永久移除它的对话、文件、产物和记忆。此操作无法撤销。`,
                 })
               : null}
-          </Text>
+          </Typography.Paragraph>
           {deleteMutation.isError ? (
             <Alert color="red" icon={<AlertIcon size={18} />}>
               {readableError(deleteMutation.error, t)}
             </Alert>
           ) : null}
           {deleteMutation.isPending ? (
-            <Group gap="xs">
+            <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
               <Spinner size="xs" />
-              <Text size="sm" c="dimmed">
+              <Typography.Paragraph size="sm" color="muted">
                 {t({ en: 'Deleting project…', zh: '正在删除项目…' })}
-              </Text>
-            </Group>
+              </Typography.Paragraph>
+            </div>
           ) : null}
-          <Group justify="flex-end" gap="sm">
-            <Button
-              variant="light"
-              onClick={() => {
+          <div
+            className="flex items-center flex-wrap"
+            style={{ gap: '0.75rem', justifyContent: 'flex-end' }}
+          >
+            <HeroButton
+              variant="secondary"
+              onPress={() => {
                 deleteMutation.reset();
                 setDeleteTarget(null);
               }}
             >
               {t({ en: 'Cancel', zh: '取消' })}
-            </Button>
-            <Button
-              color="red"
-              loading={deleteMutation.isPending}
-              onClick={() => {
+            </HeroButton>
+            <HeroButton
+              variant="danger"
+              isPending={deleteMutation.isPending}
+              onPress={() => {
                 if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
               }}
             >
+              {deleteMutation.isPending ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Delete project', zh: '删除项目' })}
-            </Button>
-          </Group>
-        </Stack>
+            </HeroButton>
+          </div>
+        </div>
       </Modal>
     </div>
   );

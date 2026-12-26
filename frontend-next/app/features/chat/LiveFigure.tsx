@@ -1,6 +1,6 @@
 import { PendingFigure } from './PendingFigure';
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useComputedColorScheme } from '@mantine/core';
+import { useResolvedAppearance } from '../../lib/display';
 import DOMPurify from 'dompurify';
 import katexUrl from 'katex/dist/katex.min.css?url';
 import { useLanguage } from '../../lib/language';
@@ -62,7 +62,7 @@ function Drawing({
   title: string;
   streaming: boolean;
 }>) {
-  const dark = useComputedColorScheme('light') === 'dark';
+  const dark = useResolvedAppearance() === 'dark';
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [ratio, setRatio] = useState(16 / 9);
   const [size, setSize] = useState('');

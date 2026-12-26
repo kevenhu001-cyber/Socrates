@@ -135,15 +135,6 @@ button.chip {
     background: var(--sc-hover);
   }
 }
-.input :global(.mantine-Textarea-input) {
-  background: var(--sc-soft);
-  border-color: var(--sc-line-soft);
-  color: var(--sc-text);
-  font-family: inherit;
-}
-.input :global(.mantine-Textarea-input:focus-visible) {
-  border-color: var(--sc-focus);
-}
 .comments {
   display: grid;
   gap: var(--sc-sp-2-5);
@@ -177,7 +168,7 @@ button.chip {
   font-size: var(--sc-fs-xs);
 }
 .feedback[data-error] {
-  color: var(--mantine-color-error);
+  color: var(--danger-soft-foreground);
 }
 .review {
   padding: var(--sc-sp-2-5);

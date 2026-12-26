@@ -1,11 +1,17 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
 import { useState } from 'react';
-import { Group, PasswordInput, Select, Stack, Text } from '@mantine/core';
+
+import { PasswordInput, Input } from '../../ui/Fields';
+import { Select } from '../../ui/Select';
+import { Alert } from '../../ui/Alert';
+
+import { Switch } from '../../ui/ChoiceControls';
 import { Modal } from '../../ui/Modal';
-import { Alert } from '@openai/apps-sdk-ui/components/Alert';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+
 import { ChevronDownIcon, KeyIcon, LinkIcon } from '../../ui/icons';
-import { Input } from '@openai/apps-sdk-ui/components/Input';
-import { Switch } from '@openai/apps-sdk-ui/components/Switch';
+
 import { PreferenceRow } from './SettingsShared';
 import styles from './settings.module.css';
 import { useLanguage } from '../../lib/language';
@@ -131,7 +137,7 @@ function ProviderEditorForm({
         void submit();
       }}
     >
-      <Stack gap="md">
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
         {mode === 'create' ? (
           <>
             <Select
@@ -146,12 +152,10 @@ function ProviderEditorForm({
               ]}
               leftSection={<ProviderMark providerId={presetId} />}
               renderOption={({ option }) => (
-                <Group gap="sm" wrap="nowrap">
-                  <ProviderMark
-                    providerId={option.value === CUSTOM_VALUE ? null : option.value}
-                  />
+                <div className="flex items-center" style={{ gap: '0.75rem', flexWrap: 'nowrap' }}>
+                  <ProviderMark providerId={option.value === CUSTOM_VALUE ? null : option.value} />
                   {option.label}
-                </Group>
+                </div>
               )}
               value={presetId}
               onChange={(value) => setPresetId(value ?? '')}
@@ -161,9 +165,7 @@ function ProviderEditorForm({
             />
             {isCustom ? (
               <div className={styles.field}>
-                <label htmlFor="provider-base-url">
-                  {t({ en: 'Base URL', zh: '接口地址' })}
-                </label>
+                <label htmlFor="provider-base-url">{t({ en: 'Base URL', zh: '接口地址' })}</label>
                 <Input
                   id="provider-base-url"
                   variant="soft"
@@ -176,26 +178,30 @@ function ProviderEditorForm({
                   required
                   onChange={(event) => setBaseUrl(event.currentTarget.value)}
                 />
-                <Text size="xs" c="dimmed">
+                <Typography.Paragraph size="xs" color="muted">
                   {t({
                     en: 'Any public endpoint that speaks the OpenAI chat completions API.',
                     zh: '任何兼容 OpenAI 对话接口的公开服务地址。',
                   })}
-                </Text>
+                </Typography.Paragraph>
               </div>
             ) : null}
           </>
         ) : provider ? (
-          <Stack gap={4}>
-            <Text size="sm" fw={600}>
+          <div className="flex flex-col" style={{ gap: 4 }}>
+            <Typography.Paragraph size="sm" style={{ fontWeight: 600 }}>
               {t({ en: 'Provider', zh: '服务商' })}
-            </Text>
-            <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+            </Typography.Paragraph>
+            <Typography.Paragraph
+              size="sm"
+              color="muted"
+              style={{ ...{ overflowWrap: 'anywhere' } }}
+            >
               {provider.url ||
                 provider.providerId ||
                 t({ en: 'Unknown provider', zh: '未知服务商' })}
-            </Text>
-          </Stack>
+            </Typography.Paragraph>
+          </div>
         ) : null}
 
         <PasswordInput
@@ -221,10 +227,10 @@ function ProviderEditorForm({
         />
 
         {mode === 'edit' && provider ? (
-          <Text size="xs" c="dimmed">
+          <Typography.Paragraph size="xs" color="muted">
             {t({ en: 'Stored key hint: ', zh: '已保存密钥提示：' })}
             <code>{provider.keyHint || '—'}…</code>
-          </Text>
+          </Typography.Paragraph>
         ) : null}
 
         <div className={styles.field}>
@@ -254,7 +260,7 @@ function ProviderEditorForm({
             {t({ en: 'Optional settings', zh: '可选设置' })}
             <ChevronDownIcon size={14} />
           </summary>
-          <Stack gap="sm">
+          <div className="flex flex-col" style={{ gap: '0.75rem' }}>
             <div className={styles.field}>
               <label htmlFor="provider-label">{t({ en: 'Connection name', zh: '连接名称' })}</label>
               <Input
@@ -298,22 +304,23 @@ function ProviderEditorForm({
               onChange={(value) => setInstantEncoding(value ?? '')}
               allowDeselect={false}
             />
-          </Stack>
+          </div>
         </details>
 
-        {formError ? <Alert color="danger" variant="soft" description={formError} /> : null}
+        {formError ? <Alert color="danger" description={formError} /> : null}
 
-        <Group justify="flex-end">
-          <Button color="secondary" variant="ghost" onClick={onClose} disabled={pending}>
+        <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
+          <HeroButton variant="ghost" onPress={onClose} isDisabled={pending}>
             {t({ en: 'Cancel', zh: '取消' })}
-          </Button>
-          <Button color="primary" type="submit" loading={pending}>
+          </HeroButton>
+          <HeroButton type="submit" isPending={pending}>
+            {pending ? <HeroSpinner size="sm" color="current" /> : null}
             {mode === 'create'
               ? t({ en: 'Add provider', zh: '添加服务商' })
               : t({ en: 'Save provider', zh: '保存服务商' })}
-          </Button>
-        </Group>
-      </Stack>
+          </HeroButton>
+        </div>
+      </div>
     </form>
   );
 }

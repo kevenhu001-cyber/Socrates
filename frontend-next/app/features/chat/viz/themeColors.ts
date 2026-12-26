@@ -38,9 +38,26 @@ function pick(entry: Fallback, dark: boolean) {
   return dark ? entry.dark : entry.light;
 }
 
+let colorContext: CanvasRenderingContext2D | null | undefined;
+
 export function readThemeColor(name: string, fallback: string) {
   if (typeof document === 'undefined') return fallback;
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  if (!value) return fallback;
+  if (!/^(?:oklch|oklab|color|color-mix)\(/.test(value)) return value;
+  if (colorContext === undefined) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    colorContext = canvas.getContext('2d', { willReadFrequently: true });
+  }
+  const context = colorContext;
+  if (!context) return fallback;
+  context.clearRect(0, 0, 1, 1);
+  context.fillStyle = fallback;
+  context.fillStyle = value;
+  context.fillRect(0, 0, 1, 1);
+  const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+  return `rgba(${red}, ${green}, ${blue}, ${alpha / 255})`;
 }
 
 function panelFallback(dark: boolean) {

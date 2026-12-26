@@ -1,6 +1,11 @@
-import { Group, NativeSelect, Stack, Table, Text, TextInput } from '@mantine/core';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Select as HeroSelectField } from '../../../../ui/Select';
+import { Typography } from '@heroui/react/typography';
+import { Table } from '@heroui/react/table';
+import { TextInput } from '../../../../ui/Fields';
+
+import { SegmentedControl } from '../../../../ui/ChoiceControls';
+
 import type { DemonstrationParameter } from '@socrates/core/demonstration';
 import { useEffect, useRef, useState } from 'react';
 import { downloadCsvRows } from '../../../../lib/download';
@@ -438,12 +443,11 @@ export default function ParameterScan({
   const ys2d = config2d ? scanAxis(config2d.yMin, config2d.yMax, config2d.yCount) : [];
 
   return (
-    <Stack gap="sm">
+    <div className="flex flex-col" style={{ gap: '0.75rem' }}>
       {can2d && (
         <div className={styles.scanHeader}>
           <SegmentedControl
             size="sm"
-            pill
             value={mode}
             disabled={busy}
             aria-label={t({ en: 'Scan dimensions', zh: '扫描维度' })}
@@ -466,33 +470,42 @@ export default function ParameterScan({
 
       {mode === '1d' ? (
         <>
-          <Group grow align="start">
-            <NativeSelect
-              variant="filled"
-              label={t({ en: 'Parameter', zh: '扫描参数' })}
-              value={oneParameter.id}
-              data={adjustable.map(({ id, label }) => ({ value: id, label: label || id }))}
-              onChange={(event) => {
-                const next = adjustable.find(({ id }) => id === event.currentTarget.value);
+          <div
+            className="flex flex-wrap gap-4 [&>*]:flex-1 [&>*]:min-w-0"
+            style={{ alignItems: 'start' }}
+          >
+            <HeroSelectField
+              allowDeselect={false}
+              onChange={(key) => {
+                const next = adjustable.find(({ id }) => id === key);
                 if (!next) return;
                 setOneParameterId(next.id);
                 setOneMin(String(next.min));
                 setOneMax(String(next.max));
                 setError('');
               }}
+              label={t({ en: 'Parameter', zh: '扫描参数' })}
+              value={oneParameter.id}
+              data={adjustable.map(({ id, label }) => ({ value: id, label: label || id }))}
             />
-            <NativeSelect
-              variant="filled"
+            <HeroSelectField
+              allowDeselect={false}
+              onChange={(next) => {
+                if (next === null) return;
+                setSelection1(next);
+              }}
               label={t({ en: 'Metric', zh: '观察指标' })}
               value={metricKey(oneMetric)}
               data={metrics.map((entry) => ({
                 value: metricKey(entry),
                 label: metricName(entry),
               }))}
-              onChange={(event) => setSelection1(event.currentTarget.value)}
             />
-          </Group>
-          <Group grow align="start">
+          </div>
+          <div
+            className="flex flex-wrap gap-4 [&>*]:flex-1 [&>*]:min-w-0"
+            style={{ alignItems: 'start' }}
+          >
             <TextInput
               variant="filled"
               label={t({ en: 'From', zh: '起始值' })}
@@ -511,28 +524,34 @@ export default function ParameterScan({
               value={oneCount}
               onChange={(event) => setOneCount(event.currentTarget.value)}
             />
-          </Group>
+          </div>
         </>
       ) : (
         <>
-          <NativeSelect
-            variant="filled"
+          <HeroSelectField
+            allowDeselect={false}
+            onChange={(next) => {
+              if (next === null) return;
+              setSelection2(next);
+            }}
             label={t({ en: 'Metric', zh: '观察指标' })}
             value={metricKey(twoMetric)}
             data={metrics.map((entry) => ({
               value: metricKey(entry),
               label: metricName(entry),
             }))}
-            onChange={(event) => setSelection2(event.currentTarget.value)}
           />
           <div className={styles.axisColumns}>
             <div className={styles.axisColumn}>
-              <NativeSelect
-                variant="filled"
+              <HeroSelectField
+                allowDeselect={false}
+                onChange={(next) => {
+                  if (next === null) return;
+                  changeX(next);
+                }}
                 label={t({ en: 'Horizontal (X)', zh: '横轴参数（X）' })}
                 value={xParameter.id}
                 data={adjustable.map(({ id, label }) => ({ value: id, label: label || id }))}
-                onChange={(event) => changeX(event.currentTarget.value)}
               />
               <div className={styles.axisFields}>
                 <TextInput
@@ -568,12 +587,15 @@ export default function ParameterScan({
               </div>
             </div>
             <div className={styles.axisColumn}>
-              <NativeSelect
-                variant="filled"
+              <HeroSelectField
+                allowDeselect={false}
+                onChange={(next) => {
+                  if (next === null) return;
+                  changeY(next);
+                }}
                 label={t({ en: 'Vertical (Y)', zh: '纵轴参数（Y）' })}
                 value={yParameter.id}
                 data={adjustable.map(({ id, label }) => ({ value: id, label: label || id }))}
-                onChange={(event) => changeY(event.currentTarget.value)}
               />
               <div className={styles.axisFields}>
                 <TextInput
@@ -612,13 +634,12 @@ export default function ParameterScan({
         </>
       )}
 
-      <Group gap="xs" wrap="wrap">
-        <Button
-          type="button"
+      <div className="flex items-center" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
+        <HeroButton
           size="sm"
-          color="primary"
-          disabled={busy}
-          onClick={mode === '1d' ? runOne : runTwo}
+          type="button"
+          isDisabled={busy}
+          onPress={mode === '1d' ? runOne : runTwo}
         >
           {mode === '1d'
             ? t({
@@ -629,28 +650,27 @@ export default function ParameterScan({
                 en: `Scan grid at ${formatValue(input.time, 6)} s`,
                 zh: `在 ${formatValue(input.time, 6)} 秒扫描网格`,
               })}
-        </Button>
+        </HeroButton>
         {repeatInitial && !activeResult && (
-          <Button
-            type="button"
-            size="sm"
+          <HeroButton
             variant="ghost"
-            color="secondary"
-            disabled={busy}
-            onClick={() => {
+            size="sm"
+            type="button"
+            isDisabled={busy}
+            onPress={() => {
               if (mode === '1d' && initialOne) run('1d', initialOne);
               else if (mode === '2d' && initialTwo) run('2d', initialTwo);
             }}
           >
             {t({ en: 'Repeat saved scan', zh: '复现已保存的扫描' })}
-          </Button>
+          </HeroButton>
         )}
         {busy && (
-          <Button type="button" size="sm" variant="ghost" color="secondary" onClick={clearWorker}>
+          <HeroButton variant="ghost" size="sm" type="button" onPress={clearWorker}>
             {t({ en: 'Cancel scan', zh: '取消扫描' })}
-          </Button>
+          </HeroButton>
         )}
-      </Group>
+      </div>
       {busy && (
         <FigureStatus>
           {progress
@@ -670,16 +690,16 @@ export default function ParameterScan({
         </FigureStatus>
       )}
       {error && (
-        <Text role="alert" size="sm">
+        <Typography.Paragraph size="sm" role="alert">
           {error}
-        </Text>
+        </Typography.Paragraph>
       )}
 
       {mode === '1d' && result1d && measured1d && scanned1d && (
         <>
-          <Text size="sm" fw={500}>
+          <Typography.Paragraph size="sm" style={{ fontWeight: 500 }}>
             {metricName(measured1d)} · {formatValue(result1d.request.time, 6)} s
-          </Text>
+          </Typography.Paragraph>
           {finite1d.length > 0 &&
             Number.isFinite(bottom - padding) &&
             Number.isFinite(top + padding) && (
@@ -702,40 +722,39 @@ export default function ParameterScan({
                 }}
               />
             )}
-          <Table.ScrollContainer minWidth={260}>
-            <Table>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>{axisTitle(scanned1d)}</Table.Th>
-                  <Table.Th>{t({ en: 'Time (s)', zh: '时间（秒）' })}</Table.Th>
-                  <Table.Th>{metricTitle(measured1d)}</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {result1d.points.map(({ x, time, value, note }) => (
-                  <Table.Tr key={x}>
-                    <Table.Td>{formatValue(x, 8)}</Table.Td>
-                    <Table.Td>{formatValue(time, 6)}</Table.Td>
-                    <Table.Td>
-                      {value === null ? '—' : formatValue(value, 8)}
-                      {note && (
-                        <Text size="xs" c="dimmed">
-                          {note}
-                        </Text>
-                      )}
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
-          <Group>
-            <Button
-              type="button"
-              size="sm"
+          <Table>
+            <Table.ScrollContainer>
+              <Table.Content aria-label={t({ en: 'Simulation results', zh: '模拟结果' })}>
+                <Table.Header>
+                  <Table.Column isRowHeader>{axisTitle(scanned1d)}</Table.Column>
+                  <Table.Column>{t({ en: 'Time (s)', zh: '时间（秒）' })}</Table.Column>
+                  <Table.Column>{metricTitle(measured1d)}</Table.Column>
+                </Table.Header>
+                <Table.Body>
+                  {result1d.points.map(({ x, time, value, note }) => (
+                    <Table.Row key={x}>
+                      <Table.Cell>{formatValue(x, 8)}</Table.Cell>
+                      <Table.Cell>{formatValue(time, 6)}</Table.Cell>
+                      <Table.Cell>
+                        {value === null ? '—' : formatValue(value, 8)}
+                        {note && (
+                          <Typography.Paragraph size="xs" color="muted">
+                            {note}
+                          </Typography.Paragraph>
+                        )}
+                      </Table.Cell>
+                    </Table.Row>
+                  ))}
+                </Table.Body>
+              </Table.Content>
+            </Table.ScrollContainer>
+          </Table>
+          <div className="flex items-center flex-wrap gap-4">
+            <HeroButton
               variant="ghost"
-              color="secondary"
-              onClick={() =>
+              size="sm"
+              type="button"
+              onPress={() =>
                 downloadCsvRows(`${title}-scan`, [
                   [
                     'parameter',
@@ -765,23 +784,23 @@ export default function ParameterScan({
               }
             >
               {t({ en: 'Export scan CSV', zh: '导出扫描 CSV' })}
-            </Button>
-          </Group>
+            </HeroButton>
+          </div>
         </>
       )}
 
       {mode === '2d' && result2d && config2d && measured2d && scannedX && scannedY && (
         <>
-          <Text size="sm" fw={500}>
+          <Typography.Paragraph size="sm" style={{ fontWeight: 500 }}>
             {metricName(measured2d)} · {formatValue(result2d.request.time, 6)} s
-          </Text>
+          </Typography.Paragraph>
           {result2d.points.some(({ time }) => time !== result2d.request.time) && (
-            <Text size="xs" c="dimmed">
+            <Typography.Paragraph size="xs" color="muted">
               {t({
                 en: 'Some runs ended early; cells show their actual time.',
                 zh: '部分方案提前结束，单元格显示实际到达时间。',
               })}
-            </Text>
+            </Typography.Paragraph>
           )}
           <ParameterHeatmap
             key={JSON.stringify(config2d)}
@@ -800,13 +819,12 @@ export default function ParameterScan({
               y: input.values[scannedY.id] ?? scannedY.value,
             }}
           />
-          <Group>
-            <Button
-              type="button"
-              size="sm"
+          <div className="flex items-center flex-wrap gap-4">
+            <HeroButton
               variant="ghost"
-              color="secondary"
-              onClick={() =>
+              size="sm"
+              type="button"
+              onPress={() =>
                 downloadCsvRows(`${title}-scan-2d`, [
                   [
                     'x_parameter',
@@ -838,10 +856,10 @@ export default function ParameterScan({
               }
             >
               {t({ en: 'Export scan CSV', zh: '导出扫描 CSV' })}
-            </Button>
-          </Group>
+            </HeroButton>
+          </div>
         </>
       )}
-    </Stack>
+    </div>
   );
 }

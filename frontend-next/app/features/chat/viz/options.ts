@@ -1,5 +1,5 @@
 /* Theme-aware ECharts options derived from normalized visualization specs. */
-import { isLightColor, toRgba } from '@mantine/core';
+import { color as chartColor } from 'echarts/core';
 import { numericLineAxis } from '@socrates/core/visualizationNormalize';
 import {
   derivative,
@@ -596,15 +596,15 @@ function heatmapChartOption(
   let heatMax = Math.max.apply(null, heatValues);
   if (heatMin === heatMax) heatMax = heatMin + 1;
   const ramp = [colors.surface, colors.primary];
-  const [start, end] = ramp.map(toRgba);
+  const [start, end] = ramp.map((value) => chartColor.parse(value) ?? [127, 127, 127]);
   const showLabels = xCategories.length * yCategories.length <= 80;
   // Check actual cell luminance: the theme's high end can be pale blue.
   const cellInk = (value: number) => {
     const t = (value - heatMin) / (heatMax - heatMin);
-    const channels = (['r', 'g', 'b'] as const).map((key) =>
-      Math.round(start[key] + t * (end[key] - start[key])),
+    const channels = [0, 1, 2].map((index) =>
+      Math.round(start[index] + t * (end[index] - start[index])),
     );
-    return isLightColor('rgb(' + channels.join(',') + ')') ? '#000000' : '#ffffff';
+    return chartColor.lum('rgb(' + channels.join(',') + ')', 1) > 0.5 ? '#000000' : '#ffffff';
   };
   return {
     backgroundColor: 'transparent',

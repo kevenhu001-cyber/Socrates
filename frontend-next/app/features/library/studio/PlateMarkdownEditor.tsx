@@ -4,7 +4,8 @@ import { LinkPlugin } from '@platejs/link/react';
 import { ListPlugin } from '@platejs/list-classic/react';
 import { MarkdownPlugin, deserializeMd, serializeMd } from '@platejs/markdown';
 import { TablePlugin } from '@platejs/table/react';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+
+import { Button } from '../../../ui/Button';
 import { KEYS, type Value } from 'platejs';
 import {
   Plate,

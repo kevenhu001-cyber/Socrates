@@ -1,17 +1,15 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { CopyAction } from '../../ui/BrowserActions';
+import { Typography } from '@heroui/react/typography';
 import { settingFields } from './settingFields';
 import styles from './settings.module.css';
 import { useState } from 'react';
-import {
-  Alert,
-  Button,
-  Checkbox,
-  Code,
-  CopyButton,
-  Group,
-  Stack,
-  Text,
-  TextInput,
-} from '@mantine/core';
+
+import { Alert } from '../../ui/Alert';
+
+import { Checkbox } from '../../ui/ChoiceControls';
+import { TextInput } from '../../ui/Fields';
 import { Modal } from '../../ui/Modal';
 import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
@@ -175,13 +173,13 @@ function MintAgentKeyModal({
           void submit();
         }}
       >
-        <Stack gap="md">
-          <Text size="sm" c="dimmed">
+        <div className="flex flex-col" style={{ gap: '1rem' }}>
+          <Typography.Paragraph size="sm" color="muted">
             {t({
               en: 'Agent keys are long-lived credentials for headless agents. The full secret is shown once and stored only as a hash.',
               zh: '代理密钥用于无界面代理，是长期凭证。完整密钥只显示一次，服务器只保存哈希。',
             })}
-          </Text>
+          </Typography.Paragraph>
           <TextInput
             variant="filled"
             label={t({ en: 'Label', zh: '名称' })}
@@ -200,22 +198,22 @@ function MintAgentKeyModal({
             value={scopes}
             onChange={setScopes}
           >
-            <Stack gap="xs" mt="xs">
+            <div className="flex flex-col" style={{ gap: '0.5rem', marginTop: '0.5rem' }}>
               {AGENT_SCOPES.map((scope) => (
                 <Checkbox
                   key={scope.value}
                   value={scope.value}
                   label={
                     <div>
-                      <Text size="sm">{t(scope.label)}</Text>
-                      <Text size="xs" c="dimmed">
+                      <Typography.Paragraph size="sm">{t(scope.label)}</Typography.Paragraph>
+                      <Typography.Paragraph size="xs" color="muted">
                         {t(scope.description)}
-                      </Text>
+                      </Typography.Paragraph>
                     </div>
                   }
                 />
               ))}
-            </Stack>
+            </div>
           </Checkbox.Group>
           <TextInput
             variant="filled"
@@ -229,19 +227,20 @@ function MintAgentKeyModal({
             onChange={(event) => setExpiresAt(event.currentTarget.value)}
           />
           {error ? (
-            <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
+            <Alert color="red" icon={<AlertIcon size={18} />}>
               {error}
             </Alert>
           ) : null}
-          <Group justify="flex-end">
-            <Button variant="subtle" onClick={close} disabled={createKey.isPending}>
+          <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
+            <HeroButton variant="ghost" onPress={close} isDisabled={createKey.isPending}>
               {t({ en: 'Cancel', zh: '取消' })}
-            </Button>
-            <Button type="submit" loading={createKey.isPending}>
+            </HeroButton>
+            <HeroButton type="submit" isPending={createKey.isPending}>
+              {createKey.isPending ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Create key', zh: '创建密钥' })}
-            </Button>
-          </Group>
-        </Stack>
+            </HeroButton>
+          </div>
+        </div>
       </form>
     </Modal>
   );
@@ -262,41 +261,43 @@ function AgentKeyCredentialModal({
       title={t({ en: 'Copy the agent key now', zh: '请立即复制代理密钥' })}
       centered
     >
-      <Stack gap="md">
-        <Alert color="orange" variant="light" icon={<AlertIcon size={18} />}>
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
+        <Alert color="orange" icon={<AlertIcon size={18} />}>
           {t({
             en: 'This is the only time the full credential is shown. Store it somewhere safe; it cannot be recovered later.',
             zh: '这是唯一一次显示完整凭证。请妥善保存，之后无法恢复。',
           })}
         </Alert>
-        <Code block style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'all' }}>
+        <Typography.Code
+          className="block whitespace-pre-wrap"
+          style={{ ...{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'all' } }}
+        >
           {created?.credential ?? ''}
-        </Code>
+        </Typography.Code>
         {created ? (
-          <Group justify="space-between">
-            <Text size="xs" c="dimmed">
+          <div
+            className="flex items-center flex-wrap gap-4"
+            style={{ justifyContent: 'space-between' }}
+          >
+            <Typography.Paragraph size="xs" color="muted">
               {created.keyId}
-            </Text>
-            <CopyButton value={created.credential}>
+            </Typography.Paragraph>
+            <CopyAction value={created.credential}>
               {({ copied, copy }) => (
-                <Button
-                  variant="subtle"
-                  color="gray"
-                  leftSection={copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-                  onClick={copy}
-                >
+                <HeroButton variant="ghost" onPress={copy}>
+                  {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
                   {copied
                     ? t({ en: 'Copied', zh: '已复制' })
                     : t({ en: 'Copy credential', zh: '复制凭证' })}
-                </Button>
+                </HeroButton>
               )}
-            </CopyButton>
-          </Group>
+            </CopyAction>
+          </div>
         ) : null}
-        <Group justify="flex-end">
-          <Button onClick={onClose}>{t({ en: 'Done', zh: '完成' })}</Button>
-        </Group>
-      </Stack>
+        <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
+          <HeroButton onPress={onClose}>{t({ en: 'Done', zh: '完成' })}</HeroButton>
+        </div>
+      </div>
     </Modal>
   );
 }
@@ -313,7 +314,7 @@ export function PermissionsSettingsSection() {
   const rows = keys.data?.keys ?? [];
 
   return (
-    <Stack gap="md">
+    <div className="flex flex-col" style={{ gap: '1rem' }}>
       <SettingsSection
         title={t(settingFields.agentAccess.label)}
         description={t({
@@ -321,19 +322,15 @@ export function PermissionsSettingsSection() {
           zh: '用于无界面代理的受限凭证。每个密钥仅限你授予的权限范围，并可随时撤销。',
         })}
         action={
-          <Button
-            size="xs"
-            leftSection={<PlusIcon size={16} />}
-            disabled={!account.data}
-            onClick={() => setMintOpen(true)}
-          >
+          <HeroButton size="sm" isDisabled={!account.data} onPress={() => setMintOpen(true)}>
+            {<PlusIcon size={16} />}
             {t({ en: 'Create agent key', zh: '创建代理密钥' })}
-          </Button>
+          </HeroButton>
         }
       >
-        <Stack gap="md">
+        <div className="flex flex-col" style={{ gap: '1rem' }}>
           {!account.isPending && !account.data ? (
-            <Alert color="gray" variant="light" icon={<AlertIcon size={18} />}>
+            <Alert color="gray" icon={<AlertIcon size={18} />}>
               {t({
                 en: 'Sign in to create and manage agent keys.',
                 zh: '登录后可创建和管理代理密钥。',
@@ -347,32 +344,39 @@ export function PermissionsSettingsSection() {
               loadingLabel={t({ en: 'Loading agent keys', zh: '正在加载代理密钥' })}
             >
               {rows.length === 0 ? (
-                <Stack gap={4}>
-                  <Text size="sm" c="dimmed">
+                <div className="flex flex-col" style={{ gap: 4 }}>
+                  <Typography.Paragraph size="sm" color="muted">
                     {t({ en: 'No agent keys yet.', zh: '还没有代理密钥。' })}
-                  </Text>
-                  <Text size="xs" c="dimmed">
+                  </Typography.Paragraph>
+                  <Typography.Paragraph size="xs" color="muted">
                     {t({
                       en: 'A new key’s full credential is shown once in the next dialog.',
                       zh: '新密钥的完整凭证会在下一个对话框中显示一次。',
                     })}
-                  </Text>
-                </Stack>
+                  </Typography.Paragraph>
+                </div>
               ) : (
-                <Stack gap="xs">
+                <div className="flex flex-col" style={{ gap: '0.5rem' }}>
                   {rows.map((key) => {
                     const status = keyStatus(key);
                     return (
-                      <Group
+                      <div
+                        className={['flex gap-4', styles.record].filter(Boolean).join(' ')}
+                        style={{
+                          alignItems: 'flex-start',
+                          justifyContent: 'space-between',
+                          flexWrap: 'nowrap',
+                        }}
                         key={key.id}
-                        justify="space-between"
-                        align="flex-start"
-                        wrap="nowrap"
-                        className={styles.record}
                       >
-                        <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
-                          <Group gap="xs">
-                            <Text fw={500}>{key.label}</Text>
+                        <div
+                          className="flex flex-col"
+                          style={{ gap: 4, ...{ flex: 1, minWidth: 0 } }}
+                        >
+                          <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
+                            <Typography.Paragraph style={{ fontWeight: 500 }}>
+                              {key.label}
+                            </Typography.Paragraph>
                             <span
                               className={styles.statusTag}
                               data-tone={
@@ -389,15 +393,15 @@ export function PermissionsSettingsSection() {
                                   ? t({ en: 'Expired', zh: '已过期' })
                                   : t({ en: 'Revoked', zh: '已撤销' })}
                             </span>
-                          </Group>
-                          <Text size="xs" c="dimmed">
+                          </div>
+                          <Typography.Paragraph size="xs" color="muted">
                             <KeyIcon size={12} style={{ verticalAlign: -1, marginInlineEnd: 4 }} />
                             <code>{key.keyId}</code>
-                          </Text>
+                          </Typography.Paragraph>
                           <span className={styles.scopeList}>
                             {key.scopes.map(scopeLabel).join(' · ')}
                           </span>
-                          <Text size="xs" c="dimmed">
+                          <Typography.Paragraph size="xs" color="muted">
                             {t({ en: 'Created ', zh: '创建于 ' })}
                             {formatDateTime(key.createdAt)}
                             {key.lastUsedAt
@@ -406,8 +410,8 @@ export function PermissionsSettingsSection() {
                             {key.expiresAt
                               ? ` · ${t({ en: 'expires ', zh: '到期 ' })}${formatDateTime(key.expiresAt)}`
                               : ''}
-                          </Text>
-                        </Stack>
+                          </Typography.Paragraph>
+                        </div>
                         {status === 'active' ? (
                           <ActionHint label={t({ en: 'Revoke key', zh: '撤销密钥' })}>
                             <IconButton
@@ -424,14 +428,14 @@ export function PermissionsSettingsSection() {
                             </IconButton>
                           </ActionHint>
                         ) : null}
-                      </Group>
+                      </div>
                     );
                   })}
-                </Stack>
+                </div>
               )}
             </QueryBoundary>
           )}
-        </Stack>
+        </div>
       </SettingsSection>
 
       <MintAgentKeyModal
@@ -447,38 +451,39 @@ export function PermissionsSettingsSection() {
         title={t({ en: 'Revoke agent key?', zh: '撤销代理密钥？' })}
         centered
       >
-        <Stack gap="md">
-          <Text size="sm">
+        <div className="flex flex-col" style={{ gap: '1rem' }}>
+          <Typography.Paragraph size="sm">
             {t({
               en: 'Any agent using this credential will lose access immediately.',
               zh: '任何使用此凭证的代理都会立即失去访问权限。',
             })}
-          </Text>
+          </Typography.Paragraph>
           {revokeKey.isError && (
-            <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
+            <Alert color="red" icon={<AlertIcon size={18} />}>
               {readErrorMessage(
                 revokeKey.error,
                 t({ en: 'Could not revoke this key.', zh: '未能撤销此密钥。' }),
               )}
             </Alert>
           )}
-          <Group justify="flex-end">
-            <Button variant="subtle" onClick={() => setRevokeTarget(null)}>
+          <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
+            <HeroButton variant="ghost" onPress={() => setRevokeTarget(null)}>
               {t({ en: 'Cancel', zh: '取消' })}
-            </Button>
-            <Button
-              color="red"
-              loading={revokeKey.isPending}
-              onClick={() => {
+            </HeroButton>
+            <HeroButton
+              variant="danger"
+              isPending={revokeKey.isPending}
+              onPress={() => {
                 if (revokeTarget)
                   revokeKey.mutate(revokeTarget.id, { onSuccess: () => setRevokeTarget(null) });
               }}
             >
+              {revokeKey.isPending ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Revoke key', zh: '撤销密钥' })}
-            </Button>
-          </Group>
-        </Stack>
+            </HeroButton>
+          </div>
+        </div>
       </Modal>
-    </Stack>
+    </div>
   );
 }

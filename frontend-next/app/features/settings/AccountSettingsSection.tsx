@@ -1,17 +1,13 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
 import { settingFields } from './settingFields';
 import { useRef, useState } from 'react';
-import {
-  Alert,
-  Badge,
-  Center,
-  Group,
-  Progress,
-  SimpleGrid,
-  Stack,
-  Text,
-  TextInput,
-} from '@mantine/core';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+
+import { Badge, Progress } from '../../ui/Status';
+import { Alert } from '../../ui/Alert';
+import { TextInput } from '../../ui/Fields';
+
 import { ActionHint } from '../../ui/ActionHint';
 import { AlertIcon, PencilIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
@@ -51,20 +47,19 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
         <div className={styles.nameDisplay}>
           <span className={styles.detailValue}>{user.displayName || '—'}</span>
           <ActionHint label={editLabel}>
-            <Button
-              ref={editButton}
-              color="secondary"
+            <HeroButton
               variant="ghost"
               size="lg"
-              uniform
+              ref={editButton}
+              isIconOnly
               aria-label={editLabel}
-              onClick={() => {
+              onPress={() => {
                 updateProfile.reset();
                 setDraft(user.displayName ?? '');
               }}
             >
               <PencilIcon size={16} />
-            </Button>
+            </HeroButton>
           </ActionHint>
         </div>
       ) : (
@@ -95,32 +90,31 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
             disabled={updateProfile.isPending}
             onChange={(event) => setDraft(event.currentTarget.value)}
           />
-          <Button
-            type="button"
-            color="secondary"
+          <HeroButton
             variant="ghost"
             size="sm"
-            disabled={updateProfile.isPending}
-            onClick={finishEditing}
+            type="button"
+            isDisabled={updateProfile.isPending}
+            onPress={finishEditing}
           >
             {t({ en: 'Cancel', zh: '取消' })}
-          </Button>
-          <Button
-            type="submit"
-            color="primary"
+          </HeroButton>
+          <HeroButton
             size="sm"
-            disabled={!canSave}
-            loading={updateProfile.isPending}
+            type="submit"
+            isDisabled={!canSave}
+            isPending={updateProfile.isPending}
           >
+            {updateProfile.isPending ? <HeroSpinner size="sm" color="current" /> : null}
             {t({ en: 'Save', zh: '保存' })}
-          </Button>
+          </HeroButton>
           {updateProfile.isError && (
-            <Text role="alert" size="sm" className="scTextDanger">
+            <Typography.Paragraph size="sm" className="scTextDanger" role="alert">
               {readErrorMessage(
                 updateProfile.error,
                 t({ en: 'Could not save the display name.', zh: '未能保存显示名称。' }),
               )}
-            </Text>
+            </Typography.Paragraph>
           )}
         </form>
       )}
@@ -153,66 +147,88 @@ function UsageSection({ enabled }: { enabled: boolean }) {
         loadingLabel={t({ en: 'Loading plan and usage', zh: '正在加载方案与用量' })}
       >
         {usage.data ? (
-          <Stack gap="md" className={styles.usageGroup} data-slot="settings-usage-group">
-            <Group justify="space-between" align="flex-start">
+          <div
+            className={['flex flex-col', styles.usageGroup].filter(Boolean).join(' ')}
+            style={{ gap: '1rem' }}
+            data-slot="settings-usage-group"
+          >
+            <div
+              className="flex flex-wrap gap-4"
+              style={{ alignItems: 'flex-start', justifyContent: 'space-between' }}
+            >
               <div>
-                <Text fw={600}>{usage.data.plan.name}</Text>
-                <Text size="sm" c="dimmed">
+                <Typography.Paragraph style={{ fontWeight: 600 }}>
+                  {usage.data.plan.name}
+                </Typography.Paragraph>
+                <Typography.Paragraph size="sm" color="muted">
                   {usage.data.plan.price === 0
                     ? t({ en: 'Free plan', zh: '免费方案' })
                     : `$${usage.data.plan.price} / ${t({ en: 'month', zh: '月' })}`}
-                </Text>
+                </Typography.Paragraph>
               </div>
               {usage.data.user.cancelAtPeriodEnd ? (
                 <Badge color="orange" variant="light">
                   {t({ en: 'Cancels at period end', zh: '到期后取消' })}
                 </Badge>
               ) : null}
-            </Group>
+            </div>
 
             <div>
-              <Group justify="space-between" mb={6}>
-                <Text size="sm">{t({ en: 'Token usage', zh: 'Token 用量' })}</Text>
-                <Text size="sm" c="dimmed">
+              <div
+                className="flex items-center flex-wrap gap-4"
+                style={{ marginBottom: 6, justifyContent: 'space-between' }}
+              >
+                <Typography.Paragraph size="sm">
+                  {t({ en: 'Token usage', zh: 'Token 用量' })}
+                </Typography.Paragraph>
+                <Typography.Paragraph size="sm" color="muted">
                   {formatNumber(usage.data.usage.beagleUsed)} /{' '}
                   {formatNumber(usage.data.usage.beagleLimit)}
-                </Text>
-              </Group>
+                </Typography.Paragraph>
+              </div>
               <Progress
                 value={percent(usage.data.usage.beagleUsed, usage.data.usage.beagleLimit)}
                 size="lg"
-                radius="xl"
               />
             </div>
 
-            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
-              <Stack gap={2}>
-                <Text size="xs" c="dimmed">
+            <div
+              className="grid grid-cols-1 sm:grid-cols-[repeat(var(--columns),minmax(0,1fr))]"
+              style={{ '--columns': 3, gap: '0.75rem' } as React.CSSProperties}
+            >
+              <div className="flex flex-col" style={{ gap: 2 }}>
+                <Typography.Paragraph size="xs" color="muted">
                   {t({ en: 'Sessions', zh: '对话数' })}
-                </Text>
-                <Text fw={600}>{formatNumber(usage.data.usage.sessionCount)}</Text>
-              </Stack>
-              <Stack gap={2}>
-                <Text size="xs" c="dimmed">
+                </Typography.Paragraph>
+                <Typography.Paragraph style={{ fontWeight: 600 }}>
+                  {formatNumber(usage.data.usage.sessionCount)}
+                </Typography.Paragraph>
+              </div>
+              <div className="flex flex-col" style={{ gap: 2 }}>
+                <Typography.Paragraph size="xs" color="muted">
                   {t({ en: 'Providers', zh: '服务商' })}
-                </Text>
-                <Text fw={600}>{formatNumber(usage.data.usage.providerCount)}</Text>
-              </Stack>
-              <Stack gap={2}>
-                <Text size="xs" c="dimmed">
+                </Typography.Paragraph>
+                <Typography.Paragraph style={{ fontWeight: 600 }}>
+                  {formatNumber(usage.data.usage.providerCount)}
+                </Typography.Paragraph>
+              </div>
+              <div className="flex flex-col" style={{ gap: 2 }}>
+                <Typography.Paragraph size="xs" color="muted">
                   {t({ en: 'Graph nodes', zh: '图谱节点' })}
-                </Text>
-                <Text fw={600}>{formatNumber(usage.data.usage.graphNodes)}</Text>
-              </Stack>
-            </SimpleGrid>
+                </Typography.Paragraph>
+                <Typography.Paragraph style={{ fontWeight: 600 }}>
+                  {formatNumber(usage.data.usage.graphNodes)}
+                </Typography.Paragraph>
+              </div>
+            </div>
 
             {usage.data.user.subscriptionEnd ? (
-              <Text size="sm" c="dimmed">
+              <Typography.Paragraph size="sm" color="muted">
                 {t({ en: 'Renews ', zh: '续期：' })}
                 {formatDate(usage.data.user.subscriptionEnd)}
-              </Text>
+              </Typography.Paragraph>
             ) : null}
-          </Stack>
+          </div>
         ) : null}
       </QueryBoundary>
     </SettingsSection>
@@ -232,40 +248,35 @@ export function AccountSettingsSection() {
 
   if (account.isPending) {
     return (
-      <Center py="xl">
-        <Stack align="center" gap="xs">
+      <div className="flex items-center justify-center" style={{ paddingBlock: '2rem' }}>
+        <div className="flex flex-col" style={{ gap: '0.5rem', alignItems: 'center' }}>
           <Spinner />
-          <Text size="sm" c="dimmed">
+          <Typography.Paragraph size="sm" color="muted">
             {t({ en: 'Loading account', zh: '正在加载账户' })}
-          </Text>
-        </Stack>
-      </Center>
+          </Typography.Paragraph>
+        </div>
+      </div>
     );
   }
 
   if (!account.data) {
     return (
       <SettingsSection title={t(settingFields.accountStatus.label)}>
-        <Alert color="gray" variant="light" icon={<AlertIcon size={18} />}>
-          <Stack gap="sm" align="flex-start">
-            <Text size="sm">
+        <Alert color="gray" icon={<AlertIcon size={18} />}>
+          <div className="flex flex-col" style={{ gap: '0.75rem', alignItems: 'flex-start' }}>
+            <Typography.Paragraph size="sm">
               {t({
                 en: 'You are not signed in. Sign in to manage your profile, plan, and security.',
                 zh: '当前未登录。登录后可管理个人资料、方案和安全设置。',
               })}
-            </Text>
-            <Text size="xs" c="dimmed">
+            </Typography.Paragraph>
+            <Typography.Paragraph size="xs" color="muted">
               {readErrorMessage(account.error, '')}
-            </Text>
-            <Button
-              size="sm"
-              color="secondary"
-              variant="soft"
-              onClick={() => void account.refetch()}
-            >
+            </Typography.Paragraph>
+            <HeroButton variant="secondary" size="sm" onPress={() => void account.refetch()}>
               {t({ en: 'Check again', zh: '重新检查' })}
-            </Button>
-          </Stack>
+            </HeroButton>
+          </div>
         </Alert>
       </SettingsSection>
     );
@@ -276,7 +287,7 @@ export function AccountSettingsSection() {
   const isGuest = user.isGuest;
 
   return (
-    <Stack gap="md">
+    <div className="flex flex-col" style={{ gap: '1rem' }}>
       <SettingsSection
         title={t(settingFields.details.label)}
         action={
@@ -332,12 +343,12 @@ export function AccountSettingsSection() {
       <SettingsSection title={t(settingFields.accountSecurity.label)}>
         <div className={styles.preferenceGroup}>
           {isGuest ? (
-            <Text size="sm" c="dimmed">
+            <Typography.Paragraph size="sm" color="muted">
               {t({
                 en: 'Guest sessions do not have a password. Sign in to secure this account.',
                 zh: '访客会话没有密码。登录后可保护此账户。',
               })}
-            </Text>
+            </Typography.Paragraph>
           ) : (
             <PreferenceRow
               title={t(settingFields.password.label)}
@@ -346,9 +357,9 @@ export function AccountSettingsSection() {
                 zh: '修改后其他设备会被退出登录。',
               })}
             >
-              <Button color="secondary" variant="ghost" onClick={() => setPasswordOpen(true)}>
+              <HeroButton variant="ghost" onPress={() => setPasswordOpen(true)}>
                 {t({ en: 'Change password', zh: '更改密码' })}
-              </Button>
+              </HeroButton>
             </PreferenceRow>
           )}
           {passwordNotice && (
@@ -363,9 +374,9 @@ export function AccountSettingsSection() {
               zh: '添加验证器应用作为登录第二重验证。',
             })}
           >
-            <Button color="secondary" variant="ghost" onClick={() => setTotpOpen(true)}>
+            <HeroButton variant="ghost" onPress={() => setTotpOpen(true)}>
               {t({ en: 'Manage', zh: '管理' })}
-            </Button>
+            </HeroButton>
           </PreferenceRow>
           <PreferenceRow
             title={t(settingFields.passkeys.label)}
@@ -374,9 +385,9 @@ export function AccountSettingsSection() {
               zh: '使用设备的生物识别或 PIN 码登录。',
             })}
           >
-            <Button color="secondary" variant="ghost" onClick={() => setPasskeysOpen(true)}>
+            <HeroButton variant="ghost" onPress={() => setPasskeysOpen(true)}>
               {t({ en: 'Manage', zh: '管理' })}
-            </Button>
+            </HeroButton>
           </PreferenceRow>
           <PreferenceRow
             title={t(settingFields.signedInDevices.label)}
@@ -385,9 +396,9 @@ export function AccountSettingsSection() {
               zh: '查看并退出其他设备上的会话。',
             })}
           >
-            <Button color="secondary" variant="ghost" onClick={() => setSessionsOpen(true)}>
+            <HeroButton variant="ghost" onPress={() => setSessionsOpen(true)}>
               {t({ en: 'Manage', zh: '管理' })}
-            </Button>
+            </HeroButton>
           </PreferenceRow>
           <PreferenceRow
             title={t(settingFields.thisDevice.label)}
@@ -396,9 +407,9 @@ export function AccountSettingsSection() {
               zh: '退出后，其他设备仍保持登录。',
             })}
           >
-            <Button color="secondary" variant="ghost" onClick={() => setSignOutOpen(true)}>
+            <HeroButton variant="ghost" onPress={() => setSignOutOpen(true)}>
               {t({ en: 'Sign out', zh: '退出登录' })}
-            </Button>
+            </HeroButton>
           </PreferenceRow>
           {!isGuest && (
             <PreferenceRow
@@ -408,15 +419,14 @@ export function AccountSettingsSection() {
                 zh: '永久删除此账户及其全部数据。',
               })}
             >
-              <Button
-                color="danger"
-                variant="soft"
+              <HeroButton
+                variant="danger-soft"
                 className={styles.toolbarAction}
                 aria-label={t(settingFields.deleteAccount.label)}
-                onClick={() => setDeleteOpen(true)}
+                onPress={() => setDeleteOpen(true)}
               >
                 {t({ en: 'Delete', zh: '删除' })}
-              </Button>
+              </HeroButton>
             </PreferenceRow>
           )}
         </div>
@@ -436,6 +446,6 @@ export function AccountSettingsSection() {
         email={user.email}
         onClose={() => setDeleteOpen(false)}
       />
-    </Stack>
+    </div>
   );
 }

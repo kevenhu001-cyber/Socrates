@@ -1,6 +1,6 @@
 .page {
   min-height: 100dvh;
-  background: var(--mantine-color-body);
+  background: var(--background);
 }
 
 .bar {
@@ -9,7 +9,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 12px 20px;
-  border-bottom: 1px solid var(--sc-hairline, var(--mantine-color-gray-3));
+  border-bottom: 1px solid var(--sc-hairline, var(--border));
 }
 
 .wordmark {
@@ -30,7 +30,7 @@
   flex-direction: column;
   gap: 14px;
   padding: 20px;
-  border: 1px solid var(--sc-hairline, var(--mantine-color-gray-3));
+  border: 1px solid var(--sc-hairline, var(--border));
   border-radius: var(--sc-radius-panel);
 }
 

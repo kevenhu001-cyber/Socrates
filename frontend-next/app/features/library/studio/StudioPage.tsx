@@ -1,7 +1,12 @@
-import { Alert, Center, Menu } from '@mantine/core';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+
+import { Menu } from '../../../ui/Menu';
+import { Alert } from '../../../ui/Alert';
+
 import { Modal } from '../../../ui/Modal';
 import { useHotkeys } from '@mantine/hooks';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, useBeforeUnload, useBlocker, useNavigate, useParams } from 'react-router';
@@ -110,7 +115,9 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
       const artifact = await saveStudioDocument(id, next);
       const document = parseStudioArtifact(artifact);
       if (!document) {
-        throw new Error(t({ en: 'Could not verify the saved project.', zh: '未能确认已保存的项目。' }));
+        throw new Error(
+          t({ en: 'Could not verify the saved project.', zh: '未能确认已保存的项目。' }),
+        );
       }
       return { kind: 'artifact', artifact, document };
     },
@@ -197,39 +204,35 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
             {status}
           </span>
           <div className={styles.actions}>
-            <Button
-              size="sm"
-              color="secondary"
+            <HeroButton
               variant="ghost"
-              pill
+              size="sm"
               aria-label={t({ en: 'Continue in chat', zh: '在对话中继续' })}
-              onClick={() => navigate('/', { state: { composePrompt: promptFor(draft, t) } })}
+              onPress={() => navigate('/', { state: { composePrompt: promptFor(draft, t) } })}
             >
               <ChatIcon size={16} />
               <span>{t({ en: 'Ask Socrates', zh: '询问 Socrates' })}</span>
-            </Button>
-            <Button
+            </HeroButton>
+            <HeroButton
+              variant="secondary"
               size="sm"
-              color="secondary"
-              variant="soft"
-              pill
-              loading={exportFile.isPending}
-              onClick={() => exportFile.mutate(draft)}
+              isPending={exportFile.isPending}
+              onPress={() => exportFile.mutate(draft)}
               aria-label={t({ en: 'Export ' + fileType, zh: '导出 ' + fileType })}
             >
+              {exportFile.isPending ? <HeroSpinner size="sm" color="current" /> : null}
               <DownloadIcon size={16} />
               <span>{fileType}</span>
-            </Button>
-            <Button
+            </HeroButton>
+            <HeroButton
               size="sm"
-              color="primary"
-              pill
-              loading={isPending}
-              disabled={!dirty}
-              onClick={() => mutate(draft)}
+              isPending={isPending}
+              isDisabled={!dirty}
+              onPress={() => mutate(draft)}
             >
+              {isPending ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Save', zh: '保存' })}
-            </Button>
+            </HeroButton>
           </div>
         </header>
       )}
@@ -297,20 +300,19 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
                 </div>
               }
               fileControls={
-                <Menu position="bottom-end" offset={8} withinPortal>
+                <Menu position="bottom-end" offset={8}>
                   <Menu.Target>
-                    <Button
+                    <HeroButton
+                      variant="secondary"
                       size="sm"
-                      color="secondary"
-                      variant="soft"
-                      pill
                       className={styles.deckExport}
                       aria-label={t({ en: 'Presentation file actions', zh: '文稿操作' })}
-                      loading={exportFile.isPending}
+                      isPending={exportFile.isPending}
                     >
+                      {exportFile.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                       <DownloadIcon size={17} />
                       <span>{t({ en: 'Export', zh: '导出' })}</span>
-                    </Button>
+                    </HeroButton>
                   </Menu.Target>
                   <Menu.Dropdown>
                     <Menu.Item
@@ -346,26 +348,25 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
         <p>{t({ en: 'Save this project before leaving?', zh: '是否先保存这个项目再离开？' })}</p>
         {save.error && <Alert color="red">{errorMessage(save.error, t)}</Alert>}
         <div className={styles.leave}>
-          <Button
-            size="sm"
-            color="secondary"
+          <HeroButton
             variant="ghost"
-            onClick={() => blocker.state === 'blocked' && blocker.reset()}
+            size="sm"
+            onPress={() => blocker.state === 'blocked' && blocker.reset()}
           >
             {t({ en: 'Keep editing', zh: '继续编辑' })}
-          </Button>
-          <Button
+          </HeroButton>
+          <HeroButton
+            variant="secondary"
             size="sm"
-            color="secondary"
-            variant="soft"
-            disabled={isPending}
-            onClick={() => blocker.state === 'blocked' && blocker.proceed()}
+            isDisabled={isPending}
+            onPress={() => blocker.state === 'blocked' && blocker.proceed()}
           >
             {t({ en: 'Leave without saving', zh: '不保存离开' })}
-          </Button>
-          <Button size="sm" color="primary" loading={isPending} onClick={() => mutate(draft)}>
+          </HeroButton>
+          <HeroButton size="sm" isPending={isPending} onPress={() => mutate(draft)}>
+            {isPending ? <HeroSpinner size="sm" color="current" /> : null}
             {t({ en: 'Save and leave', zh: '保存并离开' })}
-          </Button>
+          </HeroButton>
         </div>
       </Modal>
     </section>
@@ -402,9 +403,9 @@ export default function StudioPage() {
   });
   if (query.isLoading)
     return (
-      <Center className={styles.state}>
+      <div className={['flex items-center justify-center', styles.state].filter(Boolean).join(' ')}>
         <Spinner size="md" label={t({ en: 'Loading your project', zh: '正在加载项目' })} />
-      </Center>
+      </div>
     );
   const target = query.data;
   if (target?.kind === 'office')
@@ -416,12 +417,12 @@ export default function StudioPage() {
   const document = target?.kind === 'artifact' ? target.document : null;
   if (!document)
     return (
-      <Center className={styles.state}>
+      <div className={['flex items-center justify-center', styles.state].filter(Boolean).join(' ')}>
         <Alert color="red" title={t({ en: 'Could not open this project', zh: '无法打开这个项目' })}>
           {query.error && <p>{errorMessage(query.error, t)}</p>}
           <Link to="/library">{t({ en: 'Back to library', zh: '返回资料空间' })}</Link>
         </Alert>
-      </Center>
+      </div>
     );
   return <StudioWorkspace key={documentId} id={documentId} document={document} />;
 }

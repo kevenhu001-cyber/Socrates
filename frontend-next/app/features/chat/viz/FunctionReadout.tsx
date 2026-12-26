@@ -1,4 +1,6 @@
-import { Text, TextInput } from '@mantine/core';
+import { Typography } from '@heroui/react/typography';
+
+import { TextInput } from '../../../ui/Fields';
 import { useEffect, useMemo, useState } from 'react';
 import type { EChartsType } from 'echarts';
 import { useLanguage } from '../../../lib/language';
@@ -144,7 +146,6 @@ export function FunctionReadout({
       <div className={styles.functionReadout}>
         <TextInput
           className={styles.functionReadoutInput}
-          size="xs"
           leftSection={<span className={styles.functionReadoutEquals}>x =</span>}
           aria-label={t({ en: 'Evaluate at x', zh: '输入 x 求值' })}
           value={raw}
@@ -169,14 +170,14 @@ export function FunctionReadout({
         />
         <div className={styles.functionReadoutValues} aria-live="polite">
           {trimmed === '' && (
-            <Text size="xs" c="dimmed">
+            <Typography.Paragraph size="xs" color="muted">
               {t({ en: 'Or tap the plot', zh: '也可点按曲线图' })}
-            </Text>
+            </Typography.Paragraph>
           )}
           {trimmed !== '' && !valid && (
-            <Text size="xs" c="dimmed">
+            <Typography.Paragraph size="xs" color="muted">
               {t({ en: 'Enter a valid number', zh: '请输入有效数字' })}
-            </Text>
+            </Typography.Paragraph>
           )}
           {valid &&
             rows.map((row, index) => (

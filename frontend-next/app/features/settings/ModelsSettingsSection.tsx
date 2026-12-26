@@ -1,11 +1,15 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
 import { settingFields } from './settingFields';
 import styles from './settings.module.css';
 import { useState } from 'react';
-import { Button, Group, Stack, Text } from '@mantine/core';
+
+import { Button as SdkButton } from '../../ui/Button';
+import { Alert } from '../../ui/Alert';
+import { Input } from '../../ui/Fields';
 import { Modal } from '../../ui/Modal';
-import { Alert } from '@openai/apps-sdk-ui/components/Alert';
-import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { Input } from '@openai/apps-sdk-ui/components/Input';
+
 import { useLanguage } from '../../lib/language';
 import { ProviderEditorModal } from './ProviderEditorModal';
 import { ActionHint } from '../../ui/ActionHint';
@@ -151,7 +155,10 @@ export function ModelsSettingsSection() {
   const activeCapabilities = capabilityLabels(activeProvider, keysQuery.data?.builtInCapabilities);
 
   return (
-    <Stack className={styles.modelSettings} gap="lg">
+    <div
+      className={['flex flex-col', styles.modelSettings].filter(Boolean).join(' ')}
+      style={{ gap: '1.25rem' }}
+    >
       <QueryBoundary
         loading={keysQuery.isPending}
         error={keysQuery.error}
@@ -161,22 +168,17 @@ export function ModelsSettingsSection() {
         <SettingsSection
           title={t(settingFields.chatModel.label)}
           action={
-            <SdkButton
+            <HeroButton
               size="sm"
-              pill
-              color="primary"
-              variant="solid"
-              disabled={!presets.length}
-              onClick={() => setEditor({ mode: 'create', provider: null })}
+              isDisabled={!presets.length}
+              onPress={() => setEditor({ mode: 'create', provider: null })}
             >
               <PlusIcon size={15} />
               {t({ en: 'Add provider', zh: '添加服务商' })}
-            </SdkButton>
+            </HeroButton>
           }
         >
-          {!confirmDelete && actionError && (
-            <Alert color="danger" variant="soft" description={actionError} />
-          )}
+          {!confirmDelete && actionError && <Alert color="danger" description={actionError} />}
           <div className={styles.providerList}>
             {/* The current connection — built-in or personal — heads the list so
                 "what am I using" is answered without cross-referencing sections. */}
@@ -186,18 +188,18 @@ export function ModelsSettingsSection() {
               </span>
               <div className={styles.providerCopy}>
                 <div className={styles.providerTitle}>
-                  <Text component="p" size="sm" fw={500} truncate>
+                  <p className="text-sm truncate" style={{ fontWeight: 500 }}>
                     {activeProvider
                       ? activeProvider.label && activeProvider.label !== 'Default'
                         ? activeProvider.label
                         : activeProvider.model
                       : t({ en: 'Built-in model', zh: '内置模型' })}
-                  </Text>
+                  </p>
                   <span className={styles.statusTag} data-tone="success">
                     {t({ en: 'Active', zh: '当前' })}
                   </span>
                 </div>
-                <Text component="p" size="xs" c="dimmed" truncate>
+                <p className="text-xs text-muted truncate">
                   {activeProvider
                     ? [
                         providerName(activeProvider),
@@ -208,22 +210,21 @@ export function ModelsSettingsSection() {
                         .filter(Boolean)
                         .join(' · ')
                     : t({ en: 'Currently used for chats', zh: '当前用于对话' })}
-                </Text>
+                </p>
                 {activeCapabilities.length > 0 && (
                   <span className={styles.providerMeta}>{activeCapabilities.join(' · ')}</span>
                 )}
               </div>
               {activeProvider && (
-                <SdkButton
-                  size="sm"
-                  pill
-                  color="secondary"
+                <HeroButton
                   variant="ghost"
-                  loading={updateKey.isPending}
-                  onClick={useBuiltIn}
+                  size="sm"
+                  isPending={updateKey.isPending}
+                  onPress={useBuiltIn}
                 >
+                  {updateKey.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                   {t({ en: 'Use built-in', zh: '切回内置' })}
-                </SdkButton>
+                </HeroButton>
               )}
             </div>
 
@@ -238,28 +239,33 @@ export function ModelsSettingsSection() {
                     </span>
                     <div className={styles.providerCopy}>
                       <div className={styles.providerTitle}>
-                        <Text component="p" size="sm" fw={500} truncate>
+                        <p className="text-sm truncate" style={{ fontWeight: 500 }}>
                           {provider.label && provider.label !== 'Default'
                             ? provider.label
                             : provider.model}
-                        </Text>
+                        </p>
                         {!provider.hasKey ? (
                           <span className={styles.providerFlag}>
                             {t({ en: 'No key', zh: '无密钥' })}
                           </span>
                         ) : null}
                       </div>
-                      <Text component="p" size="xs" c="dimmed" truncate>
+                      <p className="text-xs text-muted truncate">
                         {providerName(provider)}
                         {provider.model ? ` · ${provider.model}` : ''}
-                      </Text>
+                      </p>
                       <span className={styles.providerMeta}>
                         <KeyIcon size={12} />
                         {provider.keyHint || '—'}…
                         {capabilities.length ? ` · ${capabilities.join(' · ')}` : ''}
                       </span>
                     </div>
-                    <Group gap={4} wrap="nowrap" className={styles.providerActions}>
+                    <div
+                      className={['flex items-center', styles.providerActions]
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ gap: 4, flexWrap: 'nowrap' }}
+                    >
                       <ActionHint label={t({ en: 'Use this provider', zh: '使用此服务商' })}>
                         <IconButton
                           compact
@@ -292,18 +298,18 @@ export function ModelsSettingsSection() {
                           <TrashIcon size={16} />
                         </IconButton>
                       </ActionHint>
-                    </Group>
+                    </div>
                   </div>
                 );
               })}
 
             {providers.length === 0 && (
-              <Text size="sm" c="dimmed" className={styles.providerEmpty}>
+              <Typography.Paragraph size="sm" color="muted" className={styles.providerEmpty}>
                 {t({
                   en: 'The built-in model is ready out of the box. Add your own provider to use another service or model.',
                   zh: '内置模型开箱即用。添加自己的服务商即可使用其他服务或模型。',
                 })}
-              </Text>
+              </Typography.Paragraph>
             )}
           </div>
         </SettingsSection>
@@ -339,7 +345,6 @@ export function ModelsSettingsSection() {
                   <Input
                     id="settings-image-model"
                     variant="soft"
-                    size="sm"
                     startAdornment={<ImageIcon size={15} />}
                     placeholder="gpt-image-1"
                     value={imageModel}
@@ -348,13 +353,11 @@ export function ModelsSettingsSection() {
                   />
                   <SdkButton
                     size="sm"
-                    pill
                     color={imageDirty ? 'primary' : 'secondary'}
                     variant={imageDirty ? 'solid' : 'ghost'}
                     type="submit"
                     loading={saveImage.isPending}
                     disabled={!imageDirty}
-                    disabledTone={imageSaved ? 'relaxed' : undefined}
                   >
                     <span className={styles.modelSaveLabel}>
                       <span aria-hidden={imageSaved}>{t({ en: 'Save', zh: '保存' })}</span>
@@ -401,12 +404,12 @@ export function ModelsSettingsSection() {
               />
             </div>
           ) : (
-            <Text size="sm" c="dimmed">
+            <Typography.Paragraph size="sm" color="muted">
               {t({
                 en: 'Sign in to save image and voice preferences.',
                 zh: '登录后可保存图片与语音偏好。',
               })}
-            </Text>
+            </Typography.Paragraph>
           )}
         </QueryBoundary>
       </SettingsSection>
@@ -425,24 +428,29 @@ export function ModelsSettingsSection() {
         title={t({ en: 'Delete provider?', zh: '删除服务商？' })}
         centered
       >
-        <Stack gap="md">
-          <Text size="sm">
+        <div className="flex flex-col" style={{ gap: '1rem' }}>
+          <Typography.Paragraph size="sm">
             {t({
               en: 'This removes the saved provider and its API key from your account.',
               zh: '这会从账户中删除该服务商及其 API 密钥。',
             })}
-          </Text>
-          {actionError && <Alert color="danger" variant="soft" description={actionError} />}
-          <Group justify="flex-end">
-            <Button variant="subtle" onClick={() => setConfirmDelete(null)}>
+          </Typography.Paragraph>
+          {actionError && <Alert color="danger" description={actionError} />}
+          <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
+            <HeroButton variant="ghost" onPress={() => setConfirmDelete(null)}>
               {t({ en: 'Cancel', zh: '取消' })}
-            </Button>
-            <Button color="red" loading={deleteKey.isPending} onClick={() => void removeProvider()}>
+            </HeroButton>
+            <HeroButton
+              variant="danger"
+              isPending={deleteKey.isPending}
+              onPress={() => void removeProvider()}
+            >
+              {deleteKey.isPending ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Delete', zh: '删除' })}
-            </Button>
-          </Group>
-        </Stack>
+            </HeroButton>
+          </div>
+        </div>
       </Modal>
-    </Stack>
+    </div>
   );
 }

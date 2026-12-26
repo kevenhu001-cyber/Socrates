@@ -24,7 +24,7 @@ describe structures that no longer exist.
 
 ## Which frontend is current (read first)
 
-`frontend-next/` is the **only production frontend tree** (React Router + Mantine).
+`frontend-next/` is the **only production frontend tree** (React Router and HeroUI v3).
 Its architecture, conventions, and known feature gaps are documented in
 [`frontend-next/README.md`](../../frontend-next/README.md); its design contract is
 [`frontend-next/AGENTS.md`](../../frontend-next/AGENTS.md) and the root

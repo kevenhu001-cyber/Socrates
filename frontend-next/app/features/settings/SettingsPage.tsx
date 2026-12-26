@@ -1,6 +1,8 @@
 import { settingFields } from './settingFields';
-import { ButtonLink } from '@openai/apps-sdk-ui/components/Button';
-import { Input } from '@openai/apps-sdk-ui/components/Input';
+
+import { ButtonLink } from '../../ui/Button';
+import { Input } from '../../ui/Fields';
+
 import { useMediaQuery } from '@mantine/hooks';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -312,8 +314,6 @@ export default function SettingsPage() {
           className={styles.search}
           type="search"
           variant="outline"
-          pill
-          size={mobile ? '2xl' : 'lg'}
           startAdornment={<SearchIcon size={16} />}
           endAdornment={
             search && (
@@ -321,7 +321,6 @@ export default function SettingsPage() {
                 <IconButton
                   compact
                   className={styles.clearSearch}
-                  radius="var(--sc-radius-pill)"
                   aria-label={clearLabel}
                   onClick={clearSearch}
                 >

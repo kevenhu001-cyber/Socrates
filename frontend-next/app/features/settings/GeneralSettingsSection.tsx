@@ -1,9 +1,9 @@
+import { Button as HeroButton } from '@heroui/react/button';
 import { settingFields } from './settingFields';
 import { useEffect, useState } from 'react';
-import { Stack } from '@mantine/core';
-import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
-import { Switch } from '@openai/apps-sdk-ui/components/Switch';
+
+import { SegmentedControl, Switch } from '../../ui/ChoiceControls';
+
 import { useMediaQuery } from '@mantine/hooks';
 import { useAppearance, useDisplayPrefs } from '../../lib/display';
 import { useLanguage, usePreferences } from '../../lib/language';
@@ -26,19 +26,6 @@ import { readDeviceSetting } from './settings.utils';
 import styles from './settings.module.css';
 
 type ThemeChoice = 'system' | 'light' | 'dark';
-
-function ThemePreview({ value }: Readonly<{ value: ThemeChoice }>) {
-  return (
-    <span className={styles.themePreview} data-preview={value} aria-hidden>
-      <span className={styles.previewWindow}>
-        <span className={styles.previewRail} />
-        <span className={styles.previewChat}>
-          <b />
-        </span>
-      </span>
-    </span>
-  );
-}
 
 export function GeneralSettingsSection() {
   const t = useLanguage();
@@ -74,7 +61,7 @@ export function GeneralSettingsSection() {
   ];
 
   return (
-    <Stack gap="lg">
+    <div className="flex flex-col" style={{ gap: '1.25rem' }}>
       <SettingsSection
         title={t(settingFields.appearanceLanguage.label)}
         description={
@@ -128,7 +115,6 @@ export function GeneralSettingsSection() {
                   aria-label={colorLabel}
                   value={colorScheme === 'auto' ? 'system' : colorScheme}
                   onChange={(theme) => saveTheme(theme as ThemeChoice)}
-                  className={styles.themeSegments}
                 >
                   {themeOptions.map((option) => (
                     <SegmentedControl.Option
@@ -136,8 +122,7 @@ export function GeneralSettingsSection() {
                       value={option.value}
                       aria-label={option.label}
                     >
-                      <ThemePreview value={option.value} />
-                      <span className={styles.themeOptionLabel}>{option.label}</span>
+                      {option.label}
                     </SegmentedControl.Option>
                   ))}
                 </SegmentedControl>
@@ -230,7 +215,7 @@ export function GeneralSettingsSection() {
           )}
         </div>
       </SettingsSection>
-    </Stack>
+    </div>
   );
 }
 
@@ -269,7 +254,7 @@ export function DisplaySettingsSection() {
     },
   ];
   return (
-    <Stack gap="lg">
+    <div className="flex flex-col" style={{ gap: '1.25rem' }}>
       <figure className={styles.readingPreview}>
         <figcaption>{t({ en: 'Reading preview', zh: '阅读效果预览' })}</figcaption>
         <div className={styles.readingSample} data-width={contentWidth}>
@@ -345,17 +330,16 @@ export function DisplaySettingsSection() {
                 </label>
               ))}
               {(backgroundDark || backgroundLight) && (
-                <SdkButton
-                  size="xs"
+                <HeroButton
                   variant="ghost"
-                  color="secondary"
-                  onClick={() => {
+                  size="sm"
+                  onPress={() => {
                     setBackgroundDark('');
                     setBackgroundLight('');
                   }}
                 >
                   {t({ en: 'Reset', zh: '重置' })}
-                </SdkButton>
+                </HeroButton>
               )}
             </div>
           </PreferenceRow>
@@ -371,6 +355,6 @@ export function DisplaySettingsSection() {
           </PreferenceRow>
         </div>
       </SettingsSection>
-    </Stack>
+    </div>
   );
 }

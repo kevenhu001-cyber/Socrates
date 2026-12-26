@@ -1,3 +1,6 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
 import { DirectoryHeader } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import {
@@ -9,19 +12,13 @@ import {
   type ExamAnswerValue,
 } from '@socrates/core/examModel';
 import type { ExamData } from '@socrates/contracts';
-import {
-  Alert,
-  Badge,
-  Button,
-  Group,
-  Paper,
-  Progress,
-  Radio,
-  Stack,
-  Text,
-  Textarea,
-  Title,
-} from '@mantine/core';
+
+import { Card } from '@heroui/react/card';
+import { Badge, Progress } from '../../ui/Status';
+import { Alert } from '../../ui/Alert';
+import { Button } from '../../ui/Button';
+import { Radio } from '../../ui/ChoiceControls';
+import { Textarea } from '../../ui/Fields';
 import { useState } from 'react';
 import { RichText } from '../chat/RichText';
 
@@ -52,7 +49,7 @@ export function ExamSheet({
 
   return (
     <div className={directory.page}>
-      <Stack gap="lg">
+      <div className="flex flex-col" style={{ gap: '1.25rem' }}>
         <DirectoryHeader title={exam.topic || t({ en: 'Exam', zh: '考试' })} />
         {error && (
           <Alert color="red" role="alert">
@@ -75,7 +72,12 @@ export function ExamSheet({
           />
         )}
         {questions.length > 1 && (
-          <Group gap={4} role="group" aria-label={t({ en: 'Jump to question', zh: '跳转到题目' })}>
+          <div
+            className="flex items-center flex-wrap"
+            style={{ gap: 4 }}
+            role="group"
+            aria-label={t({ en: 'Jump to question', zh: '跳转到题目' })}
+          >
             {questions.map((question, index) => {
               const answered =
                 examAnswerValue(question, answers[question.index]) !== undefined &&
@@ -85,7 +87,6 @@ export function ExamSheet({
                 <Button
                   key={question.index}
                   size="compact-xs"
-                  radius="xl"
                   variant={row ? 'filled' : answered ? 'light' : 'subtle'}
                   color={row ? (row.isCorrect ? 'teal' : 'red') : undefined}
                   aria-label={t({ en: `Question ${index + 1}`, zh: `第 ${index + 1} 题` })}
@@ -99,21 +100,22 @@ export function ExamSheet({
                 </Button>
               );
             })}
-          </Group>
+          </div>
         )}
         {questions.map((question, index) => {
           const row = result?.questions[index];
           const answer = answers[question.index];
           const heading = t({ en: `Question ${index + 1}`, zh: `第 ${index + 1} 题` });
           return (
-            <Paper className={directory.sheet} key={question.index} id={`exam-q-${question.index}`}>
-              <Stack gap="sm">
-                <Group justify="space-between">
-                  <Title order={2} size="h5">
-                    {heading}
-                  </Title>
+            <Card className={directory.sheet} key={question.index} id={`exam-q-${question.index}`}>
+              <div className="flex flex-col" style={{ gap: '0.75rem' }}>
+                <div
+                  className="flex items-center flex-wrap gap-4"
+                  style={{ justifyContent: 'space-between' }}
+                >
+                  <Typography.Heading level={2}>{heading}</Typography.Heading>
                   {row && <Badge color={row.isCorrect ? 'teal' : 'red'}>{row.statusLabel}</Badge>}
-                </Group>
+                </div>
                 <ExamText block text={question.prompt} />
                 {question.type === 'multiple-choice' ? (
                   <Radio.Group
@@ -121,7 +123,7 @@ export function ExamSheet({
                     value={String(examAnswerValue(question, answer) ?? '')}
                     onChange={(selected) => put(question.index, Number(selected))}
                   >
-                    <Stack gap="sm">
+                    <div className="flex flex-col" style={{ gap: '0.75rem' }}>
                       {question.options.map((option, i) => (
                         <Radio
                           key={option.letter}
@@ -130,7 +132,7 @@ export function ExamSheet({
                           label={<ExamText text={`${option.letter}. ${option.text}`} />}
                         />
                       ))}
-                    </Stack>
+                    </div>
                   </Radio.Group>
                 ) : (
                   <Textarea
@@ -143,44 +145,50 @@ export function ExamSheet({
                   />
                 )}
                 {row && (
-                  <Stack gap="xs">
+                  <div className="flex flex-col" style={{ gap: '0.5rem' }}>
                     {row.expectedAnswer && (
                       <>
-                        <Text size="sm" fw={600}>
+                        <Typography.Paragraph size="sm" style={{ fontWeight: 600 }}>
                           {row.expectedLabel}
-                        </Text>
+                        </Typography.Paragraph>
                         <ExamText block text={row.expectedAnswer} />
                       </>
                     )}
                     {row.explanationText && (
                       <>
-                        <Text size="sm" fw={600}>
+                        <Typography.Paragraph size="sm" style={{ fontWeight: 600 }}>
                           {row.explanationLabel}
-                        </Text>
+                        </Typography.Paragraph>
                         <ExamText block text={row.explanationText} />
                       </>
                     )}
-                  </Stack>
+                  </div>
                 )}
-              </Stack>
-            </Paper>
+              </div>
+            </Card>
           );
         })}
         {onSave && !submitted && questions.length > 0 && (
-          <Group justify="flex-end">
-            <Button variant="light" loading={saving} onClick={() => onSave({ ...exam, answers })}>
-              {t({ en: 'Save answers', zh: '保存答案' })}
-            </Button>
-            <Button
-              loading={saving}
-              disabled={progress.answered !== progress.total}
-              onClick={() => onSave({ ...exam, answers, submitted: true })}
+          <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
+            <HeroButton
+              variant="secondary"
+              isPending={saving}
+              onPress={() => onSave({ ...exam, answers })}
             >
+              {saving ? <HeroSpinner size="sm" color="current" /> : null}
+              {t({ en: 'Save answers', zh: '保存答案' })}
+            </HeroButton>
+            <HeroButton
+              isPending={saving}
+              isDisabled={progress.answered !== progress.total}
+              onPress={() => onSave({ ...exam, answers, submitted: true })}
+            >
+              {saving ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Submit exam', zh: '提交考试' })}
-            </Button>
-          </Group>
+            </HeroButton>
+          </div>
         )}
-      </Stack>
+      </div>
     </div>
   );
 }

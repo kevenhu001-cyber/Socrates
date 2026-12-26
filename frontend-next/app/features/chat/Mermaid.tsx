@@ -1,4 +1,6 @@
-import { Button, useComputedColorScheme } from '@mantine/core';
+import { Button as HeroButton } from '@heroui/react/button';
+import { useResolvedAppearance } from '../../lib/display';
+
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import mermaid from 'mermaid';
 import { useLanguage } from '../../lib/language';
@@ -7,7 +9,6 @@ import { FigureFailure, FigureStatus } from './viz/FigureCard';
 import { readThemeColor } from './viz/themeColors';
 import { dispatchPrompt } from './surface/runtime';
 import styles from './chat.module.css';
-
 
 function colorChannels(color: string) {
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
@@ -26,9 +27,7 @@ function colorChannels(color: string) {
       number,
     ];
   }
-  const rgb = /^rgba?\(\s*(\d+(?:\.\d+)?)[,\s]+(\d+(?:\.\d+)?)[,\s]+(\d+(?:\.\d+)?)/i.exec(
-    color,
-  );
+  const rgb = /^rgba?\(\s*(\d+(?:\.\d+)?)[,\s]+(\d+(?:\.\d+)?)[,\s]+(\d+(?:\.\d+)?)/i.exec(color);
   if (!rgb) return null;
   return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] as [number, number, number];
 }
@@ -127,7 +126,7 @@ function fitDiagramBounds(diagram: SVGSVGElement) {
  * bundle is only fetched when a conversation actually contains a diagram. */
 export default function MermaidDiagram({ code, fill = false }: { code: string; fill?: boolean }) {
   const t = useLanguage();
-  const scheme = useComputedColorScheme('light');
+  const scheme = useResolvedAppearance();
   const [svg, setSvg] = useState('');
   const [failed, setFailed] = useState(false);
   const host = useRef<HTMLDivElement>(null);
@@ -220,9 +219,9 @@ export default function MermaidDiagram({ code, fill = false }: { code: string; f
         </pre>
         <FigureFailure
           actions={
-            <Button size="compact-xs" variant="subtle" onClick={repair}>
+            <HeroButton variant="ghost" size="sm" onPress={repair}>
               {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-            </Button>
+            </HeroButton>
           }
         >
           {t({ en: 'Diagram syntax error', zh: '图表语法错误' })}

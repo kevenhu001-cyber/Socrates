@@ -1,9 +1,13 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
 import { settingFields } from './settingFields';
 import { useEffect, useRef, useState } from 'react';
-import { Group, Stack, Text } from '@mantine/core';
-import { Alert } from '@openai/apps-sdk-ui/components/Alert';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { Switch } from '@openai/apps-sdk-ui/components/Switch';
+
+import { Alert } from '../../ui/Alert';
+
+import { Switch } from '../../ui/ChoiceControls';
+
 import { api } from '../../lib/api';
 import { subscribeBrowserPush } from '../../lib/pushSubscription';
 import { useLanguage } from '../../lib/language';
@@ -148,7 +152,7 @@ export function NotificationSettingsSection() {
   }, [permission, notificationsEnabled, pushKey]);
 
   return (
-    <Stack gap="md">
+    <div className="flex flex-col" style={{ gap: '1rem' }}>
       <SettingsSection
         title={t(settingFields.browserPermission.label)}
         action={
@@ -162,10 +166,10 @@ export function NotificationSettingsSection() {
           </span>
         }
       >
-        <Stack gap="md">
-          <Group>
+        <div className="flex flex-col" style={{ gap: '1rem' }}>
+          <div className="flex items-center flex-wrap gap-4">
             {permission === 'denied' ? <NotificationOffIcon /> : <NotificationIcon />}
-            <Text size="sm" style={{ flex: 1 }}>
+            <Typography.Paragraph size="sm" style={{ ...{ flex: 1 } }}>
               {permission === 'unsupported'
                 ? t({
                     en: 'Use a browser that supports website notifications to receive them.',
@@ -185,20 +189,20 @@ export function NotificationSettingsSection() {
                         en: 'Ask the browser for permission to show notifications.',
                         zh: '向浏览器申请显示通知的权限。',
                       })}
-            </Text>
+            </Typography.Paragraph>
             {permission === 'default' ? (
-              <Button
-                color="secondary"
+              <HeroButton
                 variant="ghost"
-                loading={requesting}
-                onClick={() => void requestPermission()}
+                isPending={requesting}
+                onPress={() => void requestPermission()}
               >
+                {requesting ? <HeroSpinner size="sm" color="current" /> : null}
                 {t(settingFields.allowNotifications.label)}
-              </Button>
+              </HeroButton>
             ) : null}
-          </Group>
-          {requestError ? <Alert color="danger" variant="soft" description={requestError} /> : null}
-        </Stack>
+          </div>
+          {requestError ? <Alert color="danger" description={requestError} /> : null}
+        </div>
       </SettingsSection>
 
       <SettingsSection title={t(settingFields.notificationPreference.label)}>
@@ -209,7 +213,7 @@ export function NotificationSettingsSection() {
           loadingLabel={t({ en: 'Loading notification preference', zh: '正在加载通知偏好' })}
         >
           {account.data ? (
-            <Stack gap="md">
+            <div className="flex flex-col" style={{ gap: '1rem' }}>
               <div className={styles.preferenceGroup} data-slot="settings-preference-group">
                 <PreferenceRow
                   title={t(settingFields.allowNotifications.label)}
@@ -228,28 +232,28 @@ export function NotificationSettingsSection() {
                 </PreferenceRow>
               </div>
               {pushKeyChecked && !pushKey && permission === 'granted' && (
-                <Text size="xs" c="dimmed">
+                <Typography.Paragraph size="xs" color="muted">
                   {t({
                     en: 'Browser permission is granted, but push delivery is not configured on this server yet (no VAPID key), so nothing will be sent.',
                     zh: '浏览器已授权，但服务器尚未配置推送（无 VAPID 密钥），暂不会发送任何通知。',
                   })}
-                </Text>
+                </Typography.Paragraph>
               )}
               {pushState === 'subscribed' && (
-                <Text size="xs" className="scTextSuccess">
+                <Typography.Paragraph size="xs" className="scTextSuccess">
                   {t({
                     en: 'This browser is subscribed to push notifications.',
                     zh: '此浏览器已订阅推送通知。',
                   })}
-                </Text>
+                </Typography.Paragraph>
               )}
               {pushState === 'unavailable' && pushKey && (
-                <Text size="xs" c="dimmed">
+                <Typography.Paragraph size="xs" color="muted">
                   {t({
                     en: 'Push is unavailable in this browser context (a secure context is required).',
                     zh: '此浏览器上下文不支持推送（需要安全上下文）。',
                   })}
-                </Text>
+                </Typography.Paragraph>
               )}
               <MutationStatus
                 {...patchPreferences}
@@ -259,17 +263,17 @@ export function NotificationSettingsSection() {
                 }}
                 savedLabel={t({ en: 'Notification preference saved.', zh: '通知偏好已保存。' })}
               />
-            </Stack>
+            </div>
           ) : (
-            <Text size="sm" c="dimmed">
+            <Typography.Paragraph size="sm" color="muted">
               {t({
                 en: 'Sign in to save a notification preference.',
                 zh: '登录后可保存通知偏好。',
               })}
-            </Text>
+            </Typography.Paragraph>
           )}
         </QueryBoundary>
       </SettingsSection>
-    </Stack>
+    </div>
   );
 }

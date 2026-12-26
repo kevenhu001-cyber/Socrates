@@ -1,4 +1,8 @@
-import { Button, Group, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+
+import { Textarea, TextInput } from '../../ui/Fields';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
@@ -198,24 +202,30 @@ export default function LiveBrowser({
 
   const addressLabel = t({ en: 'Public HTTPS address', zh: '公开 HTTPS 网址' });
   return (
-    <Stack gap="sm" className={styles.live}>
-      <Group justify="space-between">
-        <Button variant="subtle" size="compact-sm" onClick={exit}>
+    <div
+      className={['flex flex-col', styles.live].filter(Boolean).join(' ')}
+      style={{ gap: '0.75rem' }}
+    >
+      <div
+        className="flex items-center flex-wrap gap-4"
+        style={{ justifyContent: 'space-between' }}
+      >
+        <HeroButton variant="ghost" size="sm" onPress={exit}>
           {t({ en: 'Exit browser', zh: '退出浏览器' })}
-        </Button>
-        <Text size="sm" role="status">
+        </HeroButton>
+        <Typography.Paragraph size="sm" role="status">
           {ai
             ? step < 0
               ? t({ en: 'Stopping…', zh: '正在停止…' })
               : t({ en: 'AI · Step ' + step, zh: 'AI 操作中 · 第 ' + step + ' 步' })
             : t({ en: 'Manual control', zh: '手动操作' })}
-        </Text>
+        </Typography.Paragraph>
         {ai && (
-          <Button color="red" size="xs" disabled={step < 0} onClick={() => void take()}>
+          <HeroButton variant="danger" size="sm" isDisabled={step < 0} onPress={() => void take()}>
             {takeLabel}
-          </Button>
+          </HeroButton>
         )}
-      </Group>
+      </div>
       <form
         className={styles.bar}
         onSubmit={(event) => {
@@ -259,28 +269,28 @@ export default function LiveBrowser({
         <TextInput
           flex={1}
           miw={0}
-          size="xs"
           aria-label={addressLabel}
           placeholder={addressLabel}
           disabled={ai || opening}
           value={address}
           onChange={(e) => setAddress(e.currentTarget.value)}
         />
-        <Button size="xs" type="submit" disabled={ai || !address.trim()} loading={opening}>
+        <HeroButton size="sm" type="submit" isDisabled={ai || !address.trim()} isPending={opening}>
+          {opening ? <HeroSpinner size="sm" color="current" /> : null}
           {t({ en: 'Go', zh: '打开' })}
-        </Button>
+        </HeroButton>
       </form>
       {status && (
-        <Text size="sm" role="status">
+        <Typography.Paragraph size="sm" role="status">
           {status}
-        </Text>
+        </Typography.Paragraph>
       )}
       {session && !frame && <Spinner label={t({ en: 'Loading the page', zh: '正在加载页面' })} />}
       {frame && (
         <>
-          <Text size="xs" c="dimmed" truncate="end" title={frame.url}>
+          <Typography.Paragraph size="xs" color="muted" truncate title={frame.url}>
             {frame.url}
-          </Text>
+          </Typography.Paragraph>
           <div
             className={styles.screen}
             tabIndex={0}
@@ -320,16 +330,16 @@ export default function LiveBrowser({
               />
             )}
           </div>
-          {target && <Text size="sm">{target.label}</Text>}
+          {target && <Typography.Paragraph size="sm">{target.label}</Typography.Paragraph>}
           {approval && (
-            <Button
-              onClick={() => {
+            <HeroButton
+              onPress={() => {
                 setApproval(undefined);
                 approval.accept();
               }}
             >
               {t({ en: 'Confirm action', zh: '确认操作' })} {approval.label.slice(0, 24)}
-            </Button>
+            </HeroButton>
           )}
           {!ai && (
             <>
@@ -346,7 +356,6 @@ export default function LiveBrowser({
                 <TextInput
                   flex={1}
                   miw={0}
-                  size="xs"
                   autoComplete="off"
                   value={input}
                   maxLength={2000}
@@ -356,32 +365,32 @@ export default function LiveBrowser({
                   })}
                   onChange={(e) => setInput(e.currentTarget.value)}
                 />
-                <Button type="submit" variant="light" size="xs">
+                <HeroButton variant="secondary" size="sm" type="submit">
                   {t({ en: 'Insert', zh: '输入' })}
-                </Button>
+                </HeroButton>
               </form>
-              <Group gap={4}>
+              <div className="flex items-center flex-wrap" style={{ gap: 4 }}>
                 {['Tab', 'Enter', 'Backspace', 'Escape', 'ControlOrMeta+a'].map((key) => (
-                  <Button
+                  <HeroButton
+                    variant="ghost"
+                    size="sm"
                     key={key}
-                    variant="subtle"
-                    size="compact-xs"
-                    onClick={() => send({ op: 'key', key })}
+                    onPress={() => send({ op: 'key', key })}
                   >
                     {key === 'ControlOrMeta+a' ? t({ en: 'Select all', zh: '全选' }) : key}
-                  </Button>
+                  </HeroButton>
                 ))}
                 {[-440, 440].map((delta) => (
-                  <Button
+                  <HeroButton
+                    variant="secondary"
+                    size="sm"
                     key={delta}
-                    variant="light"
-                    size="compact-xs"
-                    onClick={() => send({ op: 'scroll', delta })}
+                    onPress={() => send({ op: 'scroll', delta })}
                   >
                     {delta > 0 ? '↓' : '↑'}
-                  </Button>
+                  </HeroButton>
                 ))}
-              </Group>
+              </div>
               <Textarea
                 label={t({ en: 'Browser task', zh: '浏览器任务' })}
                 maxLength={2000}
@@ -392,24 +401,24 @@ export default function LiveBrowser({
                 })}
                 onChange={(e) => setTask(e.currentTarget.value)}
               />
-              <Button disabled={!model || !task.trim()} onClick={() => void run()}>
+              <HeroButton isDisabled={!model || !task.trim()} onPress={() => void run()}>
                 {t({ en: 'Let AI operate', zh: '交给 AI 操作' })}
-              </Button>
+              </HeroButton>
               {!model && (
-                <Text size="sm">
+                <Typography.Paragraph size="sm">
                   {t({ en: 'Select a chat model first.', zh: '请先选择聊天模型。' })}
-                </Text>
+                </Typography.Paragraph>
               )}
             </>
           )}
         </>
       )}
-      <Text size="xs" c="dimmed">
+      <Typography.Paragraph size="xs" color="muted">
         {t({
           en: 'Temporary remote browser. AI receives your task and visible control labels and options. Review each click. Do not enter secrets or payment details.',
           zh: '临时远程浏览器。AI 会收到任务及可见控件的标签和选项，每次点击需你确认。请勿输入密码、验证码或支付信息。',
         })}
-      </Text>
-    </Stack>
+      </Typography.Paragraph>
+    </div>
   );
 }

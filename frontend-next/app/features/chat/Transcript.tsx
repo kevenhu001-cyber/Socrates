@@ -1,3 +1,6 @@
+import { Button as HeroButton } from '@heroui/react/button';
+import { Link as HeroLink } from '@heroui/react/link';
+import { Typography } from '@heroui/react/typography';
 import {
   ActionBarPrimitive,
   AuiIf,
@@ -25,11 +28,14 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Anchor, Drawer, Group, Menu, Popover, Stack, Text, VisuallyHidden } from '@mantine/core';
-import { Button, type ButtonProps } from '@openai/apps-sdk-ui/components/Button';
+
+import { Drawer } from '../../ui/Drawer';
+import { Menu } from '../../ui/Menu';
+import { Popover } from '../../ui/Popover';
+
+import { Button, type ButtonProps } from '../../ui/Button';
 import { ActionHint } from '../../ui/ActionHint';
 import { api } from '../../lib/api';
-import { actionMenuSize } from '../../lib/theme';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
@@ -469,11 +475,8 @@ function ResponseSources({
       position="top-end"
       opened={origin !== null}
       onChange={(opened) => setOrigin(opened ? 'trigger' : null)}
-      trapFocus={origin === 'menu'}
-      returnFocus={origin === 'menu'}
       width={320}
       offset={8}
-      middlewares={{ shift: { padding: 12 }, flip: { padding: 8 }, size: { padding: 8 } }}
     >
       <Popover.Target>{sourceButton}</Popover.Target>
       <Popover.Dropdown
@@ -508,7 +511,7 @@ function ToolCardSkeleton({
       data-chart={chart || undefined}
       aria-label={label}
     >
-      <VisuallyHidden>{label}</VisuallyHidden>
+      <span className="sr-only">{label}</span>
     </output>
   );
 }
@@ -839,7 +842,8 @@ function LiveActivity() {
         zh: `已找到 ${sites.size} 个网站`,
       });
   }
-  const caption = tool && activityCaption(records?.find((record) => toolId(record) === tool.toolCallId));
+  const caption =
+    tool && activityCaption(records?.find((record) => toolId(record) === tool.toolCallId));
   if (caption) {
     title = caption;
     target = '';
@@ -1005,9 +1009,7 @@ function ExecutionResultCard({
 }>) {
   const code = typeof input?.code === 'string' ? input.code : '';
   const language =
-    typeof input?.language === 'string' && input.language.trim()
-      ? input.language.trim()
-      : 'python';
+    typeof input?.language === 'string' && input.language.trim() ? input.language.trim() : 'python';
   const record = result && typeof result === 'object' ? (result as Record<string, unknown>) : null;
   const text =
     typeof result === 'string'
@@ -1082,9 +1084,9 @@ function ToolResult({ toolName, toolCallId, args, result, isError }: ToolCallMes
   let resultView: ReactNode = null;
   if (imageSearch && state === 'done' && !nodes?.length) {
     resultView = (
-      <Text size="sm" c="dimmed">
+      <Typography.Paragraph size="sm" color="muted">
         {t({ en: 'No images to display.', zh: '没有可展示的图片。' })}
-      </Text>
+      </Typography.Paragraph>
     );
   } else if (site) resultView = <SiteResult site={site} />;
   else if (toolName === 'code_interpreter' && state === 'done' && result !== undefined)
@@ -1193,7 +1195,9 @@ function TurnActivity({ data }: Readonly<TurnActivityProps>) {
     );
   return (
     <TraceCollapsible className={activityStyles.runTrace} data-turn-summary>
-      <TraceCollapsibleTrigger className={activityStyles.runTrigger}>{line}</TraceCollapsibleTrigger>
+      <TraceCollapsibleTrigger className={activityStyles.runTrigger}>
+        {line}
+      </TraceCollapsibleTrigger>
       <TraceCollapsibleContent className={activityStyles.thinkingSummary} dir="auto">
         {summary}
       </TraceCollapsibleContent>
@@ -1302,18 +1306,18 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
         <MarkerContent>{notice}</MarkerContent>
       </Marker>
       {!readOnly && retryUnsafe && (
-        <Text size="sm" c="dimmed">
+        <Typography.Paragraph size="sm" color="muted">
           {t({
             en: 'An action may have completed. Check the result before trying again.',
             zh: '操作可能已生效，请确认结果后再试。',
           })}
-        </Text>
+        </Typography.Paragraph>
       )}
       {!readOnly && !retryUnsafe && (
         <ActionBarPrimitive.Reload asChild>
-          <Button color="secondary" variant="soft" pill size="sm" className={styles.turnRetry}>
+          <HeroButton variant="secondary" size="sm" className={styles.turnRetry}>
             {t({ en: 'Try again', zh: '重试' })}
-          </Button>
+          </HeroButton>
         </ActionBarPrimitive.Reload>
       )}
     </div>
@@ -1425,11 +1429,7 @@ function MessageActions({
   const moreMenu = hasMenu && (
     <Menu
       position={assistant ? 'bottom-start' : 'bottom-end'}
-      radius={assistant ? 'var(--sc-radius-dialog)' : undefined}
-      shadow="md"
-      withinPortal
       onOpen={() => setSourcesOrigin(null)}
-      middlewares={{ shift: { padding: 12 }, size: actionMenuSize }}
     >
       <Menu.Target>
         <TurnActionButton aria-label={more} className={styles.moreAction}>
@@ -1472,9 +1472,11 @@ function MessageActions({
         )}
         {actions?.remove && (
           <>
-            {(hasRevisionActions || actions.branch || hasResponseSources || reading || showShare) && (
-              <Menu.Divider />
-            )}
+            {(hasRevisionActions ||
+              actions.branch ||
+              hasResponseSources ||
+              reading ||
+              showShare) && <Menu.Divider />}
             <Menu.Item
               leftSection={<TrashIcon size={16} />}
               color={assistant ? undefined : 'red'}
@@ -1489,13 +1491,7 @@ function MessageActions({
     </Menu>
   );
   const feedbackMenu = assistant && !incognito && actions?.saveFeedback && (
-    <Menu
-      position="bottom-start"
-      radius="var(--sc-radius-dialog)"
-      shadow="md"
-      withinPortal
-      middlewares={{ shift: { padding: 12 }, size: actionMenuSize }}
-    >
+    <Menu position="bottom-start">
       <Menu.Target>
         <TurnActionButton
           aria-label={feedback}
@@ -1563,7 +1559,7 @@ function MessageActions({
       )}
       {text && (
         <output>
-          <VisuallyHidden>{status === 'idle' ? '' : copyLabel}</VisuallyHidden>
+          <span className="sr-only">{status === 'idle' ? '' : copyLabel}</span>
         </output>
       )}
       {feedbackMenu}
@@ -1655,9 +1651,9 @@ function EditMessage() {
         className={styles.editInput}
         aria-label={t({ en: 'Edit message', zh: '编辑消息' })}
       />
-      <Group justify="flex-end" gap={6}>
+      <div className="flex items-center flex-wrap" style={{ gap: 6, justifyContent: 'flex-end' }}>
         <ComposerPrimitive.Cancel asChild>
-          <Button onClickCapture={restoreOnCancel} color="secondary" variant="soft" size="lg" pill>
+          <Button onClickCapture={restoreOnCancel} color="secondary" variant="soft" size="lg">
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
         </ComposerPrimitive.Cancel>
@@ -1665,13 +1661,12 @@ function EditMessage() {
           <Button
             color="primary"
             size="lg"
-            pill
             title={t({ en: 'Send in new branch', zh: '发送到新分支' })}
           >
             {t({ en: 'Send', zh: '发送' })}
           </Button>
         </ComposerPrimitive.Send>
-      </Group>
+      </div>
     </ComposerPrimitive.Root>
   );
 }
@@ -1745,32 +1740,39 @@ function LinkPreviews({ text }: Readonly<{ text: string }>) {
   // preview metadata is missing. Do not render a duplicate error card.
   if (!cards.length) return null;
   return (
-    <Stack gap="xs" mt="xs">
+    <div className="flex flex-col" style={{ gap: '0.5rem', marginTop: '0.5rem' }}>
       {cards.map(({ url, title, content, host }) => (
         <div key={url} className={styles.linkCard} data-slot="link-preview">
-          <Anchor
+          <HeroLink
+            className={['text-sm font-medium truncate', undefined].filter(Boolean).join(' ')}
             href={url}
             target="_blank"
             rel="noopener noreferrer"
-            size="sm"
-            fw={500}
-            lineClamp={1}
           >
             {title}
-          </Anchor>
+          </HeroLink>
           {title !== host && (
-            <Text size="xs" c="dimmed">
+            <Typography.Paragraph size="xs" color="muted">
               {host}
-            </Text>
+            </Typography.Paragraph>
           )}
           {content && (
-            <Text size="xs" c="dimmed" lineClamp={2}>
+            <Typography.Paragraph
+              size="xs"
+              color="muted"
+              style={{
+                display: '-webkit-box',
+                overflow: 'hidden',
+                WebkitBoxOrient: 'vertical',
+                WebkitLineClamp: 2,
+              }}
+            >
               {content.length > 220 ? content.slice(0, 220) + '…' : content}
-            </Text>
+            </Typography.Paragraph>
           )}
         </div>
       ))}
-    </Stack>
+    </div>
   );
 }
 
@@ -1893,11 +1895,11 @@ function describeRun(calls: TraceCall[], t: Translate): ToolRunView {
       return {
         id: call.id,
         Icon: glyphForTool(call.name, Boolean(call.web), false).Glyph,
-        title: call.caption || (
-          call.web === 'read' && call.pageCount > 1
+        title:
+          call.caption ||
+          (call.web === 'read' && call.pageCount > 1
             ? t({ en: `Read ${call.pageCount} pages`, zh: `已阅读 ${call.pageCount} 个网页` })
-            : pastVerbForTool(call.name, t)
-        ),
+            : pastVerbForTool(call.name, t)),
         target: call.caption === call.target ? '' : call.target,
         meta: meta.join(' · '),
       };
@@ -1980,7 +1982,13 @@ function useToolRuns() {
           : '';
       const durationMs = typeof record?.durationMs === 'number' ? record.durationMs : undefined;
       calls.push({
-        id: part.toolCallId, name, web, sites, pageCount, target, durationMs,
+        id: part.toolCallId,
+        name,
+        web,
+        sites,
+        pageCount,
+        target,
+        durationMs,
         caption: activityCaption(record),
       });
       if (name === 'read_attachment') flush();
@@ -2077,20 +2085,14 @@ function ExecutionHistory() {
     <div className={activityStyles.history}>
       <div className={activityStyles.notice} role="status">
         <AlertIcon size={16} aria-hidden className={activityStyles.noticeIcon} />
-        <Text size="sm" className={activityStyles.noticeText}>
+        <Typography.Paragraph size="sm" className={activityStyles.noticeText}>
           {notice}
-        </Text>
+        </Typography.Paragraph>
         {retry && (
           <ActionBarPrimitive.Reload asChild>
-            <Button
-              color="secondary"
-              variant="outline"
-              pill
-              size="sm"
-              className={activityStyles.noticeRetry}
-            >
+            <HeroButton variant="outline" size="sm" className={activityStyles.noticeRetry}>
               {t({ en: 'Retry reply', zh: '重新生成回答' })}
-            </Button>
+            </HeroButton>
           </ActionBarPrimitive.Reload>
         )}
       </div>
@@ -2201,17 +2203,19 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
             className={role === 'user' ? styles.userMessage : styles.assistantMessage}
           >
             {role === 'assistant' ? (
-              writing ? null : <AssistantParts key={id} />
+              writing ? null : (
+                <AssistantParts key={id} />
+              )
             ) : (
               <MessagePrimitive.Parts components={parts} />
             )}
             {completed && filteredMarkup && (
-              <Text size="sm" c="dimmed">
+              <Typography.Paragraph size="sm" color="muted">
                 {t({
                   en: 'This reply contained an invalid tool request. No answer was returned.',
                   zh: '这条回复中的工具请求格式异常，未返回正文。',
                 })}
-              </Text>
+              </Typography.Paragraph>
             )}
             {/* A formatted-HTML answer has no text part; render it in the same
             sandboxed frame as ```html fences instead of an empty bubble. */}
@@ -2358,50 +2362,48 @@ export function Transcript({
         <TranscriptReadOnlyContext.Provider value={Boolean(readOnly)}>
           <VariantContext.Provider value={variantContext}>
             <EditOriginContext.Provider value={editOrigin}>
-                <FreshMessagesContext.Provider value={freshMessages}>
-                  <ToolTraceContext.Provider value={steps}>
-                    <SurfaceIndexContext.Provider value={surfaces}>
-                      <StreamingSurfaceContext.Provider value={streamingSurfaces}>
-                        <MessageToolRecordsContext.Provider value={toolRecords}>
-                          <TranscriptFilesProvider messages={storedMessages} onPreview={onPreview}>
-                            <div className={styles.transcript} data-chat-transcript ref={rootRef}>
-                              {findOpen && onFindClose && (
-                                <FindInConversation
-                                  open={findOpen}
-                                  query={findQuery}
-                                  onQueryChange={setFindQuery}
-                                  onClose={onFindClose}
-                                  rootRef={rootRef}
-                                  messages={storedMessages ?? []}
-                                  hasEarlier={hasEarlier}
-                                  loadAllEarlier={loadAllEarlier ?? (async () => {})}
-                                />
-                              )}
-                              <AuiIf condition={(state) => state.thread.hasEarlier}>
-                                <ThreadPrimitive.LoadEarlier asChild>
-                                  <Button
-                                    color="secondary"
-                                    variant="ghost"
-                                    size="sm"
-                                    pill
-                                    className={styles.earlierButton}
-                                  >
-                                    {t({ en: 'Load earlier messages', zh: '加载较早消息' })}
-                                  </Button>
-                                </ThreadPrimitive.LoadEarlier>
-                              </AuiIf>
-                              {viewport && count >= 100 && !finding ? (
-                                <VirtualTranscript viewport={viewport} readOnly={readOnly} />
-                              ) : (
-                                <ThreadPrimitive.Messages components={messageComponents} />
-                              )}
-                            </div>
-                          </TranscriptFilesProvider>
-                        </MessageToolRecordsContext.Provider>
-                      </StreamingSurfaceContext.Provider>
-                    </SurfaceIndexContext.Provider>
-                  </ToolTraceContext.Provider>
-                </FreshMessagesContext.Provider>
+              <FreshMessagesContext.Provider value={freshMessages}>
+                <ToolTraceContext.Provider value={steps}>
+                  <SurfaceIndexContext.Provider value={surfaces}>
+                    <StreamingSurfaceContext.Provider value={streamingSurfaces}>
+                      <MessageToolRecordsContext.Provider value={toolRecords}>
+                        <TranscriptFilesProvider messages={storedMessages} onPreview={onPreview}>
+                          <div className={styles.transcript} data-chat-transcript ref={rootRef}>
+                            {findOpen && onFindClose && (
+                              <FindInConversation
+                                open={findOpen}
+                                query={findQuery}
+                                onQueryChange={setFindQuery}
+                                onClose={onFindClose}
+                                rootRef={rootRef}
+                                messages={storedMessages ?? []}
+                                hasEarlier={hasEarlier}
+                                loadAllEarlier={loadAllEarlier ?? (async () => {})}
+                              />
+                            )}
+                            <AuiIf condition={(state) => state.thread.hasEarlier}>
+                              <ThreadPrimitive.LoadEarlier asChild>
+                                <HeroButton
+                                  variant="ghost"
+                                  size="sm"
+                                  className={styles.earlierButton}
+                                >
+                                  {t({ en: 'Load earlier messages', zh: '加载较早消息' })}
+                                </HeroButton>
+                              </ThreadPrimitive.LoadEarlier>
+                            </AuiIf>
+                            {viewport && count >= 100 && !finding ? (
+                              <VirtualTranscript viewport={viewport} readOnly={readOnly} />
+                            ) : (
+                              <ThreadPrimitive.Messages components={messageComponents} />
+                            )}
+                          </div>
+                        </TranscriptFilesProvider>
+                      </MessageToolRecordsContext.Provider>
+                    </StreamingSurfaceContext.Provider>
+                  </SurfaceIndexContext.Provider>
+                </ToolTraceContext.Provider>
+              </FreshMessagesContext.Provider>
             </EditOriginContext.Provider>
           </VariantContext.Provider>
         </TranscriptReadOnlyContext.Provider>

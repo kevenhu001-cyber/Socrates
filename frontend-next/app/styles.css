@@ -1,5 +1,3 @@
-@import './ui/action-menu.css';
-
 :root {
   --sc-loading-delay: 160ms;
 }
@@ -77,22 +75,11 @@
   color: var(--sc-text-danger);
 }
 
-/* Metadata badges keep the UI type ladder: sentence case, medium weight and
-   a readable 11-12px label instead of Mantine's 9px all-caps default. */
-.mantine-Badge-root.mantine-Badge-root {
-  --badge-fz-xs: var(--sc-fs-2xs);
-  --badge-fz-sm: var(--sc-fs-xs);
-  --badge-height-xs: 1.25rem;
-  --badge-height-sm: 1.375rem;
-  --badge-padding-x-xs: 0.4375rem;
-  --badge-padding-x-sm: 0.5rem;
-  text-transform: none;
-  font-weight: var(--sc-weight-medium);
-  letter-spacing: 0;
-}
-
 html,
 body {
+  background: var(--sc-canvas, var(--background));
+  color: var(--foreground);
+  font-family: var(--sc-font-ui);
   margin: 0;
   min-width: 0;
   scrollbar-width: thin;
@@ -110,7 +97,7 @@ body {
    edges sample — with no paint it renders UA white, which is what produced
    white wedges at the phone sheet's rounded top corners. */
 html {
-  background: var(--mantine-color-body, var(--sc-canvas));
+  background: var(--background, var(--sc-canvas));
   /* Keep mobile browsers from auto-inflating text blocks (the sidebar in
      particular) beyond their declared type-ladder sizes; user zoom and
      font-size preferences still apply. */
@@ -134,8 +121,8 @@ h3 {
   letter-spacing: normal;
 }
 
-a {
-  color: var(--sc-link, var(--mantine-color-text));
+:where(a:not(.button, .link)) {
+  color: var(--sc-link, var(--foreground));
   text-decoration-line: underline;
   text-underline-offset: 2px;
   text-decoration-thickness: 1px;
@@ -143,12 +130,12 @@ a {
 
 ::highlight(socrates-next-find) {
   background-color: color-mix(in srgb, var(--sc-focus) 24%, transparent);
-  color: var(--sc-find-ink, var(--mantine-color-text));
+  color: var(--sc-find-ink, var(--foreground));
 }
 
 ::highlight(socrates-next-find-active) {
   background-color: color-mix(in srgb, var(--sc-focus) 48%, transparent);
-  color: var(--sc-find-ink, var(--mantine-color-text));
+  color: var(--sc-find-ink, var(--foreground));
   text-decoration: underline;
   text-decoration-color: var(--sc-focus);
   text-decoration-thickness: 2px;
@@ -180,45 +167,19 @@ html {
 /* Keyboard focus is a product requirement, not visual noise. Keep one
    consistent shape-following outline; component-local treatments may refine
    offset or color but must not remove the affordance. */
-:focus-visible {
+:where(:focus-visible) {
   outline: 2px solid var(--sc-focus);
   outline-offset: 2px;
   box-shadow: none;
 }
 
-/* Caret-bearing text entry already shows focus through the caret, so the
-   ring is reserved for controls with no caret. The SDK input styles live in
-   a cascade layer and lose to the unlayered global rule above; without this
-   exemption every text input flashes the blue ring on keyboard focus. */
-:is(
-    textarea,
-    input:not([type]),
-    input[type='text'],
-    input[type='search'],
-    input[type='email'],
-    input[type='password'],
-    input[type='url'],
-    input[type='tel'],
-    input[type='number']
-  ):not([readonly]):focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-/* Mantine's stock press feedback translates the control 1px downward, which
-   reads as the button jittering out from under the pointer. Press feedback
-   stays on color alone. */
-.mantine-active:active {
-  transform: none;
-}
-
 /* Press: the content of a control dips, its frame does not, so hit areas,
    neighbours and anchored popovers stay where they were. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  :where(button, [role='button']):not(:disabled) > :where(svg, img, span) {
+  :where(button, [role='button']):not(:disabled, [data-rac]) > :where(svg, img, span) {
     transition: scale var(--sc-motion-standard) var(--sc-ease-out);
   }
-  :where(button, [role='button']):not(:disabled):active > :where(svg, img, span) {
+  :where(button, [role='button']):not(:disabled, [data-rac]):active > :where(svg, img, span) {
     scale: var(--sc-press-scale);
     transition-duration: var(--sc-motion-press);
   }
@@ -237,45 +198,6 @@ html {
   }
 }
 
-/* Floating surfaces scale from the side that touches their trigger. */
-:is(.mantine-Menu-dropdown, .mantine-Popover-dropdown) {
-  &[data-position^='bottom'] {
-    transform-origin: top;
-  }
-  &[data-position='bottom-start'] {
-    transform-origin: top left;
-  }
-  &[data-position='bottom-end'] {
-    transform-origin: top right;
-  }
-  &[data-position^='top'] {
-    transform-origin: bottom;
-  }
-  &[data-position='top-start'] {
-    transform-origin: bottom left;
-  }
-  &[data-position='top-end'] {
-    transform-origin: bottom right;
-  }
-  &[data-position^='right'] {
-    transform-origin: left;
-  }
-  &[data-position^='left'] {
-    transform-origin: right;
-  }
-}
-
-/* Mantine v9 trims button/chip label boxes to the Latin cap height
-   (text-box-trim). That clips CJK glyphs above the cap line and Latin
-   descenders below the alphabetic baseline, so bilingual labels render
-   sheared. Restore the full em box — the label's flex parent already
-   centers it optically. */
-.mantine-Button-label,
-.mantine-Chip-label {
-  text-box-trim: none;
-  text-box-edge: auto;
-}
-
 /* The UA stylesheet sets code/kbd/samp to plain monospace, and an
    element-level match always beats inheritance — so <pre><code> blocks
    rendered in the browser's default mono (with SimSun-class CJK fallback)
@@ -287,7 +209,7 @@ samp {
 }
 
 @media (forced-colors: active) {
-  [data-chat-mode-switch] [role='radio'][aria-checked='true'] {
+  [data-chat-mode-switch] button[aria-pressed='true'] {
     text-decoration: underline 2px;
     text-underline-offset: 0.25em;
   }
@@ -316,15 +238,6 @@ samp {
   }
   /* mantine-focus-never suppresses every outline, and box-shadow is
      invisible in forced colors — restore a real outline for the ring. */
-  .mantine-focus-never:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-  :is(button, a, [role='link'])[data-color][data-variant]:focus-visible::after {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-    box-shadow: none;
-  }
   mark[data-find-mark],
   mark[data-find-mark][data-find-active='1'] {
     background-color: Highlight;
@@ -345,23 +258,6 @@ samp {
     transition-duration: 0.01ms;
     scroll-behavior: auto;
   }
-}
-
-/* Keep press feedback on the painted surface. Scaling a button also moves
-   its label, hit area and any popover anchored to its bounding box. */
-.mantine-Button-root,
-.mantine-ActionIcon-root {
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out),
-    opacity var(--sc-motion-press) var(--sc-ease-out);
-}
-:is(.mantine-Button-root, .mantine-ActionIcon-root):not(
-    :disabled,
-    [data-loading],
-    [data-disabled]
-  ):active {
-  opacity: 0.78;
 }
 
 .cookieConsent {
@@ -599,7 +495,7 @@ samp {
   border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-control);
   background: transparent;
-  color: var(--sc-dimmed, var(--mantine-color-dimmed));
+  color: var(--sc-dimmed, var(--muted));
   font-size: var(--sc-fs-xs);
   cursor: pointer;
 }
@@ -607,7 +503,7 @@ samp {
 .xlsx-tab[aria-selected='true'] {
   background: var(--sc-soft);
   border-color: var(--sc-line-strong);
-  color: var(--mantine-color-text);
+  color: var(--foreground);
 }
 
 .xlsx-grid {
@@ -617,8 +513,8 @@ samp {
 
 .xlsx-table {
   border-collapse: collapse;
-  background: var(--mantine-color-body);
-  color: var(--mantine-color-text);
+  background: var(--background);
+  color: var(--foreground);
   font-size: var(--sc-fs-xs);
 }
 

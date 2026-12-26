@@ -32,7 +32,7 @@
   background: color-mix(in srgb, var(--sc-text) 16%, transparent);
 }
 .error {
-  color: var(--color-text-danger, var(--mantine-color-error));
+  color: var(--danger-soft-foreground, var(--danger-soft-foreground));
   font-size: var(--sc-fs-md);
 }
 .toolbar {

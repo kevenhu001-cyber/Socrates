@@ -1,18 +1,14 @@
-import {
-  Alert,
-  AppShell,
-  Center,
-  Drawer,
-  Group,
-  Menu,
-  Popover,
-  Stack,
-  Text,
-  TextInput,
-  UnstyledButton,
-  useComputedColorScheme,
-  useMantineColorScheme,
-} from '@mantine/core';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+
+import { useResolvedAppearance } from '../lib/display';
+import { Drawer } from '../ui/Drawer';
+import { Menu } from '../ui/Menu';
+import { Popover } from '../ui/Popover';
+import { Alert } from '../ui/Alert';
+import { TextInput, Input as SdkInput } from '../ui/Fields';
+import { Button as SdkButton, ButtonLink } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import {
   useClipboard,
@@ -21,8 +17,7 @@ import {
   useLocalStorage,
   useMediaQuery,
 } from '@mantine/hooks';
-import { Button as SdkButton, ButtonLink } from '@openai/apps-sdk-ui/components/Button';
-import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
+
 import {
   useInfiniteQuery,
   useMutation,
@@ -45,11 +40,13 @@ import {
   Link,
   NavLink,
   Outlet,
+  useHref,
   useLocation,
   useNavigate,
   useNavigationType,
   useViewTransitionState,
 } from 'react-router';
+import { RouterProvider as AriaRouterProvider } from 'react-aria-components';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import {
   changeMode,
@@ -74,7 +71,7 @@ import { platformShortcut } from '../lib/shortcut';
 import { detachPushSubscription, ensureBrowserPush } from '../lib/pushSubscription';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { shouldReduceMotion, useMotionSuppressed } from '../lib/motionPreference';
-import { actionMenuSize, motion } from '../lib/theme';
+import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
 import { ActionHint } from '../ui/ActionHint';
@@ -308,52 +305,41 @@ function WorkspaceNavigationShell({
   mobile,
   drawerOpened,
   close,
-  reduceMotion,
   navLabel,
   rail,
 }: Readonly<{
   mobile: boolean;
   drawerOpened: boolean;
   close: () => void;
-  reduceMotion: boolean;
   navLabel: string;
   rail: ReactElement;
 }>) {
   if (!mobile) {
     return (
-      <AppShell.Navbar visibleFrom="sm" className={styles.rail} aria-label={navLabel}>
+      <nav className={styles.rail} aria-label={navLabel}>
         {rail}
-      </AppShell.Navbar>
+      </nav>
     );
   }
   return (
-    <Drawer.Root
+    <Drawer
       opened={drawerOpened}
       onClose={close}
       position="left"
       size="260px"
-      styles={{ content: { backgroundColor: 'var(--sc-sidebar)' } }}
-      keepMounted
+      contentStyle={{ backgroundColor: 'var(--sc-sidebar)' }}
+      withCloseButton={false}
       closeOnEscape={false}
-      transitionProps={{
-        transition: {
-          in: { transform: 'translateX(0)' },
-          out: { transform: 'translateX(-100%)' },
-          transitionProperty: 'transform',
-        },
-        duration: reduceMotion ? 0 : motion.drawer,
-        timingFunction: 'var(--sc-ease-panel)',
+      data-workspace-drawer
+      aria-label={navLabel}
+      classNames={{
+        overlay: styles.drawerOverlay,
+        content: styles.drawer,
+        body: styles.drawerBody,
       }}
     >
-      <Drawer.Overlay className={styles.drawerOverlay} />
-      <Drawer.Content
-        data-workspace-drawer
-        aria-label={navLabel}
-        classNames={{ content: styles.drawer }}
-      >
-        <Drawer.Body className={styles.drawerBody}>{rail}</Drawer.Body>
-      </Drawer.Content>
-    </Drawer.Root>
+      {rail}
+    </Drawer>
   );
 }
 
@@ -372,23 +358,23 @@ function WorkspaceMainContent({
   if (account.isPending && !account.isFetched) return null;
   if (account.isPending || account.isLoadingError) {
     return (
-      <Center h="100%" p="md">
-        <Stack align="center" gap="md">
-          <Text role="status" ta="center">
+      <div className="flex items-center justify-center" style={{ padding: '1rem', height: '100%' }}>
+        <div className="flex flex-col" style={{ gap: '1rem', alignItems: 'center' }}>
+          <Typography.Paragraph style={{ textAlign: 'center' }} role="status">
             {account.isPending
               ? t({ en: 'Reconnecting…', zh: '正在重新连接…' })
               : t({ en: 'Couldn’t open your workspace.', zh: '暂时无法打开工作区。' })}
-          </Text>
-          <SdkButton
-            color="primary"
-            size="2xl"
-            loading={account.isPending}
-            onClick={() => void account.refetch()}
+          </Typography.Paragraph>
+          <HeroButton
+            size="lg"
+            isPending={account.isPending}
+            onPress={() => void account.refetch()}
           >
+            {account.isPending ? <HeroSpinner size="sm" color="current" /> : null}
             {t({ en: 'Retry', zh: '重试' })}
-          </SdkButton>
-        </Stack>
-      </Center>
+          </HeroButton>
+        </div>
+      </div>
     );
   }
   return <Outlet context={{ mobileHeaderSlot, openSearch } satisfies WorkspaceOutletContext} />;
@@ -560,7 +546,6 @@ export default function Workspace() {
   const shellRef = useRef<HTMLDivElement>(null);
   const pageScroll = useWorkspaceScroll(location.pathname, location.key);
   const mobile = useMediaQuery('(max-width: 47.999em)');
-  const reduceMotion = useMotionSuppressed();
   const [drawerOpened, { open, close }] = useDisclosure(false);
   const [searchOpened, { open: openSearch, close: closeSearch }] = useDisclosure(false);
   const [railCollapsed, setRailCollapsed] = useLocalStorage({
@@ -568,7 +553,7 @@ export default function Workspace() {
     defaultValue: false,
   });
   const [mobileHeaderSlot, setMobileHeaderSlot] = useState<HTMLDivElement | null>(null);
-  const { setColorScheme } = useMantineColorScheme();
+  const { setColorScheme } = useAppearance();
   const accountTheme = account.data?.preferences?.theme;
   const activeThread = location.pathname.startsWith('/chat/');
   const homePage = location.pathname === '/';
@@ -635,102 +620,99 @@ export default function Workspace() {
   );
 
   return (
-    <AppShell
-      ref={shellRef}
-      className={styles.shell}
-      inert={(mobile && drawerOpened) || undefined}
-      withBorder={false}
-      disabled={settingsPage}
-      data-quiet-chrome={(!activeThread && !morePage) || undefined}
-      data-flat-chrome={morePage || undefined}
-      data-tabbed={tabbed || undefined}
-      data-phone-chat={(keyboardAware && tabbed) || undefined}
-      transitionDuration={reduceMotion ? 0 : motion.panel}
-      transitionTimingFunction="var(--sc-ease-panel)"
-      header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
-      navbar={{
-        width: collapsed ? 'var(--sc-rail-collapsed)' : 'var(--sc-rail-width)',
-        breakpoint: 'sm',
-        collapsed: { mobile: true },
-      }}
-    >
-      <a className={styles.skipLink} href="#workspace-main">
-        {t({ en: 'Skip to content', zh: '跳到主要内容' })}
-      </a>
-      {!settingsPage && (
-        <AppShell.Header
-          className={styles.header}
-          hiddenFrom="sm"
-          data-chat-header={homePage || activeThread || undefined}
-          data-thread={activeThread || undefined}
-        >
-          <IconButton
-            className={styles.chromeButton}
-            onClick={open}
-            aria-label={t({ en: 'Open navigation', zh: '打开导航' })}
-            aria-expanded={drawerOpened}
-            aria-haspopup="dialog"
-          >
-            {homePage || activeThread ? <PanelIcon size={20} /> : <SidebarIcon size={20} />}
-          </IconButton>
-          {account.data && homePage && (
-            <div className={styles.mobileModeCenter}>
-              <ChatModeSwitch className={styles.phoneModeSwitch} />
-            </div>
-          )}
-          <MobileHeaderContent
-            showSlot={activeThread || pluginsPage || projectsIndexPage || Boolean(account.data && homePage)}
-            account={account.data}
-            pending={account.isPending}
-            signIn={signIn}
-            setMobileHeaderSlot={setMobileHeaderSlot}
-          />
-        </AppShell.Header>
-      )}
-
-      {!settingsPage && (
-        <WorkspaceNavigationShell
-          mobile={Boolean(mobile)}
-          drawerOpened={drawerOpened}
-          close={close}
-          reduceMotion={reduceMotion}
-          navLabel={navLabel}
-          rail={rail}
-        />
-      )}
-
-      <AppShell.Main
-        ref={pageScroll}
-        className={styles.main}
-        data-route-stage
-        data-settings-stage={settingsPage || undefined}
-        data-shell-header={!settingsPage || undefined}
-        id="workspace-main"
-        tabIndex={-1}
+    <AriaRouterProvider navigate={navigate} useHref={useHref}>
+      <div
+        ref={shellRef}
+        className={styles.shell}
+        inert={(mobile && drawerOpened) || undefined}
+        data-settings-shell={settingsPage || undefined}
+        data-rail-collapsed={collapsed || undefined}
+        data-quiet-chrome={(!activeThread && !morePage) || undefined}
+        data-flat-chrome={morePage || undefined}
+        data-tabbed={tabbed || undefined}
+        data-phone-chat={(keyboardAware && tabbed) || undefined}
       >
-        <WorkspaceMainContent
-          account={account}
-          mobileHeaderSlot={mobileHeaderSlot}
-          openSearch={openSearch}
+        <a className={styles.skipLink} href="#workspace-main">
+          {t({ en: 'Skip to content', zh: '跳到主要内容' })}
+        </a>
+        {!settingsPage && (
+          <header
+            className={styles.header}
+            data-chat-header={homePage || activeThread || undefined}
+            data-thread={activeThread || undefined}
+          >
+            <IconButton
+              className={styles.chromeButton}
+              onClick={open}
+              aria-label={t({ en: 'Open navigation', zh: '打开导航' })}
+              aria-expanded={drawerOpened}
+              aria-haspopup="dialog"
+            >
+              {homePage || activeThread ? <PanelIcon size={20} /> : <SidebarIcon size={20} />}
+            </IconButton>
+            {account.data && homePage && (
+              <div className={styles.mobileModeCenter}>
+                <ChatModeSwitch className={styles.phoneModeSwitch} />
+              </div>
+            )}
+            <MobileHeaderContent
+              showSlot={
+                activeThread ||
+                pluginsPage ||
+                projectsIndexPage ||
+                Boolean(account.data && homePage)
+              }
+              account={account.data}
+              pending={account.isPending}
+              signIn={signIn}
+              setMobileHeaderSlot={setMobileHeaderSlot}
+            />
+          </header>
+        )}
+
+        {!settingsPage && (
+          <WorkspaceNavigationShell
+            mobile={Boolean(mobile)}
+            drawerOpened={drawerOpened}
+            close={close}
+            navLabel={navLabel}
+            rail={rail}
+          />
+        )}
+
+        <main
+          ref={pageScroll}
+          className={styles.main}
+          data-route-stage
+          data-settings-stage={settingsPage || undefined}
+          data-shell-header={!settingsPage || undefined}
+          id="workspace-main"
+          tabIndex={-1}
+        >
+          <WorkspaceMainContent
+            account={account}
+            mobileHeaderSlot={mobileHeaderSlot}
+            openSearch={openSearch}
+          />
+        </main>
+        <SearchPalette
+          opened={searchOpened}
+          onClose={closeSearch}
+          onNavigate={close}
+          account={account.data}
         />
-      </AppShell.Main>
-      <SearchPalette
-        opened={searchOpened}
-        onClose={closeSearch}
-        onNavigate={close}
-        account={account.data}
-      />
-      <BootOverlay
-        pending={account.isPending}
-        label={t({ en: 'Loading workspace', zh: '正在加载工作区' })}
-      />
-      <Toaster />
-    </AppShell>
+        <BootOverlay
+          pending={account.isPending}
+          label={t({ en: 'Loading workspace', zh: '正在加载工作区' })}
+        />
+        <Toaster />
+      </div>
+    </AriaRouterProvider>
   );
 }
 
 /** Boot loading is a single full-viewport overlay rather than a loader inside
- *  `AppShell.Main`: the prerendered `HydrateFallback` centers its mark on the
+ *  main landmark: the prerendered `HydrateFallback` centers its mark on the
  *  viewport, so a same-sized mark at the same position replaces it in the very
  *  first commit with no horizontal jump and no blank-main gap. Once the
  *  account resolves, one shared fade-out reveals whatever the shell already
@@ -852,18 +834,7 @@ function Navigation({
         return (
           <div key={path} className={styles.navRowWithAction}>
             {link}
-            <Menu
-              position="right-start"
-              width={238}
-              offset={8}
-              withinPortal
-              transitionProps={{
-                transition: 'fade',
-                duration: reduceMotion ? 0 : motion.fast,
-                exitDuration: reduceMotion ? 0 : motion.micro,
-              }}
-              middlewares={{ flip: true, shift: { padding: 10 }, size: actionMenuSize }}
-            >
+            <Menu position="right-start" width={238} offset={8}>
               <Menu.Target>
                 <button
                   type="button"
@@ -904,20 +875,7 @@ function Navigation({
           </div>
         );
       })}
-      <Menu
-        position="right-start"
-        width={196}
-        offset={8}
-        withinPortal
-        alignItemsLabels="none"
-        checkIcon={<CheckIcon size={16} aria-hidden />}
-        transitionProps={{
-          transition: 'fade',
-          duration: reduceMotion ? 0 : motion.fast,
-          exitDuration: reduceMotion ? 0 : motion.micro,
-        }}
-        middlewares={{ flip: true, shift: { padding: 10 }, size: actionMenuSize }}
-      >
+      <Menu position="right-start" width={196} offset={8}>
         <Menu.Target>
           <button
             type="button"
@@ -927,7 +885,8 @@ function Navigation({
             data-active={
               menuNavigation.some(
                 ({ path }) =>
-                  (collapsed || path !== projectNavigation.path) && location.pathname.startsWith(path),
+                  (collapsed || path !== projectNavigation.path) &&
+                  location.pathname.startsWith(path),
               ) || undefined
             }
           >
@@ -1086,12 +1045,7 @@ function Navigation({
                 <span>{t(title)}</span>
               </NavLink>
             ))}
-            <NavLink
-              to="/more"
-              prefetch="intent"
-              className={styles.navLink}
-              onClick={onNavigate}
-            >
+            <NavLink to="/more" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
               <MoreAppsIcon />
               <span>{more}</span>
             </NavLink>
@@ -1114,7 +1068,9 @@ function Navigation({
       data-collapsed={collapsed || undefined}
       onClick={(event) => {
         if (!collapsed || !(event.target instanceof Element)) return;
-        if (event.target.closest('button, a, input, textarea, select, [role="button"], [role="link"]')) {
+        if (
+          event.target.closest('button, a, input, textarea, select, [role="button"], [role="link"]')
+        ) {
           return;
         }
         onToggle();
@@ -1146,13 +1102,6 @@ function Navigation({
             position="right-start"
             offset={8}
             width={304}
-            withinPortal
-            middlewares={{ flip: true, shift: { padding: 12 } }}
-            transitionProps={{
-              transition: 'fade',
-              duration: reduceMotion ? 0 : motion.fast,
-              exitDuration: reduceMotion ? 0 : motion.micro,
-            }}
             styles={{ dropdown: { padding: 0, overflow: 'hidden' } }}
           >
             <Popover.Target>
@@ -1430,11 +1379,9 @@ function SearchPalette({
     <Modal
       opened={opened}
       onClose={onClose}
-      radius="lg"
       size={720}
       fullScreen={mobile}
       transitionProps={{ duration: 0, exitDuration: 0 }}
-      overlayProps={{ transitionProps: { duration: 0, exitDuration: 0 } }}
       styles={{
         content: {
           backgroundColor: 'var(--sc-palette-bg)',
@@ -1460,7 +1407,6 @@ function SearchPalette({
           }}
           className={styles.paletteField}
           classNames={{ input: styles.paletteInput }}
-          size="md"
           variant="unstyled"
           placeholder={t({ en: 'Search…', zh: '搜索…' })}
           data-autofocus
@@ -1472,21 +1418,21 @@ function SearchPalette({
           onKeyDown={onSearchKeyDown}
           aria-label={t({ en: 'Search', zh: '搜索' })}
         />
-        <SdkButton
-          uniform
-          size="lg"
-          color="secondary"
+        <HeroButton
           variant="ghost"
+          size="lg"
+          isIconOnly
           aria-label={t({ en: 'Close search', zh: '关闭搜索' })}
           className={styles.paletteClose}
-          onClick={onClose}
+          onPress={onClose}
         >
           <XmarkIcon />
-        </SdkButton>
+        </HeroButton>
       </div>
       <div ref={resultsRef} className={styles.paletteResults}>
-        <Stack
-          gap={0}
+        <div
+          className="flex flex-col"
+          style={{ gap: 0 }}
           id={resultsId}
           role="listbox"
           aria-label={t({ en: 'Search results', zh: '搜索结果' })}
@@ -1520,16 +1466,16 @@ function SearchPalette({
               </button>
             </Fragment>
           ))}
-        </Stack>
+        </div>
         {searching && !hits.length && (
           <output className={styles.paletteEmpty}>
             {t({ en: 'Searching…', zh: '正在搜索…' })}
           </output>
         )}
         {searchFailed && (
-          <SdkButton color="secondary" variant="ghost" onClick={() => void remote.refetch()}>
+          <HeroButton variant="ghost" onPress={() => void remote.refetch()}>
             {t({ en: 'Retry message search', zh: '重新搜索消息' })}
-          </SdkButton>
+          </HeroButton>
         )}
         {!matchingSections.length &&
           !conversations.length &&
@@ -1538,7 +1484,10 @@ function SearchPalette({
           !searchFailed && (
             <output className={styles.paletteEmpty}>
               {needle
-                ? t({ en: `No matches for “${query.trim()}”`, zh: `没有「${query.trim()}」的匹配项` })
+                ? t({
+                    en: `No matches for “${query.trim()}”`,
+                    zh: `没有「${query.trim()}」的匹配项`,
+                  })
                 : t({ en: 'No matches', zh: '没有匹配项' })}
               <small className={styles.paletteEmptyHint}>
                 {t({
@@ -1642,7 +1591,7 @@ function ConversationListOptions({
   });
   return (
     <>
-      <Menu position="bottom-start" withinPortal>
+      <Menu position="bottom-start">
         <Menu.Target>
           <SdkButton
             color="secondary"
@@ -1689,7 +1638,7 @@ function ConversationListOptions({
         closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
         classNames={{ close: styles.modalClose }}
       >
-        <Stack gap="xs">
+        <div className="flex flex-col" style={{ gap: '0.5rem' }}>
           {restore.error && (
             <Alert color="red" role="alert">
               {mutationErrorMessage(restore.error, t)}
@@ -1711,26 +1660,32 @@ function ConversationListOptions({
             </Alert>
           )}
           {archivedRows?.length === 0 && (
-            <Text size="sm" c="dimmed">
+            <Typography.Paragraph size="sm" color="muted">
               {t({ en: 'No archived conversations.', zh: '暂无归档对话。' })}
-            </Text>
+            </Typography.Paragraph>
           )}
           {archivedRows?.map((row) => (
-            <Group key={row.id} justify="space-between" gap="sm" wrap="nowrap">
-              <Text size="sm" truncate title={row.title || row.topic || undefined}>
+            <div
+              className="flex items-center"
+              style={{ gap: '0.75rem', justifyContent: 'space-between', flexWrap: 'nowrap' }}
+              key={row.id}
+            >
+              <Typography.Paragraph size="sm" truncate title={row.title || row.topic || undefined}>
                 {row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}
-              </Text>
-              <Group gap={4} wrap="nowrap">
-                <SdkButton
-                  color="secondary"
+              </Typography.Paragraph>
+              <div className="flex items-center" style={{ gap: 4, flexWrap: 'nowrap' }}>
+                <HeroButton
                   variant="ghost"
                   size="sm"
-                  loading={restore.isPending && restore.variables === row.id}
-                  onClick={() => restore.mutate(row.id)}
+                  isPending={restore.isPending && restore.variables === row.id}
+                  onPress={() => restore.mutate(row.id)}
                 >
+                  {restore.isPending && restore.variables === row.id ? (
+                    <HeroSpinner size="sm" color="current" />
+                  ) : null}
                   <RestoreIcon size={16} />
                   {t({ en: 'Restore', zh: '恢复' })}
-                </SdkButton>
+                </HeroButton>
                 <IconButton
                   compact
                   aria-label={t({
@@ -1741,20 +1696,20 @@ function ConversationListOptions({
                 >
                   <TrashIcon size={16} />
                 </IconButton>
-              </Group>
-            </Group>
+              </div>
+            </div>
           ))}
           {archived.hasNextPage && (
-            <SdkButton
-              color="secondary"
+            <HeroButton
               variant="ghost"
-              loading={archived.isFetchingNextPage}
-              onClick={() => void archived.fetchNextPage()}
+              isPending={archived.isFetchingNextPage}
+              onPress={() => void archived.fetchNextPage()}
             >
+              {archived.isFetchingNextPage ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Show more', zh: '显示更多' })}
-            </SdkButton>
+            </HeroButton>
           )}
-        </Stack>
+        </div>
         <Modal
           opened={Boolean(deleteTarget)}
           onClose={() => setDeleteTarget(null)}
@@ -1763,35 +1718,41 @@ function ConversationListOptions({
           closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
           classNames={{ close: styles.modalClose }}
         >
-          <Stack gap="md">
-            <Text size="sm">
+          <div className="flex flex-col" style={{ gap: '1rem' }}>
+            <Typography.Paragraph size="sm">
               {deleteTarget
                 ? t({
                     en: `“${deleteTarget.title || deleteTarget.topic || 'Untitled conversation'}” and all of its messages will be permanently deleted. This cannot be undone.`,
                     zh: `“${deleteTarget.title || deleteTarget.topic || '未命名对话'}”及其全部消息将被永久删除。此操作无法撤销。`,
                   })
                 : null}
-            </Text>
+            </Typography.Paragraph>
             {destroy.isError && (
               <Alert color="red" role="alert">
                 {mutationErrorMessage(destroy.error, t)}
               </Alert>
             )}
-            <Group justify="flex-end" gap="sm" className={styles.modalActions}>
-              <SdkButton color="secondary" variant="soft" onClick={() => setDeleteTarget(null)}>
+            <div
+              className={['flex items-center flex-wrap', styles.modalActions]
+                .filter(Boolean)
+                .join(' ')}
+              style={{ gap: '0.75rem', justifyContent: 'flex-end' }}
+            >
+              <HeroButton variant="secondary" onPress={() => setDeleteTarget(null)}>
                 {t({ en: 'Cancel', zh: '取消' })}
-              </SdkButton>
-              <SdkButton
-                color="danger"
-                loading={destroy.isPending}
-                onClick={() => {
+              </HeroButton>
+              <HeroButton
+                variant="danger"
+                isPending={destroy.isPending}
+                onPress={() => {
                   if (deleteTarget) destroy.mutate(deleteTarget.id);
                 }}
               >
+                {destroy.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                 {t({ en: 'Delete forever', zh: '永久删除' })}
-              </SdkButton>
-            </Group>
-          </Stack>
+              </HeroButton>
+            </div>
+          </div>
         </Modal>
       </Modal>
     </>
@@ -1861,22 +1822,29 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
           prefetch="intent"
           onClick={close}
           aria-description={
-            projects.isSuccess && !items.length ? t({ en: 'No projects', zh: '没有项目' }) : undefined
+            projects.isSuccess && !items.length
+              ? t({ en: 'No projects', zh: '没有项目' })
+              : undefined
           }
         >
           {label}
           <ChevronRightIcon size={12} aria-hidden />
         </NavLink>
-        <Group gap={4} className={styles.sectionActions}>
+        <div
+          className={['flex items-center flex-wrap', styles.sectionActions]
+            .filter(Boolean)
+            .join(' ')}
+          style={{ gap: 4 }}
+        >
           <Menu position="bottom-start">
             <Menu.Target>
-              <UnstyledButton
+              <HeroButton
+                variant="ghost"
                 className={styles.drawerAction}
                 aria-label={t({ en: 'Project list options', zh: '项目列表选项' })}
-                title={t({ en: 'Project list options', zh: '项目列表选项' })}
               >
                 <SlidersIcon size={16} />
-              </UnstyledButton>
+              </HeroButton>
             </Menu.Target>
             <Menu.Dropdown className={styles.sidebarMenu}>
               <Menu.RadioItem
@@ -1898,11 +1866,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
                 {t({ en: 'By name', zh: '按名称排列' })}
               </Menu.RadioItem>
               <Menu.Divider />
-              <Menu.Item
-                component={Link}
-                to="/projects"
-                onClick={close}
-              >
+              <Menu.Item component={Link} to="/projects" onClick={close}>
                 {t({ en: 'Manage projects', zh: '管理项目' })}
               </Menu.Item>
             </Menu.Dropdown>
@@ -1916,7 +1880,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
           >
             <PlusIcon size={16} />
           </Link>
-        </Group>
+        </div>
       </div>
       {projects.isPending && (
         <SkeletonGroup aria-busy="true">
@@ -1924,9 +1888,13 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
         </SkeletonGroup>
       )}
       {projects.isError && (
-        <UnstyledButton className={styles.showMore} onClick={() => void projects.refetch()}>
+        <HeroButton
+          variant="ghost"
+          className={styles.showMore}
+          onClick={() => void projects.refetch()}
+        >
           {t({ en: 'Retry projects', zh: '重新加载项目' })}
-        </UnstyledButton>
+        </HeroButton>
       )}
       {ordered.map((project) => {
         const chats = rows.filter((row) => row.projectId === project.id);
@@ -1975,11 +1943,12 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
                   </NavLink>
                 ))}
                 {chats.length > projectPreviewLimit && (
-                  <button
+                  <HeroButton
+                    variant="ghost"
                     type="button"
                     className={`${styles.projectChat} ${styles.projectToggle}`}
                     aria-expanded={open}
-                    onClick={() =>
+                    onPress={() =>
                       setExpanded((previous) => {
                         const next = new Set(previous);
                         if (next.has(project.id)) next.delete(project.id);
@@ -1988,8 +1957,10 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
                       })
                     }
                   >
-                    {open ? t({ en: 'Show less', zh: '收起' }) : t({ en: 'Show more', zh: '展开显示' })}
-                  </button>
+                    {open
+                      ? t({ en: 'Show less', zh: '收起' })
+                      : t({ en: 'Show more', zh: '展开显示' })}
+                  </HeroButton>
                 )}
               </div>
             ) : null}
@@ -2070,32 +2041,36 @@ function RecentConversations({
   const moreLoaded = flatList && visible.length > recentLimit;
   return (
     <nav className={styles.recents} aria-label={label}>
-      <Group
-        justify="space-between"
-        gap="xs"
-        className={`${styles.drawerHeading} ${styles.sectionHead}`}
+      <div
+        className={['flex items-center flex-wrap', `${styles.drawerHeading} ${styles.sectionHead}`]
+          .filter(Boolean)
+          .join(' ')}
+        style={{ gap: '0.5rem', justifyContent: 'space-between' }}
       >
         <p className={styles.sectionLabel}>
           {byProject ? label : t({ en: 'Recents', zh: '最近' })}
         </p>
         {user && (
-          <Group gap={mobile ? 0 : 4} className={styles.sectionActions}>
+          <div
+            className={['flex items-center flex-wrap', styles.sectionActions]
+              .filter(Boolean)
+              .join(' ')}
+            style={{ gap: mobile ? 0 : 4 }}
+          >
             {!mobile && (
               <ActionHint label={filterLabel}>
-                <SdkButton
-                  ref={filterButton}
-                  color="secondary"
+                <HeroButton
                   variant="ghost"
-                  uniform
-                  size="md"
+                  ref={filterButton}
+                  isIconOnly
                   className={styles.chromeButton}
                   aria-label={filterLabel}
                   aria-expanded={filterOpen}
-                  selected={filterOpen}
-                  onClick={filterOpen ? closeFilter : filter.open}
+                  aria-pressed={filterOpen}
+                  onPress={filterOpen ? closeFilter : filter.open}
                 >
                   <FilterIcon size={20} />
-                </SdkButton>
+                </HeroButton>
               </ActionHint>
             )}
             <ConversationListOptions
@@ -2104,13 +2079,12 @@ function RecentConversations({
               organize={organize}
               mobile={mobile}
             />
-          </Group>
+          </div>
         )}
-      </Group>
+      </div>
       {!mobile && filterOpen && (
         <SdkInput
           type="search"
-          size="md"
           autoFocus
           value={query}
           className={styles.recentFilter}
@@ -2126,40 +2100,33 @@ function RecentConversations({
         />
       )}
       {!mobile && filterOpen && allTags.length > 0 && (
-        <Group
-          gap={4}
-          mb={4}
+        <div
+          className="flex items-center flex-wrap"
+          style={{ gap: 4, marginBottom: 4 }}
           role="group"
           aria-label={t({ en: 'Filter by tag', zh: '按标签筛选' })}
         >
           {allTags.map((tag) => (
-            <SdkButton
-              key={tag}
-              color="secondary"
+            <HeroButton
               variant="ghost"
               size="sm"
-              selected={tagFilter === tag}
+              key={tag}
               className={styles.filterTag}
               aria-pressed={tagFilter === tag}
-              onClick={() => setTagFilter(tagFilter === tag ? null : tag)}
+              onPress={() => setTagFilter(tagFilter === tag ? null : tag)}
             >
               <span className={styles.recentTitle} title={tag}>
                 {tag}
               </span>
-            </SdkButton>
+            </HeroButton>
           ))}
-        </Group>
+        </div>
       )}
       {sessions.isPending && <RecentLoading />}
       {byProject && projects.error && (
-        <SdkButton
-          color="secondary"
-          variant="ghost"
-          size="sm"
-          onClick={() => void projects.refetch()}
-        >
+        <HeroButton variant="ghost" size="sm" onPress={() => void projects.refetch()}>
           {t({ en: 'Retry project names', zh: '重新加载项目名称' })}
-        </SdkButton>
+        </HeroButton>
       )}
       {flatList
         ? visible
@@ -2178,41 +2145,41 @@ function RecentConversations({
             );
           })}
       {(tagFilter || needle) && !visible.length && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           {t({ en: 'No matching recent conversations.', zh: '没有匹配的最近对话。' })}
-        </Text>
+        </Typography.Paragraph>
       )}
       {/* A signed-in account with no history yet is an ordinary state, not a
           blank column: say what belongs here instead of rendering nothing. */}
       {user && !sessions.isPending && !sessions.error && !rows.length && !tagFilter && !needle && (
-        <Text size="xs" c="dimmed" mt={6} className={styles.recentEmpty}>
+        <Typography.Paragraph
+          size="xs"
+          color="muted"
+          className={styles.recentEmpty}
+          style={{ marginTop: 6 }}
+        >
           {t({ en: 'Your conversations will appear here.', zh: '你的对话会显示在这里。' })}
-        </Text>
+        </Typography.Paragraph>
       )}
       {sessions.error && !rows.length ? (
-        <SdkButton
-          color="secondary"
-          variant="ghost"
-          size="sm"
-          onClick={() => void sessions.refetch()}
-        >
+        <HeroButton variant="ghost" size="sm" onPress={() => void sessions.refetch()}>
           {t({ en: 'Retry conversations', zh: '重新加载对话' })}
-        </SdkButton>
+        </HeroButton>
       ) : (
         (moreLoaded || sessions.hasNextPage) && (
-          <SdkButton
-            color="secondary"
+          <HeroButton
             variant="ghost"
             size="sm"
-            loading={sessions.isFetchingNextPage}
+            isPending={sessions.isFetchingNextPage}
             className={mobile ? styles.showMore : undefined}
-            onClick={() => {
+            onPress={() => {
               if (flatList) setRecentLimit((limit) => limit + 10);
               if (!moreLoaded) void sessions.fetchNextPage();
             }}
           >
+            {sessions.isFetchingNextPage ? <HeroSpinner size="sm" color="current" /> : null}
             {t({ en: 'Show more', zh: '显示更多' })}
-          </SdkButton>
+          </HeroButton>
         )
       )}
     </nav>
@@ -2452,31 +2419,28 @@ function RecentLink({
         </NavLink>
       )}
       {!mobile && !renaming && (
-        <SdkButton
-          className={`${styles.recentAction} ${styles.recentPinAction}`}
+        <HeroButton
           variant="ghost"
-          color="secondary"
           size="sm"
-          uniform
-          disabled={pin.isPending}
+          className={`${styles.recentAction} ${styles.recentPinAction}`}
+          isIconOnly
+          isDisabled={pin.isPending}
           aria-label={
             row.pinned
               ? t({ en: 'Unpin conversation', zh: '取消置顶对话' })
               : t({ en: 'Pin conversation', zh: '置顶对话' })
           }
-          onClick={() => pin.mutate()}
+          onPress={() => pin.mutate()}
         >
           {row.pinned ? <UnpinIcon size={14} /> : <PinIcon size={14} />}
-        </SdkButton>
+        </HeroButton>
       )}
       <Menu
         opened={menuOpened}
         onChange={setMenuOpened}
-        returnFocus={!renaming}
         position={mobile ? 'bottom-start' : 'right-start'}
         width={240}
         offset={mobile ? 6 : 8}
-        shadow="md"
       >
         <Menu.Target>
           <SdkButton
@@ -2590,14 +2554,20 @@ function RecentLink({
               {mutationErrorMessage(saveTags.error, t)}
             </Alert>
           )}
-          <Group justify="flex-end" className={styles.modalActions}>
-            <SdkButton color="secondary" variant="soft" onClick={closeTagging}>
+          <div
+            className={['flex items-center flex-wrap gap-4', styles.modalActions]
+              .filter(Boolean)
+              .join(' ')}
+            style={{ justifyContent: 'flex-end' }}
+          >
+            <HeroButton variant="secondary" onPress={closeTagging}>
               {t({ en: 'Cancel', zh: '取消' })}
-            </SdkButton>
-            <SdkButton color="primary" type="submit" loading={saveTags.isPending}>
+            </HeroButton>
+            <HeroButton type="submit" isPending={saveTags.isPending}>
+              {saveTags.isPending ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Save', zh: '保存' })}
-            </SdkButton>
-          </Group>
+            </HeroButton>
+          </div>
         </form>
       </Modal>
       <Modal
@@ -2608,7 +2578,7 @@ function RecentLink({
         closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
         classNames={{ close: styles.modalClose }}
       >
-        <Text size="sm" mb="md">
+        <Typography.Paragraph size="sm" style={{ marginBottom: '1rem' }}>
           {t({
             en:
               'Delete “' +
@@ -2616,20 +2586,26 @@ function RecentLink({
               '”? Messages, artifacts and share links of this conversation are removed too.',
             zh: '删除「' + baseTitle + '」？对话的消息、产物和分享链接都会一并移除。',
           })}
-        </Text>
+        </Typography.Paragraph>
         {remove.error && (
           <Alert color="red" mb="sm" role="alert">
             {mutationErrorMessage(remove.error, t)}
           </Alert>
         )}
-        <Group justify="flex-end" className={styles.modalActions}>
-          <SdkButton color="secondary" variant="soft" onClick={setConfirming.close}>
+        <div
+          className={['flex items-center flex-wrap gap-4', styles.modalActions]
+            .filter(Boolean)
+            .join(' ')}
+          style={{ justifyContent: 'flex-end' }}
+        >
+          <HeroButton variant="secondary" onPress={setConfirming.close}>
             {t({ en: 'Cancel', zh: '取消' })}
-          </SdkButton>
-          <SdkButton color="danger" loading={remove.isPending} onClick={() => remove.mutate()}>
+          </HeroButton>
+          <HeroButton variant="danger" isPending={remove.isPending} onPress={() => remove.mutate()}>
+            {remove.isPending ? <HeroSpinner size="sm" color="current" /> : null}
             {t({ en: 'Delete', zh: '删除' })}
-          </SdkButton>
-        </Group>
+          </HeroButton>
+        </div>
       </Modal>
       <output className={styles.srOnly}>{clipboard.copied ? copyLabel : null}</output>
     </div>
@@ -2670,7 +2646,7 @@ function AccountMenu({
   const navigate = useNavigate();
   const location = useLocation();
   const signIn = `/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`;
-  const dark = useComputedColorScheme('light', { getInitialValueInEffect: true }) === 'dark';
+  const dark = useResolvedAppearance() === 'dark';
   const { changeColorScheme } = useAppearance();
   const language = usePreferences((state) => state.language);
   const setLanguage = usePreferences((state) => state.setLanguage);
@@ -2709,16 +2685,10 @@ function AccountMenu({
 
   return (
     <>
-      <Menu
-        opened={opened}
-        onChange={setOpened}
-        position="top-start"
-        width={244}
-        offset={5}
-        middlewares={{ flip: true, shift: { padding: 7 }, size: actionMenuSize }}
-      >
+      <Menu opened={opened} onChange={setOpened} position="top-start" width={244} offset={5}>
         <Menu.Target>
-          <UnstyledButton
+          <HeroButton
+            variant="ghost"
             className={styles.accountTrigger}
             aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}
             onKeyDown={(event) => {
@@ -2734,7 +2704,7 @@ function AccountMenu({
           >
             <AccountTriggerContent account={account} name={name} />
             <ChevronDownIcon className={styles.accountChevron} size={14} />
-          </UnstyledButton>
+          </HeroButton>
         </Menu.Target>
         <Menu.Dropdown className={`${styles.sidebarMenu} ${styles.accountMenu}`}>
           {account && (
@@ -2749,11 +2719,7 @@ function AccountMenu({
                     </span>
                   )}
                 </div>
-                <ChevronRightIcon
-                  size={16}
-                  className={styles.accountMenuChevron}
-                  aria-hidden
-                />
+                <ChevronRightIcon size={16} className={styles.accountMenuChevron} aria-hidden />
               </div>
               <Menu.Divider />
             </>
@@ -2857,14 +2823,18 @@ function AccountMenu({
         closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
         classNames={{ close: styles.modalClose }}
       >
-        <Stack gap="xs">
+        <div className="flex flex-col" style={{ gap: '0.5rem' }}>
           {shortcuts.map(({ keys, label }) => (
-            <Group key={label} justify="space-between" gap="md" wrap="nowrap">
-              <Text size="sm">{label}</Text>
+            <div
+              className="flex items-center"
+              style={{ gap: '1rem', justifyContent: 'space-between', flexWrap: 'nowrap' }}
+              key={label}
+            >
+              <Typography.Paragraph size="sm">{label}</Typography.Paragraph>
               <kbd className={styles.shortcutChord}>{keys}</kbd>
-            </Group>
+            </div>
           ))}
-        </Stack>
+        </div>
       </Modal>
     </>
   );

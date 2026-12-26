@@ -1,12 +1,16 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
 import { settingFields } from './settingFields';
 import styles from './settings.module.css';
 import { useState } from 'react';
-import { Button, Group, Stack, Text } from '@mantine/core';
+
+import { Button } from '../../ui/Button';
+import { Alert } from '../../ui/Alert';
+import { Input, Textarea } from '../../ui/Fields';
+import { Switch } from '../../ui/ChoiceControls';
 import { Modal } from '../../ui/Modal';
-import { Alert } from '@openai/apps-sdk-ui/components/Alert';
-import { Input } from '@openai/apps-sdk-ui/components/Input';
-import { Textarea } from '@openai/apps-sdk-ui/components/Textarea';
-import { Switch } from '@openai/apps-sdk-ui/components/Switch';
+
 import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
 import { TrashIcon } from '../../ui/icons';
@@ -65,33 +69,36 @@ export function MemorySettingsSection() {
         zh: '助手可在之后的对话中参考这些记忆。',
       })}
       action={
-        <Group gap="sm">
+        <div className="flex items-center flex-wrap" style={{ gap: '0.75rem' }}>
           <span className={styles.countLabel}>
             {memories.hasNextPage
               ? t({ en: `${rows.length}+ saved`, zh: `${rows.length}+ 条` })
               : t({ en: `${rows.length} saved`, zh: `${rows.length} 条` })}
           </span>
           {rows.length > 0 ? (
-            <Button
-              size="xs"
-              color="red"
-              variant="subtle"
-              onClick={() => {
+            <HeroButton
+              variant="danger-soft"
+              size="sm"
+              onPress={() => {
                 clearMemories.reset();
                 setConfirmClear(true);
               }}
             >
               {t({ en: 'Clear all', zh: '清空全部' })}
-            </Button>
+            </HeroButton>
           ) : null}
-        </Group>
+        </div>
       }
     >
-      <Stack gap="md">
-        <Stack gap="md">
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
+        <div className="flex flex-col" style={{ gap: '1rem' }}>
           <div className={styles.field}>
-            <label htmlFor="memory-label">{t({ en: 'Label (optional)', zh: '标签（可选）' })}</label>
-            <Input id="memory-label" variant="soft"
+            <label htmlFor="memory-label">
+              {t({ en: 'Label (optional)', zh: '标签（可选）' })}
+            </label>
+            <Input
+              id="memory-label"
+              variant="soft"
               placeholder={t({ en: 'Example: Study habits', zh: '例如：学习习惯' })}
               value={label}
               maxLength={80}
@@ -99,8 +106,15 @@ export function MemorySettingsSection() {
             />
           </div>
           <div className={styles.field}>
-            <label htmlFor="memory-value">{t({ en: 'What should Socrates remember?', zh: '希望 Socrates 记住什么？' })}</label>
-            <Textarea id="memory-value" variant="soft" rows={2} autoResize maxRows={5}
+            <label htmlFor="memory-value">
+              {t({ en: 'What should Socrates remember?', zh: '希望 Socrates 记住什么？' })}
+            </label>
+            <Textarea
+              id="memory-value"
+              variant="soft"
+              rows={2}
+              autoResize
+              maxRows={5}
               placeholder={t({
                 en: 'Example: I prefer examples before definitions.',
                 zh: '例如：我喜欢先看例题，再看定义。',
@@ -109,7 +123,7 @@ export function MemorySettingsSection() {
               onChange={(event) => setValue(event.currentTarget.value)}
             />
           </div>
-          <Group justify="flex-end">
+          <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
             <Button
               variant={value.trim() ? 'filled' : 'subtle'}
               loading={addMemory.isPending}
@@ -118,10 +132,10 @@ export function MemorySettingsSection() {
             >
               {t({ en: 'Add memory', zh: '添加记忆' })}
             </Button>
-          </Group>
-        </Stack>
+          </div>
+        </div>
 
-        {actionError && <Alert color="danger" variant="soft" description={actionError} />}
+        {actionError && <Alert color="danger" description={actionError} />}
 
         <QueryBoundary
           loading={memories.isPending && !memories.data}
@@ -130,11 +144,11 @@ export function MemorySettingsSection() {
           loadingLabel={t({ en: 'Loading saved memories', zh: '正在加载已保存的记忆' })}
         >
           {rows.length === 0 ? (
-            <Text size="sm" c="dimmed">
+            <Typography.Paragraph size="sm" color="muted">
               {t({ en: 'No saved memories yet.', zh: '还没有已保存的记忆。' })}
-            </Text>
+            </Typography.Paragraph>
           ) : (
-            <Stack gap="xs">
+            <div className="flex flex-col" style={{ gap: '0.5rem' }}>
               {rows.map((memory) => {
                 const toggleLabel = memory.enabled
                   ? t({ en: 'Disable memory', zh: '停用记忆' })
@@ -143,29 +157,31 @@ export function MemorySettingsSection() {
                   (deleteMemory.isPending && deleteMemory.variables === memory.id) ||
                   (setMemoryEnabled.isPending && setMemoryEnabled.variables?.id === memory.id);
                 return (
-                  <Group
+                  <div
+                    className={['flex gap-4', styles.record].filter(Boolean).join(' ')}
+                    style={{
+                      alignItems: 'flex-start',
+                      justifyContent: 'space-between',
+                      flexWrap: 'nowrap',
+                    }}
                     key={memory.id}
-                    align="flex-start"
-                    wrap="nowrap"
-                    justify="space-between"
-                    className={styles.record}
                   >
-                    <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
-                      <Text
-                        id={`memory-${memory.id}`}
+                    <div className="flex flex-col" style={{ gap: 4, ...{ flex: 1, minWidth: 0 } }}>
+                      <Typography.Paragraph
                         size="sm"
-                        style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+                        style={{ ...{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }}
+                        id={`memory-${memory.id}`}
                       >
                         {memory.text}
-                      </Text>
-                      <Text size="xs" c="dimmed">
+                      </Typography.Paragraph>
+                      <Typography.Paragraph size="xs" color="muted">
                         {memory.source === 'extracted'
                           ? t({ en: 'Learned automatically', zh: '自动学习' })
                           : t({ en: 'Added by you', zh: '由你添加' })}
                         {' · '}
                         {formatDate(memory.createdAt)}
-                      </Text>
-                    </Stack>
+                      </Typography.Paragraph>
+                    </div>
                     <ActionHint label={toggleLabel} disabled={busy}>
                       <div className={styles.recordSwitch}>
                         <Switch
@@ -222,25 +238,29 @@ export function MemorySettingsSection() {
                         <TrashIcon size={16} />
                       </IconButton>
                     </ActionHint>
-                  </Group>
+                  </div>
                 );
               })}
               {memories.hasNextPage ? (
-                <Group justify="center">
-                  <Button
-                    variant="subtle"
+                <div
+                  className="flex items-center flex-wrap gap-4"
+                  style={{ justifyContent: 'center' }}
+                >
+                  <HeroButton
+                    variant="ghost"
                     size="sm"
-                    loading={memories.isFetchingNextPage}
-                    onClick={() => void memories.fetchNextPage()}
+                    isPending={memories.isFetchingNextPage}
+                    onPress={() => void memories.fetchNextPage()}
                   >
+                    {memories.isFetchingNextPage ? <HeroSpinner size="sm" color="current" /> : null}
                     {t({ en: 'Load more', zh: '加载更多' })}
-                  </Button>
-                </Group>
+                  </HeroButton>
+                </div>
               ) : null}
-            </Stack>
+            </div>
           )}
         </QueryBoundary>
-      </Stack>
+      </div>
 
       <Modal
         opened={confirmClear}
@@ -248,39 +268,39 @@ export function MemorySettingsSection() {
         title={t({ en: 'Clear all memories?', zh: '清空全部记忆？' })}
         centered
       >
-        <Stack gap="md">
-          <Text size="sm">
+        <div className="flex flex-col" style={{ gap: '1rem' }}>
+          <Typography.Paragraph size="sm">
             {t({
               en: 'This removes every saved memory from your account and cannot be undone.',
               zh: '这会从账户中删除全部已保存的记忆，且无法撤销。',
             })}
-          </Text>
+          </Typography.Paragraph>
           {clearMemories.isError && (
             <Alert
               color="danger"
-              variant="soft"
               description={readErrorMessage(
                 clearMemories.error,
                 t({ en: 'Some memories could not be deleted.', zh: '部分记忆未能删除。' }),
               )}
             />
           )}
-          <Group justify="flex-end">
-            <Button variant="subtle" onClick={() => setConfirmClear(false)}>
+          <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
+            <HeroButton variant="ghost" onPress={() => setConfirmClear(false)}>
               {t({ en: 'Cancel', zh: '取消' })}
-            </Button>
-            <Button
-              color="red"
-              loading={clearMemories.isPending}
-              onClick={() => {
+            </HeroButton>
+            <HeroButton
+              variant="danger"
+              isPending={clearMemories.isPending}
+              onPress={() => {
                 setActionError(null);
                 clearMemories.mutate(undefined, { onSuccess: () => setConfirmClear(false) });
               }}
             >
+              {clearMemories.isPending ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Clear all', zh: '清空全部' })}
-            </Button>
-          </Group>
-        </Stack>
+            </HeroButton>
+          </div>
+        </div>
       </Modal>
     </SettingsSection>
   );

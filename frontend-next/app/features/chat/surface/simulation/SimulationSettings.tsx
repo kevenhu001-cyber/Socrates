@@ -1,4 +1,6 @@
-import { NativeSelect, Stack, Text } from '@mantine/core';
+import { Select as HeroSelectField } from '../../../../ui/Select';
+import { Typography } from '@heroui/react/typography';
+
 import type { DemonstrationDiagnostics } from '@socrates/core/demonstration';
 import { useLanguage, type Localized } from '../../../../lib/language';
 import panel from '../../chat.module.css';
@@ -47,23 +49,27 @@ export default function SimulationSettings({
   return (
     <details className={`${panel.surfaceAccordionItem} ${styles.settings}`}>
       <summary>{t({ en: 'Simulation settings', zh: '仿真设置' })}</summary>
-      <Stack gap="var(--sc-sp-3)" className={panel.surfaceAccordionBody}>
+      <div
+        className={['flex flex-col', panel.surfaceAccordionBody].filter(Boolean).join(' ')}
+        style={{ gap: 'var(--sc-sp-3)' }}
+      >
         {solverControls && (
           <SolverEditor controls={solverControls} solver={solver} onApply={onSolver} />
         )}
         {onDensity && (
-          <NativeSelect
-            size="sm"
+          <HeroSelectField
+            allowDeselect={false}
+            onChange={(next) => {
+              if (next === null) return;
+              const value = Number(next);
+              if (value === 1 || value === 2 || value === 4) onDensity(value);
+            }}
             label={t({ en: 'Curve sampling', zh: '曲线采样' })}
             description={t({
               en: 'Adds points to continuous curves. The solver and discrete samples stay the same.',
               zh: '为连续曲线增加采样点。求解器和离散采样保持不变。',
             })}
-            value={density}
-            onChange={(event) => {
-              const value = Number(event.currentTarget.value);
-              if (value === 1 || value === 2 || value === 4) onDensity(value);
-            }}
+            value={String(density)}
             data={[
               { value: '1', label: t({ en: 'Standard', zh: '标准' }) },
               { value: '2', label: '2×' },
@@ -73,9 +79,9 @@ export default function SimulationSettings({
         )}
         {diagnostics && (
           <>
-            <Text size="sm" fw={500}>
+            <Typography.Paragraph size="sm" style={{ fontWeight: 500 }}>
               {t({ en: 'Solver statistics', zh: '求解统计' })}
-            </Text>
+            </Typography.Paragraph>
             <dl className={styles.stats}>
               {Object.entries(diagnosticsLabels).map(([key, label]) => {
                 const value = diagnostics[key as keyof typeof diagnosticsLabels];
@@ -90,16 +96,16 @@ export default function SimulationSettings({
               })}
             </dl>
             {diagnostics.maxLocalError !== undefined && (
-              <Text size="xs" c="dimmed">
+              <Typography.Paragraph size="xs" color="muted">
                 {t({
                   en: 'The local error ratio is measured per step. Check convergence across runs to assess the trajectory.',
                   zh: '局部误差比按单步估算。判断整条轨迹的精度时，可比较不同步长或容差下的收敛情况。',
                 })}
-              </Text>
+              </Typography.Paragraph>
             )}
           </>
         )}
-      </Stack>
+      </div>
     </details>
   );
 }

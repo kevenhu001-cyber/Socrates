@@ -19,7 +19,7 @@
   gap: 8px;
   padding: 2px 6px 6px 8px;
   font-size: var(--sc-fs-sm);
-  color: var(--mantine-color-red-text);
+  color: var(--danger-soft-foreground);
   overflow-wrap: anywhere;
 }
 

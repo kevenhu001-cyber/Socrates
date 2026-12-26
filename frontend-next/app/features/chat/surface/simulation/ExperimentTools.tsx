@@ -1,5 +1,11 @@
-import { Anchor, FileButton, Group, Stack, Text, TextInput } from '@mantine/core';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Link as HeroLink } from '@heroui/react/link';
+import { FilePicker } from '../../../../ui/BrowserActions';
+import { Typography } from '@heroui/react/typography';
+
+import { TextInput } from '../../../../ui/Fields';
+import { Button } from '../../../../ui/Button';
+
 import type { DemonstrationParameter } from '@socrates/core/demonstration';
 import { useQueryClient } from '@tanstack/react-query';
 import { useContext, useState } from 'react';
@@ -316,14 +322,16 @@ export default function ExperimentTools({
       }}
     >
       <summary>{t({ en: 'Experiment tools', zh: '实验工具' })}</summary>
-      <Stack gap="sm" className={panel.surfaceAccordionBody}>
-        <Group gap="xs" wrap="wrap">
-          <Button
-            type="button"
-            size="sm"
+      <div
+        className={['flex flex-col', panel.surfaceAccordionBody].filter(Boolean).join(' ')}
+        style={{ gap: '0.75rem' }}
+      >
+        <div className="flex items-center" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
+          <HeroButton
             variant="ghost"
-            color="secondary"
-            onClick={() =>
+            size="sm"
+            type="button"
+            onPress={() =>
               downloadFile(
                 new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }),
                 `${title}-experiment`,
@@ -332,8 +340,8 @@ export default function ExperimentTools({
             }
           >
             {t({ en: 'Save experiment', zh: '保存实验' })}
-          </Button>
-          <FileButton onChange={read} accept=".json,application/json">
+          </HeroButton>
+          <FilePicker onChange={read} accept=".json,application/json">
             {(props) => (
               <Button
                 {...props}
@@ -346,14 +354,13 @@ export default function ExperimentTools({
                 {t({ en: 'Restore experiment', zh: '恢复实验' })}
               </Button>
             )}
-          </FileButton>
+          </FilePicker>
           {frame && canExport && (
-            <Button
-              type="button"
-              size="sm"
+            <HeroButton
               variant="ghost"
-              color="secondary"
-              onClick={() =>
+              size="sm"
+              type="button"
+              onPress={() =>
                 exportSimulation(`${title}-results`, frame, {
                   ...snapshot,
                   solver: snapshot.solver ?? defaults,
@@ -365,13 +372,13 @@ export default function ExperimentTools({
               }
             >
               {t({ en: 'Export results CSV', zh: '导出结果 CSV' })}
-            </Button>
+            </HeroButton>
           )}
-        </Group>
+        </div>
         {notice && (
-          <Text size="sm" role={notice.tone === 'error' ? 'alert' : 'status'}>
+          <Typography.Paragraph size="sm" role={notice.tone === 'error' ? 'alert' : 'status'}>
             {notice.text}
-          </Text>
+          </Typography.Paragraph>
         )}
         {opened &&
           parameters.some((parameter) => parameter.max > parameter.min) &&
@@ -389,47 +396,49 @@ export default function ExperimentTools({
             />
           )}
         <div className={styles.section}>
-          <Text size="xs" c="dimmed" fw={500}>
+          <Typography.Paragraph size="xs" color="muted" style={{ fontWeight: 500 }}>
             {t({ en: 'Share & reuse', zh: '分享与复用' })}
-          </Text>
+          </Typography.Paragraph>
           {!readOnly && (
-            <Group gap="xs" wrap="wrap">
-              <Button
-                type="button"
-                size="sm"
+            <div className="flex items-center" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
+              <HeroButton
                 variant="ghost"
-                color="secondary"
-                disabled={Boolean(busy)}
-                onClick={() => void saveToLibrary()}
+                size="sm"
+                type="button"
+                isDisabled={Boolean(busy)}
+                onPress={() => void saveToLibrary()}
               >
                 {busy === 'save'
                   ? t({ en: 'Saving…', zh: '正在保存…' })
                   : artifactId
                     ? t({ en: 'Update in Library', zh: '更新资料库副本' })
                     : t({ en: 'Save to Library', zh: '保存到资料库' })}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
+              </HeroButton>
+              <HeroButton
                 variant="ghost"
-                color="secondary"
-                disabled={Boolean(busy)}
-                onClick={() => void shareExperiment()}
+                size="sm"
+                type="button"
+                isDisabled={Boolean(busy)}
+                onPress={() => void shareExperiment()}
               >
                 {copyLabel}
-              </Button>
+              </HeroButton>
               {shareHref && (
-                <Anchor href={shareHref} target="_blank" rel="noopener noreferrer" size="sm">
+                <HeroLink
+                  className={['text-sm', undefined].filter(Boolean).join(' ')}
+                  href={shareHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   {t({ en: 'Open share page', zh: '打开分享页' })}
-                </Anchor>
+                </HeroLink>
               )}
-            </Group>
+            </div>
           )}
           <div className={styles.importRow}>
             <TextInput
               variant="filled"
               className={styles.importField}
-              size="sm"
               label={t({ en: 'Experiment link or JSON', zh: '实验链接或 JSON' })}
               placeholder="https://…/a/…"
               value={importText}
@@ -442,21 +451,20 @@ export default function ExperimentTools({
                 }
               }}
             />
-            <Button
-              type="button"
-              size="sm"
+            <HeroButton
               variant="ghost"
-              color="secondary"
-              disabled={Boolean(busy) || !importText.trim()}
-              onClick={() => void importExperiment()}
+              size="sm"
+              type="button"
+              isDisabled={Boolean(busy) || !importText.trim()}
+              onPress={() => void importExperiment()}
             >
               {busy === 'import'
                 ? t({ en: 'Importing…', zh: '正在导入…' })
                 : t({ en: 'Import', zh: '导入' })}
-            </Button>
+            </HeroButton>
           </div>
         </div>
-      </Stack>
+      </div>
     </details>
   );
 }

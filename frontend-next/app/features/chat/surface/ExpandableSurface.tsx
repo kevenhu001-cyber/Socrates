@@ -1,4 +1,4 @@
-import { Button } from '@mantine/core';
+import { Button } from '../../../ui/Button';
 import {
   createContext,
   useContext,
@@ -66,7 +66,6 @@ export function ExpandableSurface({
               <Button
                 variant="subtle"
                 size="compact-xs"
-                radius="xl"
                 className={styles.surfaceIconAction}
                 aria-label={expandLabel}
                 title={expandLabel}

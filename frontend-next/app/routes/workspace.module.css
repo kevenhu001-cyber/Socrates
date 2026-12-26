@@ -4,6 +4,28 @@
   position: relative;
 }
 
+@media (min-width: 48em) {
+  .shell:not([data-settings-shell]) {
+    display: grid;
+    grid-template-columns: var(--sc-rail-width) minmax(0, 1fr);
+    transition: grid-template-columns var(--sc-motion-standard) var(--sc-ease-panel);
+  }
+
+  .shell[data-rail-collapsed]:not([data-settings-shell]) {
+    grid-template-columns: var(--sc-rail-collapsed) minmax(0, 1fr);
+  }
+
+  .shell > .header {
+    display: none;
+  }
+}
+
+@media (max-width: 47.999em) {
+  .shell > .rail {
+    display: none;
+  }
+}
+
 /* Full-viewport boot veil. Its center and mark size match the prerendered
    HydrateFallback exactly, so hydration swaps one for the other without any
    positional jump; the single fade-out is the only transition the user sees. */
@@ -13,7 +35,7 @@
   z-index: var(--sc-z-boot);
   display: grid;
   place-items: center;
-  background: var(--mantine-color-body);
+  background: var(--background);
   transition: opacity var(--sc-motion-standard) var(--sc-ease-out, ease-out);
 }
 .bootOverlay[data-leaving] {
@@ -51,7 +73,7 @@ html[data-show-grid='true'] .main {
 /* Conversation owns its desktop toolbar. A second, empty bar moves everything down. */
 .skipLink {
   position: absolute;
-  z-index: calc(var(--app-shell-z-index, 100) + 5);
+  z-index: var(--sc-z-expanded);
   inset-block-start: 0.5rem;
   inset-inline-start: 0.5rem;
   transform: translateY(-150%);
@@ -79,8 +101,8 @@ html[data-show-grid='true'] .main {
   height: calc(var(--sc-topbar-height, 61px) + env(safe-area-inset-top));
   padding-block-start: env(safe-area-inset-top);
   padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
-  background: var(--mantine-color-body);
-  color: var(--mantine-color-text);
+  background: var(--background);
+  color: var(--foreground);
 }
 
 .headerSlot {
@@ -182,7 +204,7 @@ html[data-show-grid='true'] .main {
   min-width: 0;
   min-height: 32px;
   border-radius: var(--sc-radius-row);
-  color: var(--mantine-color-text);
+  color: var(--foreground);
   text-decoration: none;
   font-size: var(--sc-fs-lg);
   line-height: 1.5rem;
@@ -264,10 +286,6 @@ html[data-show-grid='true'] .main {
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
   }
-}
-
-.sidebarMenu :global(.mantine-Menu-item[data-hovered]) {
-  background: var(--sc-nav-hover);
 }
 .sidebarMenu :is([aria-current='page'], [aria-checked='true']) {
   background: var(--sc-nav-active);
@@ -936,7 +954,7 @@ html[data-show-grid='true'] .main {
   border: 0;
   border-radius: var(--sc-radius-panel);
   background: transparent;
-  color: var(--mantine-color-text);
+  color: var(--foreground);
   text-align: start;
   font: inherit;
   font-size: var(--sc-fs-base);
@@ -1034,10 +1052,10 @@ html[data-show-grid='true'] .main {
   box-shadow: 0 16px 32px -8px rgb(0 0 0 / 19%);
 }
 
-:global(html[data-mantine-color-scheme='dark']) .paletteSheet {
+:global(html[data-theme='dark']) .paletteSheet {
   --sc-palette-bg: var(--sc-group);
 }
-:global(html[data-mantine-color-scheme='light']) .paletteSheet {
+:global(html[data-theme='light']) .paletteSheet {
   --sc-palette-bg: #ffffff;
 }
 
@@ -1214,7 +1232,7 @@ html[data-show-grid='true'] .main {
 }
 
 @media (max-width: 47.999em) {
-  :global([data-mantine-color-scheme='dark']) .drawer.drawer {
+  :global([data-theme='dark']) .drawer.drawer {
     --sc-nav-hover: var(--sc-hover);
     --sc-sidebar-muted: var(--sc-phone-dimmed);
     --sc-side-text-muted: #e3e3e3;
@@ -1527,15 +1545,6 @@ html[data-show-grid='true'] .main {
     font-weight: var(--sc-weight-medium);
     color: var(--sc-dimmed);
   }
-  .drawer .accountTrigger :global(.mantine-Avatar-root) {
-    flex: none;
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
-    min-height: 24px;
-    font-size: var(--sc-fs-xs);
-    font-weight: var(--sc-weight-regular);
-  }
   .drawer .accountIdentity > strong {
     color: var(--sc-nav-text);
     font-size: var(--sc-fs-base);
@@ -1799,11 +1808,6 @@ html[data-show-grid='true'] .main {
 .railHistoryFlyout :is(.recentLink, .drawerHeading) {
   min-width: 0;
 }
-
-.modalClose:global(.mantine-Modal-close) {
-  width: 36px;
-  height: 36px;
-}
 .modalActions {
   flex-wrap: wrap;
 }
@@ -1819,10 +1823,6 @@ html[data-show-grid='true'] .main {
   line-height: var(--sc-leading-snug);
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .modalClose:global(.mantine-Modal-close) {
-    width: var(--sc-control-touch);
-    height: var(--sc-control-touch);
-  }
   .modalActions button {
     min-height: var(--sc-control-touch);
   }
@@ -1877,14 +1877,6 @@ html[data-show-grid='true'] .main {
   display: none;
 }
 
-@media (min-width: 48em) {
-  .shell:has(.main [data-studio-kind='slides']):has(
-      .rail [data-workspace-rail]:not([data-collapsed])
-    ) {
-    --app-shell-navbar-width: var(--sc-rail-width);
-    --app-shell-navbar-offset: var(--app-shell-navbar-width);
-  }
-}
 .mobileSignIn.mobileSignIn {
   min-block-size: var(--sc-control-touch);
   padding-inline: var(--sc-sp-4);
@@ -2002,14 +1994,6 @@ html[data-show-grid='true'] .main {
     padding-inline: 8px 6px;
     gap: 8px;
     font-size: var(--sc-fs-md);
-  }
-  .rail .accountTrigger :global(.mantine-Avatar-root) {
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    min-height: 28px;
-    font-size: var(--sc-fs-2xs);
-    font-weight: var(--sc-weight-bold);
   }
   .rail .accountChevron {
     width: 14px;
@@ -2249,14 +2233,6 @@ html[data-show-grid='true'] .main {
     font-size: var(--sc-side-font);
     line-height: 20px;
   }
-  .rail .accountTrigger :global(.mantine-Avatar-root) {
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
-    min-height: 24px;
-    font-size: var(--sc-fs-xs);
-    font-weight: var(--sc-weight-regular);
-  }
   .rail .accountIdentity {
     gap: 1px;
   }
@@ -2373,45 +2349,6 @@ html[data-show-grid='true'] .main {
     pointer-events: auto;
     z-index: 1;
   }
-  .phoneModeSwitch.phoneModeSwitch {
-    --segmented-control-background: var(--sc-phone-track);
-    --segmented-control-thumb-background: var(--sc-phone-segment-thumb);
-    --segmented-control-thumb-shadow: var(--sc-mode-shadow);
-    --segmented-control-gutter: var(--sc-sp-0-5);
-    gap: 0;
-    width: min(
-      186px,
-      calc(100vw - 4 * var(--sc-control-touch) - 2 * max(8px, env(safe-area-inset-left), env(safe-area-inset-right)))
-    );
-    height: var(--sc-control);
-    overflow: visible;
-    padding: 0 2px;
-    white-space: nowrap;
-  }
-  .phoneModeSwitch.phoneModeSwitch [role='radio'] {
-    position: relative;
-    display: grid;
-    place-items: center;
-    flex: 1 1 0;
-    min-inline-size: 0;
-    min-block-size: 36px;
-    height: 36px;
-    padding-inline: 0;
-    font-size: var(--sc-fs-md);
-    line-height: 20px;
-    font-weight: var(--sc-weight-medium);
-  }
-  .phoneModeSwitch.phoneModeSwitch [role='radio']::after {
-    content: '';
-    position: absolute;
-    inset: calc((var(--sc-control) - var(--sc-control-touch)) / 2) 0;
-  }
-  .phoneModeSwitch.phoneModeSwitch [role='radio'][data-state='off'] {
-    color: var(--sc-phone-mode-muted, var(--sc-dimmed));
-  }
-  .phoneModeSwitch.phoneModeSwitch [role='radio'][data-state='on'] {
-    color: var(--sc-text);
-  }
 }
 
 @media (min-width: 48em) {
@@ -2490,28 +2427,6 @@ html[data-show-grid='true'] .main {
     --sc-nav-hover: var(--sc-hover);
     --sc-nav-active: var(--sc-active);
   }
-  .sidebarMenu :global(.mantine-Menu-item) {
-    position: relative;
-    font-size: var(--sc-fs-md);
-    line-height: var(--sc-leading-snug);
-  }
-  .sidebarMenu :global(.mantine-Menu-item[role='menuitemradio']) {
-    padding-inline-end: var(--sc-control);
-  }
-  .sidebarMenu :global(.mantine-Menu-itemIndicator) {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline-end: var(--sc-sp-2-5);
-    width: auto;
-    height: auto;
-    margin: 0;
-    translate: 0 -50%;
-  }
-  .sidebarMenu :global(.mantine-Menu-itemSection[data-position='left']) {
-    inline-size: 18px;
-    justify-content: center;
-    flex: none;
-  }
   .sidebarMenuRow {
     display: inline-flex;
     align-items: center;
@@ -2522,11 +2437,6 @@ html[data-show-grid='true'] .main {
     flex: none;
     width: 18px;
     height: 18px;
-  }
-  .sidebarMenu :global(.mantine-Menu-label) {
-    padding-inline: var(--sc-sp-2-5);
-    color: var(--sc-dimmed);
-    font-size: var(--sc-fs-xs);
   }
   .accountMenuIdentity {
     padding: var(--sc-sp-2) var(--sc-sp-2-5);
@@ -2591,11 +2501,6 @@ html[data-show-grid='true'] .main {
 @media (max-width: 47.999em) {
   .accountMenu {
     width: 244px !important;
-  }
-}
-@media (max-width: 47.999em), (pointer: coarse) {
-  .sidebarMenu :global(.mantine-Menu-item) {
-    min-height: var(--sc-control-touch);
   }
 }
 

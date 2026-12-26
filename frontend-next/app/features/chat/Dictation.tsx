@@ -1,4 +1,4 @@
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Button } from '../../ui/Button';
 import { toast } from '../../ui/toast';
 import {
   useEffect,
@@ -944,9 +944,7 @@ export function DictationButton({
           variant="ghost"
           color="secondary"
           size="md"
-          iconSize="sm"
           uniform
-          pill
           className={styles.dictationButton}
           data-dictation-trigger
           aria-label={label}
@@ -981,9 +979,7 @@ export function DictationButton({
         variant="ghost"
         color="secondary"
         size="md"
-        iconSize="sm"
         uniform
-        pill
         className={styles.voiceBarButton}
         aria-label={t({ en: 'Cancel voice input', zh: '取消语音输入' })}
         title={t({ en: 'Cancel voice input', zh: '取消语音输入' })}
@@ -1013,7 +1009,6 @@ export function DictationButton({
             color="secondary"
             size="md"
             uniform
-            pill
             className={styles.voiceBarButton}
             aria-label={stopLabel}
             title={stopLabel}
@@ -1027,7 +1022,6 @@ export function DictationButton({
               color="primary"
               size="md"
               uniform
-              pill
               className={styles.voiceBarConfirm}
               aria-label={sendLabel}
               title={sendLabel}

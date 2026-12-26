@@ -1,5 +1,8 @@
-import { Textarea, VisuallyHidden } from '@mantine/core';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+
+import { Textarea } from '../../../ui/Fields';
+
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '../../../lib/api';
 import { useLanguage } from '../../../lib/language';
@@ -134,11 +137,11 @@ function ProposalDiff({
                 <dt>{t(fieldLabels[field])}</dt>
                 <dd>
                   <span className={styles.before}>
-                    <VisuallyHidden>{t({ en: 'Before: ', zh: '修改前：' })}</VisuallyHidden>
+                    <span className="sr-only">{t({ en: 'Before: ', zh: '修改前：' })}</span>
                     {valueLabel(edit.before, field, t)}
                   </span>
                   <span className={styles.after}>
-                    <VisuallyHidden>{t({ en: 'After: ', zh: '修改后：' })}</VisuallyHidden>
+                    <span className="sr-only">{t({ en: 'After: ', zh: '修改后：' })}</span>
                     {valueLabel(edit.after, field, t)}
                   </span>
                 </dd>
@@ -475,26 +478,12 @@ export function SlideComments({
         </p>
       )}
       <div className={styles.actions}>
-        <Button
-          type="button"
-          size="sm"
-          color="secondary"
-          variant="ghost"
-          pill
-          onClick={() => setProposal(null)}
-        >
+        <HeroButton variant="ghost" size="sm" type="button" onPress={() => setProposal(null)}>
           {t({ en: 'Discard', zh: '放弃' })}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          color="primary"
-          pill
-          disabled={!validPreview}
-          onClick={apply}
-        >
+        </HeroButton>
+        <HeroButton size="sm" type="button" isDisabled={!validPreview} onPress={apply}>
           {t({ en: 'Apply changes', zh: '应用修改' })}
-        </Button>
+        </HeroButton>
       </div>
     </section>
   );
@@ -548,16 +537,9 @@ export function SlideComments({
                     })}
               </span>
               {busy === direct.id && (
-                <Button
-                  type="button"
-                  size="sm"
-                  color="secondary"
-                  variant="ghost"
-                  pill
-                  onClick={cancelRequest}
-                >
+                <HeroButton variant="ghost" size="sm" type="button" onPress={cancelRequest}>
                   {t({ en: 'Cancel', zh: '取消' })}
-                </Button>
+                </HeroButton>
               )}
             </div>
             {busy === direct.id && (
@@ -618,20 +600,12 @@ export function SlideComments({
             autosize
             minRows={2}
             maxRows={5}
-            radius="md"
             className={styles.input}
           />
           <div className={styles.actions}>
-            <Button
-              type="submit"
-              size="sm"
-              color="secondary"
-              variant="soft"
-              pill
-              disabled={!draft.trim()}
-            >
+            <HeroButton variant="secondary" size="sm" type="submit" isDisabled={!draft.trim()}>
               {t({ en: 'Add comment', zh: '添加批注' })}
-            </Button>
+            </HeroButton>
           </div>
         </form>
         {comments.length > 0 && (
@@ -685,15 +659,13 @@ export function SlideComments({
                   {reason && <div className={styles.count}>{reason}</div>}
                   <div className={styles.commentActions}>
                     {!comment.resolved && enough && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        color="secondary"
+                      <HeroButton
                         variant="ghost"
-                        pill
-                        disabled={pending || !model || (!!busy && !running)}
-                        loading={running}
-                        onClick={() =>
+                        size="sm"
+                        type="button"
+                        isDisabled={pending || !model || (!!busy && !running)}
+                        isPending={running}
+                        onPress={() =>
                           void suggest({
                             id: comment.id,
                             source: 'comment',
@@ -702,21 +674,15 @@ export function SlideComments({
                           })
                         }
                       >
+                        {running ? <HeroSpinner size="sm" color="current" /> : null}
                         <BulbIcon size={15} />
                         {t({ en: 'Suggest edits', zh: 'AI 建议修改' })}
-                      </Button>
+                      </HeroButton>
                     )}
                     {running && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        color="secondary"
-                        variant="ghost"
-                        pill
-                        onClick={cancelRequest}
-                      >
+                      <HeroButton variant="ghost" size="sm" type="button" onPress={cancelRequest}>
                         {t({ en: 'Cancel', zh: '取消' })}
-                      </Button>
+                      </HeroButton>
                     )}
                     <div className={styles.commentEnd}>
                       <IconButton

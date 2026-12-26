@@ -47,6 +47,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  EyeOff,
   FileAudio,
   FileBlank,
   FileCode,
@@ -221,10 +222,10 @@ export const CodeCopyIcon: UiIcon = function CodeCopyIcon({ size = 20, ...props 
 export const ShareIcon = outline(
   'M10 12V2m-4 4 4-4 4 4M3 10v5a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 17 15v-5',
 );
-export const ReloadIcon = outline(
-  'M17 3v5h-5M17 8a7.2 7.2 0 1 0-.5 5',
+export const ReloadIcon = outline('M17 3v5h-5M17 8a7.2 7.2 0 1 0-.5 5');
+export const SuggestionArrowIcon = outline(
+  'M4 6v3.5A3.5 3.5 0 0 0 7.5 13H16m-3.5-3.5L16 13l-3.5 3.5',
 );
-export const SuggestionArrowIcon = outline('M4 6v3.5A3.5 3.5 0 0 0 7.5 13H16m-3.5-3.5L16 13l-3.5 3.5');
 
 export const SidebarIcon = icon(Sidebar);
 /** Outlined panel toggle used by the mobile chat header. */
@@ -319,7 +320,10 @@ export function ImageCreateColorIcon({ size = 20, ...props }: IconProps) {
       <rect x="4" y="4" width="16" height="16" rx="4.4" fill="#73c4e9" />
       <g clipPath="url(#sc-image-tile)">
         <circle cx="15.4" cy="9.1" r="2.5" fill="#f6f7e2" />
-        <path d="M2 20.4v-4.1c2.6-3.5 5-5.9 7.2-3.9l3.2 3.1c1.9 1.9 4.7 2 9.6 1.2v3.7z" fill="#f8de8e" />
+        <path
+          d="M2 20.4v-4.1c2.6-3.5 5-5.9 7.2-3.9l3.2 3.1c1.9 1.9 4.7 2 9.6 1.2v3.7z"
+          fill="#f8de8e"
+        />
         <path d="M11.4 20.4c1.5-2.6 3.2-4.7 5.1-3.4l5.5 3.4z" fill="#eed084" />
       </g>
     </svg>
@@ -495,6 +499,7 @@ export const ResearchIcon = icon(DeepSearchTelescope);
 export const DownloadIcon = icon(Download);
 export const ExternalLinkIcon = icon(ExternalLink);
 export const PreviewIcon = icon(Eye);
+export const EyeOffIcon = icon(EyeOff);
 /* Incognito: a fedora and glasses rather than the SDK's dotted-circle marker. */
 export function IncognitoIcon({ size = 20, ...props }: IconProps) {
   return (

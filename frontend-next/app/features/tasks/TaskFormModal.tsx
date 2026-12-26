@@ -1,15 +1,13 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
 import { useState } from 'react';
-import {
-  Alert,
-  Button,
-  Group,
-  Select,
-  Stack,
-  Switch,
-  Text,
-  Textarea,
-  TextInput,
-} from '@mantine/core';
+
+import { Alert } from '../../ui/Alert';
+
+import { Select } from '../../ui/Select';
+import { Switch } from '../../ui/ChoiceControls';
+import { Textarea, TextInput } from '../../ui/Fields';
 import { Modal } from '../../ui/Modal';
 import { AlertIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
@@ -103,7 +101,7 @@ function TaskForm({
         void submit();
       }}
     >
-      <Stack gap="md">
+      <div className="flex flex-col" style={{ gap: "1rem" }}>
         <TextInput
           label={t({ en: 'Task', zh: '任务' })}
           description={t({
@@ -190,28 +188,28 @@ function TaskForm({
           onChange={(event) => setNotificationEnabled(event.currentTarget.checked)}
         />
 
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           {t({
             en: 'Scheduled runs execute server-side with server-enforced limits. Provider API keys are never included in task payloads.',
             zh: '计划任务在服务器端执行，并受服务器限制；任务内容不会包含服务商 API 密钥。',
           })}
-        </Text>
+        </Typography.Paragraph>
 
         {formError ? (
-          <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
+          <Alert color="red" icon={<AlertIcon size={18} />}>
             {formError}
           </Alert>
         ) : null}
 
-        <Group justify="flex-end">
-          <Button variant="light" onClick={onClose} disabled={pending}>
+        <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: "flex-end" }}>
+          <HeroButton variant="secondary" onPress={onClose} isDisabled={pending}>
             {t({ en: 'Cancel', zh: '取消' })}
-          </Button>
-          <Button type="submit" loading={pending} disabled={!title.trim()}>
+          </HeroButton>
+          <HeroButton type="submit" isPending={pending} isDisabled={!title.trim()}>{pending ? <HeroSpinner size="sm" color="current" /> : null}
             {t({ en: 'Save task', zh: '保存任务' })}
-          </Button>
-        </Group>
-      </Stack>
+          </HeroButton>
+        </div>
+      </div>
     </form>
   );
 }

@@ -46,9 +46,9 @@ export const toOption = (o: Option) => (typeof o === 'string' ? { value: o, labe
 // Values to CSS
 const STATUS = ['info', 'success', 'warning', 'danger', 'purple', 'pink'] as const;
 const FOREGROUND: Record<string, string> = {
-  ink: 'var(--mantine-color-text)',
+  ink: 'var(--foreground)',
   muted: 'var(--sc-dimmed)',
-  faint: 'var(--mantine-color-dimmed)',
+  faint: 'var(--muted)',
   canvas: 'var(--sc-canvas)',
   surface: 'var(--sc-panel)',
   ...Object.fromEntries(STATUS.map((s) => [s, `var(--sc-tone-${s})`])),
@@ -94,10 +94,10 @@ export function size(value: unknown): string | undefined {
 }
 
 const RADIUS: Record<string, string> = {
-  sm: 'var(--mantine-radius-sm)',
-  md: 'var(--mantine-radius-md)',
-  lg: 'var(--mantine-radius-lg)',
-  xl: 'var(--mantine-radius-xl)',
+  sm: 'var(--radius)',
+  md: 'var(--radius-lg)',
+  lg: 'var(--radius-xl)',
+  xl: 'var(--radius-2xl)',
   full: '999px',
 };
 export const radius = (value: unknown) => (typeof value === 'string' ? RADIUS[value] : size(value));

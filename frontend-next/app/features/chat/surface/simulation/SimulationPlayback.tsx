@@ -1,5 +1,6 @@
-import { Group, NativeSelect, Stack } from '@mantine/core';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Select as HeroSelectField } from '../../../../ui/Select';
+
 import type { ReactNode } from 'react';
 import { useLanguage } from '../../../../lib/language';
 import SurfaceSlider from '../SurfaceSlider';
@@ -40,26 +41,32 @@ export default function SimulationPlayback({
       ? formatValue(seconds, 6)
       : seconds.toFixed(2);
   return (
-    <Stack gap="var(--sc-sp-2)" className={styles.timeline} data-compact={compact || undefined}>
-      <Group gap="var(--sc-sp-2)" wrap="wrap">
-        <Button
-          type="button"
-          color="primary"
+    <div
+      className={['flex flex-col', styles.timeline].filter(Boolean).join(' ')}
+      style={{ gap: 'var(--sc-sp-2)' }}
+      data-compact={compact || undefined}
+    >
+      <div className="flex items-center" style={{ gap: 'var(--sc-sp-2)', flexWrap: 'wrap' }}>
+        <HeroButton
           size="sm"
+          type="button"
           aria-pressed={playing}
-          disabled={disabled}
-          onClick={onToggle}
+          isDisabled={disabled}
+          onPress={onToggle}
         >
           {playing ? t({ en: 'Pause', zh: '暂停' }) : t({ en: 'Play', zh: '播放' })}
-        </Button>
+        </HeroButton>
         {!compact && (
-          <NativeSelect
+          <HeroSelectField
+            allowDeselect={false}
+            onChange={(next) => {
+              if (next === null) return;
+              onRate(Number(next));
+            }}
             className={styles.rate}
-            size="xs"
             aria-label={t({ en: 'Playback speed', zh: '播放速度' })}
             disabled={disabled}
-            value={rate}
-            onChange={(event) => onRate(Number(event.currentTarget.value))}
+            value={String(rate)}
             data={['0.5', '1', '2', '4'].map((speed) => ({
               value: speed,
               label: `${speed}×`,
@@ -68,16 +75,16 @@ export default function SimulationPlayback({
         )}
         {reset}
         {!compact && eventTimes.length > 0 && (
-          <NativeSelect
+          <HeroSelectField
+            allowDeselect={false}
+            onChange={(next) => {
+              if (next === null) return;
+              if (next !== '') onSeek(eventTimes[Number(next)]!);
+            }}
             className={styles.event}
-            size="xs"
             aria-label={t({ en: 'Jump to event', zh: '跳转到事件' })}
             disabled={disabled || eventsPending}
             value={eventIndex < 0 ? '' : String(eventIndex)}
-            onChange={(event) => {
-              if (event.currentTarget.value !== '')
-                onSeek(eventTimes[Number(event.currentTarget.value)]!);
-            }}
             data={[
               {
                 value: '',
@@ -94,7 +101,7 @@ export default function SimulationPlayback({
             ]}
           />
         )}
-      </Group>
+      </div>
       <SurfaceSlider
         label={t({ en: 'Time', zh: '时间' })}
         readout={`${clock(time, eventIndex >= 0)} / ${clock(duration)} s`}
@@ -107,6 +114,6 @@ export default function SimulationPlayback({
         continuous
         onChange={onSeek}
       />
-    </Stack>
+    </div>
   );
 }

@@ -100,7 +100,7 @@
   text-align: start;
   text-decoration: none;
   overflow-wrap: anywhere;
-  border-radius: var(--mantine-radius-xs);
+  border-radius: var(--radius);
 }
 .interactive:is(:hover, :focus-visible) {
   text-decoration: underline;
@@ -231,9 +231,6 @@
     min-height: var(--sc-control-touch);
     padding: var(--sc-sp-4);
   }
-  [data-task-starters] .starter > :global(.mantine-Group-root) {
-    gap: 12px;
-  }
   [data-task-starters] .starterText > :first-child {
     font-weight: var(--sc-weight-medium);
   }
@@ -249,11 +246,6 @@
   .page[data-phone-directory] {
     display: flex;
     padding: 0;
-  }
-  .page[data-phone-directory] > :global(.mantine-Stack-root) {
-    flex: 1;
-    gap: 0;
-    min-width: 0;
   }
   .page[data-phone-directory] .header {
     margin-block-end: 0;

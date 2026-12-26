@@ -1,32 +1,51 @@
-import { ActionIcon, type ActionIconProps } from '@mantine/core';
-import type { ComponentPropsWithRef } from 'react';
+import { Button } from '@heroui/react/button';
+import { Spinner } from '@heroui/react/spinner';
+import type { ComponentPropsWithRef, MouseEvent } from 'react';
 import { ActionHint } from './ActionHint';
 import styles from './iconButton.module.css';
+import '../heroui-controls.css';
 
-type IconButtonProps = Omit<ActionIconProps, 'size'> &
-  Omit<ComponentPropsWithRef<'button'>, keyof ActionIconProps> & {
-    'aria-label': string;
-    compact?: boolean;
-  };
+type IconButtonProps = ComponentPropsWithRef<'button'> & {
+  'aria-label': string;
+  compact?: boolean;
+  loading?: boolean;
+};
 
-export function IconButton({ compact, className, title, ...props }: IconButtonProps) {
+export function IconButton({
+  compact,
+  className,
+  title,
+  disabled,
+  loading,
+  children,
+  onClick,
+  value,
+  onFocus,
+  onBlur,
+  ...props
+}: IconButtonProps) {
   const control = (
-    <ActionIcon
-      variant="subtle"
-      radius="var(--sc-radius-circle)"
-      size="var(--sc-icon-target)"
+    <Button
+      {...props}
+      isIconOnly
+      size={compact ? 'sm' : 'md'}
+      variant="ghost"
+      isDisabled={disabled}
+      isPending={loading}
       className={className ? `${styles.root} ${className}` : styles.root}
       data-compact={compact || undefined}
-      {...props}
-    />
-  );
-  return title ? (
-    <ActionHint
-      label={title}
-      disabled={props.disabled || props.loading || props['aria-expanded'] === true}
+      value={value === undefined ? undefined : String(value)}
+      onClick={onClick ? (event) => onClick(event as MouseEvent<HTMLButtonElement>) : undefined}
+      onFocus={
+        onFocus ? (event) => onFocus(event as React.FocusEvent<HTMLButtonElement>) : undefined
+      }
+      onBlur={onBlur ? (event) => onBlur(event as React.FocusEvent<HTMLButtonElement>) : undefined}
     >
-      {control}
-    </ActionHint>
+      {loading ? <Spinner size="sm" color="current" /> : children}
+    </Button>
+  );
+  return title && !disabled && !loading && props['aria-expanded'] !== true ? (
+    <ActionHint label={title}>{control}</ActionHint>
   ) : (
     control
   );

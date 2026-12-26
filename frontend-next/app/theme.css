@@ -361,49 +361,48 @@
   --sc-file-pdf-ink: var(--sc-data-5);
 }
 
-/* Use the pinned Apps SDK UI palette for the default theme. Mantine still
-   owns mode selection and mirrors it to the SDK's data-theme attribute. */
-:root[data-mantine-color-scheme] {
-  --sc-canvas: var(--gray-25);
+/* Product surfaces share HeroUI semantic colors. */
+:root[data-theme] {
+  --sc-canvas: var(--background);
   /* Keep navigation one step below controls, with a quiet edge against the stage. */
-  --sc-sidebar: #fcfcfc;
+  --sc-sidebar: var(--surface);
   /* Keep hover quieter than the current destination. */
-  --sc-sidebar-hover: var(--alpha-05);
-  --sc-sidebar-fill: var(--alpha-05);
-  --sc-soft: var(--color-surface-tertiary);
+  --sc-sidebar-hover: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --sc-sidebar-fill: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --sc-soft: var(--surface-tertiary);
   --sc-group: var(--sc-soft);
-  --sc-panel: var(--color-surface);
-  --sc-float: var(--color-surface-elevated);
-  --sc-dialog: var(--color-surface-elevated);
-  --sc-composer-bg: var(--color-surface);
+  --sc-panel: var(--surface);
+  --sc-float: var(--overlay);
+  --sc-dialog: var(--overlay);
+  --sc-composer-bg: var(--surface);
   /* Blue highlights selected modes and branded actions. Values follow the
      reference accent ramp: #2c67c5 → darker #1f4e94 on hover/press. */
-  --sc-action: #2c67c5;
-  --sc-action-hover: #1f4e94;
+  --sc-action: var(--accent);
+  --sc-action-hover: var(--accent-hover);
   --sc-action-text: #ffffff;
   /* Selected switches use the control-family action blue in both themes:
      quieter than the old blue-400 track and identical to every other
      selected/branded control fill. */
   --switch-track-color-checked: var(--sc-action);
-  --sc-composer-line: var(--color-border);
+  --sc-composer-line: var(--border);
   /* Send and stop inherit the primary monochrome button palette. */
   --sc-composer-border: var(--sc-line);
-  --sc-send-disabled-bg: var(--alpha-10);
+  --sc-send-disabled-bg: color-mix(in oklab, var(--foreground) 10%, transparent);
   --sc-send-disabled-ink: var(--sc-faint);
   /* Directive/project chips are text, so they use the text-level link
      family rather than the deeper control fill. */
   --sc-composer-token: var(--sc-link);
   --sc-composer-icon: var(--sc-text);
-  --sc-code: var(--color-surface-secondary);
-  --sc-text: var(--color-text);
-  --sc-dimmed: var(--color-text-secondary);
-  --sc-faint: var(--color-text-tertiary);
-  --sc-placeholder: var(--color-text-secondary);
-  --sc-line: var(--color-border);
-  --sc-line-soft: var(--color-border-subtle);
-  --sc-line-strong: var(--color-border-strong);
-  --sc-active: var(--color-background-primary-ghost-active);
-  --sc-hover: var(--color-background-primary-ghost-hover);
+  --sc-code: var(--surface-secondary);
+  --sc-text: var(--foreground);
+  --sc-dimmed: var(--muted);
+  --sc-faint: var(--muted);
+  --sc-placeholder: var(--muted);
+  --sc-line: var(--border);
+  --sc-line-soft: var(--separator);
+  --sc-line-strong: var(--focus);
+  --sc-active: var(--default-hover);
+  --sc-hover: var(--default);
   /* Skeleton placeholders sit one plane off the canvas and the shimmer sweeps
      toward the next raised plane; dark mode overrides both steps because the
      soft well sinks below the raised canvas there. */
@@ -411,11 +410,11 @@
   --sc-skeleton-hi: var(--sc-panel);
   /* Focus border in both themes: the bright step of the action blue family,
      kept lighter than the fill so rings hold 3:1 even on raised dark surfaces. */
-  --sc-focus: #3a83f7;
-  --sc-link: var(--color-text-info);
-  --sc-brand-fill: var(--color-background-primary-solid);
-  --sc-on-action: var(--color-text-primary-solid);
-  --sc-brand-text: var(--color-text);
+  --sc-focus: var(--focus);
+  --sc-link: var(--accent-soft-foreground);
+  --sc-brand-fill: var(--accent);
+  --sc-on-action: var(--accent-foreground);
+  --sc-brand-text: var(--foreground);
   --sc-accent: var(--sc-action);
   --sc-shadow-float: var(--shadow-200);
   --sc-shadow-dialog: var(--shadow-400);
@@ -463,7 +462,7 @@
   --sc-composer-icon: #8f8f8f;
   --sc-bubble-text: var(--sc-text);
   --sc-brand: var(--sc-text);
-  --sc-brand-hover: var(--color-background-primary-solid-hover);
+  --sc-brand-hover: var(--accent-hover);
   --sc-pill: var(--sc-panel);
   --sc-pill-shadow: 0 0 1px var(--sc-line-strong);
 
@@ -501,7 +500,7 @@
   --sc-note-4: color-mix(in srgb, var(--sc-data-3) 20%, var(--sc-panel));
 }
 
-:root[data-mantine-color-scheme='light'] {
+:root[data-theme='light'] {
   /* Light tokens: the brand navy user bubble carries over from dark (one
      product voice across schemes), 10% ink edges, white composer with a
      layered shadow, monochrome send disc and muted placeholder. */
@@ -538,14 +537,14 @@
      gray step (white-on-white reads flat), cards/indicators on the sheet
      take the soft gray, and header wells pop white like raised buttons —
      the same "lighter control on darker stage" order dark mode uses. */
-  --sc-phone-backdrop: var(--gray-100);
+  --sc-phone-backdrop: var(--surface-secondary);
   --sc-phone-card: var(--sc-soft);
-  --sc-phone-well: var(--gray-0);
+  --sc-phone-well: var(--white);
   --sc-code: #f3f3f3;
   /* Neutral soft-secondary avatar: monochrome like the rest of the surface
      ladder, with no decorative hue. */
-  --sc-avatar: var(--gray-100);
-  --sc-avatar-text: var(--gray-1000);
+  --sc-avatar: var(--surface-secondary);
+  --sc-avatar-text: var(--black);
   /* Success ink for a confirmed outcome: the SDK green steps, not the Mantine
      teal the older badges carry. Measured 4.6:1 on the light canvas.
      Consumers: library/studio deck status; new confirmations use this role. */
@@ -558,7 +557,7 @@
   --sc-data-4: var(--orange-500);
   --sc-data-5: var(--red-500);
   --sc-data-6: var(--pink-500);
-  --sc-data-neutral: var(--gray-400);
+  --sc-data-neutral: var(--default);
   --sc-tone-info: var(--blue-600);
   --sc-tone-success: var(--green-700);
   --sc-tone-purple: var(--purple-600);
@@ -577,7 +576,7 @@
   --sc-shadow-composer:
     0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2%);
   /* Light chrome roles. Generic ghost hover matches the reference wash. */
-  --sc-hover: var(--alpha-05);
+  --sc-hover: color-mix(in oklab, var(--foreground) 5%, transparent);
   --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 80%, transparent);
   --sc-side-section: var(--sc-faint);
   --sc-composer-icon-muted: var(--sc-faint);
@@ -591,7 +590,7 @@
   --sc-menu-row-hover: rgb(0 0 0 / 5%);
 }
 
-:root[data-mantine-color-scheme='dark'] {
+:root[data-theme='dark'] {
   /* Dark text ladder matches the reference: #ededed / #cdcdcd / #afafaf. */
   --sc-text: #ededed;
   --sc-dimmed: #cdcdcd;
@@ -627,8 +626,8 @@
   --sc-shadow-phone-composer: 0 2px 8px rgb(0 0 0 / 8%);
   --sc-code: #0a0a0a;
   --sc-group: #212121;
-  --sc-avatar: var(--gray-300);
-  --sc-avatar-text: var(--gray-1000);
+  --sc-avatar: var(--border);
+  --sc-avatar-text: var(--black);
   /* Dark tertiary ink already measures 6:1 on the canvas; only the green
      needs its own step (7.5:1 on the raised panel). */
   --sc-text-success: var(--green-300);
@@ -638,7 +637,7 @@
   --sc-data-4: var(--orange-400);
   --sc-data-5: var(--red-400);
   --sc-data-6: var(--pink-400);
-  --sc-data-neutral: var(--gray-400);
+  --sc-data-neutral: var(--default);
   --sc-tone-info: var(--blue-200);
   --sc-tone-success: var(--green-300);
   --sc-tone-purple: var(--purple-200);
@@ -655,7 +654,7 @@
   --sc-skeleton-base: var(--sc-panel);
   --sc-skeleton-hi: var(--sc-float);
   /* Dark chrome roles. Generic ghost hover matches the reference wash. */
-  --sc-hover: var(--alpha-10);
+  --sc-hover: color-mix(in oklab, var(--foreground) 10%, transparent);
   --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 80%, transparent);
   --sc-side-section: #afafaf;
   --sc-composer-icon-muted: var(--sc-faint);
@@ -670,27 +669,26 @@
   --sc-menu-row-hover: rgb(255 255 255 / 10%);
 }
 
-/* A black reading stage, a quiet navigation rail and raised controls. */
-:root[data-mantine-color-scheme='dark'] {
-  --sc-canvas: #000000;
-  --sc-sidebar: #000000;
+/* The navigation rail and composer sit one surface above the reading stage. */
+:root[data-theme='dark'] {
+  --sc-sidebar: var(--surface);
   /* Keep row highlights quieter than a selected switch. White alpha adapts
      to both the black drawer and the raised desktop/settings rails. */
-  --sc-sidebar-hover: var(--alpha-05);
-  --sc-sidebar-fill: var(--alpha-10);
+  --sc-sidebar-hover: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --sc-sidebar-fill: color-mix(in oklab, var(--foreground) 10%, transparent);
   /* 3:1 against even the lighter phone track; white labels stay above 5:1. */
-  --sc-segment-selected: color-mix(in srgb, var(--gray-500) 60%, var(--gray-550));
+  --sc-segment-selected: color-mix(in srgb, var(--default-hover) 60%, var(--surface-tertiary));
   --segmented-control-thumb-background: var(--sc-segment-selected);
   --sc-edit-surface: #303030;
   --sc-desktop-track: #1b1b1b;
   --sc-desktop-ink: #ededed;
-  --sc-desktop-subtle: var(--gray-700);
+  --sc-desktop-subtle: var(--muted);
   --sc-dark-inset-surface: #212121;
   /* Phone stage and shared Chat/Tutor switch. */
   --sc-voice-confirm: var(--sc-action);
   --sc-composer-icon: #afafaf;
   --sc-phone-mode-muted: #b4b4b4;
-  --sc-phone-chat: #000000;
+  --sc-phone-chat: var(--background);
   --sc-phone-editor: #212121;
   --sc-phone-editor-edge: transparent;
   --sc-phone-menu: #2a2a29;
@@ -704,7 +702,7 @@
   /* Plugins directory tabs ride the canvas as quiet #272727 pills. */
   --sc-phone-tab-thumb: #272727;
   --sc-phone-selected: #383838;
-  --sc-phone-backdrop: #000000;
+  --sc-phone-backdrop: var(--background);
   /* Sheet depth comes from the raised cards and control wells rather than a
      separate black stage. */
   --sc-phone-sheet: var(--sc-canvas);
@@ -718,13 +716,11 @@
   --sc-composer-bg: var(--sc-panel);
 }
 
-/* Desktop's pinned dark stage is a default theme, not an override of a
-   reader-chosen canvas. Custom canvases continue through --sc-canvas,
-   --sc-panel and --sc-composer-bg instead. */
-:root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
-  --sc-desktop-chat: #000000;
-  --sc-desktop-field: #1b1b1b;
-  --sc-desktop-chat-ink: #ededed;
+/* Reader-selected canvas colors take precedence over the default stage. */
+:root[data-theme='dark']:not([data-custom-canvas='true']) {
+  --sc-desktop-chat: var(--background);
+  --sc-desktop-field: var(--surface);
+  --sc-desktop-chat-ink: var(--foreground);
   /* Desktop conversation replica roles: quiet charcoal pill field, blue
      author bubble, raised document card over a darker action tray. */
   --sc-desktop-bubble: #173e76;
@@ -739,9 +735,6 @@
   /* Compact tools menu: fill alone lifts it off the canvas, no heavy outline. */
   --sc-desktop-menu: #303030;
   --sc-desktop-edge: #383838;
-  /* Menus, popovers and dialogs share the charcoal raised surface. */
-  --sc-float: #303030;
-  --sc-dialog: #303030;
 }
 
 @media (min-width: 48em) {
@@ -755,10 +748,6 @@
   :root {
     /* The mobile chrome is a compact 52px header matching the reference. */
     --sc-topbar-height: 52px;
-  }
-  :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
-    /* Phone pages share the reference true-black canvas. */
-    --sc-canvas: #000000;
   }
 }
 

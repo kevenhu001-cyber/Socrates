@@ -1,4 +1,6 @@
-import { Menu, VisuallyHidden } from '@mantine/core';
+import { Button as HeroButton } from '@heroui/react/button';
+
+import { Menu } from '../../ui/Menu';
 import { Modal } from '../../ui/Modal';
 import { useReducedMotion } from '@mantine/hooks';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -79,9 +81,14 @@ function ImageStage({ image, zoom }: { image: SentImage; zoom: Zoom }) {
       {failed ? (
         <div className={styles.status} role="status">
           {t({ en: 'This image couldn’t be displayed.', zh: '无法显示此图像。' })}
-          <button type="button" className={styles.pill} onClick={() => setFailed(false)}>
+          <HeroButton
+            variant="ghost"
+            type="button"
+            className={styles.pill}
+            onPress={() => setFailed(false)}
+          >
             {t({ en: 'Retry', zh: '重试' })}
-          </button>
+          </HeroButton>
         </div>
       ) : (
         <div className={styles.canvas}>
@@ -161,168 +168,166 @@ export default function SentImageLightbox({
   };
 
   return (
-    <Modal.Root
+    <Modal
       fullScreen
       opened={opened}
       onClose={onClose}
       onExitTransitionEnd={onExited}
       closeOnClickOutside={false}
       closeOnEscape={!menu}
-      returnFocus={false}
-      zIndex="var(--sc-z-lightbox)"
       transitionProps={{ transition: 'fade', duration: reduced ? 0 : motion.overlay }}
+      withCloseButton={false}
+      aria-label={image.name}
+      classNames={{ content: styles.dialog }}
+      styles={{
+        overlay: { backgroundColor: 'rgb(0 0 0 / 90%)', backdropFilter: 'blur(2px)' },
+        content: { backgroundColor: 'transparent', border: 0, boxShadow: 'none', padding: 0 },
+        body: { padding: 0 },
+      }}
     >
-      <Modal.Overlay backgroundOpacity={0.9} blur={2} />
-      <Modal.Content
-        className={styles.dialog}
-        style={{ backgroundColor: 'transparent', border: 0, boxShadow: 'none' }}
+      <div
+        className={styles.frame}
+        onKeyDown={(event) => {
+          if (
+            menu ||
+            event.altKey ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.nativeEvent.isComposing
+          )
+            return;
+          if (!multiple || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+          event.preventDefault();
+          select(index + (event.key === 'ArrowRight' ? 1 : -1));
+        }}
       >
-        <div
-          className={styles.frame}
-          onKeyDown={(event) => {
-            if (
-              menu ||
-              event.altKey ||
-              event.metaKey ||
-              event.ctrlKey ||
-              event.shiftKey ||
-              event.nativeEvent.isComposing
-            )
-              return;
-            if (!multiple || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
-            event.preventDefault();
-            select(index + (event.key === 'ArrowRight' ? 1 : -1));
-          }}
-        >
-          <VisuallyHidden>
-            <Modal.Title>{t({ en: 'Image viewer', zh: '图像预览' })}</Modal.Title>
-          </VisuallyHidden>
-          <header className={styles.toolbar}>
-            {multiple ? (
-              <Menu
-                withinPortal={false}
-                position="bottom-start"
-                offset={7}
-                width={232}
-                opened={menu === 'images'}
-                onChange={(open) => setMenu(open ? 'images' : undefined)}
-              >
-                <Menu.Target>
-                  <button
-                    type="button"
-                    className={styles.pill}
-                    title={image.name}
-                    aria-label={t({ en: 'Images in this message', zh: '此消息中的图像' })}
+        <span className="sr-only">
+          <h2>{t({ en: 'Image viewer', zh: '图像预览' })}</h2>
+        </span>
+        <header className={styles.toolbar}>
+          {multiple ? (
+            <Menu
+              position="bottom-start"
+              offset={7}
+              width={232}
+              opened={menu === 'images'}
+              onChange={(open) => setMenu(open ? 'images' : undefined)}
+            >
+              <Menu.Target>
+                <button
+                  type="button"
+                  className={styles.pill}
+                  title={image.name}
+                  aria-label={t({ en: 'Images in this message', zh: '此消息中的图像' })}
+                >
+                  <PhotosIcon size={18} />
+                  {t({ en: 'Images', zh: '图像' })}
+                  <ChevronDownIcon size={14} />
+                </button>
+              </Menu.Target>
+              <Menu.Dropdown className={styles.menu}>
+                {images.map((item, position) => (
+                  <Menu.Item
+                    key={item.key}
+                    title={item.name}
+                    data-current={position === index || undefined}
+                    onClick={() => select(position)}
+                    rightSection={position === index ? <CheckIcon size={16} /> : null}
                   >
-                    <PhotosIcon size={18} />
-                    {t({ en: 'Images', zh: '图像' })}
-                    <ChevronDownIcon size={14} />
-                  </button>
-                </Menu.Target>
-                <Menu.Dropdown className={styles.menu}>
-                  {images.map((item, position) => (
-                    <Menu.Item
-                      key={item.key}
-                      title={item.name}
-                      data-current={position === index || undefined}
-                      onClick={() => select(position)}
-                      rightSection={position === index ? <CheckIcon size={16} /> : null}
-                    >
-                      {item.name}
-                    </Menu.Item>
-                  ))}
-                </Menu.Dropdown>
-              </Menu>
-            ) : (
-              <span className={styles.pill} title={image.name}>
-                <PhotosIcon size={18} />
-                {t({ en: 'Image', zh: '图像' })}
-              </span>
-            )}
-            <div className={styles.actions}>
-              <Menu
-                withinPortal={false}
-                position="bottom-end"
-                offset={7}
-                width={160}
-                opened={menu === 'zoom'}
-                onChange={(open) => setMenu(open ? 'zoom' : undefined)}
-              >
-                <Menu.Target>
-                  <button
-                    type="button"
-                    className={styles.pill}
-                    aria-label={t({ en: 'Zoom: ' + zoomText(zoom), zh: '缩放：' + zoomText(zoom) })}
+                    {item.name}
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
+          ) : (
+            <span className={styles.pill} title={image.name}>
+              <PhotosIcon size={18} />
+              {t({ en: 'Image', zh: '图像' })}
+            </span>
+          )}
+          <div className={styles.actions}>
+            <Menu
+              position="bottom-end"
+              offset={7}
+              width={160}
+              opened={menu === 'zoom'}
+              onChange={(open) => setMenu(open ? 'zoom' : undefined)}
+            >
+              <Menu.Target>
+                <button
+                  type="button"
+                  className={styles.pill}
+                  aria-label={t({ en: 'Zoom: ' + zoomText(zoom), zh: '缩放：' + zoomText(zoom) })}
+                >
+                  <span className={styles.zoomText}>{zoomText(zoom)}</span>
+                  <ChevronDownIcon size={14} />
+                </button>
+              </Menu.Target>
+              <Menu.Dropdown className={styles.menu}>
+                {zoomChoices.map((value) => (
+                  <Menu.Item
+                    key={value}
+                    data-current={value === zoom || undefined}
+                    rightSection={value === zoom ? <CheckIcon size={16} /> : null}
+                    onClick={() => setZoom(value)}
                   >
-                    <span className={styles.zoomText}>{zoomText(zoom)}</span>
-                    <ChevronDownIcon size={14} />
-                  </button>
-                </Menu.Target>
-                <Menu.Dropdown className={styles.menu}>
-                  {zoomChoices.map((value) => (
-                    <Menu.Item
-                      key={value}
-                      data-current={value === zoom || undefined}
-                      rightSection={value === zoom ? <CheckIcon size={16} /> : null}
-                      onClick={() => setZoom(value)}
-                    >
-                      {zoomText(value)}
-                    </Menu.Item>
-                  ))}
-                </Menu.Dropdown>
-              </Menu>
-              <a
-                className={styles.circle}
-                title={download}
-                aria-label={download}
-                href={image.download}
-                download={image.name}
-              >
-                <DownloadIcon size={19} />
-              </a>
-              <IconButton
-                ref={closeButton}
-                data-autofocus
-                className={styles.circle}
-                title={close}
-                aria-label={close}
-                onClick={onClose}
-              >
-                <XmarkIcon size={19} />
-              </IconButton>
-            </div>
-          </header>
-          <div className={styles.stage}>
-            <ImageStage key={image.key} image={image} zoom={zoom} />
-            {index > 0 && (
-              <IconButton
-                className={`${styles.circle} ${styles.previous}`}
-                title={previous}
-                aria-label={previous}
-                onClick={() => select(index - 1)}
-              >
-                <ChevronLeftIcon size={22} />
-              </IconButton>
-            )}
-            {index < images.length - 1 && (
-              <IconButton
-                className={`${styles.circle} ${styles.next}`}
-                title={next}
-                aria-label={next}
-                onClick={() => select(index + 1)}
-              >
-                <ChevronRightIcon size={22} />
-              </IconButton>
-            )}
+                    {zoomText(value)}
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
+            <a
+              className={styles.circle}
+              title={download}
+              aria-label={download}
+              href={image.download}
+              download={image.name}
+            >
+              <DownloadIcon size={19} />
+            </a>
+            <IconButton
+              ref={closeButton}
+              data-autofocus
+              className={styles.circle}
+              title={close}
+              aria-label={close}
+              onClick={onClose}
+            >
+              <XmarkIcon size={19} />
+            </IconButton>
           </div>
-          {multiple && (
-            <div className={styles.counter} role="status" aria-atomic="true">
-              <VisuallyHidden>{image.name}: </VisuallyHidden>
-              {index + 1} / {images.length}
-            </div>
+        </header>
+        <div className={styles.stage}>
+          <ImageStage key={image.key} image={image} zoom={zoom} />
+          {index > 0 && (
+            <IconButton
+              className={`${styles.circle} ${styles.previous}`}
+              title={previous}
+              aria-label={previous}
+              onClick={() => select(index - 1)}
+            >
+              <ChevronLeftIcon size={22} />
+            </IconButton>
+          )}
+          {index < images.length - 1 && (
+            <IconButton
+              className={`${styles.circle} ${styles.next}`}
+              title={next}
+              aria-label={next}
+              onClick={() => select(index + 1)}
+            >
+              <ChevronRightIcon size={22} />
+            </IconButton>
           )}
         </div>
-      </Modal.Content>
-    </Modal.Root>
+        {multiple && (
+          <div className={styles.counter} role="status" aria-atomic="true">
+            <span className="sr-only">{image.name}: </span>
+            {index + 1} / {images.length}
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 }

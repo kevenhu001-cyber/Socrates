@@ -1,21 +1,18 @@
-import { Title } from '@mantine/core';
-import { Input } from '@openai/apps-sdk-ui/components/Input';
-import {
-  SegmentedControl,
-  type SegmentedControlProps,
-} from '@openai/apps-sdk-ui/components/SegmentedControl';
+import { Typography } from '@heroui/react/typography';
+
+import { SearchField } from '@heroui/react/search-field';
+import { SegmentedControl } from '../../ui/ChoiceControls';
 import type { ComponentProps, ReactNode } from 'react';
 import { EmptyState } from '../../ui/EmptyState';
-import { SearchIcon } from '../../ui/icons';
 import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import styles from './directory.module.css';
 
 export function DirectoryHeader({ title, action }: { title: string; action?: ReactNode }) {
   return (
     <header className={styles.header}>
-      <Title order={1} className={styles.title}>
+      <Typography.Heading level={1} className={styles.title}>
         {title}
-      </Title>
+      </Typography.Heading>
       {action}
     </header>
   );
@@ -26,37 +23,32 @@ export function DirectorySearch({
   value,
   onChange,
   className,
-  variant = 'soft',
-  size = '2xl',
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   className?: string;
-  variant?: ComponentProps<typeof Input>['variant'];
-  size?: ComponentProps<typeof Input>['size'];
 }) {
   return (
-    <Input
+    <SearchField
       className={className ? `${styles.search} ${className}` : styles.search}
-      type="search"
-      autoComplete="off"
-      variant={variant}
-      pill
-      size={size}
       aria-label={label}
-      placeholder={label}
       value={value}
-      startAdornment={<SearchIcon size={20} />}
-      onChange={(event) => onChange(event.currentTarget.value)}
-    />
+      onChange={onChange}
+    >
+      <SearchField.Group>
+        <SearchField.SearchIcon />
+        <SearchField.Input placeholder={label} autoComplete="off" />
+        <SearchField.ClearButton />
+      </SearchField.Group>
+    </SearchField>
   );
 }
 
 export function DirectorySegments<T extends string>(
-  props: Omit<SegmentedControlProps<T>, 'size' | 'pill' | 'block' | 'className'>,
+  props: Omit<ComponentProps<typeof SegmentedControl<T>>, 'size' | 'block' | 'className'>,
 ) {
-  return <SegmentedControl {...props} className={styles.segmented} pill size="md" />;
+  return <SegmentedControl {...props} className={styles.segmented} size="md" />;
 }
 
 DirectorySegments.Option = SegmentedControl.Option;

@@ -1,7 +1,6 @@
-import { Menu } from '@mantine/core';
+import { Menu } from '../../ui/Menu';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useLanguage } from '../../lib/language';
-import { actionMenuSize } from '../../lib/theme';
 import { ListIcon } from '../../ui/icons';
 import styles from './chat.module.css';
 import activity from './turnActivity.module.css';
@@ -52,10 +51,7 @@ export function AnswerOutline({ parts }: Readonly<{ parts: RefObject<HTMLDivElem
   if (sections.length < 3) return null;
   return (
     <Menu
-      returnFocus={false}
       position="bottom-start"
-      shadow="md"
-      middlewares={{ size: actionMenuSize }}
       onExitTransitionEnd={() => {
         const heading = destination.current;
         destination.current = null;

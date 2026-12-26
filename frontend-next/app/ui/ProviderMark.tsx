@@ -1,4 +1,4 @@
-import { useComputedColorScheme } from '@mantine/core';
+import { useResolvedAppearance } from '../lib/display';
 import { ModelIcon } from './icons';
 
 // The assets and their attribution live with the existing first-party bundle;
@@ -16,7 +16,7 @@ export function ProviderMark({
   providerId?: string | null;
   size?: number;
 }) {
-  const scheme = useComputedColorScheme('light');
+  const scheme = useResolvedAppearance();
   const brand = providerId?.replace(/-intl$/, '');
   const prefix = `../assets/provider-marks/${brand}`;
   const mark = (scheme === 'dark' && marks[`${prefix}-dark.svg`]) || marks[`${prefix}.svg`];

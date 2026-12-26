@@ -1,16 +1,11 @@
-import { Menu } from '@mantine/core';
+import { Menu } from '../../ui/Menu';
 import { lazy, Suspense, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../../lib/language';
 import { useFullscreenDialog } from '../../lib/useFullscreenDialog';
 import { IconButton } from '../../ui/IconButton';
 import { Skeleton } from '../../ui/Skeleton';
-import {
-  DownloadIcon,
-  ExternalLinkIcon,
-  LibraryIcon,
-  XmarkIcon,
-} from '../../ui/icons';
+import { DownloadIcon, ExternalLinkIcon, LibraryIcon, XmarkIcon } from '../../ui/icons';
 import { canOpenOriginal, downloadLibraryEntry } from '../library/preview/download';
 import { inlineFileUrl } from '../library/utils';
 import { filePresentation, type ConversationFile } from './conversationFiles';

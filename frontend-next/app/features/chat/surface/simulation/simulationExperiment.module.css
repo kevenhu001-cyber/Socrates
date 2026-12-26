@@ -22,8 +22,8 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  margin-inline: calc(-1 * var(--mantine-spacing-md));
-  padding-inline: var(--mantine-spacing-md);
+  margin-inline: calc(-1 * var(--sc-sp-4));
+  padding-inline: var(--sc-sp-4);
 }
 
 /* Parameter scan controls */

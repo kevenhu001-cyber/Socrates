@@ -1,10 +1,11 @@
+import { Select as HeroSelectField } from '../../../ui/Select';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { TextAlign } from '@tiptap/extension-text-align';
 import { TextStyleKit } from '@tiptap/extension-text-style';
 import { TableKit } from '@tiptap/extension-table';
-import { NativeSelect } from '@mantine/core';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+
+import { Button } from '../../../ui/Button';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../../lib/language';
 import { UndoIcon, ReloadIcon } from '../../../ui/icons';
@@ -103,24 +104,29 @@ export default function WordEditor({
           undefined,
           <ReloadIcon size={16} />,
         )}
-        <NativeSelect
-          size="xs"
+        <HeroSelectField
+          allowDeselect={false}
+          onChange={(next) => {
+            if (next === null) return;
+            return next === '0'
+              ? run().setParagraph().run()
+              : run()
+                  .setHeading({ level: Number(next) as 1 | 2 | 3 })
+                  .run();
+          }}
           aria-label={headings}
           value={String(level)}
           data={[0, 1, 2, 3].map((n) => ({
             value: String(n),
             label: n ? headings + ' ' + n : t({ en: 'Normal', zh: '正文' }),
           }))}
-          onChange={(e) =>
-            e.target.value === '0'
-              ? run().setParagraph().run()
-              : run()
-                  .setHeading({ level: Number(e.target.value) as 1 | 2 | 3 })
-                  .run()
-          }
         />
-        <NativeSelect
-          size="xs"
+        <HeroSelectField
+          allowDeselect={false}
+          onChange={(next) => {
+            if (next === null) return;
+            return next ? run().setFontFamily(next).run() : run().unsetFontFamily().run();
+          }}
           aria-label={t({ en: 'Font', zh: '字体' })}
           value={editor.getAttributes('textStyle').fontFamily ?? ''}
           data={[
@@ -131,23 +137,19 @@ export default function WordEditor({
             'Microsoft YaHei',
             'SimSun',
           ]}
-          onChange={(e) =>
-            e.target.value
-              ? run().setFontFamily(e.target.value).run()
-              : run().unsetFontFamily().run()
-          }
         />
-        <NativeSelect
-          size="xs"
+        <HeroSelectField
+          allowDeselect={false}
+          onChange={(next) => {
+            if (next === null) return;
+            return next ? run().setFontSize(next).run() : run().unsetFontSize().run();
+          }}
           aria-label={t({ en: 'Font size', zh: '字号' })}
           value={editor.getAttributes('textStyle').fontSize ?? ''}
           data={[
             { value: '', label: t({ en: 'Size', zh: '字号' }) },
             ...[10, 11, 12, 14, 16, 18, 24, 32, 48].map((n) => n + 'pt'),
           ]}
-          onChange={(e) =>
-            e.target.value ? run().setFontSize(e.target.value).run() : run().unsetFontSize().run()
-          }
         />
         {tool(
           t({ en: 'Bold', zh: '加粗' }),
@@ -172,8 +174,12 @@ export default function WordEditor({
           aria-label={t({ en: 'Text color', zh: '文字颜色' })}
           onChange={(e) => run().setColor(e.target.value).run()}
         />
-        <NativeSelect
-          size="xs"
+        <HeroSelectField
+          allowDeselect={false}
+          onChange={(next) => {
+            if (next === null) return;
+            run().setTextAlign(next).run();
+          }}
           aria-label={t({ en: 'Alignment', zh: '对齐方式' })}
           value={
             editor.getAttributes('paragraph').textAlign ??
@@ -187,7 +193,6 @@ export default function WordEditor({
               zh: ['左对齐', '居中', '右对齐', '两端对齐'][i],
             }),
           }))}
-          onChange={(e) => run().setTextAlign(e.target.value).run()}
         />
         {tool(
           t({ en: 'Bullets', zh: '项目符号' }),
@@ -220,12 +225,15 @@ export default function WordEditor({
       </div>
       <div className={styles.status}>
         DOCX · {value.body.replace(/\s/g, '').length} {t({ en: 'characters', zh: '字' })}
-        <NativeSelect
-          size="xs"
+        <HeroSelectField
+          allowDeselect={false}
+          onChange={(next) => {
+            if (next === null) return;
+            setZoom(next);
+          }}
           aria-label={t({ en: 'Zoom', zh: '缩放' })}
           data={['75', '90', '100', '125', '150'].map((n) => ({ value: n, label: n + '%' }))}
           value={zoom}
-          onChange={(e) => setZoom(e.target.value)}
         />
       </div>
     </div>

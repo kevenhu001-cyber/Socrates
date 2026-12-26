@@ -1,4 +1,7 @@
-import { Button, Group, Textarea, UnstyledButton } from '@mantine/core';
+import { Button as HeroButton } from '@heroui/react/button';
+
+import { Button } from '../../../ui/Button';
+import { Textarea } from '../../../ui/Fields';
 import { useId, useRef, useState } from 'react';
 import { useLanguage } from '../../../lib/language';
 import styles from '../chat.module.css';
@@ -86,12 +89,17 @@ function Board({ spec }: { spec: VizSpec }) {
 
   return (
     <section aria-label={name}>
-      <Group gap={6} className={styles.whiteboardToolbar}>
-        <Button
-          size="compact-sm"
-          variant="light"
-          disabled={notes.length >= MAX_NOTES}
-          onClick={() => {
+      <div
+        className={['flex items-center flex-wrap', styles.whiteboardToolbar]
+          .filter(Boolean)
+          .join(' ')}
+        style={{ gap: 6 }}
+      >
+        <HeroButton
+          variant="secondary"
+          size="sm"
+          isDisabled={notes.length >= MAX_NOTES}
+          onPress={() => {
             const id = prefix + '-' + ++sequence.current;
             setNotes((previous) => [
               ...previous,
@@ -100,7 +108,7 @@ function Board({ spec }: { spec: VizSpec }) {
           }}
         >
           {t({ en: 'Add note', zh: '添加便签' })}
-        </Button>
+        </HeroButton>
         <Button
           size="compact-sm"
           variant={draw ? 'filled' : 'light'}
@@ -109,15 +117,15 @@ function Board({ spec }: { spec: VizSpec }) {
         >
           {t({ en: 'Draw', zh: '画笔' })}
         </Button>
-        <Button
-          size="compact-sm"
-          variant="subtle"
-          disabled={!strokes.length}
-          onClick={() => setStrokes((previous) => previous.slice(0, -1))}
+        <HeroButton
+          variant="ghost"
+          size="sm"
+          isDisabled={!strokes.length}
+          onPress={() => setStrokes((previous) => previous.slice(0, -1))}
         >
           {t({ en: 'Undo stroke', zh: '撤销笔画' })}
-        </Button>
-      </Group>
+        </HeroButton>
+      </div>
       <div className={styles.whiteboardViewport}>
         <div
           ref={board}
@@ -184,8 +192,12 @@ function Board({ spec }: { spec: VizSpec }) {
                   background: `var(--sc-note-${colors[note.color]})`,
                 }}
               >
-                <Group justify="space-between" gap={2} wrap="nowrap">
-                  <UnstyledButton
+                <div
+                  className="flex items-center"
+                  style={{ gap: 2, justifyContent: 'space-between', flexWrap: 'nowrap' }}
+                >
+                  <HeroButton
+                    variant="ghost"
                     className={styles.whiteboardHandle}
                     aria-label={t({ en: 'Move', zh: '移动' }) + ' ' + label}
                     onPointerDown={(event) => {
@@ -207,18 +219,18 @@ function Board({ spec }: { spec: VizSpec }) {
                     }}
                   >
                     {label}
-                  </UnstyledButton>
-                  <Button
-                    size="compact-xs"
-                    variant="subtle"
+                  </HeroButton>
+                  <HeroButton
+                    variant="ghost"
+                    size="sm"
                     aria-label={t({ en: 'Remove', zh: '移除' }) + ' ' + label}
-                    onClick={() =>
+                    onPress={() =>
                       setNotes((previous) => previous.filter((item) => item.id !== note.id))
                     }
                   >
                     ×
-                  </Button>
-                </Group>
+                  </HeroButton>
+                </div>
                 <Textarea
                   variant="unstyled"
                   rows={2}

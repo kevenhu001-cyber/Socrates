@@ -1,5 +1,9 @@
-import { Group, NativeSelect, Stack, Text, TextInput } from '@mantine/core';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Select as HeroSelectField } from '../../../../ui/Select';
+import { Typography } from '@heroui/react/typography';
+
+import { TextInput } from '../../../../ui/Fields';
+
 import { useState } from 'react';
 import { useLanguage } from '../../../../lib/language';
 import type { SolverControls, SolverOptions } from './protocol';
@@ -53,16 +57,17 @@ export default function SolverEditor({
   };
 
   return (
-    <Stack gap="xs">
-      <NativeSelect
-        label={t({ en: 'Integration method', zh: '积分方法' })}
-        value={method}
-        data={controls.methods.map((value) => ({ value, label: value.toUpperCase() }))}
-        onChange={(event) => {
-          const next = controls.methods.find((option) => option === event.currentTarget.value);
+    <div className="flex flex-col" style={{ gap: '0.5rem' }}>
+      <HeroSelectField
+        allowDeselect={false}
+        onChange={(key) => {
+          const next = controls.methods.find((option) => option === key);
           if (next) setMethod(next);
           setError('');
         }}
+        label={t({ en: 'Integration method', zh: '积分方法' })}
+        value={method}
+        data={controls.methods.map((value) => ({ value, label: value.toUpperCase() }))}
       />
       <TextInput
         label={
@@ -74,7 +79,10 @@ export default function SolverEditor({
         onChange={(event) => setStep(event.currentTarget.value)}
       />
       {!fixed && (
-        <Group grow align="start">
+        <div
+          className="flex flex-wrap gap-4 [&>*]:flex-1 [&>*]:min-w-0"
+          style={{ alignItems: 'start' }}
+        >
           <TextInput
             label={t({ en: 'Relative tolerance', zh: '相对误差容限' })}
             value={rtol}
@@ -85,23 +93,22 @@ export default function SolverEditor({
             value={atol}
             onChange={(event) => setAtol(event.currentTarget.value)}
           />
-        </Group>
+        </div>
       )}
       {error && (
-        <Text role="alert" size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted" role="alert">
           {error}
-        </Text>
+        </Typography.Paragraph>
       )}
-      <Group>
-        <Button type="button" color="primary" size="sm" onClick={apply}>
+      <div className="flex items-center flex-wrap gap-4">
+        <HeroButton size="sm" type="button" onPress={apply}>
           {t({ en: 'Apply solver settings', zh: '应用求解设置' })}
-        </Button>
-        <Button
-          type="button"
-          color="secondary"
+        </HeroButton>
+        <HeroButton
           variant="ghost"
           size="sm"
-          onClick={() => {
+          type="button"
+          onPress={() => {
             setMethod(controls.defaults.method);
             setStep(String(controls.defaults.step));
             setRtol(String(controls.defaults.rtol));
@@ -111,8 +118,8 @@ export default function SolverEditor({
           }}
         >
           {t({ en: 'Use model defaults', zh: '恢复模型默认值' })}
-        </Button>
-      </Group>
-    </Stack>
+        </HeroButton>
+      </div>
+    </div>
   );
 }

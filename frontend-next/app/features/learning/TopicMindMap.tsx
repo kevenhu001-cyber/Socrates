@@ -1,4 +1,6 @@
-import { Button } from '@mantine/core';
+import { Button as HeroButton } from '@heroui/react/button';
+
+import { Button } from '../../ui/Button';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useLanguage } from '../../lib/language';
@@ -92,8 +94,7 @@ export function TopicMindMap({
   }, [mapKey]);
   const selected =
     nodes.find((node) => (node.nodeName ?? '') === (selectedName ?? '')) ?? nodes[0] ?? null;
-  const selectedLabel =
-    selected?.nodeName || t({ en: 'Untitled concept', zh: '未命名知识点' });
+  const selectedLabel = selected?.nodeName || t({ en: 'Untitled concept', zh: '未命名知识点' });
   const selectedKey = (selected?.nodeName ?? '').trim().toLocaleLowerCase();
 
   const relations = useMemo(() => {
@@ -248,119 +249,117 @@ export function TopicMindMap({
         </div>
 
         {selected && (
-        <div
-          key={`${selected.nodeName ?? ''}:${selected.status}:${selected.confidenceScore}`}
-          className={styles.detail}
-          aria-live="polite"
-        >
-          <div className={styles.detailHead}>
-            <span className={styles.statusDot} data-status={selected.status} aria-hidden="true" />
-            <h3 className={styles.detailTitle}>
-              <RichText inline text={selectedLabel} />
-            </h3>
-            <span className={styles.detailMeta}>
-              {statusLabel(selected.status, t)}
-              {selected.confidenceScore > 0
-                ? ` · ${t({ en: `Mastery ${selected.confidenceScore}/5`, zh: `掌握 ${selected.confidenceScore}/5` })}`
-                : ''}
-            </span>
-          </div>
-          {(selected.definition || selected.systemNote) && (
-            <div className={styles.detailBody}>
-              <RichText text={selected.definition || selected.systemNote || ''} />
+          <div
+            key={`${selected.nodeName ?? ''}:${selected.status}:${selected.confidenceScore}`}
+            className={styles.detail}
+            aria-live="polite"
+          >
+            <div className={styles.detailHead}>
+              <span className={styles.statusDot} data-status={selected.status} aria-hidden="true" />
+              <h3 className={styles.detailTitle}>
+                <RichText inline text={selectedLabel} />
+              </h3>
+              <span className={styles.detailMeta}>
+                {statusLabel(selected.status, t)}
+                {selected.confidenceScore > 0
+                  ? ` · ${t({ en: `Mastery ${selected.confidenceScore}/5`, zh: `掌握 ${selected.confidenceScore}/5` })}`
+                  : ''}
+              </span>
             </div>
-          )}
-          {selected.userNote && (
-            <p className={styles.detailNote}>
-              <strong>{t({ en: 'My note', zh: '我的笔记' })}</strong>
-              <RichText inline text={selected.userNote} />
-            </p>
-          )}
-          {selected.lastEvidence && (
-            <p className={styles.detailEvidence}>
-              <strong>{t({ en: 'Recent evidence', zh: '近期依据' })}</strong>
-              <RichText inline text={selected.lastEvidence} />
-            </p>
-          )}
-          {relations.length > 0 && (
-            <div
-              className={styles.relations}
-              role="list"
-              aria-label={t({ en: 'Concept relationships', zh: '概念关联' })}
-            >
-              {relations.map((relation, index) => {
-                const sourceKey = nodeKey(relation.source);
-                const targetKey = nodeKey(relation.target);
-                const otherKey = sourceKey === selectedKey ? targetKey : sourceKey;
-                const other = nodeByKey.get(otherKey);
-                return (
-                  <div
-                    key={`${relation.source}:${relation.target}:${relation.relation}:${index}`}
-                    className={styles.relation}
-                    role="listitem"
-                  >
-                    <button
-                      type="button"
-                      className={styles.relationButton}
-                      disabled={!other}
-                      title={
-                        other
-                          ? t({ en: 'Show this concept', zh: '查看这个知识点' })
-                          : undefined
-                      }
-                      onClick={() => other && setSelectedName(other.nodeName ?? '')}
+            {(selected.definition || selected.systemNote) && (
+              <div className={styles.detailBody}>
+                <RichText text={selected.definition || selected.systemNote || ''} />
+              </div>
+            )}
+            {selected.userNote && (
+              <p className={styles.detailNote}>
+                <strong>{t({ en: 'My note', zh: '我的笔记' })}</strong>
+                <RichText inline text={selected.userNote} />
+              </p>
+            )}
+            {selected.lastEvidence && (
+              <p className={styles.detailEvidence}>
+                <strong>{t({ en: 'Recent evidence', zh: '近期依据' })}</strong>
+                <RichText inline text={selected.lastEvidence} />
+              </p>
+            )}
+            {relations.length > 0 && (
+              <div
+                className={styles.relations}
+                role="list"
+                aria-label={t({ en: 'Concept relationships', zh: '概念关联' })}
+              >
+                {relations.map((relation, index) => {
+                  const sourceKey = nodeKey(relation.source);
+                  const targetKey = nodeKey(relation.target);
+                  const otherKey = sourceKey === selectedKey ? targetKey : sourceKey;
+                  const other = nodeByKey.get(otherKey);
+                  return (
+                    <div
+                      key={`${relation.source}:${relation.target}:${relation.relation}:${index}`}
+                      className={styles.relation}
+                      role="listitem"
                     >
-                      <span className={styles.relationHead}>
-                        <RichText inline text={relation.source} />
-                        <span aria-hidden="true"> → </span>
-                        <span className={styles.relationKind}>
-                          <RichText
-                            inline
-                            text={relation.relation || t({ en: 'related to', zh: '关联' })}
-                          />
+                      <button
+                        type="button"
+                        className={styles.relationButton}
+                        disabled={!other}
+                        title={
+                          other ? t({ en: 'Show this concept', zh: '查看这个知识点' }) : undefined
+                        }
+                        onClick={() => other && setSelectedName(other.nodeName ?? '')}
+                      >
+                        <span className={styles.relationHead}>
+                          <RichText inline text={relation.source} />
+                          <span aria-hidden="true"> → </span>
+                          <span className={styles.relationKind}>
+                            <RichText
+                              inline
+                              text={relation.relation || t({ en: 'related to', zh: '关联' })}
+                            />
+                          </span>
+                          <span aria-hidden="true"> → </span>
+                          <RichText inline text={relation.target} />
                         </span>
-                        <span aria-hidden="true"> → </span>
-                        <RichText inline text={relation.target} />
-                      </span>
-                      <span className={styles.relationWhy}>
-                        <RichText inline text={relation.why} />
-                      </span>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-          <div className={styles.detailActions}>
-            <Button
-              className={styles.detailAction}
-              size="compact-sm"
-              variant="outline"
-              onClick={() => onPractice(selected)}
-            >
-              {t({ en: 'Practice with AI', zh: '让 AI 练习这个知识点' })}
-            </Button>
-            {selected.evidenceMessageId && selected.sessionId && (
-              <Button
+                        <span className={styles.relationWhy}>
+                          <RichText inline text={relation.why} />
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <div className={styles.detailActions}>
+              <HeroButton
+                variant="outline"
+                size="sm"
                 className={styles.detailAction}
-                size="compact-sm"
-                variant="subtle"
-                aria-haspopup="dialog"
-                onClick={(event) => onEvidence(selected, event.currentTarget)}
+                onPress={() => onPractice(selected)}
               >
-                {t({ en: 'View this explanation', zh: '查看这次解释' })}
-              </Button>
-            )}
-            {selected.sessionId && (
-              <Link
-                className={styles.detailLink}
-                to={`/chat/${encodeURIComponent(selected.sessionId)}`}
-              >
-                <ChatIcon size={15} aria-hidden="true" />
-                {t({ en: 'Source chat', zh: '原对话' })}
-              </Link>
-            )}
-          </div>
+                {t({ en: 'Practice with AI', zh: '让 AI 练习这个知识点' })}
+              </HeroButton>
+              {selected.evidenceMessageId && selected.sessionId && (
+                <Button
+                  className={styles.detailAction}
+                  size="compact-sm"
+                  variant="subtle"
+                  aria-haspopup="dialog"
+                  onClick={(event) => onEvidence(selected, event.currentTarget)}
+                >
+                  {t({ en: 'View this explanation', zh: '查看这次解释' })}
+                </Button>
+              )}
+              {selected.sessionId && (
+                <Link
+                  className={styles.detailLink}
+                  to={`/chat/${encodeURIComponent(selected.sessionId)}`}
+                >
+                  <ChatIcon size={15} aria-hidden="true" />
+                  {t({ en: 'Source chat', zh: '原对话' })}
+                </Link>
+              )}
+            </div>
           </div>
         )}
       </div>

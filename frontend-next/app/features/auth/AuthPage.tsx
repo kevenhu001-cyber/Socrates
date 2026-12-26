@@ -1,7 +1,11 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
 import styles from './auth.module.css';
-import { Alert } from '@openai/apps-sdk-ui/components/Alert';
-import { Button, ButtonLink } from '@openai/apps-sdk-ui/components/Button';
-import { Input } from '@openai/apps-sdk-ui/components/Input';
+
+import { Alert } from '../../ui/Alert';
+import { ButtonLink } from '../../ui/Button';
+import { Input } from '../../ui/Fields';
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrandMark } from '../../ui/BrandMark';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -25,7 +29,13 @@ type AuthMode = 'password' | 'code' | 'register' | 'forgot' | 'reset' | 'mfa';
 
 type OAuthProviders = { github: boolean; google: boolean };
 
-const GATED_ROUTES = new Set(['login', 'login-with-code', 'register', 'forgot-password', 'send-code']);
+const GATED_ROUTES = new Set([
+  'login',
+  'login-with-code',
+  'register',
+  'forgot-password',
+  'send-code',
+]);
 
 export default function AuthPage() {
   const t = useLanguage();
@@ -78,13 +88,10 @@ export default function AuthPage() {
 
   const action = useMutation({
     mutationFn: ({ route, data }: { route: string; data: Record<string, string> }) =>
-      api<{ user?: Account; mfaRequired?: boolean; mfaToken?: string }>(
-        `/api/v2/auth/${route}`,
-        {
-          method: 'POST',
-          body: JSON.stringify(data),
-        },
-      ),
+      api<{ user?: Account; mfaRequired?: boolean; mfaToken?: string }>(`/api/v2/auth/${route}`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
     onSuccess: (result, { route }) => {
       turnstileRef.current?.reset();
       if (result.mfaRequired && result.mfaToken) {
@@ -253,7 +260,9 @@ export default function AuthPage() {
         <main className={styles.main}>
           <section className={styles.authPanel}>
             <div className={styles.intro}>
-              <h1 className={styles.title}>{t({ en: 'Android sign-in link', zh: 'Android 登录链接' })}</h1>
+              <h1 className={styles.title}>
+                {t({ en: 'Android sign-in link', zh: 'Android 登录链接' })}
+              </h1>
               <p className={styles.subtitle}>
                 {t({
                   en: 'The Android app did not open automatically. Allow Socrates to open supported links in system settings, then start sign-in again from the app.',
@@ -295,34 +304,33 @@ export default function AuthPage() {
             {androidHandoff.error && (
               <Alert
                 color="danger"
-                variant="soft"
                 description={t({
                   en: 'Could not return to the Android app. Start sign-in again from Android.',
                   zh: '无法返回 Android 应用。请从 Android 应用重新发起登录。',
                 })}
               />
             )}
-            <Button
-              color="primary"
-              size="xl"
-              block
-              loading={androidHandoff.isPending}
-              onClick={() => androidHandoff.mutate(nativeRequest)}
+            <HeroButton
+              size="lg"
+              fullWidth
+              isPending={androidHandoff.isPending}
+              onPress={() => androidHandoff.mutate(nativeRequest)}
             >
+              {androidHandoff.isPending ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Continue in Android', zh: '继续登录 Android' })}
-            </Button>
-            <Button
-              color="secondary"
-              variant="soft"
-              size="xl"
-              block
-              loading={switchNativeAccount.isPending}
-              onClick={() => switchNativeAccount.mutate()}
+            </HeroButton>
+            <HeroButton
+              variant="secondary"
+              size="lg"
+              fullWidth
+              isPending={switchNativeAccount.isPending}
+              onPress={() => switchNativeAccount.mutate()}
             >
+              {switchNativeAccount.isPending ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Use another account', zh: '使用其他账号' })}
-            </Button>
+            </HeroButton>
             {switchNativeAccount.error && (
-              <Alert color="danger" variant="soft" description={switchNativeAccount.error.message} />
+              <Alert color="danger" description={switchNativeAccount.error.message} />
             )}
           </section>
         </main>
@@ -406,7 +414,8 @@ export default function AuthPage() {
                 <p className={styles.subtitle} role="status">
                   {verification.isPending
                     ? t({ en: 'Verifying your email…', zh: '正在验证邮箱…' })
-                    : (verification.error?.message ?? t({ en: 'Email verified.', zh: '邮箱已验证。' }))}
+                    : (verification.error?.message ??
+                      t({ en: 'Email verified.', zh: '邮箱已验证。' }))}
                 </p>
               </div>
               <Link className={styles.textButton} to="/sign-in">
@@ -422,8 +431,8 @@ export default function AuthPage() {
                 {subtitles[mode] && <p className={styles.subtitle}>{subtitles[mode]}</p>}
               </div>
 
-              {errorMessage && <Alert color="danger" variant="soft" description={errorMessage} />}
-              {notice && <Alert color="info" variant="soft" description={notice} />}
+              {errorMessage && <Alert color="danger" description={errorMessage} />}
+              {notice && <Alert color="info" description={notice} />}
 
               {showOAuth && (
                 <>
@@ -469,9 +478,7 @@ export default function AuthPage() {
                     <span>{t({ en: 'Email', zh: '邮箱' })}</span>
                     <Input
                       ref={emailInput}
-                      size="xl"
                       variant="soft"
-                      pill
                       name="email"
                       type="email"
                       required
@@ -486,9 +493,7 @@ export default function AuthPage() {
                     <span>{t({ en: 'Password', zh: '密码' })}</span>
                     <Input
                       ref={passwordInput}
-                      size="xl"
                       variant="soft"
-                      pill
                       name="password"
                       type="password"
                       required
@@ -501,9 +506,7 @@ export default function AuthPage() {
                     <span>{t({ en: 'Authentication code', zh: '验证码' })}</span>
                     <Input
                       ref={mfaCodeInput}
-                      size="xl"
                       variant="soft"
-                      pill
                       name="code"
                       required
                       inputMode="text"
@@ -517,9 +520,7 @@ export default function AuthPage() {
                       <span>{t({ en: 'Email code', zh: '邮箱验证码' })}</span>
                       <Input
                         ref={emailCodeInput}
-                        size="xl"
                         variant="soft"
-                        pill
                         name="code"
                         required
                         inputMode="text"
@@ -529,81 +530,111 @@ export default function AuthPage() {
                         autoComplete="one-time-code"
                       />
                     </label>
-                    <Button
-                      color="secondary"
+                    <HeroButton
                       variant="outline"
-                      size="xl"
+                      size="lg"
                       type="button"
-                      loading={action.isPending}
-                      onClick={sendEmailCode}
+                      isPending={action.isPending}
+                      onPress={sendEmailCode}
                     >
+                      {action.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                       {t({ en: 'Send code', zh: '发送验证码' })}
-                    </Button>
+                    </HeroButton>
                   </div>
                 )}
                 {mode !== 'mfa' && mode !== 'reset' && <TurnstileWidget ref={turnstileRef} />}
-                <Button
-                  color="primary"
-                  size="xl"
-                  block
+                <HeroButton
+                  size="lg"
+                  fullWidth
                   className={styles.primaryAction}
                   type="submit"
-                  loading={action.isPending}
+                  isPending={action.isPending}
                 >
+                  {action.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                   {submitLabels[mode]}
-                </Button>
+                </HeroButton>
               </form>
 
               {mode === 'password' && webauthnSupported() && (
-                <Button
-                  type="button"
-                  color="secondary"
+                <HeroButton
                   variant="ghost"
                   size="lg"
-                  block
-                  loading={passkeyBusy}
-                  onClick={() => void passkeyLogin()}
+                  type="button"
+                  fullWidth
+                  isPending={passkeyBusy}
+                  onPress={() => void passkeyLogin()}
                 >
+                  {passkeyBusy ? <HeroSpinner size="sm" color="current" /> : null}
                   {t({ en: 'Sign in with a passkey', zh: '使用通行密钥登录' })}
-                </Button>
+                </HeroButton>
               )}
 
               <div className={styles.authLinks}>
                 {mode === 'password' && (
                   <>
-                    <button type="button" className={styles.textButton} onClick={() => openMode('code')}>
+                    <HeroButton
+                      variant="ghost"
+                      type="button"
+                      className={styles.textButton}
+                      onPress={() => openMode('code')}
+                    >
                       {headings.code}
-                    </button>
-                    <button type="button" className={styles.textButton} onClick={() => openMode('forgot')}>
+                    </HeroButton>
+                    <HeroButton
+                      variant="ghost"
+                      type="button"
+                      className={styles.textButton}
+                      onPress={() => openMode('forgot')}
+                    >
                       {headings.forgot}
-                    </button>
+                    </HeroButton>
                   </>
                 )}
                 {mode !== 'password' && mode !== 'reset' && mode !== 'mfa' && (
-                  <button type="button" className={styles.textButton} onClick={() => openMode('password')}>
+                  <HeroButton
+                    variant="ghost"
+                    type="button"
+                    className={styles.textButton}
+                    onPress={() => openMode('password')}
+                  >
                     {t({ en: 'Back to password sign-in', zh: '返回密码登录' })}
-                  </button>
+                  </HeroButton>
                 )}
                 {mode === 'mfa' && (
-                  <button type="button" className={styles.textButton} onClick={() => openMode('password')}>
+                  <HeroButton
+                    variant="ghost"
+                    type="button"
+                    className={styles.textButton}
+                    onPress={() => openMode('password')}
+                  >
                     {t({ en: 'Start over', zh: '重新开始' })}
-                  </button>
+                  </HeroButton>
                 )}
               </div>
 
               {mode === 'password' ? (
                 <p className={styles.switchMode}>
                   {t({ en: "Don't have an account? ", zh: '没有账户？' })}
-                  <button type="button" className={styles.textButton} onClick={() => openMode('register')}>
+                  <HeroButton
+                    variant="ghost"
+                    type="button"
+                    className={styles.textButton}
+                    onPress={() => openMode('register')}
+                  >
                     {t({ en: 'Create one', zh: '创建账户' })}
-                  </button>
+                  </HeroButton>
                 </p>
               ) : mode === 'register' ? (
                 <p className={styles.switchMode}>
                   {t({ en: 'Already have an account? ', zh: '已有账户？' })}
-                  <button type="button" className={styles.textButton} onClick={() => openMode('password')}>
+                  <HeroButton
+                    variant="ghost"
+                    type="button"
+                    className={styles.textButton}
+                    onPress={() => openMode('password')}
+                  >
                     {t({ en: 'Sign in', zh: '登录' })}
-                  </button>
+                  </HeroButton>
                 </p>
               ) : null}
 

@@ -1,4 +1,7 @@
-import { Box, Button, Group, Text } from '@mantine/core';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+
+import { Button } from '../../../ui/Button';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useContext,
@@ -78,17 +81,17 @@ function Frame({
   children: ReactNode;
 }) {
   return (
-    <Box className={styles.surfaceLearn} data-learn-kind={kind}>
+    <div className={styles.surfaceLearn} data-learn-kind={kind}>
       <div className={styles.surfaceLearnHead}>
         <span className={styles.surfaceLearnKind}>{label}</span>
         {title && (
-          <Text className={styles.surfaceLearnTitle}>
+          <Typography.Paragraph className={styles.surfaceLearnTitle}>
             <RichText inline text={title} />
-          </Text>
+          </Typography.Paragraph>
         )}
       </div>
       {children}
-    </Box>
+    </div>
   );
 }
 
@@ -207,9 +210,9 @@ function Quiz({ card }: { card: LearningUiNode }) {
         </div>
       )}
       {multi && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           {strings.quizMulti}
-        </Text>
+        </Typography.Paragraph>
       )}
       <div
         ref={choices}
@@ -228,20 +231,21 @@ function Quiz({ card }: { card: LearningUiNode }) {
               : null;
           return (
             <div key={option.letter} className={styles.surfaceLearnOptionItem}>
-              <button
+              <HeroButton
+                variant="ghost"
                 type="button"
                 className={styles.surfaceLearnOption}
                 data-mark={mark}
                 data-letter={option.letter}
                 aria-pressed={state.selected.includes(option.letter)}
                 aria-keyshortcuts={option.letter}
-                onClick={() => pick(option.letter)}
+                onPress={() => pick(option.letter)}
               >
                 <span className={styles.surfaceLearnLetter}>{option.letter}</span>
                 <span className={styles.surfaceLearnOptionText}>
                   <RichText text={option.text} inline />
                 </span>
-              </button>
+              </HeroButton>
               {explanation && (
                 <div className={styles.surfaceLearnOptionExplanation}>
                   <RichText text={explanation} components={explanationComponents} />
@@ -252,19 +256,22 @@ function Quiz({ card }: { card: LearningUiNode }) {
         })}
       </div>
       {!answered && (key.length > 0 || multi) && (
-        <Group gap={6} className={styles.surfaceLearnActions}>
-          <Button
-            size="compact-sm"
-            radius="xl"
+        <div
+          className={['flex items-center flex-wrap', styles.surfaceLearnActions]
+            .filter(Boolean)
+            .join(' ')}
+          style={{ gap: 6 }}
+        >
+          <HeroButton
             variant="outline"
-            color="gray"
+            size="sm"
             className={styles.surfaceLearnAction}
-            disabled={!state.selected.length}
-            onClick={settle}
+            isDisabled={!state.selected.length}
+            onClick={(event) => settle(event as MouseEvent<HTMLButtonElement>)}
           >
             {strings.quizSubmit}
-          </Button>
-        </Group>
+          </HeroButton>
+        </div>
       )}
       {answered && (
         <div
@@ -277,22 +284,21 @@ function Quiz({ card }: { card: LearningUiNode }) {
           {(state.verdict === 'correct' || state.verdict === 'incorrect') && (
             <div className={styles.surfaceLearnOutcome}>
               <div className={styles.surfaceLearnVerdict} role="status">
-                <Text
+                <Typography.Paragraph
                   size="sm"
                   className={state.verdict === 'correct' ? 'scTextSuccess' : 'scTextDanger'}
                 >
                   {state.verdict === 'correct' ? strings.quizCorrect : strings.quizIncorrect}
-                </Text>
-                <Text size="sm">
+                </Typography.Paragraph>
+                <Typography.Paragraph size="sm">
                   {strings.quizAnswerIs.replace('{answer}', formatAnswerKey(key))}
-                </Text>
+                </Typography.Paragraph>
               </div>
               {state.verdict === 'incorrect' && (
                 <Button
                   size="compact-xs"
                   variant="outline"
                   color="gray"
-                  radius="xl"
                   className={styles.surfaceLearnAction}
                   onClick={(event) => {
                     keepKeyboardFocus(event, 'choices');
@@ -306,37 +312,36 @@ function Quiz({ card }: { card: LearningUiNode }) {
           )}
           {card.explanation && (
             <div className={styles.surfaceLearnNote}>
-              <Text size="xs" c="dimmed">
+              <Typography.Paragraph size="xs" color="muted">
                 {strings.quizExplanation}
-              </Text>
+              </Typography.Paragraph>
               <RichText text={card.explanation} components={explanationComponents} />
             </div>
           )}
           {recordState === 'saving' && (
-            <Text size="xs" c="dimmed" role="status">
+            <Typography.Paragraph size="xs" color="muted" role="status">
               {tSaveLabel('saving')}
-            </Text>
+            </Typography.Paragraph>
           )}
           {recordState === 'saved' && (
-            <Text size="xs" c="dimmed" role="status">
+            <Typography.Paragraph size="xs" color="muted" role="status">
               {tSaveLabel('saved')}
-            </Text>
+            </Typography.Paragraph>
           )}
           {recordState === 'failed' && (
-            <Group gap={6} role="status">
-              <Text size="xs" c="dimmed">
+            <div className="flex items-center flex-wrap" style={{ gap: 6 }} role="status">
+              <Typography.Paragraph size="xs" color="muted">
                 {tSaveLabel('failed')}
-              </Text>
-              <Button
-                size="compact-xs"
-                variant="subtle"
-                radius="xl"
+              </Typography.Paragraph>
+              <HeroButton
+                variant="ghost"
+                size="sm"
                 className={styles.surfaceLearnAction}
-                onClick={() => void saveIncorrectAnswer(state.selected)}
+                onPress={() => void saveIncorrectAnswer(state.selected)}
               >
                 {tSaveLabel('retry')}
-              </Button>
-            </Group>
+              </HeroButton>
+            </div>
           )}
         </div>
       )}
@@ -358,15 +363,15 @@ function Flashcard({ card }: { card: LearningUiNode }) {
           aria-hidden={back}
           inert={back ? true : undefined}
         >
-          <Text size="xs" c="dimmed">
+          <Typography.Paragraph size="xs" color="muted">
             {strings.flashcardFront}
-          </Text>
+          </Typography.Paragraph>
           <div className={styles.surfaceLearnBody}>
             <RichText text={card.front ?? ''} />
           </div>
-          <Text size="xs" c="dimmed" className={styles.surfaceLearnFlashHint}>
+          <Typography.Paragraph size="xs" color="muted" className={styles.surfaceLearnFlashHint}>
             {strings.flashcardPrompt}
-          </Text>
+          </Typography.Paragraph>
         </div>
         <div
           className={styles.surfaceLearnFlashFace}
@@ -374,22 +379,22 @@ function Flashcard({ card }: { card: LearningUiNode }) {
           aria-hidden={!back}
           inert={back ? undefined : true}
         >
-          <Text size="xs" c="dimmed">
+          <Typography.Paragraph size="xs" color="muted">
             {strings.flashcardBack}
-          </Text>
+          </Typography.Paragraph>
           <div className={styles.surfaceLearnBody}>
             <RichText text={card.back ?? ''} />
           </div>
         </div>
       </div>
       <div className={styles.surfaceLearnActions}>
-        <Button
-          size="compact-sm"
+        <HeroButton
+          size="sm"
           className={`${styles.surfaceLearnFlip} ${styles.surfaceLearnAction}`}
-          onClick={() => setTurns((value) => value + 1)}
+          onPress={() => setTurns((value) => value + 1)}
         >
           {action}
-        </Button>
+        </HeroButton>
       </div>
     </Frame>
   );
@@ -409,40 +414,38 @@ function Practice({ card }: { card: LearningUiNode }) {
       )}
       {hints.slice(0, shown).map((hint, index) => (
         <div key={index} className={styles.surfaceLearnNote}>
-          <Text size="xs" c="dimmed">
+          <Typography.Paragraph size="xs" color="muted">
             {strings.hintLevel.replace('{n}', String(index + 1))}
-          </Text>
+          </Typography.Paragraph>
           <RichText text={hint} />
         </div>
       ))}
       {(shown < hints.length || card.solution) && (
         <div className={styles.surfaceLearnActions}>
           {shown < hints.length && (
-            <Button
-              size="compact-xs"
-              variant="light"
-              radius="xl"
+            <HeroButton
+              variant="secondary"
+              size="sm"
               className={styles.surfaceLearnAction}
-              onClick={() => setShown((value) => value + 1)}
+              onPress={() => setShown((value) => value + 1)}
             >
               {shown
                 ? strings.hintNext
                     .replace('{n}', String(shown + 1))
                     .replace('{total}', String(hints.length))
                 : strings.hintShow}
-            </Button>
+            </HeroButton>
           )}
           {card.solution && (
-            <Button
-              size="compact-xs"
-              variant="light"
-              radius="xl"
+            <HeroButton
+              variant="secondary"
+              size="sm"
               className={styles.surfaceLearnAction}
               aria-expanded={solutionOpen}
-              onClick={() => setSolutionOpen((value) => !value)}
+              onPress={() => setSolutionOpen((value) => !value)}
             >
               {solutionOpen ? strings.solutionHide : strings.solutionShow}
-            </Button>
+            </HeroButton>
           )}
         </div>
       )}
@@ -468,25 +471,24 @@ function Example({ card }: { card: LearningUiNode }) {
       )}
       {hints.map((hint, index) => (
         <div key={index} className={styles.surfaceLearnNote}>
-          <Text size="xs" c="dimmed">
+          <Typography.Paragraph size="xs" color="muted">
             {strings.hintLevel.replace('{n}', String(index + 1))}
-          </Text>
+          </Typography.Paragraph>
           <RichText text={hint} />
         </div>
       ))}
       {card.solution && (
         <>
           <div className={styles.surfaceLearnActions}>
-            <Button
-              size="compact-xs"
-              variant="light"
-              radius="xl"
+            <HeroButton
+              variant="secondary"
+              size="sm"
               className={styles.surfaceLearnAction}
               aria-expanded={solutionOpen}
-              onClick={() => setSolutionOpen((value) => !value)}
+              onPress={() => setSolutionOpen((value) => !value)}
             >
               {solutionOpen ? strings.solutionHide : strings.solutionShow}
-            </Button>
+            </HeroButton>
           </div>
           {solutionOpen && (
             <div className={`${styles.surfaceLearnNote} ${styles.surfaceLearnBody}`}>
@@ -505,16 +507,15 @@ function Proof({ card }: { card: LearningUiNode }) {
   return (
     <Frame kind="proof" label={strings.label.proof} title={card.title}>
       <div className={styles.surfaceLearnActions}>
-        <Button
-          size="compact-xs"
-          variant="light"
-          radius="xl"
+        <HeroButton
+          variant="secondary"
+          size="sm"
           className={styles.surfaceLearnAction}
           aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
+          onPress={() => setOpen((value) => !value)}
         >
           {open ? strings.proofHide : strings.proofShow}
-        </Button>
+        </HeroButton>
       </div>
       {open && (
         <div className={`${styles.surfaceLearnNote} ${styles.surfaceLearnBody}`}>
@@ -614,9 +615,9 @@ export default function Learning({ node }: { node: IntelligentUiNode }) {
   }, [node]);
   if (!card)
     return (
-      <Text size="sm" c="dimmed">
+      <Typography.Paragraph size="sm" color="muted">
         {t({ en: 'This learning card could not be read.', zh: '这张学习卡片无法解析。' })}
-      </Text>
+      </Typography.Paragraph>
     );
   return <LearningCard card={card} />;
 }

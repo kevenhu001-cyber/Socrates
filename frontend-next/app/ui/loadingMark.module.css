@@ -23,7 +23,7 @@
   background-position: 140% 0;
 }
 
-:global([data-mantine-color-scheme='dark']) .mark {
+:global([data-theme='dark']) .mark {
   background-color: color-mix(in srgb, var(--sc-text) 68%, transparent);
 }
 

@@ -1,7 +1,10 @@
-import { Menu } from '@mantine/core';
+import { Button as HeroButton } from '@heroui/react/button';
+
+import { Menu } from '../../../ui/Menu';
 import { Modal } from '../../../ui/Modal';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { Checkbox } from '@openai/apps-sdk-ui/components/Checkbox';
+
+import { Checkbox } from '../../../ui/ChoiceControls';
+
 import { useAutoGrowTextarea } from '@openai/apps-sdk-ui/hooks/useAutoGrowTextarea';
 import {
   useCallback,
@@ -64,7 +67,7 @@ function Actions({
   const t = useLanguage();
   const label = t({ en: 'Actions for ', zh: '更多操作：' }) + name;
   return (
-    <Menu position="bottom-end" withinPortal>
+    <Menu position="bottom-end">
       <Menu.Target>
         <IconButton compact aria-label={label} title={label} className={styles.action}>
           <EllipsisIcon size={18} />
@@ -281,17 +284,15 @@ export default function ChecklistEditor({
           );
         })}
         {!items.length && (
-          <Button
-            type="button"
-            color="secondary"
+          <HeroButton
             variant="ghost"
-            opticallyAlign="start"
+            type="button"
             className={styles.add}
-            onClick={() => insert(0)}
+            onPress={() => insert(0)}
           >
             <PlusIcon />
             {addTask}
-          </Button>
+          </HeroButton>
         )}
       </section>
     );
@@ -328,18 +329,16 @@ export default function ChecklistEditor({
         }}
       />
       {sections.map(renderSection)}
-      <Button
+      <HeroButton
+        variant="ghost"
         className={styles.add}
         id={scope + 'add-section'}
         type="button"
-        color="secondary"
-        variant="ghost"
-        opticallyAlign="start"
-        onClick={addSection}
+        onPress={addSection}
       >
         <PlusIcon />
         {t({ en: 'Add section', zh: '添加分组' })}
-      </Button>
+      </HeroButton>
       {pending && (
         <Modal
           opened
@@ -352,18 +351,17 @@ export default function ChecklistEditor({
           })}
         >
           <div className={styles.confirm}>
-            <Button
+            <HeroButton
+              variant="secondary"
               type="button"
-              color="secondary"
-              variant="soft"
               data-autofocus
-              onClick={() => setDeleting(null)}
+              onPress={() => setDeleting(null)}
             >
               {t({ en: 'Cancel', zh: '取消' })}
-            </Button>
-            <Button type="button" color="danger" onClick={() => deleteSection(pending)}>
+            </HeroButton>
+            <HeroButton variant="danger" type="button" onPress={() => deleteSection(pending)}>
               {t({ en: 'Delete section', zh: '删除分组' })}
-            </Button>
+            </HeroButton>
           </div>
         </Modal>
       )}

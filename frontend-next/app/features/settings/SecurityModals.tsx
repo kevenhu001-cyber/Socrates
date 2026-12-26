@@ -1,16 +1,14 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { CopyAction } from '../../ui/BrowserActions';
+import { Typography } from '@heroui/react/typography';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Alert,
-  Badge,
-  Button,
-  Code,
-  CopyButton,
-  Group,
-  Stack,
-  Text,
-  TextInput,
-} from '@mantine/core';
+
+import { Badge } from '../../ui/Status';
+import { Alert } from '../../ui/Alert';
+
+import { TextInput } from '../../ui/Fields';
 import { Modal } from '../../ui/Modal';
 import { CheckIcon, CopyIcon } from '../../ui/icons';
 import { api } from '../../lib/api';
@@ -76,13 +74,7 @@ function describeUserAgent(ua: string | null): string {
 
 /* ─── Signed-in devices ─── */
 
-export function SessionsModal({
-  opened,
-  onClose,
-}: {
-  opened: boolean;
-  onClose: () => void;
-}) {
+export function SessionsModal({ opened, onClose }: { opened: boolean; onClose: () => void }) {
   const t = useLanguage();
   const queryClient = useQueryClient();
   const sessions = useSecurityQuery<{ sessions: BrowserSession[] }>(
@@ -104,7 +96,9 @@ export function SessionsModal({
       await api(`/api/v2/auth/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
       await refresh();
     } catch (err) {
-      setError(readErrorMessage(err, t({ en: 'Could not sign out that device.', zh: '未能退出该设备。' })));
+      setError(
+        readErrorMessage(err, t({ en: 'Could not sign out that device.', zh: '未能退出该设备。' })),
+      );
     } finally {
       setPendingId(null);
     }
@@ -118,7 +112,10 @@ export function SessionsModal({
       await refresh();
     } catch (err) {
       setError(
-        readErrorMessage(err, t({ en: 'Could not sign out other devices.', zh: '未能退出其他设备。' })),
+        readErrorMessage(
+          err,
+          t({ en: 'Could not sign out other devices.', zh: '未能退出其他设备。' }),
+        ),
       );
     } finally {
       setRevokingOthers(false);
@@ -136,84 +133,84 @@ export function SessionsModal({
       centered
       size="lg"
     >
-      <Stack gap="md">
-        <Text size="sm" c="dimmed">
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
+        <Typography.Paragraph size="sm" color="muted">
           {t({
             en: 'Devices currently signed in to your account. Signing out a device ends its session immediately.',
             zh: '当前登录你账户的设备。退出设备会立即结束其会话。',
           })}
-        </Text>
+        </Typography.Paragraph>
         {sessions.isPending && (
-          <Text size="sm" c="dimmed">
+          <Typography.Paragraph size="sm" color="muted">
             {t({ en: 'Loading sessions…', zh: '正在加载会话…' })}
-          </Text>
+          </Typography.Paragraph>
         )}
         {sessions.isError && (
-          <Alert color="red" variant="light">
-            {readErrorMessage(sessions.error, t({ en: 'Could not load sessions.', zh: '无法加载会话。' }))}
+          <Alert color="red">
+            {readErrorMessage(
+              sessions.error,
+              t({ en: 'Could not load sessions.', zh: '无法加载会话。' }),
+            )}
           </Alert>
         )}
-        {error && (
-          <Alert color="red" variant="light">
-            {error}
-          </Alert>
-        )}
+        {error && <Alert color="red">{error}</Alert>}
         {list.map((session) => (
-          <Group key={session.id} justify="space-between" wrap="nowrap" gap="sm">
-            <Stack gap={2} style={{ minWidth: 0 }}>
-              <Group gap="xs">
-                <Text size="sm" fw={500} truncate>
+          <div
+            className="flex items-center"
+            style={{ gap: '0.75rem', justifyContent: 'space-between', flexWrap: 'nowrap' }}
+            key={session.id}
+          >
+            <div className="flex flex-col" style={{ gap: 2, ...{ minWidth: 0 } }}>
+              <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
+                <Typography.Paragraph size="sm" truncate style={{ fontWeight: 500 }}>
                   {describeUserAgent(session.userAgent)}
-                </Text>
+                </Typography.Paragraph>
                 {session.current && (
                   <Badge size="sm" variant="light" color="green">
                     {t({ en: 'This device', zh: '当前设备' })}
                   </Badge>
                 )}
-              </Group>
-              <Text size="xs" c="dimmed">
+              </div>
+              <Typography.Paragraph size="xs" color="muted">
                 {session.ip ? `${session.ip} · ` : ''}
                 {t({ en: 'Last active ', zh: '最近活跃 ' })}
                 {session.lastSeenAt ? new Date(session.lastSeenAt).toLocaleString() : '—'}
-              </Text>
-            </Stack>
+              </Typography.Paragraph>
+            </div>
             {!session.current && (
-              <Button
-                size="xs"
-                variant="subtle"
-                color="red"
-                loading={pendingId === session.id}
-                onClick={() => void revoke(session.id)}
+              <HeroButton
+                variant="danger-soft"
+                size="sm"
+                isPending={pendingId === session.id}
+                onPress={() => void revoke(session.id)}
               >
+                {pendingId === session.id ? <HeroSpinner size="sm" color="current" /> : null}
                 {t({ en: 'Sign out', zh: '退出' })}
-              </Button>
+              </HeroButton>
             )}
-          </Group>
+          </div>
         ))}
         {others.length > 0 && (
-          <Button
-            variant="subtle"
-            color="red"
-            loading={revokingOthers}
-            onClick={() => void revokeOthers()}
+          <HeroButton
+            variant="danger-soft"
+            isPending={revokingOthers}
+            onPress={() => void revokeOthers()}
           >
-            {t({ en: `Sign out ${others.length} other device${others.length === 1 ? '' : 's'}`, zh: `退出其他 ${others.length} 台设备` })}
-          </Button>
+            {revokingOthers ? <HeroSpinner size="sm" color="current" /> : null}
+            {t({
+              en: `Sign out ${others.length} other device${others.length === 1 ? '' : 's'}`,
+              zh: `退出其他 ${others.length} 台设备`,
+            })}
+          </HeroButton>
         )}
-      </Stack>
+      </div>
     </Modal>
   );
 }
 
 /* ─── Passkeys ─── */
 
-export function PasskeysModal({
-  opened,
-  onClose,
-}: {
-  opened: boolean;
-  onClose: () => void;
-}) {
+export function PasskeysModal({ opened, onClose }: { opened: boolean; onClose: () => void }) {
   const t = useLanguage();
   const queryClient = useQueryClient();
   const passkeys = useSecurityQuery<{ passkeys: Passkey[] }>(
@@ -259,7 +256,9 @@ export function PasskeysModal({
       await api(`/api/v2/auth/passkeys/${encodeURIComponent(id)}`, { method: 'DELETE' });
       await refresh();
     } catch (err) {
-      setError(readErrorMessage(err, t({ en: 'Could not remove the passkey.', zh: '无法移除通行密钥。' })));
+      setError(
+        readErrorMessage(err, t({ en: 'Could not remove the passkey.', zh: '无法移除通行密钥。' })),
+      );
     } finally {
       setPendingDelete(null);
     }
@@ -275,15 +274,15 @@ export function PasskeysModal({
       centered
       size="lg"
     >
-      <Stack gap="md">
-        <Text size="sm" c="dimmed">
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
+        <Typography.Paragraph size="sm" color="muted">
           {t({
             en: 'Passkeys sign you in with your device’s biometrics or PIN — phishing-resistant and faster than a password.',
             zh: '通行密钥使用设备的生物识别或 PIN 码登录——抗钓鱼且比密码更快。',
           })}
-        </Text>
+        </Typography.Paragraph>
         {!supported && (
-          <Alert color="yellow" variant="light">
+          <Alert color="yellow">
             {t({
               en: 'This browser does not support passkeys.',
               zh: '此浏览器不支持通行密钥。',
@@ -291,62 +290,62 @@ export function PasskeysModal({
           </Alert>
         )}
         {passkeys.isPending && (
-          <Text size="sm" c="dimmed">
+          <Typography.Paragraph size="sm" color="muted">
             {t({ en: 'Loading passkeys…', zh: '正在加载通行密钥…' })}
-          </Text>
+          </Typography.Paragraph>
         )}
         {passkeys.isError && (
-          <Alert color="red" variant="light">
-            {readErrorMessage(passkeys.error, t({ en: 'Could not load passkeys.', zh: '无法加载通行密钥。' }))}
+          <Alert color="red">
+            {readErrorMessage(
+              passkeys.error,
+              t({ en: 'Could not load passkeys.', zh: '无法加载通行密钥。' }),
+            )}
           </Alert>
         )}
-        {error && (
-          <Alert color="red" variant="light">
-            {error}
-          </Alert>
-        )}
-        {notice && (
-          <Alert color="green" variant="light">
-            {notice}
-          </Alert>
-        )}
+        {error && <Alert color="red">{error}</Alert>}
+        {notice && <Alert color="green">{notice}</Alert>}
         {list.map((passkey) => (
-          <Group key={passkey.id} justify="space-between" wrap="nowrap" gap="sm">
-            <Stack gap={2} style={{ minWidth: 0 }}>
-              <Text size="sm" fw={500} truncate>
+          <div
+            className="flex items-center"
+            style={{ gap: '0.75rem', justifyContent: 'space-between', flexWrap: 'nowrap' }}
+            key={passkey.id}
+          >
+            <div className="flex flex-col" style={{ gap: 2, ...{ minWidth: 0 } }}>
+              <Typography.Paragraph size="sm" truncate style={{ fontWeight: 500 }}>
                 {passkey.deviceName || t({ en: 'Passkey', zh: '通行密钥' })}
-              </Text>
-              <Text size="xs" c="dimmed">
+              </Typography.Paragraph>
+              <Typography.Paragraph size="xs" color="muted">
                 {passkey.backedUp
                   ? t({ en: 'Synced passkey', zh: '已同步通行密钥' })
                   : t({ en: 'Device-bound passkey', zh: '设备绑定通行密钥' })}
                 {' · '}
                 {t({ en: 'Added ', zh: '添加于 ' })}
                 {new Date(passkey.createdAt).toLocaleDateString()}
-              </Text>
-            </Stack>
-            <Button
-              size="xs"
-              variant="subtle"
-              color="red"
-              loading={pendingDelete === passkey.id}
-              onClick={() => void remove(passkey.id)}
+              </Typography.Paragraph>
+            </div>
+            <HeroButton
+              variant="danger-soft"
+              size="sm"
+              isPending={pendingDelete === passkey.id}
+              onPress={() => void remove(passkey.id)}
             >
+              {pendingDelete === passkey.id ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Remove', zh: '移除' })}
-            </Button>
-          </Group>
+            </HeroButton>
+          </div>
         ))}
         {list.length === 0 && !passkeys.isPending && !passkeys.isError && (
-          <Text size="sm" c="dimmed">
+          <Typography.Paragraph size="sm" color="muted">
             {t({ en: 'No passkeys yet.', zh: '还没有通行密钥。' })}
-          </Text>
+          </Typography.Paragraph>
         )}
         {supported && (
-          <Button loading={adding} onClick={() => void add()}>
+          <HeroButton isPending={adding} onPress={() => void add()}>
+            {adding ? <HeroSpinner size="sm" color="current" /> : null}
             {t({ en: 'Add a passkey', zh: '添加通行密钥' })}
-          </Button>
+          </HeroButton>
         )}
-      </Stack>
+      </div>
     </Modal>
   );
 }
@@ -357,13 +356,7 @@ type TotpStatus = { enabled: boolean };
 type EnrollResult = { secret: string; otpauthUrl: string };
 type ConfirmResult = { recoveryCodes: string[] };
 
-export function TotpModal({
-  opened,
-  onClose,
-}: {
-  opened: boolean;
-  onClose: () => void;
-}) {
+export function TotpModal({ opened, onClose }: { opened: boolean; onClose: () => void }) {
   const t = useLanguage();
   const status = useSecurityQuery<TotpStatus>('totp-status', '/api/v2/auth/mfa/status', opened);
   const [enroll, setEnroll] = useState<EnrollResult | null>(null);
@@ -396,9 +389,7 @@ export function TotpModal({
       const result = await api<EnrollResult>('/api/v2/auth/mfa/totp/enroll', { method: 'POST' });
       setEnroll(result);
     } catch (err) {
-      setError(
-        readErrorMessage(err, t({ en: 'Could not start setup.', zh: '无法开始设置。' })),
-      );
+      setError(readErrorMessage(err, t({ en: 'Could not start setup.', zh: '无法开始设置。' })));
     } finally {
       setPending(false);
     }
@@ -452,81 +443,96 @@ export function TotpModal({
       centered
       size="lg"
     >
-      <Stack gap="md">
-        <Text size="sm" c="dimmed">
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
+        <Typography.Paragraph size="sm" color="muted">
           {t({
             en: 'Add a second step at sign-in using an authenticator app (TOTP).',
             zh: '使用验证器应用（TOTP）在登录时增加第二重验证。',
           })}
-        </Text>
+        </Typography.Paragraph>
         {status.isPending && (
-          <Text size="sm" c="dimmed">
+          <Typography.Paragraph size="sm" color="muted">
             {t({ en: 'Loading…', zh: '正在加载…' })}
-          </Text>
+          </Typography.Paragraph>
         )}
         {status.isError && (
-          <Alert color="red" variant="light">
-            {readErrorMessage(status.error, t({ en: 'Could not load status.', zh: '无法加载状态。' }))}
+          <Alert color="red">
+            {readErrorMessage(
+              status.error,
+              t({ en: 'Could not load status.', zh: '无法加载状态。' }),
+            )}
           </Alert>
         )}
-        {error && (
-          <Alert color="red" variant="light">
-            {error}
-          </Alert>
-        )}
+        {error && <Alert color="red">{error}</Alert>}
 
         {recoveryCodes && (
-          <Alert color="yellow" variant="light" title={t({ en: 'Save your recovery codes', zh: '保存你的恢复码' })}>
-            <Stack gap="xs">
-              <Text size="sm">
+          <Alert color="yellow" title={t({ en: 'Save your recovery codes', zh: '保存你的恢复码' })}>
+            <div className="flex flex-col" style={{ gap: '0.5rem' }}>
+              <Typography.Paragraph size="sm">
                 {t({
                   en: 'Each code works once if you lose your authenticator. Store them somewhere safe — they are shown only now.',
                   zh: '如果验证器丢失，每个恢复码可使用一次。请妥善保存——它们只显示这一次。',
                 })}
-              </Text>
-              <Code block>{recoveryCodes.join('\n')}</Code>
-              <CopyButton value={recoveryCodes.join('\n')}>
+              </Typography.Paragraph>
+              <Typography.Code className="block whitespace-pre-wrap">
+                {recoveryCodes.join('\n')}
+              </Typography.Code>
+              <CopyAction value={recoveryCodes.join('\n')}>
                 {({ copied, copy }) => (
-                  <Button size="xs" variant="subtle" onClick={copy} leftSection={copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}>
-                    {copied ? t({ en: 'Copied', zh: '已复制' }) : t({ en: 'Copy codes', zh: '复制恢复码' })}
-                  </Button>
+                  <HeroButton variant="ghost" size="sm" onPress={copy}>
+                    {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+                    {copied
+                      ? t({ en: 'Copied', zh: '已复制' })
+                      : t({ en: 'Copy codes', zh: '复制恢复码' })}
+                  </HeroButton>
                 )}
-              </CopyButton>
-              <Button size="sm" onClick={() => setRecoveryCodes(null)}>
+              </CopyAction>
+              <HeroButton size="sm" onPress={() => setRecoveryCodes(null)}>
                 {t({ en: 'Done', zh: '完成' })}
-              </Button>
-            </Stack>
+              </HeroButton>
+            </div>
           </Alert>
         )}
 
         {!recoveryCodes && !enabled && !enroll && (
-          <Button loading={pending} onClick={() => void startEnroll()}>
+          <HeroButton isPending={pending} onPress={() => void startEnroll()}>
+            {pending ? <HeroSpinner size="sm" color="current" /> : null}
             {t({ en: 'Set up authenticator app', zh: '设置验证器应用' })}
-          </Button>
+          </HeroButton>
         )}
 
         {!recoveryCodes && !enabled && enroll && (
-          <Stack gap="sm">
-            <Text size="sm">
+          <div className="flex flex-col" style={{ gap: '0.75rem' }}>
+            <Typography.Paragraph size="sm">
               {t({
                 en: 'Add this account to your authenticator app, then enter the 6-digit code it shows.',
                 zh: '将此账户添加到验证器应用，然后输入它显示的 6 位验证码。',
               })}
-            </Text>
-            <Group gap="xs">
-              <Code style={{ wordBreak: 'break-all' }}>{enroll.secret}</Code>
-              <CopyButton value={enroll.secret}>
+            </Typography.Paragraph>
+            <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
+              <Typography.Code style={{ ...{ wordBreak: 'break-all' } }}>
+                {enroll.secret}
+              </Typography.Code>
+              <CopyAction value={enroll.secret}>
                 {({ copied, copy }) => (
-                  <Button size="xs" variant="subtle" onClick={copy}>
+                  <HeroButton variant="ghost" size="sm" onPress={copy}>
                     {copied ? t({ en: 'Copied', zh: '已复制' }) : t({ en: 'Copy', zh: '复制' })}
-                  </Button>
+                  </HeroButton>
                 )}
-              </CopyButton>
-            </Group>
-            <Text size="xs" c="dimmed">
-              {t({ en: 'Or open this link on the device with your authenticator:', zh: '或在已安装验证器的设备上打开此链接：' })}
-            </Text>
-            <Code block style={{ wordBreak: 'break-all' }}>{enroll.otpauthUrl}</Code>
+              </CopyAction>
+            </div>
+            <Typography.Paragraph size="xs" color="muted">
+              {t({
+                en: 'Or open this link on the device with your authenticator:',
+                zh: '或在已安装验证器的设备上打开此链接：',
+              })}
+            </Typography.Paragraph>
+            <Typography.Code
+              className="block whitespace-pre-wrap"
+              style={{ ...{ wordBreak: 'break-all' } }}
+            >
+              {enroll.otpauthUrl}
+            </Typography.Code>
             <TextInput
               variant="filled"
               label={t({ en: 'Authentication code', zh: '验证码' })}
@@ -536,20 +542,34 @@ export function TotpModal({
               autoComplete="one-time-code"
               maxLength={6}
             />
-            <Group justify="flex-end">
-              <Button variant="subtle" onClick={() => { setEnroll(null); setCode(''); }}>
+            <div
+              className="flex items-center flex-wrap gap-4"
+              style={{ justifyContent: 'flex-end' }}
+            >
+              <HeroButton
+                variant="ghost"
+                onPress={() => {
+                  setEnroll(null);
+                  setCode('');
+                }}
+              >
                 {t({ en: 'Cancel', zh: '取消' })}
-              </Button>
-              <Button loading={pending} disabled={code.trim().length !== 6} onClick={() => void confirmEnroll()}>
+              </HeroButton>
+              <HeroButton
+                isPending={pending}
+                isDisabled={code.trim().length !== 6}
+                onPress={() => void confirmEnroll()}
+              >
+                {pending ? <HeroSpinner size="sm" color="current" /> : null}
                 {t({ en: 'Verify and enable', zh: '验证并启用' })}
-              </Button>
-            </Group>
-          </Stack>
+              </HeroButton>
+            </div>
+          </div>
         )}
 
         {!recoveryCodes && enabled && (
-          <Stack gap="sm">
-            <Alert color="green" variant="light">
+          <div className="flex flex-col" style={{ gap: '0.75rem' }}>
+            <Alert color="green">
               {t({ en: 'Two-factor authentication is on.', zh: '两步验证已开启。' })}
             </Alert>
             <TextInput
@@ -563,20 +583,23 @@ export function TotpModal({
               onChange={(event) => setDisableCode(event.currentTarget.value)}
               autoComplete="one-time-code"
             />
-            <Group justify="flex-end">
-              <Button
-                color="red"
-                variant="subtle"
-                loading={pending}
-                disabled={!disableCode.trim()}
-                onClick={() => void disable()}
+            <div
+              className="flex items-center flex-wrap gap-4"
+              style={{ justifyContent: 'flex-end' }}
+            >
+              <HeroButton
+                variant="danger-soft"
+                isPending={pending}
+                isDisabled={!disableCode.trim()}
+                onPress={() => void disable()}
               >
+                {pending ? <HeroSpinner size="sm" color="current" /> : null}
                 {t({ en: 'Turn off', zh: '关闭' })}
-              </Button>
-            </Group>
-          </Stack>
+              </HeroButton>
+            </div>
+          </div>
         )}
-      </Stack>
+      </div>
     </Modal>
   );
 }

@@ -1,4 +1,8 @@
-import { Button, Text, useComputedColorScheme } from '@mantine/core';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+
+import { useResolvedAppearance } from '../../../../lib/display';
+
 import { useEffect, useRef, useState } from 'react';
 import type { GeoJSONSource, Map as MapInstance } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -25,7 +29,7 @@ export default function StreetMap({
   const [ready, setReady] = useState<{ map: MapInstance; key: string } | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const scheme = useComputedColorScheme('light');
+  const scheme = useResolvedAppearance();
   const key = scheme + '-' + attempt;
   const map = ready?.key === key ? ready.map : null;
   const select = useRef(onSelect);
@@ -152,22 +156,22 @@ export default function StreetMap({
         style={{ height: Math.max(200, Math.min(520, height ?? 320)) }}
       />
       {failed && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           {t({
             en: 'Map tiles unavailable. Places are still selectable.',
             zh: '地图瓦片暂不可用，仍可选择地点。',
           })}{' '}
-          <Button
-            size="compact-xs"
-            variant="subtle"
-            onClick={() => {
+          <HeroButton
+            variant="ghost"
+            size="sm"
+            onPress={() => {
               setFailed(false);
               setAttempt((value) => value + 1);
             }}
           >
             {t({ en: 'Retry', zh: '重试' })}
-          </Button>
-        </Text>
+          </HeroButton>
+        </Typography.Paragraph>
       )}
     </>
   );

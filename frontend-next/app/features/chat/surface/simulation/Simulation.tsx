@@ -1,6 +1,9 @@
-import { Button, Group, Stack, Text } from '@mantine/core';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+
+import { Button as Action } from '../../../../ui/Button';
 import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Button as Action } from '@openai/apps-sdk-ui/components/Button';
+
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { dispatchPrompt } from '../runtime';
 import styles from '../../chat.module.css';
@@ -390,13 +393,12 @@ function SimulationCard({
     !warnings.length;
 
   const resetButton = (
-    <Action
-      type="button"
-      color="secondary"
+    <HeroButton
       variant="ghost"
       size="sm"
-      disabled={!simulationChanged}
-      onClick={() => {
+      type="button"
+      isDisabled={!simulationChanged}
+      onPress={() => {
         setValues({ ...defaults.current });
         setTime(0);
         setPlaying(false);
@@ -404,17 +406,17 @@ function SimulationCard({
       }}
     >
       {t({ en: 'Reset', zh: '重置' })}
-    </Action>
+    </HeroButton>
   );
 
   const renderParameter = (parameter: DemonstrationParameter) => {
     const span = parameter.max - parameter.min;
     if (!Number.isFinite(span) || span <= 0) {
       return (
-        <Text key={parameter.id} size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted" key={parameter.id}>
           {parameter.label || parameter.id}:{' '}
           {t({ en: 'This parameter cannot be adjusted.', zh: '此参数无法调节。' })}
-        </Text>
+        </Typography.Paragraph>
       );
     }
     const step = Math.max(span / 1e6, Math.min(span, parameter.step ?? span / 100));
@@ -525,18 +527,20 @@ function SimulationCard({
   const parameterBlock = () => {
     if (!parameters.length) return null;
     return (
-      <Stack key="parameters" gap={10}>
+      <div className="flex flex-col" style={{ gap: 10 }} key="parameters">
         {basicParameters.map(renderParameter)}
         {advancedParameters.length > 0 && (
           <details className={styles.surfaceAccordionItem}>
             <summary>{t({ en: 'Advanced controls', zh: '高级参数' })}</summary>
             <div className={styles.surfaceAccordionBody}>
-              <Stack gap={10}>{advancedParameters.map(renderParameter)}</Stack>
+              <div className="flex flex-col" style={{ gap: 10 }}>
+                {advancedParameters.map(renderParameter)}
+              </div>
             </div>
           </details>
         )}
         {presets.length > 0 && (
-          <Group gap={6} wrap="wrap">
+          <div className="flex items-center" style={{ gap: 6, flexWrap: 'wrap' }}>
             {presets.map((preset, index) => (
               <Action
                 key={index}
@@ -561,10 +565,14 @@ function SimulationCard({
                 {preset.label || t({ en: `Preset ${index + 1}`, zh: `预设 ${index + 1}` })}
               </Action>
             ))}
-          </Group>
+          </div>
         )}
-        {!comparison && <Group justify="flex-end">{resetButton}</Group>}
-      </Stack>
+        {!comparison && (
+          <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
+            {resetButton}
+          </div>
+        )}
+      </div>
     );
   };
 
@@ -615,32 +623,29 @@ function SimulationCard({
           <div ref={comparisonControls}>
             <SimulationView view={metrics} expanded={expanded} />
             {parameterBlock()}
-            <Group gap="xs">
-              <Action
-                type="button"
-                color="secondary"
+            <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
+              <HeroButton
                 variant="outline"
                 size="sm"
-                disabled={controlsStale}
-                onClick={() => setComparisons([{ id: nextRunId.current++, values, solver }])}
+                type="button"
+                isDisabled={controlsStale}
+                onPress={() => setComparisons([{ id: nextRunId.current++, values, solver }])}
               >
                 {t({ en: 'Set baseline', zh: '设为对照基准' })}
-              </Action>
+              </HeroButton>
               {!readOnly && (
-                <Action
+                <HeroButton
                   type="button"
-                  color="primary"
-                  size="md"
-                  disabled={
+                  isDisabled={
                     !changed ||
                     controlsStale ||
                     plot.partial ||
                     metrics.items.some((item) => item.value == null)
                   }
-                  onClick={explain}
+                  onPress={explain}
                 >
                   {t({ en: 'Explain the difference', zh: '解释差异' })}
-                </Action>
+                </HeroButton>
               )}
               <Action
                 type="button"
@@ -658,7 +663,7 @@ function SimulationCard({
               >
                 {t({ en: 'Reset', zh: '重置' })}
               </Action>
-            </Group>
+            </div>
           </div>
         </div>
         {settings}
@@ -726,23 +731,23 @@ function SimulationCard({
     >
       {(pinned) => (
         <FigureCard title={title || ready?.title} label={sessionTitle} caption={ready?.caption}>
-          <Stack gap="var(--sc-sp-3)">
+          <div className="flex flex-col" style={{ gap: 'var(--sc-sp-3)' }}>
             {error ? (
               <FigureFailure
                 actions={
                   <>
-                    <Button size="compact-xs" variant="subtle" onClick={retrySimulation}>
+                    <HeroButton variant="ghost" size="sm" onPress={retrySimulation}>
                       {t({ en: 'Retry simulation', zh: '重试模拟' })}
-                    </Button>
+                    </HeroButton>
                     {!readOnly && (
-                      <Button size="compact-xs" variant="subtle" onClick={repairSimulation}>
+                      <HeroButton variant="ghost" size="sm" onPress={repairSimulation}>
                         {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-                      </Button>
+                      </HeroButton>
                     )}
                   </>
                 }
               >
-                {solver && <Text size="xs">{error}</Text>}
+                {solver && <Typography.Paragraph size="xs">{error}</Typography.Paragraph>}
                 {t({
                   en: 'This simulation could not be rendered.',
                   zh: '无法渲染此模拟。',
@@ -794,19 +799,21 @@ function SimulationCard({
                 ) : (
                   <>
                     {!pinned && (canCompare || comparisons.length > 0) && (
-                      <Stack gap="xs">
-                        <Group gap="xs" wrap="wrap">
-                          <Action
-                            type="button"
+                      <div className="flex flex-col" style={{ gap: '0.5rem' }}>
+                        <div
+                          className="flex items-center"
+                          style={{ gap: '0.5rem', flexWrap: 'wrap' }}
+                        >
+                          <HeroButton
                             variant="outline"
-                            color="secondary"
                             size="sm"
-                            disabled={
+                            type="button"
+                            isDisabled={
                               controlsStale ||
                               Boolean(error) ||
                               comparisons.length >= MAX_COMPARISONS
                             }
-                            onClick={() => {
+                            onPress={() => {
                               const id = nextRunId.current++;
                               setComparisons([...comparisons, { id, values, solver }]);
                             }}
@@ -814,19 +821,18 @@ function SimulationCard({
                             {comparisons.length
                               ? t({ en: 'Save comparison', zh: '保存对照方案' })
                               : t({ en: 'Set baseline', zh: '设为对照基准' })}
-                          </Action>
+                          </HeroButton>
                           {presets.some((preset) => preset.values) && (
-                            <Action
-                              type="button"
+                            <HeroButton
                               variant="ghost"
-                              color="secondary"
                               size="sm"
-                              disabled={
+                              type="button"
+                              isDisabled={
                                 controlsStale ||
                                 Boolean(error) ||
                                 comparisons.length >= MAX_COMPARISONS
                               }
-                              onClick={() => {
+                              onPress={() => {
                                 const batch = presets
                                   .filter((preset) => preset.values)
                                   .slice(0, MAX_COMPARISONS - comparisons.length)
@@ -843,14 +849,14 @@ function SimulationCard({
                               }}
                             >
                               {t({ en: 'Compare presets', zh: '批量对比预设' })}
-                            </Action>
+                            </HeroButton>
                           )}
                           {comparisons.length > 0 && (
-                            <Text size="xs" c="dimmed">
+                            <Typography.Paragraph size="xs" color="muted">
                               {comparisons.length} / {MAX_COMPARISONS}
-                            </Text>
+                            </Typography.Paragraph>
                           )}
-                        </Group>
+                        </div>
                         {comparisons.map((entry) => {
                           const name = runName(entry);
                           const result = reference?.find((item) => item.id === entry.id);
@@ -865,18 +871,24 @@ function SimulationCard({
                             );
                           }
                           return (
-                            <Stack key={entry.id} gap={2}>
-                              <Group justify="space-between" gap="xs" wrap="wrap">
-                                <Text size="xs" c="dimmed">
+                            <div className="flex flex-col" style={{ gap: 2 }} key={entry.id}>
+                              <div
+                                className="flex items-center"
+                                style={{
+                                  gap: '0.5rem',
+                                  justifyContent: 'space-between',
+                                  flexWrap: 'wrap',
+                                }}
+                              >
+                                <Typography.Paragraph size="xs" color="muted">
                                   {name}
                                   {inputs.length ? `: ${inputs.join(' · ')}` : ''}
-                                </Text>
-                                <Action
-                                  type="button"
+                                </Typography.Paragraph>
+                                <HeroButton
                                   variant="ghost"
-                                  color="secondary"
                                   size="sm"
-                                  onClick={() =>
+                                  type="button"
+                                  onPress={() =>
                                     setComparisons(
                                       comparisons.filter((item) => item.id !== entry.id),
                                     )
@@ -885,31 +897,36 @@ function SimulationCard({
                                   {entry.id === 1 && !entry.label
                                     ? t({ en: 'Clear baseline', zh: '清除基准' })
                                     : t({ en: `Remove ${name}`, zh: `移除 ${name}` })}
-                                </Action>
-                              </Group>
+                                </HeroButton>
+                              </div>
                               {result && 'error' in result && (
-                                <Text size="xs" role="note">
+                                <Typography.Paragraph size="xs" role="note">
                                   {result.error}
-                                </Text>
+                                </Typography.Paragraph>
                               )}
                               {result && 'views' in result && (
                                 <>
                                   {result.time < frame.time && (
-                                    <Text size="xs" c="dimmed" role="note">
+                                    <Typography.Paragraph size="xs" color="muted" role="note">
                                       {t({
                                         en: `Ended at ${formatValue(result.time, 6)} s.`,
                                         zh: `在 ${formatValue(result.time, 6)} 秒结束。`,
                                       })}
-                                    </Text>
+                                    </Typography.Paragraph>
                                   )}
                                   {result.warnings.map((warning, index) => (
-                                    <Text key={index} size="xs" c="dimmed" role="note">
+                                    <Typography.Paragraph
+                                      size="xs"
+                                      color="muted"
+                                      key={index}
+                                      role="note"
+                                    >
                                       {warning.message}
-                                    </Text>
+                                    </Typography.Paragraph>
                                   ))}
                                 </>
                               )}
-                            </Stack>
+                            </div>
                           );
                         })}
                         {comparisons.length > 0 && reference === undefined && !error && (
@@ -917,7 +934,7 @@ function SimulationCard({
                             {t({ en: 'Preparing comparisons…', zh: '正在计算对照方案…' })}
                           </FigureStatus>
                         )}
-                      </Stack>
+                      </div>
                     )}
                     {!hasControlsView ? (
                       <div className={styles.simulationViewSlot} hidden={pinned}>
@@ -928,15 +945,15 @@ function SimulationCard({
                     {!pinned && settings}
                     <div hidden={pinned}>{experiments}</div>
                     {warnings.length > 0 && (
-                      <Text size="xs" c="dimmed" role="note">
+                      <Typography.Paragraph size="xs" color="muted" role="note">
                         {warnings.map((warning) => warning.message).join(' ')}
-                      </Text>
+                      </Typography.Paragraph>
                     )}
                   </>
                 )}
               </>
             ) : null}
-          </Stack>
+          </div>
         </FigureCard>
       )}
     </LiveSessionPin>

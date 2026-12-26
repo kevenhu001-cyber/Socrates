@@ -1,7 +1,8 @@
+import { Button as HeroButton } from '@heroui/react/button';
 import { useLanguage } from '../../lib/language';
-import { VisuallyHidden } from '@mantine/core';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
+
+import { SegmentedControl } from '../../ui/ChoiceControls';
+
 import { useQuery } from '@tanstack/react-query';
 import DOMPurify from 'dompurify';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -67,7 +68,7 @@ type FileProps = {
 function Loading({ t, media = false }: { t: Translate; media?: boolean }) {
   return (
     <div className={styles.loading} role="status">
-      <VisuallyHidden>{t({ en: 'Loading preview', zh: '正在加载预览' })}</VisuallyHidden>
+      <span className="sr-only">{t({ en: 'Loading preview', zh: '正在加载预览' })}</span>
       {media ? (
         <Skeleton className={styles.placeholder} />
       ) : (
@@ -96,9 +97,9 @@ function Unavailable({ entry, t, retry }: FileProps & { retry?: () => void }) {
             zh: '此格式暂不支持预览，请下载原文件查看。',
           })}
       {retry && (
-        <Button color="secondary" variant="soft" size="md" onClick={retry}>
+        <HeroButton variant="secondary" onPress={retry}>
           {t({ en: 'Retry', zh: '重试' })}
-        </Button>
+        </HeroButton>
       )}
     </div>
   );
@@ -441,7 +442,6 @@ function TextPreview({
       {hasPreview && (
         <div className={styles.switch}>
           <SegmentedControl
-            pill
             size="md"
             value={view}
             onChange={setView}

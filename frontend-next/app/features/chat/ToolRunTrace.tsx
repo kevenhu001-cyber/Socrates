@@ -101,26 +101,28 @@ export function ToolRunTrace({ run, fileId }: Readonly<{ run: ToolRunView; fileI
           <bdi>{lead.target}</bdi>
         </TraceCollapsibleContent>
       ) : (
-        <TraceCollapsibleContent className={styles.runContent} role="list">
-          {run.steps.map((step) => {
-            const StepIcon = step.Icon;
-            return (
-              <div key={step.id} className={styles.runStep} role="listitem">
-                <span className={styles.runStepIcon} aria-hidden>
-                  <StepIcon size={16} />
-                </span>
-                <span className={styles.runStepText}>
-                  <span className={styles.runStepTitle}>{step.title}</span>
-                  {step.target && (
-                    <span className={styles.runStepTarget} dir="auto">
-                      {step.target}
-                    </span>
-                  )}
-                </span>
-                {step.meta && <span className={styles.runStepMeta}>{step.meta}</span>}
-              </div>
-            );
-          })}
+        <TraceCollapsibleContent>
+          <div className={styles.runContent} role="list">
+            {run.steps.map((step) => {
+              const StepIcon = step.Icon;
+              return (
+                <div key={step.id} className={styles.runStep} role="listitem">
+                  <span className={styles.runStepIcon} aria-hidden>
+                    <StepIcon size={16} />
+                  </span>
+                  <span className={styles.runStepText}>
+                    <span className={styles.runStepTitle}>{step.title}</span>
+                    {step.target && (
+                      <span className={styles.runStepTarget} dir="auto">
+                        {step.target}
+                      </span>
+                    )}
+                  </span>
+                  {step.meta && <span className={styles.runStepMeta}>{step.meta}</span>}
+                </div>
+              );
+            })}
+          </div>
         </TraceCollapsibleContent>
       )}
     </TraceCollapsible>

@@ -1,16 +1,12 @@
-import {
-  Button,
-  Checkbox,
-  Divider,
-  Group,
-  NativeSelect,
-  NumberInput,
-  Radio,
-  SimpleGrid,
-  Text,
-  TextInput,
-} from '@mantine/core';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
+import { Select as HeroSelectField } from '../../../../ui/Select';
+import { Separator } from '@heroui/react/separator';
+import { Typography } from '@heroui/react/typography';
+
+import { NumberInput } from '../../../../ui/NumberInput';
+import { Button } from '../../../../ui/Button';
+import { Checkbox, Radio, SegmentedControl } from '../../../../ui/ChoiceControls';
+import { TextInput } from '../../../../ui/Fields';
+
 import { useContext, useId, useMemo, useState } from 'react';
 import type { Components } from 'react-markdown';
 import { z } from 'zod/v4';
@@ -200,7 +196,6 @@ function ButtonView({ props }: ComponentRenderProps) {
   return (
     <Button
       size={props.size === 'md' ? 'compact-md' : props.size === 'lg' ? 'compact-lg' : 'compact-sm'}
-      radius="xl"
       variant={
         kind === 'ghost'
           ? 'subtle'
@@ -328,7 +323,12 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
   const value = options.some((option) => option.value === current) ? current : '';
   if (kind === 'select') {
     return (
-      <NativeSelect
+      <HeroSelectField
+        allowDeselect={false}
+        onChange={(next) => {
+          if (next === null) return;
+          field.setValue(next);
+        }}
         data={
           value
             ? options
@@ -344,7 +344,6 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
         label={label ? <MathLabel value={label} /> : undefined}
         aria-label={accessibleLabel}
         value={value}
-        onChange={(event) => field.setValue(event.currentTarget.value)}
       />
     );
   }
@@ -353,7 +352,6 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
     if (variant === 'pills') {
       return (
         <SegmentedControl
-          pill
           size="sm"
           className={styles.openUiSegmented}
           aria-label={accessibleLabel}
@@ -375,9 +373,16 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
           role="radiogroup"
           aria-label={accessibleLabel}
           onKeyDown={(event) => {
-            const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]'));
+            const buttons = Array.from(
+              event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+            );
             const index = buttons.findIndex((button) => button === event.target);
-            const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+            const step =
+              event.key === 'ArrowRight' || event.key === 'ArrowDown'
+                ? 1
+                : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+                  ? -1
+                  : 0;
             if (!step || index < 0) return;
             event.preventDefault();
             const next = (index + step + buttons.length) % buttons.length;
@@ -400,9 +405,9 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
                 <MathLabel value={option.label} />
               </span>
               {option.description && (
-                <Text size="xs" c="dimmed">
+                <Typography.Paragraph size="xs" color="muted">
                   <MathLabel value={option.description} />
-                </Text>
+                </Typography.Paragraph>
               )}
             </button>
           ))}
@@ -416,7 +421,10 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
         value={value}
         onChange={(next) => field.setValue(next)}
       >
-        <Group gap="md" mt={label ? 4 : 0} align="flex-start">
+        <div
+          className="flex flex-wrap"
+          style={{ gap: '1rem', marginTop: label ? 4 : 0, alignItems: 'flex-start' }}
+        >
           {options.map((option) => (
             <Radio
               key={option.value}
@@ -427,9 +435,9 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
                     <span>
                       <MathLabel value={option.label} />
                     </span>
-                    <Text size="xs" c="dimmed">
+                    <Typography.Paragraph size="xs" color="muted">
                       <MathLabel value={option.description} />
-                    </Text>
+                    </Typography.Paragraph>
                   </>
                 ) : (
                   <MathLabel value={option.label} />
@@ -437,13 +445,12 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
               }
             />
           ))}
-        </Group>
+        </div>
       </Radio.Group>
     );
   }
   return (
     <SegmentedControl
-      pill
       size="sm"
       className={styles.openUiSegmented}
       block={props.block === true}
@@ -467,14 +474,7 @@ function ToggleView({ props, statementId }: ComponentRenderProps) {
   const field = useStateField(label || statementId || id, props.checked);
   const checked = field.value === true;
   const content = <MathLabel value={label} />;
-  const text =
-    props.lineThrough === true && checked ? (
-      <Text span td="line-through">
-        {content}
-      </Text>
-    ) : (
-      content
-    );
+  const text = props.lineThrough === true && checked ? <span>{content}</span> : content;
   return (
     <Checkbox
       label={label ? text : undefined}
@@ -578,7 +578,7 @@ function layout(name: 'Col' | 'Row' | 'Box' | 'Card') {
             padding: space(props.padding),
             background: variant === 'soft' ? 'var(--sc-panel)' : undefined,
             border: variant === 'outline' ? '1px solid var(--sc-line)' : undefined,
-            borderRadius: 'var(--mantine-radius-md)',
+            borderRadius: 'var(--radius-lg)',
             maxWidth: '100%',
           }}
         >
@@ -628,13 +628,17 @@ const components: Parameters<typeof createLibrary>[0]['components'] = [
   layout('Row'),
   component('Form', FormView),
   component('Grid', ({ props, renderNode }) => (
-    <SimpleGrid
-      cols={{ base: 1, sm: Math.min(6, Math.max(1, Math.round(number(props.columns, 2)))) }}
-      minColWidth={props.minChildWidth == null ? undefined : number(props.minChildWidth, 180)}
-      spacing={space(props.gap) ?? 'sm'}
+    <div
+      className="grid grid-cols-1 sm:grid-cols-[repeat(var(--columns),minmax(0,1fr))]"
+      style={
+        {
+          '--columns': Math.min(6, Math.max(1, Math.round(number(props.columns, 2)))),
+          gap: space(props.gap) ?? 'sm',
+        } as React.CSSProperties
+      }
     >
       {renderNode(props.children)}
-    </SimpleGrid>
+    </div>
   )),
   component('Disclosure', ({ props, renderNode }) => (
     <details className={styles.surfaceAccordionItem} open={props.defaultOpen === true || undefined}>
@@ -644,20 +648,17 @@ const components: Parameters<typeof createLibrary>[0]['components'] = [
       <div className={styles.surfaceAccordionBody}>{renderNode(props.children)}</div>
     </details>
   )),
-  component('Divider', () => <Divider />),
+  component('Divider', () => <Separator />),
   component('Spacer', () => <div style={{ flex: '1 1 auto' }} aria-hidden />),
   ...['Text', 'Caption', 'Label', 'Title'].map((name) =>
     component(name, ({ props }) => {
       const block = name === 'Text' || name === 'Caption';
       return (
-        <Text
-          component={block ? 'div' : undefined}
-          size={name === 'Title' ? 'md' : name === 'Caption' ? 'xs' : 'sm'}
-          fw={name === 'Title' ? 600 : undefined}
-          style={{ color: fg(props.color) }}
+        <Typography.Paragraph
+          style={{ fontWeight: name === 'Title' ? 600 : undefined, ...{ color: fg(props.color) } }}
         >
           {block ? <MarkdownText value={props.text} /> : <MathLabel value={props.text} />}
-        </Text>
+        </Typography.Paragraph>
       );
     }),
   ),
@@ -668,19 +669,19 @@ const components: Parameters<typeof createLibrary>[0]['components'] = [
   )),
   component('Metric', ({ props }) => (
     <div className={styles.surfaceMetric}>
-      <Text className={styles.surfaceMetricLabel}>
+      <Typography.Paragraph className={styles.surfaceMetricLabel}>
         <MathLabel value={props.label} />
-      </Text>
-      <Text
+      </Typography.Paragraph>
+      <Typography.Paragraph
         className={styles.surfaceMetricValue}
         data-highlight={props.highlight === true || undefined}
       >
         <MathLabel value={props.value} />
-      </Text>
+      </Typography.Paragraph>
       {str(props.detail) && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           <MathLabel value={props.detail} />
-        </Text>
+        </Typography.Paragraph>
       )}
     </div>
   )),

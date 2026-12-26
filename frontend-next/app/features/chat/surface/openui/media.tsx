@@ -1,4 +1,9 @@
-import { Anchor, Button, Group, NativeSelect, Stack, Text } from '@mantine/core';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Link as HeroLink } from '@heroui/react/link';
+import { Select as HeroSelectField } from '../../../../ui/Select';
+import { Typography } from '@heroui/react/typography';
+
+import { Button } from '../../../../ui/Button';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useStateField, type ComponentRenderProps } from '@openuidev/react-lang';
 import { lazy, Suspense, useEffect, useId, useState } from 'react';
@@ -70,18 +75,18 @@ export function SearchImageView({ props }: ComponentRenderProps) {
     return <FigureStatus>{t({ en: 'Finding images…', zh: '正在查找图片…' })}</FigureStatus>;
   if (!image)
     return (
-      <Group gap={6}>
-        <Text size="sm" c="dimmed">
+      <div className="flex items-center flex-wrap" style={{ gap: 6 }}>
+        <Typography.Paragraph size="sm" color="muted">
           {query.isError
             ? t({ en: 'Images could not be loaded.', zh: '无法加载图片。' })
             : t({ en: 'No matching images.', zh: '没有匹配的图片。' })}
-        </Text>
+        </Typography.Paragraph>
         {query.isError && (
-          <Button size="compact-sm" variant="light" onClick={() => void query.refetch()}>
+          <HeroButton variant="secondary" size="sm" onPress={() => void query.refetch()}>
             {t({ en: 'Retry', zh: '重试' })}
-          </Button>
+          </HeroButton>
         )}
-      </Group>
+      </div>
     );
   const ratio =
     typeof props.aspectRatio === 'number'
@@ -90,14 +95,14 @@ export function SearchImageView({ props }: ComponentRenderProps) {
   return (
     <figure className={styles.openUiImage}>
       {failed ? (
-        <Group gap={6}>
-          <Text size="sm" c="dimmed">
+        <div className="flex items-center flex-wrap" style={{ gap: 6 }}>
+          <Typography.Paragraph size="sm" color="muted">
             {t({ en: 'This image could not be loaded.', zh: '无法加载这张图片。' })}
-          </Text>
-          <Button size="compact-sm" variant="light" onClick={() => setFailed(false)}>
+          </Typography.Paragraph>
+          <HeroButton variant="secondary" size="sm" onPress={() => setFailed(false)}>
             {t({ en: 'Retry', zh: '重试' })}
-          </Button>
-        </Group>
+          </HeroButton>
+        </div>
       ) : (
         <img
           src={image.url}
@@ -113,41 +118,44 @@ export function SearchImageView({ props }: ComponentRenderProps) {
           }}
         />
       )}
-      <Group component="figcaption" justify="space-between" gap={6}>
-        <Anchor
+      <figcaption
+        className="flex items-center flex-wrap"
+        style={{ gap: 6, justifyContent: 'space-between' }}
+      >
+        <HeroLink
+          className={['text-xs', undefined].filter(Boolean).join(' ')}
           href={webUrl(image.sourceUrl) ?? undefined}
           target="_blank"
           rel="noopener noreferrer"
-          size="xs"
         >
           {[image.title || t({ en: 'Image source', zh: '图片来源' }), image.author, image.license]
             .filter(Boolean)
             .join(' · ')}
-        </Anchor>
+        </HeroLink>
         {images.length > 1 && (
-          <Group gap={4}>
-            <Button
-              size="compact-xs"
-              variant="light"
-              disabled={index === 0}
-              onClick={() => setSelection({ term, index: index - 1 })}
+          <div className="flex items-center flex-wrap" style={{ gap: 4 }}>
+            <HeroButton
+              variant="secondary"
+              size="sm"
+              isDisabled={index === 0}
+              onPress={() => setSelection({ term, index: index - 1 })}
             >
               {t({ en: 'Previous image', zh: '上一张' })}
-            </Button>
-            <Text size="xs" aria-live="polite">
+            </HeroButton>
+            <Typography.Paragraph size="xs" aria-live="polite">
               {index + 1} / {images.length}
-            </Text>
-            <Button
-              size="compact-xs"
-              variant="light"
-              disabled={index === images.length - 1}
-              onClick={() => setSelection({ term, index: index + 1 })}
+            </Typography.Paragraph>
+            <HeroButton
+              variant="secondary"
+              size="sm"
+              isDisabled={index === images.length - 1}
+              onPress={() => setSelection({ term, index: index + 1 })}
             >
               {t({ en: 'Next image', zh: '下一张' })}
-            </Button>
-          </Group>
+            </HeroButton>
+          </div>
         )}
-      </Group>
+      </figcaption>
     </figure>
   );
 }
@@ -245,14 +253,17 @@ export function MapView({ props, statementId }: ComponentRenderProps) {
   const select = (place: Place) => selection.setValue(place.label);
   if (!records.length) return null;
   return (
-    <Stack gap={8}>
+    <div className="flex flex-col" style={{ gap: 8 }}>
       {groups.length > 1 && (
-        <NativeSelect
-          size="xs"
+        <HeroSelectField
+          allowDeselect={false}
+          onChange={(next) => {
+            if (next === null) return;
+            setGroup(next);
+          }}
           value={groups.includes(group) ? group : ''}
           aria-label={t({ en: 'Filter places', zh: '筛选地点' })}
           data={[{ value: '', label: t({ en: 'All places', zh: '所有地点' }) }, ...groups]}
-          onChange={(event) => setGroup(event.currentTarget.value)}
         />
       )}
       {visible.length > 0 && (
@@ -269,13 +280,13 @@ export function MapView({ props, statementId }: ComponentRenderProps) {
         </Suspense>
       )}
       {places.length < records.length && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           {matches.some((entry) => entry.isFetching)
             ? t({ en: 'Locating places…', zh: '正在定位地点…' })
             : t({ en: 'Some places could not be located.', zh: '部分地点无法定位。' })}
-        </Text>
+        </Typography.Paragraph>
       )}
-      <Group gap={6}>
+      <div className="flex items-center flex-wrap" style={{ gap: 6 }}>
         {visible.map((place) => (
           <Button
             key={place.id}
@@ -287,22 +298,22 @@ export function MapView({ props, statementId }: ComponentRenderProps) {
             {place.label}
           </Button>
         ))}
-      </Group>
+      </div>
       {visible
         .filter((place) => place.sourceUrl && place.label === selected)
         .map((place) => (
-          <Anchor
+          <HeroLink
+            className={['text-xs', undefined].filter(Boolean).join(' ')}
             key={place.id}
             href={place.sourceUrl}
             target="_blank"
             rel="noopener noreferrer"
-            size="xs"
           >
             {t({ en: 'Place source', zh: '地点来源' })}
-          </Anchor>
+          </HeroLink>
         ))}
       {props.route === true && visible.length > 1 && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           {activeRoute
             ? [
                 t({ en: 'Driving route overview', zh: '驾车路线概览' }),
@@ -318,8 +329,8 @@ export function MapView({ props, statementId }: ComponentRenderProps) {
             : route.isError
               ? t({ en: 'Street routing is unavailable.', zh: '暂时无法获取驾车路线。' })
               : t({ en: 'Finding the street route…', zh: '正在查找驾车路线…' })}
-        </Text>
+        </Typography.Paragraph>
       )}
-    </Stack>
+    </div>
   );
 }

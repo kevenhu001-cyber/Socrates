@@ -1,4 +1,5 @@
-import { Text, Title } from '@mantine/core';
+import { Typography } from '@heroui/react/typography';
+
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import styles from './emptyState.module.css';
@@ -35,10 +36,10 @@ export function EmptyState({
           {icon}
         </span>
       )}
-      <Title order={headingLevel} data-slot="empty-title" className={styles.title}>
+      <Typography.Heading level={headingLevel} className={styles.title} data-slot="empty-title">
         {title}
-      </Title>
-      <Text className={styles.hint}>{description}</Text>
+      </Typography.Heading>
+      <Typography.Paragraph className={styles.hint}>{description}</Typography.Paragraph>
       {action}
     </div>
   );

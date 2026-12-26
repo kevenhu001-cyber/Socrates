@@ -1,7 +1,12 @@
-import { Alert, Group, Stack, Text, TextInput } from '@mantine/core';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+
+import { Alert } from '../../ui/Alert';
+import { TextInput } from '../../ui/Fields';
+
 import { Modal } from '../../ui/Modal';
 import { useDebouncedValue } from '@mantine/hooks';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../lib/api';
@@ -54,7 +59,7 @@ export function AttachmentLibraryPicker({ opened, onClose, userId, onAdd }: Pick
       onClose={close}
       title={t({ en: 'Add from library', zh: '从资料空间添加' })}
     >
-      <Stack gap="sm">
+      <div className="flex flex-col" style={{ gap: '0.75rem' }}>
         <TextInput
           value={search}
           onChange={(event) => setSearch(event.currentTarget.value)}
@@ -72,42 +77,45 @@ export function AttachmentLibraryPicker({ opened, onClose, userId, onAdd }: Pick
         )}
         <div className={styles.results} aria-busy={loading || results.isFetchingNextPage}>
           {loading && (
-            <Group justify="center" p="sm">
+            <div
+              className="flex items-center flex-wrap gap-4"
+              style={{ padding: '0.75rem', justifyContent: 'center' }}
+            >
               <Spinner label={t({ en: 'Loading files', zh: '正在加载文件' })} />
-            </Group>
+            </div>
           )}
           {searchError && (
             <Alert color="red" role="alert">
               {t({ en: 'Could not load files.', zh: '无法加载文件。' })}{' '}
-              <Button
-                size="xs"
+              <HeroButton
                 variant="ghost"
-                color="secondary"
-                onClick={() =>
+                size="sm"
+                onPress={() =>
                   void (results.isFetchNextPageError ? results.fetchNextPage() : results.refetch())
                 }
               >
                 {t({ en: 'Retry', zh: '重试' })}
-              </Button>
+              </HeroButton>
             </Alert>
           )}
           {!loading && !searchError && !files.length && (
-            <Text c="dimmed" size="sm" p="sm">
+            <Typography.Paragraph size="sm" color="muted" style={{ padding: '0.75rem' }}>
               {term
                 ? t({ en: 'No matching files', zh: '没有匹配的文件' })
                 : t({ en: 'No saved files', zh: '还没有已保存的文件' })}
-            </Text>
+            </Typography.Paragraph>
           )}
           {files.map((file) => {
             const entry: LibraryEntry = { ...file, source: 'file', key: file.id };
             const Icon = libraryEntryIcon(entry);
             return (
-              <button
+              <HeroButton
+                variant="ghost"
                 type="button"
                 key={file.id}
                 className={styles.file}
-                disabled={adding}
-                onClick={async () => {
+                isDisabled={adding}
+                onPress={async () => {
                   setAdding(true);
                   setAddFailed(false);
                   try {
@@ -137,26 +145,28 @@ export function AttachmentLibraryPicker({ opened, onClose, userId, onAdd }: Pick
                     {entryTypeLabel(entry, t)} · {formatBytes(file.size)}
                   </span>
                 </span>
-              </button>
+              </HeroButton>
             );
           })}
           {!loading && !searchError && results.hasNextPage && (
-            <Group justify="center" p="xs">
-              <Button
-                size="sm"
-                color="secondary"
+            <div
+              className="flex items-center flex-wrap gap-4"
+              style={{ padding: '0.5rem', justifyContent: 'center' }}
+            >
+              <HeroButton
                 variant="ghost"
-                disabled={results.isFetchingNextPage}
-                onClick={() => void results.fetchNextPage()}
+                size="sm"
+                isDisabled={results.isFetchingNextPage}
+                onPress={() => void results.fetchNextPage()}
               >
                 {results.isFetchingNextPage
                   ? t({ en: 'Loading…', zh: '加载中…' })
                   : t({ en: 'Load more', zh: '加载更多' })}
-              </Button>
-            </Group>
+              </HeroButton>
+            </div>
           )}
         </div>
-      </Stack>
+      </div>
     </Modal>
   );
 }

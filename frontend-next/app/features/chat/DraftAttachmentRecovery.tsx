@@ -1,6 +1,8 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
 import { useAui, useAuiEvent, useAuiState } from '@assistant-ui/react';
-import { Group, Text } from '@mantine/core';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
@@ -106,43 +108,44 @@ export function DraftAttachmentRecovery({
   }
 
   return (
-    <Group gap={4} mb={6} align="center" role="status">
+    <div
+      className="flex flex-wrap"
+      style={{ gap: 4, marginBottom: 6, alignItems: 'center' }}
+      role="status"
+    >
       {local > 0 && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           {t({
             en: 'Reselect local attachments (' + local + ')',
             zh: '请重新选择 ' + local + ' 个本地附件',
           })}
-        </Text>
+        </Typography.Paragraph>
       )}
       {ids.length > 0 && (
-        <Button
-          color="secondary"
-          variant="soft"
+        <HeroButton
+          variant="secondary"
           size="sm"
-          pill
-          loading={loading}
-          onClick={() => void restore()}
+          isPending={loading}
+          onPress={() => void restore()}
         >
+          {loading ? <HeroSpinner size="sm" color="current" /> : null}
           {failed
             ? t({ en: 'Restore failed · retry', zh: '恢复失败 · 重试' })
             : t({
                 en: 'Restore from Library (' + ids.length + ')',
                 zh: '恢复 ' + ids.length + ' 个资料附件',
               })}
-        </Button>
+        </HeroButton>
       )}
-      <Button
-        color="secondary"
+      <HeroButton
         variant="ghost"
         size="sm"
-        uniform
-        pill
-        onClick={dismiss}
+        isIconOnly
+        onPress={dismiss}
         aria-label={t({ en: 'Dismiss attachment recovery', zh: '忽略附件恢复提示' })}
       >
         <XmarkIcon size={15} />
-      </Button>
-    </Group>
+      </HeroButton>
+    </div>
   );
 }

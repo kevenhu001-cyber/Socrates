@@ -1,14 +1,10 @@
-import {
-  Badge,
-  Button,
-  Divider,
-  Progress,
-  SimpleGrid,
-  Stack,
-  Switch,
-  Text,
-  TextInput,
-} from '@mantine/core';
+import { Separator } from '@heroui/react/separator';
+import { Typography } from '@heroui/react/typography';
+
+import { Badge, Progress } from '../../../ui/Status';
+import { Button } from '../../../ui/Button';
+import { Switch } from '../../../ui/ChoiceControls';
+import { TextInput } from '../../../ui/Fields';
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLanguage } from '../../../lib/language';
 import { isRecord } from './runtime';
@@ -251,12 +247,14 @@ export default function Program({ source }: Readonly<{ source: string }>) {
   }, [source, state, failed]);
   if (failed)
     return (
-      <Stack gap={6}>
-        <Text>{t({ en: 'Interactive view stopped.', zh: '交互界面已停止。' })}</Text>
+      <div className="flex flex-col" style={{ gap: 6 }}>
+        <Typography.Paragraph>
+          {t({ en: 'Interactive view stopped.', zh: '交互界面已停止。' })}
+        </Typography.Paragraph>
         <Button variant="light" w="fit-content" onClick={() => restart((n) => n + 1)}>
           {t({ en: 'Retry', zh: '重试' })}
         </Button>
-      </Stack>
+      </div>
     );
   if (!items)
     return <output>{t({ en: 'Loading interactive view…', zh: '正在加载交互界面…' })}</output>;
@@ -295,7 +293,7 @@ export default function Program({ source }: Readonly<{ source: string }>) {
       case 'input':
         return <ProgramInput key={id} label={label} value={String(value)} send={send} />;
       case 'divider':
-        return <Divider key={id} />;
+        return <Separator key={id} />;
       case 'badge':
         return (
           <Badge key={id} variant="light">
@@ -304,28 +302,39 @@ export default function Program({ source }: Readonly<{ source: string }>) {
         );
       case 'progress':
         return (
-          <Stack key={id} gap={4}>
-            <Text>{label}</Text>
+          <div className="flex flex-col" style={{ gap: 4 }} key={id}>
+            <Typography.Paragraph>{label}</Typography.Paragraph>
             <Progress aria-label={label} value={(100 * (Number(value) - min)) / (max - min)} />
-          </Stack>
+          </div>
         );
       case 'panel':
       case 'stack':
       case 'box':
       case 'grid':
         return (
-          <Stack key={id} gap={8}>
-            {label && <Text fw={600}>{label}</Text>}
+          <div className="flex flex-col" style={{ gap: 8 }} key={id}>
+            {label && (
+              <Typography.Paragraph style={{ fontWeight: 600 }}>{label}</Typography.Paragraph>
+            )}
             {type === 'grid' ? (
-              <SimpleGrid cols={{ base: 1, xs: columns }}>{children.map(render)}</SimpleGrid>
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[repeat(var(--columns),minmax(0,1fr))]"
+                style={{ '--columns': columns, gap: '1rem' } as React.CSSProperties}
+              >
+                {children.map(render)}
+              </div>
             ) : (
               children.map(render)
             )}
-          </Stack>
+          </div>
         );
       default:
-        return <Text key={id}>{label}</Text>;
+        return <Typography.Paragraph key={id}>{label}</Typography.Paragraph>;
     }
   }
-  return <Stack gap={10}>{items.map(render)}</Stack>;
+  return (
+    <div className="flex flex-col" style={{ gap: 10 }}>
+      {items.map(render)}
+    </div>
+  );
 }

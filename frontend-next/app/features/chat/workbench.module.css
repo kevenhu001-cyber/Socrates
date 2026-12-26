@@ -35,10 +35,6 @@
   align-items: center;
   gap: 6px;
 }
-.bar :global(.mantine-ActionIcon-root) svg {
-  width: var(--sc-sp-4);
-  height: var(--sc-sp-4);
-}
 .panel > .bar {
   min-height: calc(var(--sc-control) + var(--sc-sp-3));
   border-bottom: 1px solid var(--sc-line-soft);
@@ -333,11 +329,11 @@
   object-fit: contain;
   border-radius: 22%;
 }
-:global(html[data-mantine-color-scheme='dark']) .mark:not([data-mono]) {
+:global(html[data-theme='dark']) .mark:not([data-mono]) {
   background: var(--sc-mark-tile);
   padding: 2px;
 }
-:global(html[data-mantine-color-scheme='dark']) .mark[data-mono] {
+:global(html[data-theme='dark']) .mark[data-mono] {
   filter: invert(1);
 }
 @container (max-width: 390px) {
@@ -346,10 +342,6 @@
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .bar :global(.mantine-ActionIcon-root) {
-    border: var(--sc-sp-1-5) solid transparent;
-    background-clip: padding-box;
-  }
   .action,
   .manage,
   .tabSelect,

@@ -1,8 +1,11 @@
+import { Typography } from '@heroui/react/typography';
 import { settingFields } from './settingFields';
 import { useState } from 'react';
-import { Group, PasswordInput, Stack, Text } from '@mantine/core';
-import { Alert } from '@openai/apps-sdk-ui/components/Alert';
-import { Button, ButtonLink } from '@openai/apps-sdk-ui/components/Button';
+
+import { PasswordInput } from '../../ui/Fields';
+import { Alert } from '../../ui/Alert';
+import { Button, ButtonLink } from '../../ui/Button';
+
 import { DownloadIcon, LibraryIcon, PluginsIcon } from '../../ui/icons';
 import { Link } from 'react-router';
 import { api } from '../../lib/api';
@@ -67,7 +70,7 @@ export function DataSettingsSection() {
   };
 
   return (
-    <Stack gap="md">
+    <div className="flex flex-col" style={{ gap: '1rem' }}>
       <SettingsSection
         title={t(settingFields.exportYourData.label)}
         description={t({
@@ -85,7 +88,6 @@ export function DataSettingsSection() {
             isGuest ? (
               <Alert
                 color="primary"
-                variant="soft"
                 description={t({
                   en: 'Sign in to export your data. Guest sessions have no password to confirm the export.',
                   zh: '登录后可导出数据。访客账户没有用于确认导出的密码。',
@@ -98,7 +100,7 @@ export function DataSettingsSection() {
                   void exportData();
                 }}
               >
-                <Stack gap="md">
+                <div className="flex flex-col" style={{ gap: '1rem' }}>
                   <PasswordInput
                     variant="filled"
                     label={t({ en: 'Current password', zh: '当前密码' })}
@@ -111,7 +113,10 @@ export function DataSettingsSection() {
                     required
                     onChange={(event) => setPassword(event.currentTarget.value)}
                   />
-                  <Group justify="flex-end">
+                  <div
+                    className="flex items-center flex-wrap gap-4"
+                    style={{ justifyContent: 'flex-end' }}
+                  >
                     <Button
                       type="submit"
                       color={password ? 'primary' : 'secondary'}
@@ -122,27 +127,27 @@ export function DataSettingsSection() {
                       <DownloadIcon size={16} />
                       {t({ en: 'Download export', zh: '下载导出文件' })}
                     </Button>
-                  </Group>
+                  </div>
                   {error ? (
-                    <Alert color="danger" variant="soft" description={error} />
+                    <Alert color="danger" description={error} />
                   ) : exported ? (
-                    <Text role="status" size="sm" c="dimmed">
+                    <Typography.Paragraph size="sm" color="muted" role="status">
                       {t({ en: 'Export downloaded.', zh: '导出文件已下载。' })}
-                    </Text>
+                    </Typography.Paragraph>
                   ) : null}
-                </Stack>
+                </div>
               </form>
             )
           ) : (
-            <Text size="sm" c="dimmed">
+            <Typography.Paragraph size="sm" color="muted">
               {t({ en: 'Sign in to export your data.', zh: '登录后可导出数据。' })}
-            </Text>
+            </Typography.Paragraph>
           )}
         </QueryBoundary>
       </SettingsSection>
 
       <SettingsSection title={t(settingFields.filesAndConnections.label)}>
-        <Group gap="xs">
+        <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
           <ButtonLink as={Link} to="/library" color="secondary" variant="ghost">
             <LibraryIcon size={18} />
             {t({ en: 'Open Library', zh: '打开资料库' })}
@@ -151,8 +156,8 @@ export function DataSettingsSection() {
             <PluginsIcon size={18} />
             {t({ en: 'Manage connections', zh: '管理连接' })}
           </ButtonLink>
-        </Group>
+        </div>
       </SettingsSection>
-    </Stack>
+    </div>
   );
 }

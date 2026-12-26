@@ -1,8 +1,12 @@
-import { Alert, Center, UnstyledButton } from '@mantine/core';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+
+import { Alert } from '../../../ui/Alert';
+
 import { Modal } from '../../../ui/Modal';
 import { useHotkeys } from '@mantine/hooks';
-import { useComputedColorScheme } from '@mantine/core';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { useResolvedAppearance } from '../../../lib/display';
+
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useBeforeUnload, useNavigate } from 'react-router';
@@ -57,7 +61,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
   const t = useLanguage();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const colorScheme = useComputedColorScheme('light');
+  const colorScheme = useResolvedAppearance();
   const docx = isDocxMime(file.mimeType);
   const xlsx = file.mimeType === XLSX_MIME;
   const ext = EXT[file.mimeType as keyof typeof EXT] ?? '';
@@ -83,12 +87,15 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
     setSavedTick(false);
   }, []);
 
-  const editName = useCallback((next: string) => {
-    if (nameRef.current === next) return;
-    nameRef.current = next;
-    setName(next);
-    noteEdit();
-  }, [noteEdit]);
+  const editName = useCallback(
+    (next: string) => {
+      if (nameRef.current === next) return;
+      nameRef.current = next;
+      setName(next);
+      noteEdit();
+    },
+    [noteEdit],
+  );
 
   /* Both vendors emit change notifications while the document mounts
      (layout, font resolution, slide rail init). Ignore the first second
@@ -287,38 +294,29 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
           )}
         </span>
         <div className={styles.actions}>
-          <Button
-            size="sm"
-            color="secondary"
+          <HeroButton
             variant="ghost"
-            pill
+            size="sm"
             aria-label={t({ en: 'Continue in chat', zh: '在对话中继续' })}
-            onClick={() => void askSocrates()}
+            onPress={() => void askSocrates()}
           >
             <ChatIcon size={16} />
             <span>{t({ en: 'Ask Socrates', zh: '询问 Socrates' })}</span>
-          </Button>
+          </HeroButton>
           {!xlsx && <WritingAssistant capture={captureAi} format="word" />}
-          <Button
-            size="sm"
-            color="secondary"
-            variant="soft"
-            pill
-            onClick={() => void download()}
-          >
+          <HeroButton variant="secondary" size="sm" onPress={() => void download()}>
             <DownloadIcon size={16} />
             <span>{fileType}</span>
-          </Button>
-          <Button
+          </HeroButton>
+          <HeroButton
             size="sm"
-            color="primary"
-            pill
-            loading={saving}
-            disabled={!dirty && !saveError}
-            onClick={() => void save()}
+            isPending={saving}
+            isDisabled={!dirty && !saveError}
+            onPress={() => void save()}
           >
+            {saving ? <HeroSpinner size="sm" color="current" /> : null}
             {t({ en: 'Save', zh: '保存' })}
-          </Button>
+          </HeroButton>
         </div>
       </header>
 
@@ -336,9 +334,9 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
       <div className={styles.surface}>
         <Suspense
           fallback={
-            <Center style={{ height: '100%' }}>
+            <div className="flex items-center justify-center" style={{ ...{ height: '100%' } }}>
               <Spinner size="md" label={t({ en: 'Loading editor', zh: '正在加载编辑器' })} />
-            </Center>
+            </div>
           }
         >
           {!bytes ? (
@@ -395,21 +393,24 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
         <p>{t({ en: 'Save this file before leaving?', zh: '是否先保存再离开？' })}</p>
         {saveError && <Alert color="red">{saveError}</Alert>}
         <div className={styles.leave}>
-          <UnstyledButton onClick={() => blocker.state === 'blocked' && blocker.reset()}>
+          <HeroButton
+            variant="ghost"
+            onClick={() => blocker.state === 'blocked' && blocker.reset()}
+          >
             {t({ en: 'Keep editing', zh: '继续编辑' })}
-          </UnstyledButton>
-          <Button
+          </HeroButton>
+          <HeroButton
+            variant="secondary"
             size="sm"
-            color="secondary"
-            variant="soft"
-            disabled={saving}
-            onClick={() => blocker.state === 'blocked' && blocker.proceed()}
+            isDisabled={saving}
+            onPress={() => blocker.state === 'blocked' && blocker.proceed()}
           >
             {t({ en: 'Leave without saving', zh: '不保存离开' })}
-          </Button>
-          <Button size="sm" color="primary" loading={saving} onClick={() => void save()}>
+          </HeroButton>
+          <HeroButton size="sm" isPending={saving} onPress={() => void save()}>
+            {saving ? <HeroSpinner size="sm" color="current" /> : null}
             {t({ en: 'Save and leave', zh: '保存并离开' })}
-          </Button>
+          </HeroButton>
         </div>
       </Modal>
     </section>

@@ -158,21 +158,6 @@ function treeShakeSdkIcons(): Plugin {
   };
 }
 
-/* These Mantine modules are always part of the document shell through
-   root.tsx. Rolldown otherwise emits a cascade of tiny static chunks for
-   Box/style props, color-scheme context and the four layout primitives;
-   grouping only this fixed shell set reduces request and compression
-   overhead without pulling lazy Mantine surfaces into the first load. */
-const mantineShellModules = [
-  'node_modules/@mantine/core/esm/core/Box/',
-  'node_modules/@mantine/core/esm/core/MantineProvider/',
-  'node_modules/@mantine/core/esm/core/utils/units-converters/',
-  'node_modules/@mantine/core/esm/components/Center/',
-  'node_modules/@mantine/core/esm/components/Group/',
-  'node_modules/@mantine/core/esm/components/Stack/',
-  'node_modules/@mantine/core/esm/components/Text/',
-];
-
 // Number local classes in stylesheet order, never in route import order.
 // A per-file namespace keeps server and client names identical even when
 // their module graphs differ. Leave vendor selectors and keyframes readable.
@@ -259,11 +244,10 @@ export default defineConfig({
             {
               // These modules are already imported by the root layout. Keep them
               // together with the preload helper so optional DOCX never claims it.
-              name: 'mantine-shell',
+              name: 'document-shell',
               priority: 110,
               test: (id) =>
                 id === '\0vite/preload-helper.js' ||
-                mantineShellModules.some((part) => id.includes(part)) ||
                 /\/app\/lib\/(appQueryClient|display|language|markdownScrollbars)\.ts$/.test(id),
             },
             {
@@ -271,7 +255,6 @@ export default defineConfig({
               priority: 100,
               test: (id) =>
                 id.includes('/app/lib/motionPreference.ts') ||
-                id.includes('node_modules/@mantine/core/esm/core/utils/noop/') ||
                 id.includes('node_modules/@mantine/hooks/esm/use-merged-ref/') ||
                 id.includes('node_modules/@mantine/hooks/esm/use-isomorphic-effect/') ||
                 id.includes('node_modules/react-merge-refs/'),

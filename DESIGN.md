@@ -13,8 +13,9 @@ The Web product uses a quiet contemporary conversational composition because tha
 The current implementation remains:
 
 - React Router + React for the application shell and routes.
-- Mantine for focus-managed overlays, form primitives, and color-scheme state.
-- Apps SDK UI primitives where they already fit a real control well.
+- HeroUI v3 for controls, form fields, focus-managed overlays, status and feedback.
+- HeroUI's official documentation and Storybook define component variants and interaction.
+- CSS layout and the persisted appearance preference support the app shell.
 - assistant-ui for the conversation runtime.
 - CSS Modules beside feature owners, with shared tokens in `app/theme.css`.
 
@@ -87,7 +88,7 @@ Motion explains state or orientation. One moment is authored; everything else is
 
 **The authored moment is the thought thread.** Tool work reads as one line in the answer's column. While work runs, finished work and the current step hang on the same hairline. Opening a settled run draws that hairline downward and each step arrives as the line reaches it. No other surface competes with it: no staggered page sections, no hover lifts, no bounce.
 
-**Tiers** (`app/theme.css`, mirrored for Mantine and timers in `app/lib/theme.ts`):
+**Product motion tiers** (`app/theme.css` and timers in `app/lib/theme.ts`):
 
 | Tier | Duration | Use |
 |---|---|---|

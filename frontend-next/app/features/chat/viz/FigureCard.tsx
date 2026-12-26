@@ -1,4 +1,6 @@
-import { Menu, Text } from '@mantine/core';
+import { Typography } from '@heroui/react/typography';
+
+import { Menu } from '../../../ui/Menu';
 import { useMergedRef } from '@mantine/hooks';
 import { Component, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { RichText } from '../RichText';
@@ -35,9 +37,7 @@ export function FigureFailure({
 }>) {
   return (
     <div className={styles.figureStatusRow} role="alert">
-      <Text component="span" size="xs" c="dimmed">
-        {children}
-      </Text>
+      <span className="text-xs text-muted">{children}</span>
       {actions}
     </div>
   );
@@ -111,6 +111,8 @@ export function FigureCard({
   children: ReactNode;
 }>) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPoint, setMenuPoint] = useState({ clientX: 0, clientY: 0 });
+  const menuAnchor = useRef<HTMLSpanElement>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const restoreStageFocus = useRef<HTMLElement | null>(null);
   const menuFocusRun = useRef(0);
@@ -124,8 +126,7 @@ export function FigureCard({
   const noteActivatedItem = (target: EventTarget | null) => {
     const element = target instanceof HTMLElement ? target : null;
     const item = element?.closest<HTMLElement>('[data-menu-item]');
-    if (item && !item.matches(':disabled,[aria-disabled="true"]'))
-      restoreStageFocus.current = item;
+    if (item && !item.matches(':disabled,[aria-disabled="true"]')) restoreStageFocus.current = item;
   };
   const stage = (
     <div
@@ -136,6 +137,15 @@ export function FigureCard({
       aria-haspopup={actions ? 'menu' : undefined}
       aria-label={actions ? label : undefined}
       aria-keyshortcuts={actions ? 'Shift+F10' : undefined}
+      onContextMenu={
+        actions
+          ? (event) => {
+              event.preventDefault();
+              setMenuPoint({ clientX: event.clientX, clientY: event.clientY });
+              setMenuOpen(true);
+            }
+          : undefined
+      }
       onKeyDown={
         actions
           ? (event) => {
@@ -195,17 +205,16 @@ export function FigureCard({
       data-viz-language={language}
     >
       {title && (
-        <Text className={styles.figureTitle}>
+        <Typography.Paragraph className={styles.figureTitle}>
           <RichText inline text={title} />
-        </Text>
+        </Typography.Paragraph>
       )}
       {/* The virtual anchor is outside the key event path. Keep outside clicks
         mouse/touch-only; keyboard dismissal is owned by the stage or dropdown. */}
       {actions ? (
         <Menu
-          withinPortal
           opened={menuOpen}
-          onChange={setMenuOpen}
+          onChange={(open) => setMenuOpen(open)}
           onOpen={() => {
             const run = ++menuFocusRun.current;
             focusFirstMenuItem(
@@ -229,12 +238,20 @@ export function FigureCard({
             });
           }}
           position="bottom-start"
-          returnFocus={false}
-          clickOutsideEvents={['mousedown', 'touchstart']}
-          withInitialFocusPlaceholder={false}
         >
-          <Menu.ContextMenu>{stage}</Menu.ContextMenu>
+          {stage}
+          <span
+            ref={menuAnchor}
+            aria-hidden
+            style={{
+              position: 'fixed',
+              pointerEvents: 'none',
+              left: menuPoint.clientX,
+              top: menuPoint.clientY,
+            }}
+          />
           <Menu.Dropdown
+            triggerRef={menuAnchor}
             ref={dropdownRef}
             onPointerDownCapture={(event) => noteActivatedItem(event.target)}
             onClickCapture={(event) => noteActivatedItem(event.target)}
@@ -246,9 +263,9 @@ export function FigureCard({
         stage
       )}
       {caption && (
-        <Text component="div" className={styles.figureCaption} c="dimmed">
+        <div className={['text-muted', styles.figureCaption].filter(Boolean).join(' ')}>
           {caption}
-        </Text>
+        </div>
       )}
     </section>
   );

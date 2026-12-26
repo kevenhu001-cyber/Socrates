@@ -30,8 +30,9 @@ generated document for client routes.
 | Area | Owner |
 | --- | --- |
 | Document, hydration, route splitting and navigation | React Router Framework, `app/root.tsx` and `app/routes.ts` |
-| Controls and icons | OpenAI Apps SDK UI primitives where migrated; `app/ui/icons.tsx` for shared glyph names |
-| Layout, dialog/drawer behavior and resolved color scheme | Mantine, `app/lib/theme.ts`, Socrates tokens in `app/theme.css` |
+| Controls and overlays | HeroUI v3 and React Aria, loaded through `app/heroui.css` |
+| Layout and appearance | CSS layout, HeroUI theme roles, and persisted appearance in `app/lib/display.ts` |
+| Icons | Shared glyph names in `app/ui/icons.tsx` |
 | Server reads, invalidation and account cache | TanStack Query, `app/lib/api.ts` and the originating feature |
 | Browser UI preferences | Zustand with persisted values |
 | Messages in the open conversation | `useConversation.ts`, exposed through assistant-ui ExternalStoreRuntime |
@@ -43,7 +44,7 @@ handlers. Keep the account, CSRF and session wire contracts in the API client. R
 the existing session, file and artifact IDs. Never attach an old root or import the legacy boot
 entry inside a migrated route.
 
-Use Apps SDK UI for migrated controls; keep layouts, drawers and dialogs on Mantine. Feature styles belong beside their route or components. The
+Use HeroUI for controls, drawers and dialogs. Feature styles belong beside their route or components. The
 desktop composers put the model and thinking-level entry inside the message box, while Chat/Tutor lives in navigation. On phones the composer is intentionally two rows: the input row plus a quiet control row that keeps attachment, the model entry and dictation visible at low weight. On phones the attachment
 menu carries capture, project, plugin and template entries.
 Incognito is available in the upper-right corner. Search lives in the navigation drawer.
@@ -56,16 +57,14 @@ The authoritative production contract is [DESIGN.md](../DESIGN.md) and [AGENTS.m
 Use the [component registry](design/COMPONENTS.md) and the isolated Storybook catalog
 (`npm run storybook`) when developing reusable UI.
 
-The interface is a quiet, dark-first learning workspace: neutral surfaces, OpenAI Sans type
-with first-class CJK fallback, monochrome primary send, and blue used sparingly for links, focus, selected/active
-state, and real voice communication. External conversational products may inform familiar composition,
-but their exact measurements and interface decisions are not binding. Do not add a second theme,
-icon set, component library, preference store, chat renderer, or composer.
+The interface is a dark-first learning workspace using HeroUI's default component variants,
+neutral surfaces and semantic color roles. Use the [HeroUI React docs](https://heroui.com/docs/react)
+and [official Storybook](https://storybook-v3.heroui.com/) for component anatomy and examples.
 
-Mantine owns focus-managed overlays and color-scheme state. Apps SDK UI primitives are used where
-they fit existing controls; feature CSS lives beside its owner. Shared reusable roles belong in
-`app/theme.css`; genuinely feature-specific values may remain local. Interface glyphs come from
-`app/ui/icons.tsx`, while provider and connector marks remain brand assets.
+Use HeroUI components directly when a feature needs no shared composition. Shared form and
+overlay owners in `app/ui/` wire up recurring workflow behavior. Feature CSS handles layout,
+reading measure and specialized AI surfaces. The existing color-scheme preference drives
+HeroUI's document-level theme. Provider and connector marks remain brand assets.
 
 Search fields in Library, Projects, Plugins, Learning, and Scheduled tasks share `DirectorySearch`.
 `DirectorySegments` provides segmented filtering with keyboard behavior and touch targets.

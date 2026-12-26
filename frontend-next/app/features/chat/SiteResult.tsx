@@ -1,4 +1,6 @@
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { api } from '../../lib/api';
@@ -63,19 +65,17 @@ export function SiteResult({ site }: { site: NonNullable<ReturnType<typeof siteA
           )}
         </OutcomeHeading>
         <div className={styles.actions}>
-          <Button
+          <HeroButton
+            variant="secondary"
             ref={trigger}
-            size="md"
-            color="secondary"
-            variant="soft"
-            pill
-            loading={preview.isPending}
+            isPending={preview.isPending}
             aria-expanded={Boolean(preview.data)}
             aria-busy={preview.isPending}
-            onClick={() => preview.mutate()}
+            onPress={() => preview.mutate()}
           >
+            {preview.isPending ? <HeroSpinner size="sm" color="current" /> : null}
             {preview.isError ? t({ en: 'Retry', zh: '重试' }) : t({ en: 'Preview', zh: '预览' })}
-          </Button>
+          </HeroButton>
         </div>
       </div>
       {preview.data && (

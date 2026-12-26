@@ -1,6 +1,9 @@
-import { Alert } from '@openai/apps-sdk-ui/components/Alert';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { Input } from '@openai/apps-sdk-ui/components/Input';
+import { Button as HeroButton } from '@heroui/react/button';
+
+import { Alert } from '../../../ui/Alert';
+import { Button } from '../../../ui/Button';
+import { Input } from '../../../ui/Fields';
+
 import { useQueryClient } from '@tanstack/react-query';
 import { accountQuery } from '../../auth/session';
 import { ChevronLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon } from '../../../ui/icons';
@@ -26,12 +29,20 @@ function loadFailure(cause: unknown, citation: boolean): PdfFailure {
     !(cause instanceof Error) ||
     cause.name !== 'ResponseException' ||
     !('status' in cause)
-  ) return 'load';
+  )
+    return 'load';
   const { status } = cause;
   if (status === 401 || status === 403 || status === 404 || status === 410)
     return 'source-unavailable';
-  if (status === 408 || status === 429 || status === 500 || status === 502 ||
-      status === 503 || status === 504) return 'source-temporary';
+  if (
+    status === 408 ||
+    status === 429 ||
+    status === 500 ||
+    status === 502 ||
+    status === 503 ||
+    status === 504
+  )
+    return 'source-temporary';
   return 'load';
 }
 type ReadingPlace = { page: number; zoomIndex: number; x: number; y: number; atStartY?: boolean };
@@ -56,12 +67,21 @@ function centre(frame: HTMLDivElement, canvas: HTMLCanvasElement) {
 export function PdfPreview(props: PdfProps) {
   const [attempt, retry] = useState(0);
   return (
-    <PdfReader key={`${props.url}:${props.revision}:${attempt}`} {...props} onRetry={() => retry(attempt + 1)} />
+    <PdfReader
+      key={`${props.url}:${props.revision}:${attempt}`}
+      {...props}
+      onRetry={() => retry(attempt + 1)}
+    />
   );
 }
 
 function PdfReader({
-  url, revision, reference, t, onRetry, onReturnToAnswer,
+  url,
+  revision,
+  reference,
+  t,
+  onRetry,
+  onReturnToAnswer,
 }: PdfProps & { onRetry: () => void }) {
   const client = useQueryClient();
   const place = useRef<ReadingPlace | null>(null);
@@ -96,7 +116,9 @@ function PdfReader({
       const target = new URLSearchParams(hash).get('page');
       task = pdf.getDocument({
         url: reference ? source : url,
-        ...(reference && { httpHeaders: { 'X-Pdf-Reference': reference, 'X-Pdf-Page': target || '' } }),
+        ...(reference && {
+          httpHeaders: { 'X-Pdf-Reference': reference, 'X-Pdf-Page': target || '' },
+        }),
         withCredentials: true,
         cMapUrl: '/assets/pdfjs/cmaps/',
         cMapPacked: true,
@@ -108,7 +130,10 @@ function PdfReader({
       if (disposed) return;
       // Only authenticated uploads resume. Draft blob URLs are short-lived and
       // an explicit page link must always take precedence over an old bookmark.
-      if (reference && Number(target) > result.numPages) { setError('load'); return; }
+      if (reference && Number(target) > result.numPages) {
+        setError('load');
+        return;
+      }
       if (owner && source.startsWith('/api/v2/files/')) {
         key = ['pdf-reading-place', owner, source, revision, result.fingerprints];
         const saved = client.getQueryData<ReadingPlace>(key);
@@ -177,7 +202,8 @@ function PdfReader({
       const saved = place.current;
       if (saved?.page === page) {
         const centerX = canvas.offsetLeft + saved.x * canvas.clientWidth - viewport.clientWidth / 2;
-        const centerY = canvas.offsetTop + saved.y * canvas.clientHeight - viewport.clientHeight / 2;
+        const centerY =
+          canvas.offsetTop + saved.y * canvas.clientHeight - viewport.clientHeight / 2;
         /* A resize can turn a top-aligned page into one taller than the viewport.
            Being at the top is a reading position in its own right, not a
            request to centre the enlarged page, so keep the reading start
@@ -223,7 +249,6 @@ function PdfReader({
     return (
       <Alert
         color={unavailable ? 'primary' : 'danger'}
-        variant="soft"
         title={
           unavailable
             ? t({ en: 'PDF source unavailable', zh: 'PDF 来源不可用' })
@@ -239,12 +264,11 @@ function PdfReader({
               : undefined
         }
         actions={
-          <Button color="secondary" variant="outline" size="lg"
-            onClick={retryable ? onRetry : onReturnToAnswer}>
+          <HeroButton variant="outline" size="lg" onPress={retryable ? onRetry : onReturnToAnswer}>
             {retryable
               ? t({ en: 'Retry', zh: '重试' })
               : t({ en: 'Return to answer', zh: '返回回答' })}
-          </Button>
+          </HeroButton>
         }
       />
     );
@@ -254,7 +278,6 @@ function PdfReader({
     return (
       <Alert
         color={error === 'password' ? 'primary' : 'danger'}
-        variant="soft"
         title={
           error === 'password'
             ? t({ en: 'Password-protected PDF', zh: 'PDF 已加密' })
@@ -270,9 +293,9 @@ function PdfReader({
         }
         actions={
           error === 'load' && (
-            <Button color="secondary" variant="soft" size="lg" onClick={onRetry}>
+            <HeroButton variant="secondary" size="lg" onPress={onRetry}>
               {t({ en: 'Retry', zh: '重试' })}
-            </Button>
+            </HeroButton>
           )
         }
       />
@@ -315,8 +338,6 @@ function PdfReader({
                 invalid={pageInvalid}
                 title={pageLabel}
                 variant="soft"
-                size="sm"
-                gutterSize="2xs"
                 inputMode="numeric"
                 enterKeyHint="go"
                 autoComplete="off"
@@ -399,7 +420,10 @@ function PdfReader({
       </div>
       {pageInvalid && (
         <div id={pageRangeId} role="alert" className={styles.pageTotal}>
-          {t({ en: `Enter a page number from 1 to ${pages}.`, zh: `请输入 1 到 ${pages} 之间的页码。` })}
+          {t({
+            en: `Enter a page number from 1 to ${pages}.`,
+            zh: `请输入 1 到 ${pages} 之间的页码。`,
+          })}
         </div>
       )}
       {busy && (

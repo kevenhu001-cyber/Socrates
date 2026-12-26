@@ -98,27 +98,10 @@
   padding: 4px;
   border-radius: var(--sc-radius-menu);
 }
-.filters :global(.mantine-Menu-label) {
-  padding: 5px 9px 3px;
-  font-size: var(--sc-fs-xs);
-  line-height: 1.25;
-}
-.filters :global(.mantine-Menu-item) {
-  min-height: 27px;
-  padding: 3px 9px;
-  border-radius: var(--sc-radius-compact);
-  font-size: var(--sc-fs-md);
-  line-height: 1.35;
-}
-.filters :global(.mantine-Menu-divider) {
-  margin: 5px 6px;
-  border-color: var(--sc-line-soft);
-}
 @media (max-width: 47.999em), (pointer: coarse) {
   .header.header > button,
   .scope.scope,
-  .firstUseUpload.firstUseUpload,
-  .filters :global(.mantine-Menu-item) {
+  .firstUseUpload.firstUseUpload {
     min-height: var(--sc-control-touch);
   }
 }
@@ -188,7 +171,7 @@
   font-size: 4.2cqw;
   font-weight: var(--sc-weight-bold);
 }
-:global([data-mantine-color-scheme='dark']) .todo {
+:global([data-theme='dark']) .todo {
   background: color-mix(in srgb, var(--sc-text) 13%, var(--sc-canvas));
 }
 .todo b {
@@ -753,7 +736,7 @@
     border-radius: var(--sc-radius-composer) var(--sc-radius-composer) 0 0;
     background: var(--sc-panel);
   }
-  :global([data-mantine-color-scheme='dark']) .firstUseSheet {
+  :global([data-theme='dark']) .firstUseSheet {
     background: color-mix(in srgb, var(--sc-text) 13%, var(--sc-canvas));
   }
   .firstUseGlyph {

@@ -1,4 +1,5 @@
-import { Button } from '@mantine/core';
+import { Button as HeroButton } from '@heroui/react/button';
+
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useLanguage } from '../../../lib/language';
 import { UnpinIcon } from '../../../ui/icons';
@@ -281,11 +282,10 @@ export function LiveSessionPin({
       >
         {pinned && (
           <div className={styles.liveSessionChrome}>
-            <Button
+            <HeroButton
+              variant="ghost"
+              size="sm"
               type="button"
-              variant="subtle"
-              size="compact-xs"
-              radius="xl"
               className={styles.surfaceIconAction}
               aria-label={t(
                 label
@@ -295,10 +295,10 @@ export function LiveSessionPin({
                     }
                   : { en: 'Unpin and pause live session', zh: '取消固定并暂停实时会话' },
               )}
-              onClick={dismiss}
+              onPress={dismiss}
             >
               <UnpinIcon size={16} />
-            </Button>
+            </HeroButton>
           </div>
         )}
         {typeof children === 'function' ? children(pinned) : children}

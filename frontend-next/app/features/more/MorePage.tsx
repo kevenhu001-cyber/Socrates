@@ -1,3 +1,4 @@
+import { Button as HeroButton } from '@heroui/react/button';
 import type { ReactElement } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router';
 import { useLanguage } from '../../lib/language';
@@ -66,7 +67,10 @@ const items: MoreItem[] = [
   {
     path: '/settings',
     title: { en: 'Settings', zh: '设置' },
-    description: { en: 'Appearance, language, models and privacy.', zh: '外观、语言、模型与隐私。' },
+    description: {
+      en: 'Appearance, language, models and privacy.',
+      zh: '外观、语言、模型与隐私。',
+    },
     Glyph: () => <GearIcon size={32} aria-hidden />,
   },
 ];
@@ -83,12 +87,7 @@ export default function MorePage() {
       </div>
       <nav className={styles.list} aria-label={t({ en: 'More sections', zh: '更多栏目' })}>
         {items.map((item) => (
-          <Link
-            key={item.path}
-            to={item.path}
-            prefetch="intent"
-            className={styles.row}
-          >
+          <Link key={item.path} to={item.path} prefetch="intent" className={styles.row}>
             <span className={styles.icon}>
               <item.Glyph />
             </span>
@@ -101,15 +100,16 @@ export default function MorePage() {
         ))}
       </nav>
       <div className={styles.searchDock}>
-        <button
+        <HeroButton
+          variant="ghost"
           type="button"
           className={styles.searchPill}
           aria-label={t({ en: 'Search', zh: '搜索' })}
-          onClick={() => (openSearch ? openSearch() : void navigate('/'))}
+          onPress={() => (openSearch ? openSearch() : void navigate('/'))}
         >
           <SearchIcon size={20} />
           <span>{t({ en: 'Search', zh: '搜索' })}</span>
-        </button>
+        </HeroButton>
       </div>
     </div>
   );

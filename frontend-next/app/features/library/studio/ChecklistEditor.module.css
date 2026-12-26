@@ -99,8 +99,8 @@
   border-color: color-mix(in srgb, var(--sc-text) 50%, transparent);
 }
 .check [role='checkbox'][data-state='checked'] {
-  background: var(--color-text-success);
-  border-color: var(--color-text-success);
+  background: var(--success-soft-foreground);
+  border-color: var(--success-soft-foreground);
 }
 /* Give the small square the row's full hit height without moving the text. */
 .check [role='checkbox']::before {

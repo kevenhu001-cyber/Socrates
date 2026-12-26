@@ -1,7 +1,8 @@
+import { Typography } from '@heroui/react/typography';
 import { settingFields } from './settingFields';
 import { useEffect, useRef, useState } from 'react';
-import { Stack, Text } from '@mantine/core';
-import { Textarea } from '@openai/apps-sdk-ui/components/Textarea';
+
+import { Textarea } from '../../ui/Fields';
 import styles from './settings.module.css';
 import { useLanguage, type Localized } from '../../lib/language';
 import { MemorySettingsSection } from './MemorySettingsSection';
@@ -139,7 +140,7 @@ export function PersonalizationSettingsSection() {
   const selectedTone = TONE_OPTIONS.find((option) => option.value === tone) ?? TONE_OPTIONS[0];
 
   return (
-    <Stack gap="md">
+    <div className="flex flex-col" style={{ gap: '1rem' }}>
       <SettingsSection
         title={t(settingFields.responses.label)}
         description={t({
@@ -147,7 +148,7 @@ export function PersonalizationSettingsSection() {
           zh: '回答语气仅对当前设备生效。',
         })}
       >
-        <Stack gap="md">
+        <div className="flex flex-col" style={{ gap: '1rem' }}>
           <div className={styles.preferenceGroup} data-slot="settings-preference-group">
             <PreferenceRow
               title={t(settingFields.responseTone.label)}
@@ -167,11 +168,11 @@ export function PersonalizationSettingsSection() {
             </PreferenceRow>
           </div>
           {deviceNotice ? (
-            <Text size="xs" c="orange">
+            <Typography.Paragraph size="xs" style={{ color: 'orange' }}>
               {deviceNotice}
-            </Text>
+            </Typography.Paragraph>
           ) : null}
-        </Stack>
+        </div>
       </SettingsSection>
 
       <SettingsSection
@@ -188,7 +189,7 @@ export function PersonalizationSettingsSection() {
           loadingLabel={t({ en: 'Loading custom instructions', zh: '正在加载自定义指令' })}
         >
           {account.data ? (
-            <Stack gap="md">
+            <div className="flex flex-col" style={{ gap: '1rem' }}>
               <div className={styles.field}>
                 <label htmlFor="settings-response-instructions">
                   {t({ en: 'How to respond', zh: '希望怎样回答' })}
@@ -238,16 +239,16 @@ export function PersonalizationSettingsSection() {
                   savedLabel={t({ en: 'Instructions saved.', zh: '指令已保存。' })}
                 />
               )}
-            </Stack>
+            </div>
           ) : (
-            <Text size="sm" c="dimmed">
+            <Typography.Paragraph size="sm" color="muted">
               {t({ en: 'Sign in to save custom instructions.', zh: '登录后可保存自定义指令。' })}
-            </Text>
+            </Typography.Paragraph>
           )}
         </QueryBoundary>
       </SettingsSection>
 
       <MemorySettingsSection />
-    </Stack>
+    </div>
   );
 }

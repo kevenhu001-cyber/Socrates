@@ -1,15 +1,11 @@
+import { Button as HeroButton } from '@heroui/react/button';
 import { sampleFunction } from '@socrates/core/visualizationMath';
 import { normalizeFunctionExpression } from '@socrates/core/visualizationNormalize';
-import { Menu, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
+
+import { useResolvedAppearance } from '../../lib/display';
+import { Menu } from '../../ui/Menu';
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import {
-  AlertIcon,
-  CheckIcon,
-  CodeIcon,
-  CopyIcon,
-  PreviewIcon,
-  ReloadIcon,
-} from '../../ui/icons';
+import { AlertIcon, CheckIcon, CodeIcon, CopyIcon, PreviewIcon, ReloadIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { FigureCard, FigureStatus } from './viz/FigureCard';
@@ -247,11 +243,7 @@ function markupDocument(source: string, dark: boolean, colors: VizFrameColors): 
   );
 }
 
-export function vizDocument(
-  language: string,
-  source: string,
-  dark: boolean,
-): string {
+export function vizDocument(language: string, source: string, dark: boolean): string {
   const colors = frameColors(dark);
   return language === 'plot'
     ? plotDocument(source, dark, colors)
@@ -348,11 +340,7 @@ function SandboxedPreview({
         return;
       }
       if (data?.type !== 'viz-ready' && data?.type !== 'viz-size') return;
-      if (
-        language !== 'plot' &&
-        typeof data.height === 'number' &&
-        Number.isFinite(data.height)
-      ) {
+      if (language !== 'plot' && typeof data.height === 'number' && Number.isFinite(data.height)) {
         const next = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(data.height) + 2));
         setHeight((current) => (Math.abs(current - next) > 2 ? next : current));
       }
@@ -393,12 +381,17 @@ function SandboxedPreview({
           <span role="alert">
             {t({ en: 'This visualization could not render.', zh: '这个可视化无法渲染。' })}
           </span>
-          <button type="button" className={styles.vizTab} onClick={onShowSource}>
+          <HeroButton
+            variant="ghost"
+            type="button"
+            className={styles.vizTab}
+            onPress={onShowSource}
+          >
             {t({ en: 'View source', zh: '查看源码' })}
-          </button>
-          <button type="button" className={styles.vizTab} onClick={onRepair}>
+          </HeroButton>
+          <HeroButton variant="ghost" type="button" className={styles.vizTab} onPress={onRepair}>
             {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-          </button>
+          </HeroButton>
         </div>
       )}
     </div>
@@ -415,7 +408,7 @@ export default function VizCard({
   source,
 }: Readonly<{ language: string; source: string }>) {
   const t = useLanguage();
-  const dark = useComputedColorScheme('light') === 'dark';
+  const dark = useResolvedAppearance() === 'dark';
   const [tick, setTick] = useState(0);
   const [showSource, setShowSource] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -488,9 +481,9 @@ export default function VizCard({
         </>
       }
     >
-      <VisuallyHidden>
+      <span className="sr-only">
         <output>{status !== 'idle' ? copyLabel : ''}</output>
-      </VisuallyHidden>
+      </span>
       {/* Inspecting source is a view change, not a reload. Keep the fitted
           document (and its form/canvas state) mounted behind the source. */}
       <div className={styles.figureViews}>

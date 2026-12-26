@@ -1,15 +1,13 @@
-import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Typography } from '@heroui/react/typography';
+
+
+import { Alert } from '../../ui/Alert';
 import { DirectoryEmpty, DirectoryHeader, DirectoryRowsSkeleton, DirectorySearch, DirectorySegments } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Alert,
-  Button,
-  Group,
-  Paper,
-  Stack,
-  Text,
-} from '@mantine/core';
+
+import { Button as HeroButton } from '@heroui/react/button';
 import { Modal } from '../../ui/Modal';
 import { useMediaQuery } from '@mantine/hooks';
 import { useNavigate, useParams } from 'react-router';
@@ -176,13 +174,13 @@ export default function TasksPage() {
     }
   };
 
-  const createButton = <SdkButton color="primary" size="lg" pill onClick={() => openCreate()}>
+  const createButton = <HeroButton size="lg" onPress={() => openCreate()}>
     <PlusIcon size={18} />
     {t({ en: 'New task', zh: '新建任务' })}
-  </SdkButton>;
+  </HeroButton>;
   return (
     <div className={directory.page} data-task-starters={showStarters || undefined}>
-      <Stack gap="lg">
+      <div className="flex flex-col" style={{ gap: "1.25rem" }}>
         {!showStarters && <DirectoryHeader
           title={t({ en: 'Scheduled tasks', zh: '定时任务' })}
           action={createButton}
@@ -191,7 +189,6 @@ export default function TasksPage() {
         {banner ? (
           <Alert
             color={banner.color}
-            variant="light"
             withCloseButton
             onClose={() => setBanner(null)}
             icon={banner.color === 'red' ? <AlertIcon size={18} /> : <ScheduledIcon size={18} />}
@@ -201,22 +198,22 @@ export default function TasksPage() {
         ) : null}
 
         {hasTasks ? (
-          <Group className={directory.toolbar}>
+          <div className={["flex items-center flex-wrap gap-4", directory.toolbar].filter(Boolean).join(' ')}>
             <DirectorySearch label={t({ en: 'Search tasks', zh: '搜索任务' })} value={query} onChange={setQuery} />
             <DirectorySegments value={scope} onChange={changeScope}
               aria-label={t({ en: 'Task filter', zh: '任务筛选' })}>
               <DirectorySegments.Option value="all">{t({ en: 'All', zh: '全部' })}</DirectorySegments.Option>
               <DirectorySegments.Option value="active">{t({ en: 'Active', zh: '运行中' })}</DirectorySegments.Option>
             </DirectorySegments>
-          </Group>
+          </div>
         ) : null}
 
         {tasks.isPending ? (
           <DirectoryRowsSkeleton label={t({ en: 'Loading tasks', zh: '正在加载任务' })} />
         ) : tasks.error ? (
-          <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
-            <Stack gap="sm" align="flex-start">
-              <Text size="sm">
+          <Alert color="red" icon={<AlertIcon size={18} />}>
+            <div className="flex flex-col" style={{ gap: "0.75rem", alignItems: "flex-start" }}>
+              <Typography.Paragraph size="sm">
                 {readErrorMessage(
                   tasks.error,
                   t({
@@ -224,14 +221,14 @@ export default function TasksPage() {
                     zh: '任务加载失败。如果尚未登录，请登录后重试。',
                   }),
                 )}
-              </Text>
-              <Button size="xs" variant="light" onClick={() => void tasks.refetch()}>
+              </Typography.Paragraph>
+              <HeroButton variant="secondary" size="sm" onPress={() => void tasks.refetch()}>
                 {t({ en: 'Retry', zh: '重试' })}
-              </Button>
-            </Stack>
+              </HeroButton>
+            </div>
           </Alert>
         ) : !hasTasks ? (
-          <Stack gap={0} maw={560} w="100%" mx="auto">
+          <div className="flex flex-col" style={{ gap: 0, maxWidth: 560, width: "100%", marginInline: "auto" }}>
             <EmptyState
               size={showStarters ? 'page' : 'panel'}
               headingLevel={showStarters ? 1 : 2}
@@ -247,22 +244,22 @@ export default function TasksPage() {
             <div className={directory.starterGroup}>
               {TASK_TEMPLATES.map((preset) => {
                 const TemplateIcon = templateIcons[preset.icon];
-                return <Paper key={preset.id} component="button" type="button" onClick={() => openCreate(preset)}
-                  className={directory.starter} radius={0}>
-                  <Group wrap="nowrap">
+                return <HeroButton key={preset.id} variant="ghost" onPress={() => openCreate(preset)}
+                  className={directory.starter}>
+                  <div className="flex items-center gap-4" style={{ flexWrap: "nowrap" }}>
                     <span className={directory.starterIcon} aria-hidden="true">
                       <TemplateIcon size={19} />
                     </span>
-                    <Stack gap={3} flex={1} className={directory.starterText}>
-                      <Text fw={600}>{t(preset.title)}</Text>
-                      <Text size="sm" c="dimmed">{t(preset.description)}</Text>
-                    </Stack>
-                  </Group>
-                </Paper>;
+                    <div className={["flex flex-col", directory.starterText].filter(Boolean).join(' ')} style={{ gap: 3, flex: 1 }}>
+                      <Typography.Paragraph style={{ fontWeight: 600 }}>{t(preset.title)}</Typography.Paragraph>
+                      <Typography.Paragraph size="sm" color="muted">{t(preset.description)}</Typography.Paragraph>
+                    </div>
+                  </div>
+                </HeroButton>;
               })}
             </div>
-            {showStarters && <Group justify="center" mt="lg">{createButton}</Group>}
-          </Stack>
+            {showStarters && <div className="flex items-center flex-wrap gap-4" style={{ marginTop: "1.25rem", justifyContent: "center" }}>{createButton}</div>}
+          </div>
         ) : visibleTasks.length === 0 ? (
           <DirectoryEmpty
             icon={searching ? <SearchIcon size={24} /> : <ScheduledIcon size={24} />}
@@ -275,19 +272,17 @@ export default function TasksPage() {
                   en: 'Paused and completed tasks are hidden here. Switch to All to see them.',
                   zh: '已暂停和已完成的任务不在此列出，切换到“全部”即可查看。',
                 })}
-            action={<Button
-              variant="light"
-              size="xs"
-              onClick={() => {
+            action={<HeroButton variant="secondary" size="sm"
+              onPress={() => {
                 setQuery('');
                 changeScope('all');
               }}
             >
               {t({ en: 'Clear filters', zh: '清除筛选' })}
-            </Button>}
+            </HeroButton>}
           />
         ) : (
-          <Stack gap={0}>
+          <div className="flex flex-col" style={{ gap: 0 }}>
             {visibleTasks.map((task) => (
               <TaskRow
                 key={task.id}
@@ -300,9 +295,9 @@ export default function TasksPage() {
                 onDelete={setDeleteTarget}
               />
             ))}
-          </Stack>
+          </div>
         )}
-      </Stack>
+      </div>
 
       <TaskFormModal
         opened={formOpen}
@@ -322,22 +317,22 @@ export default function TasksPage() {
         title={t({ en: 'Delete this task?', zh: '删除此任务？' })}
         centered
       >
-        <Stack gap="md">
-          <Text size="sm">
+        <div className="flex flex-col" style={{ gap: "1rem" }}>
+          <Typography.Paragraph size="sm">
             {t({
               en: 'This removes the scheduled task. Past run results stay in your chats. This cannot be undone.',
               zh: '这会删除计划任务；历史运行结果仍保留在对话中。此操作无法撤销。',
             })}
-          </Text>
-          <Group justify="flex-end">
-            <Button variant="light" onClick={() => setDeleteTarget(null)}>
+          </Typography.Paragraph>
+          <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: "flex-end" }}>
+            <HeroButton variant="secondary" onPress={() => setDeleteTarget(null)}>
               {t({ en: 'Cancel', zh: '取消' })}
-            </Button>
-            <Button color="red" loading={deleteTask.isPending} onClick={() => void confirmDelete()}>
+            </HeroButton>
+            <HeroButton variant="danger" isPending={deleteTask.isPending} onPress={() => void confirmDelete()}>{deleteTask.isPending ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Delete task', zh: '删除任务' })}
-            </Button>
-          </Group>
-        </Stack>
+            </HeroButton>
+          </div>
+        </div>
       </Modal>
     </div>
   );

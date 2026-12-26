@@ -10,7 +10,7 @@ made read [`docs/adr/`](docs/adr/README.md). Subtrees with their own contract:
 
 | Path | What it is | Verify with |
 |---|---|---|
-| `frontend-next/` | **Current production frontend** — React Router SPA (Mantine + TanStack Query + assistant-ui). `deploy.sh` builds it. "The frontend" means this tree. | `cd frontend-next && npm run typecheck && npm run lint && npm test` |
+| `frontend-next/` | **Current production frontend** — React Router SPA (HeroUI v3 + TanStack Query + assistant-ui). `deploy.sh` builds it. "The frontend" means this tree. | `cd frontend-next && npm run typecheck && npm run lint && npm test` |
 | `server/` | Express API, Drizzle/PostgreSQL, LLM + tool execution, Python sandbox. Entry `src/index.runtime.ts` (`index.js` is a systemd shim). `routes/` = HTTP, `services/` = domain (must not import HTTP composition), `lib/` = neutral primitives. Single test file: `node --import tsx --import ./scripts/test-env.mjs --test test/<file>`; `npm run test:db:memory` runs PGlite suites. | `npm run typecheck`, `npm run lint:boundaries` |
 | `packages/` | Shared TS packages (`@socrates/core`, `contracts`, `theme`, `ui`), published by path, DOM-free. `packages/core/src/toolRun.ts` is the single tool-run lifecycle — do not add alternate engines. | root `npm run lint` guards |
 | `apps/socrates-android/` | Kotlin + Compose client on the same `/api/v2`; preserve wire compatibility including unknown session/message fields. | `./gradlew assembleDebug testDebugUnitTest lintDebug` |

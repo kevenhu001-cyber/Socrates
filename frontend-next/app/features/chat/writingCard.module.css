@@ -17,7 +17,7 @@
   color: var(--doc-ink);
 }
 
-:global([data-mantine-color-scheme='dark']) .result {
+:global([data-theme='dark']) .result {
   --doc-surface: var(--sc-desktop-doc, #303030);
   --doc-ink: #eaeaea;
   --doc-muted: #b7b7b7;
@@ -211,7 +211,7 @@
   font-weight: 400;
 }
 
-:global([data-mantine-color-scheme='dark']) .expandedBody .keyPhrase {
+:global([data-theme='dark']) .expandedBody .keyPhrase {
   color: var(--sc-desktop-highlight, #6fa3f2);
 }
 

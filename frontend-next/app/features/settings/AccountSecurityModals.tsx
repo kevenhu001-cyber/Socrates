@@ -1,6 +1,12 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Group, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
+
+import { Alert } from '../../ui/Alert';
+
+import { PasswordInput, TextInput } from '../../ui/Fields';
 import { Modal } from '../../ui/Modal';
 import { AlertIcon } from '../../ui/icons';
 import { api } from '../../lib/api';
@@ -92,13 +98,13 @@ export function ChangePasswordModal({
           void submit();
         }}
       >
-        <Stack gap="md">
-          <Text size="sm" c="dimmed">
+        <div className="flex flex-col" style={{ gap: '1rem' }}>
+          <Typography.Paragraph size="sm" color="muted">
             {t({
               en: 'Changing your password signs out every other device.',
               zh: '更改密码后，其他设备会被退出登录。',
             })}
-          </Text>
+          </Typography.Paragraph>
           <PasswordInput
             variant="filled"
             label={t({ en: 'Current password', zh: '当前密码' })}
@@ -125,19 +131,20 @@ export function ChangePasswordModal({
             onChange={(event) => setConfirmPassword(event.currentTarget.value)}
           />
           {error ? (
-            <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
+            <Alert color="red" icon={<AlertIcon size={18} />}>
               {error}
             </Alert>
           ) : null}
-          <Group justify="flex-end">
-            <Button variant="subtle" onClick={close} disabled={pending}>
+          <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
+            <HeroButton variant="ghost" onPress={close} isDisabled={pending}>
               {t({ en: 'Cancel', zh: '取消' })}
-            </Button>
-            <Button type="submit" loading={pending} disabled={!oldPassword || !newPassword}>
+            </HeroButton>
+            <HeroButton type="submit" isPending={pending} isDisabled={!oldPassword || !newPassword}>
+              {pending ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Change password', zh: '更改密码' })}
-            </Button>
-          </Group>
-        </Stack>
+            </HeroButton>
+          </div>
+        </div>
       </form>
     </Modal>
   );
@@ -178,27 +185,28 @@ export function SignOutModal({ opened, onClose }: { opened: boolean; onClose: ()
       title={t({ en: 'Sign out?', zh: '退出登录？' })}
       centered
     >
-      <Stack gap="md">
-        <Text size="sm">
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
+        <Typography.Paragraph size="sm">
           {t({
             en: 'You will need to sign in again on this device. Other devices stay signed in.',
             zh: '此设备需要重新登录，其他设备仍保持登录。',
           })}
-        </Text>
+        </Typography.Paragraph>
         {error ? (
-          <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
+          <Alert color="red" icon={<AlertIcon size={18} />}>
             {error}
           </Alert>
         ) : null}
-        <Group justify="flex-end">
-          <Button variant="subtle" onClick={onClose} disabled={pending}>
+        <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
+          <HeroButton variant="ghost" onPress={onClose} isDisabled={pending}>
             {t({ en: 'Cancel', zh: '取消' })}
-          </Button>
-          <Button loading={pending} onClick={() => void submit()}>
+          </HeroButton>
+          <HeroButton isPending={pending} onPress={() => void submit()}>
+            {pending ? <HeroSpinner size="sm" color="current" /> : null}
             {t({ en: 'Sign out', zh: '退出登录' })}
-          </Button>
-        </Group>
-      </Stack>
+          </HeroButton>
+        </div>
+      </div>
     </Modal>
   );
 }
@@ -254,8 +262,8 @@ export function DeleteAccountModal({
       title={t({ en: 'Delete account permanently?', zh: '永久删除账户？' })}
       centered
     >
-      <Stack gap="md">
-        <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
+        <Alert color="red" icon={<AlertIcon size={18} />}>
           {t({
             en: 'This deletes your account, chats, memories, files, projects, and saved API keys. It cannot be undone.',
             zh: '这会删除你的账户、对话、记忆、文件、项目和已保存的 API 密钥，且无法撤销。',
@@ -269,19 +277,25 @@ export function DeleteAccountModal({
           onChange={(event) => setConfirmation(event.currentTarget.value)}
         />
         {error ? (
-          <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
+          <Alert color="red" icon={<AlertIcon size={18} />}>
             {error}
           </Alert>
         ) : null}
-        <Group justify="flex-end">
-          <Button variant="subtle" onClick={close} disabled={pending}>
+        <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
+          <HeroButton variant="ghost" onPress={close} isDisabled={pending}>
             {t({ en: 'Cancel', zh: '取消' })}
-          </Button>
-          <Button color="red" loading={pending} disabled={!canDelete} onClick={() => void submit()}>
+          </HeroButton>
+          <HeroButton
+            variant="danger"
+            isPending={pending}
+            isDisabled={!canDelete}
+            onPress={() => void submit()}
+          >
+            {pending ? <HeroSpinner size="sm" color="current" /> : null}
             {t({ en: 'Delete account', zh: '删除账户' })}
-          </Button>
-        </Group>
-      </Stack>
+          </HeroButton>
+        </div>
+      </div>
     </Modal>
   );
 }

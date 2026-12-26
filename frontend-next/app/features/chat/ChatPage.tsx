@@ -1,3 +1,7 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Link as HeroLink } from '@heroui/react/link';
+import { Typography } from '@heroui/react/typography';
 import {
   AssistantRuntimeProvider,
   AuiIf,
@@ -8,23 +12,16 @@ import {
   useAuiState,
   useThreadViewportStore,
 } from '@assistant-ui/react';
-import {
-  Alert,
-  Anchor,
-  Button,
-  Center,
-  Drawer,
-  Group,
-  Menu,
-  Radio,
-  Stack,
-  Text,
-  Textarea,
-  Title,
-} from '@mantine/core';
+
+import { Drawer } from '../../ui/Drawer';
+import { Menu } from '../../ui/Menu';
+import { Alert } from '../../ui/Alert';
+import { Button, Button as SdkButton } from '../../ui/Button';
+import { Radio } from '../../ui/ChoiceControls';
+import { Textarea } from '../../ui/Fields';
 import { Modal } from '../../ui/Modal';
-import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { Collapsible } from 'radix-ui';
+
+import { Disclosure } from '@heroui/react/disclosure';
 import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -59,7 +56,7 @@ import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
 import { Skeleton } from '../../ui/Skeleton';
 import { toast } from '../../ui/toast';
-import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
+import { shouldReduceMotion } from '../../lib/motionPreference';
 import { motion } from '../../lib/theme';
 import { HistoryReveal } from './HistoryReveal';
 import { IconButton } from '../../ui/IconButton';
@@ -215,7 +212,6 @@ export default function ChatPage() {
         <Button
           component={Link}
           to={`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`}
-          radius="xl"
         >
           {t({ en: 'Sign in to start', zh: '登录以开始' })}
         </Button>
@@ -224,9 +220,9 @@ export default function ChatPage() {
   }
   if (session.error)
     return (
-      <Center h="100%" p="md">
+      <div className="flex items-center justify-center" style={{ padding: '1rem', height: '100%' }}>
         <Alert color="red">{session.error.message}</Alert>
-      </Center>
+      </div>
     );
   const draftKey = `${search.get('project') ?? 'new'}#${draftGen}`;
   const baseKey = `${account.data.id}:${chatId ?? draftKey}:${incognito ? 'incognito' : 'standard'}`;
@@ -271,9 +267,14 @@ function HomeTitle({ signedIn = false }: { signedIn?: boolean }) {
       : t({ en: 'What would you like to talk about?', zh: '今天想聊点什么？' });
   return (
     <div className={styles.homeGreeting}>
-      <Title key={invitation} ref={markModeEntrance} order={1} className={styles.homeTitle}>
+      <Typography.Heading
+        level={1}
+        className={styles.homeTitle}
+        key={invitation}
+        ref={markModeEntrance}
+      >
         {invitation}
-      </Title>
+      </Typography.Heading>
     </div>
   );
 }
@@ -368,9 +369,9 @@ function ThreadHeader({
       );
     return createPortal(
       <>
-        <Title order={1} className={styles.mobileThreadTitle}>
+        <Typography.Heading level={1} className={styles.mobileThreadTitle}>
           {title}
-        </Title>
+        </Typography.Heading>
         <div className={styles.mobileThreadBar} data-thread-actions>
           <IconButton
             className={styles.threadNewChat}
@@ -382,7 +383,7 @@ function ThreadHeader({
           >
             <NewChatIcon size={16} />
           </IconButton>
-          <Menu position="bottom-end" width={244} returnFocus={!findOpen}>
+          <Menu position="bottom-end" width={244}>
             <Menu.Target>
               <button
                 type="button"
@@ -396,9 +397,17 @@ function ThreadHeader({
             </Menu.Target>
             <Menu.Dropdown className={styles.messageActionMenu} data-conversation-menu>
               <Menu.Label className={styles.threadMenuTitle}>
-                <Text size="sm" lineClamp={2}>
+                <Typography.Paragraph
+                  size="sm"
+                  style={{
+                    display: '-webkit-box',
+                    overflow: 'hidden',
+                    WebkitBoxOrient: 'vertical',
+                    WebkitLineClamp: 2,
+                  }}
+                >
                   {title}
-                </Text>
+                </Typography.Paragraph>
               </Menu.Label>
               {parentPath && (
                 <Menu.Item component={Link} to={parentPath} leftSection={<BranchIcon size={16} />}>
@@ -436,7 +445,10 @@ function ThreadHeader({
   return (
     <header className={styles.threadHeader} data-chat-header>
       {!session && (
-        <Group gap={4} wrap="nowrap" className={styles.threadActions}>
+        <div
+          className={['flex items-center', styles.threadActions].filter(Boolean).join(' ')}
+          style={{ gap: 4, flexWrap: 'nowrap' }}
+        >
           <IconButton
             aria-label={incognitoLabel}
             title={incognitoLabel}
@@ -447,12 +459,12 @@ function ThreadHeader({
           </IconButton>
           {workspaceButton}
           {outputsButton}
-        </Group>
+        </div>
       )}
       {session && (
         <>
-          <Title order={1} className={styles.threadTitle}>
-            <Menu position="bottom-start" returnFocus={!findOpen}>
+          <Typography.Heading level={1} className={styles.threadTitle}>
+            <Menu position="bottom-start">
               <Menu.Target>
                 <button
                   type="button"
@@ -492,8 +504,11 @@ function ThreadHeader({
                 )}
               </Menu.Dropdown>
             </Menu>
-          </Title>
-          <Group gap={4} wrap="nowrap" className={styles.threadActions}>
+          </Typography.Heading>
+          <div
+            className={['flex items-center', styles.threadActions].filter(Boolean).join(' ')}
+            style={{ gap: 4, flexWrap: 'nowrap' }}
+          >
             {workspaceButton}
             {findButton}
             {outputsButton}
@@ -507,7 +522,7 @@ function ThreadHeader({
                 <ShareIcon size={20} />
               </IconButton>
             )}
-          </Group>
+          </div>
         </>
       )}
     </header>
@@ -999,7 +1014,10 @@ function CanvasPanel({
   const t = useLanguage();
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const body = (
-    <Stack gap="md" className={styles.canvasStack}>
+    <div
+      className={['flex flex-col', styles.canvasStack].filter(Boolean).join(' ')}
+      style={{ gap: '1rem' }}
+    >
       <Textarea
         variant="unstyled"
         aria-label={t({ en: 'Draft', zh: '草稿' })}
@@ -1012,31 +1030,25 @@ function CanvasPanel({
       />
       {saveError && <Alert color="red">{saveError.message}</Alert>}
       {saved && (
-        <Text component="output" size="sm" className="scTextSuccess">
+        <output className={['text-sm', 'scTextSuccess'].filter(Boolean).join(' ')}>
           {t({ en: 'Saved to your library.', zh: '已存入资料空间。' })}
-        </Text>
+        </output>
       )}
-      <Group gap="xs" justify="end">
-        <SdkButton
-          color="secondary"
-          variant="ghost"
-          size="sm"
-          disabled={!text.trim()}
-          onClick={onAsk}
-        >
+      <div className="flex items-center flex-wrap" style={{ gap: '0.5rem', justifyContent: 'end' }}>
+        <HeroButton variant="ghost" size="sm" isDisabled={!text.trim()} onPress={onAsk}>
           {t({ en: 'Ask AI about this', zh: '向 AI 提问' })}
-        </SdkButton>
-        <SdkButton
-          color="primary"
+        </HeroButton>
+        <HeroButton
           size="sm"
-          disabled={!text.trim() || incognito}
-          loading={saving}
-          onClick={onSave}
+          isDisabled={!text.trim() || incognito}
+          isPending={saving}
+          onPress={onSave}
         >
+          {saving ? <HeroSpinner size="sm" color="current" /> : null}
           {t({ en: 'Save to library', zh: '存入资料空间' })}
-        </SdkButton>
-      </Group>
-    </Stack>
+        </HeroButton>
+      </div>
+    </div>
   );
   if (mobile) {
     return (
@@ -1055,9 +1067,9 @@ function CanvasPanel({
     <div className={styles.canvasTrack} inert={!opened} aria-hidden={!opened || undefined}>
       <aside className={styles.canvasPanel} aria-label={t({ en: 'Canvas', zh: '画布' })}>
         <header className={styles.canvasHeader}>
-          <Text size="sm" fw={600}>
+          <Typography.Paragraph size="sm" style={{ fontWeight: 600 }}>
             {t({ en: 'Canvas', zh: '画布' })}
-          </Text>
+          </Typography.Paragraph>
           <IconButton
             compact
             onClick={onClose}
@@ -1160,7 +1172,7 @@ function TurnNotices({
   return (
     <>
       {conversation.offline && (
-        <Alert color="yellow" variant="light" role="alert" mb="sm">
+        <Alert color="yellow" role="alert" mb="sm">
           {t({
             en: 'You are offline. Sending is paused; your draft is kept on this device.',
             zh: '当前离线，发送已暂停；草稿会保存在本机。',
@@ -1168,7 +1180,7 @@ function TurnNotices({
         </Alert>
       )}
       {conversation.retryNotice && (
-        <Alert component="output" color="gray" variant="light" mb="sm">
+        <Alert component="output" color="gray" mb="sm">
           {t({
             en: `Connection hiccup — retrying (${conversation.retryNotice.attempt}/${conversation.retryNotice.maxAttempts})…`,
             zh: `连接波动，正在重试（${conversation.retryNotice.attempt}/${conversation.retryNotice.maxAttempts}）…`,
@@ -1176,7 +1188,7 @@ function TurnNotices({
         </Alert>
       )}
       {conversation.approvalWaiting && (
-        <Alert color="yellow" variant="light" role="alert" mb="sm">
+        <Alert color="yellow" role="alert" mb="sm">
           {t({
             en: 'A tool is waiting for approval before it can run.',
             zh: '有一个工具正在等待批准后才能运行。',
@@ -1184,7 +1196,7 @@ function TurnNotices({
         </Alert>
       )}
       {conversation.speedFallback && (
-        <Alert component="output" color="gray" variant="light" mb="sm">
+        <Alert component="output" color="gray" mb="sm">
           {t({
             en: 'This model does not support Fast mode, so this reply is using Standard speed.',
             zh: '当前模型不支持快速模式，本次回复已按标准速度生成。',
@@ -1213,16 +1225,16 @@ function QueueBanner({
   const pendingText = (item: QueuedPrompt) =>
     item.text.trim() || item.attachments[0]?.name || t({ en: 'Attachment', zh: '附件' });
   return (
-    <Collapsible.Root className={`${styles.queueBanner} ${composerUi.queue}`} data-slot="queue">
+    <Disclosure className={`${styles.queueBanner} ${composerUi.queue}`} data-slot="queue">
       <div className={composerUi.queueHead}>
-        <Collapsible.Trigger className={composerUi.queueTrigger}>
+        <Disclosure.Trigger className={composerUi.queueTrigger}>
           <StackIcon size={16} aria-hidden />
           <output className={styles.queueLabel}>
             <span>{t({ en: `${count} queued`, zh: `${count} 条排队` })}</span>
             <strong dir="auto">{pendingText(head)}</strong>
           </output>
           <ChevronDownIcon size={14} className={composerUi.queueChevron} aria-hidden />
-        </Collapsible.Trigger>
+        </Disclosure.Trigger>
         <IconButton
           compact
           className={composerUi.queueQuickRemove}
@@ -1232,7 +1244,7 @@ function QueueBanner({
           <XmarkIcon size={14} aria-hidden />
         </IconButton>
       </div>
-      <Collapsible.Content className={composerUi.queueDetails}>
+      <Disclosure.Content className={composerUi.queueDetails}>
         <ol
           className={composerUi.queueList}
           aria-label={t({ en: 'Queued messages', zh: '排队消息' })}
@@ -1242,9 +1254,9 @@ function QueueBanner({
               <span className={composerUi.queueText} title={pendingText(item)} dir="auto">
                 {pendingText(item)}
               </span>
-              <SdkButton color="secondary" variant="ghost" size="sm" onClick={() => onRecall(item)}>
+              <HeroButton variant="ghost" size="sm" onPress={() => onRecall(item)}>
                 {t({ en: 'Edit', zh: '编辑' })}
-              </SdkButton>
+              </HeroButton>
               <IconButton
                 compact
                 onClick={() => onRemove(item.id)}
@@ -1256,18 +1268,12 @@ function QueueBanner({
           ))}
         </ol>
         {count > 1 && (
-          <SdkButton
-            color="secondary"
-            variant="ghost"
-            size="sm"
-            className={composerUi.queueClear}
-            onClick={onClear}
-          >
+          <HeroButton variant="ghost" size="sm" className={composerUi.queueClear} onPress={onClear}>
             {t({ en: 'Clear all', zh: '全部清除' })}
-          </SdkButton>
+          </HeroButton>
         )}
-      </Collapsible.Content>
-    </Collapsible.Root>
+      </Disclosure.Content>
+    </Disclosure>
   );
 }
 
@@ -1883,14 +1889,17 @@ function ConversationComposer({
               color="secondary"
               variant="ghost"
               uniform
-              pill
               className={styles.composerExpand}
               data-composer-expand
               aria-label={
-                expandedComposer ? t({ en: 'Collapse', zh: '收起' }) : t({ en: 'Expand', zh: '展开' })
+                expandedComposer
+                  ? t({ en: 'Collapse', zh: '收起' })
+                  : t({ en: 'Expand', zh: '展开' })
               }
               title={
-                expandedComposer ? t({ en: 'Collapse', zh: '收起' }) : t({ en: 'Expand', zh: '展开' })
+                expandedComposer
+                  ? t({ en: 'Collapse', zh: '收起' })
+                  : t({ en: 'Expand', zh: '展开' })
               }
               onClick={(event) => {
                 event.stopPropagation();
@@ -1909,21 +1918,21 @@ function ConversationComposer({
           </div>
           <div className={styles.composerContext}>
             {selectedConnectors.map((connector) => (
-              <Button
-                size="compact-sm"
-                variant="subtle"
+              <HeroButton
+                variant="ghost"
+                size="sm"
                 key={connector.id}
                 className={`${styles.composerChip} ${styles.contextChip}`}
-                leftSection={<ConnectorIcon id={connector.id} />}
-                rightSection={<XmarkIcon size={12} />}
                 aria-label={t({
                   en: `Remove ${connector.name} from next message`,
                   zh: `不在下一条消息中使用 ${connector.name}`,
                 })}
-                onClick={() => toggleConnector(connector)}
+                onPress={() => toggleConnector(connector)}
               >
+                {<ConnectorIcon id={connector.id} />}
                 {connector.name}
-              </Button>
+                {<XmarkIcon size={12} />}
+              </HeroButton>
             ))}
           </div>
           <div className={styles.composerOptions}>
@@ -1953,7 +1962,6 @@ function ConversationComposer({
                   color="primary"
                   size="lg"
                   uniform
-                  pill
                   className={styles.sendButton}
                   data-generating
                   onClick={(event) => {
@@ -1980,34 +1988,42 @@ function ConversationComposer({
             <AuiIf condition={(state) => !state.thread.isRunning && !state.composer.submission}>
               {draft.trim() || attachmentCount > 0 || rejectedAttachments ? (
                 <ComposerPrimitive.Send asChild disabled={rejectedAttachments}>
-                  <SdkButton
-                    color="primary"
+                  <HeroButton
                     size="lg"
-                    uniform
-                    pill
+                    isIconOnly
                     className={styles.sendButton}
                     aria-label={t({ en: 'Send message', zh: '发送消息' })}
                   >
                     <ComposerSendIcon size={20} data-no-autosize />
-                  </SdkButton>
+                  </HeroButton>
                 </ComposerPrimitive.Send>
               ) : (
-                <SdkButton
-                  color="primary"
+                <HeroButton
                   size="lg"
-                  uniform
-                  pill
+                  isIconOnly
                   className={styles.sendButton}
-                  disabled
+                  isDisabled
                   aria-label={t({ en: 'Send message', zh: '发送消息' })}
                 >
                   <ComposerSendIcon size={20} data-no-autosize />
-                </SdkButton>
+                </HeroButton>
               )}
             </AuiIf>
           </div>
         </ComposerPrimitive.Root>
       </ComposerPrimitive.AttachmentDropzone>
+      {starter && !draft.trim() && !attachmentCount && !conversation.running && (
+        <HeroButton
+          variant="ghost"
+          size="sm"
+          onPress={() => {
+            setComposerText(root.current, t(starter.example));
+            root.current?.querySelector('textarea')?.focus({ preventScroll: true });
+          }}
+        >
+          {t(starter.example)}
+        </HeroButton>
+      )}
       <ComposerConnectors
         opened={connectorsOpened}
         onClose={connectorsDisclosure.close}
@@ -2028,9 +2044,12 @@ function ConversationComposer({
           <ModelLookupNotice action={modelLoadFailure} />
         </div>
       ) : disabled ? (
-        <Anchor component={Link} to="/settings/models" size="sm" className={styles.configureModel}>
+        <HeroLink
+          href="/settings/models"
+          className={['text-sm', styles.configureModel].filter(Boolean).join(' ')}
+        >
           {t({ en: 'Configure a model to send messages', zh: '配置模型后即可发送消息' })}
-        </Anchor>
+        </HeroLink>
       ) : null}
     </div>
   );
@@ -2139,12 +2158,6 @@ function presetForDirective(directive: string | null) {
   );
 }
 
-const toolsTransition = {
-  in: { opacity: 1, transform: 'none' },
-  out: { opacity: 0, transform: 'translateY(var(--tool-menu-nudge, -4px))' },
-  transitionProperty: 'opacity, transform',
-};
-
 function AttachmentMenu({
   addLibraryFile,
   userId,
@@ -2169,7 +2182,6 @@ function AttachmentMenu({
   const t = useLanguage();
   const [open, { open: show, close }] = useDisclosure(false);
   const mobile = useMediaQuery('(max-width: 47.999em)');
-  const reduceMotion = useMotionSuppressed();
   const aui = useAui();
   const emptyThread = useAuiState((state) => state.thread.isEmpty);
   const research = presetForDirective(directive)?.id === 'research';
@@ -2297,7 +2309,7 @@ function AttachmentMenu({
     const composer = toolsTrigger.current?.closest('[data-composer-root]');
     requestAnimationFrame(() => composer?.querySelector('textarea')?.focus());
   }
-  /* Use Mantine's actual radio role. Clicking the active mode again clears it. */
+  /* Activating the selected mode again clears the directive. */
   const preset = (id: (typeof MODE_PRESETS)[number]['id']) => {
     const item = MODE_PRESETS.find((entry) => entry.id === id)!;
     const instruction = t(item.instruction);
@@ -2450,38 +2462,15 @@ function AttachmentMenu({
       />
       <Menu
         position={placement?.position ?? 'top-start'}
-        floatingStrategy={mobile ? 'fixed' : 'absolute'}
-        alignItemsLabels="none"
-        checkIcon={<CheckIcon size={16} aria-hidden />}
         opened={toolsOpen}
         onChange={setToolsOpen}
         offset={placement?.offset ?? 4}
-        transitionProps={{
-          transition: toolsTransition,
-          duration: reduceMotion ? 0 : motion.fast,
-          exitDuration: reduceMotion ? 0 : motion.micro,
-          timingFunction: 'var(--sc-ease-out)',
-        }}
         onOpen={measureMenuAnchor}
-        middlewares={{
-          flip: false,
-          shift: { padding: mobile ? 7 : 16 },
-          size: {
-            padding: mobile ? { top: 52, bottom: 12 } : 12,
-            apply: ({ availableHeight, elements }) => {
-              elements.floating.style.setProperty(
-                '--tool-menu-available',
-                `${Math.max(0, availableHeight)}px`,
-              );
-            },
-          },
-        }}
         width={placement?.width}
         classNames={{
           dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
           itemIndicator: styles.menuChecked,
         }}
-        withInitialFocusPlaceholder={false}
         styles={{
           dropdown: {
             backgroundColor: 'var(--sc-tool-menu-bg)',
@@ -2491,18 +2480,16 @@ function AttachmentMenu({
         }}
       >
         <Menu.Target>
-          <SdkButton
-            ref={toolsTrigger}
-            color="secondary"
+          <HeroButton
             variant="ghost"
             size="lg"
-            uniform
-            pill
+            ref={toolsTrigger}
+            isIconOnly
             className={styles.composerIconButton}
             aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
           >
             <ComposerPlusIcon size={20} />
-          </SdkButton>
+          </HeroButton>
         </Menu.Target>
         <Menu.Dropdown
           ref={dropdownRef}
@@ -2510,14 +2497,12 @@ function AttachmentMenu({
           data-composer-popup
           data-overflow={menuOverflow || undefined}
           onScroll={syncMenuOverflow}
+          aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
+          menuClassName={mobile ? styles.mobileToolsList : styles.desktopToolsList}
         >
           {mobile ? (
             /* Keep the full row tappable around the compact glyph and label. */
-            <div
-              className={styles.mobileToolsList}
-              role="group"
-              aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
-            >
+            <>
               <Menu.Label className={styles.menuGroupLabel}>
                 {t({ en: 'Add to chat', zh: '添加到对话' })}
               </Menu.Label>
@@ -2550,14 +2535,10 @@ function AttachmentMenu({
               {workspaceItem}
               {connectedAppsItem}
               {templatesItem}
-            </div>
+            </>
           ) : (
             /* Show inline hints as space allows. */
-            <div
-              className={styles.desktopToolsList}
-              role="group"
-              aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
-            >
+            <>
               <Menu.Label className={styles.menuGroupLabel}>
                 {t({ en: 'Add to chat', zh: '添加到对话' })}
               </Menu.Label>
@@ -2589,7 +2570,7 @@ function AttachmentMenu({
               {connectedAppsItem}
               {templatesItem}
               {workspaceItem}
-            </div>
+            </>
           )}
         </Menu.Dropdown>
       </Menu>
@@ -2676,7 +2657,7 @@ function ShareConversation({
       styles={{ header: { marginBottom: 0, paddingBottom: 'var(--sc-sp-3)' } }}
       closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
     >
-      <Stack gap="md">
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
         {share.isPending && (
           <Spinner
             size={18}
@@ -2691,11 +2672,14 @@ function ShareConversation({
         )}
         {href ? (
           <>
-            <Text size="sm" c="dimmed">
+            <Typography.Paragraph size="sm" color="muted">
               {accessDescription}
-            </Text>
-            <Group justify="space-between" wrap="nowrap" gap="xs" className={styles.shareLinkRow}>
-              <Anchor
+            </Typography.Paragraph>
+            <div
+              className={['flex items-center', styles.shareLinkRow].filter(Boolean).join(' ')}
+              style={{ gap: '0.5rem', justifyContent: 'space-between', flexWrap: 'nowrap' }}
+            >
+              <HeroLink
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -2704,7 +2688,7 @@ function ShareConversation({
                 <LinkIcon size={18} aria-hidden />
                 {t({ en: 'Open share link', zh: '打开分享链接' })}
                 <ExternalLinkIcon size={14} aria-hidden />
-              </Anchor>
+              </HeroLink>
               <Menu position="bottom-end" width={192}>
                 <Menu.Target>
                   <IconButton aria-label={t({ en: 'Manage link', zh: '管理链接' })} loading={busy}>
@@ -2730,17 +2714,16 @@ function ShareConversation({
                   </Menu.Item>
                 </Menu.Dropdown>
               </Menu>
-            </Group>
-            <SdkButton
-              color="primary"
+            </div>
+            <HeroButton
               size="lg"
-              block
-              disabled={busy}
-              onClick={() => void copy(new URL(href, window.location.href).href)}
+              fullWidth
+              isDisabled={busy}
+              onPress={() => void copy(new URL(href, window.location.href).href)}
             >
               {status === 'copied' ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
               <span aria-live="polite">{copyLabel}</span>
-            </SdkButton>
+            </HeroButton>
           </>
         ) : (
           share.data && (
@@ -2751,9 +2734,8 @@ function ShareConversation({
                 value={visibility}
                 onChange={(value) => chooseVisibility(value)}
               >
-                <Stack gap="lg" mt="sm">
+                <div className="flex flex-col" style={{ gap: '1.25rem', marginTop: '0.75rem' }}>
                   <Radio
-                    size="xs"
                     value="unlisted"
                     label={t({ en: 'Anyone with the link', zh: '任何拥有链接的人' })}
                     description={t({
@@ -2762,7 +2744,6 @@ function ShareConversation({
                     })}
                   />
                   <Radio
-                    size="xs"
                     value="private"
                     label={t({ en: 'Only you', zh: '仅自己' })}
                     description={t({
@@ -2770,22 +2751,27 @@ function ShareConversation({
                       zh: '仍可通过链接打开此对话，但需要先登录你的账户。',
                     })}
                   />
-                </Stack>
+                </div>
               </Radio.Group>
-              <Group justify="flex-end" mt="xs" className={styles.shareActions}>
-                <SdkButton
-                  color="primary"
+              <div
+                className={['flex items-center flex-wrap gap-4', styles.shareActions]
+                  .filter(Boolean)
+                  .join(' ')}
+                style={{ marginTop: '0.5rem', justifyContent: 'flex-end' }}
+              >
+                <HeroButton
                   size="sm"
-                  loading={change.isPending}
-                  onClick={() => change.mutate(true)}
+                  isPending={change.isPending}
+                  onPress={() => change.mutate(true)}
                 >
+                  {change.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                   {t({ en: 'Create share link', zh: '创建分享链接' })}
-                </SdkButton>
-              </Group>
+                </HeroButton>
+              </div>
             </>
           )
         )}
-      </Stack>
+      </div>
     </Modal>
   );
 }

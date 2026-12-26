@@ -13,15 +13,6 @@
   border-radius: var(--sc-radius-row);
   font-size: var(--sc-fs-md);
 }
-.outputItem :global(.mantine-Menu-itemLabel) {
-  min-width: 0;
-}
-.outputItem :global(.mantine-Menu-itemLabel) > span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .outputItem[data-hovered] {
   background: var(--sc-hover);
 }

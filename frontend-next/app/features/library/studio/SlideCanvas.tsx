@@ -1,5 +1,8 @@
-import { Menu, Popover } from '@mantine/core';
-import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { Button as HeroButton } from '@heroui/react/button';
+
+import { Menu } from '../../../ui/Menu';
+import { Popover } from '../../../ui/Popover';
+
 import {
   memo,
   useCallback,
@@ -314,14 +317,15 @@ function ExtraFormat({
       <div className={styles.formatLabel}>{alignLabel}</div>
       <div className={styles.alignGroup} role="group" aria-label={alignLabel}>
         {alignments.map(([value, label]) => (
-          <button
+          <HeroButton
+            variant="ghost"
             key={value}
             type="button"
             aria-pressed={align === value}
-            onClick={() => apply({ align: value })}
+            onPress={() => apply({ align: value })}
           >
             {t(label)}
-          </button>
+          </HeroButton>
         ))}
       </div>
       <div className={styles.formatLabel}>{formatColor}</div>
@@ -408,13 +412,14 @@ function FontOptions({
   const importedFace = value && !normalizeSlideFont(value) ? value : undefined;
   const matches = (name: string) => !needle || name.toLowerCase().includes(needle);
   const choose = (name: string, face?: string, sample?: string, imported?: boolean) => (
-    <button
+    <HeroButton
+      variant="ghost"
       type="button"
       key={face === undefined ? 'default' : 'face:' + face}
       data-font-option
       className={styles.fontOption}
       aria-pressed={current === face}
-      onClick={() => onChoose(face)}
+      onPress={() => onChoose(face)}
       onFocus={() => onPreview({ face })}
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse') onPreview({ face });
@@ -437,7 +442,7 @@ function FontOptions({
         )
       )}
       {current === face && <CheckIcon size={15} />}
-    </button>
+    </HeroButton>
   );
 
   const options = slideFonts.filter((font) =>
@@ -533,13 +538,9 @@ function TextFormatControls({
         opened={open}
         onChange={toggle}
         onDismiss={() => toggle(false)}
-        trapFocus
-        returnFocus
         position="bottom-start"
         width={266}
         offset={8}
-        withinPortal
-        middlewares={{ flip: true, shift: { padding: 8 }, size: { padding: 8 } }}
       >
         <Popover.Target>
           <button
@@ -575,15 +576,7 @@ function TextFormatControls({
       {!compact && (
         <>
           <QuickFormat items={items} apply={apply} />
-          <Popover
-            position="bottom"
-            offset={8}
-            width={266}
-            trapFocus
-            returnFocus
-            withinPortal
-            middlewares={{ flip: true, shift: { padding: 8 }, size: { padding: 8 } }}
-          >
+          <Popover position="bottom" offset={8} width={266}>
             <Popover.Target>
               <IconButton compact aria-label={stylesLabel} title={stylesLabel}>
                 <SlidersIcon size={16} />
@@ -1023,21 +1016,19 @@ function EditorCanvas({
             </IconButton>
           )}
           {onAskAi && (
-            <SdkButton
-              color="secondary"
-              variant="soft"
+            <HeroButton
+              variant="secondary"
               size="sm"
-              pill
               type="button"
               className={styles.askAi}
               aria-label={askLabel}
-              onClick={onAskAi}
+              onPress={onAskAi}
             >
               {askLabel}
-            </SdkButton>
+            </HeroButton>
           )}
           {(onChange || onComment) && (
-            <Menu position="bottom-end" offset={8} width={204} withinPortal>
+            <Menu position="bottom-end" offset={8} width={204}>
               <Menu.Target>
                 <IconButton compact aria-label={actionsLabel} title={actionsLabel}>
                   <EllipsisIcon size={18} />

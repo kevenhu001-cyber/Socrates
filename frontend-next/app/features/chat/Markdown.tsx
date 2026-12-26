@@ -24,7 +24,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useLanguage } from '../../lib/language';
-import { VisuallyHidden } from '@mantine/core';
+
 import { useMediaQuery } from '@mantine/hooks';
 import { Skeleton } from '../../ui/Skeleton';
 import { useDisplayPrefs } from '../../lib/display';
@@ -205,11 +205,7 @@ function withMarkdownColumnSizes(children: ReactNode, sizes: readonly string[]) 
   };
   return Children.map(children, (section) => {
     if (!isValidElement<{ children?: ReactNode }>(section)) return section;
-    return cloneElement(
-      section,
-      undefined,
-      Children.map(section.props.children, sizedRow),
-    );
+    return cloneElement(section, undefined, Children.map(section.props.children, sizedRow));
   });
 }
 
@@ -242,10 +238,7 @@ const markdownCopyAttributes: Record<string, readonly string[]> = {
 function markdownTablePayload(table: HTMLTableElement) {
   const rows = [...table.rows].map((row) =>
     [...row.cells].map((cell) =>
-      (cell.innerText || cell.textContent || '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .replace(/\|/g, '\\|'),
+      (cell.innerText || cell.textContent || '').replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|'),
     ),
   );
   const [header = [], ...body] = rows;
@@ -311,8 +304,7 @@ function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>
       node.style.setProperty('--table-fade-right', `${rtl ? leadingFade : trailingFade}px`);
     };
     update();
-    const resize =
-      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update);
+    const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update);
     resize?.observe(node);
     if (node.firstElementChild) resize?.observe(node.firstElementChild);
     let frame = 0;
@@ -405,7 +397,9 @@ function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>
             <ExpandIcon size={20} />
           </IconButton>
         </div>
-        <VisuallyHidden aria-live="polite">{status === 'idle' ? '' : copyLabel}</VisuallyHidden>
+        <span className="sr-only" aria-live="polite">
+          {status === 'idle' ? '' : copyLabel}
+        </span>
       </div>
       <div
         ref={scrollerRef}
@@ -458,7 +452,8 @@ function MarkdownCheckbox({
 }: ComponentPropsWithoutRef<'input'> & ExtraProps) {
   void _node;
   const t = useLanguage();
-  if (type !== 'checkbox') return <input type={type} checked={checked} disabled={disabled} {...rest} />;
+  if (type !== 'checkbox')
+    return <input type={type} checked={checked} disabled={disabled} {...rest} />;
   const selected = Boolean(checked ?? defaultChecked);
   return (
     <span
@@ -520,9 +515,7 @@ function MarkdownListItem({
     <li {...rest}>
       {checkbox}
       {paragraph}
-      {items
-        .slice(firstIndex + 1)
-        .filter((item) => typeof item !== 'string' || item.trim() !== '')}
+      {items.slice(firstIndex + 1).filter((item) => typeof item !== 'string' || item.trim() !== '')}
     </li>
   );
 }
@@ -542,11 +535,7 @@ function MarkdownOrderedList({
   );
 }
 
-
-function MarkdownImage({
-  node: _node,
-  ...props
-}: ComponentPropsWithoutRef<'img'> & ExtraProps) {
+function MarkdownImage({ node: _node, ...props }: ComponentPropsWithoutRef<'img'> & ExtraProps) {
   void _node;
   return <TranscriptImage {...props} className={styles.markdownImage} />;
 }
@@ -590,9 +579,10 @@ function CitationAnchor({
     // React Markdown joins array props into strings. Read the original verified arrays.
     const urls = node?.properties.citationUrls;
     const titles = node?.properties.citationTitles;
-    const group = Array.isArray(urls) && Array.isArray(titles)
-      ? urls.map((url, i) => ({ url: String(url), title: String(titles[i]) }))
-      : undefined;
+    const group =
+      Array.isArray(urls) && Array.isArray(titles)
+        ? urls.map((url, i) => ({ url: String(url), title: String(titles[i]) }))
+        : undefined;
     return (
       <EvidenceCitation
         href={href}
@@ -702,8 +692,10 @@ function retrievedSourceKeyText(content: unknown): string {
     const result = entry.result;
     const items = Array.isArray(result)
       ? result
-      : result && typeof result === 'object' && Array.isArray((result as { results?: unknown }).results)
-        ? ((result as { results: unknown[] }).results)
+      : result &&
+          typeof result === 'object' &&
+          Array.isArray((result as { results?: unknown }).results)
+        ? (result as { results: unknown[] }).results
         : [];
     for (const item of items) {
       if (!item || typeof item !== 'object') continue;

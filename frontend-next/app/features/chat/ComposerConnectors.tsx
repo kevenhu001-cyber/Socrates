@@ -1,7 +1,12 @@
-import { Alert, Anchor, Button, Checkbox, Group, Stack, Text } from '@mantine/core';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Link as HeroLink } from '@heroui/react/link';
+import { Typography } from '@heroui/react/typography';
+
+import { Alert } from '../../ui/Alert';
+
+import { Checkbox } from '../../ui/ChoiceControls';
 import { Modal } from '../../ui/Modal';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { CONNECTORS_QUERY_KEY, fetchConnectors } from '../plugins/api';
 import type { Connector } from '../plugins/types';
@@ -56,47 +61,52 @@ export function ComposerConnectors({
       onClose={onClose}
       title={t({ en: 'Connected apps', zh: '已连接的应用' })}
     >
-      <Stack gap="md">
-        <Text size="sm" c="dimmed">
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
+        <Typography.Paragraph size="sm" color="muted">
           {t({
             en: 'Ask Socrates to use these apps when relevant to your next message. This does not change app permissions.',
             zh: '让 Socrates 在回答下一条消息时参考相关应用。这不会更改应用权限。',
           })}
-        </Text>
+        </Typography.Paragraph>
         {query.isPending && (
           <Spinner label={t({ en: 'Loading connected apps', zh: '正在加载已连接的应用' })} />
         )}
         {query.isError && (
           <Alert color="red">
             {t({ en: 'Could not load connected apps.', zh: '无法加载已连接的应用。' })}
-            <Button variant="subtle" onClick={() => void query.refetch()}>
+            <HeroButton variant="ghost" onPress={() => void query.refetch()}>
               {t({ en: 'Try again', zh: '重试' })}
-            </Button>
+            </HeroButton>
           </Alert>
         )}
         {query.isSuccess && !connected.length && (
-          <Text size="sm">{t({ en: 'No connected apps yet.', zh: '尚未连接应用。' })}</Text>
+          <Typography.Paragraph size="sm">
+            {t({ en: 'No connected apps yet.', zh: '尚未连接应用。' })}
+          </Typography.Paragraph>
         )}
         {connected.map(({ id, name }) => (
           <Checkbox
             key={id}
             label={
-              <Group gap="xs">
+              <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
                 <ConnectorIcon id={id} />
                 {name}
-              </Group>
+              </div>
             }
             checked={selected.some((item) => item.id === id)}
             onChange={() => onToggle({ id, name })}
           />
         ))}
-        <Group justify="space-between">
-          <Anchor component={Link} to="/plugins" size="sm">
+        <div
+          className="flex items-center flex-wrap gap-4"
+          style={{ justifyContent: 'space-between' }}
+        >
+          <HeroLink href="/plugins" className={['text-sm', undefined].filter(Boolean).join(' ')}>
             {t({ en: 'Manage apps', zh: '管理应用' })}
-          </Anchor>
-          <Button onClick={onClose}>{t({ en: 'Done', zh: '完成' })}</Button>
-        </Group>
-      </Stack>
+          </HeroLink>
+          <HeroButton onPress={onClose}>{t({ en: 'Done', zh: '完成' })}</HeroButton>
+        </div>
+      </div>
     </Modal>
   );
 }

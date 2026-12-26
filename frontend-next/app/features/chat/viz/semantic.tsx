@@ -1,4 +1,5 @@
-import { Text } from '@mantine/core';
+import { Typography } from '@heroui/react/typography';
+
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useLanguage } from '../../../lib/language';
 import type { VizSpec } from './spec';
@@ -467,9 +468,9 @@ export function SemanticFigure({ spec }: { spec: VizSpec }) {
   const layoutWidth = layoutWidthFor(width);
   const label = spec.accessibilitySummary || spec.title || '';
   const body = !items.length ? (
-    <Text size="sm" c="dimmed">
+    <Typography.Paragraph size="sm" color="muted">
       {t({ en: 'This figure has no readable data.', zh: '该图形没有可读数据。' })}
-    </Text>
+    </Typography.Paragraph>
   ) : spec.template === 'number_line' ? (
     <NumberLine items={items} layoutWidth={layoutWidth} label={label} />
   ) : spec.template === 'process' ? (

@@ -164,7 +164,7 @@
   display: block;
 }
 .deckStatus[data-error] {
-  color: var(--mantine-color-error);
+  color: var(--danger-soft-foreground);
 }
 @media (max-width: 42em) {
   .deckTitle {

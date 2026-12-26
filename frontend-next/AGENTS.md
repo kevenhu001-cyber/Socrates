@@ -4,9 +4,9 @@ Read the repository [AGENTS.md](../AGENTS.md), [DESIGN.md](../DESIGN.md), and th
 [component registry](design/COMPONENTS.md) before frontend work.
 
 - Work in `frontend-next/app/`. Read the owning component and CSS module first.
-- Follow the current Socrates design system, not historical ChatGPT parity notes. External
-  interfaces may inform familiarity and craft, but their measurements, colors, layouts, and
-  interactions are not binding requirements.
+- Use HeroUI v3 for shared controls and overlays. Read the corresponding official component
+  documentation and example before implementation. Keep its default styling and interaction
+  unless the workflow has a specific accessibility or layout need.
 - Reuse the existing owner for a control or workflow when one exists. Do not create a parallel
   palette, icon set, component library, preference store, renderer, or composer. A departure is
   allowed when it is product-motivated, accessible, narrow, and explained in the PR.

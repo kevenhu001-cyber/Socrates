@@ -22,7 +22,7 @@
   line-height: 1.55;
   white-space: pre;
 }
-:global([data-mantine-color-scheme='dark']) .frame {
+:global([data-theme='dark']) .frame {
   --sc-code: var(--sc-group);
 }
 .syntax :global(:is(.hljs-comment, .hljs-quote)) {

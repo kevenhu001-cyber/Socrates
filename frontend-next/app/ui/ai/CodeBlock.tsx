@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { VisuallyHidden } from '@mantine/core';
+
 import hljs from 'highlight.js/lib/common';
 import powershell from 'highlight.js/lib/languages/powershell';
 import { IconButton } from '../IconButton';
@@ -138,7 +138,7 @@ export function CodeBlockHeader({ language, code, label: title }: Readonly<CodeB
         )}
       </div>
       <output>
-        <VisuallyHidden>{status === 'idle' ? '' : label}</VisuallyHidden>
+        <span className="sr-only">{status === 'idle' ? '' : label}</span>
       </output>
     </div>
   );

@@ -1,4 +1,6 @@
-import { Box, Group, NumberInput, Text } from '@mantine/core';
+import { Typography } from '@heroui/react/typography';
+
+import { NumberInput } from '../../../ui/NumberInput';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { sampleFunction } from '@socrates/core/visualizationMath';
 import { installVisualizationMath } from './typesetMath';
@@ -317,12 +319,12 @@ function Construction({ spec }: { spec: VizSpec }) {
   ];
   if (!allPoints.length) {
     return (
-      <Text size="sm" c="dimmed">
+      <Typography.Paragraph size="sm" color="muted">
         {t({
           en: 'This construction uses GeoGebra commands this renderer does not cover yet.',
           zh: '该构造包含当前渲染器暂不支持的 GeoGebra 命令。',
         })}
-      </Text>
+      </Typography.Paragraph>
     );
   }
   const xs = allPoints.map((p) => p.x);
@@ -357,7 +359,7 @@ function Construction({ spec }: { spec: VizSpec }) {
   };
 
   return (
-    <Box className={styles.surfaceSemantic}>
+    <div className={styles.surfaceSemantic}>
       <svg
         ref={svgRef}
         viewBox={`0 0 ${width} ${height}`}
@@ -510,8 +512,8 @@ function Construction({ spec }: { spec: VizSpec }) {
               const point = scene.points.get(label);
               if (!point) return null;
               return (
-                <Group key={label} gap={8}>
-                  <Text size="sm">{label}</Text>
+                <div className="flex items-center flex-wrap" style={{ gap: 8 }} key={label}>
+                  <Typography.Paragraph size="sm">{label}</Typography.Paragraph>
                   {(['x', 'y'] as const).map((axis) => (
                     <NumberInput
                       key={axis}
@@ -526,26 +528,26 @@ function Construction({ spec }: { spec: VizSpec }) {
                       }}
                     />
                   ))}
-                </Group>
+                </div>
               );
             })}
           </div>
         </details>
       )}
       {scene.unsupported.length > 0 && (
-        <Text size="xs" c="dimmed" mt={4}>
+        <Typography.Paragraph size="xs" color="muted" style={{ marginTop: 4 }}>
           {t({ en: 'Not drawn: ', zh: '未绘制：' })}
           {scene.unsupported.slice(0, 3).join(' · ')}
-        </Text>
+        </Typography.Paragraph>
       )}
       {scene.omitted > 0 && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           {t({
             en: `Only the first 120 construction commands are shown (${scene.omitted} omitted).`,
             zh: `仅显示前 120 条构造指令（已省略 ${scene.omitted} 条）。`,
           })}
-        </Text>
+        </Typography.Paragraph>
       )}
-    </Box>
+    </div>
   );
 }

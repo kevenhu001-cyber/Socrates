@@ -1,3 +1,4 @@
+import { Button as HeroButton } from '@heroui/react/button';
 import { useAuiState } from '@assistant-ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -95,16 +96,21 @@ export function FollowupChips({
   const suggestions = enabled ? (query.data?.suggestions ?? []) : [];
   if (!suggestions.length) return null;
   return (
-    <div className={styles.followups} role="group" aria-label={t({ en: 'Follow-up questions', zh: '追问建议' })}>
+    <div
+      className={styles.followups}
+      role="group"
+      aria-label={t({ en: 'Follow-up questions', zh: '追问建议' })}
+    >
       {suggestions.map((suggestion) => (
-        <button
+        <HeroButton
+          variant="ghost"
           type="button"
           key={suggestion.id}
           className={styles.followup}
-          onClick={() => onPick(suggestion.prompt)}
+          onPress={() => onPick(suggestion.prompt)}
         >
           {suggestion.prompt}
-        </button>
+        </HeroButton>
       ))}
     </div>
   );

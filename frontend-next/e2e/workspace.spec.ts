@@ -434,7 +434,9 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
   await page.getByRole('menuitem', { name: 'Connected apps' }).click();
   const picker = page.getByRole('dialog', { name: 'Connected apps' });
-  await picker.getByRole('checkbox', { name: 'Google Drive' }).check();
+  const googleDrive = picker.getByRole('checkbox', { name: 'Google Drive' });
+  await googleDrive.press('Space');
+  await expect(googleDrive).toBeChecked();
   await expect(picker.getByRole('checkbox', { name: 'Notion' })).toHaveCount(0);
   await picker.getByRole('button', { name: 'Done' }).click();
   const connector = page.getByRole('button', { name: 'Remove Google Drive from next message' });
@@ -458,6 +460,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
   await expect(page.getByText('The slope is')).toBeVisible();
   await expect(page.getByRole('button', { name: 'View activity' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Thinking summary' }).click();
   await expect(page.getByText('Applied the power rule.')).toBeVisible();
   expect(wasSent()).toBe(true);
   await page.reload();
@@ -1062,7 +1065,7 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
     }),
   );
   await page.goto(`/chat/${richId}`);
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const viewport = page.locator('[data-chat-viewport]');
   await expect(page.locator('[aria-busy]').filter({ has: viewport }).last()).toHaveAttribute(
     'aria-busy',
@@ -1110,7 +1113,7 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const editor = page.getByRole('textbox', { name: 'Follow up' });
   await editor.focus();
   await expect(editor).toBeFocused();
@@ -1343,7 +1346,7 @@ test('mobile chat header centers the mode switch between reachable controls', as
   await expect(threadHeader.getByRole('button', { name: 'Share this conversation' })).toBeVisible();
   /* Light scheme keeps the same bare geometry on the light canvas. */
   await page.emulateMedia({ colorScheme: 'light' });
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(threadNav).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
@@ -1709,7 +1712,7 @@ test('conversation prose and message actions use the production reading system',
   });
   /* Light scheme uses the same semantic bubble roles. */
   await page.emulateMedia({ colorScheme: 'light' });
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const lightBubble = await cssVarColor(page, '--sc-bubble');
   const lightBubbleInk = await cssVarColor(page, '--sc-bubble-text');
   await expect(bubble).toHaveCSS('background-color', lightBubble);
@@ -2026,7 +2029,7 @@ test('find keeps its match and scroll position during streamed updates in forced
   await page.setViewportSize({ width: 390, height: 844 });
   const openNav = page.getByRole('button', { name: 'Open navigation' });
   await openNav.click();
-  const drawerContent = page.locator('.mantine-Drawer-content');
+  const drawerContent = page.getByRole('dialog', { name: 'Navigation' });
   await expect(drawerContent).toBeVisible();
   await expect(drawerContent).toHaveCSS('transition-duration', '0s');
   await expect(page.locator('.mantine-Drawer-overlay')).toHaveCSS('backdrop-filter', 'none');
@@ -2256,7 +2259,7 @@ test('settling a reply keeps its action row and does not pull the reader from hi
   const { errors, wasSent } = await fixture(page, holdResponse, chatId);
   await seedMediumEffort(page);
   await page.goto(`/chat/${chatId}`);
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const composer = page.getByRole('textbox', { name: 'Follow up' });
   const reply = page.locator('[data-author="assistant"]').last();
   const actions = reply.locator('[data-turn-actions]');
@@ -2315,7 +2318,7 @@ test('tools open directly and preserve editable drafts', async ({ page }) => {
   const templates = menu.getByText('Prompt templates', { exact: true });
   await templates.scrollIntoViewIfNeeded();
   await expect(templates).toBeInViewport();
-  await menu.getByText('Write', { exact: true }).click();
+  await menu.getByRole('menuitemradio', { name: 'Write' }).click();
   const example = page.getByRole('button', { name: /Draft a short invitation/ });
   await example.click();
   await expect(input).toHaveValue(/book club/);
@@ -2501,7 +2504,7 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
-      await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
       await expect(suggestions).toHaveCount(0);
       await expect(
         page.getByRole('heading', { name: /What would you like to learn\?/ }),
@@ -3000,7 +3003,7 @@ test('tool discovery and rejection leave only the explanation', async ({ page },
         colorScheme,
         reducedMotion: width === 390 ? 'reduce' : 'no-preference',
       });
-      await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
       await expect(turn.locator('[data-activity-id]')).toHaveCount(0);
       await turn.screenshot({
         path: testInfo.outputPath(`tools-${width}-${colorScheme}.png`),
@@ -3425,7 +3428,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
     await page.setViewportSize({ width, height: 844 });
     for (const colorScheme of ['dark', 'light'] as const) {
       await page.emulateMedia({ colorScheme });
-      await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
       await expect(answer.locator('[data-activity-id]')).toHaveCount(0);
       await expect(page.locator('[data-composer-root]')).toBeInViewport();
       await page.locator('[data-chat-viewport]').evaluate((element) => {
@@ -3702,7 +3705,7 @@ test('completed tool work settles into one quiet inline trace', async ({ page },
 
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
-    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
     await page.screenshot({
       path: testInfo.outputPath(`tool-trace-${colorScheme}.png`),
       animations: 'disabled',
@@ -4297,7 +4300,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
       scheme,
     );
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', scheme);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
     await expect(assistant.getByText('先用变化率解释，再给一个简单例子。')).toHaveCount(0);
     await expect(sources).toBeVisible();
     await expect(page.getByText(/^bash$/i)).toBeVisible();
@@ -4317,7 +4320,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(sources).toBeVisible();
   await expect(page.getByText(/^bash$/i)).toBeVisible();
   await viewport.evaluate((element) => element.scrollTo({ top: 520 }));
@@ -4627,7 +4630,7 @@ test('desktop sidebar keeps titles steady and menus return keyboard focus', asyn
   await expect(more).toBeFocused();
 
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const recent = rail.getByRole('link', { name: 'Understanding derivatives' });
   await recent.click();
   await expect(recent).toHaveAttribute('aria-current', 'page');
@@ -4689,7 +4692,7 @@ test('home defaults to the black dark canvas', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   expect(await cssVarColor(page, '--sc-canvas')).toBe('rgb(0, 0, 0)');
 });
 
@@ -4707,7 +4710,7 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
     for (const colorScheme of ['dark', 'light'] as const) {
       await page.emulateMedia({ colorScheme });
       await page.goto('/');
-      await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
       await expect(page.getByRole('heading', { name: '今天想聊点什么？' })).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
       await expect(thread).toHaveCSS('background-color', await cssVarColor(page, '--sc-canvas'));
@@ -4852,11 +4855,11 @@ test('desktop tools span the field and settings previews change the theme', asyn
   await expect(dark).toBeVisible();
   await expect(light).toBeVisible();
   await dark.click();
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(dark).toHaveAttribute('data-state', 'on');
   await expect(dark.locator('[data-preview="dark"]')).toHaveCSS('outline-width', '2px');
   await light.click();
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(light).toHaveAttribute('data-state', 'on');
   await expect(light.locator('[data-preview="light"]')).toHaveCSS('outline-width', '2px');
   await page.screenshot({
@@ -4864,7 +4867,7 @@ test('desktop tools span the field and settings previews change the theme', asyn
     animations: 'disabled',
   });
   await dark.click();
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.goto('/settings/account');
   await expect(page.getByText('student@example.test', { exact: true })).toBeVisible();
   const deleteAccount = page.getByRole('button', { name: 'Delete account' });
@@ -5019,7 +5022,7 @@ test('sidebar keeps project previews aligned and expands older chats', async ({
   await expect(newChat).toBeInViewport();
   await rail.screenshot({ path: testInfo.outputPath('sidebar-phone.png'), animations: 'disabled' });
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await rail.screenshot({
     path: testInfo.outputPath('sidebar-phone-dark.png'),
     animations: 'disabled',
@@ -5142,7 +5145,7 @@ test('desktop model entry sits in the message box and opens the slider below', a
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto('/');
-    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
     const header = page.locator('header[data-chat-header]:visible');
     const headerBox = await header.boundingBox();
     expect(Math.round(headerBox!.height)).toBe(52);
@@ -5207,7 +5210,7 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.screenshot({ path: testInfo.outputPath('mobile-light.png'), animations: 'disabled' });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();
@@ -5321,7 +5324,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.emulateMedia({ colorScheme: 'dark' });
   const { errors } = await fixture(page);
   await page.goto('/');
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
   const emptyEditorTone = await page.locator('[data-composer-root]').evaluate((element) => {
     const sample = document.createElement('canvas').getContext('2d')!;
@@ -5501,7 +5504,7 @@ test('mobile light mode separates the composer from the canvas', async ({ page }
   await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'light'));
   const { errors } = await fixture(page);
   await page.goto('/');
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('body')).toHaveCSS(
     'background-color',
     await cssVarColor(page, '--sc-canvas'),
@@ -5661,7 +5664,7 @@ test('mobile navigation reaches the project and library directories', async ({
   /* The palette returns focus to the drawer search button. */
   const palette = page.getByRole('dialog', { name: 'Search' });
   await page.getByRole('button', { name: 'Open navigation' }).click();
-  const drawerContent = page.locator('.mantine-Drawer-content');
+  const drawerContent = page.getByRole('dialog', { name: 'Navigation' });
   const drawerSearch = drawerContent.getByRole('button', { name: 'Search chats' });
   await expect(drawerSearch).toBeVisible();
   await drawerSearch.click();
@@ -5945,7 +5948,7 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
     }),
   );
   await page.goto(`/chat/${richId}`);
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const illustration = page.getByRole('region', { name: 'Diagram', exact: true });
   await expect(illustration.frameLocator('iframe').locator('circle')).toBeAttached({
     timeout: 20000,
@@ -5981,7 +5984,7 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
   await page.evaluate(() => localStorage.setItem('mantine-color-scheme-value', 'light'));
   await page.reload();
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(diagram.locator('[data-mermaid] svg')).toBeVisible();
   await expect(diagram.getByRole('button')).toHaveCount(0);
   const stage = diagram.locator('[aria-keyshortcuts="Shift+F10"]');
@@ -6059,7 +6062,7 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const diagramZh = page.getByRole('region', { name: 'Mermaid 图表' });
   await expect(diagramZh.locator('[data-mermaid] svg')).toBeVisible();
   await expect(diagramZh.getByRole('button')).toHaveCount(0);
@@ -6287,7 +6290,7 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
   await page.setViewportSize({ width: 390, height: 1280 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(surface.getByRole('tab', { name: 'Overview' })).toBeVisible();
   const tabBounds = await surface.getByRole('tab', { name: 'Overview' }).boundingBox();
   expect(tabBounds?.height).toBeGreaterThanOrEqual(40);
@@ -6471,7 +6474,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
     }),
   );
   await page.goto(`/chat/${richId}`);
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '16px');
   await expect(page.getByText('Between the two surfaces.')).toBeVisible();
   await expect(page.getByText('After the interactive widget.')).toBeVisible();
@@ -6631,7 +6634,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
     animations: 'disabled',
   });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(contrastRatio(...(await discColors(correctOption)))).toBeGreaterThanOrEqual(4.5);
   await quiz.screenshot({
     path: testInfo.outputPath('quiz-answered-mobile-light.png'),
@@ -6842,7 +6845,7 @@ test('OpenUI dashboard filters the summary, chart and table together', async ({
     name: /^(Expand|Collapse) interactive result$/,
   });
   await expect(expandDashboard).toHaveCount(1);
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expandDashboard.click();
   await expect(expandDashboard).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('dialog', { name: 'Interactive result' })).toHaveCount(0);
@@ -7098,13 +7101,13 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(openUiToggle).toHaveAttribute('aria-expanded', 'true');
   await page.screenshot({ path: testInfo.outputPath('openui-expanded-response.png') });
   await page.emulateMedia({ colorScheme: 'light' });
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.screenshot({
     path: testInfo.outputPath('openui-expanded-light.png'),
     animations: 'disabled',
   });
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('dialog', { name: 'Interactive OpenUI result' })).toHaveCount(0);
   await expect(manualFollowUp).toBeVisible();
@@ -7191,7 +7194,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
     }),
   );
   await page.goto('/a/openui-fixture');
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const sharedBlock = page
     .locator('[data-openui]')
     .filter({ has: page.getByRole('region', { name: 'OpenUI sine curve' }) });
@@ -7450,7 +7453,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
     }),
   );
   await page.goto(`/chat/${richId}`);
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
   const physicsCard = page.getByRole('region', { name: 'Projectile simulation', exact: true });
   await expect(physicsCard).toBeVisible();
@@ -7656,7 +7659,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.evaluate(() => localStorage.setItem('e2e-color-scheme', 'dark'));
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   /* PiP keeps the phone composer visible instead of becoming a second
      fullscreen surface: compact width, live playback and an explicit pause path. */
@@ -7757,7 +7760,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
     }),
   );
   await page.goto('/a/sim-fixture');
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const sharedPhysics = page.getByRole('region', { name: 'Projectile simulation', exact: true });
   await expect(
     sharedPhysics.getByRole('img', { name: 'Scientific scene', exact: true }),
@@ -7988,7 +7991,7 @@ test('simulation timeline jumps to solver events and updates after parameter edi
   await page.evaluate(() => localStorage.setItem('e2e-scheme', 'dark'));
   await page.setViewportSize({ width: 320, height: 760 });
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await events.selectOption('0');
   await expect(time).toHaveAttribute('aria-valuetext', '0.575 / 2.10 s');
   await baseline.click();
@@ -8541,7 +8544,7 @@ test('scientific plots preserve signed parameters, fine steps and discrete sampl
     route.fulfill({ json: { id: richId, title: 'Scientific plots', messages } }),
   );
   await page.goto(`/chat/${richId}`);
-  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
   await expect(page.getByText('Signed coefficient', { exact: true })).toBeVisible();
   const chart = page.getByRole('region', { name: 'Signed function', exact: true });
@@ -8694,7 +8697,7 @@ test('scientific plots preserve signed parameters, fine steps and discrete sampl
     });
     await page.setViewportSize({ width: shot.w, height: shot.h });
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', shot.scheme);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', shot.scheme);
     await chart.locator('[role="img"] svg').waitFor();
     await stemSvg.waitFor();
     /* The [1000,1001] domain must keep both endpoint ticks readable at
@@ -11372,7 +11375,7 @@ test('review surfaces keep selections scoped and locate actual settings', async 
       for (const colorScheme of ['dark', 'light'] as const) {
         await page.emulateMedia({ colorScheme });
         await expect(page.locator('html')).toHaveAttribute(
-          'data-mantine-color-scheme',
+          'data-theme',
           colorScheme,
         );
         await page.evaluate(() => document.fonts.ready);

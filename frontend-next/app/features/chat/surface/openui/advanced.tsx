@@ -1,16 +1,10 @@
-import {
-  Anchor,
-  Button,
-  Group,
-  Progress,
-  SimpleGrid,
-  Stack,
-  Table,
-  Text,
-  Textarea,
-  TextInput,
-  UnstyledButton,
-} from '@mantine/core';
+import { Link as HeroLink } from '@heroui/react/link';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+import { Table } from '@heroui/react/table';
+import { Progress } from '../../../../ui/Status';
+import { Button } from '../../../../ui/Button';
+import { Textarea, TextInput } from '../../../../ui/Fields';
 import { ArcTabs, TabView } from '../arc/ArcTabs';
 import { ResultTable } from '../ResultTable';
 import { useStateField, type ComponentRenderProps } from '@openuidev/react-lang';
@@ -101,9 +95,9 @@ export function CalculatorView({ props }: ComponentRenderProps) {
   const label = text(props.label) || t({ en: 'Calculator', zh: '计算器' });
   const [state, dispatch] = useReducer(calculatorStep, initialCalculatorState);
   return (
-    <Stack
-      gap={6}
-      className={styles.openUiCalculator}
+    <div
+      className={['flex flex-col', styles.openUiCalculator].filter(Boolean).join(' ')}
+      style={{ gap: 6 }}
       role="group"
       aria-label={label}
       tabIndex={0}
@@ -120,10 +114,10 @@ export function CalculatorView({ props }: ComponentRenderProps) {
         dispatch(event.key);
       }}
     >
-      <Text component="output" className={styles.openUiCalculatorDisplay} aria-live="polite">
+      <output className={styles.openUiCalculatorDisplay} aria-live="polite">
         {state.display === 'Error' ? t({ en: 'Error', zh: '计算错误' }) : state.display}
-      </Text>
-      <SimpleGrid cols={4} spacing={6}>
+      </output>
+      <div className="grid" style={{ gridTemplateColumns: `repeat(${4}, minmax(0, 1fr))`, gap: 6 }}>
         {keys.map((key) => (
           <Button
             key={key}
@@ -135,8 +129,8 @@ export function CalculatorView({ props }: ComponentRenderProps) {
             {key === 'Backspace' ? '⌫' : key}
           </Button>
         ))}
-      </SimpleGrid>
-    </Stack>
+      </div>
+    </div>
   );
 }
 
@@ -196,34 +190,34 @@ export function TimerView({ props, statementId }: ComponentRenderProps) {
     .map((part) => String(part).padStart(2, '0'))
     .join(':');
   return (
-    <Group gap="xs">
-      <Text role="timer" aria-label={label}>
+    <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
+      <Typography.Paragraph role="timer" aria-label={label}>
         <InlineText value={label} /> · {clock}
-      </Text>
-      <Button
-        size="compact-sm"
-        variant="light"
-        disabled={left === 0}
-        onClick={() => {
+      </Typography.Paragraph>
+      <HeroButton
+        variant="secondary"
+        size="sm"
+        isDisabled={left === 0}
+        onPress={() => {
           if (start == null) setStart(left);
           setRunning((previous) => !previous);
         }}
       >
         {running ? t({ en: 'Pause', zh: '暂停' }) : t({ en: 'Start', zh: '开始' })}
-      </Button>
-      <Button
-        size="compact-sm"
-        variant="subtle"
-        disabled={start == null}
-        onClick={() => {
+      </HeroButton>
+      <HeroButton
+        variant="ghost"
+        size="sm"
+        isDisabled={start == null}
+        onPress={() => {
           if (start != null) setValue(start);
           setRunning(false);
           setStart(null);
         }}
       >
         {t({ en: 'Reset', zh: '重置' })}
-      </Button>
-    </Group>
+      </HeroButton>
+    </div>
   );
 }
 
@@ -253,10 +247,10 @@ export function StepPlayerView({ props, statementId }: ComponentRenderProps) {
     setValue(next);
   };
   return (
-    <Stack component="section" aria-label={label} gap={6}>
-      <Text component="div" size="sm" aria-live="polite">
+    <section className="flex flex-col" style={{ gap: 6 }} aria-label={label}>
+      <div className="text-sm" aria-live="polite">
         <BlockText value={steps[index]} />
-      </Text>
+      </div>
       <input
         type="range"
         min={0}
@@ -267,36 +261,36 @@ export function StepPlayerView({ props, statementId }: ComponentRenderProps) {
         disabled={!last}
         onChange={(event) => select(event.currentTarget.valueAsNumber)}
       />
-      <Group gap={6}>
-        <Button
-          size="compact-sm"
-          variant="light"
-          disabled={index <= 0}
-          onClick={() => select(index - 1)}
+      <div className="flex items-center flex-wrap" style={{ gap: 6 }}>
+        <HeroButton
+          variant="secondary"
+          size="sm"
+          isDisabled={index <= 0}
+          onPress={() => select(index - 1)}
         >
           {t({ en: 'Previous', zh: '上一步' })}
-        </Button>
-        <Button
-          size="compact-sm"
-          variant="light"
-          disabled={!last}
-          onClick={() => {
+        </HeroButton>
+        <HeroButton
+          variant="secondary"
+          size="sm"
+          isDisabled={!last}
+          onPress={() => {
             if (!playing && index === last) setValue(0);
             setPlaying((previous) => !previous);
           }}
         >
           {playing ? t({ en: 'Pause', zh: '暂停' }) : t({ en: 'Play', zh: '播放' })}
-        </Button>
-        <Button
-          size="compact-sm"
-          variant="light"
-          disabled={index >= last}
-          onClick={() => select(index + 1)}
+        </HeroButton>
+        <HeroButton
+          variant="secondary"
+          size="sm"
+          isDisabled={index >= last}
+          onPress={() => select(index + 1)}
         >
           {t({ en: 'Next', zh: '下一步' })}
-        </Button>
-      </Group>
-    </Stack>
+        </HeroButton>
+      </div>
+    </section>
   );
 }
 
@@ -374,58 +368,57 @@ export function TableView({ props }: ComponentRenderProps) {
       caption={text(props.caption) ? <InlineText value={props.caption} /> : undefined}
       rows={records}
       renderRow={(entry, index) => (
-        <Table.Tr key={index}>
+        <Table.Row key={index}>
           {columns.map(({ key }) => {
             const name = text(key);
             return (
-              <Table.Td key={name} data-numeric={numeric.has(name) || undefined}>
+              <Table.Cell key={name} data-numeric={numeric.has(name) || undefined}>
                 <InlineText value={tableCell(entry, name)} />
-              </Table.Td>
+              </Table.Cell>
             );
           })}
-        </Table.Tr>
+        </Table.Row>
       )}
     >
-      <Table.Thead>
-        <Table.Tr>
-          {columns.map(({ key, label }) => {
-            const name = text(key);
-            return (
-              <Table.Th
-                key={name}
-                scope="col"
-                data-numeric={numeric.has(name) || undefined}
-                aria-sort={active?.key === name ? active.direction : undefined}
-              >
-                {props.sortable === true ? (
-                  <UnstyledButton
-                    onClick={() =>
-                      setSort((previous) => ({
-                        key: name,
-                        direction:
-                          previous?.key === name && previous.direction === 'ascending'
-                            ? 'descending'
-                            : 'ascending',
-                      }))
-                    }
-                  >
-                    <InlineText value={text(label) || name} />
-                    {active?.key !== name ? (
-                      <ChevronDownIcon size={14} aria-hidden />
-                    ) : active.direction === 'ascending' ? (
-                      <ArrowUpIcon size={14} aria-hidden />
-                    ) : (
-                      <ArrowDownIcon size={14} aria-hidden />
-                    )}
-                  </UnstyledButton>
-                ) : (
+      <Table.Header>
+        {columns.map(({ key, label }) => {
+          const name = text(key);
+          return (
+            <Table.Column
+              key={name}
+              isRowHeader={key === columns[0].key}
+              data-numeric={numeric.has(name) || undefined}
+              aria-sort={active?.key === name ? active.direction : undefined}
+            >
+              {props.sortable === true ? (
+                <HeroButton
+                  variant="ghost"
+                  onClick={() =>
+                    setSort((previous) => ({
+                      key: name,
+                      direction:
+                        previous?.key === name && previous.direction === 'ascending'
+                          ? 'descending'
+                          : 'ascending',
+                    }))
+                  }
+                >
                   <InlineText value={text(label) || name} />
-                )}
-              </Table.Th>
-            );
-          })}
-        </Table.Tr>
-      </Table.Thead>
+                  {active?.key !== name ? (
+                    <ChevronDownIcon size={14} aria-hidden />
+                  ) : active.direction === 'ascending' ? (
+                    <ArrowUpIcon size={14} aria-hidden />
+                  ) : (
+                    <ArrowDownIcon size={14} aria-hidden />
+                  )}
+                </HeroButton>
+              ) : (
+                <InlineText value={text(label) || name} />
+              )}
+            </Table.Column>
+          );
+        })}
+      </Table.Header>
     </ResultTable>
   );
 }
@@ -437,21 +430,24 @@ export function MeterView({ props }: Pick<ComponentRenderProps, 'props'>) {
   const value = finite(props.value, 0);
   const label = text(props.label) || t({ en: 'Meter', zh: '量表' });
   return (
-    <Stack gap={4}>
-      <Group justify="space-between">
-        <Text size="sm">
+    <div className="flex flex-col" style={{ gap: 4 }}>
+      <div
+        className="flex items-center flex-wrap gap-4"
+        style={{ justifyContent: 'space-between' }}
+      >
+        <Typography.Paragraph size="sm">
           <InlineText value={label} />
-        </Text>
-        <Text size="xs" c="dimmed">
+        </Typography.Paragraph>
+        <Typography.Paragraph size="xs" color="muted">
           {value} {text(props.unit)} · {min}–{max}
-        </Text>
-      </Group>
+        </Typography.Paragraph>
+      </div>
       <Progress
         aria-label={label}
         value={Math.min(100, Math.max(0, ((value - min) / (max - min || 1)) * 100))}
         size="sm"
       />
-    </Stack>
+    </div>
   );
 }
 
@@ -460,11 +456,11 @@ export function ComparisonView({ props }: ComponentRenderProps) {
   const max =
     Math.max(0, finite(props.scaleMax, 0), ...items.map((item) => finite(item.value, 0))) || 1;
   return (
-    <Stack gap={8}>
+    <div className="flex flex-col" style={{ gap: 8 }}>
       {items.map((item, index) => (
         <MeterView key={index} props={{ ...item, max, unit: props.unit }} />
       ))}
-    </Stack>
+    </div>
   );
 }
 
@@ -481,9 +477,9 @@ export function ImageView({ props }: ComponentRenderProps) {
         referrerPolicy="no-referrer"
       />
       {text(props.caption) && (
-        <Text component="figcaption" size="xs" c="dimmed">
+        <figcaption className="text-xs text-muted">
           <InlineText value={props.caption} />
-        </Text>
+        </figcaption>
       )}
     </figure>
   );
@@ -494,9 +490,14 @@ export function LinkView({ props }: ComponentRenderProps) {
     const url = new URL(text(props.url));
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
     return (
-      <Anchor href={url.href} target="_blank" rel="noopener noreferrer" size="sm">
+      <HeroLink
+        className={['text-sm', undefined].filter(Boolean).join(' ')}
+        href={url.href}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         <InlineText value={text(props.text) || url.hostname} />
-      </Anchor>
+      </HeroLink>
     );
   } catch {
     return null;
@@ -506,20 +507,21 @@ export function LinkView({ props }: ComponentRenderProps) {
 export function FlashcardView({ props }: ComponentRenderProps) {
   const [flipped, setFlipped] = useState(false);
   return (
-    <UnstyledButton
+    <HeroButton
+      variant="ghost"
       className={styles.openUiFlashcard}
       aria-pressed={flipped}
       onClick={() => setFlipped((previous) => !previous)}
     >
       {text(props.label) && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           <InlineText value={props.label} />
-        </Text>
+        </Typography.Paragraph>
       )}
-      <Text size="sm">
+      <Typography.Paragraph size="sm">
         <InlineText value={flipped ? props.back : props.front} />
-      </Text>
-    </UnstyledButton>
+      </Typography.Paragraph>
+    </HeroButton>
   );
 }
 

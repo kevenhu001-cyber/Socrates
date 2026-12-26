@@ -1,4 +1,6 @@
-import { Group, Text, TextInput } from '@mantine/core';
+import { Typography } from '@heroui/react/typography';
+
+import { TextInput } from '../../../../ui/Fields';
 import { useState } from 'react';
 import type { DemonstrationParameter } from '@socrates/core/demonstration';
 import { useLanguage } from '../../../../lib/language';
@@ -39,9 +41,11 @@ export default function SimulationParameterInput({
   };
 
   return (
-    <Group gap="var(--sc-sp-1)" align="baseline" wrap="wrap" className={styles.inputGroup}>
+    <div
+      className={['flex', styles.inputGroup].filter(Boolean).join(' ')}
+      style={{ gap: 'var(--sc-sp-1)', alignItems: 'baseline', flexWrap: 'wrap' }}
+    >
       <TextInput
-        size="xs"
         className={styles.numberInput}
         aria-label={t({ en: `${label} exact value`, zh: `${label}精确值` })}
         value={pending?.text ?? String(value)}
@@ -71,10 +75,10 @@ export default function SimulationParameterInput({
         }}
       />
       {parameter.unit && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           <RichText inline text={parameter.unit} />
-        </Text>
+        </Typography.Paragraph>
       )}
-    </Group>
+    </div>
   );
 }

@@ -1,18 +1,19 @@
+import { Button as HeroButton } from '@heroui/react/button';
+import { Separator } from '@heroui/react/separator';
+import { Typography } from '@heroui/react/typography';
 import { ProgramContext, ProgramState } from './programState';
+import { Table } from '@heroui/react/table';
+import { Progress } from '../../../ui/Status';
+import { Button } from '../../../ui/Button';
+import { Switch } from '../../../ui/ChoiceControls';
+
 import {
-  Box,
-  Button,
-  Divider,
-  Group,
-  Progress,
-  SimpleGrid,
-  Stack,
-  Switch,
-  Table,
-  Text,
-} from '@mantine/core';
-import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { CheckIcon, ChevronDownIcon, CodeIcon, CopyIcon, ExternalLinkIcon } from '../../../ui/icons';
+  CheckIcon,
+  ChevronDownIcon,
+  CodeIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+} from '../../../ui/icons';
 import { useCopyFeedback } from '../../../lib/clipboard';
 import { Modal } from '../../../ui/Modal';
 import {
@@ -289,12 +290,12 @@ function metricTrendGlyph(trend: string) {
 function Unsupported({ node }: Readonly<{ node: IntelligentUiNode }>) {
   const t = useLanguage();
   return (
-    <Box className={styles.surfaceUnsupported} role="note">
+    <div className={styles.surfaceUnsupported} role="note">
       {t({
         en: `This "${String(node.type)}" component needs a renderer this build does not ship yet.`,
         zh: `「${String(node.type)}」组件需要当前版本尚未包含的渲染器。`,
       })}
-    </Box>
+    </div>
   );
 }
 
@@ -316,24 +317,24 @@ function Metric({ node, context }: Readonly<{ node: IntelligentUiNode; context: 
   const delta = asText(resolve(node.delta, context));
   const trend = metricTrend(node.trend, delta);
   return (
-    <Box className={styles.surfaceMetric}>
+    <div className={styles.surfaceMetric}>
       {label && (
-        <Text className={styles.surfaceMetricLabel}>
+        <Typography.Paragraph className={styles.surfaceMetricLabel}>
           <RichText inline text={label} />
-        </Text>
+        </Typography.Paragraph>
       )}
-      <Text
+      <Typography.Paragraph
         className={styles.surfaceMetricValue}
         data-highlight={node.highlight === true || undefined}
       >
         <RichText inline text={prefix + value + suffix} />
-      </Text>
+      </Typography.Paragraph>
       {delta && (
-        <Text size="xs" c={metricTrendColor(trend)}>
+        <Typography.Paragraph size="xs" style={{ color: metricTrendColor(trend) }}>
           {metricTrendGlyph(trend)} {delta}
-        </Text>
+        </Typography.Paragraph>
       )}
-    </Box>
+    </div>
   );
 }
 
@@ -355,9 +356,9 @@ function MarkdownSafeTable({
   if (!normalized.length) return null;
   if (!rows.length)
     return (
-      <Text size="sm" c="dimmed">
+      <Typography.Paragraph size="sm" color="muted">
         {t({ en: 'No data', zh: '暂无数据' })}
-      </Text>
+      </Typography.Paragraph>
     );
   // Align the entire column, including its header. Mixed labels stay left-aligned.
   const cells = rows.map((row) =>
@@ -372,24 +373,26 @@ function MarkdownSafeTable({
     <ResultTable
       rows={cells}
       renderRow={(row, rowIndex) => (
-        <Table.Tr key={rowKeys[rowIndex]}>
+        <Table.Row key={rowKeys[rowIndex]}>
           {row.map((value, index) => (
-            <Table.Td key={normalized[index].key} data-numeric={numeric[index] || undefined}>
+            <Table.Cell key={normalized[index].key} data-numeric={numeric[index] || undefined}>
               <RichText inline text={value} />
-            </Table.Td>
+            </Table.Cell>
           ))}
-        </Table.Tr>
+        </Table.Row>
       )}
     >
-      <Table.Thead>
-        <Table.Tr>
-          {normalized.map((column, index) => (
-            <Table.Th key={column.key} scope="col" data-numeric={numeric[index] || undefined}>
-              <RichText inline text={column.label} />
-            </Table.Th>
-          ))}
-        </Table.Tr>
-      </Table.Thead>
+      <Table.Header>
+        {normalized.map((column, index) => (
+          <Table.Column
+            key={column.key}
+            isRowHeader={index === 0}
+            data-numeric={numeric[index] || undefined}
+          >
+            <RichText inline text={column.label} />
+          </Table.Column>
+        ))}
+      </Table.Header>
     </ResultTable>
   );
 }
@@ -573,10 +576,11 @@ function Steps({ node, context }: Readonly<{ node: IntelligentUiNode; context: R
         const status = stepStatus(item.status, index, current);
         return (
           <li key={explicitKey(item.id, fallbackKeys[index])} data-status={status}>
-            <button
+            <HeroButton
+              variant="ghost"
               type="button"
-              disabled={!bind}
-              onClick={() => bind && setBoundValue(context, bind, index)}
+              isDisabled={!bind}
+              onPress={() => bind && setBoundValue(context, bind, index)}
             >
               <span className={styles.surfaceStepIndex}>
                 {status === 'completed' ? '✓' : index + 1}
@@ -591,7 +595,7 @@ function Steps({ node, context }: Readonly<{ node: IntelligentUiNode; context: R
                   </span>
                 )}
               </span>
-            </button>
+            </HeroButton>
           </li>
         );
       })}
@@ -753,13 +757,11 @@ function SurfaceImage({
         <Modal
           opened={state === 'open'}
           onClose={() => setState('closing')}
-          returnFocus={false}
           onExitTransitionEnd={() => {
             setState('inline');
             trigger.current?.focus({ preventScroll: true });
           }}
           size="xl"
-          zIndex="var(--sc-z-lightbox)"
           title={<span className={styles.surfaceGalleryTitle}>{caption || alt}</span>}
         >
           <img
@@ -801,7 +803,9 @@ function EntityNode({
   const action = isRecord(node.action) ? (node.action as UiAction) : null;
   const actionLabel = asText(resolve(node.actionLabel, context));
   const showAction = Boolean(
-    action && actionLabel && !(context.readOnly && (action?.type === 'prompt' || action?.type === 'follow_up')),
+    action &&
+    actionLabel &&
+    !(context.readOnly && (action?.type === 'prompt' || action?.type === 'follow_up')),
   );
   if (
     !title &&
@@ -819,14 +823,14 @@ function EntityNode({
         {(title || subtitle) && (
           <div className={styles.surfaceEntityHead}>
             {title && (
-              <Text className={styles.surfaceEntityTitle}>
+              <Typography.Paragraph className={styles.surfaceEntityTitle}>
                 <RichText inline text={title} />
-              </Text>
+              </Typography.Paragraph>
             )}
             {subtitle && (
-              <Text className={styles.surfaceEntitySubtitle}>
+              <Typography.Paragraph className={styles.surfaceEntitySubtitle}>
                 <RichText inline text={subtitle} />
-              </Text>
+              </Typography.Paragraph>
             )}
           </div>
         )}
@@ -852,35 +856,29 @@ function EntityNode({
           </dl>
         )}
         {preview && (
-          <SdkButton
-            color="secondary"
+          <HeroButton
             variant="ghost"
-            size="md"
-            pill
             className={styles.resultDisclosure}
             aria-controls={fieldsId}
             aria-expanded={showAll}
-            onClick={() => setShowAll(!showAll)}
+            onPress={() => setShowAll(!showAll)}
           >
             {showAll
               ? t({ en: 'Show less', zh: '收起' })
               : t({ en: `Show all ${fields.length} details`, zh: `查看全部 ${fields.length} 项` })}
             <ChevronDownIcon size={16} aria-hidden />
-          </SdkButton>
+          </HeroButton>
         )}
         {(context.children.get(node.id) || []).map((child) => (
           <Node key={child.id} node={child} context={context} />
         ))}
         {showAction && (
-          <SdkButton
-            size="md"
-            color="primary"
-            pill
+          <HeroButton
             className={styles.surfaceEntityAction}
-            onClick={() => action && executeAction(action, context)}
+            onPress={() => action && executeAction(action, context)}
           >
             <RichText inline text={actionLabel} />
-          </SdkButton>
+          </HeroButton>
         )}
       </div>
     </article>
@@ -960,9 +958,9 @@ function ImageGalleryNode({
       aria-label={label || t({ en: 'Image gallery', zh: '图片集' })}
     >
       {label && (
-        <Text className={styles.surfaceGalleryLabel}>
+        <Typography.Paragraph className={styles.surfaceGalleryLabel}>
           <RichText inline text={label} />
-        </Text>
+        </Typography.Paragraph>
       )}
       <div
         className={styles.surfaceGalleryGrid}
@@ -1031,20 +1029,20 @@ function PanelNode({ node, context }: NodeProps) {
     ? `${styles.surfacePanel} ${styles.surfacePanelWidget}`
     : styles.surfacePanel;
   return (
-    <Box className={className}>
+    <div className={className}>
       {(title || description || badges.length > 0) && (
         <div className={styles.surfacePanelHead}>
           {(title || description) && (
             <div className={styles.surfacePanelHeadText}>
               {title && (
-                <Text className={styles.surfacePanelTitle}>
+                <Typography.Paragraph className={styles.surfacePanelTitle}>
                   <RichText inline text={title} />
-                </Text>
+                </Typography.Paragraph>
               )}
               {description && (
-                <Text size="sm" c="dimmed">
+                <Typography.Paragraph size="sm" color="muted">
                   <RichText inline text={description} />
-                </Text>
+                </Typography.Paragraph>
               )}
             </div>
           )}
@@ -1053,13 +1051,15 @@ function PanelNode({ node, context }: NodeProps) {
           )}
         </div>
       )}
-      <Stack gap={12}>{panelBlocks(kids, primary, context)}</Stack>
+      <div className="flex flex-col" style={{ gap: 12 }}>
+        {panelBlocks(kids, primary, context)}
+      </div>
       {primary.length > 0 && (
-        <Group gap={6} mt="sm">
+        <div className="flex items-center flex-wrap" style={{ gap: 6, marginTop: '0.75rem' }}>
           {renderChildren(primary, context)}
-        </Group>
+        </div>
       )}
-    </Box>
+    </div>
   );
 }
 
@@ -1067,9 +1067,12 @@ function GridNode({ node, context }: NodeProps) {
   const kids = context.children.get(node.id) || [];
   const columns = Math.min(4, Math.max(1, Math.round(asNumber(resolve(node.columns, context), 2))));
   return (
-    <SimpleGrid cols={{ base: 1, sm: columns }} spacing={10}>
+    <div
+      className="grid grid-cols-1 sm:grid-cols-[repeat(var(--columns),minmax(0,1fr))]"
+      style={{ '--columns': columns, gap: 10 } as React.CSSProperties}
+    >
       {renderChildren(kids, context)}
-    </SimpleGrid>
+    </div>
   );
 }
 
@@ -1080,19 +1083,22 @@ function ProgressNode({ node, context }: NodeProps) {
   const readout =
     asText(resolve(node.displayValue, context)) || `${Math.round((value / max) * 100)}%`;
   return (
-    <Box className={styles.surfaceProgress}>
+    <div className={styles.surfaceProgress}>
       {label && (
-        <Group justify="space-between">
-          <Text size="xs" c="dimmed">
+        <div
+          className="flex items-center flex-wrap gap-4"
+          style={{ justifyContent: 'space-between' }}
+        >
+          <Typography.Paragraph size="xs" color="muted">
             <RichText inline text={label} />
-          </Text>
-          <Text size="xs" c="dimmed">
+          </Typography.Paragraph>
+          <Typography.Paragraph size="xs" color="muted">
             {readout}
-          </Text>
-        </Group>
+          </Typography.Paragraph>
+        </div>
       )}
-      <Progress value={(value / max) * 100} size="sm" radius="xl" />
-    </Box>
+      <Progress value={(value / max) * 100} size="sm" />
+    </div>
   );
 }
 
@@ -1102,7 +1108,7 @@ function CalloutNode({ node, context }: NodeProps) {
   const text = asText(resolve(node.text, context));
   const tone = typeof node.tone === 'string' ? node.tone : 'neutral';
   return (
-    <Box className={styles.surfaceCallout} data-tone={tone} role="note">
+    <div className={styles.surfaceCallout} data-tone={tone} role="note">
       {title && (
         <div className={styles.surfaceCalloutTitle}>
           <RichText inline text={title} />
@@ -1114,7 +1120,7 @@ function CalloutNode({ node, context }: NodeProps) {
         </div>
       )}
       {renderChildren(kids, context)}
-    </Box>
+    </div>
   );
 }
 
@@ -1155,13 +1161,13 @@ function ChoiceNode({ node, context }: NodeProps) {
   const label = asText(resolve(node.label, context));
   const options = (Array.isArray(node.options) ? node.options : []).filter(isRecord).slice(0, 8);
   return (
-    <Box className={styles.surfaceControl}>
+    <div className={styles.surfaceControl}>
       {label && (
-        <Text size="xs" c="dimmed">
+        <Typography.Paragraph size="xs" color="muted">
           <RichText inline text={label} />
-        </Text>
+        </Typography.Paragraph>
       )}
-      <Group gap={6} mt={6}>
+      <div className="flex items-center flex-wrap" style={{ gap: 6, marginTop: 6 }}>
         {options.map((option, index) => {
           const optionValue = resolve(option.value, context);
           const selected = context.state[bind] === optionValue;
@@ -1169,7 +1175,6 @@ function ChoiceNode({ node, context }: NodeProps) {
             <Button
               key={`${node.id}-${index}`}
               size="compact-sm"
-              radius="xl"
               variant={selected ? 'filled' : 'light'}
               aria-pressed={selected}
               onClick={() => bind && setBoundValue(context, bind, optionValue)}
@@ -1178,8 +1183,8 @@ function ChoiceNode({ node, context }: NodeProps) {
             </Button>
           );
         })}
-      </Group>
-    </Box>
+      </div>
+    </div>
   );
 }
 
@@ -1191,17 +1196,25 @@ function ToggleNode({ node, context }: NodeProps) {
   const bound = context.state[bind];
   const checked = typeof bound === 'boolean' ? bound : node.checked === true;
   return (
-    <Group justify="space-between" align="flex-start" gap={12} wrap="nowrap">
+    <div
+      className="flex"
+      style={{
+        gap: 12,
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        flexWrap: 'nowrap',
+      }}
+    >
       <div>
         {label && (
-          <Text size="sm">
+          <Typography.Paragraph size="sm">
             <RichText inline text={label} />
-          </Text>
+          </Typography.Paragraph>
         )}
         {description && (
-          <Text size="xs" c="dimmed">
+          <Typography.Paragraph size="xs" color="muted">
             <RichText inline text={description} />
-          </Text>
+          </Typography.Paragraph>
         )}
       </div>
       <Switch
@@ -1209,7 +1222,7 @@ function ToggleNode({ node, context }: NodeProps) {
         aria-label={label || t({ en: 'Toggle', zh: '开关' })}
         onChange={(event) => bind && setBoundValue(context, bind, event.currentTarget.checked)}
       />
-    </Group>
+    </div>
   );
 }
 
@@ -1221,7 +1234,6 @@ function ButtonNode({ node, context }: NodeProps) {
   return (
     <Button
       size="compact-sm"
-      radius="xl"
       variant={node.primary === true ? 'filled' : 'light'}
       onClick={() => executeAction(action, context)}
     >
@@ -1291,14 +1303,16 @@ const renderers = new Map<string, (props: NodeProps) => ReactNode>([
   [
     'stack',
     ({ node, context }) => (
-      <Stack gap={10}>{renderChildren(context.children.get(node.id) ?? [], context)}</Stack>
+      <div className="flex flex-col" style={{ gap: 10 }}>
+        {renderChildren(context.children.get(node.id) ?? [], context)}
+      </div>
     ),
   ],
   [
     'text',
     ({ node, context }) => <SurfaceText text={asText(resolve(node.text ?? node.value, context))} />,
   ],
-  ['divider', () => <Divider />],
+  ['divider', () => <Separator />],
   ['metric', Metric],
   ['progress', ProgressNode],
   ['callout', CalloutNode],
@@ -1368,13 +1382,13 @@ function SurfaceFallback({
         </span>
       </div>
       <div className={styles.surfaceErrorActions}>
-        <Button size="compact-xs" variant="light" radius="xl" onClick={onRetry}>
+        <HeroButton variant="secondary" size="sm" onPress={onRetry}>
           {t({ en: 'Retry', zh: '重试' })}
-        </Button>
+        </HeroButton>
         {!readOnly && (
-          <Button size="compact-xs" variant="subtle" radius="xl" onClick={repair}>
+          <HeroButton variant="ghost" size="sm" onPress={repair}>
             {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-          </Button>
+          </HeroButton>
         )}
       </div>
       <details className={styles.surfaceSource}>
@@ -1481,7 +1495,6 @@ function Surface({
           <Button
             variant="subtle"
             size="compact-xs"
-            radius="xl"
             className={styles.surfaceIconAction}
             aria-label={definitionLabel}
             title={definitionLabel}
@@ -1491,47 +1504,46 @@ function Surface({
           </Button>
         }
         data-surface
-      actions={
-        resettable ? (
-          <Button
-            disabled={!changed}
-            variant="light"
-            size="compact-xs"
-            radius="xl"
-            className={styles.surfaceReset}
-            onClick={() => setState(defaults)}
-          >
-            {t({ en: 'Reset values', zh: '重置参数' })}
-          </Button>
-        ) : undefined
-      }
-    >
-      {(expanded) => (
-        <ProgramContext.Provider value={programState}>
-          <Stack gap={10}>
-            {roots.map((node) => (
-              <Node
-                key={node.id}
-                node={node}
-                context={{
-                  state,
-                  setState,
-                  viewState,
-                  setViewState: (key, value) =>
-                    setViewState((previous) =>
-                      Object.is(previous[key], value) ? previous : { ...previous, [key]: value },
-                    ),
-                  children,
-                  nodesById,
-                  tools,
-                  readOnly,
-                  expanded,
-                }}
-              />
-            ))}
-          </Stack>
-        </ProgramContext.Provider>
-      )}
+        actions={
+          resettable ? (
+            <HeroButton
+              variant="secondary"
+              size="sm"
+              isDisabled={!changed}
+              className={styles.surfaceReset}
+              onPress={() => setState(defaults)}
+            >
+              {t({ en: 'Reset values', zh: '重置参数' })}
+            </HeroButton>
+          ) : undefined
+        }
+      >
+        {(expanded) => (
+          <ProgramContext.Provider value={programState}>
+            <div className="flex flex-col" style={{ gap: 10 }}>
+              {roots.map((node) => (
+                <Node
+                  key={node.id}
+                  node={node}
+                  context={{
+                    state,
+                    setState,
+                    viewState,
+                    setViewState: (key, value) =>
+                      setViewState((previous) =>
+                        Object.is(previous[key], value) ? previous : { ...previous, [key]: value },
+                      ),
+                    children,
+                    nodesById,
+                    tools,
+                    readOnly,
+                    expanded,
+                  }}
+                />
+              ))}
+            </div>
+          </ProgramContext.Provider>
+        )}
       </ExpandableSurface>
       {/* Stay mounted across the close transition: unmounting on close would
           drop the modal before it can return focus to the opener. */}
@@ -1582,21 +1594,14 @@ function SurfaceDefinition({
       }
     >
       <div className={styles.surfaceDefinitionBar}>
-        <Button
-          variant="light"
-          size="compact-xs"
-          radius="xl"
-          onClick={() => void copy(pretty)}
-          leftSection={
-            status === 'copied' ? (
-              <CheckIcon size={14} data-no-autosize />
-            ) : (
-              <CopyIcon size={14} data-no-autosize />
-            )
-          }
-        >
+        <HeroButton variant="secondary" size="sm" onPress={() => void copy(pretty)}>
+          {status === 'copied' ? (
+            <CheckIcon size={14} data-no-autosize />
+          ) : (
+            <CopyIcon size={14} data-no-autosize />
+          )}
           {copyLabel}
-        </Button>
+        </HeroButton>
       </div>
       <pre className={styles.surfaceDefinitionCode} tabIndex={0}>
         {pretty}

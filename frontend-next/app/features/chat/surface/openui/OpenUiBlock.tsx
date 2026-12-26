@@ -1,3 +1,4 @@
+import { Button as HeroButton } from '@heroui/react/button';
 import { createParser, Renderer } from '@openuidev/react-lang';
 import { split, tokenize, type OpenUIError } from '@openuidev/lang-core';
 import { openUiProgramIssues } from '@socrates/core/openUiProgram';
@@ -11,7 +12,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Button } from '@mantine/core';
+
 import { useLanguage } from '../../../../lib/language';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { dispatchPrompt, openSafeUrl } from '../runtime';
@@ -27,7 +28,9 @@ const parser = createParser(openUiSchema, 'Col');
 type ProgramInspection = { ok: true } | { ok: false; issues: string[] };
 
 function cleanIssue(value: unknown, length = 220) {
-  const text = String(value ?? '').replace(/\s+/g, ' ').trim();
+  const text = String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
   return text.length > length ? `${text.slice(0, length - 1)}…` : text;
 }
 
@@ -58,8 +61,13 @@ function issueDiagnostic(issue: string) {
   ]
     .filter(Boolean)
     .join(' ');
-  const message = [textPart(structured.code), textPart(structured.message)].filter(Boolean).join(': ');
-  return cleanIssue([location, message, textPart(structured.hint)].filter(Boolean).join(' — '), 260);
+  const message = [textPart(structured.code), textPart(structured.message)]
+    .filter(Boolean)
+    .join(': ');
+  return cleanIssue(
+    [location, message, textPart(structured.hint)].filter(Boolean).join(' — '),
+    260,
+  );
 }
 
 function issueMessage(issue: string) {
@@ -71,7 +79,8 @@ function inspectProgram(source: string): ProgramInspection {
   const invalid = (issue: string): ProgramInspection => ({ ok: false, issues: [issue] });
   if (!source.trim()) return invalid('OpenUI source is empty');
   if (source.length > 50_000) return invalid('OpenUI source exceeds 50000 characters');
-  if (source.includes(']]>')) return invalid('OpenUI source contains an unsupported CDATA terminator');
+  if (source.includes(']]>'))
+    return invalid('OpenUI source contains an unsupported CDATA terminator');
   try {
     const parsed = parser.parse(source);
     const issues = openUiProgramIssues(
@@ -153,14 +162,14 @@ function OpenUiFallback({
         actions={
           <>
             {onRetry && (
-              <Button size="compact-xs" variant="subtle" onClick={onRetry}>
+              <HeroButton variant="ghost" size="sm" onPress={onRetry}>
                 {t({ en: 'Retry', zh: '重试' })}
-              </Button>
+              </HeroButton>
             )}
             {!readOnly && (
-              <Button size="compact-xs" variant="subtle" onClick={repair}>
+              <HeroButton variant="ghost" size="sm" onPress={repair}>
                 {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-              </Button>
+              </HeroButton>
             )}
           </>
         }

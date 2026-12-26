@@ -93,21 +93,8 @@ button.pill {
   background: var(--image-layer);
   color: var(--image-ink);
 }
-.menu :global(.mantine-Menu-item) {
-  min-height: var(--image-control);
-  border-radius: var(--sc-radius-row);
-  color: inherit;
-  font-size: var(--sc-fs-md);
-}
-.menu :global(.mantine-Menu-item[data-hovered]),
 .menu [data-current] {
   background-color: var(--image-hover);
-}
-.menu :global(.mantine-Menu-itemLabel) {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .stage {

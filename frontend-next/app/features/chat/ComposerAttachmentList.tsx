@@ -1,5 +1,6 @@
+import { Button as HeroButton } from '@heroui/react/button';
 import { ComposerPrimitive, useAui, useAuiEvent, useAuiState } from '@assistant-ui/react';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+
 import { useState } from 'react';
 import { useLanguage } from '../../lib/language';
 import { XmarkIcon } from '../../ui/icons';
@@ -89,9 +90,9 @@ export function ComposerAttachmentList({
           </span>
           {!blocked && !queueing && (
             <ComposerPrimitive.Send asChild>
-              <Button color="secondary" variant="soft" size="sm" pill type="button">
+              <HeroButton variant="secondary" size="sm" type="button">
                 {t({ en: 'Retry and send', zh: '重试并发送' })}
-              </Button>
+              </HeroButton>
             </ComposerPrimitive.Send>
           )}
         </div>
@@ -99,18 +100,16 @@ export function ComposerAttachmentList({
       {notice && (
         <div className={feedback.row}>
           <span role="alert">{notice}</span>
-          <Button
-            color="secondary"
+          <HeroButton
             variant="ghost"
             size="sm"
-            uniform
-            pill
+            isIconOnly
             type="button"
             aria-label={t({ en: 'Dismiss attachment error', zh: '关闭附件提示' })}
-            onClick={() => setNotice('')}
+            onPress={() => setNotice('')}
           >
             <XmarkIcon size={16} />
-          </Button>
+          </HeroButton>
         </div>
       )}
     </div>

@@ -1,5 +1,10 @@
-import { Button, Drawer, Text } from '@mantine/core';
-import { ButtonLink } from '@openai/apps-sdk-ui/components/Button';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+
+import { Drawer } from '../../ui/Drawer';
+import { Button, ButtonLink } from '../../ui/Button';
+
 import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -207,7 +212,7 @@ export default function Workbench(props: Props) {
           {page.kind === 'file' && (
             <IconButton
               compact
-              ml="auto"
+              style={{ marginInlineStart: 'auto' }}
               title={download}
               aria-label={download}
               disabled={
@@ -313,8 +318,7 @@ function Directory({
   const domain = /^[^\s/:]+\.[a-z]{2,}([/?#]|$)/i.test(term);
   const url = fileName ? undefined : webUrl(domain ? 'https://' + term : term);
   const invalid = /^[a-z][\w+.-]*:/i.test(term) && !url;
-  const showFiles =
-    page.kind === 'home' && (!term || (!term.includes('://') && !invalid));
+  const showFiles = page.kind === 'home' && (!term || (!term.includes('://') && !invalid));
   const keyword = showFiles ? term.normalize('NFC') : '';
   const [debouncedKeyword] = useDebouncedValue(keyword, 200);
   const searching = Boolean(keyword) && keyword !== debouncedKeyword;
@@ -365,37 +369,42 @@ function Directory({
   return (
     <div className={home ? styles.home : styles.directory}>
       <form
-          className={styles.search}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!invalid && term) go({ kind: 'web', address: url || term, search: !url });
-          }}
-        >
-          <SearchIcon size={16} />
-          <input
-            type="search"
-            aria-label={placeholder}
-            placeholder={placeholder}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-          />
-          {term && (
-            <button className={styles.searchAction} disabled={invalid}>
-              {url ? t({ en: 'Go', zh: '访问' }) : t({ en: 'Search web', zh: '搜网页' })}
-            </button>
-          )}
+        className={styles.search}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!invalid && term) go({ kind: 'web', address: url || term, search: !url });
+        }}
+      >
+        <SearchIcon size={16} />
+        <input
+          type="search"
+          aria-label={placeholder}
+          placeholder={placeholder}
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+        />
+        {term && (
+          <button className={styles.searchAction} disabled={invalid}>
+            {url ? t({ en: 'Go', zh: '访问' }) : t({ en: 'Search web', zh: '搜网页' })}
+          </button>
+        )}
       </form>
       {invalid && (
-        <Text size="sm" role="alert" className={styles.notice}>
+        <Typography.Paragraph size="sm" className={styles.notice} role="alert">
           {t({ en: 'Use a public HTTP or HTTPS URL.', zh: '请输入公开的 HTTP 或 HTTPS 地址。' })}
-        </Text>
+        </Typography.Paragraph>
       )}
       {page.kind === 'home' && (
         <div className={styles.list}>
-          <button type="button" className={styles.action} onClick={() => browse('')}>
+          <HeroButton
+            variant="ghost"
+            type="button"
+            className={styles.action}
+            onPress={() => browse('')}
+          >
             <GlobeIcon size={16} />
             <span>{t({ en: 'Interactive browser', zh: '交互式浏览器' })}</span>
-          </button>
+          </HeroButton>
         </div>
       )}
       {page.kind === 'home' && (
@@ -411,11 +420,11 @@ function Directory({
           {apps.isPending && (
             <Spinner label={t({ en: 'Loading connected apps', zh: '正在加载已连接的应用' })} />
           )}
-          {apps.isError && <Button onClick={() => void apps.refetch()}>{retry}</Button>}
+          {apps.isError && <HeroButton onPress={() => void apps.refetch()}>{retry}</HeroButton>}
           {apps.isSuccess && !connected.length && (
-            <Text size="sm" c="dimmed">
+            <Typography.Paragraph size="sm" color="muted">
               {t({ en: 'No connected apps yet.', zh: '尚未连接应用。' })}
-            </Text>
+            </Typography.Paragraph>
           )}
           {connected.length > 0 && (
             <div className={styles.list}>
@@ -449,16 +458,16 @@ function Directory({
           )}
           {!searching && library.isError && (
             <>
-              <Text role="alert" size="sm">
+              <Typography.Paragraph size="sm" role="alert">
                 {t({ en: 'Could not load files.', zh: '无法加载文件。' })}
-              </Text>
-              <Button
-                onClick={() =>
+              </Typography.Paragraph>
+              <HeroButton
+                onPress={() =>
                   void (library.isFetchNextPageError ? library.fetchNextPage() : library.refetch())
                 }
               >
                 {retry}
-              </Button>
+              </HeroButton>
             </>
           )}
           {entries && entries.length > 0 && (
@@ -466,19 +475,22 @@ function Directory({
               {entries.map((entry) => {
                 const Icon = libraryEntryIcon(entry);
                 return (
-                  <button
+                  <HeroButton
+                    variant="ghost"
                     key={entry.key}
                     className={styles.action}
-                    onClick={() => go({ kind: 'file', entry })}
+                    onPress={() => go({ kind: 'file', entry })}
                   >
                     <Icon size={16} />
                     <span>{entry.name}</span>
-                  </button>
+                  </HeroButton>
                 );
               })}
             </div>
           )}
-          {library.isSuccess && !library.hasNextPage && entries?.length === 0 &&
+          {library.isSuccess &&
+            !library.hasNextPage &&
+            entries?.length === 0 &&
             (term ? (
               <EmptyState
                 size="panel"
@@ -501,24 +513,25 @@ function Directory({
               />
             ))}
           {!searching && !library.isFetchNextPageError && library.hasNextPage && (
-            <Button
-              variant="subtle"
-              loading={library.isFetchingNextPage}
-              onClick={() => void library.fetchNextPage()}
+            <HeroButton
+              variant="ghost"
+              isPending={library.isFetchingNextPage}
+              onPress={() => void library.fetchNextPage()}
             >
+              {library.isFetchingNextPage ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Load more', zh: '加载更多' })}
-            </Button>
+            </HeroButton>
           )}
         </>
       )}
       {page.kind === 'web' &&
         (!page.address ? (
-          <Text size="sm" c="dimmed">
+          <Typography.Paragraph size="sm" color="muted">
             {t({
               en: 'Enter a URL to read a public page, or search the web.',
               zh: '输入网址阅读公开网页，或输入关键词搜索网络。',
             })}
-          </Text>
+          </Typography.Paragraph>
         ) : (
           <>
             <div className={styles.bar}>
@@ -530,9 +543,9 @@ function Directory({
                 <ReloadIcon size={17} />
               </IconButton>
               {!page.search && (
-                <Button size="compact-xs" variant="light" onClick={() => browse(page.address)}>
+                <HeroButton variant="secondary" size="sm" onPress={() => browse(page.address)}>
                   {t({ en: 'Live browser', zh: '实时浏览器' })}
-                </Button>
+                </HeroButton>
               )}
               {!page.search && (
                 <a href={page.address} target="_blank" rel="noopener noreferrer">
@@ -544,9 +557,9 @@ function Directory({
               )}
             </div>
             {web.isError && (
-              <Text role="alert">
+              <Typography.Paragraph role="alert">
                 {t({ en: 'Request failed. Try reloading.', zh: '请求失败，请刷新重试。' })}
-              </Text>
+              </Typography.Paragraph>
             )}
             {web.isSuccess &&
               (page.search ? (
@@ -555,15 +568,16 @@ function Directory({
                     const address = webUrl(hit.url);
                     return (
                       address && (
-                        <button
+                        <HeroButton
+                          variant="ghost"
                           key={i}
                           className={styles.hit}
-                          onClick={() => go({ kind: 'web', address, search: false })}
+                          onPress={() => go({ kind: 'web', address, search: false })}
                         >
                           <strong>{hit.title || address}</strong>
                           <small>{address}</small>
                           {hit.snippet}
-                        </button>
+                        </HeroButton>
                       )
                     );
                   })
@@ -581,18 +595,20 @@ function Directory({
               ) : article?.content ? (
                 <>
                   <strong>{article.title}</strong>
-                  <Button
-                    variant="light"
-                    onClick={() => {
+                  <HeroButton
+                    variant="secondary"
+                    onPress={() => {
                       cite(page.address);
                       returnToChat();
                     }}
                   >
                     {t({ en: 'Add link to draft', zh: '将链接加入草稿' })}
-                  </Button>
+                  </HeroButton>
                   <article>{article.content}</article>
                   {article.truncated && (
-                    <Text size="sm">{t({ en: 'Partial preview', zh: '仅显示部分正文' })}</Text>
+                    <Typography.Paragraph size="sm">
+                      {t({ en: 'Partial preview', zh: '仅显示部分正文' })}
+                    </Typography.Paragraph>
                   )}
                 </>
               ) : (

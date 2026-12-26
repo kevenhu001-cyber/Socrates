@@ -1,16 +1,12 @@
-import {
-  Alert,
-  Button,
-  Center,
-  Checkbox,
-  Group,
-  NumberInput,
-  PasswordInput,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-} from '@mantine/core';
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
+
+import { NumberInput } from '../../ui/NumberInput';
+import { Alert } from '../../ui/Alert';
+import { Button } from '../../ui/Button';
+import { Checkbox } from '../../ui/ChoiceControls';
+import { PasswordInput, TextInput } from '../../ui/Fields';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -269,33 +265,33 @@ export default function AdminPage() {
 
   if (status.isPending) {
     return (
-      <Center className={styles.page}>
+      <div className={['flex items-center justify-center', styles.page].filter(Boolean).join(' ')}>
         <Spinner
           size={28}
           label={t({ en: 'Loading admin console', zh: '正在加载管理控制台' })}
           delayed={false}
         />
-      </Center>
+      </div>
     );
   }
   if (!status.data?.configured) {
     return (
-      <Center className={styles.page}>
-        <Stack gap="sm" align="center">
-          <Title order={2}>
+      <div className={['flex items-center justify-center', styles.page].filter(Boolean).join(' ')}>
+        <div className="flex flex-col" style={{ gap: '0.75rem', alignItems: 'center' }}>
+          <Typography.Heading level={2}>
             {t({ en: 'Admin console is not configured', zh: '管理控制台未配置' })}
-          </Title>
-          <Text c="dimmed">
+          </Typography.Heading>
+          <Typography.Paragraph color="muted">
             {t({
               en: 'Set ADMIN_PASSWORD on the server to enable this console.',
               zh: '请在服务器上设置 ADMIN_PASSWORD 后再启用此控制台。',
             })}
-          </Text>
+          </Typography.Paragraph>
           <Button component={Link} to="/" variant="light">
             {t({ en: 'Back to Socrates', zh: '返回 Socrates' })}
           </Button>
-        </Stack>
-      </Center>
+        </div>
+      </div>
     );
   }
 
@@ -305,16 +301,16 @@ export default function AdminPage() {
         <Link to="/" className={styles.wordmark}>
           Socrates
         </Link>
-        <Group gap="sm">
-          <Text size="sm" fw={600}>
+        <div className="flex items-center flex-wrap" style={{ gap: '0.75rem' }}>
+          <Typography.Paragraph size="sm" style={{ fontWeight: 600 }}>
             {t({ en: 'Admin console', zh: '管理控制台' })}
-          </Text>
+          </Typography.Paragraph>
           {hasToken && (
-            <Button variant="subtle" color="gray" size="compact-sm" onClick={logout}>
+            <HeroButton variant="ghost" size="sm" onPress={logout}>
               {t({ en: 'Sign out', zh: '退出' })}
-            </Button>
+            </HeroButton>
           )}
-        </Group>
+        </div>
       </header>
       <main className={styles.sheet}>
         {!hasToken ? (
@@ -325,7 +321,9 @@ export default function AdminPage() {
               loginMutation.mutate();
             }}
           >
-            <Title order={2}>{t({ en: 'Admin sign in', zh: '管理员登录' })}</Title>
+            <Typography.Heading level={2}>
+              {t({ en: 'Admin sign in', zh: '管理员登录' })}
+            </Typography.Heading>
             <PasswordInput
               value={password}
               onChange={(e) => setPassword(e.currentTarget.value)}
@@ -333,18 +331,19 @@ export default function AdminPage() {
               data-autofocus
             />
             {loginMutation.error && <Alert color="red">{loginMutation.error.message}</Alert>}
-            <Button type="submit" loading={loginMutation.isPending} disabled={!password}>
+            <HeroButton type="submit" isPending={loginMutation.isPending} isDisabled={!password}>
+              {loginMutation.isPending ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Sign in', zh: '登录' })}
-            </Button>
+            </HeroButton>
           </form>
         ) : configuration.isPending ? (
-          <Center>
+          <div className="flex items-center justify-center">
             <Spinner
               size={22}
               label={t({ en: 'Loading configuration', zh: '正在加载配置' })}
               delayed={false}
             />
-          </Center>
+          </div>
         ) : configuration.error ? (
           <Alert color="red">
             {configuration.error.message === 'unauthorized'
@@ -355,14 +354,16 @@ export default function AdminPage() {
               : configuration.error.message}
           </Alert>
         ) : (
-          <Stack gap="lg">
+          <div className="flex flex-col" style={{ gap: '1.25rem' }}>
             <section className={styles.card}>
-              <Title order={3}>{t({ en: 'System model', zh: '系统模型' })}</Title>
-              <Text size="sm" c="dimmed">
+              <Typography.Heading level={3}>
+                {t({ en: 'System model', zh: '系统模型' })}
+              </Typography.Heading>
+              <Typography.Paragraph size="sm" color="muted">
                 {configuration.data?.systemModel
                   ? `${configuration.data.systemModel.model} · ${configuration.data.systemModel.hasKey ? t({ en: 'key saved', zh: '密钥已保存' }) : t({ en: 'no key', zh: '无密钥' })}`
                   : t({ en: 'Not configured yet.', zh: '尚未配置。' })}
-              </Text>
+              </Typography.Paragraph>
               <TextInput
                 {...field({ en: 'Label', zh: '名称' })}
                 value={systemDraft.label}
@@ -394,20 +395,23 @@ export default function AdminPage() {
               {saveSystem.isSuccess && (
                 <Alert color="teal">{t({ en: 'Saved.', zh: '已保存。' })}</Alert>
               )}
-              <Group>
-                <Button loading={saveSystem.isPending} onClick={() => saveSystem.mutate()}>
+              <div className="flex items-center flex-wrap gap-4">
+                <HeroButton isPending={saveSystem.isPending} onPress={() => saveSystem.mutate()}>
+                  {saveSystem.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                   {t({ en: 'Save system model', zh: '保存系统模型' })}
-                </Button>
-              </Group>
+                </HeroButton>
+              </div>
             </section>
 
             <section className={styles.card}>
-              <Title order={3}>{t({ en: 'Embedding provider', zh: '嵌入模型提供商' })}</Title>
-              <Text size="sm" c="dimmed">
+              <Typography.Heading level={3}>
+                {t({ en: 'Embedding provider', zh: '嵌入模型提供商' })}
+              </Typography.Heading>
+              <Typography.Paragraph size="sm" color="muted">
                 {configuration.data?.embedding
                   ? `${configuration.data.embedding.model} · ${configuration.data.embedding.dimensions}d`
                   : t({ en: 'Not configured yet.', zh: '尚未配置。' })}
-              </Text>
+              </Typography.Paragraph>
               <TextInput
                 {...field({ en: 'Label', zh: '名称' })}
                 value={embeddingDraft.label}
@@ -442,23 +446,27 @@ export default function AdminPage() {
               {saveEmbedding.isSuccess && (
                 <Alert color="teal">{t({ en: 'Saved.', zh: '已保存。' })}</Alert>
               )}
-              <Group>
-                <Button loading={saveEmbedding.isPending} onClick={() => saveEmbedding.mutate()}>
+              <div className="flex items-center flex-wrap gap-4">
+                <HeroButton
+                  isPending={saveEmbedding.isPending}
+                  onPress={() => saveEmbedding.mutate()}
+                >
+                  {saveEmbedding.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                   {t({ en: 'Save embedding provider', zh: '保存嵌入提供商' })}
-                </Button>
+                </HeroButton>
                 {configuration.data?.embedding && (
-                  <Button
-                    color="red"
-                    variant="light"
-                    loading={removeEmbedding.isPending}
-                    onClick={() => removeEmbedding.mutate(configuration.data!.embedding!.id)}
+                  <HeroButton
+                    variant="danger-soft"
+                    isPending={removeEmbedding.isPending}
+                    onPress={() => removeEmbedding.mutate(configuration.data!.embedding!.id)}
                   >
+                    {removeEmbedding.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                     {t({ en: 'Delete', zh: '删除' })}
-                  </Button>
+                  </HeroButton>
                 )}
-              </Group>
+              </div>
             </section>
-          </Stack>
+          </div>
         )}
       </main>
     </div>

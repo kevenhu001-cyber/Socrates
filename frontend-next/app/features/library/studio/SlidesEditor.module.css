@@ -250,7 +250,7 @@
 .error {
   gap: var(--sc-sp-2);
   justify-content: center;
-  color: var(--mantine-color-error);
+  color: var(--danger-soft-foreground);
 }
 .workspace {
   position: relative;

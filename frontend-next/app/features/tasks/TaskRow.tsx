@@ -1,14 +1,11 @@
+import { Button as HeroButton } from '@heroui/react/button';
+import { Typography } from '@heroui/react/typography';
 import { useId, useState } from 'react';
 import directory from '../workspace/directory.module.css';
-import {
-  Badge,
-  Group,
-  Menu,
-  Paper,
-  Stack,
-  Text,
-  Tooltip,
-} from '@mantine/core';
+
+import { Card } from '@heroui/react/card';
+import { Badge } from '../../ui/Status';
+import { Menu } from '../../ui/Menu';
 import { IconButton } from '../../ui/IconButton';
 import { ChevronDownIcon, EllipsisIcon, PauseIcon, PencilIcon, PlayIcon, TrashIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
@@ -85,13 +82,13 @@ export function TaskRow({
   ].filter(Boolean);
 
   return (
-    <Paper className={directory.row}>
-      <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
-          <Group gap="xs">
-            <Text fw={600} size="sm">
+    <Card className={directory.row}>
+      <div className="flex gap-4" style={{ alignItems: "flex-start", justifyContent: "space-between", flexWrap: "nowrap" }}>
+        <div className="flex flex-col" style={{ gap: 4, ...({ flex: 1, minWidth: 0 }) }}>
+          <div className="flex items-center flex-wrap" style={{ gap: "0.5rem" }}>
+            <Typography.Paragraph size="sm" style={{ fontWeight: 600 }}>
               {task.title}
-            </Text>
+            </Typography.Paragraph>
             <Badge size="xs" color={taskStatusColor(task.status)} variant="light">
               {statusText(task.status, t)}
             </Badge>
@@ -100,37 +97,36 @@ export function TaskRow({
                 {t({ en: 'Notifications off', zh: '通知已关' })}
               </Badge>
             ) : null}
-          </Group>
+          </div>
           {task.prompt ? (
             <div>
-              <Text id={promptId} size="sm" c="dimmed" lineClamp={promptExpanded ? undefined : 2}>
+              <Typography.Paragraph size="sm" color="muted" style={{ display: "-webkit-box", overflow: "hidden", WebkitBoxOrient: "vertical", WebkitLineClamp: promptExpanded ? undefined : 2 }} id={promptId}>
                 {task.prompt}
-              </Text>
+              </Typography.Paragraph>
               {longPrompt ? (
-                <button type="button" className={directory.inlineDisclosure}
+                <HeroButton variant="ghost" type="button" className={directory.inlineDisclosure}
                   aria-expanded={promptExpanded} aria-controls={promptId}
-                  onClick={() => setPromptExpanded((expanded) => !expanded)}>
+                  onPress={() => setPromptExpanded((expanded) => !expanded)}>
                   {promptExpanded ? t({ en: 'Show less', zh: '收起' }) : t({ en: 'Show more', zh: '展开全文' })}
                   <ChevronDownIcon size={13} aria-hidden />
-                </button>
+                </HeroButton>
               ) : null}
             </div>
           ) : null}
-          <Text size="xs" c="dimmed">
+          <Typography.Paragraph size="xs" color="muted">
             {details.join(' · ')}
-          </Text>
-        </Stack>
-        <Group gap={4} wrap="nowrap">
-          <Tooltip label={t({ en: 'Run now', zh: '立即运行' })}>
+          </Typography.Paragraph>
+        </div>
+        <div className="flex items-center" style={{ gap: 4, flexWrap: "nowrap" }}>
             <IconButton
+              title={t({ en: 'Run now', zh: '立即运行' })}
               aria-label={t({ en: 'Run now', zh: '立即运行' })}
               loading={running}
               onClick={() => onRun(task)}
             >
               <PlayIcon size={16} />
             </IconButton>
-          </Tooltip>
-          <Menu position="bottom-end" withinPortal>
+          <Menu position="bottom-end">
             <Menu.Target>
               <IconButton
                 aria-label={t({ en: `More actions for ${task.title}`, zh: `${task.title}的更多操作` })}>
@@ -151,8 +147,8 @@ export function TaskRow({
               </Menu.Item>
             </Menu.Dropdown>
           </Menu>
-        </Group>
-      </Group>
-    </Paper>
+        </div>
+      </div>
+    </Card>
   );
 }

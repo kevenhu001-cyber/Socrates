@@ -15,7 +15,7 @@
   border: 0;
   border-radius: var(--sc-radius-row);
   background: none;
-  color: var(--mantine-color-text);
+  color: var(--foreground);
   cursor: pointer;
 }
 .file:not(:disabled):is(:hover, :focus-visible) {

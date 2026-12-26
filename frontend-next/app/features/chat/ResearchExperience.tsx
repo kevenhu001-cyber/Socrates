@@ -1,6 +1,12 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Button as HeroButton } from '@heroui/react/button';
+import { Link as HeroLink } from '@heroui/react/link';
 import { useAui } from '@assistant-ui/react';
-import { Alert, Anchor, Textarea } from '@mantine/core';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+
+import { Alert } from '../../ui/Alert';
+import { Textarea } from '../../ui/Fields';
+import { Button } from '../../ui/Button';
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ResearchJob as Job, ResearchJobEvent, ResearchSourceLink } from '@socrates/contracts';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -59,9 +65,9 @@ export function ResearchReportActions({ text }: { text: string }) {
   };
   return (
     <div className={`${outcome.actions} ${styles.reportActions}`}>
-      <Button size="md" color="secondary" variant="soft" pill onClick={ask}>
+      <HeroButton variant="secondary" onPress={ask}>
         {t({ en: 'Ask with excerpt', zh: '带节选追问' })}
-      </Button>
+      </HeroButton>
       <MarkdownDownload title="Socrates-research" body={text} />
     </div>
   );
@@ -97,15 +103,9 @@ function Report({ job, userId }: { job: Job; userId: string }) {
     return (
       <div className={`${styles.hint} ${outcome.actions}`} role="alert">
         {t({ en: 'Could not load the report.', zh: '报告加载失败。' })}
-        <Button
-          size="md"
-          color="secondary"
-          variant="ghost"
-          pill
-          onClick={() => void result.refetch()}
-        >
+        <HeroButton variant="ghost" onPress={() => void result.refetch()}>
           {t({ en: 'Retry', zh: '重试' })}
-        </Button>
+        </HeroButton>
       </div>
     );
   const text = result.data.message?.rawText ?? result.data.message?.content;
@@ -207,16 +207,9 @@ function InterruptedSources({ job, userId }: { job: Job; userId: string }) {
   });
   return (
     <div className={styles.sources}>
-      <Button
-        size="sm"
-        color="secondary"
-        variant="ghost"
-        pill
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
+      <HeroButton variant="ghost" size="sm" aria-expanded={open} onPress={() => setOpen(!open)}>
         {t({ en: 'Sources collected', zh: '已收集的来源' })}
-      </Button>
+      </HeroButton>
       {open &&
         (links.isPending ? (
           <p className={styles.hint} role="status">
@@ -227,23 +220,17 @@ function InterruptedSources({ job, userId }: { job: Job; userId: string }) {
             <p className={styles.hint} role="alert">
               {t({ en: 'Could not load sources.', zh: '无法加载来源。' })}
             </p>
-            <Button
-              size="sm"
-              color="secondary"
-              variant="ghost"
-              pill
-              onClick={() => void links.refetch()}
-            >
+            <HeroButton variant="ghost" size="sm" onPress={() => void links.refetch()}>
               {t({ en: 'Retry loading sources', zh: '重新加载来源' })}
-            </Button>
+            </HeroButton>
           </div>
         ) : links.data.sources.length ? (
           <ul className={styles.sourceLinks}>
             {links.data.sources.map((source) => (
               <li key={source.url}>
-                <Anchor href={source.url} target="_blank" rel="noopener noreferrer">
+                <HeroLink href={source.url} target="_blank" rel="noopener noreferrer">
                   {source.title}
-                </Anchor>
+                </HeroLink>
                 <span className={styles.hint}>
                   {source.status === 'read'
                     ? t({ en: 'Page read', zh: '已读取页面' })
@@ -338,7 +325,6 @@ function ResearchCard({
               size="md"
               color="secondary"
               variant="ghost"
-              pill
               aria-label={t({ en: 'Stop research', zh: '停止调研' })}
               aria-disabled={action.isPending}
               inert={false}
@@ -393,17 +379,14 @@ function ResearchCard({
             {progress && <p className={styles.hint}>{progress}</p>}
             {live && (
               <div className={outcome.actions}>
-                <Button
-                  size="md"
-                  color="secondary"
-                  variant="soft"
-                  pill
+                <HeroButton
+                  variant="secondary"
                   aria-expanded={editing}
-                  onClick={() => setEditing(!editing)}
-                  disabled={action.isPending}
+                  onPress={() => setEditing(!editing)}
+                  isDisabled={action.isPending}
                 >
                   {t({ en: 'Adjust focus', zh: '调整重点' })}
-                </Button>
+                </HeroButton>
               </div>
             )}
             {live && editing && (
@@ -430,16 +413,16 @@ function ResearchCard({
                     zh: '应用会停止当前任务，按这个重点重新调研。',
                   })}
                 </p>
-                <Button
+                <HeroButton
                   type="submit"
-                  size="md"
-                  color="primary"
-                  pill
-                  disabled={!focus.trim() || action.isPending}
-                  loading={action.isPending && action.variables === 'refine'}
+                  isDisabled={!focus.trim() || action.isPending}
+                  isPending={action.isPending && action.variables === 'refine'}
                 >
+                  {action.isPending && action.variables === 'refine' ? (
+                    <HeroSpinner size="sm" color="current" />
+                  ) : null}
                   {t({ en: 'Apply and restart', zh: '应用并重启调研' })}
-                </Button>
+                </HeroButton>
               </form>
             )}
           </div>
@@ -462,16 +445,14 @@ function ResearchCard({
               </Alert>
             )}
             {retryable && (
-              <Button
-                size="md"
-                color="secondary"
-                variant="soft"
-                pill
-                loading={action.isPending}
-                onClick={() => action.mutate('retry')}
+              <HeroButton
+                variant="secondary"
+                isPending={action.isPending}
+                onPress={() => action.mutate('retry')}
               >
+                {action.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                 {t({ en: 'Retry research', zh: '重试调研' })}
-              </Button>
+              </HeroButton>
             )}
             {job.status === 'succeeded' && <Report job={job} userId={scope.userId} />}
           </div>

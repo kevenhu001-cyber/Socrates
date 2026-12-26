@@ -400,13 +400,13 @@
 
 /* The steps arrive as the list they are, a beat apart. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .runContent[data-state='open'] .runStep {
+  .runTrace[data-expanded] .runContent .runStep {
     animation: step-in var(--sc-motion-standard) var(--sc-ease-out) backwards;
   }
-  .runContent[data-state='open'] .runStep:nth-child(2) {
+  .runTrace[data-expanded] .runContent .runStep:nth-child(2) {
     animation-delay: var(--sc-motion-source-stagger);
   }
-  .runContent[data-state='open'] .runStep:nth-child(n + 3) {
+  .runTrace[data-expanded] .runContent .runStep:nth-child(n + 3) {
     animation-delay: calc(var(--sc-motion-source-stagger) * 2);
   }
 }
@@ -446,16 +446,16 @@
   background: var(--sc-line);
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .runContent[data-state='open']::before {
+  .runTrace[data-expanded] .runContent::before {
     animation: thread-draw var(--sc-duration-large) var(--sc-ease-out) both;
   }
-  .runContent[data-state='open'] .runStep:nth-child(n) {
+  .runTrace[data-expanded] .runContent .runStep:nth-child(n) {
     animation-delay: var(--sc-duration-fast);
   }
-  .runContent[data-state='open'] .runStep:nth-child(1) {
+  .runTrace[data-expanded] .runContent .runStep:nth-child(1) {
     animation-delay: var(--sc-motion-source-stagger);
   }
-  .runContent[data-state='open'] .runStep:nth-child(2) {
+  .runTrace[data-expanded] .runContent .runStep:nth-child(2) {
     animation-delay: var(--sc-duration-micro);
   }
   /* A step that finishes while the answer is live settles in; history never replays. */
@@ -471,3 +471,4 @@
 .runTrace .runContent {
   max-inline-size: 36rem;
 }
+

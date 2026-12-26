@@ -1,4 +1,5 @@
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Button as HeroButton } from '@heroui/react/button';
+
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../../../lib/api';
 import { useLanguage } from '../../../lib/language';
@@ -185,40 +186,30 @@ export default function WritingEditor({
                 {t({ en: 'Rewriting selection…', zh: '正在改写选中文字…' })}
               </span>
             )}
-            <Button
-              size="sm"
-              color="secondary"
+            <HeroButton
               variant="ghost"
-              pill
-              disabled={disabled}
-              onClick={() => finish(false)}
+              size="sm"
+              isDisabled={disabled}
+              onPress={() => finish(false)}
             >
               {review.replacement
                 ? t({ en: 'Keep original', zh: '保留原文' })
                 : t({ en: 'Cancel', zh: '取消' })}
-            </Button>
+            </HeroButton>
             {review.replacement && (
-              <Button
-                size="sm"
-                color="primary"
-                pill
-                disabled={disabled}
-                onClick={() => finish(true)}
-              >
+              <HeroButton size="sm" isDisabled={disabled} onPress={() => finish(true)}>
                 {t({ en: 'Replace selection', zh: '替换选区' })}
-              </Button>
+              </HeroButton>
             )}
           </>
         ) : (
           <>
             {undo !== null && (
-              <Button
-                size="sm"
-                color="secondary"
+              <HeroButton
                 variant="ghost"
-                pill
-                disabled={disabled}
-                onClick={() => {
+                size="sm"
+                isDisabled={disabled}
+                onPress={() => {
                   onChange({ ...value, body: undo });
                   setSelection(null);
                   setUndo(null);
@@ -226,7 +217,7 @@ export default function WritingEditor({
                 }}
               >
                 {t({ en: 'Undo rewrite', zh: '撤销改写' })}
-              </Button>
+              </HeroButton>
             )}
             {!model && !pending ? (
               <span>
@@ -238,17 +229,15 @@ export default function WritingEditor({
             ) : selection ? (
               <>
                 {edits.map((edit) => (
-                  <Button
-                    key={edit.en}
+                  <HeroButton
+                    variant="secondary"
                     size="sm"
-                    color="secondary"
-                    variant="soft"
-                    pill
-                    disabled={!model || disabled}
-                    onClick={() => void rewrite(edit.instruction)}
+                    key={edit.en}
+                    isDisabled={!model || disabled}
+                    onPress={() => void rewrite(edit.instruction)}
                   >
                     {t(edit)}
-                  </Button>
+                  </HeroButton>
                 ))}
                 <input
                   className={styles.instruction}

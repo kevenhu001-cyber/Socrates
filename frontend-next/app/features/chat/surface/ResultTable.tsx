@@ -1,5 +1,6 @@
-import { Table } from '@mantine/core';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Table } from '@heroui/react/table';
+
+import { Button } from '../../../ui/Button';
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useLanguage } from '../../../lib/language';
 import { ChevronDownIcon } from '../../../ui/icons';
@@ -53,14 +54,17 @@ export function ResultTable<T>({
         aria-label={scrollable ? t({ en: 'Scrollable table', zh: '可横向滚动的表格' }) : undefined}
         tabIndex={scrollable ? 0 : undefined}
       >
-        <Table
-          className={styles.surfaceTable}
-          aria-labelledby={caption ? `${id}-caption` : undefined}
-        >
-          {children}
-          <Table.Tbody>
-            {(preview && !showAll ? rows.slice(0, INLINE_ROWS) : rows).map(renderRow)}
-          </Table.Tbody>
+        <Table>
+          <Table.Content
+            className={styles.surfaceTable}
+            aria-labelledby={caption ? `${id}-caption` : undefined}
+            aria-label={caption ? undefined : t({ en: 'Results', zh: '结果' })}
+          >
+            {children}
+            <Table.Body>
+              {(preview && !showAll ? rows.slice(0, INLINE_ROWS) : rows).map(renderRow)}
+            </Table.Body>
+          </Table.Content>
         </Table>
       </div>
       {preview && (
@@ -68,7 +72,6 @@ export function ResultTable<T>({
           color="secondary"
           variant="ghost"
           size="md"
-          pill
           className={styles.resultDisclosure}
           aria-controls={id}
           aria-expanded={showAll}

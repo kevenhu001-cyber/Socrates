@@ -1,13 +1,9 @@
-import { Collapsible } from 'radix-ui';
-import type { ComponentProps } from 'react';
+import { Disclosure } from '@heroui/react/disclosure';
+import { Button } from '@heroui/react/button';
+import type { ComponentProps, ReactNode } from 'react';
 import clsx from 'clsx';
 import { ChevronRightIcon } from '../icons';
 import styles from './trace.module.css';
-
-// shadcn/ui Trace (Radix), aligned to the upstream part names so registry
-// examples and AI Elements compositions port without renaming. Socrates keeps
-// its own tokens and leaves the transport to the caller.
-// https://ui.shadcn.com/docs/components/radix/trace
 
 /** The work a line reports. Omit it for work that is done; the title says what happened. */
 export type TraceLineStatus = 'running' | 'error' | 'pending';
@@ -58,11 +54,27 @@ export function TraceDescription({ className, ...props }: ComponentProps<'span'>
   );
 }
 
-export function TraceCollapsible({ className, ...props }: ComponentProps<typeof Collapsible.Root>) {
+export function TraceCollapsible({
+  className,
+  open,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: Omit<
+  ComponentProps<typeof Disclosure>,
+  'isExpanded' | 'defaultExpanded' | 'onExpandedChange'
+> & {
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   return (
-    <Collapsible.Root
+    <Disclosure
       data-slot="trace-collapsible"
       {...props}
+      isExpanded={open}
+      defaultExpanded={defaultOpen}
+      onExpandedChange={onOpenChange}
       className={clsx(styles.disclosure, className)}
     />
   );
@@ -73,25 +85,27 @@ export function TraceCollapsibleTrigger({
   className,
   children,
   ...props
-}: ComponentProps<typeof Collapsible.Trigger>) {
+}: Omit<ComponentProps<typeof Button>, 'children'> & { children: ReactNode }) {
   return (
-    <Collapsible.Trigger
+    <Button
+      slot="trigger"
+      variant="ghost"
       data-slot="trace-collapsible-trigger"
       {...props}
       className={clsx(styles.trigger, className)}
     >
       {children}
       <TraceChevron />
-    </Collapsible.Trigger>
+    </Button>
   );
 }
 
 export function TraceCollapsibleContent({
   className,
   ...props
-}: ComponentProps<typeof Collapsible.Content>) {
+}: ComponentProps<typeof Disclosure.Content>) {
   return (
-    <Collapsible.Content
+    <Disclosure.Content
       data-slot="trace-collapsible-content"
       {...props}
       className={clsx(styles.content, className)}

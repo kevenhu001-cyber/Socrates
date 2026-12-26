@@ -118,7 +118,7 @@
   --button-icon-size: 20px;
 }
 
-:global([data-mantine-color-scheme='light']) .addPlugin.addPlugin {
+:global([data-theme='light']) .addPlugin.addPlugin {
   border-color: rgb(0 0 0 / 10%);
   --color-background-primary-solid: #0d0d0d;
   --color-background-primary-solid-hover: #303030;
@@ -137,9 +137,6 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-}
-.addMenu :global(.mantine-Menu-item) {
-  min-block-size: var(--sc-control-touch);
 }
 .sectionTitle {
   display: flex;
@@ -349,10 +346,10 @@
   width: 34px;
   height: 34px;
 }
-:global(html[data-mantine-color-scheme='dark']) .mark[data-mono] img {
+:global(html[data-theme='dark']) .mark[data-mono] img {
   filter: invert(1);
 }
-:global(html[data-mantine-color-scheme='dark']) .mark:has(img):not([data-mono]) {
+:global(html[data-theme='dark']) .mark:has(img):not([data-mono]) {
   background: transparent;
 }
 
@@ -457,10 +454,10 @@
       var(--prompt-cool)
     );
 }
-:global(html[data-mantine-color-scheme='dark']) .promptList {
-  --prompt-button: var(--color-background-primary-solid);
-  --prompt-button-hover: var(--color-background-primary-solid-hover);
-  --prompt-button-text: var(--color-text-primary-solid);
+:global(html[data-theme='dark']) .promptList {
+  --prompt-button: var(--accent);
+  --prompt-button-hover: var(--accent-hover);
+  --prompt-button-text: var(--accent-foreground);
 }
 .promptList .promptRow {
   position: relative;
