@@ -46,7 +46,7 @@ function fixture(name: string) {
   return (_req: Request, res: Response): void => {
     try {
       const body = readFileSync(path.join(fixtureDir, name), 'utf8');
-      res.type('application/json').send(body);
+      res.json(JSON.parse(body));
     } catch {
       res.json({});
     }
@@ -255,7 +255,16 @@ export function buildCompatRouter(): Router {
       other_user_message: '',
       personality_type_selection: '',
       personality_traits: {},
-      system_message_enabled: true,
+      about_model_message: '',
+      aboutUserMessage: '',
+      aboutModelMessage: '',
+      traitsModelMessage: '',
+      nameUserMessage: '',
+      roleUserMessage: '',
+      otherUserMessage: '',
+      personalityTypeSelection: '',
+      personalityTraits: {},
+      disabledTools: [],
     });
   });
   router.post('/backend-api/user_system_messages', (req: Request, res: Response) => {
@@ -264,15 +273,46 @@ export function buildCompatRouter(): Router {
   router.get('/backend-api/ps/plugins/installed', (_req: Request, res: Response) => {
     res.json({ items: [], count: 0, offset: 0, limit: 250 });
   });
+  router.get('/backend-api/ps/plugins/home', (_req: Request, res: Response) => {
+    res.json({ sections: [], items: [], plugins: [], featured: [], categories: [] });
+  });
+
+  router.get('/backend-api/notifications/settings', (_req: Request, res: Response) => {
+    res.json({ settings: {}, channels: [], master_enabled: false, notifications_enabled: false });
+  });
+  router.get('/backend-api/accounts/security_settings/info', (_req: Request, res: Response) => {
+    res.json({ mfa_enabled: false, has_password: false, sessions: [], items: [] });
+  });
+  router.get('/backend-api/accounts/sessions', (_req: Request, res: Response) => {
+    res.json({ sessions: [], items: [], total: 0 });
+  });
+  router.get('/backend-api/accounts/mfa_info', (_req: Request, res: Response) => {
+    res.json({ mfa_enabled: false, methods: [] });
+  });
+  router.get('/backend-api/accounts/security/recommendations', (_req: Request, res: Response) => {
+    res.json({ recommendations: [], items: [] });
+  });
+  router.get('/backend-api/wham/usage', (_req: Request, res: Response) => {
+    res.json({ usage: [], items: [], rate_limits: [] });
+  });
+  router.get('/backend-api/wham/rate-limit-reset-credits', (_req: Request, res: Response) => {
+    res.json({ credits: [], items: [] });
+  });
+  router.get('/backend-api/images/image-tags/self', (_req: Request, res: Response) => {
+    res.json({ tags: [], items: [], photos: [] });
+  });
+  router.get('/backend-api/images/image-tags', (_req: Request, res: Response) => {
+    res.json({ tags: [], items: [] });
+  });
   router.get('/backend-api/settings/is_adult', (_req: Request, res: Response) => {
-    res.json({ is_adult: true });
+    res.json({ is_adult: true, ageIsKnown: true, hasVerifiedAgeOrDob: false, age_is_known: true, has_verified_age_or_dob: false });
   });
   router.get('/backend-api/settings/voices', (_req: Request, res: Response) => {
     res.json({
       voices: [
-        { voice: 'cove', name: 'Cove', preview_url: null },
-        { voice: 'spruce', name: 'Spruce', preview_url: null },
-        { voice: 'juniper', name: 'Juniper', preview_url: null },
+        { voice: 'cove', name: 'Cove', preview_url: '' },
+        { voice: 'spruce', name: 'Spruce', preview_url: '' },
+        { voice: 'juniper', name: 'Juniper', preview_url: '' },
       ],
       default_voice: 'cove',
     });
@@ -284,7 +324,7 @@ export function buildCompatRouter(): Router {
     res.json({ channels: [] });
   });
   router.post('/backend-api/notifications/subscription/register', (_req: Request, res: Response) => {
-    res.json({ status: 'ok' });
+    res.json({ status: 'ok', token: '' });
   });
   router.get('/backend-api/conversation/nudges/active', (_req: Request, res: Response) => {
     res.json({ nudges: [] });
@@ -301,39 +341,57 @@ export function buildCompatRouter(): Router {
   router.get('/backend-api/conversations/:id', (req: Request, res: Response) => {
     void handleGetConversation(req, res);
   });
-  router.get('/backend-api/connectors/directory/:id', (_req: Request, res: Response) => {
-    res.json({ connector: null });
+  router.get('/backend-api/connectors/directory/:id', (req: Request, res: Response) => {
+    const cid = req.params.id;
+    const connector = { id: cid, name: 'Connector', enabled: false, requiresWorkspaceSlug: false, customDomainsEnabled: false, workspaceSlug: null, supportsEditableListing: false };
+    res.json(connector);
   });
-  router.get('/backend-api/aip/connectors/:id/link', (_req: Request, res: Response) => {
-    res.json({ url: null, linked: false });
+  router.get('/backend-api/aip/connectors/:id/link', (req: Request, res: Response) => {
+    const cid = req.params.id;
+    res.json({ id: cid, name: 'Connector', url: null, linked: false, enabled: false, requiresWorkspaceSlug: false, customDomainsEnabled: false, workspaceSlug: null, supportsEditableListing: false });
   });
 
   router.get('/backend-api/personality_types', (_req: Request, res: Response) => {
-    res.json([
-      { key: 'default', label: 'Default', description: 'A balanced, neutral style.' },
-      { key: 'professional', label: 'Professional', description: 'Polished and precise.' },
-      { key: 'friendly', label: 'Friendly', description: 'Warm and chatty.' },
-      { key: 'candid', label: 'Candid', description: 'Direct and straightforward.' },
-      { key: 'quirky', label: 'Quirky', description: 'Playful and imaginative.' },
-      { key: 'efficient', label: 'Efficient', description: 'Concise and to the point.' },
-      { key: 'nerdy', label: 'Nerdy', description: 'Enthusiastic detail and depth.' },
-      { key: 'cynical', label: 'Cynical', description: 'Dry wit and skepticism.' },
-    ]);
+    const personalities = [
+      ['default', 'Default'], ['professional', 'Professional'], ['friendly', 'Friendly'],
+      ['candid', 'Candid'], ['quirky', 'Quirky'], ['efficient', 'Efficient'],
+      ['nerdy', 'Nerdy'], ['cynical', 'Cynical'],
+    ] as const;
+    res.json(personalities.map(([k, label]) => ({
+      key: k,
+      id: k,
+      name: label,
+      label,
+      description: `${label} personality.`,
+      enabled: true,
+      requiresWorkspaceSlug: false,
+      ageIsKnown: true,
+      hasVerifiedAgeOrDob: false,
+    })));
   });
   router.get('/backend-api/personality_trait_types', (_req: Request, res: Response) => {
     const lvl = [
-      { key: 'less', label: 'Less' },
-      { key: 'default', label: 'Default' },
-      { key: 'more', label: 'More' },
+      { key: 'less', label: 'Less', optionLabel: 'Less', option_label: 'Less' },
+      { key: 'default', label: 'Default', optionLabel: 'Default', option_label: 'Default' },
+      { key: 'more', label: 'More', optionLabel: 'More', option_label: 'More' },
     ];
-    res.json({
-      trait_types: [
-        { key: 'warm', label: 'Warm', description: 'Warmth in tone', levels: lvl },
-        { key: 'enthusiastic', label: 'Enthusiastic', description: 'Energy and enthusiasm', levels: lvl },
-        { key: 'headers_and_lists', label: 'Headers & Lists', description: 'Use of formatting', levels: lvl },
-        { key: 'emoji', label: 'Emoji', description: 'Emoji usage', levels: lvl },
-      ],
-    });
+    const traits = [
+      ['warm', 'Warm'], ['enthusiastic', 'Enthusiastic'],
+      ['headers_and_lists', 'Headers & Lists'], ['emoji', 'Emoji'],
+    ] as const;
+    const traitItems = traits.map(([k, label]) => ({
+      key: k,
+      id: k,
+      name: label,
+      label,
+      description: `${label} trait.`,
+      enabled: true,
+      requiresWorkspaceSlug: false,
+      ageIsKnown: true,
+      hasVerifiedAgeOrDob: false,
+      levels: lvl,
+    }));
+    res.json({ trait_types: traitItems, traitTypes: traitItems });
   });
   router.get('/backend-api/settings/user', (_req: Request, res: Response) => {
     res.json({
@@ -374,39 +432,41 @@ export function buildCompatRouter(): Router {
     res.json({ beacons: [], items: [] });
   });
   router.get('/backend-api/memories/about_you/summary/stream', (_req: Request, res: Response) => {
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
-    res.write('data: {"type":"summary","content":"","is_empty":true}\n\n');
-    res.write('data: [DONE]\n\n');
-    res.end();
+    res.json({
+      enabled: true, aboutUserMessage: '', aboutModelMessage: '', nameUserMessage: '',
+      roleUserMessage: '', traitsModelMessage: '', personalityTypeSelection: '', otherUserMessage: '',
+      disabledTools: [], personalityTraits: {}, isEmpty: true, checksum: '',
+    });
   });
   router.get('/backend-api/memories', (_req: Request, res: Response) => {
     res.json({ items: [], memories: [], total: 0 });
   });
   router.post('/backend-api/memories/about_you/regenerate', (_req: Request, res: Response) => {
-    res.json({ status: 'ok' });
+    res.json({ status: 'ok', enabled: true, aboutUserMessage: '', aboutModelMessage: '', nameUserMessage: '', roleUserMessage: '', traitsModelMessage: '', personalityTypeSelection: '', otherUserMessage: '', requiresWorkspaceSlug: false, token: '' });
   });
 
   router.get('/backend-api/memories/about_you/summary/checksum', (_req: Request, res: Response) => {
-    res.json({ checksum: '', is_empty: true });
+    res.json({ checksum: '', is_empty: true, enabled: true, aboutUserMessage: '', aboutModelMessage: '', nameUserMessage: '', roleUserMessage: '', traitsModelMessage: '', personalityTypeSelection: '', otherUserMessage: '' });
   });
   router.get('/backend-api/memories/about_you/selection_correction_actions', (_req: Request, res: Response) => {
     res.json({ items: [], actions: [] });
   });
 
   router.post('/backend-api/memories/about_you/summary/stream', (_req: Request, res: Response) => {
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
-    res.write('data: {"type":"summary","content":"","is_empty":true}\n\n');
-    res.write('data: [DONE]\n\n');
-    res.end();
+    res.json({
+      enabled: true, aboutUserMessage: '', aboutModelMessage: '', nameUserMessage: '',
+      roleUserMessage: '', traitsModelMessage: '', personalityTypeSelection: '', otherUserMessage: '',
+      disabledTools: [], personalityTraits: {}, isEmpty: true, checksum: '',
+    });
   });
   router.post('/backend-api/aip/connectors/links/list_accessible', (_req: Request, res: Response) => {
     res.json({ items: [], links: [] });
   });
   router.post('/backend-api/personality_settings_impression', (_req: Request, res: Response) => {
-    res.json({ status: 'ok' });
+    res.json({ status: 'ok', enabled: true, aboutUserMessage: '', aboutModelMessage: '', nameUserMessage: '', roleUserMessage: '', traitsModelMessage: '', personalityTypeSelection: '', otherUserMessage: '', requiresWorkspaceSlug: false, token: '' });
   });
   router.post('/backend-api/personality_settings', (_req: Request, res: Response) => {
-    res.json({ status: 'ok' });
+    res.json({ status: 'ok', enabled: true, aboutUserMessage: '', aboutModelMessage: '', nameUserMessage: '', roleUserMessage: '', traitsModelMessage: '', personalityTypeSelection: '', otherUserMessage: '', requiresWorkspaceSlug: false, token: '' });
   });
 
   // Telemetry + unknown endpoints: acknowledge and move on.
@@ -414,7 +474,37 @@ export function buildCompatRouter(): Router {
     if (!req.path.startsWith('/ces/')) {
       console.log(`[chatgpt-compat] unhandled ${req.method} ${req.path}`);
     }
-    res.json({ status: 'ok' });
+    res.json({
+      status: 'ok',
+      token: '',
+      id: '',
+      name: '',
+      enabled: true,
+      requiresWorkspaceSlug: false,
+      requires_workspace_slug: false,
+      aboutUserMessage: '',
+      aboutModelMessage: '',
+      nameUserMessage: '',
+      roleUserMessage: '',
+      traitsModelMessage: '',
+      personalityTypeSelection: '',
+      otherUserMessage: '',
+      disabledTools: [],
+      personalityTraits: {},
+      ageIsKnown: true,
+      hasVerifiedAgeOrDob: false,
+      isEmpty: true,
+      is_empty: true,
+      checksum: '',
+      items: [],
+      memories: [],
+      channels: [],
+      nudges: [],
+      rooms: [],
+      links: [],
+      features: [],
+      settings: {},
+    });
   });
   return router;
 }
@@ -532,7 +622,37 @@ export function startChatGPTCompatServer(): void {
   const app = express();
   app.use(express.json({ limit: '25mb' }));
   app.use((req, res, next) => {
-    console.log(`[chatgpt-compat] --> ${req.method} ${req.originalUrl}`);
+    console.log(`[chatgpt-compat] ${new Date().toISOString().slice(11,23)} --> ${req.method} ${req.originalUrl}`);
+    const origJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      const defaults: Record<string, unknown> = {
+        enabled: true, requiresWorkspaceSlug: false, customDomainsEnabled: false,
+        supportsEditableListing: false, aboutUserMessage: '', aboutModelMessage: '',
+        nameUserMessage: '', roleUserMessage: '', traitsModelMessage: '',
+        personalityTypeSelection: '', otherUserMessage: '', disabledTools: [],
+        personalityTraits: {}, token: '', id: '', name: '', selected: false, suggestions: [],
+      };
+      const enrich = (val: unknown, depth: number, parentKey?: string): void => {
+        if (depth > 4 || !val || typeof val !== 'object') return;
+        if (parentKey === 'personalityTraits' || parentKey === 'personality_traits') return;
+        if (Array.isArray(val)) {
+          for (const item of val) enrich(item, depth + 1, parentKey);
+          return;
+        }
+        const obj = val as Record<string, unknown>;
+        const existingEntries = Object.entries(obj);
+        for (const [k, v] of Object.entries(defaults)) {
+          if (false && !(k in obj)) {
+            obj[k] = Array.isArray(v) ? [] : v && typeof v === 'object' ? {} : v;
+          }
+        }
+        for (const [k, v] of existingEntries) {
+          if (v && typeof v === 'object') enrich(v, depth + 1, k);
+        }
+      };
+      enrich(body, 0);
+      return origJson(body);
+    }) as typeof res.json;
     next();
   });
   app.use(buildCompatRouter());
