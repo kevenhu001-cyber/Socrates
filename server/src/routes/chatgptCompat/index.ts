@@ -245,6 +245,170 @@ export function buildCompatRouter(): Router {
     res.json({ sent: true, sockets: liveSockets.size });
   });
 
+  // ---- Subpage endpoints: settings / plugins / explore / notifications ----
+  router.get('/backend-api/user_system_messages', (_req: Request, res: Response) => {
+    res.json({
+      enabled: true,
+      traits_model_message: '',
+      name_user_message: '',
+      role_user_message: '',
+      other_user_message: '',
+      personality_type_selection: '',
+      personality_traits: {},
+      system_message_enabled: true,
+    });
+  });
+  router.post('/backend-api/user_system_messages', (req: Request, res: Response) => {
+    res.json(req.body && typeof req.body === 'object' ? req.body : {});
+  });
+  router.get('/backend-api/ps/plugins/installed', (_req: Request, res: Response) => {
+    res.json({ items: [], count: 0, offset: 0, limit: 250 });
+  });
+  router.get('/backend-api/settings/is_adult', (_req: Request, res: Response) => {
+    res.json({ is_adult: true });
+  });
+  router.get('/backend-api/settings/voices', (_req: Request, res: Response) => {
+    res.json({
+      voices: [
+        { voice: 'cove', name: 'Cove', preview_url: null },
+        { voice: 'spruce', name: 'Spruce', preview_url: null },
+        { voice: 'juniper', name: 'Juniper', preview_url: null },
+      ],
+      default_voice: 'cove',
+    });
+  });
+  router.get('/backend-api/trusted_contact/enabled', (_req: Request, res: Response) => {
+    res.json({ enabled: false });
+  });
+  router.get('/backend-api/notifications/android/channels', (_req: Request, res: Response) => {
+    res.json({ channels: [] });
+  });
+  router.post('/backend-api/notifications/subscription/register', (_req: Request, res: Response) => {
+    res.json({ status: 'ok' });
+  });
+  router.get('/backend-api/conversation/nudges/active', (_req: Request, res: Response) => {
+    res.json({ nudges: [] });
+  });
+  router.get('/backend-api/images/styles', (_req: Request, res: Response) => {
+    res.json({ items: [] });
+  });
+  router.get('/backend-api/prompt_library/', (_req: Request, res: Response) => {
+    res.json({ items: [], total: 0 });
+  });
+  router.get('/backend-api/gizmos/bootstrap', (_req: Request, res: Response) => {
+    res.json({ gizmos: [], sots: [], tags: [], featured: [] });
+  });
+  router.get('/backend-api/conversations/:id', (req: Request, res: Response) => {
+    void handleGetConversation(req, res);
+  });
+  router.get('/backend-api/connectors/directory/:id', (_req: Request, res: Response) => {
+    res.json({ connector: null });
+  });
+  router.get('/backend-api/aip/connectors/:id/link', (_req: Request, res: Response) => {
+    res.json({ url: null, linked: false });
+  });
+
+  router.get('/backend-api/personality_types', (_req: Request, res: Response) => {
+    res.json([
+      { key: 'default', label: 'Default', description: 'A balanced, neutral style.' },
+      { key: 'professional', label: 'Professional', description: 'Polished and precise.' },
+      { key: 'friendly', label: 'Friendly', description: 'Warm and chatty.' },
+      { key: 'candid', label: 'Candid', description: 'Direct and straightforward.' },
+      { key: 'quirky', label: 'Quirky', description: 'Playful and imaginative.' },
+      { key: 'efficient', label: 'Efficient', description: 'Concise and to the point.' },
+      { key: 'nerdy', label: 'Nerdy', description: 'Enthusiastic detail and depth.' },
+      { key: 'cynical', label: 'Cynical', description: 'Dry wit and skepticism.' },
+    ]);
+  });
+  router.get('/backend-api/personality_trait_types', (_req: Request, res: Response) => {
+    const lvl = [
+      { key: 'less', label: 'Less' },
+      { key: 'default', label: 'Default' },
+      { key: 'more', label: 'More' },
+    ];
+    res.json({
+      trait_types: [
+        { key: 'warm', label: 'Warm', description: 'Warmth in tone', levels: lvl },
+        { key: 'enthusiastic', label: 'Enthusiastic', description: 'Energy and enthusiasm', levels: lvl },
+        { key: 'headers_and_lists', label: 'Headers & Lists', description: 'Use of formatting', levels: lvl },
+        { key: 'emoji', label: 'Emoji', description: 'Emoji usage', levels: lvl },
+      ],
+    });
+  });
+  router.get('/backend-api/settings/user', (_req: Request, res: Response) => {
+    res.json({
+      settings: {
+        m3m: false,
+        sunshine: true,
+        moonshine: true,
+        memory_in_search: true,
+        amphora_locks: {},
+      },
+    });
+  });
+  router.patch('/backend-api/user_system_messages', (req: Request, res: Response) => {
+    res.json({ status: 'ok', ...(req.body && typeof req.body === 'object' ? req.body : {}) });
+  });
+  router.patch('/backend-api/settings/account_user_setting', (_req: Request, res: Response) => {
+    res.json({ status: 'ok', updated: true });
+  });
+  router.get('/backend-api/apps/directory/installed', (_req: Request, res: Response) => {
+    res.json({ items: [] });
+  });
+  router.get('/backend-api/saved-credentials', (_req: Request, res: Response) => {
+    res.json({ items: [], credentials: [] });
+  });
+  router.get('/backend-api/compliance', (_req: Request, res: Response) => {
+    res.json({ compliance: null, is_compliant: true });
+  });
+  router.get('/backend-api/amphora/notifications', (_req: Request, res: Response) => {
+    res.json({ items: [], notifications: [] });
+  });
+  router.get('/backend-api/aip/first-party/eligibility', (_req: Request, res: Response) => {
+    res.json({ eligible: true });
+  });
+  router.get('/backend-api/backend-api/beacons_v2', (_req: Request, res: Response) => {
+    res.json({ beacons: [], items: [] });
+  });
+  router.get('/backend-api/beacons_v2', (_req: Request, res: Response) => {
+    res.json({ beacons: [], items: [] });
+  });
+  router.get('/backend-api/memories/about_you/summary/stream', (_req: Request, res: Response) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+    res.write('data: {"type":"summary","content":"","is_empty":true}\n\n');
+    res.write('data: [DONE]\n\n');
+    res.end();
+  });
+  router.get('/backend-api/memories', (_req: Request, res: Response) => {
+    res.json({ items: [], memories: [], total: 0 });
+  });
+  router.post('/backend-api/memories/about_you/regenerate', (_req: Request, res: Response) => {
+    res.json({ status: 'ok' });
+  });
+
+  router.get('/backend-api/memories/about_you/summary/checksum', (_req: Request, res: Response) => {
+    res.json({ checksum: '', is_empty: true });
+  });
+  router.get('/backend-api/memories/about_you/selection_correction_actions', (_req: Request, res: Response) => {
+    res.json({ items: [], actions: [] });
+  });
+
+  router.post('/backend-api/memories/about_you/summary/stream', (_req: Request, res: Response) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+    res.write('data: {"type":"summary","content":"","is_empty":true}\n\n');
+    res.write('data: [DONE]\n\n');
+    res.end();
+  });
+  router.post('/backend-api/aip/connectors/links/list_accessible', (_req: Request, res: Response) => {
+    res.json({ items: [], links: [] });
+  });
+  router.post('/backend-api/personality_settings_impression', (_req: Request, res: Response) => {
+    res.json({ status: 'ok' });
+  });
+  router.post('/backend-api/personality_settings', (_req: Request, res: Response) => {
+    res.json({ status: 'ok' });
+  });
+
   // Telemetry + unknown endpoints: acknowledge and move on.
   router.use((req: Request, res: Response) => {
     if (!req.path.startsWith('/ces/')) {
