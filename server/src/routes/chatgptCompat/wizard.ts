@@ -101,6 +101,12 @@ function identityFor(email: string): CompatIdentity {
   };
 }
 
+/** Public origin the client should talk back to — derived from the inbound
+   request so dev (10.0.2.2:8443) and production (app.topodrive.top) both work. */
+function hostFor(req: Request): string {
+  return process.env.CHATGPT_COMPAT_PUBLIC_HOST || req.headers.host || '10.0.2.2:8443';
+}
+
 export function handleAuthorize(req: Request, res: Response): void {
   const sess: WizardSession = {
     id: `authsess_${uuidHex().slice(0, 20)}`,
@@ -115,7 +121,7 @@ export function handleAuthorize(req: Request, res: Response): void {
     `oai-did=${sess.deviceId}; Path=/; Max-Age=31536000; SameSite=Lax`,
   ]);
   res.json({
-    continue_url: 'https://10.0.2.2:8443/log-in-or-create-account',
+    continue_url: `https://${hostFor(req)}/log-in-or-create-account`,
     method: 'GET',
     page: { type: 'login_or_signup_start', backstack_behavior: 'default' },
     'oai-client-auth-session': {
@@ -234,7 +240,7 @@ export function handlePrepare(_req: Request, res: Response): void {
   const token = mintJwt(
     {
       conduit_uuid: uuidHex(),
-      conduit_location: '10.0.2.2:8443',
+      conduit_location: hostFor(req),
       cluster: 'socrates-compat',
       iat: t,
       exp: t + 60,
