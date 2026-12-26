@@ -263,3 +263,27 @@ export async function listConversations(userId: string): Promise<object> {
     return { items: [], cursor: null };
   }
 }
+
+export async function conversationTitleFor(userId: string, convId: string): Promise<string | null> {
+  try {
+    const db = getDb();
+    let sessionId = convToSession.get(convId);
+    if (!sessionId) {
+      const rows = await db
+        .select()
+        .from(sessions)
+        .where(eq(sessions.userId, userId))
+        .orderBy(desc(sessions.updatedAt))
+        .limit(200);
+      const hit = rows.find((s) => (s.branchedFrom as { compat?: string } | null)?.compat === convId);
+      if (!hit) return null;
+      sessionId = hit.id;
+      convToSession.set(convId, sessionId);
+    }
+    const rows = await db.select().from(sessions).where(eq(sessions.id, sessionId)).limit(1);
+    const title = rows[0]?.title;
+    return title && title.trim().length > 0 ? title : null;
+  } catch {
+    return null;
+  }
+}

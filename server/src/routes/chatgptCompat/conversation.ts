@@ -188,6 +188,10 @@ export async function handleConversationSend(req: Request, res: Response): Promi
     void persistTurn(userId, convId, prompt, fullText, usedModel);
   }
 
+  if (fullText && prompt) {
+    const title = prompt.replace(/\s+/g, ' ').trim().slice(0, 60) || 'New chat';
+    res.write(`data: ${JSON.stringify({ type: 'title_generation', title, conversation_id: convId })}\n\n`);
+  }
   res.write('data: {"type":"message_stream_complete"}\n\n');
   res.write('data: [DONE]\n\n');
   res.end();

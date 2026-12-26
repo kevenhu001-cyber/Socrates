@@ -36,7 +36,7 @@ import { getDb } from '../../db/index.js';
 import { users } from '../../db/schema/auth.js';
 import { getActiveApiKey } from '../../services/core/apiKey.js';
 import { compatUserIdFrom, handleConversationInit, handleConversationSend } from './conversation.js';
-import { listConversations, loadConversation } from './persistence.js';
+import { listConversations, loadConversation, userIdForScCookie } from './persistence.js';
 import { COMPAT_USER_ID, mintJwt, nowSeconds, uuidHex } from './tokens.js';
 
 const moduleDir = path.dirname(fileURLToPath(import.meta.url));
@@ -155,6 +155,7 @@ async function handleMe(req: Request, res: Response): Promise<void> {
 
 async function handleListConversations(req: Request, res: Response): Promise<void> {
   const userId = compatUserIdFrom(req);
+  console.log('[chatgpt-compat] conversations resolve: userId=%s cookie=%s auth=%s', userId ? userId.slice(0,8) : 'NULL', String(req.headers.cookie ?? '').slice(0, 80), String(req.headers.authorization ?? '').slice(0, 40));
   if (!userId) {
     fixture('conversations.json')(req, res);
     return;
@@ -189,6 +190,25 @@ export function buildCompatRouter(): Router {
   router.get('/backend-api/models', (req, res) => { void handleModels(req, res); });
   router.get('/backend-anon/models', fixture('anon_models.json'));
   router.get('/backend-api/conversations', (req, res) => { void handleListConversations(req, res); });
+
+  router.post('/backend-api/conversation/gen_title/:id', async (req: Request, res: Response) => {
+    try {
+      const userId = compatUserIdFrom(req);
+      const convId = String(req.params.id ?? '');
+      if (userId && convId) {
+        const { conversationTitleFor } = await import('./persistence.js');
+        const title = await conversationTitleFor(userId, convId);
+        if (title) {
+          res.json({ title });
+          return;
+        }
+      }
+      res.json({ title: 'New chat' });
+    } catch (err) {
+      console.warn('[chatgpt-compat] gen_title failed:', (err as Error).message);
+      res.json({ title: 'New chat' });
+    }
+  });
   router.get('/backend-api/conversation/:id', (req, res) => { void handleGetConversation(req, res); });
   router.get('/backend-api/memories', fixture('memories.json'));
   router.get('/backend-api/pins', (_req, res) => res.json([]));
@@ -222,7 +242,7 @@ export function buildCompatRouter(): Router {
   // Debug: inject a celsius push — POST /debug/ws-push {type,payload,...}
   router.post('/debug/ws-push', (req: Request, res: Response) => {
     broadcastCelsius(req.body ?? {});
-    res.json({ sent: true, sockets: undefined });
+    res.json({ sent: true, sockets: liveSockets.size });
   });
 
   // Telemetry + unknown endpoints: acknowledge and move on.
@@ -252,9 +272,9 @@ export function broadcastCelsius(payload: unknown): void {
 function attachCelsiusWebSocket(wss: WebSocketServer): void {
   wss.on('connection', (socket: WebSocket, req) => {
     liveSockets.add(socket);
-    socket.on('close', () => liveSockets.delete(socket));
+    socket.on('close', () => { liveSockets.delete(socket); console.log('[chatgpt-compat] ws closed, remaining:', liveSockets.size); });
     console.log('[chatgpt-compat] ws connected', req.url);
-    socket.on('message', (raw) => {
+    socket.on('message', async (raw) => {
       let cmds: CelsiusCommand[];
       try {
         const parsed = JSON.parse(raw.toString());
@@ -262,6 +282,7 @@ function attachCelsiusWebSocket(wss: WebSocketServer): void {
       } catch {
         return;
       }
+      console.log('[chatgpt-compat] ws recv:', raw.toString().slice(0, 600));
       const replies: unknown[] = [];
       for (const c of cmds) {
         const cid = c.id;
@@ -269,10 +290,48 @@ function attachCelsiusWebSocket(wss: WebSocketServer): void {
         if (ct === 'connect') {
           replies.push({ id: cid, type: 'reply', reply: { type: 'connect', subscriptions: {} } });
         } else if (ct === 'subscribe') {
+          const replyObj: Record<string, unknown> = { type: 'subscribe', topic_id: c.command?.topic_id, recovered: false };
+          if (c.command?.topic_id === 'conversations') {
+            try {
+              const cookieHeader = String(req.headers.cookie ?? '');
+              const m = /oai-sc=compat-([0-9a-f-]+)/.exec(cookieHeader);
+              const uid = m ? (userIdForScCookie(m[1]) ?? (m[1].length === 36 ? m[1] : null)) : null;
+              if (uid) {
+                const data = (await listConversations(uid)) as { items?: Array<Record<string, unknown>> };
+                const catchups: unknown[] = [];
+                for (const item of data.items ?? []) {
+                  const isoCreate = new Date(Number(item.create_time ?? 0) * 1000).toISOString();
+                  const isoUpdate = new Date(Number(item.update_time ?? 0) * 1000).toISOString();
+                  const nativeConv = {
+                    id: item.id,
+                    remote_id: item.id,
+                    creation_date: isoCreate,
+                    modification_date: isoUpdate,
+                    title: item.title,
+                    default_model_slug: 'auto',
+                  };
+                  catchups.push({
+                    type: 'message',
+                    topic_id: 'conversations',
+                    payload: {
+                      type: 'conversation-created',
+                      payload: { conversation_id: item.id, conversation: nativeConv },
+                    },
+                  });
+                }
+                if (catchups.length) (replyObj as { catchups?: unknown[] }).catchups = catchups;
+                console.log('[chatgpt-compat] subscribe conversations: injecting', catchups.length, 'catchups');
+              } else {
+                console.log('[chatgpt-compat] subscribe conversations: no uid, cookie=', cookieHeader.slice(0, 90));
+              }
+            } catch (err) {
+              console.warn('[chatgpt-compat] catchup injection failed:', (err as Error).message);
+            }
+          }
           replies.push({
             id: cid,
             type: 'reply',
-            reply: { type: 'subscribe', topic_id: c.command?.topic_id, recovered: false },
+            reply: replyObj,
           });
         } else {
           replies.push({ id: cid, type: 'reply', reply: { type: ct || 'unknown' } });
@@ -309,7 +368,7 @@ export function startChatGPTCompatServer(): void {
   const app = express();
   app.use(express.json({ limit: '25mb' }));
   app.use((req, res, next) => {
-    console.log(`[chatgpt-compat] --> ${req.method} ${req.path}`);
+    console.log(`[chatgpt-compat] --> ${req.method} ${req.originalUrl}`);
     next();
   });
   app.use(buildCompatRouter());
