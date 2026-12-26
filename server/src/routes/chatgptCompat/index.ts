@@ -118,6 +118,34 @@ async function handleModels(req: Request, res: Response): Promise<void> {
 }
 
 /** /me shaped from the real Socrates user behind the bearer token. */
+async function handleAccountsCheck(req: Request, res: Response): Promise<void> {
+  const userId = compatUserIdFrom(req);
+  try {
+    const raw = readFileSync(path.join(fixtureDir, 'accounts_check.json'), 'utf8');
+    const body = JSON.parse(raw) as Record<string, unknown>;
+    const accounts = body.accounts as Record<string, Record<string, unknown>>;
+    const firstKey = Object.keys(accounts).find((k) => k !== 'default') ?? Object.keys(accounts)[0];
+    const entry = accounts[firstKey];
+    for (const k of Object.keys(accounts)) delete accounts[k];
+    if (userId && entry) {
+      const inner = entry.account as Record<string, unknown> | undefined;
+      if (inner) {
+        inner.account_user_id = `user-${userId}__${firstKey}`;
+        inner.account_owner_id = `user-${userId}`;
+        inner.id = firstKey;
+        inner.account_id = firstKey;
+      }
+      accounts[firstKey] = entry;
+      body.account_ordering = [firstKey];
+    } else if (entry) {
+      accounts[firstKey] = entry;
+    }
+    res.json(body);
+  } catch {
+    fixture('accounts_check.json')(req, res);
+  }
+}
+
 async function handleMe(req: Request, res: Response): Promise<void> {
   const userId = compatUserIdFrom(req);
   if (userId) {
@@ -129,7 +157,7 @@ async function handleMe(req: Request, res: Response): Promise<void> {
         const name = u.displayName || u.email.split('@')[0] || 'User';
         res.json({
           object: 'user',
-          id: u.id,
+          id: `user-${u.id}`,
           name,
           email: u.email,
           phone_number: null,
@@ -185,7 +213,7 @@ export function buildCompatRouter(): Router {
 
   router.get('/backend-api/me', (req, res) => { void handleMe(req, res); });
   router.get('/api/me', fixture('me.json'));
-  router.get('/backend-api/accounts/check/v4-2023-04-27', fixture('accounts_check.json'));
+  router.get('/backend-api/accounts/check/v4-2023-04-27', (req, res) => { void handleAccountsCheck(req, res); });
   router.post('/backend-api/accounts/switch-workspace-token', switchWorkspace);
   router.get('/backend-api/models', (req, res) => { void handleModels(req, res); });
   router.get('/backend-anon/models', fixture('anon_models.json'));
@@ -214,7 +242,7 @@ export function buildCompatRouter(): Router {
   router.get('/backend-api/pins', (_req, res) => res.json([]));
   router.get('/backend-api/calpico/chatgpt/rooms', (_req, res) => res.json({ items: [] }));
   router.get('/backend-api/calpico/chatgpt/rooms/summary', (_req, res) => res.json({}));
-  router.get('/backend-api/websites/access', (_req, res) => res.json({ allowed: false }));
+  router.get('/backend-api/websites/access', (_req, res) => res.json({ allowed: false, enabled: true, requires_workspace_slug: false, custom_domains_enabled: false, workspace_slug: null, supports_editable_listing: false, websites: [], items: [] }));
   router.get('/backend-api/college-plan/availability', (_req, res) => res.json({ available: false }));
   router.get('/backend-api/locked_chats/status', fixture('locked_chats.json'));
   router.get('/backend-api/dictation/custom_dictionary', fixture('custom_dictionary.json'));
@@ -301,7 +329,7 @@ export function buildCompatRouter(): Router {
     res.json({ tags: [], items: [] });
   });
   router.get('/backend-api/settings/is_adult', (_req: Request, res: Response) => {
-    res.json({ is_adult: true, ageIsKnown: true, hasVerifiedAgeOrDob: false, age_is_known: true, has_verified_age_or_dob: false });
+    res.json({ is_adult: true, age_is_known: true, has_verified_age_or_dob: false, enabled: true, requires_workspace_slug: false, custom_domains_enabled: false, workspace_slug: null, supports_editable_listing: false });
   });
   router.get('/backend-api/settings/voices', (_req: Request, res: Response) => {
     res.json({
@@ -311,6 +339,7 @@ export function buildCompatRouter(): Router {
         { voice: 'juniper', name: 'Juniper', preview_url: '' },
       ],
       default_voice: 'cove',
+      selected: 'cove',
     });
   });
   router.get('/backend-api/trusted_contact/enabled', (_req: Request, res: Response) => {
@@ -359,6 +388,7 @@ export function buildCompatRouter(): Router {
       name: label,
       label,
       description: `${label} personality.`,
+      selected: k === 'default',
       enabled: true,
       requiresWorkspaceSlug: false,
       ageIsKnown: true,
@@ -413,7 +443,7 @@ export function buildCompatRouter(): Router {
     res.json({ items: [], credentials: [] });
   });
   router.get('/backend-api/compliance', (_req: Request, res: Response) => {
-    res.json({ compliance: null, is_compliant: true });
+    res.json({ compliance: null, is_compliant: true, enabled: true, requires_workspace_slug: false, custom_domains_enabled: false, workspace_slug: null, supports_editable_listing: false });
   });
   router.get('/backend-api/amphora/notifications', (_req: Request, res: Response) => {
     res.json({ items: [], notifications: [] });
