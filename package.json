@@ -1,7 +1,7 @@
 {
   "name": "socrates-monorepo",
   "private": true,
-  "description": "Socrates \u2014 Intelligent AI Tutor & Learning Platform Monorepo",
+  "description": "Socrates — Intelligent AI Tutor & Learning Platform Monorepo",
   "type": "module",
   "scripts": {
     "typecheck": "npm --prefix server run typecheck && npm --prefix frontend-next run typecheck",
@@ -38,6 +38,8 @@
     "test:site:content": "node --test test/site-content.test.mjs"
   },
   "dependencies": {
+    "@heroui/react": "^3.2.9",
+    "@heroui/styles": "^3.2.9",
     "playwright": "^1.61.1"
   },
   "devDependencies": {
