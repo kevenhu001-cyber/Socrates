@@ -69,6 +69,11 @@ async function main() {
     }
   });
 
+  if (process.env.CHATGPT_COMPAT === '1') {
+    const { createCompatUpgradeHandler } = await import('./routes/chatgptCompat/index.js');
+    server.on('upgrade', createCompatUpgradeHandler());
+  }
+
   installShutdown(server);
   installHttpListenerWatchdog(server, PORT);
   installProcessSafetyNets();

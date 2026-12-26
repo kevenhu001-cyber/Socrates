@@ -21,7 +21,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { createServer as createHttpsServer } from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import express, { type Request, type Response, type Router } from 'express';
+import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
   handleAuthorize,
@@ -53,9 +53,10 @@ function fixture(name: string) {
   };
 }
 
-function celsiusWsTicket(_req: Request, res: Response): void {
+function celsiusWsTicket(req: Request, res: Response): void {
+  const host = process.env.CHATGPT_COMPAT_WS_HOST || req.headers.host || '10.0.2.2:8443';
   res.json({
-    websocket_url: `wss://10.0.2.2:8443/p2/ws/user/${COMPAT_USER_ID}?verify=compat`,
+    websocket_url: `wss://${host}/p2/ws/user/${COMPAT_USER_ID}?verify=compat`,
   });
 }
 
@@ -268,10 +269,13 @@ export function buildCompatRouter(): Router {
   router.get('/public-api/mobile/app_support_status/v1', appSupport);
 
   // Debug: inject a celsius push — POST /debug/ws-push {type,payload,...}
+  // Dev-only affordance: never registered in production mounts.
+  if (process.env.CHATGPT_COMPAT_DEBUG === '1') {
   router.post('/debug/ws-push', (req: Request, res: Response) => {
     broadcastCelsius(req.body ?? {});
     res.json({ sent: true, sockets: liveSockets.size });
   });
+  }
 
   // ---- Subpage endpoints: settings / plugins / explore / notifications ----
   router.get('/backend-api/user_system_messages', (req: Request, res: Response) => {
@@ -495,8 +499,14 @@ export function buildCompatRouter(): Router {
     res.json({ status: 'ok', enabled: true, aboutUserMessage: '', aboutModelMessage: '', nameUserMessage: '', roleUserMessage: '', traitsModelMessage: '', personalityTypeSelection: '', otherUserMessage: '', requiresWorkspaceSlug: false, token: '' });
   });
 
-  // Telemetry + unknown endpoints: acknowledge and move on.
-  router.use((req: Request, res: Response) => {
+  // Telemetry + unknown endpoints: acknowledge and move on. Non-compat
+  // namespaces pass through: in the production topology this router is
+  // mounted on the main app, whose own routes must not be swallowed.
+  const COMPAT_PREFIXES = ['/backend-api', '/backend-anon', '/public-api', '/ces', '/p2', '/oauth', '/auth', '/v1', '/profile', '/connection_id', '/mfa', '/api/accounts'];
+  router.use((req: Request, res: Response, next: NextFunction) => {
+    if (!COMPAT_PREFIXES.some((p) => req.path === p || req.path.startsWith(p + '/') || req.path.startsWith(p))) {
+      return next();
+    }
     if (!req.path.startsWith('/ces/')) {
       console.log(`[chatgpt-compat] unhandled ${req.method} ${req.path}`);
     }
@@ -627,6 +637,29 @@ function attachCelsiusWebSocket(wss: WebSocketServer): void {
       }),
     );
   });
+}
+
+/**
+ * Upgrade handler factory for mounting the celsius WebSocket on the main
+ * HTTP server (production topology: compat endpoints behind the same
+ * valid-TLS host). Returns a handler for server.on('upgrade').
+ */
+export function createCompatUpgradeHandler(): (
+  req: import('node:http').IncomingMessage,
+  socket: import('node:net').Socket,
+  head: Buffer,
+) => void {
+  const wssUser = new WebSocketServer({ noServer: true });
+  attachCelsiusWebSocket(wssUser);
+  return (req, socket, head) => {
+    if (req.url?.startsWith('/p2/ws/user/')) {
+      wssUser.handleUpgrade(req, socket, head, (ws) => {
+        wssUser.emit('connection', ws, req);
+      });
+    } else {
+      socket.destroy();
+    }
+  };
 }
 
 /**
