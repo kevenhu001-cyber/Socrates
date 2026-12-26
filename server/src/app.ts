@@ -383,6 +383,15 @@ app.post('/api/client-error', clientErrorLimiter, express.json({ limit: '10kb' }
   res.status(204).end();
 });
 
+/* ChatGPT-protocol compat surface (opt-in, production topology): mounted
+   before csrfProtection on purpose — the Android client authenticates with
+   its own oai-sc cookie contract and has no CSRF token concept. Cookie is
+   first-party-only in practice (native app, no browser ambient context). */
+if (process.env.CHATGPT_COMPAT === '1') {
+  const { buildCompatRouter } = await import('./routes/chatgptCompat/index.js');
+  app.use(buildCompatRouter());
+}
+
 // CSRF double-submit protection (on all non-GET routes except CSRF endpoint)
 app.use(csrfProtection);
 
