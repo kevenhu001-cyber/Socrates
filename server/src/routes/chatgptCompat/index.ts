@@ -40,7 +40,13 @@ import { listConversations, loadConversation, userIdForScCookie } from './persis
 import { COMPAT_USER_ID, mintJwt, nowSeconds, uuidHex } from './tokens.js';
 
 const moduleDir = path.dirname(fileURLToPath(import.meta.url));
-const fixtureDir = path.join(moduleDir, 'fixtures');
+/* Fixture JSONs are static assets tsc does not emit into dist/. In the
+   compiled runtime fall back to the source tree — the same convention
+   lib/prompts.ts uses for repo-root prompt files. */
+const SERVER_ROOT = path.resolve(moduleDir, '../../..');
+const fixtureDir = existsSync(path.join(moduleDir, 'fixtures'))
+  ? path.join(moduleDir, 'fixtures')
+  : path.join(SERVER_ROOT, 'src/routes/chatgptCompat/fixtures');
 
 function fixture(name: string) {
   return (_req: Request, res: Response): void => {
