@@ -62,7 +62,7 @@
     "katex": "^0.19.1",
     "mammoth": "^1.13.1",
     "maplibre-gl": "6.22.0",
-    "mermaid": "^12.4.1",
+    "mermaid": "^13.0.0",
     "pdfjs-dist": "6.5.438",
     "platejs": "53.5.8",
     "plotly.js-basic-dist-min": "^4.3.1",
