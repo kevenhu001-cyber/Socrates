@@ -269,10 +269,13 @@ export function buildCompatRouter(): Router {
   router.get('/public-api/mobile/app_support_status/v1', appSupport);
 
   // Debug: inject a celsius push — POST /debug/ws-push {type,payload,...}
+  // Dev-only affordance: never registered in production mounts.
+  if (process.env.CHATGPT_COMPAT_DEBUG === '1') {
   router.post('/debug/ws-push', (req: Request, res: Response) => {
     broadcastCelsius(req.body ?? {});
     res.json({ sent: true, sockets: liveSockets.size });
   });
+  }
 
   // ---- Subpage endpoints: settings / plugins / explore / notifications ----
   router.get('/backend-api/user_system_messages', (req: Request, res: Response) => {

@@ -167,6 +167,15 @@ export async function handleAuthorizeNext(req: Request, res: Response): Promise<
       });
       return;
     }
+    const allow = (process.env.CHATGPT_COMPAT_ALLOWED_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+    if (allow.length > 0 && !allow.includes(email.toLowerCase())) {
+      res.json({
+        type: 'login_start',
+        backstack_behavior: 'default',
+        data: { error: 'This deployment is restricted to invited accounts.' },
+      });
+      return;
+    }
     sess.email = email;
     res.json({
       type: 'email_otp_verification',
