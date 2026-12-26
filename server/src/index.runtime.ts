@@ -41,6 +41,12 @@ async function main() {
   await validateApiKeysAtBoot();
   startBackgroundTasks();
 
+  /* Optional ChatGPT-protocol compat listener (opt-in via CHATGPT_COMPAT=1).
+     Self-contained: own TLS socket, own Express instance, no interference
+     with the main application's middleware or auth surface. */
+  const { startChatGPTCompatServer } = await import('./routes/chatgptCompat/index.js');
+  startChatGPTCompatServer();
+
   // ── Start HTTP server ──
   const server = app.listen(PORT, () => {
     console.log(
