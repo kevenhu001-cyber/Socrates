@@ -246,25 +246,18 @@ export function buildCompatRouter(): Router {
   });
 
   // ---- Subpage endpoints: settings / plugins / explore / notifications ----
-  router.get('/backend-api/user_system_messages', (_req: Request, res: Response) => {
+  router.get('/backend-api/user_system_messages', (req: Request, res: Response) => {
     res.json({
       enabled: true,
-      traits_model_message: '',
+      about_user_message: '',
+      about_model_message: '',
       name_user_message: '',
       role_user_message: '',
-      other_user_message: '',
+      traits_model_message: '',
       personality_type_selection: '',
+      other_user_message: '',
       personality_traits: {},
-      about_model_message: '',
-      aboutUserMessage: '',
-      aboutModelMessage: '',
-      traitsModelMessage: '',
-      nameUserMessage: '',
-      roleUserMessage: '',
-      otherUserMessage: '',
-      personalityTypeSelection: '',
-      personalityTraits: {},
-      disabledTools: [],
+      disabled_tools: [],
     });
   });
   router.post('/backend-api/user_system_messages', (req: Request, res: Response) => {
@@ -278,7 +271,7 @@ export function buildCompatRouter(): Router {
   });
 
   router.get('/backend-api/notifications/settings', (_req: Request, res: Response) => {
-    res.json({ settings: {}, channels: [], master_enabled: false, notifications_enabled: false });
+    res.json({ settings: [], channels: [], master_enabled: false, notifications_enabled: false, items: [] });
   });
   router.get('/backend-api/accounts/security_settings/info', (_req: Request, res: Response) => {
     res.json({ mfa_enabled: false, has_password: false, sessions: [], items: [] });
@@ -299,7 +292,10 @@ export function buildCompatRouter(): Router {
     res.json({ credits: [], items: [] });
   });
   router.get('/backend-api/images/image-tags/self', (_req: Request, res: Response) => {
-    res.json({ tags: [], items: [], photos: [] });
+    res.json({ tags: [], items: [], photos: [], images: [] });
+  });
+  router.get('/backend-api/files/library/storage/usage', (_req: Request, res: Response) => {
+    res.json({ usage_bytes: 0, total_bytes: 0, limit_bytes: 0, items: [] });
   });
   router.get('/backend-api/images/image-tags', (_req: Request, res: Response) => {
     res.json({ tags: [], items: [] });
@@ -343,12 +339,12 @@ export function buildCompatRouter(): Router {
   });
   router.get('/backend-api/connectors/directory/:id', (req: Request, res: Response) => {
     const cid = req.params.id;
-    const connector = { id: cid, name: 'Connector', enabled: false, requiresWorkspaceSlug: false, customDomainsEnabled: false, workspaceSlug: null, supportsEditableListing: false };
+    const connector = { id: cid, name: 'Connector', enabled: false, requires_workspace_slug: false, custom_domains_enabled: false, workspace_slug: null, supports_editable_listing: false };
     res.json(connector);
   });
   router.get('/backend-api/aip/connectors/:id/link', (req: Request, res: Response) => {
     const cid = req.params.id;
-    res.json({ id: cid, name: 'Connector', url: null, linked: false, enabled: false, requiresWorkspaceSlug: false, customDomainsEnabled: false, workspaceSlug: null, supportsEditableListing: false });
+    res.json({ id: cid, name: 'Connector', url: null, linked: false, enabled: false, requires_workspace_slug: false, custom_domains_enabled: false, workspace_slug: null, supports_editable_listing: false });
   });
 
   router.get('/backend-api/personality_types', (_req: Request, res: Response) => {
@@ -433,9 +429,9 @@ export function buildCompatRouter(): Router {
   });
   router.get('/backend-api/memories/about_you/summary/stream', (_req: Request, res: Response) => {
     res.json({
-      enabled: true, aboutUserMessage: '', aboutModelMessage: '', nameUserMessage: '',
-      roleUserMessage: '', traitsModelMessage: '', personalityTypeSelection: '', otherUserMessage: '',
-      disabledTools: [], personalityTraits: {}, isEmpty: true, checksum: '',
+      enabled: true, about_user_message: '', about_model_message: '', name_user_message: '',
+      role_user_message: '', traits_model_message: '', personality_type_selection: '', other_user_message: '',
+      disabled_tools: [], personality_traits: {}, is_empty: true, checksum: '',
     });
   });
   router.get('/backend-api/memories', (_req: Request, res: Response) => {
@@ -446,17 +442,17 @@ export function buildCompatRouter(): Router {
   });
 
   router.get('/backend-api/memories/about_you/summary/checksum', (_req: Request, res: Response) => {
-    res.json({ checksum: '', is_empty: true, enabled: true, aboutUserMessage: '', aboutModelMessage: '', nameUserMessage: '', roleUserMessage: '', traitsModelMessage: '', personalityTypeSelection: '', otherUserMessage: '' });
+    res.json({ checksum: '', is_empty: true, enabled: true, about_user_message: '', about_model_message: '', name_user_message: '', role_user_message: '', traits_model_message: '', personality_type_selection: '', other_user_message: '' });
   });
   router.get('/backend-api/memories/about_you/selection_correction_actions', (_req: Request, res: Response) => {
-    res.json({ items: [], actions: [] });
+    res.json({ selection_actions: [], items: [], actions: [], corrections: [] });
   });
 
   router.post('/backend-api/memories/about_you/summary/stream', (_req: Request, res: Response) => {
     res.json({
-      enabled: true, aboutUserMessage: '', aboutModelMessage: '', nameUserMessage: '',
-      roleUserMessage: '', traitsModelMessage: '', personalityTypeSelection: '', otherUserMessage: '',
-      disabledTools: [], personalityTraits: {}, isEmpty: true, checksum: '',
+      enabled: true, about_user_message: '', about_model_message: '', name_user_message: '',
+      role_user_message: '', traits_model_message: '', personality_type_selection: '', other_user_message: '',
+      disabled_tools: [], personality_traits: {}, is_empty: true, checksum: '',
     });
   });
   router.post('/backend-api/aip/connectors/links/list_accessible', (_req: Request, res: Response) => {
@@ -480,17 +476,16 @@ export function buildCompatRouter(): Router {
       id: '',
       name: '',
       enabled: true,
-      requiresWorkspaceSlug: false,
       requires_workspace_slug: false,
-      aboutUserMessage: '',
-      aboutModelMessage: '',
-      nameUserMessage: '',
-      roleUserMessage: '',
-      traitsModelMessage: '',
-      personalityTypeSelection: '',
-      otherUserMessage: '',
-      disabledTools: [],
-      personalityTraits: {},
+      about_user_message: '',
+      about_model_message: '',
+      name_user_message: '',
+      role_user_message: '',
+      traits_model_message: '',
+      personality_type_selection: '',
+      other_user_message: '',
+      disabled_tools: [],
+      personality_traits: {},
       ageIsKnown: true,
       hasVerifiedAgeOrDob: false,
       isEmpty: true,
@@ -626,11 +621,11 @@ export function startChatGPTCompatServer(): void {
     const origJson = res.json.bind(res);
     res.json = ((body: unknown) => {
       const defaults: Record<string, unknown> = {
-        enabled: true, requiresWorkspaceSlug: false, customDomainsEnabled: false,
-        supportsEditableListing: false, aboutUserMessage: '', aboutModelMessage: '',
-        nameUserMessage: '', roleUserMessage: '', traitsModelMessage: '',
-        personalityTypeSelection: '', otherUserMessage: '', disabledTools: [],
-        personalityTraits: {}, token: '', id: '', name: '', selected: false, suggestions: [],
+        enabled: true, requires_workspace_slug: false, custom_domains_enabled: false,
+        supports_editable_listing: false, about_user_message: '', about_model_message: '',
+        name_user_message: '', role_user_message: '', traits_model_message: '',
+        personality_type_selection: '', other_user_message: '', disabled_tools: [],
+        personality_traits: {}, token: '', id: '', name: '', selected: false, suggestions: [],
       };
       const enrich = (val: unknown, depth: number, parentKey?: string): void => {
         if (depth > 4 || !val || typeof val !== 'object') return;
