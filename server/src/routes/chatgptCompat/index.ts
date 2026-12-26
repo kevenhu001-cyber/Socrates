@@ -29,9 +29,13 @@ import {
   handlePhoneCodes,
   handlePrepare,
   handleSentinel,
-  scCookie,
+  scCookieFor,
 } from './wizard.js';
-import { handleConversationInit, handleConversationSend } from './conversation.js';
+import { eq } from 'drizzle-orm';
+import { getDb } from '../../db/index.js';
+import { users } from '../../db/schema/auth.js';
+import { compatUserIdFrom, handleConversationInit, handleConversationSend } from './conversation.js';
+import { listConversations, loadConversation } from './persistence.js';
 import { COMPAT_USER_ID, mintJwt, nowSeconds, uuidHex } from './tokens.js';
 
 const moduleDir = path.dirname(fileURLToPath(import.meta.url));
@@ -58,8 +62,9 @@ function heartbeat(_req: Request, res: Response): void {
   res.json({ status: 'OK' });
 }
 
-function appSupport(_req: Request, res: Response): void {
-  res.set('Set-Cookie', scCookie());
+function appSupport(req: Request, res: Response): void {
+  const sc = scCookieFor(req);
+  if (sc) res.set('Set-Cookie', sc);
   res.json({
     status: 'supported',
     deprecation_datetime: null,
@@ -88,6 +93,65 @@ function switchWorkspace(_req: Request, res: Response): void {
   });
 }
 
+
+/** /me shaped from the real Socrates user behind the bearer token. */
+async function handleMe(req: Request, res: Response): Promise<void> {
+  const userId = compatUserIdFrom(req);
+  if (userId) {
+    try {
+      const db = getDb();
+      const rows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+      const u = rows[0];
+      if (u) {
+        const name = u.displayName || u.email.split('@')[0] || 'User';
+        res.json({
+          object: 'user',
+          id: u.id,
+          name,
+          email: u.email,
+          phone_number: null,
+          picture: null,
+          created: Math.floor((u.createdAt?.getTime() ?? Date.now()) / 1000),
+          is_test_user: false,
+          chatgpt_eval_data: null,
+          ads_segment_id: 619,
+          country: 'US',
+          region: 'Oregon',
+          region_code: 'OR',
+          first_name: name,
+          email_domain_type: 'missing',
+        });
+        return;
+      }
+    } catch (err) {
+      console.warn('[chatgpt-compat] me lookup failed:', (err as Error).message);
+    }
+  }
+  fixture('me.json')(req, res);
+}
+
+async function handleListConversations(req: Request, res: Response): Promise<void> {
+  const userId = compatUserIdFrom(req);
+  if (!userId) {
+    fixture('conversations.json')(req, res);
+    return;
+  }
+  res.json(await listConversations(userId));
+}
+
+async function handleGetConversation(req: Request, res: Response): Promise<void> {
+  const userId = compatUserIdFrom(req);
+  const convId = String(req.params.id ?? '');
+  if (userId && convId) {
+    const conv = await loadConversation(userId, convId);
+    if (conv) {
+      res.json(conv);
+      return;
+    }
+  }
+  res.status(404).json({ detail: 'Conversation not found' });
+}
+
 export function buildCompatRouter(): Router {
   const router = express.Router();
 
@@ -95,13 +159,14 @@ export function buildCompatRouter(): Router {
   router.get('/api/accounts/authorize', handleAuthorize);
   router.post('/api/first_party_authorize/next', handleAuthorizeNext);
 
-  router.get('/backend-api/me', fixture('me.json'));
+  router.get('/backend-api/me', (req, res) => { void handleMe(req, res); });
   router.get('/api/me', fixture('me.json'));
   router.get('/backend-api/accounts/check/v4-2023-04-27', fixture('accounts_check.json'));
   router.post('/backend-api/accounts/switch-workspace-token', switchWorkspace);
   router.get('/backend-api/models', fixture('models.json'));
   router.get('/backend-anon/models', fixture('anon_models.json'));
-  router.get('/backend-api/conversations', fixture('conversations.json'));
+  router.get('/backend-api/conversations', (req, res) => { void handleListConversations(req, res); });
+  router.get('/backend-api/conversation/:id', (req, res) => { void handleGetConversation(req, res); });
   router.get('/backend-api/memories', fixture('memories.json'));
   router.get('/backend-api/locked_chats/status', fixture('locked_chats.json'));
   router.get('/backend-api/dictation/custom_dictionary', fixture('custom_dictionary.json'));

@@ -9,6 +9,7 @@
  * layer — identity binds to whatever email the user enters.
  */
 import type { Request, Response } from 'express';
+import { bindScAlias, ensureCompatUser, userIdForScCookie } from './persistence.js';
 import {
   COMPAT_CLIENT_ID,
   COMPAT_SCOPES,
@@ -43,7 +44,7 @@ export function currentSessionId(): string {
   return lastSid || `authsess_${uuidHex().slice(0, 20)}`;
 }
 
-function authSessionCookie(sess: WizardSession): string {
+function authSessionCookie(sess: WizardSession, userId?: string): string {
   const claims = mintJwt({
     session_id: sess.id,
     auth_session_logging_id: uuidHex(),
@@ -51,19 +52,21 @@ function authSessionCookie(sess: WizardSession): string {
     ui_locales: 'en-US',
     openai_client_id: COMPAT_CLIENT_ID,
     app_name_enum: 'chat',
+    ...(userId ? { compat_uid: userId } : {}),
     auth_session_affinity: b64url(JSON.stringify({ rc: 1 })),
   });
   return `auth-session-minimized=${claims}; Path=/; Max-Age=2700; SameSite=Lax; Secure; HttpOnly`;
 }
 
-export function scCookie(): string {
-  return `oai-sc=compat-${uuidHex()}; Path=/; HttpOnly; Secure; SameSite=Lax`;
+export function scCookie(userId?: string): string {
+  const value = userId ? `compat-${userId}` : `compat-${uuidHex()}`;
+  return `oai-sc=${value}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`;
 }
 
-function tokenCookies(sess: WizardSession): string[] {
+function tokenCookies(sess: WizardSession, userId?: string): string[] {
   return [
-    authSessionCookie(sess),
-    scCookie(),
+    authSessionCookie(sess, userId),
+    scCookie(userId),
     `oai-did=${sess.deviceId}; Max-Age=31536000; Path=/; SameSite=Lax`,
     `oaicom-stable-id=${uuidHex()}; Max-Age=31536000; Path=/; Secure; SameSite=Lax`,
   ];
@@ -130,7 +133,7 @@ export function handleAuthorize(req: Request, res: Response): void {
   });
 }
 
-export function handleAuthorizeNext(req: Request, res: Response): void {
+export async function handleAuthorizeNext(req: Request, res: Response): Promise<void> {
   const body = (req.body ?? {}) as {
     origin_page_type?: string;
     data?: Record<string, unknown>;
@@ -192,8 +195,14 @@ export function handleAuthorizeNext(req: Request, res: Response): void {
     lastNonce = sess.nonce;
     lastJkt = dpopJkt(req.headers.dpop as string) || sess.deviceJkt || '';
     const email = sess.email || 'dev@socrates.local';
-    const payload = tokenResponsePayload(identityFor(email), sess.id, lastNonce, lastJkt);
-    setCookies(res, tokenCookies(sess));
+    const compatUser = await ensureCompatUser(email);
+    const identity = compatUser
+      ? { userId: compatUser.id, email: compatUser.email, name: compatUser.displayName }
+      : identityFor(email);
+    const scMatch = /(?:^|;\s*)oai-sc=compat-([^;\s]+)/.exec((req.headers.cookie ?? '') as string);
+    if (scMatch) bindScAlias(scMatch[1], identity.userId);
+    const payload = tokenResponsePayload(identity, sess.id, lastNonce, lastJkt);
+    setCookies(res, tokenCookies(sess, identity.userId));
     res.json(payload);
     return;
   }
@@ -227,8 +236,20 @@ export function handlePrepare(_req: Request, res: Response): void {
   res.json({ status: 'ok', conduit_token: token });
 }
 
-export function handleSentinel(_req: Request, res: Response): void {
+/**
+ * Resolve the right oai-sc for a request: upgrade aliased cookies to the
+ * user-bound value, mint only when absent, and never rotate a live cookie.
+ */
+export function scCookieFor(req: Request): string | null {
+  const m = /(?:^|;\s*)oai-sc=compat-([^;\s]+)/.exec((req.headers.cookie ?? '') as string);
+  const boundUser = m ? userIdForScCookie(m[1]) : null;
+  if (boundUser) return scCookie(boundUser);
+  return m ? null : scCookie();
+}
+
+export function handleSentinel(req: Request, res: Response): void {
   const token = randomToken(96) + randomToken(600);
-  res.set('Set-Cookie', scCookie());
+  const sc = scCookieFor(req);
+  if (sc) res.set('Set-Cookie', sc);
   res.json({ token, expire_after: 540, expire_at: nowSeconds() + 540 });
 }

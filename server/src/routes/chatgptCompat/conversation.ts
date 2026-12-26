@@ -12,6 +12,8 @@ import type { Request, Response } from 'express';
 import { getActiveApiKey } from '../../services/core/apiKey.js';
 import { streamChatCompletion } from '../../services/core/llm/stream.js';
 import { uuidHex } from './tokens.js';
+import { persistTurn, userIdForScCookie } from './persistence.js';
+import { scCookieFor } from './wizard.js';
 
 interface HistoryEntry {
   role: string;
@@ -32,6 +34,48 @@ function extractPrompt(messages: ChatGptMessage[] | undefined): string {
     if (got) prompt = got;
   }
   return prompt;
+}
+
+
+/** Decode the compat-minted bearer token's user id (sub = socrates|<uuid>). */
+function subFromJwt(token: string): string | null {
+  const parts = token.split('.');
+  if (parts.length < 2) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as {
+      sub?: string;
+      compat_uid?: string;
+    };
+    if (payload.compat_uid) return payload.compat_uid;
+    const sub = payload.sub ?? '';
+    return sub.includes('|') ? sub.split('|')[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+export function compatUserIdFrom(req: Request): string | null {
+  const auth = (req.headers.authorization ?? '') as string;
+  if (auth) {
+    const token = auth.replace(/^(Bearer|DPoP)\s+/i, '');
+    const uid = subFromJwt(token);
+    if (uid) return uid;
+  }
+  const cookie = (req.headers.cookie ?? '') as string;
+  for (const part of cookie.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith('oai-sc=compat-')) {
+      const value = trimmed.slice('oai-sc=compat-'.length);
+      const aliased = userIdForScCookie(value);
+      if (aliased) return aliased;
+      if (/^[0-9a-f-]{36}$/.test(value)) return value;
+    }
+    if (trimmed.startsWith('auth-session-minimized=')) {
+      const uid = subFromJwt(trimmed.slice('auth-session-minimized='.length));
+      if (uid) return uid;
+    }
+  }
+  return null;
 }
 
 export async function handleConversationSend(req: Request, res: Response): Promise<void> {
@@ -71,12 +115,14 @@ export async function handleConversationSend(req: Request, res: Response): Promi
   res.on('close', () => abort.abort());
 
   let fullText = '';
+  let usedModel = 'unknown';
   try {
     const provider = await getActiveApiKey(null);
     if (!provider?.keyPlaintext) {
       fullText = '（Socrates 内置 LLM 提供方未配置。）';
       await emit(fullText);
     } else {
+      usedModel = provider.model;
       const messages = hist.slice(-20).map((m) => ({ role: m.role, content: m.content }));
       let lastEmit = 0;
       let done = false;
@@ -128,16 +174,28 @@ export async function handleConversationSend(req: Request, res: Response): Promi
   hist.push({ role: 'assistant', content: fullText });
   if (hist.length > 20) hist.splice(0, hist.length - 20);
 
+  const userId = compatUserIdFrom(req);
+  if (true) {
+    console.log('[chatgpt-compat] hdrs-auth:', JSON.stringify({
+      authorization: req.headers.authorization ?? null,
+      cookie: req.headers.cookie ?? null,
+      deviceId: req.headers['oai-device-id'] ?? null,
+      sessionToken: req.headers['oai-session-token'] ?? null,
+    }));
+  }
+  console.log(`[chatgpt-compat] persist check: userId=${userId ? userId.slice(0, 8) : 'null'} auth=${(req.headers.authorization ?? '').slice(0, 30)} textLen=${fullText.length}`);
+  if (userId && fullText) {
+    void persistTurn(userId, convId, prompt, fullText, usedModel);
+  }
+
   res.write('data: {"type":"message_stream_complete"}\n\n');
   res.write('data: [DONE]\n\n');
   res.end();
 }
 
-export function handleConversationInit(_req: Request, res: Response): void {
-  res.set(
-    'Set-Cookie',
-    `oai-sc=compat-${uuidHex()}; Path=/; HttpOnly; Secure; SameSite=Lax`,
-  );
+export function handleConversationInit(req: Request, res: Response): void {
+  const sc = scCookieFor(req);
+  if (sc) res.set('Set-Cookie', sc);
   res.json({
     type: 'conversation_detail_metadata',
     banner_info: null,
