@@ -235,7 +235,7 @@ export function handlePhoneCodes(_req: Request, res: Response): void {
   });
 }
 
-export function handlePrepare(_req: Request, res: Response): void {
+export function handlePrepare(req: Request, res: Response): void {
   const t = nowSeconds();
   const token = mintJwt(
     {
