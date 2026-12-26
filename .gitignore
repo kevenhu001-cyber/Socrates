@@ -168,3 +168,5 @@ local.properties
 .gitignore
 .workbuddy/memory/MEMORY.md
 server/.pglite-dev/
+# heroui-agents-md
+.heroui-docs/
