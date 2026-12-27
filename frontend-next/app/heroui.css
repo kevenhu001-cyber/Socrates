@@ -109,26 +109,27 @@
   }
 
   :root[data-theme='dark'] {
-    --background: #000000;
+    --background: #191919;
+    --background-secondary: #171717;
     --foreground: #f0f0f0;
-    --surface: #141414;
-    --surface-secondary: #1b1b1b;
-    --surface-tertiary: #242424;
-    --overlay: #1c1c1c;
-    --muted: #a0a0a0;
-    --default: #242424;
+    --surface: #212121;
+    --surface-secondary: #262626;
+    --surface-tertiary: #2e2e2e;
+    --overlay: #242424;
+    --muted: #a3a3a3;
+    --default: #303030;
     --default-foreground: #f0f0f0;
-    --field-background: var(--surface);
+    --field-background: #242424;
     --field-foreground: var(--foreground);
-    --field-placeholder: #878787;
+    --field-placeholder: #8b8b8b;
     --accent: #f2f2f2;
     --accent-foreground: #101010;
     --focus: #e8e8e8;
     --link: var(--foreground);
-    --segment: #303030;
+    --segment: #3a3a3a;
     --segment-foreground: #f0f0f0;
-    --border: #262626;
-    --separator: #1f1f1f;
+    --border: #333333;
+    --separator: #2a2a2a;
     --fill: rgb(255 255 255 / 4.5%);
     --fill-hover: rgb(255 255 255 / 7.5%);
     --field-shadow: 0 0 0 1px rgb(255 255 255 / 8%), 0 1px 2px rgb(0 0 0 / 32%);

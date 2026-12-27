@@ -290,7 +290,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.625rem;
-  min-height: clamp(16rem, 48dvh, 28rem);
+  min-height: clamp(20rem, 60dvh, 34rem);
   padding-block: 2rem;
   text-align: center;
 }

@@ -15,7 +15,7 @@
   border-color: var(--border);
   /* A single continuous field: generous outside, compact inside. */
   border-radius: 28px;
-  background: var(--field-background);
+  background: var(--sc-composer-surface, var(--field-background));
   box-shadow:
     var(--sc-composer-ring),
     var(--sc-composer-lift);

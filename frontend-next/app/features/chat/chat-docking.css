@@ -280,6 +280,9 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
+  .composer .mobileSettingsTrigger.composerModelTrigger.mobileSettingsTrigger {
+    min-height: var(--sc-control-touch);
+  }
   .mobileSettingsTrigger > span {
     min-width: 0;
     color: inherit;

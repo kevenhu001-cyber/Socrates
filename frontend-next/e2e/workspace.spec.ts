@@ -2548,7 +2548,11 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
   const tools = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(tools).toBeInViewport();
-  expectTouchTarget(await tools.getByRole('menuitem').first().boundingBox());
+  const firstToolItem = tools.getByRole('menuitem').first();
+  await expect
+    .poll(async () => Math.round(((await firstToolItem.boundingBox())?.height ?? 0) * 100) / 100)
+    .toBeGreaterThanOrEqual(44);
+  expectTouchTarget(await firstToolItem.boundingBox());
   await page.keyboard.press('Escape');
   await expect(tools).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -2685,10 +2689,9 @@ test('long multiline drafts scroll the composer writing surface', async ({ page 
       })),
     )
     .toMatchObject({ textHeight: 312, textScroll: 0, hostHeight: 208 });
-  const surface = await input.evaluate((textarea) => ({
-    hostScroll: textarea.parentElement?.scrollTop ?? 0,
-  }));
-  expect(surface.hostScroll).toBeGreaterThan(0);
+  await expect
+    .poll(() => input.evaluate((textarea) => textarea.parentElement?.scrollTop ?? 0))
+    .toBeGreaterThan(0);
   const box = await composer.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(260);
   expect(box!.height).toBeLessThanOrEqual(286);
@@ -5328,7 +5331,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
   expect(emptyEditorTone.slice(0, 3)).toEqual(
-    await cssVarRgb(page, '--surface'),
+    await cssVarRgb(page, '--sc-composer-surface'),
   );
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
@@ -5394,6 +5397,9 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const firstRow = menu.getByRole('menuitem').first();
   /* Rows are compact with bare glyphs — no filled icon wells — and the card
      opens at the composer's full width. */
+  await expect
+    .poll(async () => Math.round(((await firstRow.boundingBox())?.height ?? 0) * 100) / 100)
+    .toBeGreaterThanOrEqual(44);
   expectTouchTarget(await firstRow.boundingBox());
   await expect(firstRow).toHaveCSS('font-size', '14px');
   const iconWell = firstRow.locator('span[aria-hidden="true"]').first();
@@ -7071,21 +7077,26 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await ranking.getByRole('columnheader', { name: 'Score', exact: true }).click();
   await expect(ranking.getByRole('rowheader').first()).toHaveText('1');
   const chartStage = charts.nth(0).locator('[aria-keyshortcuts="Shift+F10"]');
-  await chartStage.press('Shift+F10');
+  const openChartMenu = async () => {
+    await chartStage.focus();
+    await expect(chartStage).toBeFocused();
+    await page.keyboard.press('Shift+F10');
+  };
+  await openChartMenu();
   const inlineData = page.getByRole('menuitem', { name: 'Data', exact: true });
   await expect(inlineData).toBeVisible();
-  await inlineData.click();
+  await inlineData.press('Enter');
   await expect(inlineData).toBeHidden();
   await expect(charts.nth(0).getByRole('grid', { name: 'Figure data' })).toContainText('8');
-  await chartStage.press('Shift+F10');
+  await openChartMenu();
   const csv = page.waitForEvent('download');
   const inlineCsv = page.getByRole('menuitem', { name: 'Download CSV' });
   await expect(inlineCsv).toBeVisible();
-  await inlineCsv.click();
+  await inlineCsv.press('Enter');
   expect((await csv).suggestedFilename()).toMatch(/\.csv$/);
   await expect(inlineCsv).toBeHidden();
-  await chartStage.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Show chart' }).click();
+  await openChartMenu();
+  await page.getByRole('menuitem', { name: 'Show chart' }).press('Enter');
 
   const slider = page.getByRole('slider', { name: 'OpenUI scale' });
   await expect(slider).toHaveAttribute('aria-valuenow', '1');
@@ -7122,7 +7133,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(page.getByRole('dialog', { name: 'Interactive OpenUI result' })).toHaveCount(0);
   await expect(openUiToggle).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('openui-expanded.png') });
-  await chartStage.press('Shift+F10');
+  await openChartMenu();
   const expandedData = page.getByRole('menuitem', { name: 'Data', exact: true });
   await expect(expandedData).toBeVisible();
   await expect(expandedData).toBeFocused();
@@ -7170,13 +7181,13 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   expect(liveOpenUiContext?.content).toContain('$mode: Cosine');
   expect(liveOpenUiContext?.content).toContain('rendering failed: Unknown function');
   const sentBeforeAction = wasSent();
-  await chartStage.press('Shift+F10');
+  await openChartMenu();
   await expect(page.getByRole('menuitem', { name: 'Expand figure' })).toHaveCount(0);
-  await page.getByRole('menuitem', { name: 'Data', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Data', exact: true }).press('Enter');
   await expect(charts.nth(0).getByRole('grid', { name: 'Figure data' })).toContainText('8');
   await expect(chartStage).toBeFocused();
-  await chartStage.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Show chart' }).click();
+  await openChartMenu();
+  await page.getByRole('menuitem', { name: 'Show chart' }).press('Enter');
   await expect(chartStage).toBeFocused();
   expect(await oldSvg!.evaluate((node) => node.isConnected)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -9579,7 +9590,9 @@ test('shared appearance and chat controls adapt across desktop and phone', async
   const shareBounds = await shareDialog.boundingBox();
   expect(shareBounds && shareBounds.y + shareBounds.height / 2).toBeCloseTo(400, 0);
   await page.screenshot({ path: testInfo.outputPath('share-dark.png'), animations: 'disabled' });
-  await shareDialog.getByRole('radio', { name: 'Only you' }).check();
+  const onlyYou = shareDialog.getByRole('radio', { name: 'Only you' });
+  await shareDialog.getByText('Only you', { exact: true }).click();
+  await expect(onlyYou).toBeChecked();
   await shareDialog.getByRole('button', { name: 'Create share link' }).click();
   await expect(shareDialog.getByText('Only you can use this link.')).toBeVisible();
   expect(shareVisibility()).toBe('private');

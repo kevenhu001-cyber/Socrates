@@ -101,15 +101,22 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
-  padding: 8px;
-  border: 0;
-  border-radius: 16px;
-  background: transparent;
+  min-height: 5rem;
+  padding: 0.875rem;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
   color: var(--foreground);
-  transition: background-color 150ms var(--ease-out);
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out);
+}
+.row:is(:hover, :focus-within) {
+  border-color: var(--border);
+  background: var(--surface-secondary);
 }
 .row:has(.rowDetails:active) {
-  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  background: var(--surface-tertiary);
 }
 .rowDetails {
   display: flex;
@@ -121,6 +128,7 @@
   padding-block: 0;
   border-radius: var(--field-radius);
   text-align: start;
+  white-space: normal;
 }
 .rowText {
   display: grid;
@@ -159,11 +167,11 @@
 .description {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   color: var(--muted);
   font-size: 0.875rem;
-  line-height: 1.625;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 .rowAction.rowAction {

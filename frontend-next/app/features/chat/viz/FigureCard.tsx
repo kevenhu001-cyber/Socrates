@@ -2,7 +2,7 @@ import { Typography } from '@heroui/react/typography';
 
 import { Menu } from '../../../ui/Menu';
 import { useMergedRef } from '@mantine/hooks';
-import { Component, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
 
@@ -52,15 +52,18 @@ function focusFirstMenuItem(
   getDropdown: () => HTMLElement | null,
   frames = 20,
   cancelled: () => boolean = () => false,
+  forceFrames = 3,
 ) {
   if (cancelled()) return;
-  const item = getDropdown()?.querySelector<HTMLElement>('[data-menu-item]:not(:disabled)');
-  if (item) {
+  const dropdown = getDropdown();
+  const item = dropdown?.querySelector<HTMLElement>('[data-menu-item]:not(:disabled)');
+  const active = document.activeElement;
+  if (item && (forceFrames > 0 || !active || !dropdown?.contains(active)))
     item.focus({ preventScroll: true });
-    if (document.activeElement === item) return;
-  }
   if (frames)
-    window.requestAnimationFrame(() => focusFirstMenuItem(getDropdown, frames - 1, cancelled));
+    window.requestAnimationFrame(() =>
+      focusFirstMenuItem(getDropdown, frames - 1, cancelled, item ? forceFrames - 1 : forceFrames),
+    );
 }
 
 function visibleFigureCenter(stage: HTMLDivElement) {
@@ -121,6 +124,16 @@ export function FigureCard({
   useLayoutEffect(() => {
     if (menuWasOpen.current && !menuOpen) menuFocusRun.current += 1;
     menuWasOpen.current = menuOpen;
+  }, [menuOpen]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || dropdownRef.current?.contains(target)) return;
+      setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePointer, true);
+    return () => document.removeEventListener('pointerdown', closeOnOutsidePointer, true);
   }, [menuOpen]);
   const mergedStageRef = useMergedRef(localStageRef, stageRef);
   const noteActivatedItem = (target: EventTarget | null) => {
@@ -212,53 +225,66 @@ export function FigureCard({
       {/* The virtual anchor is outside the key event path. Keep outside clicks
         mouse/touch-only; keyboard dismissal is owned by the stage or dropdown. */}
       {actions ? (
-        <Menu
-          opened={menuOpen}
-          onChange={(open) => setMenuOpen(open)}
-          onOpen={() => {
-            const run = ++menuFocusRun.current;
-            focusFirstMenuItem(
-              () => dropdownRef.current,
-              20,
-              () => run !== menuFocusRun.current,
-            );
-          }}
-          onClose={() => {
-            menuFocusRun.current += 1;
-            const activatedItem = restoreStageFocus.current;
-            restoreStageFocus.current = null;
-            const menuFocus = dropdownRef.current?.contains(document.activeElement)
-              ? document.activeElement
-              : null;
-            if (!activatedItem && !menuFocus) return;
-            window.requestAnimationFrame(() => {
-              const active = document.activeElement;
-              if (active === menuFocus || active === document.body || active === activatedItem)
-                localStageRef.current?.focus({ preventScroll: true });
-            });
-          }}
-          position="bottom-start"
-        >
+        <>
           {stage}
-          <span
-            ref={menuAnchor}
-            aria-hidden
-            style={{
-              position: 'fixed',
-              pointerEvents: 'none',
-              left: menuPoint.clientX,
-              top: menuPoint.clientY,
+          <Menu
+            opened={menuOpen}
+            onChange={(open) => setMenuOpen(open)}
+            onOpen={() => {
+              const run = ++menuFocusRun.current;
+              focusFirstMenuItem(
+                () => dropdownRef.current,
+                20,
+                () => run !== menuFocusRun.current,
+              );
             }}
-          />
-          <Menu.Dropdown
-            triggerRef={menuAnchor}
-            ref={dropdownRef}
-            onPointerDownCapture={(event) => noteActivatedItem(event.target)}
-            onClickCapture={(event) => noteActivatedItem(event.target)}
+            onClose={() => {
+              menuFocusRun.current += 1;
+              const activatedItem = restoreStageFocus.current;
+              restoreStageFocus.current = null;
+              const menuFocus = dropdownRef.current?.contains(document.activeElement)
+                ? document.activeElement
+                : null;
+              if (!activatedItem && !menuFocus) return;
+              window.requestAnimationFrame(() => {
+                const active = document.activeElement;
+                if (active === menuFocus || active === document.body || active === activatedItem)
+                  localStageRef.current?.focus({ preventScroll: true });
+              });
+            }}
+            position="bottom-start"
           >
-            {actions}
-          </Menu.Dropdown>
-        </Menu>
+            <span
+              ref={menuAnchor}
+              aria-hidden
+              style={{
+                position: 'fixed',
+                pointerEvents: 'none',
+                left: menuPoint.clientX,
+                top: menuPoint.clientY,
+              }}
+            />
+            {/* MenuTrigger's press context rewrites any nested pressable into a
+                trigger. The interactive figure stays outside, and the controlled
+                context-menu anchor supplies the popover position. */}
+            <Menu.Dropdown
+              aria-label={`${label} actions`}
+              isNonModal
+              triggerRef={menuAnchor}
+              ref={dropdownRef}
+              onKeyDownCapture={(event) => {
+                if (event.key !== 'Escape') return;
+                event.preventDefault();
+                event.stopPropagation();
+                setMenuOpen(false);
+              }}
+              onPointerDownCapture={(event) => noteActivatedItem(event.target)}
+              onClickCapture={(event) => noteActivatedItem(event.target)}
+            >
+              {actions}
+            </Menu.Dropdown>
+          </Menu>
+        </>
       ) : (
         stage
       )}

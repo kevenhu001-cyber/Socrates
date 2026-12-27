@@ -199,8 +199,10 @@ function TemplateShelf({
               <FileTextIcon size={24} />
             </span>
           </span>
-          {todo.title}
-          <small>{subtitle}</small>
+          <span className={styles.templateCopy}>
+            <span className={styles.templateTitle}>{todo.title}</span>
+            <small>{subtitle}</small>
+          </span>
         </HeroButton>
         <HeroButton
           variant="ghost"
@@ -213,8 +215,10 @@ function TemplateShelf({
               <FilePresentationIcon size={24} />
             </span>
           </span>
-          {portfolio.title}
-          <small>{t({ en: 'Slides template', zh: '幻灯片模板' })}</small>
+          <span className={styles.templateCopy}>
+            <span className={styles.templateTitle}>{portfolio.title}</span>
+            <small>{t({ en: 'Slides template', zh: '幻灯片模板' })}</small>
+          </span>
         </HeroButton>
         <HeroButton variant="ghost" type="button" onPress={onBrowse}>
           <span className={styles.art} aria-hidden>
@@ -222,7 +226,12 @@ function TemplateShelf({
               <MoreAppsIcon size={24} />
             </span>
           </span>
-          {t({ en: 'Browse all templates', zh: '浏览所有模板' })}
+          <span className={styles.templateCopy}>
+            <span className={styles.templateTitle}>
+              {t({ en: 'Browse all templates', zh: '浏览所有模板' })}
+            </span>
+            <small>{t({ en: 'Template gallery', zh: '模板库' })}</small>
+          </span>
         </HeroButton>
       </div>
     </section>

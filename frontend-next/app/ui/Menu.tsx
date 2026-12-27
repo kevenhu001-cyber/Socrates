@@ -7,6 +7,7 @@ import {
   Children,
   Fragment,
   createContext,
+  forwardRef,
   isValidElement,
   use,
   useEffect,
@@ -113,6 +114,7 @@ type ContentProps = Omit<ComponentProps<'div'>, 'children'> & {
   children: ReactNode;
   triggerRef?: ComponentProps<typeof Dropdown.Popover>['triggerRef'];
   shouldFlip?: ComponentProps<typeof Dropdown.Popover>['shouldFlip'];
+  isNonModal?: ComponentProps<typeof Dropdown.Popover>['isNonModal'];
   menuClassName?: string;
 };
 function LabelMarker({ children }: { children: ReactNode; className?: string; role?: string }) {
@@ -168,17 +170,18 @@ function MenuExit({ onExit }: { onExit: () => void }) {
   return null;
 }
 
-function Content({
+const Content = forwardRef<HTMLDivElement, ContentProps>(function Content({
   children,
   className,
   menuClassName,
   style,
   'aria-label': label,
   ...props
-}: ContentProps) {
+}, ref) {
   const ctx = use(MenuContext);
   return (
     <Dropdown.Popover
+      ref={ref}
       {...props}
       className={[ctx?.classNames?.dropdown, className].filter(Boolean).join(' ') || undefined}
       placement={ctx?.placement}
@@ -202,7 +205,7 @@ function Content({
       )}
     </Dropdown.Popover>
   );
-}
+});
 
 type ItemProps = Omit<ComponentProps<typeof Dropdown.Item>, 'children' | 'onClick' | 'id'> & {
   children: ReactNode;

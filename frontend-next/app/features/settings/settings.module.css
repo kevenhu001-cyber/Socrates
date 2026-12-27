@@ -14,7 +14,7 @@
 }
 .pageIntro h1 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.75rem;
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.015em;
@@ -178,7 +178,7 @@
   overflow-wrap: anywhere;
 }
 .panelContent {
-  width: min(100%, 44rem);
+  width: min(100%, 48rem);
   margin-inline: auto;
 }
 .accountSettings {
@@ -392,7 +392,7 @@
   justify-content: space-between;
   gap: 4px 24px;
   min-inline-size: 0;
-  padding-block: 10px;
+  padding-block: 14px;
 }
 .preference {
   flex-wrap: wrap;
@@ -589,6 +589,9 @@
   display: flex;
   align-items: center;
   gap: 0.25rem;
+  min-width: 4.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid transparent;
 }
 .preferenceControl > *,
 .segments {
