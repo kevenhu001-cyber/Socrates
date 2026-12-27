@@ -14,16 +14,16 @@
 }
 .pageIntro h1 {
   margin: 0;
-  font-size: var(--text-3xl);
+  font-size: 1.5rem;
   font-weight: 600;
   line-height: 1.2;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 .pageIntro p {
   margin: 0.375rem 0 0;
   max-inline-size: 60ch;
   color: var(--muted);
-  font-size: 1rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 /* The heading is focused after navigation, not an interactive control. */
@@ -146,7 +146,7 @@
 }
 .tab[data-selected] {
   font-weight: 500;
-  background: var(--default);
+  background: var(--fill-hover);
   color: var(--foreground);
 }
 @media (forced-colors: active) {
@@ -169,7 +169,7 @@
   min-width: 0;
   min-height: 0;
   background: var(--background);
-  border-inline-start: 1px solid var(--border);
+  border-inline-start: 1px solid var(--separator);
   overflow: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
@@ -178,7 +178,7 @@
   overflow-wrap: anywhere;
 }
 .panelContent {
-  width: min(100%, 52rem);
+  width: min(100%, 44rem);
   margin-inline: auto;
 }
 .accountSettings {
@@ -370,7 +370,7 @@
 }
 .sectionIntro h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
   font-weight: 600;
 }
@@ -392,7 +392,7 @@
   justify-content: space-between;
   gap: 4px 24px;
   min-inline-size: 0;
-  padding-block: 12px;
+  padding-block: 10px;
 }
 .preference {
   flex-wrap: wrap;
@@ -410,7 +410,7 @@
   inset-inline: 0;
   inset-block-end: 0;
   height: 1px;
-  background: var(--border);
+  background: var(--separator);
   pointer-events: none;
 }
 .preferenceCopy {
@@ -593,6 +593,33 @@
 .preferenceControl > *,
 .segments {
   max-inline-size: 100%;
+}
+.segments.segments {
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--fill);
+}
+.segments :global(.toggle-button) {
+  min-height: 2rem;
+  height: 2rem;
+  padding-inline: 0.625rem;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.segments :global(.toggle-button[data-selected='true']) {
+  background: var(--segment);
+  color: var(--segment-foreground);
+}
+.themePreview {
+  width: 1.5rem;
+  height: 1rem;
+  border-radius: 4px;
+}
+.themeOptionContent {
+  gap: 0.375rem;
 }
 .record code {
   overflow-wrap: anywhere;

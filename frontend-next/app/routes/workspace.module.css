@@ -127,13 +127,13 @@ html[data-show-grid='true'] .main {
      ~7% hover / ~10% selected alphas rather than the opaque --default. */
   --fill-hover: color-mix(in oklab, var(--foreground) 7%, transparent);
   --default-hover: color-mix(in oklab, var(--foreground) 10%, transparent);
-  background: var(--background);
+  background: var(--background-secondary);
   inset-block: 0;
   height: 100dvh;
   border: 0;
   border-inline-end: 0;
-  /* 1px separator painted inside the box so rows keep the full rail width. */
-  box-shadow: inset -1px 0 0 var(--border);
+  /* A hairline separator marks the rail without turning it into a panel. */
+  box-shadow: inset -1px 0 0 var(--separator);
   /* Match the AppShell content offset when the rail changes width. */
   transition: width 200ms var(--ease-out, ease-out);
 }
@@ -173,7 +173,7 @@ html[data-show-grid='true'] .main {
   width: 100%;
   min-width: 0;
   color: var(--foreground);
-  --sc-rail-edge: 8px;
+  --sc-rail-edge: 10px;
 }
 
 .navHeader {
@@ -181,8 +181,8 @@ html[data-show-grid='true'] .main {
   align-items: center;
   gap: 2px;
   flex: none;
-  height: 52px;
-  padding-inline: 16px var(--sc-rail-edge);
+  height: 48px;
+  padding-inline: 12px var(--sc-rail-edge);
 }
 
 .navHeaderActions {
@@ -203,9 +203,10 @@ html[data-show-grid='true'] .main {
   border-radius: var(--radius);
   color: var(--foreground);
   text-decoration: none;
-  font-size: 1.125rem;
-  line-height: 1.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .brand img {
@@ -295,7 +296,7 @@ html[data-show-grid='true'] .main {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 2.25rem;
+  height: 2rem;
   min-width: 0;
   padding-block: 0;
   padding-inline: 8px 4px;
@@ -551,7 +552,7 @@ html[data-show-grid='true'] .main {
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 2.25rem;
+  height: 2rem;
   margin: 0;
   padding-inline: 10px;
   border: 0;
@@ -559,9 +560,10 @@ html[data-show-grid='true'] .main {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   line-height: 1.25rem;
   font-weight: 500;
+  letter-spacing: 0.01em;
   cursor: default;
 }
 
@@ -633,7 +635,7 @@ html[data-show-grid='true'] .main {
   gap: 5px;
   flex: 1;
   min-width: 0;
-  min-height: 2.25rem;
+  min-height: 2rem;
   padding-inline: 10px 3px;
   border: 0 solid transparent;
   background-clip: padding-box;
@@ -730,8 +732,8 @@ html[data-show-grid='true'] .main {
   align-items: center;
   gap: 4px;
   flex: none;
-  min-height: 60px;
-  padding: 6px 10px;
+  min-height: 52px;
+  padding: 6px 8px;
   border-block-start: 0;
 }
 
@@ -741,7 +743,7 @@ html[data-show-grid='true'] .main {
   gap: 10px;
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 48px;
+  min-height: 40px;
   padding-inline: 8px 6px;
   border: 0;
   border-radius: var(--field-radius);
@@ -773,6 +775,7 @@ html[data-show-grid='true'] .main {
   font-weight: 500;
 }
 .accountPlan {
+  display: none;
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
@@ -983,25 +986,26 @@ html[data-show-grid='true'] .main {
 .newChat[aria-current='page'],
 .recentLink[aria-current='page'],
 .accountTrigger[aria-expanded='true'] {
-  background-color: var(--default-hover);
+  background-color: var(--fill-hover);
   color: var(--foreground);
 }
 .recentAction[aria-expanded='true']::before {
   background: var(--default-hover);
 }
 
-/* New chat stays prominent within the navigation rail. */
+/* New chat leads the rail by position and weight, not by a heavy filled
+   capsule; the monochrome emphasis scale stays consistent with navigation. */
 .nav:not([data-collapsed]) .newChat {
-  height: calc(2.25rem + 0.25rem);
-  margin-block-end: 0.375rem;
-  border-radius: var(--field-radius);
+  height: 2rem;
+  margin-block-end: 0.25rem;
+  border-radius: var(--radius-lg);
   font-weight: 500;
   border: 0;
-  background-color: var(--default);
-  color: var(--default-foreground);
+  background-color: transparent;
+  color: var(--foreground);
 }
 .nav:not([data-collapsed]) .newChat:is([aria-current='page'], :hover, :focus-visible) {
-  background-color: var(--default-hover);
+  background-color: var(--fill-hover);
 }
 
 :is(.navLink, .newChat, .recentLink, .projectChat)[aria-current='page'] {
@@ -2059,9 +2063,26 @@ html[data-show-grid='true'] .main {
   .phoneModeSwitch.phoneModeSwitch {
     gap: 0;
     width: min(
-      186px,
+      158px,
       calc(100vw - 4 * var(--sc-control-touch) - 2 * max(8px, env(safe-area-inset-left), env(safe-area-inset-right)))
     );
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--fill);
+  }
+  .phoneModeSwitch :global(.toggle-button) {
+    height: 1.75rem;
+    min-height: 1.75rem;
+    padding-inline: 0.625rem;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  .phoneModeSwitch :global(.toggle-button[data-selected='true']) {
+    background: var(--segment);
+    color: var(--segment-foreground);
   }
 }
 

@@ -686,7 +686,6 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                   <Typography.Heading level={1} className={projectStyles.title}>
                     {t({ en: 'Projects', zh: '项目' })}
                   </Typography.Heading>
-                  {projectsQuery.isSuccess && !projects.length && emptyDescription}
                 </div>
                 <div className={projectStyles.headerActions}>
                   {searchControl}
@@ -746,7 +745,13 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                 </Alert>
               ) : projects.length === 0 ? (
                 <div className={projectStyles.emptyArea}>
-                  {mobile && mobileHeaderSlot && emptyDescription}
+                  <span className={projectStyles.emptyGlyph} aria-hidden="true">
+                    <ProjectsIcon size={22} />
+                  </span>
+                  <Typography.Heading level={2} className={projectStyles.emptyTitle}>
+                    {t({ en: 'Create your first project', zh: '创建你的第一个项目' })}
+                  </Typography.Heading>
+                  {emptyDescription}
                   <HeroButton size="md" className={projectStyles.createButton} onPress={openCreate}>
                     <PlusIcon size={16} />
                     {t({ en: 'New project', zh: '新建项目' })}

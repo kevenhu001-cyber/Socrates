@@ -5,6 +5,15 @@
 }
 .header.header {
   margin-bottom: 1rem;
+  flex-wrap: nowrap;
+}
+
+@media (min-width: 48em) {
+  .body {
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+  }
 }
 .header h1 {
   margin: 0 auto 0 0;
@@ -34,20 +43,24 @@
   align-items: center;
 }
 .toolbar {
-  gap: 1rem;
+  gap: 0.75rem;
+  min-height: 2.25rem;
+  padding-block-end: 0.75rem;
+  border-block-end: 1px solid var(--separator);
 }
 .scope.scope {
   flex: none;
   gap: 4px;
-  min-height: 2.25rem;
-  font-size: inherit;
+  min-height: 2rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--radius-lg);
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 .tabs {
   gap: 4px;
   min-width: 0;
 }
-.tabs::before,
-.tab:first-child::after,
 .rule {
   content: '';
   width: 1px;
@@ -58,23 +71,18 @@
 }
 .tab {
   position: relative;
-  padding-inline: clamp(0.625rem, 1vw, 1rem);
+  padding-inline: 0.625rem;
   display: grid;
   place-content: center;
-  height: 2.25rem;
-  border-radius: 999px;
+  height: 2rem;
+  border-radius: var(--radius-lg);
   color: var(--muted);
-  font-size: 1rem;
+  font-size: 0.875rem;
   white-space: nowrap;
   cursor: pointer;
 }
 .tab:first-child {
-  margin-right: 1rem;
-}
-.tab:first-child::after {
-  position: absolute;
-  inset-inline-end: -0.875rem;
-  top: calc(50% - 0.5rem);
+  margin-right: 0.25rem;
 }
 .tab input {
   position: absolute;
@@ -86,7 +94,7 @@
   cursor: inherit;
 }
 .tab[data-active] {
-  background: var(--default-hover);
+  background: var(--fill-hover);
   color: var(--foreground);
 }
 .layout {
@@ -139,18 +147,19 @@
 .templates {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(1rem, 1.6vw, 1.5rem);
+  gap: clamp(0.875rem, 1.4vw, 1.25rem);
   margin-top: 0.45rem;
 }
 .templates button {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 0;
   width: 100%;
   height: auto;
   min-height: 0;
   padding: 0;
+  text-align: start;
   border: 0;
   background: none;
   color: var(--foreground);
@@ -168,127 +177,26 @@
 .art {
   container-type: inline-size;
   width: 100%;
-  aspect-ratio: 1.4;
-  margin-bottom: 0.75rem;
+  aspect-ratio: 3;
+  margin-bottom: 0.625rem;
+  border: 1px solid var(--separator);
   border-radius: var(--radius-xl);
+  position: relative;
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: color-mix(in srgb, var(--foreground) 6%, var(--background));
-}
-/* Scaled miniatures, not interactive controls. The covers use Socrates' local photography. */
-.todo {
-  align-self: end;
-  width: 63%;
-  height: 85%;
-  padding: 5cqw;
-  text-align: start;
-  background: var(--surface);
-  border-radius: 5cqw 5cqw 0 0;
-  font-size: 4.2cqw;
-  font-weight: 600;
-}
-:global([data-theme='dark']) .todo {
-  background: color-mix(in srgb, var(--foreground) 13%, var(--background));
-}
-.todo b {
-  font-size: 6cqw;
-  display: block;
-  margin-bottom: 2.5cqw;
-}
-.todo i {
-  display: flex;
-  margin-top: 2.2cqw;
-  gap: 2.2cqw;
-  align-items: center;
-  opacity: 0.2;
-}
-.todo i::before {
-  content: '';
-  width: 5.25cqw;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid;
-}
-.todo i::after {
-  content: '';
-  background: currentColor;
-  width: 65%;
-  height: 2.2cqw;
-  border-radius: 2cqw;
-}
-.todo i:nth-of-type(2)::after {
-  width: 57%;
-}
-.notebook {
-  display: grid;
-  grid-template-rows: 31% 1fr;
-  width: 74%;
-  aspect-ratio: 1.78;
-  margin-top: 8cqw;
-  padding: 4.5cqw 6cqw;
-  border-radius: 3cqw;
-  background: #f9f6f3;
-  color: #382e29;
-  box-shadow:
-    0 -5.5cqw 0 -1.5cqw #faf9f8,
-    0 -11cqw 0 -3cqw #fff;
-  font:
-    italic 5.4cqw/1 Newsreader,
-    Georgia,
-    serif;
-}
-.notebook > span {
-  display: flex;
-  align-items: center;
-  gap: 0.6cqw;
-}
-.notebook i {
-  flex: 1;
-  height: 78%;
-  background: center / cover url('../../../../site/media/socrates-nasa-endeavour-limb-v2-480.webp');
-}
-.notebook i:nth-child(2) {
-  height: 100%;
-  background-image: url('../../../../site/media/moon-nearside-lro-480.webp');
-}
-.notebook i:last-child {
-  background-image: url('../../../../site/media/socrates-nasa-atmospheric-limb-v1.webp');
-}
-.mosaic {
-  display: grid;
-  width: 82%;
-  height: 78%;
-  grid-template-columns: 3fr 2fr;
-  grid-template-rows: 1fr 1fr;
-  gap: 3cqw;
-  color: var(--foreground);
-}
-.mosaic > span {
-  border: 1px solid var(--separator);
-  border-radius: 2cqw;
-  background: var(--surface);
-}
-.mosaic > :first-child {
-  text-align: start;
-  padding: 2.5cqw;
   background: var(--surface-secondary);
-  font-size: 6cqw;
-  line-height: 0.98;
-  letter-spacing: -0.04em;
-  font-weight: 700;
 }
-.mosaic > :nth-child(2) {
-  grid-row: span 2;
-  color: var(--muted);
-  padding-top: 2cqw;
-  font-size: 4cqw;
-}
-.mosaic > :last-child {
+/* Quiet template marks: recognizable file types without decorative mock UI. */
+.templateMark {
   display: grid;
-  place-content: center;
-  background: color-mix(in srgb, var(--sc-chart-primary) 12%, var(--surface));
-  font: 600 5.5cqw/1 var(--font-sans);
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--muted);
 }
 .templateOption.templateOption {
   gap: 0.75rem;
@@ -308,8 +216,8 @@
   gap: 0.625rem;
   margin-inline: auto;
   max-width: 25rem;
-  min-height: clamp(14rem, 30dvh, 24rem);
-  padding-block: 2rem;
+  min-height: clamp(10rem, 22dvh, 16rem);
+  padding-block: 1.5rem;
   text-align: center;
 }
 .firstUseLabel,
@@ -356,7 +264,7 @@
 .skeleton,
 .entries {
   width: 100%;
-  margin-top: 2rem;
+  margin-top: 0;
 }
 .skeleton {
   display: grid;
@@ -826,6 +734,7 @@
     font-size: 0.75rem;
   }
   .art {
+    aspect-ratio: 2.2;
     margin-bottom: 0.5rem;
   }
   .entries :is(.owner, .size) {

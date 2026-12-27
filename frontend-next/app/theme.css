@@ -92,7 +92,7 @@
 
 @media (min-width: 48em) {
   :root {
-    --sc-rail-width: 16rem;
+    --sc-rail-width: 15rem;
   }
 }
 
@@ -106,10 +106,10 @@
 :root[data-theme='light'] {
   /* The user's own turns read on a semantic accent tint; every other surface
      in the transcript stays neutral. */
-  --sc-user-bubble: #e8f3fe;
-  --sc-user-bubble-ink: #0c274a;
+  --sc-user-bubble: #ececec;
+  --sc-user-bubble-ink: #111111;
   /* Composer: hairline ring plus a soft ambient lift on white. */
-  --sc-composer-ring: 0 0 0 1px rgb(0 0 0 / 4%);
+  --sc-composer-ring: 0 0 0 1px rgb(0 0 0 / 7%);
   --sc-composer-lift:
     0 2px 8px rgb(0 0 0 / 4%),
     0 4px 80px 8px rgb(0 0 0 / 2.4%);
@@ -139,10 +139,10 @@
 }
 
 :root[data-theme='dark'] {
-  --sc-user-bubble: #173e76;
-  --sc-user-bubble-ink: #f6fafe;
+  --sc-user-bubble: #2b2b2b;
+  --sc-user-bubble-ink: #f2f2f2;
   /* Composer: a single inset hairline catches the top light on black. */
-  --sc-composer-ring: inset 0 0 0 1px rgb(255 255 255 / 20%);
+  --sc-composer-ring: inset 0 0 0 1px rgb(255 255 255 / 9%);
   --sc-composer-lift: 0 0 0 rgb(0 0 0 / 0%);
   --sc-chart-primary: #60b5ff;
   --sc-data-2: var(--color-green-400);

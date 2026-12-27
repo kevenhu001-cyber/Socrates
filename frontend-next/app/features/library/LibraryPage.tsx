@@ -195,12 +195,8 @@ function TemplateShelf({
           onPress={() => onChoose(todo)}
         >
           <span className={styles.art} aria-hidden>
-            <span className={styles.todo}>
-              <b>{todo.title}</b>
-              {t({ en: 'Today', zh: '今天' })}
-              <i />
-              <i />
-              <i />
+            <span className={styles.templateMark}>
+              <FileTextIcon size={24} />
             </span>
           </span>
           {todo.title}
@@ -213,13 +209,8 @@ function TemplateShelf({
           onPress={() => onChoose(portfolio)}
         >
           <span className={styles.art} aria-hidden>
-            <span className={styles.notebook}>
-              Field Notes
-              <span>
-                <i />
-                <i />
-                <i />
-              </span>
+            <span className={styles.templateMark}>
+              <FilePresentationIcon size={24} />
             </span>
           </span>
           {portfolio.title}
@@ -227,14 +218,8 @@ function TemplateShelf({
         </HeroButton>
         <HeroButton variant="ghost" type="button" onPress={onBrowse}>
           <span className={styles.art} aria-hidden>
-            <span className={styles.mosaic}>
-              <span>
-                Study
-                <br />
-                Planner
-              </span>
-              <span>01 / 12</span>
-              <span>JOURNAL</span>
+            <span className={styles.templateMark}>
+              <MoreAppsIcon size={24} />
             </span>
           </span>
           {t({ en: 'Browse all templates', zh: '浏览所有模板' })}
@@ -270,7 +255,7 @@ function LibraryFirstUse({
           </span>
           <FilePicker multiple onChange={onFiles}>
             {(props) => (
-              <Button {...props} className={styles.firstUseUpload} size="lg" isPending={pending}>
+              <Button {...props} className={styles.firstUseUpload} size="md" isPending={pending}>
                 {pending ? <HeroSpinner size="sm" color="current" /> : null}
                 {t({ en: 'Upload files', zh: '上传文件' })}
               </Button>
