@@ -10655,7 +10655,10 @@ test('inspecting figure source preserves the running inline document', async ({ 
             role: 'assistant',
             rawText: [
               '~~~html',
+              '<div style="min-height: 390px; position: relative">',
               '<label>Reading <input type="number" value="2"></label>',
+              '<button type="button" style="position: absolute; right: 8px; bottom: 8px">Inside figure</button>',
+              '</div>',
               '~~~',
               '',
               'Keep reading below the figure.',
@@ -10677,6 +10680,10 @@ test('inspecting figure source preserves the running inline document', async ({ 
   const under = page.getByText('Keep reading below the figure.', { exact: true });
   await stage.focus();
   const before = await under.evaluate((node) => node.getBoundingClientRect().top);
+  await stage.press('Shift+F10');
+  await expect(page.getByRole('menuitem', { name: 'Source', exact: true })).toBeFocused();
+  await frame.contentFrame().getByRole('button', { name: 'Inside figure' }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await stage.press('Shift+F10');
   await page.getByRole('menuitem', { name: 'Source', exact: true }).click();
   await expect(figure.getByRole('textbox', { name: 'Source' })).toBeVisible();

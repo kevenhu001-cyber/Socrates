@@ -135,8 +135,21 @@ export function FigureCard({
       if (!(target instanceof Element) || dropdownRef.current?.contains(target)) return;
       setMenuOpen(false);
     };
+    /* Pointer events inside a sandboxed document never reach this listener.
+       Focus leaving the menu is still visible in the outer document, and the
+       frame itself becomes active once the embedded document receives it. */
+    const closeOnFrameFocus = () => {
+      menuFocusRun.current += 1;
+      window.setTimeout(() => {
+        if (document.activeElement instanceof HTMLIFrameElement) setMenuOpen(false);
+      });
+    };
     document.addEventListener('pointerdown', closeOnOutsidePointer, true);
-    return () => document.removeEventListener('pointerdown', closeOnOutsidePointer, true);
+    document.addEventListener('focusout', closeOnFrameFocus, true);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer, true);
+      document.removeEventListener('focusout', closeOnFrameFocus, true);
+    };
   }, [menuOpen]);
   useEffect(() => {
     if (!menuOpen) return undefined;
