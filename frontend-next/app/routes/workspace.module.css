@@ -1667,8 +1667,11 @@ html[data-show-grid='true'] .main {
     --sc-rail-edge: var(--sc-side-edge);
   }
   .rail .navHeaderActions svg {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
+  }
+  .rail .navHeaderActions {
+    color: var(--sc-text-secondary);
   }
   .rail .recentLink > svg {
     width: var(--sc-side-icon);
@@ -1691,20 +1694,22 @@ html[data-show-grid='true'] .main {
 }
 @media (min-width: 48em) {
   .rail {
-    --sc-side-row: 2.25rem;
-    --sc-side-font: 0.875rem;
+    /* Row rhythm follows the conversational reference: 34px rows with no
+       gap, 16px glyphs, 15px labels, 8px rail edge and 8px row corners. */
+    --sc-side-row: 2.125rem;
+    --sc-side-font: 0.9375rem;
     --sc-side-indent: calc(var(--sc-side-pad) + var(--sc-side-icon) + 0.5rem);
-    --sc-side-gap: 0.25rem;
-    --sc-side-edge: 0.625rem;
+    --sc-side-gap: 0;
+    --sc-side-edge: 0.5rem;
     --sc-side-edge-end: var(--sc-side-edge);
     --sc-side-pad: 0.625rem;
-    --sc-side-icon: 18px;
-    --sc-side-radius: var(--field-radius);
+    --sc-side-icon: 16px;
+    --sc-side-radius: var(--radius);
     --sc-recent-action: 2rem;
     color: var(--foreground);
   }
   .rail .navHeader {
-    height: 64px;
+    height: 52px;
     gap: 0.5rem;
   }
   .rail .nav:not([data-collapsed]) .navHeader {
@@ -1731,7 +1736,7 @@ html[data-show-grid='true'] .main {
   }
   .rail .nav:not([data-collapsed]) .navRows {
     gap: var(--sc-side-gap);
-    padding-inline: var(--sc-side-edge) var(--sc-side-edge-end);
+    padding: 0.25rem var(--sc-side-edge-end) 0 var(--sc-side-edge);
   }
   .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
     gap: 8px;
@@ -1744,7 +1749,17 @@ html[data-show-grid='true'] .main {
     line-height: 20px;
     font-weight: 400;
     letter-spacing: normal;
+    color: var(--sc-text-secondary);
+  }
+  /* New chat is the one raised row: a solid step above the rail, flush with
+     the navigation rows below it. */
+  .rail .nav:not([data-collapsed]) .navRows .newChat {
+    margin-block-end: 0;
+    background-color: var(--surface-secondary);
     color: var(--foreground);
+  }
+  .rail .nav:not([data-collapsed]) .navRows .newChat:is([aria-current='page'], :hover, :focus-visible) {
+    background-color: color-mix(in oklab, var(--surface-secondary) 94%, var(--foreground));
   }
   .rail
     .nav:not([data-collapsed])
@@ -1770,7 +1785,7 @@ html[data-show-grid='true'] .main {
     scrollbar-color: var(--focus) transparent;
   }
   .rail .drawerHeading {
-    min-height: 36px;
+    min-height: 24px;
     margin-inline: 0;
     gap: 4px;
     padding: 0;
@@ -1781,18 +1796,18 @@ html[data-show-grid='true'] .main {
     min-width: 0;
     align-self: center;
     height: auto;
-    min-height: 36px;
+    min-height: 24px;
     margin-inline-start: 0;
     padding-inline: var(--sc-side-pad);
     border-radius: var(--radius-md);
-    color: var(--muted);
+    color: var(--sc-text-tertiary);
     font-size: 0.875rem;
     line-height: 18px;
     font-weight: 500;
   }
   .rail .sectionLabel > svg {
     flex: none;
-    color: var(--muted);
+    color: var(--sc-text-tertiary);
   }
   .rail .sectionHead .drawerAction,
   .rail .sectionHead .sectionActions .chromeButton {
@@ -1823,7 +1838,7 @@ html[data-show-grid='true'] .main {
     line-height: 20px;
     font-weight: 400;
     letter-spacing: normal;
-    color: var(--muted);
+    color: var(--sc-text-secondary);
   }
   .rail .recentRow .recentAction {
     width: var(--sc-recent-action);
@@ -1849,13 +1864,18 @@ html[data-show-grid='true'] .main {
   .rail .projectGroup > .recentLink {
     padding-inline-end: var(--sc-side-pad);
   }
+  .rail .projectChat {
+    min-height: var(--sc-side-row);
+    font-size: var(--sc-side-font);
+    color: var(--sc-text-secondary);
+  }
   .rail .projectChat[aria-current='page'],
   .rail .recentLink[aria-current='page'] {
     color: var(--foreground);
     font-weight: 500;
   }
   .rail .projectGroup .projectToggle {
-    color: var(--muted);
+    color: var(--sc-text-secondary);
   }
   .rail .projectGroup .projectToggle:is(:hover, :focus-visible) {
     color: var(--foreground);
@@ -1877,17 +1897,18 @@ html[data-show-grid='true'] .main {
   .rail .recentGroup .recentRow + .recentRow {
     margin-block-start: 1px;
   }
+  /* The account row sits on the rail with no drawn edge above it. */
   .rail .navFooter {
-    min-height: 64px;
+    min-height: 56px;
     padding: 0.5rem var(--sc-side-edge);
     gap: 8px;
   }
   .rail .nav:not([data-collapsed]) .navFooter {
-    border-block-start: 1px solid var(--border);
+    border-block-start: 0;
   }
   .rail .accountTrigger {
-    color: var(--muted);
-    min-height: 48px;
+    color: var(--sc-text-tertiary);
+    min-height: 40px;
     gap: 8px;
     padding-inline: 8px;
     border-radius: var(--radius-xl);
@@ -1901,6 +1922,7 @@ html[data-show-grid='true'] .main {
     font-weight: 500;
   }
   .rail .accountPlan {
+    color: inherit;
     font-size: 0.75rem;
     line-height: 16px;
     font-weight: 500;

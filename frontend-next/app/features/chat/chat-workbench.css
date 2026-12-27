@@ -9,7 +9,9 @@
   min-height: 0;
 }
 .chatFrame[data-canvas='workspace'] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, min(47%, var(--sc-workbench-width) + 6rem));
+  /* The panel takes a 39% share of the frame, capped at ten rem past the
+     workbench measure, so a wide window opens it as wide as the reference. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(47%, var(--sc-workbench-width) + 10rem));
 }
 .chatFrame[data-canvas='workspace-expanded'] {
   grid-template-columns: minmax(0, 0px) minmax(0, 1fr);
@@ -256,14 +258,14 @@
 
   /* Keep the invitation and editor centered as a pair in the reading pane. */
   .viewport[data-empty] {
-    gap: 1.5rem;
+    gap: 1.875rem;
     padding-block: 0.75rem calc(clamp(9rem, 24dvh, 14rem) + env(safe-area-inset-bottom));
   }
   .homeTitle:lang(en) {
-    letter-spacing: -0.028em;
+    letter-spacing: -0.01em;
   }
   .homeTitle {
-    min-height: 42px;
+    min-height: 40px;
   }
 }
 

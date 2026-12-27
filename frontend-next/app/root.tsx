@@ -76,7 +76,7 @@ const dataBootstrap = String.raw`(() => {
     const prefs = display && display.state;
     if (prefs) {
       const fontSizes = { s: '87.5%', m: '100%', l: '112.5%' };
-      const widths = { narrow: '40rem', normal: '48rem', wide: '60rem' };
+      const widths = { narrow: '40rem', normal: '44rem', wide: '60rem' };
       if (fontSizes[prefs.fontScale]) document.documentElement.style.fontSize = fontSizes[prefs.fontScale];
       if (widths[prefs.contentWidth]) document.documentElement.style.setProperty('--sc-content-width', widths[prefs.contentWidth]);
       if (prefs.showGrid === true) document.documentElement.dataset.showGrid = 'true';
@@ -91,9 +91,9 @@ const dataBootstrap = String.raw`(() => {
         var gy = function (v) { return 'hsl(0 0% ' + Math.round(v) + '%)'; };
         var vars = {
           '--background': gy(page),
-          '--surface': gy(dark ? page + 9 : page + 3),
-          '--surface-secondary': gy(dark ? page + 13.7 : page - 1.8),
-          '--overlay': gy(dark ? page + 9 : page + 3),
+          '--surface': gy(dark ? page + 3 : page),
+          '--surface-secondary': gy(dark ? page + 5 : page - 1.8),
+          '--overlay': gy(dark ? page + 9 : page),
         };
         for (var k in vars) document.documentElement.style.setProperty(k, vars[k]);
         document.documentElement.dataset.customCanvas = 'true';

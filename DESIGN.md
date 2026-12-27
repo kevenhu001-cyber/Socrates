@@ -42,9 +42,11 @@ conversational surface, not a dashboard of feature cards.
 - Dark begins as true black; light is a calm paper white. Regions separate
   primarily through small neutral value steps, spacing and hairlines where
   HeroUI or the workflow calls for them.
-- HeroUI accent is reserved for committed actions, links, focus and explicit
-  information/status semantics. Passive model/project/context pills, ordinary
-  selection, navigation and decorative chrome are neutral.
+- The accent is monochrome, as in ChatGPT: a committed action inverts the
+  canvas (black on light, white on dark). Links and active indicators use ink,
+  and only explicit information/status semantics (success, warning, danger)
+  carry a hue. Passive model/project/context pills, ordinary selection,
+  navigation and decorative chrome are neutral.
 - Chrome icons use the shared monochrome stroke set. Color in icons is not a
   launcher language; color belongs to content, data, learning state or a real
   brand/provider mark.
@@ -63,8 +65,9 @@ conversational surface, not a dashboard of feature cards.
 - **Composer.** Treat the composer as one field with one visual owner. Keep
   attachment, model, dictation and send controls available as their state
   permits. Stack the editor above its controls on phones and for multiline
-  drafts; this is a workflow layout, not a separate material. Give the editor a
-  visible focus boundary and reserve space for controls as it expands.
+  drafts; this is a workflow layout, not a separate material. Pointer focus
+  draws no ring or border — the caret carries it — while keyboard focus keeps
+  a neutral outline; reserve space for controls as it expands.
 - **Navigation.** Use one neutral rail/drawer tone. Make the current destination
   and primary action easy to identify. Keep secondary row actions available to
   keyboard and touch users. Give the mobile drawer its own scrollable history

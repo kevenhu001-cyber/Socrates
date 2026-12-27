@@ -27,7 +27,7 @@
     SimHei;
   /* Reading measure shared by the transcript and composer (set by the
      reader's width preference) and the shell's fixed dimensions. */
-  --sc-content-width: 48rem;
+  --sc-content-width: 44rem;
   --sc-workbench-width: 27.5rem;
   --sc-directory-width: 64rem;
   --sc-directory-top: clamp(1.5rem, 4vh, 2.5rem);
@@ -94,7 +94,7 @@
 
 @media (min-width: 48em) {
   :root {
-    --sc-rail-width: 16rem;
+    --sc-rail-width: 16.5rem;
   }
 }
 
@@ -102,6 +102,22 @@
   :root {
     --sc-topbar-height: 3.25rem;
   }
+}
+
+/* Secondary and tertiary ink follow the conversational reference: sidebar
+   rows and inactive chrome sit one step under primary ink, group labels and
+   the account row two. The idle send button is a flat gray disc with the
+   arrow still inverted. */
+:root[data-theme='light'] {
+  --sc-text-secondary: oklch(47.84% 0 0);
+  --sc-text-tertiary: oklch(65% 0 0);
+  --sc-send-idle: oklch(87.5% 0 0);
+}
+
+:root[data-theme='dark'] {
+  --sc-text-secondary: oklch(76.65% 0.0014 106.4);
+  --sc-text-tertiary: oklch(57.27% 0 0);
+  --sc-send-idle: oklch(62.01% 0 0);
 }
 
 /* Data-viz series and syntax highlighting use scheme-specific colors. */

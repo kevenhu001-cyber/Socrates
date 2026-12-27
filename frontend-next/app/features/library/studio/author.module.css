@@ -63,9 +63,6 @@
     serif;
   caret-color: currentColor;
 }
-.paper :global(.tiptap):focus {
-  outline: 1px solid var(--focus);
-}
 .panes {
   flex: 1;
   display: flex;

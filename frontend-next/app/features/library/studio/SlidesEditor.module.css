@@ -423,7 +423,6 @@
 }
 .notes:focus {
   outline: none;
-  border-color: var(--focus);
 }
 .presenter {
   position: fixed;

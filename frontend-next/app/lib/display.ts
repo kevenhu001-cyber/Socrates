@@ -169,7 +169,7 @@ const FONT_SIZE: Record<FontScale, string> = {
 
 const COLUMN_WIDTH: Record<ContentWidth, string> = {
   narrow: '40rem',
-  normal: '48rem',
+  normal: '44rem',
   wide: '60rem',
 };
 
@@ -206,13 +206,16 @@ export function customCanvasVars(
   const l = hexLightness(hex);
   if (l == null) return null;
   const page = dark ? Math.min(l, 10) : Math.max(l, 90);
-  const raised = dark ? page + 9 : page + 3;
-  const surface = dark ? page + 13.7 : page - 1.8;
+  /* Dark keeps the theme's own steps above the canvas: surface +3, raised
+     surface +5, overlay +9. Light clamps every step at paper white. */
+  const surface = dark ? page + 3 : page;
+  const raised = dark ? page + 5 : page - 1.8;
+  const overlay = dark ? page + 9 : page;
   return {
     '--background': gray(page),
-    '--surface': gray(raised),
-    '--surface-secondary': gray(surface),
-    '--overlay': gray(raised),
+    '--surface': gray(surface),
+    '--surface-secondary': gray(raised),
+    '--overlay': gray(overlay),
   };
 }
 
