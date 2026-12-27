@@ -5,9 +5,9 @@
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   overflow: hidden;
-  background: var(--background);
+  background: var(--surface);
   color: var(--foreground);
-  border-inline-start: 1px solid var(--border);
+  border-inline-start: 1px solid var(--separator);
   container-type: inline-size;
 }
 
@@ -20,6 +20,8 @@
   opacity: 0;
 }
 .workspaceTabs {
+  --segment: var(--default);
+  --segment-foreground: var(--foreground);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: var(--sc-chat-bar-height) minmax(0, 1fr);
@@ -65,17 +67,14 @@
 .tab {
   flex: none;
   width: auto;
-  height: 31px;
+  height: 2rem;
   max-width: 11rem;
   gap: 0.5rem;
   padding-inline: 0.75rem;
-  border-radius: var(--radius);
-  background: transparent;
   color: var(--sc-text-secondary);
   font-weight: 400;
 }
 .tab[data-selected] {
-  background-color: var(--surface-secondary);
   color: var(--foreground);
   font-weight: 500;
 }
@@ -88,7 +87,7 @@
   text-overflow: ellipsis;
 }
 .tab [data-slot='tabs-indicator'] {
-  display: none;
+  pointer-events: none;
 }
 .tabActions,
 .panelActions,

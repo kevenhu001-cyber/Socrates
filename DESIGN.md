@@ -55,6 +55,21 @@ conversational surface, not a dashboard of feature cards.
 - Learning, chart, document and media content may be rich. Their containers
   remain quiet so the content carries the visual weight.
 
+## Typography and control proportions
+
+Use the shared HeroUI type ladder: 16px body and input text, 14px ordinary
+navigation and command labels, 12px supporting metadata, 24px directory/detail
+headings, and 32px for a large welcome heading. Use regular-weight supporting
+copy and medium-weight command or section labels. The bundled Noto Sans SC is
+preferred for Chinese UI text; keep document-specified fonts intact.
+
+Desktop command rows use a 36px rhythm with 18px monochrome glyphs. Preserve
+44px minimum touch targets on mobile without enlarging the glyphs. Selection
+uses complete neutral pills (HeroUI detached toggle groups), not adjacent
+square fills or accent-colored borders. The tools picker keeps its usual
+actions and anchor: a compact panel up to 416px on desktop and composer width
+on phones. All rows share a full-width hit area and matching icon alignment.
+
 ## Composition
 
 - **Chat.** Share one reading measure across the transcript and composer. The
@@ -80,6 +95,16 @@ conversational surface, not a dashboard of feature cards.
   Tabs, Slider and field anatomy. Shared adapters exist only where they encode
   recurring product behavior; they must not reimplement behavior React Aria or
   HeroUI already owns.
+
+
+## Motion
+
+Use HeroUI's built-in selection indicators and Disclosure height transitions.
+Keep decorative indicators pointer-transparent and include detail spacing inside
+the measured disclosure rather than animating separate margins. Route changes
+preserve the surrounding shell, keep readable content visible throughout, and
+settle in 200–240ms; side workbench transitions use the same easing family.
+Honor reduced motion and forced colors and keep focus and drafts intact.
 
 ## Accessibility and verification
 

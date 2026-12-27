@@ -2495,6 +2495,7 @@ function AttachmentMenu({
     if (!trigger || !composer) return;
     const button = trigger.getBoundingClientRect();
     const field = composer.getBoundingClientRect();
+    const width = mobile ? field.width : Math.min(field.width, 416);
     const spaceBelow = document.documentElement.clientHeight - field.bottom;
     const openBelow = !mobile && (spaceBelow >= 160 || spaceBelow >= field.top);
     const position = openBelow ? 'bottom-start' : 'top-start';
@@ -2510,11 +2511,11 @@ function AttachmentMenu({
     dropdownRef.current?.style.setProperty('--tool-menu-available', `${available}px`);
     setPlacement((previous) =>
       previous?.position === position &&
-      previous.width === field.width &&
+      previous.width === width &&
       previous.offset.mainAxis === mainAxis &&
       previous.offset.crossAxis === crossAxis
         ? previous
-        : { position, offset: { mainAxis, crossAxis }, width: field.width },
+        : { position, offset: { mainAxis, crossAxis }, width },
     );
   }, [mobile]);
   useLayoutEffect(() => {
@@ -2831,7 +2832,7 @@ function AttachmentMenu({
                 {menuRow(
                   <PaperclipIcon size={20} />,
                   t({ en: 'Add photos and files', zh: '添加照片和文件' }),
-                  t({ en: 'Upload from your computer', zh: '从计算机上传' }),
+                  undefined,
                   <Kbd className={styles.menuKbd}>
                     <Kbd.Content>{uploadShortcut}</Kbd.Content>
                   </Kbd>,

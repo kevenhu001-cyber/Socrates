@@ -14,9 +14,9 @@
 }
 .pageIntro h1 {
   margin: 0;
-  font-size: var(--text-3xl);
-  font-weight: 600;
-  line-height: 1.2;
+  font-size: var(--text-2xl);
+  font-weight: 500;
+  line-height: 1.25;
   letter-spacing: -0.01em;
 }
 .pageIntro p {

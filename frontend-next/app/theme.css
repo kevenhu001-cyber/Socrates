@@ -23,7 +23,7 @@
 
 :root {
   --sc-font-cjk:
-    'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Noto Sans SC',
+    'Noto Sans SC', 'Source Han Sans SC', 'PingFang SC', 'Noto Sans CJK SC',
     SimHei;
   /* Reading measure shared by the transcript and composer (set by the
      reader's width preference) and the shell's fixed dimensions. */
@@ -259,12 +259,12 @@ html:not([data-chat-motion])::view-transition {
 ::view-transition-group(route-stage) {
   animation: none;
 }
-/* The old stage clears first, then the new one arrives and settles upward. */
+/* Keep the outgoing stage opaque until the incoming one settles: no empty frame. */
 ::view-transition-old(route-stage) {
-  animation: sc-view-fade-out 100ms var(--ease-in) both;
+  animation: none;
 }
 ::view-transition-new(route-stage) {
-  animation: sc-view-rise-in 300ms var(--ease-out) 100ms both;
+  animation: sc-view-rise-in 220ms var(--ease-out-quart) both;
 }
 /* Settings brings its own rail, so its stage only fades. */
 html:has([data-settings-stage])::view-transition-new(route-stage) {
@@ -294,15 +294,10 @@ html[data-theme-motion]::view-transition-new(route-stage) {
     opacity: 0;
   }
 }
-@keyframes sc-view-fade-out {
-  to {
-    opacity: 0;
-  }
-}
 @keyframes sc-view-rise-in {
   from {
     opacity: 0;
-    translate: 0 var(--sc-enter-rise-lg);
+    translate: 0 var(--sc-enter-rise);
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {

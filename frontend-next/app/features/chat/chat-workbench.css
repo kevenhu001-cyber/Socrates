@@ -32,7 +32,6 @@
 }
 .canvasTrack[inert] {
   visibility: hidden;
-  transition: visibility 300ms;
 }
 .canvasPanel {
   height: 100%;
@@ -62,7 +61,10 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .chatFrame {
-    transition: grid-template-columns 300ms var(--ease-out);
+    transition: grid-template-columns 260ms var(--ease-out-quart);
+  }
+  .canvasTrack[inert] {
+    transition: visibility 260ms;
   }
 }
 @media (max-width: 47.999em) {
@@ -275,7 +277,7 @@
   /* Center the invitation in the space left above the two-row composer. */
   .viewport[data-empty] {
     container: chat-home / size;
-    padding-block-end: clamp(4rem, 12dvh, 8rem);
+    padding-block-end: 0;
   }
   .home {
     flex: 1 0 auto;

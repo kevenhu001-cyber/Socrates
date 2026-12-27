@@ -187,11 +187,15 @@ export default function Workbench({
               selectBrowser(false);
             }
           }}
-          variant="secondary"
+          variant="primary"
           className={styles.workspaceTabs}
         >
           <Tabs.ListContainer className={styles.tabList}>
-            <Tabs.List aria-label={t({ en: 'Workspace tabs', zh: '工作区标签页' })}>
+            {/* Rebase the native indicator on collection changes, not on selection. */}
+            <Tabs.List
+              key={tabs.map((item) => item.id).join(',')}
+              aria-label={t({ en: 'Workspace tabs', zh: '工作区标签页' })}
+            >
               {tabs.map((item) => {
                 const destination = item.history[item.index]!;
                 const label = title(destination);

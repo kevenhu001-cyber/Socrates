@@ -106,14 +106,17 @@ export function TraceCollapsibleTrigger({
 
 export function TraceCollapsibleContent({
   className,
+  children,
   ...props
 }: ComponentProps<typeof Disclosure.Content>) {
   return (
     <Disclosure.Content
       data-slot="trace-collapsible-content"
       {...props}
-      className={clsx(styles.content, className)}
-    />
+      className={styles.panel}
+    >
+      <Disclosure.Body className={clsx(styles.content, className)}>{children}</Disclosure.Body>
+    </Disclosure.Content>
   );
 }
 

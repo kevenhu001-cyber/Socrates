@@ -179,6 +179,8 @@ function Segments<T extends string>({
   return (
     <ToggleButtonGroup
       {...props}
+      isDetached
+      data-pill-segments
       selectionMode="single"
       disallowEmptySelection
       selectedKeys={[value]}

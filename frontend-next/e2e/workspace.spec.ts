@@ -2364,7 +2364,7 @@ test('open tools stay aligned with the composer when the workspace gets narrower
         field &&
         panel &&
         Math.abs(field.x - panel.x) < 2 &&
-        Math.abs(field.width - panel.width) < 2 &&
+        Math.abs(Math.min(field.width, 416) - panel.width) < 2 &&
         (panel.y >= field.y + field.height || panel.y + panel.height <= field.y)
       );
     })

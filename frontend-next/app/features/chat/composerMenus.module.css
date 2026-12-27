@@ -13,11 +13,12 @@
   scrollbar-width: thin;
 }
 .composerMenu :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio']) {
-  min-height: var(--sc-control-touch);
+  min-height: 2.25rem;
 }
 .composerMenu .menuChecked {
-  order: 1;
-  margin-inline: 0.5rem 0;
+  inset-inline-start: auto;
+  inset-inline-end: 0.75rem;
+  margin: 0;
 }
 .menuRow {
   display: flex;
@@ -49,8 +50,8 @@
   color: inherit;
 }
 .menuIcon svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
 }
 .menuRowHint {
   flex: 0 1 auto;
@@ -312,8 +313,25 @@
   container: tools / inline-size;
   max-height: min(var(--tool-menu-available, 23.625rem), 23.625rem);
 }
+.composerMenu.toolsMenu :is([role='group'], [data-slot='menu-section']) {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+  inline-size: 100%;
+  padding-inline: 0.75rem;
+  border-radius: var(--radius-xl);
+}
+.composerMenu.toolsMenu :is([role='menuitemradio'], [role='menuitemcheckbox']) {
+  padding-inline-end: 2rem;
+}
+.composerMenu.toolsMenu [data-slot='label'] {
+  flex: 1;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
 .composerMenu.toolsMenu .menuRow {
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 .composerMenu.toolsMenu .menuRowTitle {
   flex: 0 0 auto;
@@ -327,7 +345,7 @@
   font-weight: 400;
   line-height: 1.4286;
 }
-@container tools (max-width: 29rem) {
+@container tools (max-width: 23rem) {
   .toolsMenu .menuRowHint {
     display: none;
   }

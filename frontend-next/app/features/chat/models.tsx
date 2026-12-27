@@ -432,6 +432,8 @@ export function ChatModeSwitch({
     <ToggleButtonGroup
       size="md"
       fullWidth
+      isDetached
+      data-pill-segments
       className={className}
       data-chat-mode-switch
       selectionMode="single"
@@ -843,6 +845,8 @@ function EffortViewPanel({
         className={menuStyles.effortGroup}
         size="sm"
         fullWidth
+        isDetached
+        data-pill-segments
         selectionMode="single"
         disallowEmptySelection
         selectedKeys={[activeEffort]}

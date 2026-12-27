@@ -526,9 +526,10 @@ export interface WorkspaceOutletContext {
    Detail links that request a native crossfade skip this animation below. */
 function enterPage(el: HTMLElement) {
   if (shouldReduceMotion() || document.documentElement.dataset.chatMotion) return;
-  return el.animate?.([{ opacity: 0.65 }, { opacity: 1 }], {
-    duration: motion.fast,
-    easing: 'ease-out',
+  const easing = getComputedStyle(el).getPropertyValue('--ease-out-quart').trim() || 'ease-out';
+  return el.animate?.([{ opacity: 0.88 }, { opacity: 1 }], {
+    duration: motion.base,
+    easing,
   });
 }
 
