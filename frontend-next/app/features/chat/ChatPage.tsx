@@ -2464,27 +2464,8 @@ function AttachmentMenu({
   const aui = useAui();
   const research = presetForDirective(directive)?.id === 'research';
   const toolsTrigger = useRef<HTMLButtonElement>(null);
-  const toolsPressLeft = useRef(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
-  useEffect(() => {
-    const trigger = toolsTrigger.current;
-    if (!trigger) return undefined;
-    const onDown = () => {
-      toolsPressLeft.current = false;
-    };
-    const onLeave = (event: PointerEvent) => {
-      if (event.buttons !== 1) return;
-      toolsPressLeft.current = true;
-      setToolsOpen(false);
-    };
-    trigger.addEventListener('pointerdown', onDown);
-    trigger.addEventListener('pointerleave', onLeave);
-    return () => {
-      trigger.removeEventListener('pointerdown', onDown);
-      trigger.removeEventListener('pointerleave', onLeave);
-    };
-  }, []);
   const [menuOverflow, setMenuOverflow] = useState(false);
   const [placement, setPlacement] = useState<{
     position: 'top-start' | 'bottom-start';
@@ -2754,13 +2735,7 @@ function AttachmentMenu({
       <Menu
         position={placement?.position ?? 'top-start'}
         opened={toolsOpen}
-        onChange={(next) => {
-          if (next && toolsPressLeft.current) {
-            toolsPressLeft.current = false;
-            return;
-          }
-          setToolsOpen(next);
-        }}
+        onChange={setToolsOpen}
         offset={placement?.offset ?? 4}
         onOpen={measureMenuAnchor}
         width={placement?.width}
