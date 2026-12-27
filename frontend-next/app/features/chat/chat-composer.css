@@ -10,9 +10,10 @@
   gap: 0.5rem 0.25rem;
   width: 100%;
   min-width: 0;
-  padding: 0.4375rem 0.5rem 0.4375rem 0.75rem;
+  min-height: 56px;
+  padding: 0.5rem 0.75rem;
   border: var(--field-border-width) solid var(--field-border);
-  border-radius: var(--radius-3xl);
+  border-radius: 28px;
   background: var(--field-background);
   box-shadow: var(--field-shadow);
 }
@@ -121,11 +122,13 @@
 }
 
 .composer .sendButton {
-  inline-size: 2rem;
-  min-inline-size: 2rem;
-  block-size: 2rem;
-  min-block-size: 2rem;
+  inline-size: 2.25rem;
+  min-inline-size: 2.25rem;
+  block-size: 2.25rem;
+  min-block-size: 2.25rem;
   border-radius: 999px;
+  background: var(--sc-send-idle);
+  color: var(--background);
 }
 
 .composer .sendButton:disabled {
@@ -179,9 +182,18 @@
     padding-block: 0;
   }
 
+  .composer[data-home]:not([data-layout='stacked'], [data-voice]) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: 'add input context options send';
+  }
+
   .composer[data-expanded]:not([data-voice]) {
     height: min(48rem, calc(100dvh - 11.25rem));
   }
+}
+
+.composer[data-home]:not([data-layout='stacked'], [data-voice]) .composerModel {
+  display: none;
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
@@ -194,6 +206,55 @@
   .composerModelTrigger,
   .composerModelTrigger .composerModelText {
     min-block-size: var(--sc-control-touch);
+  }
+}
+
+@media (max-width: 47.999em) {
+  .composer:not([data-layout='stacked'], [data-voice]) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: 'add input options send';
+    gap: 0 2px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 22px;
+    background: transparent;
+    isolation: isolate;
+    box-shadow: none;
+  }
+
+  .composer:not([data-layout='stacked'], [data-voice])::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 52px;
+    background: var(--default);
+    border-radius: inherit;
+    z-index: -1;
+  }
+  .composer:not([data-layout='stacked'], [data-voice]) .addControl {
+    background: var(--default);
+    border-radius: 50%;
+    margin-inline-end: 8px;
+  }
+  .composer:not([data-layout='stacked'], [data-voice]) .input {
+    padding-inline-start: 14px;
+  }
+  .composer:not([data-layout='stacked'], [data-voice]) .sendButton {
+    background: radial-gradient(circle, var(--foreground) 15.5px, transparent 16px);
+  }
+  .composer:not([data-layout='stacked'], [data-voice]) .input {
+    align-self: center;
+    align-items: center;
+    min-height: 44px;
+    padding-block: 0;
+  }
+
+  .composer:not([data-layout="stacked"], [data-voice]) .composerModel {
+    display: none;
+  }
+
+  .composer .composerOptions {
+    min-height: 44px;
   }
 }
 

@@ -403,12 +403,16 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
               ],
             })
           : '');
+      // A matched chart already has an executable template example. Keep
+      // unrelated widget instructions out of that request and skip their I/O.
+      const chartOnly = Boolean(chartTemplate);
+      const guidance = chartOnly ? visual.split('## Additional visual formats', 1)[0] : visual;
       const inlineSection =
-        process.env.INTELLIGENT_UI_INLINE === '0'
+        chartOnly || process.env.INTELLIGENT_UI_INLINE === '0'
           ? ''
           : ((await getIntelligentUiInlinePrompt())?.trim() ?? '');
       blocks.push(
-        visual
+        guidance.trimEnd()
           .replace('{{MAX_VISUALIZATION_POINTS}}', String(MAX_VISUALIZATION_POINTS))
           .replace('{{VISUAL_EXAMPLE}}', () => example)
           .replace('{{INLINE_UI_SECTION}}', () => inlineSection),

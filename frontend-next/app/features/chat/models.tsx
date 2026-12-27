@@ -466,7 +466,7 @@ function ModelPicker({
   mobile = false,
   docked = false,
 }: Readonly<{
-  entry: 'composer' | 'exam';
+  entry: 'composer' | 'exam' | 'header';
   mobile?: boolean;
   docked?: boolean;
 }>) {
@@ -480,7 +480,8 @@ function ModelPicker({
   const setSpeed = useChatOptions((state) => state.setSpeed);
   const composer = entry === 'composer';
   const withEffort = entry !== 'exam';
-  const above = mobile || (composer && docked);
+  const header = entry === 'header';
+  const above = mobile && !header || (composer && docked);
   const initialView: PickerView = composer ? 'effort' : 'model';
   const [view, setView] = useState<PickerView>(initialView);
   const [opened, setOpened] = useState(false);
@@ -599,7 +600,8 @@ function ModelPicker({
     : `${modelLabel}: ${modelTitle}`;
   const triggerTitle = `${modelTitle} · ${effortLabel}: ${effort}`;
   let position: 'top-start' | 'bottom-start' | 'bottom-end' = 'bottom-end';
-  if (above) position = 'top-start';
+  if (header) position = 'bottom-start';
+  else if (above) position = 'top-start';
   else if (entry === 'composer') position = 'bottom-start';
   return (
     <Popover
@@ -616,6 +618,7 @@ function ModelPicker({
         <ModelTrigger
           composer={composer}
           mobile={mobile}
+            header={header}
           pending={pending}
           model={model}
           modelTitle={modelTitle}
@@ -654,6 +657,7 @@ function ModelPicker({
             }}
             onShowEffort={() => show('effort')}
             onClose={() => toggle(false)}
+            showMode={header}
           />
         ) : (
           <EffortViewPanel
@@ -676,6 +680,7 @@ function ModelPicker({
 function ModelTrigger({
   composer,
   mobile,
+  header,
   pending,
   model,
   modelTitle,
@@ -688,6 +693,7 @@ function ModelTrigger({
 }: Readonly<{
   composer: boolean;
   mobile: boolean;
+  header: boolean;
   pending: boolean;
   model?: Model;
   modelTitle: string;
@@ -724,11 +730,17 @@ function ModelTrigger({
     );
   }
   return (
-    <Button {...triggerProps} variant="tertiary" size="sm" isPending={pending && !model}>
+    <Button
+      {...triggerProps}
+      variant="tertiary"
+      size="sm"
+      isPending={pending && !model}
+      className={header ? styles.headerModelTrigger : undefined}
+    >
       {pending && !model ? (
         <HeroSpinner size="sm" color="current" />
       ) : (
-        model && <ProviderMark providerId={model.providerId} size={17} />
+        !header && model && <ProviderMark providerId={model.providerId} size={17} />
       )}
       {modelTitle}
       {<ChevronDownIcon size={14} aria-hidden />}
@@ -748,6 +760,7 @@ function ModelViewPanel({
   onSelect,
   onShowEffort,
   onClose,
+  showMode,
 }: Readonly<{
   mobile: boolean;
   models: Model[];
@@ -760,6 +773,7 @@ function ModelViewPanel({
   onSelect: (id: string) => void;
   onShowEffort: () => void;
   onClose: () => void;
+  showMode: boolean;
 }>) {
   const t = useLanguage();
   return (
@@ -797,6 +811,12 @@ function ModelViewPanel({
         <GearIcon size={16} aria-hidden />
         {t({ en: 'Manage models', zh: '管理模型' })}
       </HeroLink>
+      {showMode && (
+        <div className={styles.headerModePicker}>
+          <span>{t({ en: 'Conversation mode', zh: '对话模式' })}</span>
+          <ChatModeSwitch className={styles.headerModeOptions} />
+        </div>
+      )}
     </>
   );
 }
@@ -874,6 +894,10 @@ function EffortViewPanel({
 
 export function ModelSelector() {
   return <ModelPicker entry="exam" />;
+}
+
+export function HeaderModelSelector() {
+  return <ModelPicker entry="header" mobile />;
 }
 
 export function ComposerModelControls({

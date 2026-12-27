@@ -229,14 +229,14 @@
     padding: 0.375rem 0.75rem;
   }
   .transcript {
-    padding-block-start: 2rem;
+    padding-block-start: 1rem;
   }
   .transcript > .message ~ .message[data-author='assistant'],
   .virtualRow:not([data-index='0']) .message[data-author='assistant'] {
     margin-block-start: 0;
   }
   .message[data-author='assistant'] {
-    padding-block-start: 1rem;
+    padding-block-start: 0.5rem;
   }
   .threadHeader .threadTitle {
     font-size: 0.9375rem;
@@ -262,14 +262,14 @@
 
   /* Keep the invitation and editor centered as a pair in the reading pane. */
   .viewport[data-empty] {
-    gap: 1.5rem;
-    padding-block: 0.75rem calc(clamp(6rem, 18dvh, 12rem) + env(safe-area-inset-bottom));
+    gap: 32px;
+    padding-block: 20px 40px;
   }
   .homeTitle:lang(en) {
     letter-spacing: -0.01em;
   }
   .homeTitle {
-    min-height: 40px;
+    min-height: 38px;
   }
 }
 
@@ -277,20 +277,22 @@
   /* Center the invitation in the space left above the two-row composer. */
   .viewport[data-empty] {
     container: chat-home / size;
+    gap: 0;
     padding-block-end: 0;
+  }
+  .thread .footer[data-empty] {
+    width: min(calc(100% - 24px), var(--sc-content-width));
+    padding-block-end: max(2.75rem, env(safe-area-inset-bottom));
   }
   .home {
     flex: 1 0 auto;
     min-height: 0;
-    padding-block: min(0.25rem, 2dvh) 2.75rem;
+    padding-block: 0;
     position: relative;
     container: invitation / size;
   }
   .homeGreeting {
-    --greeting-size: 1.875rem;
-    --greeting-leading: 1.2;
-    max-width: 100%;
-    transition: opacity 150ms var(--ease-out);
+    display: none;
   }
   .homeTitle {
     max-width: 100%;
@@ -307,10 +309,6 @@
     opacity: 0;
   }
 
-  /* Phone conversation header: new chat 36px at x=8,
-     sidebar 36px at x=52, title control 36px from x=104 (15/20 medium),
-     share 36px at x=346. The title sits left of centre next to the leading
-     buttons instead of floating in the middle of the bar. */
   .mobileThreadBar {
     gap: 0;
   }
@@ -322,30 +320,8 @@
     color: var(--muted);
   }
   .threadNewChat svg {
-    width: 16px;
-    height: 16px;
-  }
-  .mobileThreadTitleButton {
-    position: static;
-    translate: none;
-    flex: 0 1 auto;
-    justify-content: flex-start;
-    margin-inline-start: 0.5rem;
-    max-width: calc(100% - 148px);
-    min-height: var(--sc-control-touch);
-    height: var(--sc-control-touch);
-    padding: 0 12px;
-    gap: 4px;
-    border-radius: var(--radius);
-  }
-  .mobileThreadTitleText {
-    font-size: 15px;
-    font-weight: 510;
-    line-height: 20px;
-  }
-  .mobileThreadTitleButton > svg {
-    width: 12px;
-    height: 12px;
+    width: 20px;
+    height: 20px;
   }
   .mobileThreadTrail {
     gap: 8px;

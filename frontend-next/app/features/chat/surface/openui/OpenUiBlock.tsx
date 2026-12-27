@@ -161,6 +161,7 @@ function OpenUiFallback({
       <FigureFailure
         actions={
           <>
+            <OpenUiSource source={source} />
             {onRetry && (
               <HeroButton variant="ghost" size="sm" onPress={onRetry}>
                 {t({ en: 'Retry', zh: '重试' })}
@@ -174,9 +175,8 @@ function OpenUiFallback({
           </>
         }
       >
-        {t({ en: 'This OpenUI result could not be rendered.', zh: '无法渲染此 OpenUI 结果。' })}
+        {t({ en: 'This interactive result could not be displayed.', zh: '暂时无法显示交互内容。' })}
       </FigureFailure>
-      <OpenUiSource source={source} />
     </>
   );
 }
@@ -255,7 +255,7 @@ function Program({ source, expandable }: { source: string; expandable: boolean }
           }
         }}
       />
-      {errors.length ? (
+      {errors.length > 0 && (
         <OpenUiFallback
           source={source}
           issues={errorDetails(errors)}
@@ -264,8 +264,6 @@ function Program({ source, expandable }: { source: string; expandable: boolean }
           publishFailure={false}
           onRetry={retryRenderer}
         />
-      ) : (
-        <OpenUiSource source={source} />
       )}
     </ExpandableSurface>
   );

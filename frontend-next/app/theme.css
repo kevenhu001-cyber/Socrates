@@ -3,6 +3,13 @@
    a HeroUI role. */
 
 @font-face {
+  font-family: Inter;
+  src: url('../../assets/font/inter-variable.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 100 900;
+}
+
+@font-face {
   font-family: 'Noto Sans SC';
   src: url('../../site/media/fonts/noto-sans-sc-cjk-var.woff2') format('woff2');
   font-display: swap;
@@ -27,7 +34,7 @@
     SimHei;
   /* Reading measure shared by the transcript and composer (set by the
      reader's width preference) and the shell's fixed dimensions. */
-  --sc-content-width: 44rem;
+  --sc-content-width: 48rem;
   --sc-workbench-width: 25rem;
   --sc-directory-width: 64rem;
   --sc-directory-top: clamp(1.5rem, 4vh, 2.5rem);
@@ -94,13 +101,13 @@
 
 @media (min-width: 48em) {
   :root {
-    --sc-rail-width: 16.5rem;
+    --sc-rail-width: 16.25rem;
   }
 }
 
 @media (max-width: 47.999em) {
   :root {
-    --sc-topbar-height: 3.25rem;
+    --sc-topbar-height: 2.75rem;
   }
 }
 
@@ -109,15 +116,15 @@
    the account row two. The idle send button is a flat gray disc with the
    arrow still inverted. */
 :root[data-theme='light'] {
-  --sc-text-secondary: oklch(47.84% 0 0);
-  --sc-text-tertiary: oklch(65% 0 0);
-  --sc-send-idle: oklch(87.5% 0 0);
+  --sc-text-secondary: #5d5d5d;
+  --sc-text-tertiary: #8f8f8f;
+  --sc-send-idle: #0d0d0d;
 }
 
 :root[data-theme='dark'] {
-  --sc-text-secondary: oklch(76.65% 0.0014 106.4);
-  --sc-text-tertiary: oklch(57.27% 0 0);
-  --sc-send-idle: oklch(62.01% 0 0);
+  --sc-text-secondary: #cdcdcd;
+  --sc-text-tertiary: #afafaf;
+  --sc-send-idle: #ffffff;
 }
 
 /* Data-viz series and syntax highlighting use scheme-specific colors. */

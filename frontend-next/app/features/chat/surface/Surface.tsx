@@ -436,22 +436,27 @@ function resolvePayloadValue(
   formula = false,
   formulaFields: ReadonlySet<string> | null = null,
 ): unknown {
-  if (Array.isArray(value))
-    return value.map((item) => resolvePayloadValue(item, context, formula, formulaFields));
+  // Keep immutable data series by identity so unrelated control changes
+  // do not trigger normalization, sampling and setOption on static charts.
+  if (Array.isArray(value)) {
+    let copy: unknown[] | undefined;
+    for (let index = 0; index < value.length; index++) {
+      const item = value[index];
+      const next = resolvePayloadValue(item, context, formula, formulaFields);
+      if (!Object.is(item, next)) (copy ??= value.slice())[index] = next;
+    }
+    return copy ?? value;
+  }
   if (isRecord(value)) {
-    const keys = Object.keys(value);
-    const isReference =
-      (typeof value.state === 'string' && keys.length <= 2) || typeof value.op === 'string';
-    if (isReference) return resolve(value, context);
-    const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value))
-      out[key] = resolvePayloadValue(
-        entry,
-        context,
-        formulaFields?.has(key) ?? false,
-        formulaFields,
-      );
-    return out;
+    if (typeof value.op === 'string' ||
+        (typeof value.state === 'string' && Object.keys(value).length <= 2))
+      return resolve(value, context);
+    let copy: Record<string, unknown> | undefined;
+    for (const [key, entry] of Object.entries(value)) {
+      const next = resolvePayloadValue(entry, context, formulaFields?.has(key), formulaFields);
+      if (!Object.is(entry, next)) (copy ??= { ...value })[key] = next;
+    }
+    return copy ?? value;
   }
   if (typeof value === 'string' && value.includes('{')) {
     /* Formula fields substitute through the shared binder: every numeric
@@ -1490,7 +1495,6 @@ function Surface({
       <ExpandableSurface
         label={t({ en: 'Interactive result', zh: '交互结果' })}
         expandable={expandable}
-        provenance={t({ en: 'Interactive result', zh: '交互结果' })}
         objectActions={
           <Button
             variant="ghost"
@@ -1569,12 +1573,13 @@ function SurfaceDefinition({
   const t = useLanguage();
   const { copy, status } = useCopyFeedback();
   const pretty = useMemo(() => {
+    if (!opened) return '';
     try {
       return JSON.stringify(JSON.parse(source), null, 2);
     } catch {
       return source;
     }
-  }, [source]);
+  }, [opened, source]);
   const copyLabel =
     status === 'copied'
       ? t({ en: 'Copied', zh: '已复制' })

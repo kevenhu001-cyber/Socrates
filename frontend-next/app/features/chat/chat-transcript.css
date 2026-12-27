@@ -127,11 +127,11 @@
 
 .userMessage {
   width: fit-content;
-  max-width: min(70%, 42rem);
+  max-width: min(78.22%, 31.25rem);
   margin-inline-start: auto;
-  padding: 0.625rem 1rem;
-  line-height: 1.5;
-  border-radius: var(--radius-3xl);
+  padding: 0.875rem 1rem;
+  line-height: 1.375;
+  border-radius: 1.5rem;
   background: var(--default);
   color: var(--foreground);
   font-size: 1rem;
@@ -140,7 +140,7 @@
 
 /* Ignore Markdown's inter-block whitespace while preserving typed line breaks. */
 .userMessage .markdown {
-  line-height: 1.625;
+  line-height: inherit;
   white-space: normal;
 }
 .userMessage .markdown p {
@@ -151,8 +151,7 @@
   margin-block-start: 1em;
 }
 
-/* Centered day/time divider stamps the first user turn of a group and any
-   change of day. It lives inside the right-aligned fit-content message box,
+/* Centered day/time divider marks a change of day. It lives inside the right-aligned fit-content message box,
    so the message asks for the full transcript row and the bubble returns to
    the right edge. */
 .dayDivider {
@@ -178,7 +177,7 @@
 }
 .message[data-author='user']:has(> .dayDivider) .userMessage {
   width: fit-content;
-  max-width: min(70%, 42rem);
+  max-width: min(78.22%, 31.25rem);
   margin-inline-start: auto;
 }
 
@@ -195,7 +194,7 @@
 
 .assistantMessage .markdown:not([data-rich-text]) {
   font-size: 1rem;
-  line-height: 26px;
+  line-height: 22px;
 }
 
 /* Tool boundaries split a single answer into multiple Markdown roots. */
@@ -377,7 +376,7 @@
 .markdown :where(h5, h6) {
   margin-block: 0;
   font-size: 1rem;
-  line-height: 26px;
+  line-height: 22px;
 }
 .markdown ul {
   padding-inline-start: 1.625rem;
@@ -1082,43 +1081,20 @@
 }
 /* Use the same baseline as the first line of answer prose. */
 .waiting {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-block-size: 32px;
-  color: var(--muted);
-  font-size: 1rem;
+  display: block;
+  width: 1.1875rem;
+  height: 1.1875rem;
+  border-radius: 50%;
+  background: var(--foreground);
 }
-.waiting > span {
-  color: inherit;
-}
-/* The same line the live activity uses, so the first real step replaces it in place. */
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+
+@media (prefers-reduced-motion: no-preference) {
   .waiting {
-    animation: var(--sc-anim-fade-in) 200ms var(--ease-out)
-      var(--sc-loading-delay) both;
-  }
-  .waiting > .waitingText {
-    background: linear-gradient(
-        100deg,
-        var(--muted) 35%,
-        var(--foreground) 50%,
-        var(--muted) 65%
-      )
-      0 0 / 200% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: waiting-sweep 1.45s linear infinite;
+    animation: response-pulse 900ms ease-in-out infinite alternate;
   }
 }
-@keyframes waiting-sweep {
-  from {
-    background-position: 120% 0;
-  }
-  to {
-    background-position: -80% 0;
-  }
+@keyframes response-pulse {
+  to { opacity: 0.55; }
 }
 
 .turnRecovery {

@@ -19,7 +19,7 @@ type SectionProps = Omit<ComponentPropsWithoutRef<'section'>, 'children' | 'clas
  * preserves widget state without turning the conversation into a dialog.
  *
  * ADR 0031 phase 3: a surface is part of the answer, not a tool artifact, so
- * it carries no card chrome. The object chrome — provenance caption, the
+ * it carries no card chrome. The object chrome — the
  * view-definition escape hatch and the expand control — is one quiet row that
  * hover/focus reveals on precise pointers and that stays visible on coarse
  * ones, where hover never comes. */
@@ -28,7 +28,6 @@ export function ExpandableSurface({
   expandable = true,
   actions,
   objectActions,
-  provenance,
   className,
   children,
   ...sectionProps
@@ -37,7 +36,6 @@ export function ExpandableSurface({
   expandable?: boolean;
   actions?: ReactNode;
   objectActions?: ReactNode;
-  provenance?: string;
   className?: string;
   children: ReactNode | ((expanded: boolean) => ReactNode);
 } & SectionProps) {
@@ -49,7 +47,7 @@ export function ExpandableSurface({
     zh: expanded ? '收起交互结果' : '展开交互结果',
   });
   const expandedState = expanded || parentExpanded;
-  const objectChrome = expandable || objectActions || provenance;
+  const objectChrome = expandable || objectActions;
 
   return (
     <div className={styles.surfaceDisplay}>
@@ -60,7 +58,6 @@ export function ExpandableSurface({
       >
         {objectChrome && (
           <div className={styles.surfaceObjectChrome} data-surface-chrome>
-            {provenance && <span className={styles.surfaceProvenance}>{provenance}</span>}
             {objectActions}
             {expandable && (
               <Button

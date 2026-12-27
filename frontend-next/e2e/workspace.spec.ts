@@ -1177,20 +1177,15 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   const { errors } = await fixture(page);
   await page.goto(`/chat/${richId}`);
   const options = page.getByRole('button', { name: 'Conversation options' });
-  const share = page.getByRole('button', { name: 'Share this conversation' });
-  const openNav = page.getByRole('button', { name: 'Open navigation' });
-  await expect(options).toBeVisible();
-  await expect(share).toBeVisible();
-  const [titleBox, shareBox, navBox] = await Promise.all([
-    options.boundingBox(),
-    share.boundingBox(),
-    openNav.boundingBox(),
-  ]);
-  expect(titleBox!.x).toBeGreaterThan(navBox!.x + navBox!.width);
-  expect(titleBox!.x + titleBox!.width).toBeLessThan(shareBox!.x);
   const threadActions = page.locator('[data-thread-actions]');
-  await expect(threadActions.getByRole('button', { name: 'New chat', exact: true })).toBeVisible();
+  const create = threadActions.getByRole('button', { name: 'New chat', exact: true });
+  await expect(create).toBeVisible();
+  await expect(options).toBeVisible();
+  await expect(threadActions.getByRole('button', { name: 'Share this conversation' })).toHaveCount(0);
+  const [createBox, optionsBox] = await Promise.all([create.boundingBox(), options.boundingBox()]);
+  expect(createBox!.x + createBox!.width).toBeLessThanOrEqual(optionsBox!.x);
   await options.click();
+  await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'New chat', exact: true })).toHaveCount(0);
   await expect(page.getByRole('menuitem', { name: 'Find in conversation' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -1207,17 +1202,17 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   await expect(userBubble).toHaveCSS('background-color', darkBubble);
   await expect(userBubble).toHaveCSS('color', darkBubbleInk);
   expect(await contrastRatio(page, darkBubble, darkBubbleInk)).toBeGreaterThanOrEqual(4.5);
-  await expect(userBubble).toHaveCSS('border-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
-  await expect(userBubble).toHaveCSS('padding', '10px 16px');
+  await expect(userBubble).toHaveCSS('border-radius', '16px');
+  await expect(userBubble).toHaveCSS('padding', '14px 16px');
   const mobileBubbleType = await userBubble.evaluate((element) => {
     const style = getComputedStyle(element);
     return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
   });
-  expect(mobileBubbleType).toBeGreaterThanOrEqual(1.4);
+  expect(mobileBubbleType).toBeGreaterThanOrEqual(1.375);
   expect(mobileBubbleType).toBeLessThanOrEqual(1.7);
-  await expect(userBubble).toHaveCSS('max-width', 'min(70%, 672px)');
+  await expect(userBubble).toHaveCSS('max-width', 'min(78.22%, 500px)');
   await expect(assistant.locator('p').first()).toHaveCSS('font-size', '16px');
-  await expect(assistant.locator('p').first()).toHaveCSS('line-height', '26px');
+  await expect(assistant.locator('p').first()).toHaveCSS('line-height', '22px');
   await expect(assistant.locator('h2').first()).toHaveCSS('font-size', '20px');
   await expect(assistant.locator('h2').first()).toHaveCSS('line-height', '28px');
   const quote = assistant.locator('blockquote').first();
@@ -1277,7 +1272,7 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
 
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
-  await openNav.click();
+  await page.getByRole('button', { name: 'Open navigation' }).click();
   const drawer = page.getByRole('dialog', { name: 'Navigation' });
   const home = drawer.getByRole('link', { name: 'Home', exact: true });
   await expect(home).toHaveAttribute('aria-current', 'page');
@@ -6755,13 +6750,13 @@ test('a slow or failed OpenUI viewer never blocks prose and the input bar', asyn
     await expect(page.getByText('Preparing interactive result…').first()).toBeVisible();
     unblock();
     await expect(
-      page.getByText('The interactive viewer could not load. You can still view the source.'),
+      page.getByText('The interactive viewer could not load.'),
     ).toHaveCount(2);
     await expect(composer).toHaveValue('My draft is still here.');
     await expect(page.getByRole('button', { name: 'Fix with AI' })).toHaveCount(0);
-    const source = page.locator('details').filter({ hasText: program });
-    await source.getByText('OpenUI source', { exact: true }).click();
-    await expect(source.getByText(program, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'View source', exact: true }).first().click();
+    await expect(page.getByRole('dialog', { name: 'View source' }).locator('code')).toContainText(program);
+    await page.keyboard.press('Escape');
     await page.screenshot({ path: testInfo.outputPath('local-widget-fallback.png') });
     await page.unroute(chunk);
     await page.reload();
@@ -6771,6 +6766,41 @@ test('a slow or failed OpenUI viewer never blocks prose and the input bar', asyn
   } finally {
     unblock();
   }
+});
+
+test('inline results scroll by item and keep pickup choices in one list', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { errors } = await fixture(page);
+  const source = [
+    'root = Col([Carousel([Box([Text("Monday")],"col",0,0,"canvas",0,false,256),Box([Text("Tuesday")],"col",0,0,"canvas",0,false,256)]),RadioGroup($time,["Morning","Evening"],"Pickup","list"),Text($time)])',
+    '$time = "Morning"',
+  ].join('\n');
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Dinner schedule',
+        messages: [{ id: 'meals', role: 'assistant', rawText: '~~~openui\n' + source + '\n~~~' }],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const result = page.locator('[data-openui]');
+  await expect(result).toHaveCSS('border-top-width', '0px');
+  await expect(result).not.toContainText('OpenUI');
+  const first = result.getByText('Monday');
+  const before = await first.boundingBox();
+  await result.getByRole('button', { name: 'Next item' }).click();
+  await expect.poll(async () => (await first.boundingBox())!.x).toBeLessThan(before!.x - 80);
+  await result.getByRole('button', { name: 'Previous item' }).click();
+  await expect.poll(async () => (await first.boundingBox())!.x).toBeCloseTo(before!.x, 0);
+  const morning = result.getByRole('radio', { name: 'Morning' });
+  const evening = result.getByRole('radio', { name: 'Evening' });
+  expect((await evening.boundingBox())!.y).toBeGreaterThan((await morning.boundingBox())!.y);
+  await result.getByText('Evening', { exact: true }).click();
+  await expect(evening).toBeChecked();
+  await expect(morning).not.toBeChecked();
+  expect(errors).toEqual([]);
 });
 
 test('OpenUI number fields update valid stepped values live and commit snapped edits', async ({
@@ -6947,10 +6977,10 @@ test('OpenUI repair drafts use the latest state after a runtime failure', async 
   await slider.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuenow', '2');
   await page.getByRole('button', { name: 'Break date' }).click();
-  await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
+  await expect(page.getByText('This interactive result could not be displayed.')).toBeVisible();
   const failure = page
     .getByRole('alert')
-    .filter({ hasText: 'This OpenUI result could not be rendered.' });
+    .filter({ hasText: 'This interactive result could not be displayed.' });
   await expect(failure).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
 
@@ -7046,7 +7076,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(
     page.locator('[data-openui]').getByText('Embedded OpenUI node', { exact: true }),
   ).toBeVisible();
-  await page.getByText('This OpenUI result could not be rendered.').scrollIntoViewIfNeeded();
+  await page.getByText('This interactive result could not be displayed.').scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('openui-recovery-desktop.png') });
   const curve = block.getByRole('region', { name: 'OpenUI sine curve' });
   await expect(curve.locator('[role="img"] svg')).toBeVisible();
@@ -7184,17 +7214,18 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   );
   expect(wasSent()).toBe(sentBeforeAction);
 
-  await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
+  await expect(page.getByText('This interactive result could not be displayed.')).toBeVisible();
   const failure = page
     .getByRole('alert')
-    .filter({ hasText: 'This OpenUI result could not be rendered.' });
+    .filter({ hasText: 'This interactive result could not be displayed.' });
   await expect(failure).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  const badSource = page.locator('details').filter({ hasText: '@NoSuchFunction(12)' });
-  await expect(badSource).toHaveCount(1);
-  await badSource.locator('summary').click();
-  await expect(badSource).toHaveAttribute('open', '');
-  await expect(badSource.locator('pre')).toContainText('@NoSuchFunction(12)');
-  await page.getByText('This OpenUI result could not be rendered.').scrollIntoViewIfNeeded();
+  await expect(block.locator('details').filter({ hasText: 'OpenUI source' })).toHaveCount(0);
+  await failure.getByRole('button', { name: 'View source' }).click();
+  await expect(page.getByRole('dialog', { name: 'View source' }).locator('code')).toContainText(
+    '@NoSuchFunction(12)',
+  );
+  await page.keyboard.press('Escape');
+  await page.getByText('This interactive result could not be displayed.').scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('openui-recovery-mobile.png') });
 
   const repairButton = page.getByRole('button', { name: 'Fix with AI', exact: true });

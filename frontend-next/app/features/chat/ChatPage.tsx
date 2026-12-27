@@ -76,8 +76,9 @@ import {
 } from './messages';
 import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import {
-  ChatModeSwitch,
+  changeMode,
   ComposerModelControls,
+  HeaderModelSelector,
   ModelLookupNotice,
   useChatOptions,
   useModels,
@@ -89,6 +90,7 @@ import { ConversationFileDock, ConversationOutputsMenu } from './ConversationFil
 import { conversationOutputs, type ConversationFile } from './conversationFiles';
 import { DictationButton, setComposerText } from './Dictation';
 import { composerPromptInsertion } from './composerPrompt';
+import homeUi from './homeSuggestions.module.css';
 import { TemplatesManager, useSlashTemplates } from './composerTools';
 import { ResearchTimeline } from './ResearchExperience';
 import { isResearchDirective, RESEARCH_MODE } from './researchMode';
@@ -112,6 +114,7 @@ import {
   CollapseArrowsIcon,
   DiagramIcon,
   ExamsIcon,
+  GearIcon,
   ExpandArrowsIcon,
   FileTextIcon,
   ImageIcon,
@@ -295,8 +298,8 @@ function HomeTitle({ signedIn = false }: Readonly<{ signedIn?: boolean }>) {
   const mode = useChatOptions((state) => state.mode);
   const invitation =
     signedIn && mode === 'tutor'
-      ? t({ en: 'What would you like to learn?', zh: '今天想学点什么？' })
-      : t({ en: 'What would you like to talk about?', zh: '今天想聊点什么？' });
+      ? t({ en: 'What can I help you learn?', zh: '我能帮你学些什么？' })
+      : t({ en: 'What can I help with?', zh: '我能帮你做什么？' });
   return (
     <div className={styles.homeGreeting}>
       <Typography.Heading
@@ -307,6 +310,140 @@ function HomeTitle({ signedIn = false }: Readonly<{ signedIn?: boolean }>) {
       >
         {invitation}
       </Typography.Heading>
+    </div>
+  );
+}
+
+function HomeActionSuggestions() {
+  const t = useLanguage();
+  const mode = useChatOptions((state) => state.mode);
+  const insertPrompt = (prompt: string) => {
+    document.dispatchEvent(new CustomEvent('socrates:compose-prompt', { detail: { prompt } }));
+  };
+  const actions = [
+    {
+      tone: 'write',
+      label: t({ en: 'Help me write', zh: '帮我写作' }),
+      prompt: t({
+        en: 'Help me write a clear, polished draft about ',
+        zh: '帮我写一份清晰、完善的初稿，主题是',
+      }),
+      Icon: PencilIcon,
+    },
+    {
+      tone: 'image',
+      label: t({ en: 'Generate an image', zh: '生成图像' }),
+      prompt: t({ en: 'Create an image of ', zh: '请生成一张关于以下内容的图片：' }),
+      Icon: ImageCreateColorIcon,
+    },
+    {
+      tone: 'summarize',
+      label: t({ en: 'Summarize text', zh: '总结文本' }),
+      prompt: t({
+        en: 'Summarize the key points in this text: ',
+        zh: '请总结这段文本的重点：',
+      }),
+      Icon: TextIcon,
+    },
+    {
+      tone: 'analyze',
+      label: t({ en: 'Analyze image', zh: '分析图片' }),
+      prompt: t({
+        en: 'Analyze the image I attach and describe its key details.',
+        zh: '请分析我附上的图片，并说明其中的关键信息。',
+      }),
+      Icon: ImageIcon,
+    },
+  ];
+  const mobileActions = [
+    {
+      label: t({ en: 'Website content audit', zh: '网站内容审查' }),
+      description: t({ en: 'Structure for clarity', zh: '梳理结构与表达' }),
+      prompt: t({
+        en: 'Review the website content I share for clarity, structure, tone, and accessibility.',
+        zh: '请从清晰度、结构、语气和无障碍角度审查我提供的网站内容。',
+      }),
+    },
+    {
+      label: t({ en: 'Weekly performance report', zh: '每周表现报告' }),
+      description: t({ en: 'Summarize key metrics', zh: '总结关键指标' }),
+      prompt: t({
+        en: 'Summarize the weekly performance data I share and highlight the key metrics and trends.',
+        zh: '请总结我提供的每周表现数据，并突出关键指标和趋势。',
+      }),
+    },
+  ];
+
+  return (
+    <div
+      className={homeUi.suggestions}
+      role="group"
+      aria-label={t({ en: 'Suggested prompts', zh: '推荐提示' })}
+    >
+      <div className={homeUi.desktopActions}>
+        {actions.map(({ tone, label, prompt, Icon }) => (
+          <HeroButton
+            key={tone}
+            variant="outline"
+            size="sm"
+            className={homeUi.action}
+            data-tone={tone}
+            onPress={() => insertPrompt(prompt)}
+          >
+            <Icon size={16} aria-hidden />
+            <span>{label}</span>
+          </HeroButton>
+        ))}
+        <Menu position="top">
+          <Menu.Target>
+            <button type="button" className={homeUi.moreAction}>
+              {t({ en: 'More', zh: '更多' })}
+            </button>
+          </Menu.Target>
+          <Menu.Dropdown className={styles.messageActionMenu} data-conversation-menu>
+            <Menu.Item leftSection={<ResearchIcon size={16} />} onClick={() => insertPrompt(t({ en: 'Research this topic and summarize the most useful findings: ', zh: '请研究这个主题，并总结最有用的发现：' }))}>
+              {t({ en: 'Research a topic', zh: '调研主题' })}
+            </Menu.Item>
+            <Menu.Item leftSection={<NotebookIcon size={16} />} onClick={() => insertPrompt(t({ en: 'Help me make a focused study plan for ', zh: '请帮我制定一份重点明确的学习计划，主题是' }))}>
+              {t({ en: 'Make a study plan', zh: '制定学习计划' })}
+            </Menu.Item>
+            <Menu.Item leftSection={<ProjectsIcon size={16} />} onClick={() => insertPrompt(t({ en: 'Help me break this project into clear steps: ', zh: '请帮我把这个项目拆分成清晰的步骤：' }))}>
+              {t({ en: 'Plan a project', zh: '规划项目' })}
+            </Menu.Item>
+            <Menu.Divider />
+            <Menu.Label className={homeUi.modeLabel}>
+              {t({ en: 'Conversation mode', zh: '对话模式' })}
+            </Menu.Label>
+            <Menu.RadioGroup
+              aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
+              value={mode}
+              onChange={(value) => {
+                if (value === 'chat' || value === 'tutor') changeMode(value, 'menu');
+              }}
+            >
+              <Menu.Item value="chat">{t({ en: 'Chat', zh: '聊天' })}</Menu.Item>
+              <Menu.Item value="tutor">{t({ en: 'Tutor', zh: '辅导' })}</Menu.Item>
+            </Menu.RadioGroup>
+            <Menu.Divider />
+            <Menu.Item component={Link} to="/settings/models" leftSection={<GearIcon size={16} />}>
+              {t({ en: 'Manage models', zh: '管理模型' })}
+            </Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
+      </div>
+      <div className={homeUi.mobileActions}>
+        {mobileActions.map(({ label, description, prompt }) => (
+          <button
+            type="button"
+            className={homeUi.mobileAction}
+            key={label}
+            onClick={() => insertPrompt(prompt)}
+          >
+            <span>{label}</span>
+            <span>{description}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -404,6 +541,7 @@ function ThreadHeader({
           {title}
         </Typography.Heading>
         <div className={styles.mobileThreadBar} data-thread-actions>
+          <HeaderModelSelector />
           <IconButton
             className={styles.threadNewChat}
             label={newChatLabel}
@@ -424,8 +562,7 @@ function ThreadHeader({
                 className={styles.mobileThreadTitleButton}
                 aria-label={t({ en: 'Conversation options', zh: '对话选项' })}
               >
-                <span className={styles.mobileThreadTitleText}>{title}</span>
-                <ChevronDownIcon size={12} aria-hidden />
+                <MoreActionsIcon size={20} aria-hidden />
               </button>
             </Menu.Target>
             <Menu.Dropdown className={styles.messageActionMenu} data-conversation-menu>
@@ -457,18 +594,7 @@ function ThreadHeader({
               )}
             </Menu.Dropdown>
           </Menu>
-          <span className={styles.mobileThreadTrail}>
-            {showShare && (
-              <IconButton
-                label={shareLabel}
-                tooltip={shareLabel}
-                onClick={showShare}
-              >
-                <ShareIcon size={20} />
-              </IconButton>
-            )}
-            {outputsButton}
-          </span>
+          {outputsButton && <span className={styles.mobileThreadTrail}>{outputsButton}</span>}
         </div>
       </>,
       mobileHeaderSlot,
@@ -476,7 +602,6 @@ function ThreadHeader({
   }
   return (
     <header className={styles.threadHeader} data-chat-header>
-      {!modeLocked && <ChatModeSwitch className={styles.headerModeSwitch} />}
       {!session && (
         <div
           className={['flex items-center', styles.threadActions].filter(Boolean).join(' ')}
@@ -772,6 +897,7 @@ function ConversationBody({
   noModel: boolean;
   modelLoadFailure: ReturnType<typeof useModels>['loadFailure'];
 }>) {
+  const t = useLanguage();
   const incognito = useIncognito((state) => state.on);
   const viewport = useRef<HTMLDivElement>(null);
   const viewportScrollToBottom = useRef<((behavior?: ScrollBehavior) => void) | null>(null);
@@ -1091,6 +1217,7 @@ function ConversationBody({
                   disabled={noModel}
                   modelLoadFailure={modelLoadFailure}
                   followUp={Boolean(sessionId)}
+                  home={home}
                   sessionId={sessionId}
                   conversation={conversation}
                   draftKey={draftKey}
@@ -1104,6 +1231,14 @@ function ConversationBody({
                 />
               </div>
             </ThreadPrimitive.ViewportFooter>
+            {home && (
+              <p className={homeUi.disclaimer}>
+                {t({
+                  en: 'Socrates can make mistakes. Check important information.',
+                  zh: 'Socrates 也可能出错，请核对重要信息。',
+                })}
+              </p>
+            )}
           </ThreadPrimitive.Viewport>
         </ThreadPrimitive.Root>
         <ConversationSidePanel
@@ -1470,7 +1605,7 @@ function composerPlaceholderText({
       composerPlaceholder: t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' }),
     };
   }
-  let composerPlaceholder = inputLabel;
+  let composerPlaceholder = t({ en: 'Ask anything', zh: '有什么想问的？' });
   if (running) {
     composerPlaceholder = t({
       en: mobile ? 'Follow up' : 'Queue a follow-up',
@@ -1718,6 +1853,7 @@ function ConversationComposer({
   disabled,
   modelLoadFailure,
   followUp,
+  home,
   conversation,
   initialPrompt,
   initialAutoSend = false,
@@ -1731,6 +1867,7 @@ function ConversationComposer({
   disabled: boolean;
   modelLoadFailure: ReturnType<typeof useModels>['loadFailure'];
   followUp: boolean;
+  home: boolean;
   sessionId?: string;
   conversation: ReturnType<typeof useConversation>;
   initialPrompt?: string;
@@ -2151,29 +2288,31 @@ function ConversationComposer({
           addLibraryFile={addLibraryFile}
         />
       )}
-      <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
-        <ComposerPrimitive.Root
-          className={styles.composer}
-          data-composer-root
-          ref={root}
-          data-draft={Boolean(draft.trim() || attachmentCount) || undefined}
-          data-layout={composerLayoutAttr(selectedConnectors.length + attachmentCount, multilineDraft)}
-          data-can-expand={multilineDraft || undefined}
-          data-expanded={expandedComposer || undefined}
-          onClick={(event) => {
-            // The blank part of the writing surface is also a target for the editor.
-            const target = event.target;
-            if (
-              target === event.currentTarget ||
-              (target instanceof HTMLElement && target.classList.contains(styles.input))
-            ) {
-              root.current?.querySelector('textarea')?.focus({ preventScroll: true });
-            }
-          }}
-          onSubmit={(event) => {
-            if (rejectedAttachments) event.preventDefault();
-          }}
-        >
+      <div className={home ? homeUi.homeStack : undefined}>
+        <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
+          <ComposerPrimitive.Root
+            className={styles.composer}
+            data-composer-root
+            data-home={home || undefined}
+            ref={root}
+            data-draft={Boolean(draft.trim() || attachmentCount) || undefined}
+            data-layout={composerLayoutAttr(selectedConnectors.length + attachmentCount, multilineDraft)}
+            data-can-expand={multilineDraft || undefined}
+            data-expanded={expandedComposer || undefined}
+            onClick={(event) => {
+              // The blank part of the writing surface is also a target for the editor.
+              const target = event.target;
+              if (
+                target === event.currentTarget ||
+                (target instanceof HTMLElement && target.classList.contains(styles.input))
+              ) {
+                root.current?.querySelector('textarea')?.focus({ preventScroll: true });
+              }
+            }}
+            onSubmit={(event) => {
+              if (rejectedAttachments) event.preventDefault();
+            }}
+          >
           <ComposerAttachmentList uploads={conversation.uploads} queueing={conversation.running} />
           <div className={styles.addControl}>
             <AttachmentMenu
@@ -2312,8 +2451,12 @@ function ConversationComposer({
             root={root}
             t={t}
           />
-        </ComposerPrimitive.Root>
-      </ComposerPrimitive.AttachmentDropzone>
+          </ComposerPrimitive.Root>
+        </ComposerPrimitive.AttachmentDropzone>
+        {home && (!mobile || !draft.trim()) && !attachmentCount && !conversation.running && (
+          <HomeActionSuggestions />
+        )}
+      </div>
       <ComposerStarterExample
         starter={starter}
         draft={draft}

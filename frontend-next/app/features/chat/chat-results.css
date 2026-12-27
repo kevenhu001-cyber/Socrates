@@ -171,17 +171,12 @@
   container: figure / inline-size;
   min-width: 0;
   margin-block: 0;
-  border: 0;
-  border-radius: var(--radius-xl);
-  background: var(--surface);
+  background: transparent;
 }
 .figureCard[data-figure-kind='document'] {
   margin-block: 1em;
 }
 @media (forced-colors: active) {
-  .figureCard {
-    border: 1px solid ButtonBorder;
-  }
   .surfaceIconAction {
     color: ButtonText;
   }
@@ -193,52 +188,27 @@
   padding-block: 0.5rem;
 }
 .figureTitle {
-  padding: var(--figure-gutter) var(--figure-gutter) 0;
+  padding: 0;
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 500;
+  color: var(--foreground);
+  font-size: 1rem;
+  font-weight: 600;
   line-height: 1.375;
 }
 .figureStage {
   min-width: 0;
   border-radius: inherit;
 }
-.figureCard[data-figure-kind='native'] .figureStage {
-  padding: var(--figure-gutter);
-}
 .figureCaption {
-  margin: 0 var(--figure-gutter);
+  margin: 0;
   color: var(--muted);
   font-size: 0.875rem;
   padding-block: 0.625rem 0.875rem;
   border-block-start: 0;
   line-height: 1.5;
 }
-/* A figure inside a surface is part of the widget composition, never a
-   standalone document: the surface already supplies the grouping, so the
-   nested figure sheds its frame and stage gutter surface-wide. */
-.surface
-  .figureCard[data-figure-kind='native']:not(.liveSessionPinned .figureCard) {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.surface
-  .figureCard[data-figure-kind='native']:not(.liveSessionPinned .figureCard)
-  :is(.figureTitle, .figureStage) {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.surface
-  .figureCard:not(.liveSessionPinned .figureCard)
-  .figureCaption {
-  margin-inline: 0;
-}
-
 .figureStage :is(pre, table, input, textarea) {
   user-select: text;
 }
@@ -523,14 +493,6 @@
 .surfaceObjectChrome {
   margin-bottom: 0.25rem;
 }
-.surfaceProvenance {
-  padding-inline: 0.5rem;
-  color: var(--muted);
-  font-size: 0.875rem;
-  line-height: 1;
-  white-space: nowrap;
-  user-select: none;
-}
 /* The row keeps its place in the flow even while transparent: an overlay
    would cover exactly the top-right corner where a leading toggle or button
    sits, intercepting the clicks it appeared to invite. Reserving the strip
@@ -630,6 +592,12 @@
 .markdown .surface {
   margin-block: 1em;
 }
+.markdown > .surfaceDisplay:first-child > .surface {
+  margin-block-start: 0;
+}
+.markdown > .surfaceDisplay:last-child > .surface {
+  margin-block-end: 0;
+}
 
 /* Let RichText own its paragraphs, but keep widget labels on the card rhythm. */
 .markdown .surface :where(p:not([data-rich-text] p)) {
@@ -707,9 +675,9 @@
 }
 
 .surfacePanelTitle {
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 500;
+  color: var(--foreground);
+  font-size: 1rem;
+  font-weight: 600;
   line-height: 1.375;
   overflow-wrap: anywhere;
 }
@@ -1316,18 +1284,11 @@
   min-width: 0;
 }
 
-/* Entity and gallery cards are media/reference objects: one hairline shell,
-   generous image geometry, secondary metadata. They do not use the stronger
-   widget treatment reserved for live chart panels. */
 .surfaceEntity {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   min-width: 0;
-  padding: var(--sc-figure-gutter);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  background: transparent;
   container: entity / inline-size;
 }
 
@@ -1572,28 +1533,17 @@
   border-radius: var(--radius-xl);
 }
 
-/* Learning cards borrow the product site's study-object language: one quiet
-   raised sheet, plain sentence-case metadata, inset answer/evidence wells and
-   capsule actions. A quiz or flashcard is a bounded exercise rather than
-   prose, so it may carry its own fill inside the transcript. Bodies reuse the
-   transcript markdown class so `$…$`, `$$…$$` and tables typeset identically. */
 .surfaceLearn {
   display: grid;
   gap: 0.75rem;
   min-width: 0;
   margin-block: 0.75rem;
-  padding: 1.25rem;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
 }
 
 /* Quizzes follow the calm conversational exercise sheet: generous air, no
    option boxes, and outcome color concentrated in the letter discs. */
 .surfaceLearn[data-learn-kind='quiz'] {
   gap: clamp(1.25rem, 2.4vw, 2rem);
-  padding: clamp(1.25rem, 3.5vw, 2rem);
-  border-radius: clamp(1.25rem, 2.2vw, 1.5rem);
 }
 .surfaceLearn[data-learn-kind='quiz'] .surfaceLearnKind {
   display: none;
@@ -1641,17 +1591,6 @@
   font-size: clamp(1.125rem, 1rem + 0.8vw, 1.25rem);
   line-height: 1.45;
   text-wrap: pretty;
-}
-
-@media (max-width: 47.999em) {
-  .surfaceLearn {
-    padding: 1rem;
-    border-radius: var(--radius-xl);
-  }
-  .surfaceLearn[data-learn-kind='quiz'] {
-    padding: clamp(1.25rem, 6vw, 1.5rem);
-    border-radius: 1.375rem;
-  }
 }
 
 .surfaceLearnOptions {
@@ -1946,6 +1885,29 @@
 .chartViewport {
   position: relative;
   min-width: 0;
+}
+
+/* Mark keyboard focus at the reading edge without boxing the plot. */
+.figureStage:focus-visible,
+.surfaceChartStage:focus-visible,
+.openUiCarousel:focus-visible {
+  outline: none;
+}
+.figureStage:focus-visible::before,
+.chartViewport:has(> .surfaceChartStage:focus-visible)::before,
+.openUiCarousel:focus-visible::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.figureStage,
+.openUiCarousel {
+  position: relative;
 }
 
 .chartStageStatus {
@@ -2330,21 +2292,106 @@
 .openUiFlashcard {
   padding: 12px;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
+  border: 0;
   text-align: start;
+}
+
+.openUiCaption {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.375;
+}
+.openUiForm {
+  --accent: var(--foreground);
+  --accent-foreground: var(--background);
+}
+.openUiRadios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+  --accent: var(--foreground);
+  --accent-foreground: var(--background);
+}
+.openUiRadios[data-list] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+.openUiRadios[data-list] [data-slot='radio-content'] {
+  width: 100%;
+  min-block-size: var(--sc-control-touch);
+}
+.openUiLayout[data-row] > :global(.number-field) {
+  width: min(100%, 8rem);
+  min-width: 0;
+  margin-inline-start: auto;
+}
+.openUiForm :global(.number-field__group) {
+  border: 0;
+  box-shadow: none;
+  background: var(--default);
+}
+.carouselRegion {
+  position: relative;
+  min-width: 0;
+}
+.carouselNext,
+.carouselPrevious {
+  position: absolute;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  border-radius: 50%;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: var(--shadow-sm);
+}
+.carouselNext {
+  inset-inline-end: 0.25rem;
+}
+.carouselPrevious {
+  inset-inline-start: 0.25rem;
+}
+:is(.carouselPrevious, .carouselNext):dir(rtl) svg {
+  transform: rotate(180deg);
+}
+@media (pointer: coarse) {
+  .carouselNext,
+  .carouselPrevious {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .openUiCarousel {
+    scroll-behavior: smooth;
+  }
 }
 
 .openUiCarousel {
   display: flex;
-  gap: 10px;
+  gap: 1.25rem;
   overflow-x: auto;
-  scroll-snap-type: x proximity;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
 }
 
 .openUiCarousel > * {
   flex: 0 0 auto;
-  max-width: 85%;
+  max-width: min(92%, 20.5rem);
   scroll-snap-align: start;
+}
+
+.openUiCarousel > :has(.openUiImage:first-child) {
+  width: min(16rem, 85%);
+}
+
+.openUiCarousel .openUiImage:first-child img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-2xl);
 }
 
 .openUiChoiceCards {
@@ -2388,7 +2435,6 @@
   --ui-text-secondary: var(--muted);
   --ui-success: var(--sc-data-2);
   --ui-info: var(--sc-chart-primary);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 

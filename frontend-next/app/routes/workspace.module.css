@@ -8,6 +8,7 @@
   .shell:not([data-settings-shell]) {
     display: grid;
     grid-template-columns: var(--sc-rail-width) minmax(0, 1fr);
+    column-gap: 10px;
     transition: grid-template-columns 200ms var(--ease-out);
   }
 
@@ -16,13 +17,11 @@
   }
 
   .shell:not([data-settings-shell]) {
-    background: var(--background-secondary);
+    background: var(--background);
   }
   .shell .main:has([data-chat-header]) {
-    border-start-start-radius: var(--radius-xl);
-    border-end-start-radius: var(--radius-xl);
-    border-inline-start: 1px solid var(--separator);
-    border-block: 1px solid var(--separator);
+    border: 0;
+    border-radius: 0;
   }
 
   .shell > .header {
@@ -131,17 +130,13 @@ html[data-show-grid='true'] .main {
 }
 
 .rail {
-  /* One quiet step above the canvas — the same HeroUI semantic split the
-     settings rail uses. Fills stay at the reference's ~7% hover / ~10%
-     selected alphas rather than the opaque --default. */
-  --fill-hover: color-mix(in oklab, var(--foreground) 7%, transparent);
-  --default-hover: color-mix(in oklab, var(--foreground) 10%, transparent);
-  background: var(--background-secondary);
+  --fill-hover: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --default-hover: var(--surface-secondary);
+  box-sizing: border-box;
+  background: var(--background);
   inset-block: 0;
   height: 100dvh;
-  border: 0;
-  border-inline-end: 0;
-  /* The rail/canvas value step separates the panes; no drawn edge. */
+  border-inline-end: 1px solid var(--background-secondary);
   /* Match the AppShell content offset when the rail changes width. */
   transition: width 200ms var(--ease-out, ease-out);
 }
@@ -2033,22 +2028,14 @@ html[data-show-grid='true'] .main {
     width: 20px;
     height: 20px;
   }
-  .mobileModeCenter {
-    position: absolute;
-    inset-block-start: calc(50% + env(safe-area-inset-top) / 2);
-    left: 50%;
-    translate: -50% -50%;
+  .mobileModel {
     display: flex;
     align-items: center;
+    flex: 1;
+    min-width: 0;
+    margin-inline-start: -4px;
+    padding-inline-start: 0;
     pointer-events: auto;
-    z-index: 1;
-  }
-  .phoneModeSwitch {
-    gap: 0;
-    width: min(
-      186px,
-      calc(100vw - 4 * var(--sc-control-touch) - 2 * max(8px, env(safe-area-inset-left), env(safe-area-inset-right)))
-    );
   }
 }
 
@@ -2135,10 +2122,4 @@ html[data-show-grid='true'] .main {
   .accountMenuChevron {
     display: none;
   }
-}
-
-/* Once a conversation starts on the home route, the header mode switch steps
-   aside immediately — including before the URL adopts its /chat/:id route. */
-.shell:has(.main [data-chat-transcript]) .mobileModeCenter {
-  display: none;
 }

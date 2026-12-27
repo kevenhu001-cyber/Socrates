@@ -50,7 +50,7 @@ import { RouterProvider as AriaRouterProvider } from 'react-aria-components';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import {
   changeMode,
-  ChatModeSwitch,
+  HeaderModelSelector,
   normalizeRetiredDirective,
   ProfileAvatar,
   useChatOptions,
@@ -678,9 +678,9 @@ export default function Workspace() {
             >
               {homePage || activeThread ? <PanelIcon size={20} /> : <SidebarIcon size={20} />}
             </IconButton>
-            {account.data && homePage && (
-              <div className={styles.mobileModeCenter}>
-                <ChatModeSwitch className={styles.phoneModeSwitch} />
+            {homePage && (
+              <div className={styles.mobileModel}>
+                <HeaderModelSelector />
               </div>
             )}
             <MobileHeaderContent

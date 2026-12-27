@@ -342,8 +342,7 @@ function legendOptions(
 function chartTooltipBase(colors: VizColors, fontFamily: string): ChartOption {
   return {
     backgroundColor: colors.surface,
-    borderColor: colors.line,
-    borderWidth: 1,
+    borderWidth: 0,
     padding: [6, 9],
     confine: true,
     showDelay: 0,
@@ -1094,16 +1093,6 @@ function annotationMarks(raw: unknown, colors: VizColors, fontFamily: string): C
 /* Chart stage timing: 200ms on enter, 100ms on incremental updates. */
 export type ChartDurations = { enter: number; update: number };
 export const DEFAULT_CHART_DURATIONS: ChartDurations = { enter: 200, update: 100 };
-
-/* HeroUI leaves transitions off under reduced motion; charts follow. */
-export function chartDurations(): ChartDurations {
-  if (
-    typeof document === 'undefined' ||
-    document.documentElement.matches('(prefers-reduced-motion: reduce), (forced-colors: active)')
-  )
-    return { enter: 0, update: 0 };
-  return DEFAULT_CHART_DURATIONS;
-}
 
 /* ECharts accepts named easing curves only; cubicOut is its closest match to
    the theme's decelerating enter curve. Documented in DESIGN.md. */

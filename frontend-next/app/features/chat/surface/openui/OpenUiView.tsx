@@ -49,8 +49,8 @@ export default function OpenUiView({
     <>
       <p role="status" className={styles.inlineSurfacePending}>
         {t({
-          en: 'The interactive viewer could not load. You can still view the source.',
-          zh: '交互结果加载失败，仍可查看源码。',
+          en: 'The interactive viewer could not load.',
+          zh: '交互结果加载失败。',
         })}
       </p>
       <OpenUiSource source={source} />

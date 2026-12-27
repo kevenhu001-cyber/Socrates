@@ -7,7 +7,7 @@ import { Button } from '@heroui/react/button';
 import { Checkbox, Radio, SegmentedControl } from '../../../../ui/ChoiceControls';
 import { TextInput } from '../../../../ui/Fields';
 
-import { useContext, useId, useMemo, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Components } from 'react-markdown';
 import { z } from 'zod/v4';
 import {
@@ -32,6 +32,8 @@ import { FigureStatus } from '../../viz/FigureCard';
 import Visualization from '../../viz/Visualization';
 import {
   CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CopyIcon,
   LinkIcon,
   PlayIcon,
@@ -423,10 +425,7 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
         value={value}
         onChange={(next) => field.setValue(next)}
       >
-        <div
-          className="flex flex-wrap"
-          style={{ gap: '1rem', marginTop: label ? 4 : 0, alignItems: 'flex-start' }}
-        >
+        <div className={styles.openUiRadios} data-list={variant === 'list' || undefined}>
           {options.map((option) => (
             <Radio
               key={option.value}
@@ -495,8 +494,7 @@ function chartValue(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function ChartView({ props }: ComponentRenderProps) {
-  const t = useLanguage();
+function chartPayload(props: ComponentRenderProps['props']) {
   const rows = list(props.data).slice(0, 200).filter(isRecord);
   const type = str(props.type);
   const scatter = type === 'scatter';
@@ -534,27 +532,37 @@ function ChartView({ props }: ComponentRenderProps) {
           }),
     }))
     .filter(({ data }) => data.some((value) => value != null));
-  if (!x || !chartTypes.has(type) || !series.length)
+  if (!x || !chartTypes.has(type) || !series.length) return null;
+  return {
+    ...(scatter
+      ? { xLabel: x }
+      : { categories: rows.map((entry, index) => str(entry[x]) || String(index + 1)) }),
+    ...(type === 'area' && props.stacked === true ? { stacked: true } : {}),
+    series,
+    valueFormat: props.format,
+    currency: props.currency,
+  };
+}
+
+function ChartView({ props }: ComponentRenderProps) {
+  const t = useLanguage();
+  const { data, type, x, series, stacked, format, currency } = props;
+  const payload = useMemo(
+    () => chartPayload({ data, type, x, series, stacked, format, currency }),
+    [data, type, x, series, stacked, format, currency],
+  );
+  if (!payload)
     return (
       <FigureStatus pending={false}>{t({ en: 'No chart data', zh: '暂无图表数据' })}</FigureStatus>
     );
   const title = t({ en: 'Chart', zh: '图表' });
-  const stacked = props.stacked === true;
   return (
     <Visualization
-      template={type === 'bar' && stacked ? 'stacked_bar' : type}
+      template={type === 'bar' && stacked === true ? 'stacked_bar' : str(type)}
       title={title}
-      showTitle
+      showTitle={false}
       chartHeight={Math.min(480, Math.max(140, number(props.height, 240)))}
-      payload={{
-        ...(scatter
-          ? { xLabel: x }
-          : { categories: rows.map((entry, index) => str(entry[x]) || String(index + 1)) }),
-        ...(type === 'area' && stacked ? { stacked: true } : {}),
-        series,
-        valueFormat: props.format,
-        currency: props.currency,
-      }}
+      payload={payload}
     />
   );
 }
@@ -569,7 +577,6 @@ const alignments = {
 function layout(name: 'Col' | 'Row' | 'Box' | 'Card') {
   return component(name, ({ props, renderNode }) => {
     if (name === 'Card') {
-      const variant = str(props.variant);
       return (
         <div
           className={styles.openUiLayout}
@@ -577,10 +584,7 @@ function layout(name: 'Col' | 'Row' | 'Box' | 'Card') {
             display: 'flex',
             flexDirection: 'column',
             gap: space(props.gap) ?? 8,
-            padding: space(props.padding),
-            background: variant === 'soft' ? 'var(--surface)' : undefined,
-            border: variant === 'outline' ? '1px solid var(--border)' : undefined,
-            borderRadius: 'var(--radius-lg)',
+            paddingBlock: space(props.padding) ?? 0,
             maxWidth: '100%',
           }}
         >
@@ -595,6 +599,7 @@ function layout(name: 'Col' | 'Row' | 'Box' | 'Card') {
     return (
       <div
         className={styles.openUiLayout}
+        data-row={horizontal || undefined}
         style={{
           flexDirection: horizontal ? 'row' : 'column',
           gap: space(props.gap) ?? (horizontal ? 8 : 10),
@@ -612,7 +617,6 @@ function layout(name: 'Col' | 'Row' | 'Box' | 'Card') {
             : props.variant === 'soft'
               ? 'var(--surface)'
               : undefined,
-          border: props.border === true ? '1px solid var(--border)' : undefined,
           borderRadius: box ? radius(props.radius) : undefined,
           overflow: box && props.radius != null ? 'clip' : undefined,
         }}
@@ -621,6 +625,59 @@ function layout(name: 'Col' | 'Row' | 'Box' | 'Card') {
       </div>
     );
   });
+}
+
+function CarouselView({ props, renderNode }: ComponentRenderProps) {
+  const t = useLanguage();
+  const track = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: true });
+  useEffect(() => {
+    const root = track.current;
+    if (!root) return;
+    const measure = () => {
+      const start = Math.abs(root.scrollLeft) < 1;
+      const end = root.scrollWidth - root.clientWidth - Math.abs(root.scrollLeft) < 1;
+      setEdges((old) => old.start === start && old.end === end ? old : { start, end });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    for (const item of root.children) observer.observe(item);
+    root.addEventListener('scroll', measure, { passive: true });
+    measure();
+    return () => {
+      observer.disconnect();
+      root.removeEventListener('scroll', measure);
+    };
+  }, [props.children]);
+  const move = (direction: number) => {
+    const root = track.current;
+    if (!root) return;
+    const offset = Math.abs(root.scrollLeft);
+    const items = Array.from(root.children);
+    const first = items[0]?.getBoundingClientRect().left ?? 0;
+    const stops = items.map((item) => Math.abs(item.getBoundingClientRect().left - first));
+    const next = (direction > 0 ? stops : stops.reverse()).find((x) => direction * (x - offset) > 1);
+    if (next != null) root.scrollTo({ left: getComputedStyle(root).direction === 'rtl' ? -next : next });
+  };
+  return (
+    <div className={styles.carouselRegion}>
+      <div ref={track} className={styles.openUiCarousel} tabIndex={0}>
+        {renderNode(props.children)}
+      </div>
+      {!edges.start && (
+        <Button isIconOnly size="sm" className={styles.carouselPrevious}
+          aria-label={t({ en: 'Previous item', zh: '上一项' })} onPress={() => move(-1)}>
+          <ChevronLeftIcon size={16} />
+        </Button>
+      )}
+      {!edges.end && (
+        <Button isIconOnly size="sm" className={styles.carouselNext}
+          aria-label={t({ en: 'Next item', zh: '下一项' })} onPress={() => move(1)}>
+          <ChevronRightIcon size={16} />
+        </Button>
+      )}
+    </div>
+  );
 }
 
 const components: Parameters<typeof createLibrary>[0]['components'] = [
@@ -654,12 +711,19 @@ const components: Parameters<typeof createLibrary>[0]['components'] = [
   component('Spacer', () => <div style={{ flex: '1 1 auto' }} aria-hidden />),
   ...['Text', 'Caption', 'Label', 'Title'].map((name) =>
     component(name, ({ props }) => {
-      const block = name === 'Text' || name === 'Caption';
+      if (name === 'Text' || name === 'Caption') {
+        return (
+          <div className={name === 'Caption' ? styles.openUiCaption : undefined}
+            style={{ color: fg(props.color) }}>
+            <MarkdownText value={props.text} />
+          </div>
+        );
+      }
       return (
         <Typography.Paragraph
           style={{ fontWeight: name === 'Title' ? 600 : undefined, ...{ color: fg(props.color) } }}
         >
-          {block ? <MarkdownText value={props.text} /> : <MathLabel value={props.text} />}
+          <MathLabel value={props.text} />
         </Typography.Paragraph>
       );
     }),
@@ -719,11 +783,7 @@ const components: Parameters<typeof createLibrary>[0]['components'] = [
   component('Link', LinkView),
   component('Image', ImageView),
   component('SearchImage', SearchImageView),
-  component('Carousel', ({ props, renderNode }) => (
-    <div className={styles.openUiCarousel} tabIndex={0}>
-      {renderNode(props.children)}
-    </div>
-  )),
+  component('Carousel', CarouselView),
   component('Rayleigh', (props) => <PhysicsView {...props} scene="rayleigh" />),
   component('Simulation', (props) => <PhysicsView {...props} scene="projectile" />),
   binding('Map', 'selected', MapView),

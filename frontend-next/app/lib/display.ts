@@ -169,7 +169,7 @@ const FONT_SIZE: Record<FontScale, string> = {
 
 const COLUMN_WIDTH: Record<ContentWidth, string> = {
   narrow: '40rem',
-  normal: '44rem',
+  normal: '48rem',
   wide: '60rem',
 };
 

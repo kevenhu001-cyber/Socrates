@@ -76,7 +76,7 @@ const dataBootstrap = String.raw`(() => {
     const prefs = display && display.state;
     if (prefs) {
       const fontSizes = { s: '87.5%', m: '100%', l: '112.5%' };
-      const widths = { narrow: '40rem', normal: '44rem', wide: '60rem' };
+      const widths = { narrow: '40rem', normal: '48rem', wide: '60rem' };
       if (fontSizes[prefs.fontScale]) document.documentElement.style.fontSize = fontSizes[prefs.fontScale];
       if (widths[prefs.contentWidth]) document.documentElement.style.setProperty('--sc-content-width', widths[prefs.contentWidth]);
       if (prefs.showGrid === true) document.documentElement.dataset.showGrid = 'true';

@@ -123,7 +123,7 @@ import {
   TraceLine,
   TraceTitle,
 } from '../../ui/ai/Trace';
-import { Marker, MarkerContent, MarkerIcon } from '../../ui/ai/Marker';
+import { Marker, MarkerContent } from '../../ui/ai/Marker';
 import activityStyles from './turnActivity.module.css';
 import {
   MessageActionsContext,
@@ -2549,8 +2549,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
   const filteredMarkup = useAuiState(
     (state) => state.message.metadata?.custom?.filteredToolMarkup === true,
   );
-  // Keep the reading flow uninterrupted within a day; the first user turn
-  // always carries a stamp, matching the reference transcript.
+  // A divider marks a date change between turns.
   const divider = useAuiState((state) => {
     if (state.message.role !== 'user') return '';
     const created = state.message.createdAt;
@@ -2558,7 +2557,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
     const rows = state.thread.messages;
     const index = rows.findIndex((row) => row.id === state.message.id);
     if (index < 0) return '';
-    if (index === rows.findIndex((row) => row.role === 'user')) return created;
+    if (index === rows.findIndex((row) => row.role === 'user')) return '';
     if (index <= 0) return '';
     const previous = rows[index - 1]!.createdAt;
     if (!previous) return '';
@@ -2651,17 +2650,11 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
 
             {role === 'user' && text && <LinkPreviews text={text} />}
             {pending && running && !html && (
-              <Marker
+              <span
+                role="status"
                 className={styles.waiting}
-                label={t({ en: 'Waiting for a response', zh: '正在等待回复' })}
-              >
-                <MarkerIcon>
-                  <ThinkingIcon size={18} />
-                </MarkerIcon>
-                <MarkerContent className={styles.waitingText} aria-hidden>
-                  {t({ en: 'Thinking', zh: '正在思考' })}
-                </MarkerContent>
-              </Marker>
+                aria-label={t({ en: 'Waiting for a response', zh: '正在等待回复' })}
+              />
             )}
           </div>
         )}

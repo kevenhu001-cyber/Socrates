@@ -63,22 +63,24 @@ export function chartPrefersCanvas(
   template: string,
   payload: Record<string, unknown> | null | undefined,
 ): boolean {
-  // Formula labels need SVG DOM anchors for the shared LaTeX overlay.
-  // Canvas has no text nodes to typeset, even when a series is large.
-  if (MATH_LABEL_TRIGGER.test(JSON.stringify(payload ?? {}))) return false;
-  if (template === 'heatmap') {
-    const values = payload?.values;
-    const cells = Array.isArray(values)
-      ? values.reduce((sum: number, row) => sum + (Array.isArray(row) ? row.length : 1), 0)
-      : 0;
-    return cells > SVG_HEATMAP_CELL_LIMIT;
-  }
+  const values = payload?.values;
   const series = payload?.series;
-  return (
-    Array.isArray(series) &&
-    series.some((entry) => {
-      const data = (entry as { data?: unknown } | null)?.data;
-      return Array.isArray(data) && data.length > SVG_SERIES_POINT_LIMIT;
-    })
-  );
+  const dense = template === 'heatmap'
+    ? Array.isArray(values) &&
+      values.reduce((sum: number, row) => sum + (Array.isArray(row) ? row.length : 1), 0) >
+        SVG_HEATMAP_CELL_LIMIT
+    : Array.isArray(series) &&
+      series.some((entry) => {
+        const data = (entry as { data?: unknown } | null)?.data;
+        return Array.isArray(data) && data.length > SVG_SERIES_POINT_LIMIT;
+      });
+  // Only dense plots need a label scan. Check strings individually so
+  // currency symbols in different labels cannot form a false math span.
+  return dense && !hasFormattedLabel(payload);
+}
+
+function hasFormattedLabel(value: unknown): boolean {
+  if (typeof value === 'string') return MATH_LABEL_TRIGGER.test(value);
+  if (Array.isArray(value)) return value.some(hasFormattedLabel);
+  return !!value && typeof value === 'object' && Object.values(value).some(hasFormattedLabel);
 }

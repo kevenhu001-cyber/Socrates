@@ -116,7 +116,7 @@
     display: none;
   }
   .thread .footer:not([data-empty]) {
-    padding-block-end: max(0.75rem, env(safe-area-inset-bottom));
+    padding-block-end: max(1rem, env(safe-area-inset-bottom));
   }
   .thread .assistantMessage .markdown:has(+ [data-activity-id]) {
     margin-block-end: 0.25rem;
@@ -135,7 +135,7 @@
     padding-block-start: 2rem;
   }
   .footer {
-    width: min(calc(100% - 32px), var(--sc-content-width));
+    width: min(calc(100% - 24px), var(--sc-content-width));
     padding-block-end: max(1rem, env(safe-area-inset-bottom));
   }
   .thread .figureCard {
@@ -158,24 +158,33 @@
   }
   .transcript > .message ~ .message[data-author='assistant'],
   .virtualRow:not([data-index='0']) .message[data-author='assistant'] {
-    margin-block-start: 1rem;
+    margin-block-start: 0;
   }
   .transcript > .message ~ .message[data-author='user'],
   .virtualRow:not([data-index='0']) .message[data-author='user'] {
     margin-block-start: 2.5rem;
   }
   .userMessage {
+    padding-block: 0.875rem;
+    border-radius: 1rem;
     font-size: 1rem;
   }
   .assistantMessage .markdown:not([data-rich-text]) {
     font-size: 1rem;
   }
   .message[data-author='user'] .bottom {
-    padding-block: 0;
+    margin-block-start: 0;
   }
-  .waiting {
-    min-height: var(--sc-control-touch);
+  /* A compact mouse target keeps the reply still on hover. */
+  @media (hover: hover) and (pointer: fine) {
+    .message[data-author='user'] .bottom {
+      --turn-action-size: 1.5rem;
+    }
+    .message[data-author='user'] .bottom button {
+      height: var(--turn-action-size);
+    }
   }
+
   .attachmentList {
     padding: 8px 8px 3px;
     scrollbar-width: none;

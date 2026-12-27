@@ -28,7 +28,7 @@ import styles from '../chat.module.css';
 import figureStyles from '../figureContent.module.css';
 import { truncateLabel } from './labels';
 import { mermaidText } from './mermaidText';
-import { chartDurations, normalizeFunction, optionForChart } from './options';
+import { normalizeFunction, optionForChart } from './options';
 import { FunctionReadout } from './FunctionReadout';
 import { navigableIndices, nextNavSelection, type NavSelection } from './chartSelection';
 import { chartPalette, vizVars } from './themeColors';
@@ -246,6 +246,7 @@ export function ChartStage({
   const [attempt, setAttempt] = useState(0);
   const dark = useResolvedAppearance() === 'dark';
   const staticMotion = useMediaQuery('(prefers-reduced-motion: reduce), (forced-colors: active)');
+  const palette = useMemo(() => chartPalette(dark), [dark]);
   const painted = useRef(false);
   const [renderer] = useState<'canvas' | 'svg'>(() =>
     chartPrefersCanvas(spec.template, spec.payload) ? 'canvas' : 'svg',
@@ -272,21 +273,46 @@ export function ChartStage({
     let instance: EChartsType | undefined;
     let observer: ResizeObserver | undefined;
     let stopMath: (() => void) | undefined;
-    import('./chartEngine')
-      .then((echarts) => {
+    let frame = 0;
+    let visibility: IntersectionObserver | undefined;
+    const mount = async () => {
+      try {
+        const engine = await import('./chartEngine');
         if (cancelled) return;
-        instance = echarts.init(element, null, { renderer });
-        observer = new ResizeObserver(() => instance?.resize());
+        const plot = engine.init(element, null, { renderer });
+        instance = plot;
+        observer = new ResizeObserver(() => {
+          if (frame) return;
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            const { clientWidth: width, clientHeight: height } = element;
+            if (!width || !height || plot.isDisposed()) return;
+            if (width !== plot.getWidth() || height !== plot.getHeight()) plot.resize();
+          });
+        });
         observer.observe(element);
         if (renderer === 'svg') stopMath = installVisualizationMath(element);
-        setChart(instance);
-      })
-      .catch(() => {
+        setChart(plot);
+      } catch {
         if (!cancelled) setPhase('error');
-      });
+      }
+    };
+    // Reserve layout immediately, but initialize each chart just once near
+    // the viewport. Keep it mounted on scroll to preserve zoom and selection.
+    if (typeof IntersectionObserver === 'undefined') void mount();
+    else {
+      visibility = new IntersectionObserver((entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        visibility?.disconnect();
+        void mount();
+      }, { rootMargin: '480px 0px' });
+      visibility.observe(element);
+    }
     return () => {
       cancelled = true;
+      visibility?.disconnect();
       observer?.disconnect();
+      cancelAnimationFrame(frame);
       stopMath?.();
       instance?.dispose();
     };
@@ -304,9 +330,9 @@ export function ChartStage({
         throw new Error('Invalid function plot');
       const option = optionForChart(
         spec,
-        chartPalette(dark),
+        palette,
         painted.current && !staticMotion && !isSimulation,
-        chartDurations(),
+        undefined,
         spec.template === 'function' ? (functionPlot ?? undefined) : undefined,
       );
       series.current = Array.isArray(option.series) ? option.series : [];
@@ -335,7 +361,7 @@ export function ChartStage({
       painted.current = false;
       setPhase('error');
     }
-  }, [chart, dark, functionPlot, spec, staticMotion]);
+  }, [chart, palette, functionPlot, spec, staticMotion]);
 
   useEffect(() => {
     if (phase === 'error') onFailure?.();
@@ -446,7 +472,8 @@ export function ChartStage({
         ref={host}
         className={styles.surfaceChartStage}
         role={keyboard ? 'application' : undefined}
-        data-render-pending={phase !== 'ready' || undefined}
+        data-render-pending={phase === 'loading' || undefined}
+        hidden={phase === 'error'}
         style={height == null ? undefined : { height }}
         aria-label={spec.accessibilitySummary || spec.title || undefined}
         tabIndex={keyboard && phase === 'ready' ? 0 : undefined}

@@ -57,10 +57,10 @@
 @import '@heroui/styles/variants';
 @source './';
 
-/* HeroUI's system font stack, with the bundled Chinese fallback appended. */
+/* Figma uses Inter for Latin and the bundled Chinese fallback for CJK. */
 @theme {
   --font-sans:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial,
+    Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial,
     'Noto Sans SC', 'PingFang SC', sans-serif, 'Apple Color Emoji',
     'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   --font-mono:
@@ -68,62 +68,91 @@
     'Noto Sans SC', monospace;
 }
 
-/* Socrates palette: HeroUI's roles recalibrated to the conversational
-   reference's neutral scale. The default theme carries a blue tint on its
-   grays and sits lighter in dark mode; these values follow the reference
-   steps instead — dark canvas #191919 on a #171717 rail, raised #212121 /
-   #262626, fields #323232; light canvas #ffffff on a #f9f9f9 rail. Accent is
-   monochrome too — a committed action inverts the canvas — so no hue reaches
-   chrome, links or focus; status hues (success, warning, danger) stay
-   semantic. */
+/* Figma's two neutral ramps and semantic accents are the shared product
+   palette. Route-specific styles use these roles so uncovered screens keep
+   the same language. */
 @layer theme {
   :root {
-    --eclipse: oklch(0.205 0 0);
+    --eclipse: #212121;
   }
 
   :root[data-theme='light'] {
-    --background: oklch(100% 0 0);
-    --background-secondary: oklch(98.21% 0 0);
-    --foreground: oklch(15.91% 0 0);
-    --surface: oklch(100% 0 0);
-    --surface-secondary: oklch(96.42% 0 0);
-    --surface-tertiary: oklch(94.61% 0 0);
-    --overlay: oklch(100% 0 0);
-    --muted: oklch(47.84% 0 0);
-    --field-placeholder: oklch(52% 0 0);
-    --default: oklch(95.21% 0 0);
-    --field-background: oklch(100% 0 0);
+    --background: #ffffff;
+    --background-secondary: #e8e8e8;
+    --foreground: #0d0d0d;
+    --surface: #ffffff;
+    --surface-secondary: #f3f3f3;
+    --surface-tertiary: #e8e8e8;
+    --overlay: #ffffff;
+    --muted: #5d5d5d;
+    --field-placeholder: #8f8f8f;
+    --default: #f3f3f3;
+    --default-foreground: #0d0d0d;
+    --field-background: #ffffff;
     --field-foreground: var(--foreground);
-    --border: oklch(91.58% 0 0);
-    --separator: oklch(94.31% 0 0);
-    --accent: var(--foreground);
-    --accent-foreground: var(--snow);
-    /* Keyboard focus and active indicators: ink at half strength. */
-    --focus: oklch(55% 0 0);
+    --field-border-width: 1px;
+    --field-border: #e8e8e8;
+    --border: #e8e8e8;
+    --separator: #e8e8e8;
+    --accent: #0285ff;
+    --accent-foreground: #ffffff;
+    --success: #008635;
+    --success-foreground: #ffffff;
+    --warning: #e25507;
+    --warning-foreground: #ffffff;
+    --danger: #e02e2a;
+    --danger-foreground: #ffffff;
+    --focus: var(--muted);
+    --link: #0285ff;
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --radius-xl: 10px;
+    --radius-2xl: 16px;
+    --radius-3xl: 28px;
+    --field-shadow: 0 4px 16px rgb(0 0 0 / 5.1%);
+    --surface-shadow: 0 4px 16px rgb(0 0 0 / 5.1%);
+    --overlay-shadow: 0 8px 24px rgb(0 0 0 / 12%);
   }
 
   :root[data-theme='dark'] {
-    --background: oklch(21.34% 0 0);
-    --background-secondary: oklch(20.46% 0 0);
-    --foreground: oklch(94.61% 0 0);
-    --surface: oklch(24.78% 0 0);
-    --surface-secondary: oklch(26.86% 0 0);
-    --surface-tertiary: oklch(30.92% 0 0);
-    --overlay: oklch(30.52% 0 0);
-    --muted: oklch(75.4% 0 0);
-    --field-placeholder: oklch(72% 0 0);
-    --default: oklch(30.92% 0 0);
-    --field-background: oklch(31.71% 0 0);
-    --segment: oklch(37.91% 0 0);
-    --border: oklch(30.12% 0 0);
-    --separator: oklch(26.03% 0 0);
-    /* No hairline ring or drop shadow: surfaces and fields separate by value,
-       not by an edge line. */
-    --field-shadow: 0 0 #0000;
-    --surface-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-    --accent: var(--foreground);
-    --accent-foreground: var(--eclipse);
-    --focus: oklch(78% 0 0);
+    --background: #212121;
+    --background-secondary: #303030;
+    --foreground: #ffffff;
+    --surface: #212121;
+    --surface-secondary: #303030;
+    --surface-tertiary: #414141;
+    --overlay: #303030;
+    --muted: #cdcdcd;
+    --field-placeholder: #afafaf;
+    --default: #414141;
+    --default-foreground: #ffffff;
+    --field-background: #303030;
+    --field-foreground: var(--foreground);
+    --field-border-width: 1px;
+    --field-border: #414141;
+    --segment: #414141;
+    --border: #414141;
+    --separator: #303030;
+    --accent: #0285ff;
+    --accent-foreground: #ffffff;
+    --success: #40c977;
+    --success-foreground: #212121;
+    --warning: #ff9e6c;
+    --warning-foreground: #212121;
+    --danger: #ff8583;
+    --danger-foreground: #212121;
+    --focus: var(--muted);
+    --link: #0285ff;
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --radius-xl: 10px;
+    --radius-2xl: 16px;
+    --radius-3xl: 28px;
+    --field-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+    --surface-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+    --overlay-shadow: 0 8px 24px rgb(0 0 0 / 32%);
   }
 }
 
