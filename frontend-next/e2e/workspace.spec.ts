@@ -897,10 +897,17 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const { errors } = await fixture(page);
   await page.addInitScript(() => {
+    let markStreamReady = () => {};
+    (window as unknown as { fixtureStreamReady: Promise<void> }).fixtureStreamReady = new Promise(
+      (resolve) => {
+        markStreamReady = resolve;
+      },
+    );
     const fetchPage = window.fetch.bind(window);
     window.fetch = (input, init) => {
       if (!String(input).endsWith('/api/v2/chat/stream')) return fetchPage(input, init);
       const encoder = new TextEncoder();
+      markStreamReady();
       return Promise.resolve(
         new Response(
           new ReadableStream<Uint8Array>({
@@ -960,6 +967,9 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Write two paragraphs.');
   await composer.press('Enter');
+  await page.evaluate(
+    () => (window as unknown as { fixtureStreamReady: Promise<void> }).fixtureStreamReady,
+  );
   const message = page.locator('[data-author="assistant"]').last();
   /* Provider reasoning is only a presence signal. Private chain-of-thought
      text never becomes expandable conversation content. */
@@ -8619,7 +8629,7 @@ test('scientific plots preserve signed parameters, fine steps and discrete sampl
 
   const stage = chart.locator('[aria-keyshortcuts="Shift+F10"]');
   await stage.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Data', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Data', exact: true }).press('Enter');
   const dataTable = page.getByRole('grid', { name: 'Figure data' });
   await expect(dataTable).toBeVisible();
   const firstRow = dataTable.getByRole('row').nth(1);
@@ -8637,7 +8647,7 @@ test('scientific plots preserve signed parameters, fine steps and discrete sampl
   /* Back to the chart view: the same draft now reads under the new bound
      without retyping. */
   await stage.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Show chart' }).click();
+  await page.getByRole('menuitem', { name: 'Show chart' }).press('Enter');
   await expect(dataTable).toBeHidden();
   await expect(chart.locator('[role="img"] svg')).toBeVisible();
   await expect(evaluate).toHaveValue('1000.125');
@@ -10791,6 +10801,7 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const overview = page.getByRole('region', { name: 'Learning overview' });
+    await expect(overview.getByRole('button')).toHaveCount(2);
     for (const action of await overview.getByRole('button').all()) {
       expectTouchTarget(await action.boundingBox());
     }
