@@ -3,6 +3,7 @@ import { Typography } from '@heroui/react/typography';
 import { Menu } from '../../../ui/Menu';
 import { useMergedRef } from '@mantine/hooks';
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { createPortal } from 'react-dom';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
 
@@ -121,6 +122,8 @@ export function FigureCard({
   const menuFocusRun = useRef(0);
   const menuWasOpen = useRef(menuOpen);
   const localStageRef = useRef<HTMLDivElement | null>(null);
+  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
+  useEffect(() => setPortalHost(document.body), []);
   useLayoutEffect(() => {
     if (menuWasOpen.current && !menuOpen) menuFocusRun.current += 1;
     menuWasOpen.current = menuOpen;
@@ -134,6 +137,27 @@ export function FigureCard({
     };
     document.addEventListener('pointerdown', closeOnOutsidePointer, true);
     return () => document.removeEventListener('pointerdown', closeOnOutsidePointer, true);
+  }, [menuOpen]);
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    /* The keyboard shortcut can finish an already-running transcript scroll
+       just after the menu appears. Treat that as opening noise, then close on
+       later outer scrolls because the fixed menu no longer tracks its figure. */
+    let opening = true;
+    const openingTimer = window.setTimeout(() => {
+      opening = false;
+    }, 150);
+    const closeOnOuterScroll = (event: Event) => {
+      if (opening) return;
+      const target = event.target;
+      if (target instanceof Element && dropdownRef.current?.contains(target)) return;
+      setMenuOpen(false);
+    };
+    document.addEventListener('scroll', closeOnOuterScroll, true);
+    return () => {
+      window.clearTimeout(openingTimer);
+      document.removeEventListener('scroll', closeOnOuterScroll, true);
+    };
   }, [menuOpen]);
   const mergedStageRef = useMergedRef(localStageRef, stageRef);
   const noteActivatedItem = (target: EventTarget | null) => {
@@ -254,16 +278,20 @@ export function FigureCard({
             }}
             position="bottom-start"
           >
-            <span
-              ref={menuAnchor}
-              aria-hidden
-              style={{
-                position: 'fixed',
-                pointerEvents: 'none',
-                left: menuPoint.clientX,
-                top: menuPoint.clientY,
-              }}
-            />
+            {portalHost &&
+              createPortal(
+                <span
+                  ref={menuAnchor}
+                  aria-hidden
+                  style={{
+                    position: 'fixed',
+                    pointerEvents: 'none',
+                    left: menuPoint.clientX,
+                    top: menuPoint.clientY,
+                  }}
+                />,
+                portalHost,
+              )}
             {/* MenuTrigger's press context rewrites any nested pressable into a
                 trigger. The interactive figure stays outside, and the controlled
                 context-menu anchor supplies the popover position. */}
