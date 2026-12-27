@@ -1036,7 +1036,7 @@ function Navigation({
         {header}
         <div className={styles.navScroll}>
           <nav className={styles.phoneDirectory} aria-label={t({ en: 'Sections', zh: '栏目' })}>
-            <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
+            <NavLink to="/" end className={styles.newChat} onClick={onNavigate}>
               <NewChatIcon />
               <span>{newChat}</span>
             </NavLink>

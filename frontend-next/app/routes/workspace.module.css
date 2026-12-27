@@ -978,6 +978,22 @@ html[data-show-grid='true'] .main {
   background: var(--sc-nav-active);
 }
 
+/* New chat is the one persistent primary action, in every navigation
+   context — rail, collapsed or not, and the phone drawer. */
+.nav:not([data-collapsed]) .newChat {
+  height: calc(var(--sc-control) + var(--sc-sp-1));
+  margin-block-end: var(--sc-sp-1-5);
+  border-radius: var(--field-radius);
+  font-weight: var(--sc-weight-medium);
+  border: 0;
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+.nav:not([data-collapsed]) .newChat:is([aria-current='page'], :hover, :focus-visible) {
+  background-color: var(--accent-hover);
+  color: var(--accent-foreground);
+}
+
 :is(.navLink, .newChat, .recentLink, .projectChat)[aria-current='page'] {
   font-weight: var(--sc-weight-medium);
 }
@@ -1770,24 +1786,11 @@ html[data-show-grid='true'] .main {
     letter-spacing: normal;
     color: var(--foreground);
   }
-  .rail .nav:not([data-collapsed]) .navRows .newChat {
-    height: calc(var(--sc-control) + var(--sc-sp-1));
-    margin-block-end: var(--sc-sp-1-5);
-    border-radius: var(--field-radius);
-    font-weight: var(--sc-weight-medium);
-    border: 0;
-    background-color: var(--accent);
-    color: var(--accent-foreground);
-  }
   .rail
     .nav:not([data-collapsed])
     .navRows
     .navLink:is(:hover, :focus-visible, [aria-current='page'], [data-active]) {
     color: var(--sc-nav-text);
-  }
-  .rail .nav:not([data-collapsed]) .navRows .newChat:is([aria-current='page'], :hover, :focus-visible) {
-    background-color: var(--accent-hover);
-    color: var(--accent-foreground);
   }
   .rail .nav:not([data-collapsed]) [data-workspace-more] > .navDisclosure {
     width: 14px;
