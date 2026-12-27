@@ -576,8 +576,8 @@ function layout(name: 'Col' | 'Row' | 'Box' | 'Card') {
             flexDirection: 'column',
             gap: space(props.gap) ?? 8,
             padding: space(props.padding),
-            background: variant === 'soft' ? 'var(--sc-panel)' : undefined,
-            border: variant === 'outline' ? '1px solid var(--sc-line)' : undefined,
+            background: variant === 'soft' ? 'var(--surface)' : undefined,
+            border: variant === 'outline' ? '1px solid var(--border)' : undefined,
             borderRadius: 'var(--radius-lg)',
             maxWidth: '100%',
           }}
@@ -608,9 +608,9 @@ function layout(name: 'Col' | 'Row' | 'Box' | 'Card') {
           background: box
             ? bg(props.background)
             : props.variant === 'soft'
-              ? 'var(--sc-panel)'
+              ? 'var(--surface)'
               : undefined,
-          border: props.border === true ? '1px solid var(--sc-line)' : undefined,
+          border: props.border === true ? '1px solid var(--border)' : undefined,
           borderRadius: box ? radius(props.radius) : undefined,
           overflow: box && props.radius != null ? 'clip' : undefined,
         }}

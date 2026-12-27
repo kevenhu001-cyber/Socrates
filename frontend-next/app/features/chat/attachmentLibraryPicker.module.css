@@ -13,7 +13,7 @@
   min-height: 48px;
   padding: 6px 10px;
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   background: none;
   color: var(--foreground);
   cursor: pointer;
@@ -27,7 +27,7 @@
 }
 .file > svg {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .metadata {
   display: grid;
@@ -40,6 +40,6 @@
   font-size: var(--sc-fs-md);
 }
 .details {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
 }

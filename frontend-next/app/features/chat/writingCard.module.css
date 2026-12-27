@@ -1,13 +1,13 @@
 /* Writing replies read as one finished document in the transcript: a raised
    card holding the prose, tucked over a darker strip of one-tap revisions. */
 .result {
-  --doc-surface: var(--sc-panel);
-  --doc-ink: var(--sc-text);
-  --doc-muted: var(--sc-dimmed);
+  --doc-surface: var(--surface);
+  --doc-ink: var(--foreground);
+  --doc-muted: var(--muted);
   --doc-edge: var(--separator);
-  --doc-tray: var(--sc-soft);
-  --doc-chip: var(--sc-text);
-  --doc-action: var(--sc-dimmed);
+  --doc-tray: var(--surface-secondary);
+  --doc-chip: var(--foreground);
+  --doc-action: var(--muted);
   --doc-highlight: var(--sc-link);
   display: flex;
   flex-direction: column;
@@ -151,8 +151,8 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out),
+    color var(--sc-motion-fast) var(--ease-out);
 }
 
 .suggestion svg {
@@ -173,7 +173,7 @@
 
 .expandedBody {
   min-width: 0;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: 15px;
   line-height: 1.65;
   overflow-wrap: anywhere;

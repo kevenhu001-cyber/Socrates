@@ -101,7 +101,7 @@ const pickerStyles = {
     backgroundColor: 'var(--sc-model-card-bg)',
     border: 'none',
     borderColor: 'transparent',
-    borderRadius: 'var(--sc-radius-menu)',
+    borderRadius: 'var(--radius-xl)',
     boxShadow: 'var(--sc-model-card-shadow)',
   },
 };

@@ -6,7 +6,7 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--sc-canvas);
+  background: var(--background);
 }
 .topbar {
   display: flex;
@@ -25,7 +25,7 @@
   block-size: 36px;
   border-radius: var(--sc-radius-circle);
   flex: none;
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .back:hover {
   background: var(--fill-hover);
@@ -37,12 +37,12 @@
   min-width: 0;
   padding: 0.3rem 0.65rem;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-panel);
+  background: var(--surface);
   font-size: var(--sc-fs-md);
 }
 .fileTitle > svg {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .fileTitle > strong {
   overflow: hidden;
@@ -75,7 +75,7 @@
 }
 .status {
   font-size: var(--sc-fs-xs);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   flex: none;
 }
 .surface {
@@ -132,11 +132,11 @@
   border-radius: var(--sc-radius-pill);
   cursor: text;
   border: 1px solid var(--separator);
-  background: color-mix(in srgb, var(--sc-text) 12%, var(--sc-canvas));
+  background: color-mix(in srgb, var(--foreground) 12%, var(--background));
 }
 .deckTitle > svg {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .deckTitle > input {
   flex: 1;
@@ -146,7 +146,7 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: var(--sc-text);
+  color: var(--foreground);
   font: inherit;
   font-weight: var(--sc-weight-bold);
   text-overflow: ellipsis;
@@ -155,7 +155,7 @@
   background: var(--fill-hover);
 }
 .deckStatus {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   white-space: nowrap;
 }

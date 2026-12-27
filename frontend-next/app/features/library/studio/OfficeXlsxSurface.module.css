@@ -51,8 +51,8 @@
 .colHead,
 .rowHead {
   position: sticky;
-  background: var(--sc-panel);
-  color: var(--sc-dimmed);
+  background: var(--surface);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   font-weight: var(--sc-weight-medium);
   text-align: center;
@@ -84,8 +84,8 @@
   border: 1px solid var(--separator);
   padding: var(--sc-sp-1) var(--sc-sp-2);
   font-size: var(--sc-fs-sm);
-  color: var(--sc-text);
-  background: var(--sc-canvas);
+  color: var(--foreground);
+  background: var(--background);
   min-inline-size: 7rem;
   max-inline-size: 18rem;
   overflow: hidden;
@@ -96,7 +96,7 @@
 }
 
 .cellSelected {
-  box-shadow: inset 0 0 0 2px var(--sc-action);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .cellEditing {
@@ -109,7 +109,7 @@
   padding: var(--sc-sp-1) var(--sc-sp-2);
   font: inherit;
   color: inherit;
-  background: var(--sc-canvas);
+  background: var(--background);
   outline: none;
 }
 

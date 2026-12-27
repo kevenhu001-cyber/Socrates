@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   container: author / inline-size;
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .ribbon,
 .status {
@@ -13,7 +13,7 @@
   align-items: center;
   gap: var(--sc-sp-1);
   padding: var(--sc-sp-2) var(--sc-sp-3-5);
-  background: var(--sc-panel);
+  background: var(--surface);
   border-bottom: 1px solid var(--separator);
 }
 .ribbon {
@@ -30,14 +30,14 @@
   height: var(--sc-control-small);
   padding: var(--sc-sp-1);
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   background: transparent;
   cursor: pointer;
 }
 .status {
   border-block: 1px solid var(--separator) 0;
   justify-content: space-between;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   padding-block: var(--sc-sp-1) max(var(--sc-sp-1), env(safe-area-inset-bottom));
 }
@@ -45,14 +45,14 @@
   flex: 1;
   overflow: auto;
   padding: var(--sc-sp-8);
-  background: color-mix(in srgb, var(--sc-text) 6%, var(--sc-canvas));
+  background: color-mix(in srgb, var(--foreground) 6%, var(--background));
 }
 .paper {
   width: min(49.6rem, 100%);
   margin: auto;
   background: var(--sc-on-saturated);
   color: var(--sc-paper-ink);
-  box-shadow: var(--sc-shadow-menu-compact);
+  box-shadow: var(--overlay-shadow);
 }
 .paper :global(.tiptap) {
   min-height: 70rem;
@@ -64,7 +64,7 @@
   caret-color: currentColor;
 }
 .paper :global(.tiptap):focus {
-  outline: 1px solid var(--sc-focus);
+  outline: 1px solid var(--focus);
 }
 .panes {
   flex: 1;
@@ -79,7 +79,7 @@
   overflow: auto;
   padding: clamp(var(--sc-sp-4), 4cqw, 4rem);
   color: inherit;
-  background: var(--sc-canvas);
+  background: var(--background);
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
@@ -91,7 +91,7 @@
   tab-size: 2;
 }
 .preview {
-  background: var(--sc-panel);
+  background: var(--surface);
   border-inline-start: 1px solid var(--separator);
 }
 .preview:only-child {
@@ -132,14 +132,14 @@
   padding: 0.5em;
 }
 .editor blockquote {
-  border-inline-start: 3px solid var(--sc-dimmed);
+  border-inline-start: 3px solid var(--muted);
   padding-inline-start: 1em;
 }
 .editor pre {
   white-space: pre-wrap;
   background: var(--fill-hover);
   padding: 1em;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
 }
 @container author (width < 45rem) {
   .ribbon {
@@ -177,5 +177,5 @@
 }
 .plateNotice {
   margin: var(--sc-sp-4);
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }

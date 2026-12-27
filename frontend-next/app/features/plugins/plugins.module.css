@@ -1,5 +1,5 @@
 .page.page {
-  background: var(--sc-canvas);
+  background: var(--background);
 }
 .page > :not(.detail) {
   width: 100%;
@@ -80,7 +80,7 @@
   padding: 0 0 8px;
 }
 .count {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -105,11 +105,11 @@
   border: 0;
   border-radius: 16px;
   background: transparent;
-  color: var(--sc-text);
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  color: var(--foreground);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 .row:has(.rowDetails:active) {
-  background: color-mix(in srgb, var(--sc-text) 8%, transparent);
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 .rowDetails {
   display: flex;
@@ -119,7 +119,7 @@
   min-width: 0;
   min-height: 3rem;
   padding-block: 0;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
   text-align: start;
 }
 .rowText {
@@ -161,7 +161,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
   overflow: hidden;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: 1.625;
   overflow-wrap: anywhere;
@@ -170,23 +170,23 @@
   width: 36px;
   height: 36px;
   background: transparent;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .rowAction.rowAction:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--sc-text) 10%, transparent);
-  color: var(--sc-text);
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  color: var(--foreground);
 }
 .row[data-connected] .rowAction.rowAction {
   background: transparent;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .row[data-connected] .rowAction.rowAction:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--sc-text) 10%, transparent);
-  color: var(--sc-text);
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  color: var(--foreground);
 }
 .crumb,
 .toolHeader span {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: 1.4;
 }
@@ -199,7 +199,7 @@
 /* Skeleton cards mirror the directory grid so loading stays in-place and
    never replaces the page chrome with a full-page loader. */
 .loadingGrid {
-  --sc-skeleton-base: color-mix(in srgb, var(--sc-text) 10%, var(--sc-panel));
+  --sc-skeleton-base: color-mix(in srgb, var(--foreground) 10%, var(--surface));
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 24px;
@@ -219,7 +219,7 @@
   flex: none;
   width: 36px;
   height: 36px;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
 }
 .loadingText {
   display: grid;
@@ -248,13 +248,13 @@
   width: 36px;
   height: 36px;
   border: 0;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
   background: transparent;
   font-weight: var(--sc-weight-medium);
 }
 .mark:not(:has(img)) {
   border: 1px solid var(--separator);
-  background: var(--sc-canvas);
+  background: var(--background);
 }
 .mark img {
   width: 24px;
@@ -264,7 +264,7 @@
 .mark[data-large] {
   width: 56px;
   height: 56px;
-  border-radius: var(--sc-radius-menu);
+  border-radius: var(--radius-xl);
 }
 .mark[data-large] img {
   width: 34px;
@@ -284,13 +284,13 @@
 .crumb button {
   min-height: var(--sc-control-touch);
   flex: none;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: inherit;
 }
 .detailModal,
 .detailSheet {
-  background: var(--sc-canvas);
-  color: var(--sc-text);
+  background: var(--background);
+  color: var(--foreground);
 }
 .detailSheet {
   min-height: 100%;
@@ -335,11 +335,11 @@
   gap: var(--sc-sp-3);
   min-height: 12rem;
   padding: clamp(var(--sc-sp-5), 5vw, 2.75rem) var(--sc-sp-4);
-  border-radius: var(--sc-radius-figure);
+  border-radius: var(--radius-xl);
   /* Saturated analogous light fields, with magenta bridging the warm/cool pair. */
-  --prompt-button: var(--sc-float);
-  --prompt-button-hover: color-mix(in srgb, var(--sc-float) 92%, var(--sc-text));
-  --prompt-button-text: var(--sc-text);
+  --prompt-button: var(--overlay);
+  --prompt-button-hover: color-mix(in srgb, var(--overlay) 92%, var(--foreground));
+  --prompt-button-text: var(--foreground);
   background: var(--prompt-cool);
   box-shadow: inset 0 0 0 1px var(--separator);
 }
@@ -391,10 +391,10 @@
   gap: var(--sc-sp-3);
   max-width: 100%;
   padding: var(--sc-sp-3) 1.125rem;
-  border-radius: var(--sc-radius-figure);
+  border-radius: var(--radius-xl);
   background: var(--prompt-button);
   color: var(--prompt-button-text);
-  box-shadow: var(--sc-shadow-compact-control), inset 0 0 0 1px var(--separator);
+  box-shadow: var(--surface-shadow), inset 0 0 0 1px var(--separator);
   font-size: var(--sc-fs-ui);
   line-height: 1.45;
   text-align: start;
@@ -416,14 +416,14 @@
 }
 .privacyRow {
   align-items: flex-start;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .privacyRow svg {
   margin-top: 0.2rem;
 }
 @media (hover: hover) {
   .row:hover {
-    background: color-mix(in srgb, var(--sc-text) 5%, transparent);
+    background: color-mix(in srgb, var(--foreground) 5%, transparent);
   }
   .promptList .promptRow:hover {
     background: var(--prompt-button-hover);
@@ -431,15 +431,15 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .promptRow {
-    transition: background-color var(--sc-motion-quick) var(--sc-ease-out);
+    transition: background-color var(--sc-motion-quick) var(--ease-out);
   }
   .detail {
-    animation: global(sc-enter) var(--sc-motion-standard) var(--sc-ease-out) both;
+    animation: global(sc-enter) var(--sc-motion-standard) var(--ease-out) both;
   }
   .rowAction.rowAction:not(:disabled) {
     transition:
-      background-color var(--sc-motion-fast) var(--sc-ease-out),
-      color var(--sc-motion-fast) var(--sc-ease-out);
+      background-color var(--sc-motion-fast) var(--ease-out),
+      color var(--sc-motion-fast) var(--ease-out);
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
@@ -557,7 +557,7 @@
     font-size: var(--sc-fs-base);
   }
   .mark {
-    border-color: var(--sc-phone-menu-border, var(--sc-line));
+    border-color: var(--sc-phone-menu-border, var(--border));
     border-radius: 8px;
   }
   .mark img {

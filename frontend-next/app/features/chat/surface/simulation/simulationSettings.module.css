@@ -14,7 +14,7 @@
 }
 
 .settings {
-  border-block-start: 1px solid var(--sc-line);
+  border-block-start: 1px solid var(--border);
 }
 
 .stats {
@@ -25,7 +25,7 @@
 }
 
 .stats dt {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
 }
 

@@ -13,17 +13,17 @@
   padding: var(--sc-sp-2) var(--sc-sp-4) var(--sc-sp-3);
   border: 1px solid var(--separator);
   border-block-start: 0;
-  border-end-start-radius: var(--sc-radius-figure);
-  border-end-end-radius: var(--sc-radius-figure);
+  border-end-start-radius: var(--radius-xl);
+  border-end-end-radius: var(--radius-xl);
   background: var(--sc-code);
-  color: var(--sc-text);
+  color: var(--foreground);
   font-family: var(--sc-font-mono, monospace);
   font-size: var(--sc-fs-md);
   line-height: 1.55;
   white-space: pre;
 }
 :global([data-theme='dark']) .frame {
-  --sc-code: var(--sc-group);
+  --sc-code: var(--surface-secondary);
 }
 .syntax :global(:is(.hljs-comment, .hljs-quote)) {
   color: var(--sc-code-comment);
@@ -56,34 +56,13 @@
 .syntax :global(.hljs-strong) {
   font-weight: 700;
 }
-.preview.preview,
-.previewHeader.previewHeader {
-  background: var(--sc-canvas);
+.preview.preview {
+  background: var(--background);
 }
-@media (max-width: 47.999em), (pointer: coarse) {
-  .previewClose.previewClose {
-    min-inline-size: var(--sc-control-touch);
-    min-block-size: var(--sc-control-touch);
-  }
-}
-
 .actions {
   display: flex;
   flex: none;
   align-items: center;
   flex-wrap: nowrap;
   gap: 1px;
-}
-.wrapAction.wrapAction {
-  min-block-size: var(--sc-control-small);
-  color: var(--sc-dimmed);
-}
-.wrapAction[aria-pressed='true'] {
-  color: var(--sc-text);
-  background: var(--sc-active);
-}
-@media (max-width: 47.999em), (pointer: coarse) {
-  .wrapAction.wrapAction {
-    min-block-size: var(--sc-control-touch);
-  }
 }

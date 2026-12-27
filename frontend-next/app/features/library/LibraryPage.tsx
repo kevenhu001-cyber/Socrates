@@ -2,11 +2,11 @@ import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Button as HeroButton } from '@heroui/react/button';
 import { FilePicker } from '../../ui/BrowserActions';
 import { Typography } from '@heroui/react/typography';
-import { DirectoryEmpty } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty, DirectorySearch } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 
 import { Button } from '../../ui/Button';
-import { Input, Textarea, TextInput } from '../../ui/Fields';
+import { Textarea, TextInput } from '../../ui/Fields';
 import { Alert } from '../../ui/Alert';
 import { Checkbox } from '../../ui/ChoiceControls';
 
@@ -867,49 +867,33 @@ function LibraryScreen() {
               <SearchIcon size={19} />
             </IconButton>
           ) : (
-            <Input
-              ref={searchInput}
-              className={`${directory.search} ${directory.headerSearch} ${styles.search}`}
-              enterKeyHint="search"
-              endAdornment={
-                (query || (mobile && mobileSearchOpen)) && (
+            <DirectorySearch
+              inputRef={searchInput}
+              className={`${directory.headerSearch} ${styles.search}`}
+              label={searchLabel}
+              inputProps={{
+                placeholder: t({ en: 'Search by name', zh: '按名称搜索' }),
+                onKeyDown: (event) => {
+                  if (event.key === 'Escape' && mobile && mobileSearchOpen && !query) {
+                    event.stopPropagation();
+                    closeMobileSearch();
+                  }
+                },
+              }}
+              trailing={
+                mobile && mobileSearchOpen && !query ? (
                   <IconButton
                     compact
-                    aria-label={
-                      query
-                        ? t({ en: 'Clear search', zh: '清空搜索' })
-                        : t({ en: 'Close search', zh: '关闭搜索' })
-                    }
-                    onClick={() => {
-                      if (!query) {
-                        closeMobileSearch();
-                        return;
-                      }
-                      setQuery('');
-                      setSelection(new Set());
-                      searchInput.current?.focus();
-                    }}
+                    aria-label={t({ en: 'Close search', zh: '关闭搜索' })}
+                    onClick={closeMobileSearch}
                   >
                     <XmarkIcon size={16} />
                   </IconButton>
-                )
+                ) : undefined
               }
-              type="search"
-              autoComplete="off"
-              variant="soft"
-              aria-label={searchLabel}
-              placeholder={t({ en: 'Search by name', zh: '按名称搜索' })}
               value={query}
-              maxLength={255}
-              startAdornment={<SearchIcon size={18} />}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape' && mobile && mobileSearchOpen && !query) {
-                  event.stopPropagation();
-                  closeMobileSearch();
-                }
-              }}
-              onChange={(event) => {
-                setQuery(event.currentTarget.value);
+              onChange={(value) => {
+                setQuery(value);
                 setSelection(new Set());
               }}
             />

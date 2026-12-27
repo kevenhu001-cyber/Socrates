@@ -36,7 +36,7 @@
   display: grid;
   place-items: center;
   background: var(--background);
-  transition: opacity var(--sc-motion-standard) var(--sc-ease-out, ease-out);
+  transition: opacity var(--sc-motion-standard) var(--ease-out, ease-out);
 }
 .bootOverlay[data-leaving] {
   opacity: 0;
@@ -53,7 +53,7 @@
   min-height: 0;
   min-width: 0;
   padding-block-start: 0;
-  background: var(--sc-canvas, transparent);
+  background: var(--background, transparent);
   overflow: auto;
 }
 
@@ -63,7 +63,7 @@
    grid. */
 html[data-show-grid='true'] .main {
   background-image: radial-gradient(
-    color-mix(in srgb, var(--sc-line) 30%, transparent) 1px,
+    color-mix(in srgb, var(--border) 30%, transparent) 1px,
     transparent 1px
   );
   background-size: 28px 28px;
@@ -78,9 +78,9 @@ html[data-show-grid='true'] .main {
   inset-inline-start: 0.5rem;
   transform: translateY(-150%);
   padding: var(--sc-sp-2) var(--sc-sp-3);
-  border-radius: var(--sc-radius-control);
-  background: var(--sc-dialog);
-  color: var(--sc-text);
+  border-radius: var(--field-radius);
+  background: var(--overlay);
+  color: var(--foreground);
 }
 .skipLink:focus-visible {
   transform: none;
@@ -114,8 +114,8 @@ html[data-show-grid='true'] .main {
 }
 
 .chromeButton {
-  --ai-color: var(--sc-text);
-  --ai-hover: var(--sc-nav-hover, var(--sc-active));
+  --ai-color: var(--foreground);
+  --ai-hover: var(--fill-hover, var(--default-hover));
   flex: none;
   width: var(--sc-control-small);
   height: var(--sc-control-small);
@@ -124,15 +124,15 @@ html[data-show-grid='true'] .main {
 
 .rail {
   --sc-nav-hover: var(--fill-hover);
-  --sc-nav-active: var(--accent-soft);
-  --sc-nav-active-text: var(--accent-soft-foreground);
-  background: var(--sc-sidebar);
+  --sc-nav-active: var(--default);
+  --sc-nav-active-text: var(--foreground);
+  background: var(--surface);
   inset-block: 0;
   height: 100dvh;
   border: 0;
   border-inline-end: 0;
   /* 1px separator painted inside the box so rows keep the full rail width. */
-  box-shadow: inset -1px 0 0 var(--sc-line);
+  box-shadow: inset -1px 0 0 var(--border);
   /* Match the AppShell content offset when the rail changes width. */
   transition: width var(--sc-motion-standard) var(--sc-ease-panel, ease-out);
 }
@@ -192,7 +192,7 @@ html[data-show-grid='true'] .main {
   gap: 8px;
   min-width: 0;
   min-height: 32px;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   color: var(--foreground);
   text-decoration: none;
   font-size: var(--sc-fs-lg);
@@ -213,7 +213,7 @@ html[data-show-grid='true'] .main {
 .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
   gap: 10px;
   padding-inline: 10px;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
 }
 
 .navRowWithAction {
@@ -241,19 +241,19 @@ html[data-show-grid='true'] .main {
   height: var(--sc-control-small);
   padding: 0;
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   background: transparent;
   color: var(--sc-nav-text);
   transform: translateY(-50%);
   cursor: pointer;
   transition:
-    opacity var(--sc-motion-fast) var(--sc-ease-out),
-    background-color var(--sc-motion-fast) var(--sc-ease-out);
+    opacity var(--sc-motion-fast) var(--ease-out),
+    background-color var(--sc-motion-fast) var(--ease-out);
 }
 
 .navRowWithAction:hover > .navLink:not([aria-current='page']),
 .navRowWithAction:focus-within > .navLink:not([aria-current='page']) {
-  background-color: var(--sc-nav-hover);
+  background-color: var(--fill-hover);
 }
 
 .navRowAction:is(:hover, :focus-visible, [aria-expanded='true']) {
@@ -302,8 +302,8 @@ html[data-show-grid='true'] .main {
   font-weight: var(--sc-weight-regular);
   cursor: pointer;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out, ease-out),
+    color var(--sc-motion-fast) var(--ease-out, ease-out);
 }
 
 /* Only the current destination gets a persistent fill. */
@@ -321,7 +321,7 @@ html[data-show-grid='true'] .main {
   flex: none;
   stroke-width: 1.6;
   color: currentColor;
-  transition: color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: color var(--sc-motion-fast) var(--ease-out);
 }
 
 .navLink:is(:hover, :focus-visible, [aria-current='page'], [data-active], [aria-expanded='true']),
@@ -336,7 +336,7 @@ html[data-show-grid='true'] .main {
 .newChat[aria-current='page'] > svg,
 .navLink[data-active] > svg,
 .navLink[aria-expanded='true'] > svg {
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 
 .navLink > span,
@@ -384,7 +384,7 @@ html[data-show-grid='true'] .main {
 }
 .drawerHeading:has(> a.sectionLabel[aria-current='page']) {
   background: var(--sc-nav-active);
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
 }
 .drawerHeading a.sectionLabel:is(:hover, :focus-visible, [aria-current]) {
   color: var(--sc-nav-text);
@@ -399,40 +399,40 @@ html[data-show-grid='true'] .main {
   border: 0;
   border-radius: var(--sc-radius-pill);
   background: transparent;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   text-decoration: none;
   cursor: pointer;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out, ease-out),
+    color var(--sc-motion-fast) var(--ease-out, ease-out);
 }
 .drawerAction:is(:hover, :focus-visible, [aria-expanded='true']) {
-  background: var(--sc-nav-hover);
+  background: var(--fill-hover);
   color: var(--sc-nav-text);
 }
 .showMore {
   align-self: flex-start;
   padding: var(--sc-sp-1) var(--sc-sp-2-5);
   border: 0;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
   background: transparent;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font: inherit;
   font-size: var(--sc-fs-md);
   cursor: pointer;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out, ease-out),
+    color var(--sc-motion-fast) var(--ease-out, ease-out);
 }
 .showMore:is(:hover, :focus-visible) {
   color: var(--sc-nav-text);
-  background: var(--sc-nav-hover);
+  background: var(--fill-hover);
 }
 .recents > :global(.scSkeletonGroup) {
   padding: var(--sc-sp-2) var(--sc-sp-2-5);
 }
 .recentFilter {
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
   margin-bottom: 4px;
 }
 .filterTag {
@@ -468,7 +468,7 @@ html[data-show-grid='true'] .main {
   overflow: hidden;
   height: 26px;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-soft);
+  background: var(--surface-secondary);
 }
 .recentSkeleton span::after {
   content: '';
@@ -512,7 +512,7 @@ html[data-show-grid='true'] .main {
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .recentSkeleton {
-    animation: recent-loading-in var(--sc-motion-loading-in) var(--sc-ease-out)
+    animation: recent-loading-in var(--sc-motion-loading-in) var(--ease-out)
       var(--sc-loading-delay) both;
   }
 }
@@ -529,7 +529,7 @@ html[data-show-grid='true'] .main {
   font-size: var(--sc-fs-xs);
   font-weight: var(--sc-weight-medium);
   line-height: 1.25rem;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .recentGroup + .recentGroup {
   margin-block-start: var(--sc-sp-2-5);
@@ -543,7 +543,7 @@ html[data-show-grid='true'] .main {
   margin: 0;
   padding-inline: 10px;
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -575,14 +575,14 @@ html[data-show-grid='true'] .main {
   min-width: 0;
   min-height: var(--sc-control-small);
   padding-inline: 36px 10px;
-  border-radius: var(--sc-radius-row);
-  color: var(--sc-dimmed);
+  border-radius: var(--radius);
+  color: var(--muted);
   text-decoration: none;
   font-size: var(--sc-fs-md);
   line-height: 1.25rem;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out, ease-out),
+    color var(--sc-motion-fast) var(--ease-out, ease-out);
 }
 
 .projectToggle {
@@ -600,7 +600,7 @@ html[data-show-grid='true'] .main {
   flex: none;
 }
 .projectChat:is(:hover, :focus-visible):not([aria-current='page']) {
-  background: var(--sc-nav-hover);
+  background: var(--fill-hover);
   color: var(--sc-nav-active-text);
 }
 
@@ -625,14 +625,14 @@ html[data-show-grid='true'] .main {
   padding-inline: 10px 3px;
   border: 0 solid transparent;
   background-clip: padding-box;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   color: color-mix(in srgb, var(--sc-nav-text) 80%, transparent);
   text-decoration: none;
   font-size: var(--sc-fs-md);
   line-height: 1.25rem;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out, ease-out),
+    color var(--sc-motion-fast) var(--ease-out, ease-out);
 }
 .recentRow:is(:hover, :focus-within) .recentLink {
   color: var(--sc-nav-active-text);
@@ -690,17 +690,17 @@ html[data-show-grid='true'] .main {
   width: 100%;
   height: var(--sc-control-small);
   padding-inline: 4px;
-  border: 1px solid var(--sc-focus);
-  border-radius: var(--sc-radius-row);
-  background: var(--sc-panel);
-  color: var(--sc-text);
+  border: 1px solid var(--focus);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--foreground);
   font: inherit;
   font-size: var(--sc-fs-md);
   outline: none;
 }
 
 .recentAction {
-  --color-text-secondary-ghost: var(--sc-dimmed);
+  --color-text-secondary-ghost: var(--muted);
   --button-ring-offset: -1px;
   flex: none;
   width: var(--sc-control-small);
@@ -724,8 +724,6 @@ html[data-show-grid='true'] .main {
 }
 
 .accountTrigger {
-  --sc-avatar: #ae7bf9;
-  --sc-avatar-text: #ffffff;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -734,7 +732,7 @@ html[data-show-grid='true'] .main {
   min-height: 48px;
   padding-inline: 8px 6px;
   border: 0;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
   background: transparent;
   color: inherit;
   text-align: start;
@@ -742,7 +740,7 @@ html[data-show-grid='true'] .main {
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-tight);
   font-weight: var(--sc-weight-regular);
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 
 .accountIdentity {
@@ -767,7 +765,7 @@ html[data-show-grid='true'] .main {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   line-height: var(--sc-leading-snug);
   text-transform: capitalize;
@@ -797,15 +795,15 @@ html[data-show-grid='true'] .main {
 }
 .accountMenuDetails > span,
 .accountMenuValue {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
 }
 
 .accountChevron {
   display: none;
   flex: none;
-  color: var(--sc-dimmed);
-  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+  color: var(--muted);
+  transition: transform var(--sc-motion-fast) var(--ease-out);
 }
 
 .accountTrigger[aria-expanded='true'] .accountChevron {
@@ -852,7 +850,7 @@ html[data-show-grid='true'] .main {
 
 .railToggleIcons > * {
   grid-area: 1 / 1;
-  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  transition: opacity var(--sc-motion-fast) var(--ease-out);
 }
 
 .railToggleAction {
@@ -923,7 +921,7 @@ html[data-show-grid='true'] .main {
   margin-inline: 12px;
   padding: 8px 12px;
   border: 0;
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
   background: transparent;
   color: var(--foreground);
   text-align: start;
@@ -931,13 +929,13 @@ html[data-show-grid='true'] .main {
   font-size: var(--sc-fs-base);
   line-height: var(--sc-leading-normal);
   cursor: pointer;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 
 /* A pinned conversation keeps its glyph before the title. */
 .pinMark {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -947,7 +945,7 @@ html[data-show-grid='true'] .main {
   .rail .recentRow:hover .recentLink:not([aria-current]),
   .accountTrigger:hover,
   .paletteResult:hover {
-    background-color: var(--sc-nav-hover);
+    background-color: var(--fill-hover);
   }
 
   .newChat:hover {
@@ -1170,7 +1168,7 @@ html[data-show-grid='true'] .main {
     min-height: 36px;
     margin-inline-start: 6px;
     padding: 2px 4px;
-    border-radius: var(--sc-radius-compact);
+    border-radius: var(--radius-md);
     text-decoration: none;
     color: var(--muted);
     font-weight: var(--sc-weight-medium);
@@ -1185,7 +1183,7 @@ html[data-show-grid='true'] .main {
   }
   .drawer .sectionHead .sectionLabel > svg {
     opacity: 0;
-    transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+    transition: opacity var(--sc-motion-fast) var(--ease-out);
   }
   .drawer .sectionHead:is(:hover, :focus-within, :has([aria-expanded='true']))
     .sectionLabel
@@ -1227,7 +1225,7 @@ html[data-show-grid='true'] .main {
     padding: 0;
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
-    color: var(--sc-dimmed);
+    color: var(--muted);
     border-radius: var(--sc-radius-pill);
     text-decoration: none;
   }
@@ -1240,7 +1238,7 @@ html[data-show-grid='true'] .main {
     min-height: var(--sc-control-touch);
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
-    color: var(--sc-dimmed);
+    color: var(--muted);
     border-radius: var(--sc-radius-pill);
     text-decoration: none;
   }
@@ -1327,7 +1325,7 @@ html[data-show-grid='true'] .main {
     position: relative;
     gap: var(--sc-sp-2);
     padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
-    background: var(--sc-sidebar);
+    background: var(--surface);
   }
   .navFooter::before {
     content: '';
@@ -1336,7 +1334,7 @@ html[data-show-grid='true'] .main {
     inset-block-end: 100%;
     block-size: var(--sc-sp-4);
     pointer-events: none;
-    background: linear-gradient(transparent, var(--sc-sidebar));
+    background: linear-gradient(transparent, var(--surface));
   }
   .drawer .accountTrigger {
     min-height: 48px;
@@ -1346,7 +1344,7 @@ html[data-show-grid='true'] .main {
     font-size: 16px;
     line-height: 20px;
     font-weight: var(--sc-weight-medium);
-    color: var(--sc-dimmed);
+    color: var(--muted);
   }
   .drawer .accountIdentity > strong {
     color: var(--sc-nav-text);
@@ -1354,13 +1352,13 @@ html[data-show-grid='true'] .main {
     font-weight: var(--sc-weight-medium);
   }
   .drawer .accountPlan {
-    color: var(--sc-dimmed);
+    color: var(--muted);
     font-size: var(--sc-fs-xs);
     line-height: 16px;
     font-weight: var(--sc-weight-medium);
   }
   .drawer .accountTrigger:is(:active, :focus-visible, [aria-expanded='true']) {
-    color: var(--sc-text);
+    color: var(--foreground);
     background: var(--sc-nav-active);
   }
   .paletteResult {
@@ -1384,7 +1382,7 @@ html[data-show-grid='true'] .main {
     /* The relative header already occupies a flex row. */
     margin-block-start: 0;
     background: var(--sc-phone-sheet);
-    border-radius: var(--sc-radius-composer) var(--sc-radius-composer) 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   }
   .shell[data-tabbed] .main:has([data-phone-directory]),
   .shell[data-tabbed] .main:has([data-projects-index]) {
@@ -1457,7 +1455,7 @@ html[data-show-grid='true'] .main {
   }
   .shell[data-phone-chat] .header .headerSlot {
     pointer-events: auto;
-    color: var(--sc-dimmed);
+    color: var(--muted);
     background: transparent;
     box-shadow: none;
     border-radius: var(--sc-radius-pill);
@@ -1532,14 +1530,14 @@ html[data-show-grid='true'] .main {
     height: 20px;
   }
   .shell[data-phone-chat] .headerSlot > button[aria-pressed='true'] {
-    color: var(--sc-action);
+    color: var(--accent);
   }
   .shell[data-tabbed] .header .chromeButton:active {
-    background: color-mix(in srgb, var(--sc-phone-well), var(--sc-text) 16%);
+    background: color-mix(in srgb, var(--sc-phone-well), var(--foreground) 16%);
   }
   .shell[data-tabbed] .header .chromeButton[aria-pressed='true'] {
     --ai-color: var(--sc-phone-backdrop);
-    background: var(--sc-text);
+    background: var(--foreground);
   }
 }
 
@@ -1584,9 +1582,9 @@ html[data-show-grid='true'] .main {
 
 .railHistoryFlyout {
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-menu);
-  background: var(--sc-float);
-  box-shadow: var(--sc-shadow-picker, var(--shadow-200));
+  border-radius: var(--radius-xl);
+  background: var(--overlay);
+  box-shadow: var(--overlay-shadow, var(--shadow-200));
 }
 .railHistoryScroll {
   max-height: min(70dvh, 34rem);
@@ -1611,9 +1609,9 @@ html[data-show-grid='true'] .main {
   flex: none;
   padding: 2px var(--sc-sp-2);
   border: 1px solid var(--border);
-  border-radius: var(--sc-radius-control);
-  background: var(--sc-active);
-  color: var(--sc-text);
+  border-radius: var(--field-radius);
+  background: var(--default-hover);
+  color: var(--foreground);
   font-family: inherit;
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-snug);
@@ -1655,9 +1653,9 @@ html[data-show-grid='true'] .main {
   margin: var(--sc-sp-1-5) var(--sc-sp-2) var(--sc-sp-2);
   padding: 0.55rem 0.65rem;
   min-width: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   background: var(--sc-nav-active);
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-md);
 }
 .activeStudio span {
@@ -1717,13 +1715,13 @@ html[data-show-grid='true'] .main {
     --sc-side-edge-end: var(--sc-side-edge);
     --sc-side-pad: var(--sc-sp-2-5);
     --sc-side-icon: 18px;
-    --sc-side-radius: var(--sc-radius-control);
+    --sc-side-radius: var(--field-radius);
     --sc-recent-action: var(--sc-control-small);
     color: var(--foreground);
-    background: var(--sc-sidebar);
+    background: var(--surface);
     --sc-nav-hover: var(--fill-hover);
-    --sc-nav-active: var(--accent-soft);
-    --sc-nav-active-text: var(--accent-soft-foreground);
+    --sc-nav-active: var(--default);
+    --sc-nav-active-text: var(--foreground);
   }
   .rail .nav:not([data-collapsed]) {
     --sc-nav-text: var(--foreground);
@@ -1739,7 +1737,7 @@ html[data-show-grid='true'] .main {
     gap: var(--sc-sp-2);
     min-height: 32px;
     padding: 0;
-    border-radius: var(--sc-radius-row);
+    border-radius: var(--radius);
     color: var(--foreground);
     font-size: var(--sc-fs-lg);
     line-height: var(--sc-leading-tight);
@@ -1775,27 +1773,27 @@ html[data-show-grid='true'] .main {
   .rail .nav:not([data-collapsed]) .navRows .newChat {
     height: calc(var(--sc-control) + var(--sc-sp-1));
     margin-block-end: var(--sc-sp-1-5);
-    border-radius: var(--sc-radius-control);
+    border-radius: var(--field-radius);
     font-weight: var(--sc-weight-medium);
     border: 0;
-    background-color: var(--accent-soft);
-    color: var(--accent-soft-foreground);
+    background-color: var(--accent);
+    color: var(--accent-foreground);
   }
   .rail
     .nav:not([data-collapsed])
     .navRows
-    :is(.navLink, .newChat):is(:hover, :focus-visible, [aria-current='page'], [data-active]) {
+    .navLink:is(:hover, :focus-visible, [aria-current='page'], [data-active]) {
     color: var(--sc-nav-text);
   }
-  .rail .nav:not([data-collapsed]) .navRows .newChat:is([aria-current='page'], :hover) {
-    background-color: var(--accent-soft-hover);
-    color: var(--accent-soft-foreground);
+  .rail .nav:not([data-collapsed]) .navRows .newChat:is([aria-current='page'], :hover, :focus-visible) {
+    background-color: var(--accent-hover);
+    color: var(--accent-foreground);
   }
   .rail .nav:not([data-collapsed]) [data-workspace-more] > .navDisclosure {
     width: 14px;
     height: 14px;
     margin-inline-start: auto;
-    color: var(--sc-dimmed);
+    color: var(--muted);
   }
   .rail :is(.navDisclosure, .sectionLabel > svg):dir(rtl) {
     transform: scaleX(-1);
@@ -1823,21 +1821,21 @@ html[data-show-grid='true'] .main {
     min-height: 36px;
     margin-inline-start: 0;
     padding-inline: var(--sc-side-pad);
-    border-radius: var(--sc-radius-compact);
-    color: var(--sc-dimmed);
+    border-radius: var(--radius-md);
+    color: var(--muted);
     font-size: var(--sc-fs-sm);
     line-height: 18px;
     font-weight: var(--sc-weight-medium);
   }
   .rail .sectionLabel > svg {
     flex: none;
-    color: var(--sc-dimmed);
+    color: var(--muted);
   }
   .rail .sectionHead .drawerAction,
   .rail .sectionHead .sectionActions .chromeButton {
     width: var(--sc-control-small);
     height: var(--sc-control-small);
-    border-radius: var(--sc-radius-row);
+    border-radius: var(--radius);
   }
   .rail .sectionHead .drawerAction svg,
   .rail .sectionHead .sectionActions .chromeButton svg {
@@ -1845,8 +1843,8 @@ html[data-show-grid='true'] .main {
     height: 16px;
   }
   .rail .sectionHead .sectionActions .chromeButton {
-    --ai-color: var(--sc-dimmed);
-    color: var(--sc-dimmed);
+    --ai-color: var(--muted);
+    color: var(--muted);
   }
   .rail .recentRow {
     --action-gutter: var(--sc-recent-action);
@@ -1870,7 +1868,7 @@ html[data-show-grid='true'] .main {
     width: var(--sc-recent-action);
     height: var(--sc-recent-action);
     margin-inline-end: 0;
-    border-radius: var(--sc-radius-row);
+    border-radius: var(--radius);
   }
   .rail .recentRow .recentPinAction {
     margin-inline-end: var(--sc-recent-action);
@@ -1881,7 +1879,7 @@ html[data-show-grid='true'] .main {
   .rail .recentAction::before,
   .rail .recentAction::after {
     inset: var(--sc-sp-0-5);
-    border-radius: var(--sc-radius-row);
+    border-radius: var(--radius);
   }
   .rail .recentRow .recentAction svg {
     width: 14px;
@@ -1924,14 +1922,14 @@ html[data-show-grid='true'] .main {
     gap: 8px;
   }
   .rail .nav:not([data-collapsed]) .navFooter {
-    border-block-start: 1px solid var(--sc-line);
+    border-block-start: 1px solid var(--border);
   }
   .rail .accountTrigger {
-    color: var(--sc-dimmed);
+    color: var(--muted);
     min-height: 48px;
     gap: 8px;
     padding-inline: 8px;
-    border-radius: var(--sc-radius-panel);
+    border-radius: var(--radius-xl);
     font-size: var(--sc-side-font);
     line-height: 20px;
   }
@@ -1955,10 +1953,10 @@ html[data-show-grid='true'] .main {
 @media (min-width: 48em) and (pointer: coarse) {
   .rail {
     --sc-recent-action: var(--sc-control-touch);
-    background: var(--sc-sidebar);
+    background: var(--surface);
     --sc-nav-hover: var(--fill-hover);
-    --sc-nav-active: var(--accent-soft);
-    --sc-nav-active-text: var(--accent-soft-foreground);
+    --sc-nav-active: var(--default);
+    --sc-nav-active-text: var(--foreground);
   }
   .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat),
   .rail .nav[data-collapsed] :is(.navLink, .newChat),
@@ -2093,8 +2091,8 @@ html[data-show-grid='true'] .main {
     transform: translateY(-50%);
     cursor: pointer;
     transition:
-      opacity var(--sc-motion-fast) var(--sc-ease-out, ease-out),
-      background-color var(--sc-motion-fast) var(--sc-ease-out);
+      opacity var(--sc-motion-fast) var(--ease-out, ease-out),
+      background-color var(--sc-motion-fast) var(--ease-out);
   }
   .rail .nav:not([data-collapsed]) .navRowAction svg {
     width: 20px;
@@ -2108,12 +2106,12 @@ html[data-show-grid='true'] .main {
     .nav:not([data-collapsed])
     .navRowWithAction:is(:hover, :focus-within)
     > a:not([aria-current='page']) {
-    background-color: var(--sc-nav-hover);
+    background-color: var(--fill-hover);
     color: var(--sc-nav-active-text);
   }
   .rail .nav:not([data-collapsed]) .navRowAction:is(:hover, :focus-visible, [aria-expanded='true']) {
-    background-color: var(--sc-active);
-    color: var(--sc-text);
+    background-color: var(--default-hover);
+    color: var(--foreground);
   }
 }
 
@@ -2122,7 +2120,7 @@ html[data-show-grid='true'] .main {
 @media (min-width: 48em) and (hover: hover) and (pointer: fine) {
   .rail .sectionHead .sectionActions {
     opacity: 0;
-    transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+    transition: opacity var(--sc-motion-fast) var(--ease-out);
   }
   .rail .sectionHead:is(:hover, :focus-within, :has([aria-expanded='true'])) .sectionActions {
     opacity: 1;
@@ -2131,7 +2129,7 @@ html[data-show-grid='true'] .main {
 @media (min-width: 48em) {
   .sidebarMenu.sidebarMenu {
     --sc-nav-hover: var(--fill-hover);
-    --sc-nav-active: var(--sc-active);
+    --sc-nav-active: var(--default-hover);
   }
   .sidebarMenuRow {
     display: inline-flex;

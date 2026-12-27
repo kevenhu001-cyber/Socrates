@@ -98,9 +98,9 @@ const dataBootstrap = `(() => {
         }
         var gy = function (v) { return 'hsl(0 0% ' + Math.round(v) + '%)'; };
         var vars = {
-          '--sc-canvas': gy(page), '--sc-panel': gy(raised), '--sc-float': gy(raised),
-          '--sc-dialog': gy(raised), '--sc-composer-bg': gy(control), '--sc-soft': gy(surface),
-          '--sc-group': gy(surface), '--sc-sidebar': gy(surface), '--sc-phone-chat': gy(page),
+          '--background': gy(page), '--surface': gy(raised), '--overlay': gy(raised),
+          '--sc-composer-bg': gy(control), '--surface-secondary': gy(surface),
+          '--sc-phone-chat': gy(page),
           '--sc-phone-sheet': gy(raised), '--sc-phone-control': gy(surface),
           '--sc-phone-card': gy(raised), '--sc-phone-drawer': gy(surface),
           '--sc-phone-backdrop': gy(surface),

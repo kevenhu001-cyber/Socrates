@@ -335,7 +335,7 @@ function WorkspaceNavigationShell({
       onClose={close}
       position="left"
       size="260px"
-      contentStyle={{ backgroundColor: 'var(--sc-sidebar)' }}
+      contentStyle={{ backgroundColor: 'var(--surface)' }}
       withCloseButton={false}
       closeOnEscape={false}
       data-workspace-drawer

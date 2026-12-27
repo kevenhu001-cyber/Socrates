@@ -1,7 +1,7 @@
 .page.page {
-  --sc-active: color-mix(in srgb, var(--sc-text) 7%, var(--sc-canvas));
+  --sc-active: color-mix(in srgb, var(--foreground) 7%, var(--background));
   font-size: var(--sc-fs-ui);
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .header.header {
   margin-bottom: var(--sc-sp-4);
@@ -17,8 +17,8 @@
   z-index: var(--sc-z-overlays);
   display: grid;
   place-items: center;
-  background: var(--sc-canvas);
-  color: var(--sc-dimmed);
+  background: var(--background);
+  color: var(--muted);
   font-size: var(--sc-fs-ui);
 }
 .toolbar,
@@ -54,7 +54,7 @@
   height: 1rem;
   flex: none;
   margin-inline: var(--sc-sp-1);
-  background: var(--sc-line);
+  background: var(--border);
 }
 .tab {
   position: relative;
@@ -63,7 +63,7 @@
   place-content: center;
   height: var(--sc-control);
   border-radius: var(--sc-radius-pill);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-ui);
   white-space: nowrap;
   cursor: pointer;
@@ -86,8 +86,8 @@
   cursor: inherit;
 }
 .tab[data-active] {
-  background: var(--sc-active);
-  color: var(--sc-text);
+  background: var(--default-hover);
+  color: var(--foreground);
 }
 .layout {
   margin-inline-start: auto;
@@ -96,10 +96,10 @@
 .layout button,
 .shelfHeading button {
   border-radius: var(--sc-radius-circle);
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .layout [aria-pressed='true'] {
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .filters.filters {
   max-width: calc(100vw - 1.5rem);
@@ -108,7 +108,7 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   padding: 4px;
-  border-radius: var(--sc-radius-menu);
+  border-radius: var(--radius-xl);
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .header.header > button,
@@ -126,7 +126,7 @@
 .size,
 .owner,
 .templateOption small {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .shelfHeading h2 {
   font-size: var(--sc-fs-body);
@@ -149,11 +149,11 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--sc-text);
+  color: var(--foreground);
   font: inherit;
   font-weight: var(--sc-weight-medium);
   cursor: pointer;
-  border-radius: var(--sc-radius-figure);
+  border-radius: var(--radius-xl);
 }
 .templates small {
   font-size: var(--sc-fs-sm);
@@ -165,11 +165,11 @@
   width: 100%;
   aspect-ratio: 1.4;
   margin-bottom: var(--sc-sp-3);
-  border-radius: var(--sc-radius-figure);
+  border-radius: var(--radius-xl);
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: color-mix(in srgb, var(--sc-text) 6%, var(--sc-canvas));
+  background: color-mix(in srgb, var(--foreground) 6%, var(--background));
 }
 /* Scaled miniatures, not interactive controls. The covers use Socrates' local photography. */
 .todo {
@@ -178,13 +178,13 @@
   height: 85%;
   padding: 5cqw;
   text-align: start;
-  background: var(--sc-panel);
+  background: var(--surface);
   border-radius: 5cqw 5cqw 0 0;
   font-size: 4.2cqw;
   font-weight: var(--sc-weight-bold);
 }
 :global([data-theme='dark']) .todo {
-  background: color-mix(in srgb, var(--sc-text) 13%, var(--sc-canvas));
+  background: color-mix(in srgb, var(--foreground) 13%, var(--background));
 }
 .todo b {
   font-size: 6cqw;
@@ -257,17 +257,17 @@
   grid-template-columns: 3fr 2fr;
   grid-template-rows: 1fr 1fr;
   gap: 3cqw;
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .mosaic > span {
   border: 1px solid var(--separator);
   border-radius: 2cqw;
-  background: var(--sc-panel);
+  background: var(--surface);
 }
 .mosaic > :first-child {
   text-align: start;
   padding: 2.5cqw;
-  background: var(--sc-soft);
+  background: var(--surface-secondary);
   font-size: 6cqw;
   line-height: 0.98;
   letter-spacing: -0.04em;
@@ -275,21 +275,21 @@
 }
 .mosaic > :nth-child(2) {
   grid-row: span 2;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   padding-top: 2cqw;
   font-size: 4cqw;
 }
 .mosaic > :last-child {
   display: grid;
   place-content: center;
-  background: color-mix(in srgb, var(--sc-data-1) 12%, var(--sc-panel));
+  background: color-mix(in srgb, var(--sc-data-1) 12%, var(--surface));
   font: 600 5.5cqw/1 var(--sc-font-ui);
 }
 .templateOption.templateOption {
   gap: var(--sc-sp-3);
   width: 100%;
   padding: var(--sc-sp-3);
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
 }
 .templateOption small {
   margin-inline-start: auto;
@@ -319,7 +319,7 @@
 .firstUseTitle {
   order: 0;
   margin: 0;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-lg);
   font-weight: var(--sc-weight-bold);
   letter-spacing: -0.018em;
@@ -329,7 +329,7 @@
   order: 1;
   margin: 0;
   max-inline-size: 38ch;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
   text-wrap: pretty;
@@ -377,13 +377,13 @@
   flex: none;
   width: 32px;
   height: 32px;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
 }
 .skeleton[data-view='grid'] .placeholder {
   flex-direction: column;
   align-items: stretch;
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
 }
 .skeleton[data-view='grid'] .placeholderMark {
   width: 100%;
@@ -403,12 +403,12 @@
   border-spacing: 0 0.25rem;
 }
 .entries[data-view='list'] tr > td:first-child {
-  border-start-start-radius: var(--sc-radius-menu);
-  border-end-start-radius: var(--sc-radius-menu);
+  border-start-start-radius: var(--radius-xl);
+  border-end-start-radius: var(--radius-xl);
 }
 .entries[data-view='list'] tr > td:last-child {
-  border-start-end-radius: var(--sc-radius-menu);
-  border-end-end-radius: var(--sc-radius-menu);
+  border-start-end-radius: var(--radius-xl);
+  border-end-end-radius: var(--radius-xl);
   padding-inline-end: var(--sc-sp-2);
 }
 .entries[data-view='list']
@@ -418,7 +418,7 @@
 }
 .entries[data-view='list'] tr[data-selected] > td,
 .entries[data-view='grid'] tr[data-selected] {
-  background-color: var(--sc-active);
+  background-color: var(--default-hover);
 }
 .entry {
   position: relative;
@@ -443,7 +443,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: var(--sc-radius-compact);
+  border-radius: var(--radius-md);
 }
 .pageThumb {
   padding: 2px;
@@ -451,12 +451,12 @@
   overflow-wrap: anywhere;
   overflow: hidden;
   font-size: 2px;
-  border: 1px solid var(--sc-line);
+  border: 1px solid var(--border);
 }
 .glyph {
   width: 1.375rem;
   height: 1.375rem;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .glyph[data-kind='video'],
 .glyph[data-kind='audio'] {
@@ -540,7 +540,7 @@
 }
 
 .scopeMenu [data-current-scope] {
-  background: var(--sc-active);
+  background: var(--default-hover);
 }
 .entryMenu.entryMenu {
   min-inline-size: min(11rem, calc(100dvw - 2 * var(--sc-view-gutter)));
@@ -559,7 +559,7 @@
   position: relative;
   min-width: 0;
   border: none;
-  border-radius: var(--sc-radius-menu);
+  border-radius: var(--radius-xl);
 }
 .entries[data-view='grid'] td:first-child {
   display: block;
@@ -572,8 +572,8 @@
 .entries[data-view='grid'] .cover {
   width: 100%;
   height: 9rem;
-  border-radius: var(--sc-radius-menu);
-  background: var(--sc-soft);
+  border-radius: var(--radius-xl);
+  background: var(--surface-secondary);
 }
 .entries[data-view='grid'] .glyph {
   width: 2.6rem;
@@ -610,10 +610,10 @@
   .templateOption:hover,
   .entries[data-view='list'] tr:not([data-selected]):hover > td {
     background-color: var(--fill-hover);
-    color: var(--sc-text);
+    color: var(--foreground);
   }
   .templates button:hover .art {
-    background: color-mix(in srgb, var(--sc-text) 10%, var(--sc-canvas));
+    background: color-mix(in srgb, var(--foreground) 10%, var(--background));
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -622,14 +622,14 @@
   .entries[data-view='list'] td,
   .templateOption,
   .art {
-    transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+    transition: background-color var(--sc-motion-fast) var(--ease-out);
   }
   .entries :is(.actions, .check, .size) {
-    transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+    transition: opacity var(--sc-motion-fast) var(--ease-out);
   }
 }
 .templates button:active .art {
-  background: var(--sc-active);
+  background: var(--default-hover);
 }
 @media (max-width: 70em) {
   .toolbar {
@@ -722,7 +722,7 @@
   .firstUseLabel {
     display: block;
     margin: 0 0 var(--sc-sp-2-5);
-    color: var(--sc-dimmed);
+    color: var(--muted);
     font-size: var(--sc-fs-md);
     line-height: var(--sc-leading-normal);
     text-align: start;
@@ -733,8 +733,8 @@
     align-items: flex-end;
     justify-content: center;
     padding: var(--sc-sp-8) 0 0;
-    border-radius: var(--sc-radius-composer);
-    background: color-mix(in srgb, var(--sc-text) 6%, var(--sc-canvas));
+    border-radius: var(--radius-xl);
+    background: color-mix(in srgb, var(--foreground) 6%, var(--background));
     overflow: hidden;
   }
   .firstUseSheet {
@@ -745,11 +745,11 @@
     align-items: center;
     gap: var(--sc-sp-4);
     padding: var(--sc-sp-6) var(--sc-sp-5) var(--sc-sp-6);
-    border-radius: var(--sc-radius-composer) var(--sc-radius-composer) 0 0;
-    background: var(--sc-panel);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    background: var(--surface);
   }
   :global([data-theme='dark']) .firstUseSheet {
-    background: color-mix(in srgb, var(--sc-text) 13%, var(--sc-canvas));
+    background: color-mix(in srgb, var(--foreground) 13%, var(--background));
   }
   .firstUseGlyph {
     flex: none;
@@ -757,9 +757,9 @@
     place-items: center;
     width: 2.5rem;
     height: 2.5rem;
-    border: 1px solid color-mix(in srgb, var(--sc-text) 35%, transparent);
+    border: 1px solid color-mix(in srgb, var(--foreground) 35%, transparent);
     border-radius: var(--sc-radius-circle);
-    color: var(--sc-text);
+    color: var(--foreground);
   }
   .firstUseDoc {
     display: flex;
@@ -767,10 +767,10 @@
     align-items: center;
     gap: var(--sc-sp-2-5);
     padding: var(--sc-sp-2) var(--sc-sp-2-5);
-    border: 1px solid color-mix(in srgb, var(--sc-text) 8%, transparent);
-    border-radius: var(--sc-radius-row);
-    background: color-mix(in srgb, var(--sc-text) 6%, transparent);
-    color: var(--sc-dimmed);
+    border: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+    color: var(--muted);
   }
   .firstUseDoc > svg {
     flex: 0 0 auto;
@@ -787,7 +787,7 @@
     width: 72%;
     height: 6px;
     border-radius: var(--sc-radius-pill);
-    background: color-mix(in srgb, var(--sc-text) 14%, transparent);
+    background: color-mix(in srgb, var(--foreground) 14%, transparent);
   }
   .firstUseDocCopy i:last-child {
     width: 46%;
@@ -855,7 +855,7 @@
     bottom: auto;
   }
   .entries[data-view='grid'] .actions button {
-    background: color-mix(in srgb, var(--sc-soft) 86%, transparent);
+    background: color-mix(in srgb, var(--surface-secondary) 86%, transparent);
     border-radius: var(--sc-radius-circle);
   }
 }

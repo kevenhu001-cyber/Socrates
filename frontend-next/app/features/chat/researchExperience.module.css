@@ -6,7 +6,7 @@
 }
 .hint {
   margin: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: 1.5;
 }
@@ -79,7 +79,7 @@
 .events {
   margin: 0;
   padding-inline-start: 1.125rem;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .steps li::marker,
 .events li::marker {

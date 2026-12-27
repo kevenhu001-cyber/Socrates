@@ -1,6 +1,6 @@
 .timeline:not([data-compact]) {
   padding-block: var(--sc-sp-2);
-  border-block-end: 1px solid var(--sc-line);
+  border-block-end: 1px solid var(--border);
 }
 
 .rate,

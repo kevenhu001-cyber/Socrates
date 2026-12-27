@@ -13,8 +13,8 @@
   grid-template-columns: minmax(0, 1.45fr) minmax(16rem, 0.55fr);
   min-width: 0;
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-panel);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
 }
 
 .map {
@@ -26,9 +26,9 @@
   min-height: 18rem;
   padding: var(--sc-sp-6) var(--sc-sp-5);
   overflow: hidden;
-  border-start-start-radius: var(--sc-radius-figure);
-  border-end-start-radius: var(--sc-radius-figure);
-  background: var(--sc-soft);
+  border-start-start-radius: var(--radius-xl);
+  border-end-start-radius: var(--radius-xl);
+  background: var(--surface-secondary);
 }
 
 .connectors {
@@ -88,14 +88,14 @@
   padding: var(--sc-sp-3) var(--sc-sp-5);
   border: 1px solid var(--separator);
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-panel);
-  box-shadow: var(--sc-shadow-compact-control);
+  background: var(--surface);
+  box-shadow: var(--surface-shadow);
   text-align: center;
 }
 
 .topicTitle {
   min-width: 0;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-base);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
@@ -103,7 +103,7 @@
 }
 
 .topicMeta {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   line-height: var(--sc-leading-snug);
   font-variant-numeric: tabular-nums;
@@ -120,8 +120,8 @@
   padding: var(--sc-sp-2) var(--sc-sp-3);
   border: 1px solid var(--separator);
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-panel);
-  color: var(--sc-text);
+  background: var(--surface);
+  color: var(--foreground);
   font: inherit;
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-regular);
@@ -129,10 +129,10 @@
   text-align: start;
   cursor: pointer;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    border-color var(--sc-motion-fast) var(--sc-ease-out),
-    box-shadow var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out),
+    border-color var(--sc-motion-fast) var(--ease-out),
+    box-shadow var(--sc-motion-fast) var(--ease-out),
+    color var(--sc-motion-fast) var(--ease-out);
 }
 
 .branch:hover {
@@ -145,19 +145,19 @@
 
 .branch[aria-current='true'] {
   border-color: var(--sc-data-1);
-  box-shadow: var(--sc-shadow-compact-control);
+  box-shadow: var(--surface-shadow);
   font-weight: var(--sc-weight-medium);
 }
 
 .branch:focus-visible,
 .relationButton:focus-visible,
 .detailLink:focus-visible {
-  outline: 2px solid var(--sc-focus);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
 .branch:active {
-  background: var(--sc-active);
+  background: var(--default-hover);
 }
 
 .branchName {
@@ -204,7 +204,7 @@
 .detailTitle {
   min-width: 0;
   margin: 0;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-lg);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
@@ -212,14 +212,14 @@
 }
 
 .detailMeta {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   line-height: var(--sc-leading-snug);
   font-variant-numeric: tabular-nums;
 }
 
 .detailBody {
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-prose);
   overflow-wrap: anywhere;
@@ -241,7 +241,7 @@
   margin: 0;
   padding-block-start: var(--sc-sp-2);
   border-block-start: 1px solid var(--separator);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-snug);
   overflow-wrap: anywhere;
@@ -249,7 +249,7 @@
 
 .detailNote strong,
 .detailEvidence strong {
-  color: var(--sc-text);
+  color: var(--foreground);
   font-weight: var(--sc-weight-medium);
 }
 
@@ -273,13 +273,13 @@
   min-width: 0;
   padding: var(--sc-sp-1-5) var(--sc-sp-2);
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: start;
   cursor: pointer;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 
 .relationButton:is(:hover, :focus-visible):not(:disabled) {
@@ -291,19 +291,19 @@
 }
 
 .relationHead {
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
 }
 
 .relationKind {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-weight: var(--sc-weight-regular);
 }
 
 .relationWhy {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   line-height: var(--sc-leading-snug);
 }
@@ -319,7 +319,7 @@
 
 .detailAction {
   min-height: var(--sc-control);
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
 }
 .detailLink {
   display: inline-flex;
@@ -327,18 +327,18 @@
   gap: var(--sc-sp-1);
   min-height: var(--sc-control-small);
   padding-inline: var(--sc-sp-2);
-  border-radius: var(--sc-radius-row);
-  color: var(--sc-dimmed);
+  border-radius: var(--radius);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   text-decoration: none;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out),
+    color var(--sc-motion-fast) var(--ease-out);
 }
 
 .detailLink:hover {
   background: var(--fill-hover);
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
@@ -358,7 +358,7 @@
   .map {
     min-height: auto;
     border-end-start-radius: 0;
-    border-start-end-radius: var(--sc-radius-figure);
+    border-start-end-radius: var(--radius-xl);
   }
   .detail {
     border-inline-start: 0;
@@ -412,11 +412,11 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .connectors path {
     stroke-dasharray: 1;
-    animation: mindmap-line var(--sc-motion-reveal) var(--sc-ease-out) backwards;
+    animation: mindmap-line var(--sc-motion-reveal) var(--ease-out) backwards;
   }
 
   .detail {
-    animation: global(sc-fade-in) var(--sc-motion-fast) var(--sc-ease-out);
+    animation: global(sc-fade-in) var(--sc-motion-fast) var(--ease-out);
   }
 }
 

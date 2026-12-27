@@ -3,8 +3,8 @@
   display: block;
   padding: 3px 5px;
   border-color: var(--separator);
-  border-radius: var(--sc-radius-menu);
-  background: var(--sc-composer-bg, var(--sc-panel));
+  border-radius: var(--radius-xl);
+  background: var(--sc-composer-bg, var(--surface));
 }
 
 .queueHead,
@@ -21,9 +21,9 @@
   min-height: var(--sc-control-small);
   padding-inline: 8px;
   border: 0;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
   background: transparent;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font: inherit;
   text-align: start;
   cursor: pointer;
@@ -44,7 +44,7 @@
 }
 
 .queueChevron {
-  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+  transition: transform var(--sc-motion-fast) var(--ease-out);
 }
 .queueTrigger[aria-expanded='true'] .queueChevron {
   transform: rotate(180deg);
@@ -134,7 +134,7 @@
   --toggle-button-bg: transparent;
   --toggle-button-bg-hover: var(--fill-hover);
   --toggle-button-bg-pressed: var(--fill);
-  --toggle-button-fg: var(--sc-dimmed);
+  --toggle-button-fg: var(--muted);
   --toggle-button-bg-selected: transparent;
   --toggle-button-bg-selected-hover: transparent;
   --toggle-button-bg-selected-pressed: transparent;
@@ -164,10 +164,6 @@
   }
 }
 
-.modeSwitchBoundary {
-  display: contents;
-}
-
 .previewAttachmentGroup[data-align='block-start'] [data-slot='attachment-group'] {
   scrollbar-width: none;
 }
@@ -191,27 +187,15 @@
 
 /* Use a light neutral step instead of the filled-action color for selection. */
 .picker[data-slot='model-selector'] {
-  border-radius: var(--sc-radius-menu);
+  border-radius: var(--radius-xl);
 }
 
 .picker [data-picker-choice][aria-pressed='true'] {
-  background: color-mix(in srgb, var(--sc-text) 6%, transparent);
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 
 .picker [data-picker-choice]:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--sc-text) 9%, transparent);
-}
-
-.pickerDivider {
-  margin: 3px 5px;
-  border-block-start: 1px solid var(--separator);
-}
-
-.pickerValue {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

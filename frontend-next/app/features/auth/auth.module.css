@@ -3,7 +3,7 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   background: var(--background);
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 
 .header {
@@ -69,7 +69,7 @@
 .subtitle {
   max-inline-size: 36ch;
   margin: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-ui);
   line-height: var(--sc-leading-normal);
   text-wrap: pretty;
@@ -151,7 +151,7 @@
   min-height: var(--sc-control-touch);
   padding: 0 var(--sc-sp-1);
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   background: transparent;
   color: var(--sc-link);
   font: inherit;
@@ -163,13 +163,13 @@
 }
 
 .textButton:hover {
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 
 .switchMode,
 .agreement {
   margin: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
   text-align: center;
@@ -209,6 +209,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .authPanel {
-    animation: global(sc-enter) var(--sc-motion-standard) var(--sc-ease-out) both;
+    animation: global(sc-enter) var(--sc-motion-standard) var(--ease-out) both;
   }
 }

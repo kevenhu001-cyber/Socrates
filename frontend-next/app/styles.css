@@ -9,7 +9,7 @@
   top: calc(50dvh + 1.75rem);
   padding: var(--sc-sp-3) var(--sc-sp-4);
   border-radius: var(--sc-radius-pill);
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-md);
   animation: sc-boot-reload 0s 12s backwards;
 }
@@ -31,7 +31,7 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .scSkeletonGroup {
     opacity: 0;
-    animation: sc-skeleton-visible var(--sc-motion-quick) var(--sc-ease-out) var(--sc-loading-delay)
+    animation: sc-skeleton-visible var(--sc-motion-quick) var(--ease-out) var(--sc-loading-delay)
       forwards;
   }
 }
@@ -53,13 +53,13 @@
 
 html,
 body {
-  background: var(--sc-canvas, var(--background));
+  background: var(--background, var(--background));
   color: var(--foreground);
   font-family: var(--sc-font-ui);
   margin: 0;
   min-width: 0;
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--sc-text) 16%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 16%, transparent) transparent;
 }
 /* Phones use overlay/hidden scrollbars; desktop keeps the thin 16% bar. */
 @media (max-width: 47.999em) {
@@ -73,7 +73,7 @@ body {
    edges sample — with no paint it renders UA white, which is what produced
    white wedges at the phone sheet's rounded top corners. */
 html {
-  background: var(--background, var(--sc-canvas));
+  background: var(--background, var(--background));
   /* Keep mobile browsers from auto-inflating text blocks (the sidebar in
      particular) beyond their declared type-ladder sizes; user zoom and
      font-size preferences still apply. */
@@ -105,29 +105,29 @@ h3 {
 }
 
 ::highlight(socrates-next-find) {
-  background-color: color-mix(in srgb, var(--sc-focus) 24%, transparent);
+  background-color: color-mix(in srgb, var(--focus) 24%, transparent);
   color: var(--sc-find-ink, var(--foreground));
 }
 
 ::highlight(socrates-next-find-active) {
-  background-color: color-mix(in srgb, var(--sc-focus) 48%, transparent);
+  background-color: color-mix(in srgb, var(--focus) 48%, transparent);
   color: var(--sc-find-ink, var(--foreground));
   text-decoration: underline;
-  text-decoration-color: var(--sc-focus);
+  text-decoration-color: var(--focus);
   text-decoration-thickness: 2px;
 }
 
 /* Fallback marks where the CSS Highlight API is unavailable (Firefox/Safari). */
 mark[data-find-mark] {
-  background-color: color-mix(in srgb, var(--sc-focus) 24%, transparent);
+  background-color: color-mix(in srgb, var(--focus) 24%, transparent);
   color: inherit;
   border-radius: 2px;
 }
 
 mark[data-find-mark][data-find-active='1'] {
-  background-color: color-mix(in srgb, var(--sc-focus) 48%, transparent);
+  background-color: color-mix(in srgb, var(--focus) 48%, transparent);
   text-decoration: underline;
-  text-decoration-color: var(--sc-focus);
+  text-decoration-color: var(--focus);
   text-decoration-thickness: 2px;
 }
 
@@ -144,7 +144,7 @@ html {
    consistent shape-following outline; component-local treatments may refine
    offset or color but must not remove the affordance. */
 :where(:focus-visible:not([data-rac])) {
-  outline: 2px solid var(--sc-focus);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -168,7 +168,7 @@ html {
    neighbours and anchored popovers stay where they were. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   :where(button, [role='button']):not(:disabled, [data-rac]) > :where(svg, img, span) {
-    transition: scale var(--sc-motion-standard) var(--sc-ease-out);
+    transition: scale var(--sc-motion-standard) var(--ease-out);
   }
   :where(button, [role='button']):not(:disabled, [data-rac]):active > :where(svg, img, span) {
     scale: var(--sc-press-scale);
@@ -177,7 +177,7 @@ html {
   /* A completed copy draws its check mark once. */
   [data-drawn],
   [data-copy-status='copied'] svg {
-    animation: sc-draw var(--sc-motion-standard) var(--sc-ease-out) both;
+    animation: sc-draw var(--sc-motion-standard) var(--ease-out) both;
   }
 }
 @keyframes sc-draw {
@@ -261,16 +261,16 @@ samp {
   gap: 8px;
   width: min(360px, calc(100vw - 32px));
   padding: 14px;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-dialog);
-  background: var(--sc-dialog);
-  box-shadow: var(--sc-shadow-float);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--overlay);
+  box-shadow: var(--overlay-shadow);
   font-size: var(--sc-fs-md);
-  animation: sc-enter-lg var(--sc-motion-overlay) var(--sc-ease-out) both;
+  animation: sc-enter-lg var(--sc-motion-overlay) var(--ease-out) both;
 }
 
 .cookieConsent[data-leaving] {
-  animation: sc-exit-lg var(--sc-motion-consent-out) var(--sc-ease-in) both;
+  animation: sc-exit-lg var(--sc-motion-consent-out) var(--ease-in) both;
 }
 
 .cookieConsent > strong {
@@ -335,7 +335,7 @@ samp {
   flex: 1;
   padding: var(--sc-sp-6) var(--sc-sp-5);
   border: 1px solid var(--sc-paper-edge);
-  border-radius: var(--sc-radius-menu);
+  border-radius: var(--radius-xl);
   background: var(--sc-paper);
   color: var(--sc-paper-ink);
   font-size: var(--sc-fs-ui);
@@ -420,8 +420,8 @@ samp {
   position: relative;
   width: 100%;
   overflow: hidden;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
   background: var(--sc-paper);
   color: var(--sc-paper-ink);
 }
@@ -462,7 +462,7 @@ samp {
 }
 
 .pptx-table td {
-  border: 1px solid var(--sc-line);
+  border: 1px solid var(--border);
   padding: calc(var(--pptx-scale, 1) * 6px) calc(var(--pptx-scale, 1) * 10px);
   vertical-align: top;
 }
@@ -477,22 +477,22 @@ samp {
   flex-wrap: wrap;
   gap: 0.35rem;
   padding: 0.6rem var(--sc-sp-4);
-  border-bottom: 1px solid var(--sc-line);
+  border-bottom: 1px solid var(--border);
 }
 
 .xlsx-tab {
   height: 2rem;
   padding: 0 0.6rem;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-control);
+  border: 1px solid var(--border);
+  border-radius: var(--field-radius);
   background: transparent;
-  color: var(--sc-dimmed, var(--muted));
+  color: var(--muted, var(--muted));
   font-size: var(--sc-fs-xs);
   cursor: pointer;
 }
 
 .xlsx-tab[aria-selected='true'] {
-  background: var(--sc-soft);
+  background: var(--surface-secondary);
   border-color: var(--sc-line-strong);
   color: var(--foreground);
 }
@@ -511,7 +511,7 @@ samp {
 
 .xlsx-table th,
 .xlsx-table td {
-  border: 1px solid var(--sc-line);
+  border: 1px solid var(--border);
   padding: 0.3rem 0.6rem;
   text-align: left;
   white-space: nowrap;
@@ -523,12 +523,12 @@ samp {
 .xlsx-table th {
   position: sticky;
   top: 0;
-  background: var(--sc-soft);
+  background: var(--surface-secondary);
   font-weight: var(--sc-weight-medium);
 }
 
 [data-chat-header] {
-  background: var(--sc-canvas);
+  background: var(--background);
 }
 
 [data-slot='dropdown-popover'][data-exiting='true'] {

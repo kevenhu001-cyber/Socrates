@@ -6,9 +6,9 @@
   max-block-size: 100%;
   max-inline-size: 100%;
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-panel);
-  color: var(--sc-text);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  color: var(--foreground);
   font: 0.8125rem/1.5 var(--sc-font-ui);
   overflow: hidden;
 }
@@ -77,7 +77,7 @@
 }
 .picker {
   min-inline-size: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .picker summary {
   width: fit-content;
@@ -107,8 +107,8 @@
   padding: var(--sc-sp-0-5) var(--sc-sp-2);
   border: 0;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-soft);
-  color: var(--sc-dimmed);
+  background: var(--surface-secondary);
+  color: var(--muted);
   font: inherit;
   font-size: var(--sc-fs-xs);
 }
@@ -116,8 +116,8 @@ button.chip {
   cursor: pointer;
 }
 .chip[aria-pressed='true'] {
-  color: var(--sc-text);
-  background: var(--sc-active);
+  color: var(--foreground);
+  background: var(--default-hover);
 }
 .chip > svg {
   flex: none;
@@ -131,7 +131,7 @@ button.chip {
 }
 @media (hover: hover) {
   button.chip:hover {
-    color: var(--sc-text);
+    color: var(--foreground);
     background: var(--fill-hover);
   }
 }
@@ -147,7 +147,7 @@ button.chip {
   border-block-start: 1px solid var(--separator);
 }
 .comment[data-resolved] p {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .comment p,
 .feedback {
@@ -164,7 +164,7 @@ button.chip {
 .count,
 .footer,
 .feedback {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
 }
 .feedback[data-error] {
@@ -172,8 +172,8 @@ button.chip {
 }
 .review {
   padding: var(--sc-sp-2-5);
-  background: var(--sc-soft);
-  border-radius: var(--sc-radius-control);
+  background: var(--surface-secondary);
+  border-radius: var(--field-radius);
 }
 .diff {
   max-block-size: min(14rem, 44dvh);
@@ -195,7 +195,7 @@ button.chip {
   margin-block-end: var(--sc-sp-1-5);
 }
 .delta dt {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
 }
 .delta dd {
@@ -212,14 +212,14 @@ button.chip {
   max-block-size: 6rem;
   overflow: auto;
   padding: var(--sc-sp-1) var(--sc-sp-1-5);
-  border-radius: var(--sc-radius-compact);
+  border-radius: var(--radius-md);
 }
 .before {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .after {
-  background: var(--sc-panel);
-  color: var(--sc-text);
+  background: var(--surface);
+  color: var(--foreground);
 }
 .footer {
   flex: none;

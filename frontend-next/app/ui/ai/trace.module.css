@@ -16,7 +16,7 @@
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-snug);
   text-align: start;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .line {
   padding-block: var(--sc-sp-1);
@@ -27,7 +27,7 @@
   margin-inline-start: calc(-1 * var(--sc-sp-2));
   background: transparent;
   border: 0;
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
   cursor: pointer;
 }
 .trigger > svg,
@@ -46,12 +46,12 @@
   flex: none;
 }
 .trigger:is(:focus-visible, [aria-expanded='true']) {
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 @media (hover: hover) {
   .trigger:hover {
     background: var(--fill-hover);
-    color: var(--sc-text);
+    color: var(--foreground);
   }
 }
 .title {
@@ -62,13 +62,13 @@
 }
 .description {
   font-weight: var(--sc-weight-regular);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   margin-inline-start: var(--sc-sp-1-5);
 }
 /* A description that trails the title reads as a count, a duration or a stage. */
 :is(.line, .trigger) > .description {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -88,7 +88,7 @@
   min-inline-size: 0;
   margin: var(--sc-sp-1) 0 var(--sc-sp-2-5) var(--sc-sp-1-5);
   padding-inline-start: var(--sc-sp-3);
-  border-inline-start: 1px solid var(--sc-line);
+  border-inline-start: 1px solid var(--border);
 }
 .content:not([data-expanded='true']) {
   margin-block: 0;
@@ -101,10 +101,10 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .trigger {
     transition:
-      background-color var(--sc-motion-fast) var(--sc-ease-out),
-      color var(--sc-motion-fast) var(--sc-ease-out);
+      background-color var(--sc-motion-fast) var(--ease-out),
+      color var(--sc-motion-fast) var(--ease-out);
   }
   .chevron {
-    transition: rotate var(--sc-motion-fast) var(--sc-ease-out);
+    transition: rotate var(--sc-motion-fast) var(--ease-out);
   }
 }

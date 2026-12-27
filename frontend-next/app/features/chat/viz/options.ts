@@ -351,7 +351,7 @@ function chartTooltipBase(colors: VizColors, fontFamily: string): ChartOption {
     transitionDuration: 0,
     textStyle: { color: colors.text, fontFamily, fontSize: 13 },
     extraCssText:
-      'border-radius:var(--sc-radius-row)!important;box-shadow:var(--sc-shadow-float)!important',
+      'border-radius:var(--radius)!important;box-shadow:var(--overlay-shadow)!important',
   };
 }
 

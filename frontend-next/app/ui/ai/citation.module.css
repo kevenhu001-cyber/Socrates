@@ -11,8 +11,8 @@ button[data-slot='citation-trigger'] {
   inline-size: 1rem;
   block-size: 1rem;
   flex: none;
-  color: var(--sc-dimmed);
-  background: var(--sc-soft);
+  color: var(--muted);
+  background: var(--surface-secondary);
   border-radius: var(--sc-radius-circle);
   overflow: hidden;
   font-size: var(--sc-fs-2xs);
@@ -40,7 +40,7 @@ button[data-slot='citation-trigger'] {
   min-inline-size: 0;
 }
 .domain {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
 }
 .label {
@@ -51,7 +51,7 @@ button[data-slot='citation-trigger'] {
 }
 .snippet {
   margin: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-normal);
   overflow-wrap: anywhere;
@@ -61,14 +61,14 @@ button[data-slot='citation-trigger'] {
   justify-self: start;
   align-items: center;
   gap: var(--sc-sp-1);
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-medium);
   text-decoration: none;
   text-underline-offset: 0.18em;
 }
 .open svg {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 @media (pointer: coarse) {
   .open {
@@ -105,5 +105,5 @@ button[data-slot='citation-trigger'] {
   text-underline-offset: 0.18em;
 }
 .sources a > svg {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }

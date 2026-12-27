@@ -91,7 +91,7 @@
   transform: rotate(180deg);
   max-block-size: 100%;
   overflow: hidden;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   line-height: 1.2;
   white-space: nowrap;
@@ -106,7 +106,7 @@
   gap: 2px;
   align-items: center;
   justify-items: end;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-2xs);
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -128,7 +128,7 @@
   display: grid;
   grid-template-columns: repeat(var(--heat-cols), minmax(0, 1fr));
   gap: 2px;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-2xs);
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
@@ -143,7 +143,7 @@
 .heatXLabel {
   grid-column: 3;
   grid-row: 3;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   line-height: 1.25;
   text-align: center;
@@ -158,12 +158,12 @@
   aspect-ratio: 1.5;
   padding: 0;
   border: 0;
-  border-radius: var(--sc-radius-compact);
-  background: var(--sc-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-secondary);
   cursor: pointer;
   transition:
-    filter var(--sc-motion-fast) var(--sc-ease-out),
-    box-shadow var(--sc-motion-fast) var(--sc-ease-out);
+    filter var(--sc-motion-fast) var(--ease-out),
+    box-shadow var(--sc-motion-fast) var(--ease-out);
 }
 
 .heatCell:hover {
@@ -176,13 +176,13 @@
 }
 
 .heatCell[data-selected='true'] {
-  box-shadow: 0 0 0 2px var(--sc-text);
+  box-shadow: 0 0 0 2px var(--foreground);
   z-index: 2;
 }
 
 .heatMissing {
   background:
-    repeating-linear-gradient(45deg, var(--separator) 0 4px, transparent 4px 8px), var(--sc-soft);
+    repeating-linear-gradient(45deg, var(--separator) 0 4px, transparent 4px 8px), var(--surface-secondary);
 }
 
 .heatReadout {
@@ -197,7 +197,7 @@
 }
 
 .heatReadoutValue {
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-bold);
   font-variant-numeric: tabular-nums;
@@ -205,14 +205,14 @@
 }
 
 .heatReadoutUnit {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: 0.72em;
   font-weight: var(--sc-weight-medium);
   white-space: nowrap;
 }
 
 .heatReadoutWhere {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   min-inline-size: 0;
   overflow-wrap: anywhere;
@@ -236,7 +236,7 @@
   display: flex;
   justify-content: space-between;
   gap: var(--sc-sp-2);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-2xs);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
@@ -258,7 +258,7 @@
 .heatLegendNote {
   display: flex;
   justify-content: center;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-2xs);
 }
 
@@ -276,20 +276,20 @@
   border-radius: 2px;
   background:
     repeating-linear-gradient(45deg, var(--sc-line-strong) 0 1.5px, transparent 1.5px 4px),
-    var(--sc-soft);
+    var(--surface-secondary);
 }
 
 .heatTableDetails summary {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--sc-control-small);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   cursor: pointer;
 }
 
 .heatTableDetails summary:hover {
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 
 .heatTableDetails[open] summary {

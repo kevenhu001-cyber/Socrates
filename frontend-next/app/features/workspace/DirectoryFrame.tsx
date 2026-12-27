@@ -23,11 +23,17 @@ export function DirectorySearch({
   value,
   onChange,
   className,
+  inputRef,
+  inputProps,
+  trailing,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  inputRef?: React.Ref<HTMLInputElement>;
+  inputProps?: ComponentProps<typeof SearchField.Input>;
+  trailing?: ReactNode;
 }) {
   return (
     <SearchField
@@ -38,8 +44,16 @@ export function DirectorySearch({
     >
       <SearchField.Group>
         <SearchField.SearchIcon />
-        <SearchField.Input placeholder={label} autoComplete="off" />
+        <SearchField.Input
+          ref={inputRef}
+          placeholder={label}
+          autoComplete="off"
+          enterKeyHint="search"
+          maxLength={255}
+          {...inputProps}
+        />
         <SearchField.ClearButton />
+        {trailing}
       </SearchField.Group>
     </SearchField>
   );

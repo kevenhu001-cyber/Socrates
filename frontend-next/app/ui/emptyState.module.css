@@ -34,9 +34,9 @@
   height: 3rem;
   margin-block-end: var(--sc-sp-1);
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-soft);
-  color: var(--sc-dimmed);
+  border-radius: var(--radius-xl);
+  background: var(--surface-secondary);
+  color: var(--muted);
 }
 
 .root[data-size='panel'] > .icon {
@@ -44,7 +44,7 @@
   height: 2.5rem;
   margin-block-end: 0;
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
 }
 
 .title {
@@ -61,7 +61,7 @@
 
 .hint {
   max-inline-size: 38ch;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
   text-wrap: pretty;

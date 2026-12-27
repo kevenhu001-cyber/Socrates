@@ -19,8 +19,8 @@ const SimulationField = lazy(() => import('./SimulationField'));
    expression; these components lay out numbers, paths, fields and notes. */
 
 const SCENE_COLORS: Record<string, string> = {
-  ink: 'var(--sc-text)',
-  muted: 'var(--sc-dimmed)',
+  ink: 'var(--foreground)',
+  muted: 'var(--muted)',
   blue: 'var(--sc-data-1)',
   orange: 'var(--sc-data-4)',
   red: 'var(--sc-data-5)',

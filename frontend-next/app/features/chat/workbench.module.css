@@ -1,12 +1,12 @@
 .panel {
-  --sc-focus: var(--sc-dimmed);
+  --sc-focus: var(--muted);
   min-width: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--sc-panel);
-  color: var(--sc-text);
+  background: var(--surface);
+  color: var(--foreground);
   border-inline-start: 1px solid var(--separator);
   font-size: var(--sc-fs-base);
   container-type: inline-size;
@@ -56,15 +56,15 @@
   min-width: 0;
   min-height: calc(var(--sc-control) - var(--sc-sp-0-5));
   gap: var(--sc-sp-0-5);
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
   padding-inline: var(--sc-sp-2-5) var(--sc-sp-1);
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out),
+    color var(--sc-motion-fast) var(--ease-out);
 }
 .tab > button:last-child {
   opacity: 0;
-  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  transition: opacity var(--sc-motion-fast) var(--ease-out);
 }
 .tab:is(:hover, :focus-within, [data-active]) > button:last-child {
   opacity: 1;
@@ -86,13 +86,13 @@
 }
 .tabSelect svg {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .tab:hover {
   background: var(--fill-hover);
 }
 .tab[data-active] {
-  background: var(--sc-active);
+  background: var(--default-hover);
 }
 .body {
   flex: 1;
@@ -147,7 +147,7 @@
   min-height: var(--sc-control-small);
   margin: 0;
   padding-inline: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-normal);
@@ -158,8 +158,8 @@
   flex: none;
   min-height: var(--sc-control-small);
   padding-inline: var(--sc-sp-2-5);
-  border-radius: var(--sc-radius-row);
-  color: var(--sc-dimmed);
+  border-radius: var(--radius);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
   text-decoration: none;
@@ -167,7 +167,7 @@
 }
 .manage:hover {
   background: var(--fill-hover);
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .list {
   display: flex;
@@ -184,7 +184,7 @@
   flex: none;
 }
 .action > svg {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .action span {
   min-width: 0;
@@ -194,13 +194,13 @@
 }
 .action .check {
   margin-inline-start: auto;
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .hit:hover {
   background: var(--fill-hover);
 }
 .action[aria-pressed='true'] {
-  background: var(--sc-active);
+  background: var(--default-hover);
 }
 .hit {
   display: grid;
@@ -208,7 +208,7 @@
   width: 100%;
   padding: var(--sc-sp-2-5);
   border: 0;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -221,7 +221,7 @@
 }
 .hit small,
 .directory a {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .directory > a {
   align-self: start;
@@ -275,9 +275,9 @@
   .manage,
   .hit {
     transition:
-      background-color var(--sc-motion-fast) var(--sc-ease-out),
-      color var(--sc-motion-fast) var(--sc-ease-out),
-      border-color var(--sc-motion-fast) var(--sc-ease-out);
+      background-color var(--sc-motion-fast) var(--ease-out),
+      color var(--sc-motion-fast) var(--ease-out),
+      border-color var(--sc-motion-fast) var(--ease-out);
   }
 }
 @media (hover: none), (pointer: coarse) {
@@ -300,15 +300,15 @@
   top: -14px;
   z-index: 1;
   padding-block: 6px;
-  background: var(--sc-panel);
+  background: var(--surface);
 }
 .screen {
   position: relative;
   cursor: crosshair;
   aspect-ratio: 3 / 2;
   overflow: hidden;
-  border-radius: var(--sc-radius-row);
-  box-shadow: 0 0 0 1px var(--sc-line);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1px var(--border);
 }
 .screen img {
   display: block;

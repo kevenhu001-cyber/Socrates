@@ -19,7 +19,7 @@
   display: block;
   margin: 0;
   padding: 10px 24px;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
 }
 .paletteEmptyHint {
@@ -34,7 +34,7 @@
 .paletteSection {
   margin: 0;
   padding: 8px 24px;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-regular);
   line-height: 20px;
@@ -58,12 +58,12 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
 }
 .paletteHit mark {
   padding: 0 1px;
-  border-radius: var(--sc-radius-compact);
+  border-radius: var(--radius-md);
   background: var(--sc-nav-active);
   color: inherit;
 }
@@ -116,7 +116,7 @@
   line-height: var(--sc-leading-normal);
 }
 .paletteInput::placeholder {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   opacity: 1;
 }
 .paletteClose svg {

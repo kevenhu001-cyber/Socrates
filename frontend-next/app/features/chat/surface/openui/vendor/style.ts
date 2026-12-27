@@ -47,10 +47,10 @@ export const toOption = (o: Option) => (typeof o === 'string' ? { value: o, labe
 const STATUS = ['info', 'success', 'warning', 'danger', 'purple', 'pink'] as const;
 const FOREGROUND: Record<string, string> = {
   ink: 'var(--foreground)',
-  muted: 'var(--sc-dimmed)',
+  muted: 'var(--muted)',
   faint: 'var(--muted)',
-  canvas: 'var(--sc-canvas)',
-  surface: 'var(--sc-panel)',
+  canvas: 'var(--background)',
+  surface: 'var(--surface)',
   ...Object.fromEntries(STATUS.map((s) => [s, `var(--sc-tone-${s})`])),
   ...Object.fromEntries(
     Array.from({ length: 6 }, (_, i) => [`chart${i + 1}`, `var(--sc-data-${i + 1})`]),
@@ -58,9 +58,9 @@ const FOREGROUND: Record<string, string> = {
 };
 const BACKGROUND: Record<string, string> = {
   ...FOREGROUND,
-  surface: 'var(--sc-panel)',
-  'surface-strong': 'var(--sc-float)',
-  border: 'var(--sc-line)',
+  surface: 'var(--surface)',
+  'surface-strong': 'var(--overlay)',
+  border: 'var(--border)',
   ...Object.fromEntries(STATUS.map((s) => [s, `var(--sc-tone-${s}-soft)`])),
 };
 

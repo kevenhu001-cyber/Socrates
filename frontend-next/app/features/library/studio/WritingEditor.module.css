@@ -8,7 +8,7 @@
   margin-inline: auto;
   padding: var(--sc-sp-3);
   gap: var(--sc-sp-2);
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .body {
   flex: 1;
@@ -17,7 +17,7 @@
   resize: none;
   padding: var(--sc-sp-3-5);
   border: 0;
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
   font: 400 1rem/1.7 var(--sc-font-ui);
   color: inherit;
   background: transparent;
@@ -25,11 +25,11 @@
   overscroll-behavior: contain;
 }
 .body:focus-visible {
-  outline: 1px solid var(--sc-line);
+  outline: 1px solid var(--border);
 }
 .body::selection {
   color: inherit;
-  background: color-mix(in srgb, var(--sc-text) 16%, transparent);
+  background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
 .error {
   color: var(--danger-soft-foreground, var(--danger-soft-foreground));
@@ -46,7 +46,7 @@
   padding-block-start: var(--sc-sp-2);
 }
 .toolbar > span {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   margin-inline-end: auto;
   font-size: var(--sc-fs-sm);
 }
@@ -63,16 +63,16 @@
   background: transparent;
 }
 .instruction:focus-visible {
-  outline: 1px solid var(--sc-line);
+  outline: 1px solid var(--border);
   border-color: transparent;
 }
 .instruction::placeholder {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .proposal {
   padding: var(--sc-sp-3) var(--sc-sp-4);
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-soft);
+  border-radius: var(--radius-xl);
+  background: var(--surface-secondary);
   max-height: min(26dvh, 14rem);
   overflow-y: auto;
   overflow-wrap: anywhere;
@@ -80,7 +80,7 @@
 .proposal strong {
   font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-medium);
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .proposal p {
   margin: var(--sc-sp-1-5) 0 0;

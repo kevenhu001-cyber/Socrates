@@ -20,10 +20,10 @@
   min-height: 4rem;
   padding: var(--sc-sp-2) var(--sc-sp-2-5);
   border-bottom: 1px solid var(--separator);
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   color: inherit;
   text-decoration: none;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 
 .row:last-child {
@@ -36,7 +36,7 @@
   flex: none;
   width: 2.5rem;
   height: 2.5rem;
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 
 /* The launcher glyph artwork is shared across form factors (one entry, one
@@ -60,7 +60,7 @@
 
 .description {
   overflow: hidden;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -87,8 +87,8 @@
   padding-inline: var(--sc-sp-4);
   border: 0;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-phone-card, var(--sc-soft));
-  color: var(--sc-dimmed);
+  background: var(--sc-phone-card, var(--surface-secondary));
+  color: var(--muted);
   font: inherit;
   font-size: var(--sc-fs-ui);
   cursor: pointer;
@@ -97,12 +97,12 @@
 .searchPill svg {
   position: absolute;
   inset-inline-start: 1.1rem;
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .chevron {
-    transition: translate var(--sc-motion-fast) var(--sc-ease-out);
+    transition: translate var(--sc-motion-fast) var(--ease-out);
   }
   .row:hover .chevron {
     translate: 2px 0;
@@ -116,7 +116,7 @@
 }
 
 .row:active {
-  background: var(--sc-active);
+  background: var(--default-hover);
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
@@ -155,8 +155,8 @@
     aspect-ratio: 1.62;
     padding: var(--sc-sp-3) var(--sc-sp-3) var(--sc-sp-3);
     border: 0;
-    border-radius: var(--sc-radius-dialog);
-    background: var(--sc-phone-card, var(--sc-soft));
+    border-radius: var(--radius-xl);
+    background: var(--sc-phone-card, var(--surface-secondary));
   }
 
   .description,

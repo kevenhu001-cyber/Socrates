@@ -3,14 +3,14 @@
   max-width: calc(100vw - 24px);
   max-height: min(28rem, 65dvh);
   overflow-y: auto;
-  border-radius: var(--sc-radius-menu);
+  border-radius: var(--radius-xl);
   border-color: var(--separator);
-  background: var(--sc-float);
-  box-shadow: var(--sc-shadow-menu-compact);
+  background: var(--overlay);
+  box-shadow: var(--overlay-shadow);
 }
 .outputItem:is(.outputItem) {
   min-height: 36px;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   font-size: var(--sc-fs-md);
 }
 .outputItem[data-hovered] {
@@ -18,7 +18,7 @@
 }
 .fileType {
   font-size: var(--sc-fs-xs);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   white-space: nowrap;
 }
 
@@ -31,7 +31,7 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--sc-canvas);
+  background: var(--background);
 }
 .bar {
   display: flex;

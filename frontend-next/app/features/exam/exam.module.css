@@ -9,7 +9,7 @@
 
 .intro {
   margin: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-ui);
   line-height: 1.6;
 }
@@ -28,7 +28,7 @@
 
 .sectionTitle {
   margin: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-medium);
   line-height: 1.45;
@@ -44,7 +44,7 @@
   /* The vendored disabled gray (#5d5d5d on dark) reads at ~3.2:1, hiding the
      primary action until the form is valid. The dimmed token keeps it visibly
      inactive yet legible in both schemes. */
-  --color-text-disabled: var(--sc-dimmed);
+  --color-text-disabled: var(--muted);
 }
 
 .progress {
@@ -70,7 +70,7 @@
   gap: 8px;
   margin-block: 12px;
   padding: 10px 12px;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
   background: var(--fill-hover);
 }
 
@@ -102,7 +102,7 @@
 }
 
 .modelLabel {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-medium);
   line-height: 1.45;

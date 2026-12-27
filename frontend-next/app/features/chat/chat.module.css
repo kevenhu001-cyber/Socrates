@@ -5,7 +5,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--sc-canvas);
+  background: var(--background);
 }
 
 .threadHeader {
@@ -43,12 +43,12 @@
   min-height: var(--sc-control-touch);
   padding-inline: var(--sc-sp-2-5);
   border: 0;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
   background: transparent;
-  color: var(--sc-text);
+  color: var(--foreground);
   font: inherit;
   cursor: pointer;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 .threadTitleButton:is(:hover, :focus-visible, [aria-expanded='true']) {
   background: var(--fill-hover);
@@ -89,15 +89,15 @@
   min-height: var(--sc-control-touch);
   padding-inline: 8px;
   border: 0;
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
   background: transparent;
-  color: var(--sc-text);
+  color: var(--foreground);
   font: inherit;
   cursor: pointer;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 .mobileThreadTitleButton:is(:hover, :focus-visible, [aria-expanded='true']) {
-  background: color-mix(in srgb, var(--sc-text) 8%, transparent);
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 .mobileThreadTitleText {
   min-width: 0;
@@ -110,7 +110,7 @@
 }
 .mobileThreadTitleButton > svg {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 /* Generated-file access can add a second trailing action. Keep the centred
    title inside the narrower safe lane instead of letting it slide beneath
@@ -125,7 +125,7 @@
   margin-inline-start: auto;
   padding-inline: 2px;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-panel);
+  background: var(--surface);
   box-shadow: var(--sc-pill-shadow);
 }
 @media (max-width: 23em) {
@@ -172,7 +172,7 @@
   scroll-padding-block: 1rem 7rem;
   scrollbar-gutter: stable both-edges;
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--sc-text) 16%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 16%, transparent) transparent;
 }
 
 .viewport:not([data-empty]) {
@@ -238,7 +238,7 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .homeTitle:not([data-mode-entrance]) {
-    animation: global(sc-fade-in) var(--sc-motion-standard) var(--sc-ease-out);
+    animation: global(sc-fade-in) var(--sc-motion-standard) var(--ease-out);
   }
 }
 
@@ -259,7 +259,7 @@
   letter-spacing: normal;
   font-family: var(--sc-font-display);
   font-weight: var(--sc-weight-medium);
-  color: var(--sc-text);
+  color: var(--foreground);
   text-wrap: balance;
 }
 
@@ -582,7 +582,7 @@
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 .directivePrefix:hover {
   background: color-mix(in srgb, var(--sc-link) 20%, transparent);
@@ -603,7 +603,7 @@
   inset: -9px -4px;
 }
 .directivePrefix:focus-visible {
-  outline: 2px solid var(--sc-focus);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 @media (forced-colors: active) {
@@ -639,20 +639,20 @@
 }
 .shareLinkRow {
   padding: var(--sc-sp-1) var(--sc-sp-1) var(--sc-sp-1) var(--sc-sp-3);
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
 }
 .shareLinkRow .openShare {
   display: inline-flex;
   align-items: center;
   gap: var(--sc-sp-2);
   min-block-size: var(--sc-control);
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-sm);
 }
 .openShare svg {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .composerModel {
@@ -704,7 +704,7 @@
   min-width: 0;
   height: 32px;
   margin-inline: 4px;
-  color: var(--sc-text);
+  color: var(--foreground);
   opacity: 0.5;
   /* Mask gradients use only their alpha channel; color-mix keeps the partial
      stops out of the structural color palette. */
@@ -725,7 +725,7 @@
   padding: 0;
 }
 .voiceBar .voiceBarButton {
-  color: var(--sc-text);
+  color: var(--foreground);
   box-shadow: inset 0 0 0 1px var(--border);
 }
 .voiceBar .voiceBarConfirm {
@@ -745,7 +745,7 @@
 .voiceReview {
   flex: 1;
   min-width: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
 }
 .voiceBarPending {
@@ -761,7 +761,7 @@
   align-items: center;
   min-height: 52px;
   padding: 7px;
-  border-radius: var(--sc-radius-composer);
+  border-radius: var(--radius-xl);
   background: var(--surface-secondary);
   border-color: transparent;
 }
@@ -832,7 +832,7 @@
   padding-inline: var(--sc-sp-3-5) var(--sc-sp-3);
   border-radius: inherit;
   background: transparent;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 .composerModelThinking {
   flex: none;
@@ -852,8 +852,8 @@
 }
 .composerModelChevron {
   flex: none;
-  color: var(--sc-dimmed);
-  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+  color: var(--muted);
+  transition: transform var(--sc-motion-fast) var(--ease-out);
 }
 .composerModelTrigger[aria-expanded='true'] .composerModelChevron {
   transform: rotate(180deg);
@@ -867,10 +867,10 @@
   white-space: nowrap;
 }
 .effortHeading {
-  border-top: 1px solid var(--sc-line);
+  border-top: 1px solid var(--border);
   margin-top: var(--sc-sp-1);
   padding: var(--sc-sp-3) var(--sc-sp-2) var(--sc-sp-1);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
 }
 .effortTrack {
@@ -889,7 +889,7 @@
   text-align: center;
 }
 .effortLabels [data-active] {
-  color: var(--sc-text);
+  color: var(--foreground);
   font-weight: var(--sc-weight-medium);
 }
 @media (forced-colors: active) {
@@ -902,11 +902,11 @@
 }
 
 .sendButton {
-  --button-ring-color: var(--sc-focus);
-  --button-bg: var(--sc-text);
-  --button-bg-hover: color-mix(in srgb, var(--sc-text) 86%, var(--sc-canvas));
-  --button-bg-pressed: color-mix(in srgb, var(--sc-text) 74%, var(--sc-canvas));
-  --button-fg: var(--sc-canvas);
+  --button-ring-color: var(--focus);
+  --button-bg: var(--accent);
+  --button-bg-hover: var(--accent-hover);
+  --button-bg-pressed: var(--accent-hover);
+  --button-fg: var(--accent-foreground);
 }
 .sendControl .sendButton {
   width: 36px;
@@ -925,10 +925,10 @@
   flex: none;
   width: min(100%, 14rem);
   min-height: 64px;
-  border-radius: var(--sc-radius-menu);
-  background: color-mix(in srgb, var(--sc-composer-bg) 96%, var(--sc-text));
-  box-shadow: inset 0 0 0 1px var(--sc-line);
-  color: var(--sc-text);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--sc-composer-bg) 96%, var(--foreground));
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--foreground);
 }
 
 .attachmentCard :is(button, .attachmentBody) {
@@ -962,7 +962,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   line-height: var(--sc-leading-snug);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   font-weight: var(--sc-weight-regular);
 }
@@ -1010,18 +1010,18 @@
   display: grid;
   place-items: center;
   border-radius: var(--sc-radius-pill);
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .attachmentRemove svg {
   box-sizing: content-box;
   border-radius: var(--sc-radius-pill);
   padding: 3px;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 .attachmentRemove:is(:focus-visible, :hover) svg {
-  background: var(--sc-active);
-  color: var(--sc-text);
+  background: var(--default-hover);
+  color: var(--foreground);
 }
 .attachmentCard[data-attachment-image] .attachmentRemove svg {
   color: white;
@@ -1073,10 +1073,10 @@
   margin-inline-start: auto;
   margin-block: var(--sc-sp-1-5) 0;
   padding: var(--sc-sp-1) var(--sc-sp-1) var(--sc-sp-1) 0.7rem;
-  border: 1px solid var(--sc-line);
+  border: 1px solid var(--border);
   border-radius: var(--sc-radius-pill);
-  box-shadow: var(--sc-shadow-float);
-  --chat-glass-base: var(--sc-panel);
+  box-shadow: var(--overlay-shadow);
+  --chat-glass-base: var(--surface);
   background-color: var(--chat-glass-base);
 }
 
@@ -1086,7 +1086,7 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .findBar {
-    animation: find-in var(--sc-motion-fast) var(--sc-ease-out);
+    animation: find-in var(--sc-motion-fast) var(--ease-out);
   }
 }
 
@@ -1098,7 +1098,7 @@
 
 .findIcon {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .findInput {
@@ -1123,7 +1123,7 @@
   flex: none;
   max-width: 9rem;
   overflow: hidden;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1170,9 +1170,9 @@
   margin-inline-start: auto;
   padding: var(--sc-sp-2-5) var(--sc-sp-4);
   line-height: var(--sc-leading-normal);
-  border-radius: var(--sc-radius-bubble);
-  background: var(--accent-soft);
-  color: var(--foreground);
+  border-radius: var(--radius-2xl);
+  background: var(--sc-bubble);
+  color: var(--sc-bubble-text);
   font-size: var(--sc-fs-base);
   white-space: pre-wrap;
 }
@@ -1258,9 +1258,9 @@
   margin-inline: var(--sc-sp-0-5);
   padding-inline: var(--sc-sp-1);
   vertical-align: baseline;
-  border-radius: var(--sc-radius-control);
-  background: var(--sc-soft);
-  color: var(--sc-dimmed);
+  border-radius: var(--field-radius);
+  background: var(--surface-secondary);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   line-height: var(--sc-leading-snug);
   text-decoration: none;
@@ -1285,7 +1285,7 @@
   block-size: var(--pill-height);
   gap: var(--sc-sp-1);
   padding-inline: var(--sc-sp-1-5);
-  background: var(--sc-soft);
+  background: var(--surface-secondary);
   border-radius: var(--sc-radius-pill);
   white-space: nowrap;
 }
@@ -1324,8 +1324,8 @@
   }
 }
 .markdown .citationLink:is(:hover, :focus-visible) [data-citation-pill] {
-  color: var(--sc-text);
-  background: var(--sc-active);
+  color: var(--foreground);
+  background: var(--default-hover);
 }
 /* Assistant prose links use the reference inline-mention treatment: accent
    medium-weight text at rest, with a fine dashed underline only on hover. */
@@ -1370,22 +1370,22 @@
 .markdown :where(kbd, samp) {
   padding: 0.1em 0.38em;
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-compact);
-  background: var(--sc-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-secondary);
   font-family: var(--sc-font-mono);
   font-size: 0.85em;
 }
 .markdown mark {
   padding: 0 0.14em;
-  border-radius: var(--sc-radius-compact);
-  background: color-mix(in srgb, var(--sc-action) 18%, transparent);
-  color: var(--sc-text);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--foreground);
 }
 /* Transcript markdown: H2 20/28 at 600, 16/26 body
    headings below it, lists 26px from the reading edge with no marker dimming. */
 .markdown :where(h1, h2, h3, h4, h5, h6) {
   margin-block: var(--sc-sp-4) 0;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-weight: var(--sc-weight-bold);
   letter-spacing: normal;
   scroll-margin-block-start: var(--sc-sp-8);
@@ -1478,8 +1478,8 @@
   vertical-align: -2px;
   border: 1px solid var(--sc-line-strong);
   border-radius: 4px;
-  color: var(--sc-text);
-  box-shadow: var(--sc-shadow-xs);
+  color: var(--foreground);
+  box-shadow: var(--surface-shadow);
   cursor: default;
 }
 .taskCheckbox[data-state='checked'] {
@@ -1592,7 +1592,7 @@
   border-radius: var(--sc-radius-circle);
   background: currentColor;
   opacity: 0;
-  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  transition: opacity var(--sc-motion-fast) var(--ease-out);
 }
 .message[data-author='assistant']
   .markdown[aria-busy='true']
@@ -1616,7 +1616,7 @@
   scrollbar-color: transparent transparent;
 }
 .markdown :is(pre, .tableScroll, :global(.katex-display))[data-scrolling] {
-  scrollbar-color: color-mix(in srgb, var(--sc-text) 16%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 16%, transparent) transparent;
 }
 /* Safari only learned scrollbar-color in 26.2; everywhere older the
    pseudo-elements below paint the same hidden-until-scrolled bar. */
@@ -1635,14 +1635,14 @@
     .tableScroll,
     :global(.katex-display)
   )[data-scrolling]::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--sc-text) 16%, transparent);
+  background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
 .markdown pre {
   margin: 0;
   padding: var(--sc-sp-3-5) var(--sc-sp-4);
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
   background: var(--sc-code);
-  color: var(--sc-text);
+  color: var(--foreground);
   font-family: var(--sc-font-mono);
   font-size: var(--sc-fs-md);
   line-height: 1.6;
@@ -1651,7 +1651,7 @@
   display: inline;
   padding: 1px 6px;
   border: 0;
-  border-radius: var(--sc-radius-inline-code);
+  border-radius: var(--radius-md);
   background: var(--fill);
   color: inherit;
   font-family: var(--sc-font-mono);
@@ -1703,13 +1703,13 @@
   padding: 2px;
   border: 0;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-canvas);
+  background: var(--background);
   box-shadow:
     0 0 0 1px var(--table-action-ring),
     0 1px 2px -1px rgb(0 0 0 / 8%);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  transition: opacity var(--sc-motion-fast) var(--ease-out);
 }
 :global([data-theme='dark']) .tableActionsPill {
   --table-action-ring: rgb(255 255 255 / 15%);
@@ -1738,10 +1738,10 @@
 }
 .tableAction:hover {
   background: var(--fill-hover);
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .tableAction[data-copy-status='copied'] {
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .tableInner {
   flex-shrink: 0;
@@ -1772,7 +1772,7 @@
 .tablePreview {
   max-width: min(70rem, 100%);
   overflow: hidden;
-  background: var(--sc-float);
+  background: var(--overlay);
 }
 .tablePreviewBody {
   display: flex;
@@ -1858,7 +1858,7 @@
 .markdown img {
   max-width: 100%;
   height: auto;
-  border-radius: var(--sc-radius-image);
+  border-radius: var(--radius-2xl);
   vertical-align: middle;
 }
 .markdownImage {
@@ -1867,7 +1867,7 @@
   object-fit: contain;
 }
 .markdown :global(.katex) {
-  color: var(--sc-text);
+  color: var(--foreground);
   text-rendering: auto;
 }
 .markdown :global(.katex-display) {
@@ -1885,7 +1885,7 @@
   font-size: 0.9em;
 }
 .markdown :global(.katex-display) :global(.tag) {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .edit {
@@ -1894,11 +1894,11 @@
   width: 100%;
   min-width: 0;
   padding: 12px;
-  border-radius: var(--sc-radius-bubble);
+  border-radius: var(--radius-2xl);
   background: var(--surface-secondary);
-  color: var(--sc-text);
-  --color-background-primary-solid: var(--sc-text);
-  --color-text-primary-solid: var(--sc-canvas);
+  color: var(--foreground);
+  --color-background-primary-solid: var(--foreground);
+  --color-text-primary-solid: var(--background);
 }
 
 .editInput {
@@ -1924,7 +1924,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .edit {
-    animation: greeting-in var(--sc-motion-fast) var(--sc-ease-out);
+    animation: greeting-in var(--sc-motion-fast) var(--ease-out);
   }
 }
 
@@ -1936,8 +1936,8 @@
       opacity: 0;
       interpolate-size: allow-keywords;
       transition:
-        block-size var(--sc-motion-overlay) var(--sc-ease-out),
-        opacity var(--sc-motion-fast) var(--sc-ease-out),
+        block-size var(--sc-motion-overlay) var(--ease-out),
+        opacity var(--sc-motion-fast) var(--ease-out),
         content-visibility var(--sc-motion-overlay) allow-discrete;
     }
     .surfaceAccordionItem[open]::details-content {
@@ -1958,7 +1958,7 @@
 }
 .toolMark {
   flex: none;
-  border-radius: var(--sc-radius-compact);
+  border-radius: var(--radius-md);
   background: var(--sc-paper);
   object-fit: contain;
 }
@@ -1974,7 +1974,7 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .sourceList > li {
-    animation: rich-content-in var(--sc-motion-overlay) var(--sc-ease-out) backwards;
+    animation: rich-content-in var(--sc-motion-overlay) var(--ease-out) backwards;
   }
   .sourceList > li:nth-child(2) {
     animation-delay: var(--sc-motion-source-stagger);
@@ -1990,10 +1990,10 @@
   overflow: hidden;
   inline-size: 18px;
   block-size: 18px;
-  background: var(--sc-panel);
-  border: 1px solid var(--sc-line);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--sc-radius-circle);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-2xs);
   font-weight: var(--sc-weight-bold);
 }
@@ -2006,19 +2006,19 @@
 .sourcesPopover.sourcesPopover {
   padding: var(--sc-sp-1-5);
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-dialog);
-  background: var(--sc-float);
+  border-radius: var(--radius-xl);
+  background: var(--overlay);
   box-shadow: var(--overlay-shadow);
 }
 .sourcesPopoverTitle {
   padding: var(--sc-sp-1-5) var(--sc-sp-2) var(--sc-sp-2);
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
 }
 .sourcesPopover .sourceScroll {
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
 }
 
 /* Expanded evidence stays a preview inside the answer: enough rows to scan and
@@ -2060,10 +2060,10 @@
   max-width: 100%;
   min-height: var(--sc-control-small);
   padding-inline: var(--sc-sp-2);
-  border-radius: var(--sc-radius-control);
-  color: var(--sc-text);
+  border-radius: var(--field-radius);
+  color: var(--foreground);
   text-decoration: none;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 .sourceCopy {
   display: flex;
@@ -2089,7 +2089,7 @@
   font-weight: var(--sc-weight-medium);
 }
 .sourceHost {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   overflow-wrap: anywhere;
 }
@@ -2100,8 +2100,8 @@
 }
 @media (hover: hover) {
   .sourceLink:hover {
-    background-color: var(--sc-active);
-    color: var(--sc-text);
+    background-color: var(--default-hover);
+    color: var(--foreground);
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
@@ -2115,7 +2115,7 @@
   display: block;
   min-block-size: 24px;
   min-width: 0;
-  border-radius: var(--sc-radius-menu);
+  border-radius: var(--radius-xl);
   background: var(--sc-skeleton-base);
 }
 .toolPending[data-compact] {
@@ -2123,14 +2123,14 @@
 }
 .toolPending[data-chart] {
   min-block-size: clamp(12rem, 42vw, 21rem);
-  border-radius: var(--sc-radius-figure);
+  border-radius: var(--radius-xl);
 }
 /* Use the same baseline as the first line of answer prose. */
 .waiting {
   display: flex;
   align-items: center;
   min-block-size: 32px;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .waiting > span {
   color: inherit;
@@ -2142,15 +2142,15 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .waiting {
-    animation: global(sc-fade-in) var(--sc-motion-standard) var(--sc-ease-out)
+    animation: global(sc-fade-in) var(--sc-motion-standard) var(--ease-out)
       var(--sc-loading-delay) both;
   }
   .waiting > .waitingText {
     background: linear-gradient(
         100deg,
-        var(--sc-dimmed) 35%,
-        var(--sc-text) 50%,
-        var(--sc-dimmed) 65%
+        var(--muted) 35%,
+        var(--foreground) 50%,
+        var(--muted) 65%
       )
       0 0 / 200% 100%;
     -webkit-background-clip: text;
@@ -2174,7 +2174,7 @@
   flex-wrap: wrap;
   gap: var(--sc-sp-1-5) var(--sc-sp-3);
   margin-block: var(--sc-sp-2-5) var(--sc-sp-0-5);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
   overflow-wrap: anywhere;
@@ -2201,7 +2201,7 @@
   font-size: var(--sc-fs-base);
   line-height: 1.5;
   opacity: 1;
-  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  transition: opacity var(--sc-motion-fast) var(--ease-out);
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .bottom {
@@ -2231,7 +2231,7 @@
 }
 .messageActionMenu .threadMenuTitle {
   padding: var(--sc-sp-1) var(--sc-sp-2-5);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 .turnMenu.turnMenu:not([data-conversation-menu]) {
@@ -2242,7 +2242,7 @@
 }
 .turnMenu .replyMenuTime {
   padding: var(--sc-sp-2) var(--sc-sp-2-5) var(--sc-sp-1);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-ui);
   line-height: var(--sc-leading-snug);
 }
@@ -2253,19 +2253,19 @@
   border-radius: var(--sc-radius-circle);
   font-size: var(--sc-fs-base);
   line-height: 1.5;
-  --button-fg: var(--turn-action-ink, var(--sc-dimmed));
+  --button-fg: var(--turn-action-ink, var(--muted));
   --button-bg-hover: var(--fill-hover);
-  --button-bg-pressed: var(--sc-active);
+  --button-bg-pressed: var(--default-hover);
 }
 .bottom button[aria-expanded='true'],
 .bottom button[aria-pressed='true'] {
-  --button-fg: var(--sc-text);
-  --button-bg-hover: var(--sc-active);
+  --button-fg: var(--foreground);
+  --button-bg-hover: var(--default-hover);
 }
 /* The overflow trigger sits one ink step below the primary actions,
    matching the reference action row. */
 .bottom .moreAction {
-  --button-fg: var(--sc-dimmed);
+  --button-fg: var(--muted);
 }
 .bottom .moreAction svg {
   width: 16px;
@@ -2302,7 +2302,7 @@
   white-space: nowrap;
 }
 .bottom .responseSourcesTrigger:is(:hover, [aria-expanded='true']) {
-  color: var(--sc-text);
+  color: var(--foreground);
   background: var(--fill-hover);
 }
 .versionGroup {
@@ -2312,7 +2312,7 @@
   gap: var(--sc-sp-0-5);
   margin-inline-start: var(--sc-sp-1);
   border-radius: var(--sc-radius-pill);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -2363,13 +2363,13 @@
   bottom: 0;
   margin-block-start: auto;
   padding-block: var(--sc-sp-2) max(26px, env(safe-area-inset-bottom));
-  background-color: var(--sc-canvas);
+  background-color: var(--background);
 }
 
 @media (min-width: 48em) {
   .thread {
     --chat-ink: var(--foreground);
-    background: var(--sc-canvas);
+    background: var(--background);
   }
   .footer {
     padding-block-end: max(var(--sc-sp-6), env(safe-area-inset-bottom));
@@ -2392,7 +2392,7 @@
     color: var(--chat-ink);
   }
   .threadActions button[aria-pressed='false'] {
-    color: var(--sc-dimmed);
+    color: var(--muted);
   }
   .threadActions svg {
     width: 20px;
@@ -2459,12 +2459,12 @@
   border-radius: 9999px;
   background: transparent;
   box-shadow: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: 16px;
   font-weight: 400;
   line-height: 24px;
   cursor: pointer;
-  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  transition: opacity var(--sc-motion-fast) var(--ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
   .scrollToBottom {
@@ -2479,19 +2479,19 @@
   inline-size: var(--sc-control-small);
   block-size: var(--sc-control-small);
   padding: 0;
-  border: 1px solid var(--sc-line);
+  border: 1px solid var(--border);
   border-radius: var(--sc-radius-circle);
-  background: var(--sc-panel);
-  color: var(--sc-text);
+  background: var(--surface);
+  color: var(--foreground);
   box-shadow: 0 2px 4px -1px rgb(0 0 0 / 8%);
   pointer-events: none;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 .scrollToBottom:not(:disabled):is(:hover, :focus-visible) .scrollToBottomChip {
-  background: var(--sc-float);
+  background: var(--overlay);
 }
 .scrollToBottom:not(:disabled):active .scrollToBottomChip {
-  background: var(--sc-active);
+  background: var(--default-hover);
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .scrollToBottom {
@@ -2547,7 +2547,7 @@
     padding-block-end: max(var(--sc-sp-4), env(safe-area-inset-bottom));
   }
   .thread .figureCard {
-    border-radius: var(--sc-radius-menu);
+    border-radius: var(--radius-xl);
   }
   .viewport {
     scrollbar-gutter: auto;
@@ -2687,9 +2687,9 @@
   padding: var(--sc-sp-1) var(--sc-sp-2-5) var(--sc-sp-1) var(--sc-sp-4);
   border: 1px solid var(--separator);
   border-block-end: 0;
-  border-radius: var(--sc-radius-figure) var(--sc-radius-figure) 0 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   background: var(--sc-code);
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-medium);
 }
@@ -2714,7 +2714,7 @@
   flex: none;
 }
 .codeLanguage {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .codeHeader .codeAction[data-compact] {
@@ -2727,12 +2727,12 @@
   min-block-size: var(--sc-control-small);
   padding-inline: var(--sc-sp-1-5);
   border: 0;
-  border-radius: var(--sc-radius-compact);
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--sc-text);
+  color: var(--foreground);
   font: inherit;
   cursor: pointer;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .codeHeader .codeAction[data-compact] {
@@ -2754,15 +2754,15 @@
   padding: 0 6px 0 var(--sc-sp-4);
   border: 1px solid var(--separator);
   border-block-end: 0;
-  border-radius: var(--sc-radius-code-block) var(--sc-radius-code-block) 0 0;
+  border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
   background-color: var(--surface);
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
   line-height: 20px;
 }
 .markdown .codeHeader .codeLanguage {
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
 }
@@ -2772,16 +2772,16 @@
   min-block-size: var(--sc-control);
   padding-inline: 0;
   border-radius: var(--sc-radius-pill);
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .markdown .codeHeader .codeAction[data-copy-status='copied'] {
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .markdown .codeHeader .codeRunAction[data-compact] {
   gap: var(--sc-sp-1);
   min-inline-size: 0;
   padding: 0 var(--sc-sp-3);
-  border: 1px solid var(--sc-line);
+  border: 1px solid var(--border);
   border-radius: var(--sc-radius-pill);
   cursor: default;
   opacity: 0.4;
@@ -2809,8 +2809,8 @@
   border-block-start: 0;
   border-start-start-radius: 0;
   border-start-end-radius: 0;
-  border-end-start-radius: var(--sc-radius-code-block);
-  border-end-end-radius: var(--sc-radius-code-block);
+  border-end-start-radius: var(--radius-2xl);
+  border-end-end-radius: var(--radius-2xl);
   background-color: var(--surface);
   font-size: var(--sc-fs-xs);
   line-height: 20px;
@@ -2855,8 +2855,8 @@
   min-width: 0;
   margin-block: 0;
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-canvas);
+  border-radius: var(--radius-xl);
+  background: var(--background);
 }
 .figureCard[data-figure-kind='document'] {
   margin-block: 1em;
@@ -2881,7 +2881,7 @@
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
@@ -2895,7 +2895,7 @@
 }
 .figureCaption {
   margin: 0 var(--figure-gutter);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   padding-block: var(--sc-sp-2-5) var(--sc-sp-3-5);
   border-block-start: 1px solid var(--separator);
@@ -2937,16 +2937,16 @@
   min-block-size: var(--sc-control-small);
   min-inline-size: var(--sc-control-small);
   padding-inline: var(--sc-sp-2-5);
-  border: 1px solid var(--sc-line);
+  border: 1px solid var(--border);
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-panel);
-  color: var(--sc-text);
+  background: var(--surface);
+  color: var(--foreground);
   font: inherit;
   font-size: var(--sc-fs-sm);
   cursor: pointer;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out),
+    color var(--sc-motion-fast) var(--ease-out);
 }
 .vizTab:hover {
   background: var(--fill-hover);
@@ -2972,7 +2972,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--sc-sp-2);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
 }
 .vizPendingInline {
@@ -3002,7 +3002,7 @@
 }
 .vizFail .vizTab {
   min-block-size: var(--sc-control-touch);
-  border: 1px solid var(--sc-line);
+  border: 1px solid var(--border);
 }
 .vizSource,
 .markdown .vizSource {
@@ -3019,9 +3019,9 @@
   margin: 0;
   padding: var(--sc-sp-4);
   overflow-x: auto;
-  border-radius: var(--sc-radius-code-block);
+  border-radius: var(--radius-2xl);
   background: var(--surface-secondary);
-  color: var(--sc-text);
+  color: var(--foreground);
   font-family: var(--sc-font-mono);
   font-size: var(--sc-fs-xs);
   line-height: 1.5;
@@ -3034,9 +3034,9 @@
   margin-block: var(--sc-sp-3);
   overflow: hidden;
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-code-block);
-  background: var(--sc-canvas);
-  color: var(--sc-text);
+  border-radius: var(--radius-2xl);
+  background: var(--background);
+  color: var(--foreground);
 }
 .executionHeader {
   display: flex;
@@ -3058,7 +3058,7 @@
   margin: 0;
   padding: 0 var(--sc-sp-5) var(--sc-sp-3);
   overflow-x: auto;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-family: var(--sc-font-mono);
   font-size: var(--sc-fs-xs);
   line-height: 1.5;
@@ -3067,7 +3067,7 @@
 .executionMessage {
   margin: 0;
   padding: 0 var(--sc-sp-5) var(--sc-sp-3);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-normal);
   overflow-wrap: anywhere;
@@ -3077,7 +3077,7 @@
   padding: var(--sc-sp-3) var(--sc-sp-5) var(--sc-sp-4);
   overflow-wrap: anywhere;
   border-block-start: 1px solid var(--separator);
-  color: var(--sc-text);
+  color: var(--foreground);
   font-family: var(--sc-font-mono);
   font-size: var(--sc-fs-xs);
   line-height: 1.5;
@@ -3088,8 +3088,8 @@
   padding: var(--sc-sp-3) var(--sc-sp-2);
 }
 .mermaidHost :global(.node) rect {
-  rx: var(--sc-radius-menu);
-  ry: var(--sc-radius-menu);
+  rx: var(--radius-xl);
+  ry: var(--radius-xl);
 }
 .mermaidHost :global(.node) :is(rect, circle, ellipse, polygon, path) {
   filter: none !important;
@@ -3112,7 +3112,7 @@
   .vizBody[data-state='ready'] .vizFrame,
   .surfaceChartStage:not([data-render-pending]),
   .figureData {
-    animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out);
+    animation: rich-content-in var(--sc-motion-standard) var(--ease-out);
   }
   .vizPendingDot {
     animation: breathe var(--sc-motion-activity-pulse) var(--sc-ease-pulse) 3;
@@ -3138,11 +3138,11 @@
   gap: 8px;
   margin-block-end: 6px;
   padding: 6px 8px 6px 12px;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-sidebar);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
   font-size: var(--sc-fs-sm);
-  animation: global(sc-enter) var(--sc-motion-fast) var(--sc-ease-out);
+  animation: global(sc-enter) var(--sc-motion-fast) var(--ease-out);
 }
 
 .queueLabel {
@@ -3150,7 +3150,7 @@
   align-items: baseline;
   gap: 8px;
   min-width: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .queueLabel strong {
@@ -3199,10 +3199,10 @@
   );
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-dialog);
-  background: var(--sc-float);
-  box-shadow: var(--sc-shadow-menu-compact);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--overlay);
+  box-shadow: var(--overlay-shadow);
   scrollbar-width: thin;
   scrollbar-color: var(--sc-line-strong) transparent;
 }
@@ -3224,8 +3224,8 @@
   pointer-events: none;
 }
 .liveSessionChrome .surfaceIconAction {
-  background: var(--sc-float);
-  box-shadow: var(--sc-shadow-menu-compact);
+  background: var(--overlay);
+  box-shadow: var(--overlay-shadow);
   pointer-events: auto;
 }
 
@@ -3267,7 +3267,7 @@
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .surfaceObjectChrome {
-    transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+    transition: opacity var(--sc-motion-fast) var(--ease-out);
   }
 }
 .surfaceIconAction {
@@ -3275,12 +3275,12 @@
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: var(--sc-radius-row);
-  color: var(--sc-dimmed);
+  border-radius: var(--radius);
+  color: var(--muted);
   background: transparent;
 }
 .surfaceIconAction:is(:hover, :focus-visible) {
-  color: var(--sc-text);
+  color: var(--foreground);
   background: var(--fill-hover);
 }
 /* Neutral secondary actions keep the figure surface. Semantic actions
@@ -3305,7 +3305,7 @@
   .surfaceIconAction::before {
     position: absolute;
     inset: calc((var(--sc-control-touch) - var(--sc-control-small)) / 2);
-    border: 1px solid var(--sc-line);
+    border: 1px solid var(--border);
     border-radius: inherit;
     content: '';
     pointer-events: none;
@@ -3326,8 +3326,8 @@
 .surfaceExpanded {
   padding: var(--sc-figure-gutter);
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-panel);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
 }
 .surfaceExpanded .surfaceObjectChrome {
   position: absolute;
@@ -3343,7 +3343,7 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .liveSessionPinned,
   .surfaceExpanded {
-    animation: global(sc-enter) var(--sc-motion-fast) var(--sc-ease-out);
+    animation: global(sc-enter) var(--sc-motion-fast) var(--ease-out);
   }
 }
 
@@ -3361,7 +3361,7 @@
 .inlineSurfacePending {
   display: block;
   margin-block: 1em;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
 }
 
@@ -3392,9 +3392,9 @@
   padding: var(--sc-sp-3);
   max-block-size: min(60vh, 32rem);
   overflow: auto;
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
   background: var(--surface);
-  color: var(--sc-text);
+  color: var(--foreground);
   font-family: var(--sc-font-mono, monospace);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-normal);
@@ -3429,7 +3429,7 @@
 }
 
 .surfacePanelTitle {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
@@ -3445,9 +3445,9 @@
    words doing the work; tone lives in a small dot, not a coloured wash. */
 .surfaceUnsupported {
   padding: var(--sc-sp-2-5) var(--sc-sp-3-5);
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-soft);
-  color: var(--sc-dimmed);
+  border-radius: var(--radius-xl);
+  background: var(--surface-secondary);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-normal);
 }
@@ -3456,12 +3456,12 @@
   display: grid;
   gap: var(--sc-sp-2-5);
   padding: var(--sc-sp-3) var(--sc-sp-3-5);
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-soft);
-  color: var(--sc-dimmed);
+  border-radius: var(--radius-xl);
+  background: var(--surface-secondary);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-normal);
-  animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out);
+  animation: rich-content-in var(--sc-motion-standard) var(--ease-out);
 }
 
 .surfaceErrorCopy {
@@ -3488,7 +3488,7 @@
 .surfaceSource summary {
   inline-size: fit-content;
   cursor: pointer;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .surfaceSource pre {
@@ -3496,9 +3496,9 @@
   margin-block: var(--sc-sp-2) 0;
   padding: var(--sc-sp-2-5);
   overflow: auto;
-  border-radius: var(--sc-radius-compact);
-  background: var(--sc-panel);
-  color: var(--sc-dimmed);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--muted);
   font-family: var(--sc-font-mono);
   font-size: var(--sc-fs-xs);
   line-height: var(--sc-leading-normal);
@@ -3516,8 +3516,8 @@
   display: grid;
   gap: 2px;
   padding: var(--sc-sp-2-5) var(--sc-sp-3-5);
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-soft);
+  border-radius: var(--radius-xl);
+  background: var(--surface-secondary);
 }
 
 .surfaceCalloutTitle {
@@ -3552,7 +3552,7 @@
 }
 
 .surfaceCalloutText {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-normal);
 }
@@ -3572,9 +3572,9 @@
   align-items: center;
   max-width: 100%;
   padding: 3px 10px;
-  border: 1px solid var(--sc-line);
+  border: 1px solid var(--border);
   border-radius: var(--sc-radius-pill);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
@@ -3631,7 +3631,7 @@
 
 .surfaceMetricLabel {
   min-inline-size: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-snug);
   overflow-wrap: anywhere;
@@ -3662,7 +3662,7 @@
 }
 
 .surfaceMetricUnit {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: 0.62em;
   font-weight: var(--sc-weight-medium);
   letter-spacing: normal;
@@ -3704,7 +3704,7 @@ button.surfaceEntityAction {
 }
 
 .resultTable:has(.resultDisclosure) {
-  border-block-end: 1px solid var(--sc-line);
+  border-block-end: 1px solid var(--border);
   padding-block-end: var(--sc-sp-1);
 }
 
@@ -3732,7 +3732,7 @@ button.surfaceEntityAction {
 
 .surfaceTable :is(th, td) {
   padding: var(--sc-sp-2) var(--sc-sp-3);
-  border-block-end: 1px solid var(--sc-line);
+  border-block-end: 1px solid var(--border);
   text-align: start;
   vertical-align: top;
 }
@@ -3762,7 +3762,7 @@ button.surfaceEntityAction {
 }
 .surfaceTable th [data-slot='table-sortable-column-indicator'] {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .surfaceTable th:is([aria-sort='ascending'], [aria-sort='descending'])
   [data-slot='table-sortable-column-indicator'] {
@@ -3821,17 +3821,17 @@ button.surfaceEntityAction {
 
 /* Separate actions by their fills. The SDK retains its keyboard-only ring. */
 .comparison button[data-variant='solid']:not([data-disabled]) {
-  --button-text-color: var(--sc-text);
+  --button-text-color: var(--foreground);
   --button-background-color: var(--comparison-quiet-fill);
   --button-background-color-hover: color-mix(
     in srgb,
     var(--button-background-color) 88%,
-    var(--sc-text)
+    var(--foreground)
   );
   --button-background-color-active: color-mix(
     in srgb,
     var(--button-background-color) 78%,
-    var(--sc-text)
+    var(--foreground)
   );
 }
 
@@ -3846,7 +3846,7 @@ button.surfaceEntityAction {
   --button-background-color-hover: color-mix(
     in srgb,
     var(--button-background-color) 92%,
-    var(--sc-text)
+    var(--foreground)
   );
   --button-background-color-active: color-mix(
     in srgb,
@@ -3918,7 +3918,7 @@ button.surfaceEntityAction {
 
 .surfaceControlLabel {
   min-inline-size: 0;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-ui);
   overflow-wrap: anywhere;
 }
@@ -3963,7 +3963,7 @@ button.surfaceEntityAction {
   width: 100%;
   padding: 6px 4px;
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   background: transparent;
   color: inherit;
   text-align: start;
@@ -3975,7 +3975,7 @@ button.surfaceEntityAction {
 }
 
 .surfaceSteps button:hover:not(:disabled) {
-  background: var(--sc-soft);
+  background: var(--surface-secondary);
 }
 
 .surfaceStepIndex {
@@ -3986,13 +3986,13 @@ button.surfaceEntityAction {
   width: 20px;
   height: 20px;
   border-radius: var(--sc-radius-circle);
-  border: 1px solid var(--sc-line);
-  color: var(--sc-dimmed);
+  border: 1px solid var(--border);
+  color: var(--muted);
   font-size: var(--sc-fs-2xs);
 }
 
 .surfaceSteps li[data-status='completed'] .surfaceStepIndex {
-  background: var(--sc-soft);
+  background: var(--surface-secondary);
   color: var(--foreground);
   border-color: transparent;
 }
@@ -4009,7 +4009,7 @@ button.surfaceEntityAction {
 
 .surfaceStepDetail {
   display: block;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
 }
 
@@ -4017,11 +4017,11 @@ button.surfaceEntityAction {
    small chevron that turns instead of a second border. Each item is a
    native <details>, so an open disclosure survives surface state changes. */
 .surfaceAccordion {
-  border-block-start: 1px solid var(--sc-line);
+  border-block-start: 1px solid var(--border);
 }
 
 .surfaceAccordionItem + .surfaceAccordionItem {
-  border-block-start: 1px solid var(--sc-line);
+  border-block-start: 1px solid var(--border);
 }
 
 .surfaceAccordionItem > summary {
@@ -4062,7 +4062,7 @@ button.surfaceEntityAction {
   border-block-end: 1px solid currentColor;
   color: var(--muted);
   transform: rotate(-45deg);
-  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+  transition: transform var(--sc-motion-fast) var(--ease-out);
 }
 
 .surfaceAccordionItem[open] > summary::after {
@@ -4071,7 +4071,7 @@ button.surfaceEntityAction {
 
 .surfaceAccordionBody {
   padding: 0 0 var(--sc-sp-3);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-base);
   line-height: var(--sc-leading-normal);
 }
@@ -4083,12 +4083,12 @@ button.surfaceEntityAction {
 .surfaceImage img {
   display: block;
   max-width: 100%;
-  border-radius: var(--sc-radius-menu);
+  border-radius: var(--radius-xl);
 }
 
 .surfaceImage figcaption {
   margin-block-start: 6px;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
 }
 
@@ -4121,8 +4121,8 @@ button.surfaceEntityAction {
   gap: var(--sc-sp-3);
   min-width: 0;
   padding: var(--sc-figure-gutter);
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-menu);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
   background: transparent;
   container: entity / inline-size;
 }
@@ -4138,8 +4138,8 @@ button.surfaceEntityAction {
   aspect-ratio: 1;
   padding: 0;
   border: 0;
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-soft);
+  border-radius: var(--radius-xl);
+  background: var(--surface-secondary);
   overflow: hidden;
   cursor: zoom-in;
 }
@@ -4189,7 +4189,7 @@ button.surfaceEntityAction {
 
 .surfaceEntitySubtitle,
 .surfaceEntityFields dt {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .surfaceEntityFields {
@@ -4243,8 +4243,8 @@ button.surfaceEntityAction {
   display: grid;
   place-items: center;
   aspect-ratio: 4 / 3;
-  background: var(--sc-soft);
-  border-radius: var(--sc-radius-panel);
+  background: var(--surface-secondary);
+  border-radius: var(--radius-xl);
 }
 
 .surfaceGallery[data-photo] .surfaceGalleryButton img {
@@ -4298,8 +4298,8 @@ button.surfaceEntityAction {
   width: 100%;
   aspect-ratio: 4 / 3;
   border: 0;
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-soft);
+  border-radius: var(--radius-xl);
+  background: var(--surface-secondary);
   overflow: hidden;
 }
 
@@ -4320,7 +4320,7 @@ button.surfaceEntityAction {
   display: grid;
   place-items: center;
   padding: var(--sc-sp-1);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   text-align: center;
   overflow-wrap: anywhere;
@@ -4349,13 +4349,13 @@ button.surfaceEntityAction {
   align-items: center;
   gap: var(--sc-sp-1);
   margin-block-start: auto;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   text-decoration: none;
 }
 
 .surfaceGalleryItem figcaption a:is(:hover, :focus-visible) {
-  color: var(--sc-text);
+  color: var(--foreground);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -4365,7 +4365,7 @@ button.surfaceEntityAction {
   max-width: 100%;
   max-height: 75vh;
   margin-inline: auto;
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
 }
 
 /* Learning cards borrow the product site's study-object language: one quiet
@@ -4380,8 +4380,8 @@ button.surfaceEntityAction {
   margin-block: var(--sc-sp-3);
   padding: var(--sc-sp-5);
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-panel);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
 }
 
 /* Quizzes follow the calm conversational exercise sheet: generous air, no
@@ -4406,7 +4406,7 @@ button.surfaceEntityAction {
 
 .surfaceLearnKind {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   font-weight: var(--sc-weight-medium);
 }
@@ -4442,7 +4442,7 @@ button.surfaceEntityAction {
 @media (max-width: 47.999em) {
   .surfaceLearn {
     padding: var(--sc-sp-4);
-    border-radius: var(--sc-radius-menu);
+    border-radius: var(--radius-xl);
   }
   .surfaceLearn[data-learn-kind='quiz'] {
     padding: clamp(var(--sc-sp-5), 6vw, var(--sc-sp-6));
@@ -4472,8 +4472,8 @@ button.surfaceEntityAction {
   content: '';
   pointer-events: none;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    box-shadow var(--sc-motion-fast) var(--sc-ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out),
+    box-shadow var(--sc-motion-fast) var(--ease-out);
 }
 
 @media (hover: hover) {
@@ -4487,13 +4487,13 @@ button.surfaceEntityAction {
 
 @media (hover: hover) {
   .surfaceLearnOption[data-mark='idle']:hover {
-    --choice-fill: color-mix(in srgb, var(--sc-text) 4%, transparent);
-    --choice-line: var(--sc-line);
+    --choice-fill: color-mix(in srgb, var(--foreground) 4%, transparent);
+    --choice-line: var(--border);
   }
 }
 
 :is(.surfaceLearnOption[data-mark='selected'], .openUiChoiceCard[data-selected='true']) {
-  --choice-fill: var(--sc-soft);
+  --choice-fill: var(--surface-secondary);
   --choice-line: var(--sc-line-strong);
 }
 
@@ -4513,7 +4513,7 @@ button.surfaceEntityAction {
   min-block-size: 2.5rem;
   padding: var(--sc-sp-0-5) var(--sc-sp-1);
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -4524,7 +4524,7 @@ button.surfaceEntityAction {
 }
 
 .surfaceLearnOption:focus-visible {
-  outline: 2px solid var(--sc-focus);
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -4543,7 +4543,7 @@ button.surfaceEntityAction {
    green whether chosen or revealed; the wrong pick alone turns red. */
 .surfaceLearnOption[data-mark='selected'] .surfaceLearnLetter {
   border-color: transparent;
-  background: var(--sc-action);
+  background: var(--accent);
   color: var(--accent-foreground);
 }
 .surfaceLearnOption[data-mark='correct'] .surfaceLearnLetter,
@@ -4567,14 +4567,14 @@ button.surfaceEntityAction {
   border: 1px solid var(--sc-line-strong);
   border-radius: var(--sc-radius-circle);
   background: transparent;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
   line-height: 1;
   transition:
-    border-color var(--sc-motion-fast) var(--sc-ease-out),
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+    border-color var(--sc-motion-fast) var(--ease-out),
+    background-color var(--sc-motion-fast) var(--ease-out),
+    color var(--sc-motion-fast) var(--ease-out);
 }
 
 @media (hover: hover) {
@@ -4583,8 +4583,8 @@ button.surfaceEntityAction {
     --choice-line: transparent;
   }
   .surfaceLearnOption[data-mark='idle']:hover .surfaceLearnLetter {
-    border-color: var(--sc-text);
-    color: var(--sc-text);
+    border-color: var(--foreground);
+    color: var(--foreground);
   }
 }
 
@@ -4595,7 +4595,7 @@ button.surfaceEntityAction {
 .surfaceLearnOptionExplanation {
   margin-inline-start: calc(2.25rem + var(--sc-sp-3-5));
   min-width: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
 }
@@ -4651,8 +4651,8 @@ button.surfaceEntityAction {
   display: grid;
   gap: var(--sc-sp-1);
   padding: var(--sc-sp-2-5) var(--sc-sp-3);
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-soft);
+  border-radius: var(--radius-xl);
+  background: var(--surface-secondary);
 }
 
 .surfaceLearnFlash {
@@ -4675,7 +4675,7 @@ button.surfaceEntityAction {
   backface-visibility: hidden;
   text-align: center;
   transform: rotateY(0deg);
-  transition: transform var(--sc-motion-reveal) var(--sc-ease-in-out);
+  transition: transform var(--sc-motion-reveal) var(--ease-in-out);
 }
 .surfaceLearnFlashFace .surfaceLearnBody {
   text-wrap: balance;
@@ -4707,7 +4707,7 @@ button.surfaceEntityAction {
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .surfaceLearnFeedback {
-    animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out);
+    animation: rich-content-in var(--sc-motion-standard) var(--ease-out);
   }
 }
 
@@ -4760,7 +4760,7 @@ button.surfaceEntityAction {
   display: block;
   width: 100%;
   border: 0;
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
   background: transparent;
 }
 
@@ -4785,14 +4785,14 @@ button.surfaceEntityAction {
 }
 
 .surfaceGeometryAxis {
-  stroke: var(--sc-line);
+  stroke: var(--border);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
 
 .surfaceGeometryStroke {
   fill: none;
-  stroke: var(--sc-dimmed);
+  stroke: var(--muted);
   /* non-scaling-stroke makes the width a screen pixel value, not a user unit */
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
@@ -4822,7 +4822,7 @@ button.surfaceEntityAction {
 .surfaceVizThree {
   width: 100%;
   height: var(--figure-stage-height, clamp(21rem, 65vw, 29rem));
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   overflow: hidden;
   touch-action: none;
 }
@@ -4847,7 +4847,7 @@ button.surfaceEntityAction {
   width: 100%;
   padding: 7px 10px;
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   background: transparent;
   color: inherit;
   text-align: left;
@@ -4857,7 +4857,7 @@ button.surfaceEntityAction {
 }
 
 .slashItem:is(:hover, [aria-selected='true']) {
-  background: var(--sc-active);
+  background: var(--default-hover);
 }
 
 .slashTitle {
@@ -4896,17 +4896,10 @@ button.surfaceEntityAction {
   flex-direction: column;
   gap: 2px;
   padding-block-start: var(--sc-sp-2);
-  border-block-start: 1px solid var(--sc-line);
+  border-block-start: 1px solid var(--border);
   max-width: 420px;
 }
 
-.simulation {
-  position: relative;
-  display: block;
-  min-width: 0;
-  max-width: 100%;
-  margin-block: 0.75em;
-}
 /* The diagram occupies the same column as its surrounding paragraphs.
    Keep the label in the accessibility tree and reveal zoom on intent. */
 .inlineResult,
@@ -4932,7 +4925,7 @@ button.surfaceEntityAction {
   pointer-events: none;
   margin-inline: auto;
   opacity: 0;
-  transition: opacity var(--sc-motion-standard) var(--sc-ease-out);
+  transition: opacity var(--sc-motion-standard) var(--ease-out);
 }
 /* Keep authored SVG labels near their intended size in wide transcripts. */
 .inlineResult .liveFigure .drawing {
@@ -4962,7 +4955,7 @@ button.surfaceEntityAction {
   font-variant-numeric: tabular-nums;
 }
 .markdown :global(.katex-error) {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   white-space: pre-wrap;
 }
 .markdown[data-rich-text] {
@@ -5069,8 +5062,8 @@ button.surfaceEntityAction {
 .figureData .surfaceTable th {
   position: sticky;
   top: 0;
-  background: var(--sc-panel);
-  box-shadow: inset 0 -1px var(--sc-line);
+  background: var(--surface);
+  box-shadow: inset 0 -1px var(--border);
 }
 .figureData .surfaceTable :is(th, td):not(:first-child) {
   text-align: end;
@@ -5123,7 +5116,7 @@ button.surfaceEntityAction {
 .openUiFlashcard {
   padding: 12px;
   border-radius: var(--radius);
-  border: 1px solid var(--sc-line);
+  border: 1px solid var(--border);
   text-align: start;
 }
 
@@ -5153,7 +5146,7 @@ button.surfaceEntityAction {
   min-block-size: var(--sc-control);
   padding: var(--sc-sp-2) var(--sc-sp-2-5);
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   background: transparent;
   color: inherit;
   text-align: start;
@@ -5176,12 +5169,12 @@ button.surfaceEntityAction {
 }
 
 .openUiMap {
-  --ui-bg-page: var(--sc-panel);
-  --ui-bg-control: var(--sc-canvas);
-  --ui-text-secondary: var(--sc-dimmed);
+  --ui-bg-page: var(--surface);
+  --ui-bg-control: var(--background);
+  --ui-text-secondary: var(--muted);
   --ui-success: var(--sc-data-2);
   --ui-info: var(--sc-data-1);
-  border: 1px solid var(--sc-line);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
@@ -5193,7 +5186,7 @@ button.surfaceEntityAction {
   border: 1px solid var(--sc-line-strong);
   border-radius: var(--sc-radius-circle);
   color: var(--foreground);
-  background: var(--sc-panel);
+  background: var(--surface);
   cursor: pointer;
 }
 
@@ -5210,10 +5203,10 @@ button.surfaceEntityAction {
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .message[data-author='user'][data-fresh] .userMessage {
     transform-origin: bottom right;
-    animation: fresh-user-in var(--sc-motion-standard) var(--sc-ease-out) both;
+    animation: fresh-user-in var(--sc-motion-standard) var(--ease-out) both;
   }
   .message[data-author='assistant'][data-fresh] .assistantMessage {
-    animation: fresh-assistant-in var(--sc-motion-standard) var(--sc-ease-out) both;
+    animation: fresh-assistant-in var(--sc-motion-standard) var(--ease-out) both;
   }
 }
 
@@ -5274,8 +5267,8 @@ button.surfaceEntityAction {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border-inline-start: 1px solid var(--sc-line);
-  background: var(--sc-canvas);
+  border-inline-start: 1px solid var(--border);
+  background: var(--background);
 }
 .canvasHeader {
   display: flex;
@@ -5356,7 +5349,7 @@ button.surfaceEntityAction {
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .historyOverlay {
     transition:
-      opacity var(--sc-motion-fast) var(--sc-ease-out),
+      opacity var(--sc-motion-fast) var(--ease-out),
       display var(--sc-motion-fast) allow-discrete;
   }
   /* A cached thread can settle just as the skeleton reveal delay expires.
@@ -5365,14 +5358,14 @@ button.surfaceEntityAction {
     animation-play-state: paused;
   }
   .historyStage:has(.historyOverlay[aria-hidden='true']) > .historyContent {
-    animation: global(sc-fade-in) var(--sc-motion-overlay) var(--sc-ease-out);
+    animation: global(sc-fade-in) var(--sc-motion-overlay) var(--ease-out);
   }
   .message[data-fresh] .markdown :global(.katex),
   .message[data-fresh] .surface {
-    animation: rich-content-in var(--sc-motion-content-in) var(--sc-ease-out);
+    animation: rich-content-in var(--sc-motion-content-in) var(--ease-out);
   }
   .message[data-running] .markdown > :where(pre, table, div) {
-    animation: stream-block-in var(--sc-motion-content-in) var(--sc-ease-out);
+    animation: stream-block-in var(--sc-motion-content-in) var(--ease-out);
     transform-origin: left top;
   }
 }
@@ -5414,35 +5407,12 @@ button.surfaceEntityAction {
   }
 }
 
-.starter {
-  display: flex;
-  align-items: center;
-  gap: var(--sc-sp-2);
-  margin: 0 auto 14px;
-  max-width: 100%;
-  padding: 9px 14px;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-dialog);
-  background: transparent;
-  color: var(--sc-dimmed);
-  font: inherit;
-  font-size: var(--sc-fs-md);
-  cursor: pointer;
-  text-align: start;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
-}
 .starter svg {
   flex: none;
   color: var(--sc-link);
 }
-.starterText {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .starter:is(:hover, :focus-visible) {
-  color: var(--sc-text);
+  color: var(--foreground);
   background: var(--fill-hover);
 }
 .followups {
@@ -5456,10 +5426,10 @@ button.surfaceEntityAction {
   display: block;
   width: 100%;
   padding: 8px 14px;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-dialog);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
   background: transparent;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font: inherit;
   font-size: var(--sc-fs-md);
   cursor: pointer;
@@ -5468,11 +5438,11 @@ button.surfaceEntityAction {
   text-overflow: ellipsis;
   white-space: nowrap;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out),
+    color var(--sc-motion-fast) var(--ease-out);
 }
 .followup:is(:hover, :focus-visible) {
-  color: var(--sc-text);
+  color: var(--foreground);
   background: var(--fill-hover);
 }
 @media (max-width: 47.999em) {
@@ -5487,7 +5457,7 @@ button.surfaceEntityAction {
 
 @media (prefers-reduced-motion: no-preference) {
   .starter {
-    animation: global(sc-fade-in) var(--sc-motion-fast) var(--sc-ease-out);
+    animation: global(sc-fade-in) var(--sc-motion-fast) var(--ease-out);
   }
 }
 
@@ -5512,9 +5482,9 @@ button.surfaceEntityAction {
   min-width: 60px;
   min-height: var(--sc-control);
   padding: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   background: transparent;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-base);
   line-height: 1.625;
   font-weight: var(--sc-weight-regular);
@@ -5523,7 +5493,7 @@ button.surfaceEntityAction {
   gap: var(--sc-sp-1);
   min-height: var(--sc-control);
   padding-inline: var(--sc-sp-2);
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--radius);
   background: transparent;
 }
 .composer .composerModelName {
@@ -5620,7 +5590,7 @@ button.surfaceEntityAction {
     max-width: 100%;
     overflow-wrap: anywhere;
     font-family: inherit;
-    color: var(--sc-text);
+    color: var(--foreground);
   }
   @container invitation (height < 5rem) {
     .homeGreeting {
@@ -5628,7 +5598,7 @@ button.surfaceEntityAction {
     }
   }
   .homeGreeting {
-    transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+    transition: opacity var(--sc-motion-fast) var(--ease-out);
   }
 
   .thread:has(.composerIconButton[aria-expanded='true']) .homeGreeting {
@@ -5679,7 +5649,7 @@ button.surfaceEntityAction {
     height: var(--sc-control-touch);
     padding: 0 12px;
     gap: 4px;
-    border-radius: var(--sc-radius-row);
+    border-radius: var(--radius);
   }
   .mobileThreadTitleText {
     font-size: 15px;

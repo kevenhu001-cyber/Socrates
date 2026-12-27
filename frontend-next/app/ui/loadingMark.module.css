@@ -3,7 +3,7 @@
   mask: url('./brandMark.svg?inline') center / contain no-repeat;
   flex: none;
   vertical-align: middle;
-  background-color: color-mix(in srgb, var(--sc-text) 45%, transparent);
+  background-color: color-mix(in srgb, var(--foreground) 45%, transparent);
 }
 
 .shimmer {
@@ -13,9 +13,9 @@
   background-image: linear-gradient(
     112deg,
     transparent 22%,
-    color-mix(in srgb, var(--sc-text) 4%, transparent) 38%,
-    color-mix(in srgb, var(--sc-text) 48%, transparent) 49%,
-    color-mix(in srgb, var(--sc-text) 8%, transparent) 56%,
+    color-mix(in srgb, var(--foreground) 4%, transparent) 38%,
+    color-mix(in srgb, var(--foreground) 48%, transparent) 49%,
+    color-mix(in srgb, var(--foreground) 8%, transparent) 56%,
     transparent 74%
   );
   background-repeat: no-repeat;
@@ -24,7 +24,7 @@
 }
 
 :global([data-theme='dark']) .mark {
-  background-color: color-mix(in srgb, var(--sc-text) 68%, transparent);
+  background-color: color-mix(in srgb, var(--foreground) 68%, transparent);
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {

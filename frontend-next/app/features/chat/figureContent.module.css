@@ -4,7 +4,7 @@
   .semanticDiagram,
   .geoSvg,
   .whiteboardViewport {
-    animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out);
+    animation: rich-content-in var(--sc-motion-standard) var(--ease-out);
   }
 }
 
@@ -26,14 +26,14 @@
   input {
     min-height: var(--sc-control-touch);
     border-color: transparent;
-    background: var(--sc-soft);
+    background: var(--surface-secondary);
     /* 16px minimum on touch: a smaller size triggers iOS focus zoom. */
     font-size: var(--sc-fs-base);
     font-variant-numeric: tabular-nums;
   }
 }
 .functionReadoutEquals {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   padding-inline-start: var(--sc-sp-1);
 }
@@ -59,18 +59,18 @@
   flex: 0 0 auto;
 }
 .functionReadoutName {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   overflow-wrap: anywhere;
 }
 .functionReadoutValue {
   font-size: var(--sc-fs-sm);
   font-variant-numeric: tabular-nums;
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .functionReadoutMuted {
   font-size: var(--sc-fs-xs);
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 /* Exact-x markers drawn as siblings over the chart, never inside the
@@ -80,7 +80,7 @@
   width: 0.55rem;
   height: 0.55rem;
   border-radius: var(--sc-radius-circle);
-  border: 2px solid var(--sc-canvas);
+  border: 2px solid var(--background);
   transform: translate(-50%, -50%);
   pointer-events: none;
   z-index: 1;
@@ -89,7 +89,7 @@
 /* Keyboard point inspection readout for simulation charts. */
 .chartSelectionReadout {
   font-size: var(--sc-fs-xs);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   padding-top: var(--sc-sp-1);
   overflow-wrap: anywhere;
@@ -103,7 +103,7 @@
 
 .semanticDiagram {
   width: 100%;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .semanticDiagram svg {
@@ -124,8 +124,8 @@
 }
 
 .semanticNode rect {
-  fill: var(--sc-soft);
-  stroke: var(--sc-line);
+  fill: var(--surface-secondary);
+  stroke: var(--border);
   stroke-width: 1.4;
 }
 
@@ -136,7 +136,7 @@
 }
 
 .semanticNode .semanticNodeDetail {
-  fill: var(--sc-dimmed);
+  fill: var(--muted);
   font-size: var(--sc-fs-2xs);
   font-weight: var(--sc-weight-regular);
 }
@@ -169,7 +169,7 @@
 }
 
 .geoCurve {
-  stroke: var(--sc-dimmed);
+  stroke: var(--muted);
 }
 
 .geoShape {
@@ -189,7 +189,7 @@
 
 .geoLabel {
   fill: var(--foreground);
-  stroke: var(--sc-panel);
+  stroke: var(--surface);
   stroke-width: 3;
   paint-order: stroke;
   font-size: var(--sc-fs-lg);
@@ -208,8 +208,8 @@
   overflow: hidden;
   height: 0.8rem;
   width: 65%;
-  border-radius: var(--sc-radius-compact);
-  background: var(--sc-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-secondary);
 }
 .pendingFigure i:first-child {
   width: 34%;
@@ -225,7 +225,7 @@
   width: 100%;
   height: clamp(9rem, 36vw, 21rem);
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-figure);
+  border-radius: var(--radius-xl);
   background: transparent;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
@@ -244,11 +244,11 @@
   margin-block: var(--sc-sp-3);
   padding: var(--sc-sp-5);
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-panel);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
 }
 .pendingFigure[data-exercise] i {
-  background: var(--sc-soft);
+  background: var(--surface-secondary);
 }
 .pendingFigure[data-exercise] i[data-meta] {
   width: 4.5rem;
@@ -261,13 +261,13 @@
 .pendingFigure[data-exercise] i[data-choice] {
   width: 100%;
   height: 2.75rem;
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
   box-shadow: inset 0 0 0 1px var(--separator);
 }
 @media (max-width: 47.999em) {
   .pendingFigure[data-exercise] {
     padding: var(--sc-sp-4);
-    border-radius: var(--sc-radius-menu);
+    border-radius: var(--radius-xl);
   }
 }
 .simulationViewSlot {
@@ -282,18 +282,18 @@
   background: var(--sc-media-matte);
   --sc-text: var(--sc-media-viewer-ink);
   --sc-dimmed: var(--sc-media-viewer-muted);
-  color: var(--sc-text);
+  color: var(--foreground);
   padding-inline: var(--sc-sp-4);
 }
 .simulationViewSlot[data-stage='scene'] {
   padding-block-start: var(--sc-sp-3);
   text-align: center;
-  border-radius: var(--sc-radius-figure) var(--sc-radius-figure) 0 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
 }
 .simulationViewSlot[data-stage='field'] {
   margin-block-start: calc(-1 * var(--sc-sp-3));
   padding-block-end: var(--sc-sp-4);
-  border-radius: 0 0 var(--sc-radius-figure) var(--sc-radius-figure);
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
 }
 .simulationViewSlot[data-view='controls'] + .simulationViewSlot[data-view='plot']:not([hidden]) {
   display: grid;
@@ -319,14 +319,14 @@
 .whiteboardViewport {
   overflow: auto;
   max-height: 35rem;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
 }
 
 .whiteboardCanvas {
   position: relative;
   min-width: 420px;
-  background-color: var(--sc-panel);
+  background-color: var(--surface);
   background-image: radial-gradient(var(--sc-line-strong) 1px, transparent 1px);
   background-size: 14px 14px;
 }
@@ -343,7 +343,7 @@
   height: 100%;
   pointer-events: none;
   fill: none;
-  stroke: var(--sc-text);
+  stroke: var(--foreground);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -354,10 +354,10 @@
   width: 26%;
   min-width: 0;
   padding: var(--sc-sp-1-5) var(--sc-sp-2);
-  color: var(--sc-text);
+  color: var(--foreground);
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-row);
-  box-shadow: var(--sc-shadow-compact-control);
+  border-radius: var(--radius);
+  box-shadow: var(--surface-shadow);
 }
 
 .whiteboardSticky textarea {

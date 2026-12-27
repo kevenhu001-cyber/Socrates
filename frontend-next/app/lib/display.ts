@@ -180,13 +180,10 @@ const COLUMN_WIDTH: Record<ContentWidth, string> = {
    default". The derivation is mirrored by a compact copy inside the head
    bootstrap script in root.tsx; keep the two in sync. */
 const CUSTOM_CANVAS_VARS = [
-  '--sc-canvas',
-  '--sc-panel',
-  '--sc-soft',
-  '--sc-group',
-  '--sc-sidebar',
-  '--sc-float',
-  '--sc-dialog',
+  '--background',
+  '--surface',
+  '--surface-secondary',
+  '--overlay',
   '--sc-composer-bg',
   '--sc-phone-chat',
   '--sc-phone-sheet',
@@ -238,14 +235,11 @@ export function customCanvasVars(hex: string, dark: boolean): Record<string, str
     }
   }
   return {
-    '--sc-canvas': gray(page),
-    '--sc-panel': gray(raised),
-    '--sc-float': gray(raised),
-    '--sc-dialog': gray(raised),
+    '--background': gray(page),
+    '--surface': gray(raised),
+    '--overlay': gray(raised),
     '--sc-composer-bg': gray(control),
-    '--sc-soft': gray(surface),
-    '--sc-group': gray(surface),
-    '--sc-sidebar': gray(surface),
+    '--surface-secondary': gray(surface),
     '--sc-phone-chat': gray(page),
     '--sc-phone-sheet': gray(raised),
     '--sc-phone-control': gray(surface),

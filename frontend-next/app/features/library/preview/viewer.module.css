@@ -8,8 +8,8 @@
   min-height: 0;
   margin: 0;
   overflow: hidden;
-  background: var(--sc-canvas);
-  color: var(--sc-text);
+  background: var(--background);
+  color: var(--foreground);
 }
 
 .header {
@@ -42,7 +42,7 @@
   flex: none;
   display: flex;
   align-items: center;
-  background: var(--sc-soft);
+  background: var(--surface-secondary);
   border-radius: var(--sc-radius-pill);
 }
 
@@ -62,7 +62,7 @@
 .header button:enabled:hover,
 .citationPreviewHead button:enabled:hover,
 .actions > a:hover {
-  background-color: var(--sc-active);
+  background-color: var(--default-hover);
 }
 
 .body {
@@ -78,7 +78,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--sc-canvas);
+  background: var(--background);
 }
 
 .citationPreviewHead {
@@ -114,7 +114,7 @@
 
 .viewer {
   position: relative;
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 
 .experimentPreview {
@@ -136,7 +136,7 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   max-height: 100%;
-  border-radius: var(--sc-radius-compact);
+  border-radius: var(--radius-md);
 }
 .loading > div {
   padding: var(--sc-sp-5) var(--sc-sp-2);
@@ -160,7 +160,7 @@
   margin-inline: auto;
   padding: 0;
   border: 0;
-  border-radius: var(--sc-radius-compact);
+  border-radius: var(--radius-md);
   background: transparent;
   cursor: zoom-in;
   line-height: 0;
@@ -173,7 +173,7 @@
   max-height: 100%;
   object-fit: contain;
   object-position: top center;
-  border-radius: var(--sc-radius-compact);
+  border-radius: var(--radius-md);
 }
 
 .picture[data-zoom] {
@@ -199,7 +199,7 @@
   min-height: 66%;
   margin: 0;
   padding: var(--sc-sp-6);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   text-align: center;
 }
@@ -215,14 +215,14 @@
 }
 .document small {
   text-align: center;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .frame {
   flex: 1;
   width: 100%;
   min-height: 0;
   border: 0;
-  border-radius: var(--sc-radius-compact);
+  border-radius: var(--radius-md);
   background: white;
 }
 
@@ -237,9 +237,9 @@
   padding: var(--sc-sp-2) var(--sc-sp-3);
   border: 1px solid var(--separator);
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-dialog);
-  color: var(--sc-text);
-  box-shadow: var(--sc-shadow-picker, var(--shadow-200));
+  background: var(--overlay);
+  color: var(--foreground);
+  box-shadow: var(--overlay-shadow, var(--shadow-200));
   font-size: var(--sc-fs-ui);
   white-space: nowrap;
 }
@@ -284,7 +284,7 @@
 
 .office :global(.docx-body),
 .office :global(.pptx-slide) {
-  border-radius: var(--sc-radius-compact);
+  border-radius: var(--radius-md);
 }
 .office :global(.docx-body) {
   padding: clamp(var(--sc-sp-4), 4vw, var(--sc-sp-10));
@@ -308,7 +308,7 @@
   font-size: var(--sc-fs-sm);
 }
 .office :global(.xlsx-tab:hover) {
-  background: var(--sc-soft);
+  background: var(--surface-secondary);
 }
 .office :global(.xlsx-grid) {
   padding: 0;
@@ -326,7 +326,7 @@
   min-width: 6rem;
 }
 .office :global(.xlsx-table) th {
-  background: var(--sc-panel);
+  background: var(--surface);
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
@@ -348,6 +348,6 @@
   .office:not([hidden]),
   .text,
   .frame {
-    animation: global(sc-enter) var(--sc-motion-standard) var(--sc-ease-out);
+    animation: global(sc-enter) var(--sc-motion-standard) var(--ease-out);
   }
 }

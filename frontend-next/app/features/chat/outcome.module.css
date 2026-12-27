@@ -1,11 +1,11 @@
 .card,
 .result {
   min-width: 0;
-  color: var(--sc-text);
+  color: var(--foreground);
   /* Reference tool cards sit on the canvas plane: border + 24px radius only. */
-  background: var(--sc-canvas);
+  background: var(--background);
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-code-block);
+  border-radius: var(--radius-2xl);
 }
 .result {
   width: min(100%, 30rem);
@@ -31,7 +31,7 @@
   place-items: center;
   width: var(--sc-control);
   height: var(--sc-control);
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
 .caption {
@@ -49,7 +49,7 @@
   white-space: nowrap;
 }
 .meta {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font: var(--sc-weight-regular) var(--sc-fs-sm) / var(--sc-leading-snug) var(--sc-font-ui);
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
@@ -59,7 +59,7 @@
   text-underline-offset: 3px;
 }
 .meta a:hover {
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .meta [role='alert'] {
   color: var(--sc-text-danger);
@@ -87,15 +87,15 @@
 /* A card that opens or downloads says so before it is pressed. */
 .card {
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    border-color var(--sc-motion-fast) var(--sc-ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out),
+    border-color var(--sc-motion-fast) var(--ease-out);
 }
 @media (hover: hover) {
   .card:has(> :is(button, a).summary:hover) {
     background: var(--fill-hover);
-    border-color: var(--sc-line);
+    border-color: var(--border);
   }
 }
 .card:has(> :is(button, a).summary:active) {
-  background: var(--sc-active);
+  background: var(--default-hover);
 }

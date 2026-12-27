@@ -4,11 +4,11 @@
   isolation: isolate;
   container-type: inline-size;
   display: block;
-  background: var(--slide-paper, var(--sc-panel));
-  color: var(--slide-ink, var(--sc-text));
+  background: var(--slide-paper, var(--surface));
+  color: var(--slide-ink, var(--foreground));
   font-family: var(--sc-font-ui);
   text-align: start;
-  --selection-ink: var(--sc-action);
+  --selection-ink: var(--accent);
 }
 
 .canvas[data-read-only] {
@@ -132,8 +132,8 @@ button.object:active {
   border: 1.5px solid var(--selection-ink);
   /* An 8px selection handle keeps a near-square corner: one third of the
      compact rung rather than a control radius. */
-  border-radius: calc(var(--sc-radius-compact) / 3);
-  background: var(--sc-panel);
+  border-radius: calc(var(--radius-md) / 3);
+  background: var(--surface);
 }
 
 .grip[data-grip='nw'],
@@ -165,10 +165,10 @@ button.object:active {
   max-inline-size: calc(100% - 8px);
   padding: 3px;
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-menu);
-  background: var(--sc-float);
-  color: var(--sc-text);
-  box-shadow: var(--sc-shadow-picker);
+  border-radius: var(--radius-xl);
+  background: var(--overlay);
+  color: var(--foreground);
+  box-shadow: var(--overlay-shadow);
 }
 
 .actions[data-format]:not([data-compact]) {
@@ -203,9 +203,9 @@ button.object:active {
 .askAi {
   flex: none;
   white-space: nowrap;
-  --color-text-secondary-soft: var(--sc-text);
+  --color-text-secondary-soft: var(--foreground);
   --color-background-secondary-soft: var(--fill-hover);
-  --color-background-secondary-soft-hover: var(--sc-active);
+  --color-background-secondary-soft-hover: var(--default-hover);
 }
 
 .fontTrigger,
@@ -217,7 +217,7 @@ button.object:active {
   color: inherit;
   font: inherit;
   cursor: pointer;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
 }
 
 .fontTrigger {
@@ -256,12 +256,12 @@ button.object:active {
 .alignGroup button[aria-pressed='true'],
 .swatches button[aria-pressed='true'],
 .quickFormat button[aria-pressed='true'] {
-  background: var(--sc-active);
-  color: var(--sc-text);
+  background: var(--default-hover);
+  color: var(--foreground);
 }
 
 .quickFormat button[aria-pressed='mixed'] {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .fontSize,
@@ -269,9 +269,9 @@ button.object:active {
 .hexInput {
   min-height: var(--sc-control-small);
   border: 0;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
   background: var(--fill-hover);
-  color: var(--sc-text);
+  color: var(--foreground);
   font: inherit;
 }
 
@@ -292,11 +292,11 @@ button.object:active {
 .formatPopover[data-slide-format-popover] {
   min-inline-size: 0;
   padding: 4px;
-  background: var(--sc-float);
+  background: var(--overlay);
   border-color: var(--separator);
-  border-radius: var(--sc-radius-menu);
-  box-shadow: var(--sc-shadow-picker);
-  color: var(--sc-text);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--overlay-shadow);
+  color: var(--foreground);
   font: 0.8125rem/1.4 var(--sc-font-ui);
   overflow: auto;
 }
@@ -332,7 +332,7 @@ button.object:active {
 .fontSample,
 .fontOption small,
 .noFonts {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   white-space: nowrap;
 }
 
@@ -358,7 +358,7 @@ button.object:active {
   padding: 4px;
 }
 .formatLabel {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   padding: 2px 3px;
 }
@@ -385,12 +385,12 @@ button.object:active {
 .swatch span {
   inline-size: 15px;
   block-size: 15px;
-  box-shadow: inset 0 0 0 1px var(--sc-line);
+  box-shadow: inset 0 0 0 1px var(--border);
   border-radius: var(--sc-radius-circle);
 }
 
 .swatch[aria-pressed='true'] span {
-  outline: 1.5px solid var(--sc-focus);
+  outline: 1.5px solid var(--focus);
   outline-offset: 1px;
 }
 .hexInput {
@@ -433,6 +433,6 @@ button.object:active {
 
 @media (prefers-reduced-motion: no-preference) {
   .actions {
-    animation: global(sc-fade-in) var(--sc-motion-quick) var(--sc-ease-out);
+    animation: global(sc-fade-in) var(--sc-motion-quick) var(--ease-out);
   }
 }

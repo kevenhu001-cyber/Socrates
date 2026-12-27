@@ -19,8 +19,8 @@
   gap: 0;
   overflow: hidden;
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-panel);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
 }
 .files[data-grouped] .tile {
   width: 100%;
@@ -40,13 +40,13 @@
   align-items: center;
   position: relative;
   width: min(100%, 30rem);
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 
 .tile :is(.open, .download) {
   border: 0;
   cursor: pointer;
-  color: var(--sc-text);
+  color: var(--foreground);
   text-decoration: none;
   font: inherit;
   -webkit-tap-highlight-color: transparent;
@@ -78,7 +78,7 @@
 .filename {
   overflow-wrap: anywhere;
   font-size: var(--sc-fs-ui);
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .tile .download,
@@ -90,22 +90,22 @@
   inline-size: var(--sc-control);
   block-size: var(--sc-control);
   border-radius: var(--sc-radius-pill);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   transition:
-    opacity var(--sc-motion-fast) var(--sc-ease-out),
+    opacity var(--sc-motion-fast) var(--ease-out),
     background-color var(--sc-motion-fast);
 }
 .files:not([data-user]) .tile:not([data-attachment-image]) :is(.download, .downloadGlyph) {
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .tile .download:is(:hover, :focus-visible),
 .tile .open[download]:is(:hover, :focus-visible) .downloadGlyph {
   background: var(--fill-hover);
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 
 .tile[data-attachment-image] {
-  background: var(--sc-soft);
+  background: var(--surface-secondary);
 }
 .tile[data-attachment-image] .open {
   padding: 0;
@@ -119,7 +119,7 @@
   margin: 0;
   max-height: min(56dvh, 28rem);
   object-fit: contain;
-  border-radius: var(--sc-radius-image);
+  border-radius: var(--radius-2xl);
 }
 
 .tile[data-attachment-image] img:global(.scSkeletonLine) {
@@ -140,7 +140,7 @@
 .linkIcon {
   vertical-align: baseline;
   margin-inline-start: 0.3em;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .localImage {
   display: block;
@@ -154,7 +154,7 @@
     opacity: 0;
   }
   .tile:not([data-attachment-image]):is(:hover, :focus-within) {
-    background: color-mix(in srgb, var(--sc-panel) 95%, var(--sc-text));
+    background: color-mix(in srgb, var(--surface) 95%, var(--foreground));
   }
 }
 

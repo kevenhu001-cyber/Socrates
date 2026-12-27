@@ -22,7 +22,7 @@
   min-width: 0;
   min-height: 36px;
   margin: 0;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-2xl);
   font-weight: var(--sc-weight-medium);
   line-height: 1.2;
@@ -30,7 +30,7 @@
 }
 
 .subtitle {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-ui);
   line-height: var(--sc-leading-normal);
 }
@@ -48,9 +48,9 @@
   inline-size: 15rem;
   max-inline-size: 15rem;
   margin-inline-start: auto;
-  --input-outline-border-color: color-mix(in srgb, var(--sc-text) 20%, transparent);
-  --input-outline-border-color-hover: color-mix(in srgb, var(--sc-text) 34%, transparent);
-  --input-outline-border-color-focus: color-mix(in srgb, var(--sc-text) 42%, transparent);
+  --input-outline-border-color: color-mix(in srgb, var(--foreground) 20%, transparent);
+  --input-outline-border-color-hover: color-mix(in srgb, var(--foreground) 34%, transparent);
+  --input-outline-border-color-focus: color-mix(in srgb, var(--foreground) 42%, transparent);
   --input-gap: 8px;
   --input-gutter: 12px;
 }
@@ -90,7 +90,7 @@
   margin: 0;
   min-width: 0;
   min-height: 36px;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: 18px;
   font-weight: var(--sc-weight-medium);
   line-height: 28px;
@@ -112,7 +112,7 @@
   min-height: 40px;
   padding-block: 8px;
   border-block-end: 1px solid var(--separator);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: 12px;
   line-height: 18px;
 }
@@ -132,7 +132,7 @@
 }
 
 .sortButton[data-active='true'] {
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 
 .sortButton span {
@@ -143,7 +143,7 @@
 
 .sortButton svg {
   flex: none;
-  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+  transition: transform var(--sc-motion-fast) var(--ease-out);
 }
 
 .sortButton[data-direction='ascending'] svg {
@@ -162,14 +162,14 @@
 }
 
 .projectRowWrapper {
-  border-block-end: 1px solid var(--sc-line);
+  border-block-end: 1px solid var(--border);
 }
 
 .projectRow {
   position: relative;
   min-height: 70px;
   padding-block: 8px;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: 16px;
   line-height: 24px;
   cursor: pointer;
@@ -182,7 +182,7 @@
   background: transparent;
   content: '';
   pointer-events: none;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 
 .projectRow:hover::before,
@@ -240,7 +240,7 @@
 .rowUpdated {
   position: relative;
   z-index: 1;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: 16px;
   line-height: 24px;
   white-space: nowrap;
@@ -258,8 +258,8 @@
 .rowActions button:hover,
 .rowActions button:focus-visible,
 .rowActions button[aria-expanded='true'] {
-  color: var(--sc-text);
-  --button-color: var(--sc-text);
+  color: var(--foreground);
+  --button-color: var(--foreground);
 }
 
 .rowActions button {
@@ -269,9 +269,9 @@
   min-width: 32px;
   min-height: 32px;
   transition:
-    opacity var(--sc-motion-fast) var(--sc-ease-out),
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+    opacity var(--sc-motion-fast) var(--ease-out),
+    background-color var(--sc-motion-fast) var(--ease-out),
+    color var(--sc-motion-fast) var(--ease-out);
 }
 
 /* Row utilities appear with the row's interaction context rather than

@@ -5322,7 +5322,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
   expect(emptyEditorTone.slice(0, 3)).toEqual(
-    await cssVarRgb(page, '--sc-desktop-field'),
+    await cssVarRgb(page, '--sc-composer-bg'),
   );
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
@@ -5487,7 +5487,7 @@ test('mobile light mode separates the composer from the canvas', async ({ page }
   // Keep both a contact edge and a soft shadow, without pinning the old halo.
   const shadow = await page.evaluate(() => {
     const probe = document.createElement('span');
-    probe.style.boxShadow = 'var(--sc-shadow-composer)';
+    probe.style.boxShadow = 'var(--surface-shadow)';
     document.body.append(probe);
     const value = getComputedStyle(probe).boxShadow;
     probe.remove();

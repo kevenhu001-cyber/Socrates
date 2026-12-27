@@ -28,9 +28,9 @@
   margin-inline-start: calc(-1 * var(--sc-sp-2));
   padding: var(--sc-sp-1) var(--sc-sp-2);
   border: 0;
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
   background: transparent;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font: inherit;
   max-inline-size: 100%;
   margin-block-end: var(--sc-sp-2);
@@ -40,14 +40,14 @@
   text-align: start;
   cursor: pointer;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out),
+    color var(--sc-motion-fast) var(--ease-out);
 }
 
 @media (hover: hover) {
   .outline:hover {
     background: var(--fill-hover);
-    color: var(--sc-text);
+    color: var(--foreground);
   }
 }
 .parts {
@@ -68,7 +68,7 @@
 .sites > span {
   inline-size: var(--sc-sp-5);
   block-size: var(--sc-sp-5);
-  outline: 1px solid var(--sc-canvas);
+  outline: 1px solid var(--background);
 }
 .sites > span + span {
   margin-inline-start: calc(-1 * var(--sc-sp-1));
@@ -86,7 +86,7 @@
 .runTrace {
   min-inline-size: 0;
   margin-block: var(--sc-sp-4);
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .runTrace:first-child {
   margin-block-start: 0;
@@ -117,7 +117,7 @@
 .runTrace .thinkingSummary {
   max-inline-size: 60ch;
   margin-block: var(--sc-sp-2);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-prose);
   white-space: pre-wrap;
@@ -136,11 +136,11 @@
   max-inline-size: 100%;
   padding: 0;
   background: transparent;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   overflow-wrap: anywhere;
   border: 0;
-  border-radius: var(--sc-radius-control);
+  border-radius: var(--field-radius);
   cursor: zoom-in;
 }
 .thumbnail img {
@@ -148,10 +148,10 @@
   max-inline-size: min(9rem, 100%);
   max-block-size: 6rem;
   border-radius: inherit;
-  border: 1px solid var(--sc-line);
+  border: 1px solid var(--border);
 }
 .thumbnail:focus-visible {
-  outline: 2px solid var(--sc-focus);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .runTrigger {
@@ -162,21 +162,21 @@
   margin: 0 0 0 calc(-1 * var(--sc-sp-1));
   padding: 0 var(--sc-sp-1);
   border: 0;
-  border-radius: var(--sc-radius-compact);
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-snug);
 }
 .runTrace .runTrigger[aria-expanded='true'] {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .runTrace .runTrigger:is(:hover, :focus-visible) {
   background: var(--fill-hover);
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 .runTrace .runTrigger:focus-visible {
-  outline: 2px solid var(--sc-focus);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .runTrace .runTrigger > svg {
@@ -196,7 +196,7 @@
   color: inherit;
 }
 .entry[data-status='running'] .runIcon {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .runDot {
   flex: none;
@@ -233,21 +233,21 @@
   .runTrace .runTitleText {
     background-image: linear-gradient(
       100deg,
-      var(--sc-dimmed) 35%,
-      var(--sc-text) 50%,
-      var(--sc-dimmed) 65%
+      var(--muted) 35%,
+      var(--foreground) 50%,
+      var(--muted) 65%
     );
     background-size: 200% 100%;
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
     animation:
-      activity-in var(--sc-motion-fast) var(--sc-ease-out) both,
+      activity-in var(--sc-motion-fast) var(--ease-out) both,
       run-title-shimmer var(--sc-motion-shimmer) linear infinite;
   }
   .runTrace .runTitleLeaving {
     animation:
-      activity-out var(--sc-motion-fast) var(--sc-ease-out) both,
+      activity-out var(--sc-motion-fast) var(--ease-out) both,
       run-title-shimmer var(--sc-motion-shimmer) linear infinite;
   }
 }
@@ -269,7 +269,7 @@
   flex: 0 3 auto;
   min-inline-size: 0;
   overflow: hidden;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
@@ -285,7 +285,7 @@
   align-items: baseline;
   gap: var(--sc-sp-2);
   min-block-size: 1.5rem;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
 }
@@ -316,7 +316,7 @@
 }
 .runStepMeta {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -341,7 +341,7 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .entry .title {
-    animation: activity-in var(--sc-motion-fast) var(--sc-ease-out) both;
+    animation: activity-in var(--sc-motion-fast) var(--ease-out) both;
   }
 }
 @keyframes activity-in {
@@ -354,7 +354,7 @@
   display: grid;
   gap: var(--sc-sp-2);
   margin-block-start: var(--sc-sp-2);
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
 }
 .notice {
@@ -365,18 +365,18 @@
   width: fit-content;
   max-inline-size: 100%;
   padding-block: 2px;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-snug);
 }
 .noticeIcon {
   flex: none;
-  color: var(--sc-tone-warning, var(--sc-dimmed));
+  color: var(--sc-tone-warning, var(--muted));
 }
 .noticeText.noticeText {
   flex: 0 1 auto;
   min-width: 0;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-snug);
   overflow-wrap: anywhere;
@@ -401,7 +401,7 @@
 /* The steps arrive as the list they are, a beat apart. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .runTrace[data-expanded] .runContent .runStep {
-    animation: step-in var(--sc-motion-standard) var(--sc-ease-out) backwards;
+    animation: step-in var(--sc-motion-standard) var(--ease-out) backwards;
   }
   .runTrace[data-expanded] .runContent .runStep:nth-child(2) {
     animation-delay: var(--sc-motion-source-stagger);
@@ -429,7 +429,7 @@
   inset-block: 0;
   inset-inline-start: -1px;
   inline-size: 1px;
-  background: var(--sc-line);
+  background: var(--border);
   transform-origin: top;
 }
 /* Work still running hangs from the finished work above it. */
@@ -443,11 +443,11 @@
   inset-inline-start: var(--sc-sp-2);
   block-size: var(--sc-sp-2);
   inline-size: 1px;
-  background: var(--sc-line);
+  background: var(--border);
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .runTrace[data-expanded] .runContent::before {
-    animation: thread-draw var(--sc-duration-large) var(--sc-ease-out) both;
+    animation: thread-draw var(--sc-duration-large) var(--ease-out) both;
   }
   .runTrace[data-expanded] .runContent .runStep:nth-child(n) {
     animation-delay: var(--sc-duration-fast);
@@ -460,7 +460,7 @@
   }
   /* A step that finishes while the answer is live settles in; history never replays. */
   :global([data-status='running']) .runTrace[data-tool-run-trace] {
-    animation: step-in var(--sc-motion-standard) var(--sc-ease-out) backwards;
+    animation: step-in var(--sc-motion-standard) var(--ease-out) backwards;
   }
 }
 @keyframes thread-draw {

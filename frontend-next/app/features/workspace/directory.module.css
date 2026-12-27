@@ -35,7 +35,7 @@
   display: grid;
   gap: 9px;
   padding-block: var(--sc-sp-4);
-  border-bottom: 1px solid var(--sc-line);
+  border-bottom: 1px solid var(--border);
 }
 .loadingRow:last-child {
   border-bottom: 0;
@@ -83,7 +83,7 @@
 }
 .row {
   background: transparent;
-  border-bottom: 1px solid var(--sc-line);
+  border-bottom: 1px solid var(--border);
   border-radius: 0;
   padding: var(--sc-sp-4) var(--sc-sp-0-5);
 }
@@ -111,26 +111,26 @@
   padding: 2px 4px;
   margin-inline-start: -4px;
   border: 0;
-  border-radius: var(--sc-radius-compact);
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font: inherit;
   font-size: var(--sc-fs-sm);
   cursor: pointer;
   transition:
-    color var(--sc-motion-fast) var(--sc-ease-out),
-    background-color var(--sc-motion-fast) var(--sc-ease-out);
+    color var(--sc-motion-fast) var(--ease-out),
+    background-color var(--sc-motion-fast) var(--ease-out);
 }
 .inlineDisclosure svg {
-  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+  transition: transform var(--sc-motion-fast) var(--ease-out);
 }
 .inlineDisclosure[aria-expanded='true'] svg {
   transform: rotate(180deg);
 }
 @media (hover: hover) {
   .inlineDisclosure:hover {
-    background: var(--sc-soft);
-    color: var(--sc-text);
+    background: var(--surface-secondary);
+    color: var(--foreground);
   }
 }
 .segmented {
@@ -139,7 +139,7 @@
   max-inline-size: 100%;
 }
 .sheet {
-  border-block-start: 1px solid var(--sc-line);
+  border-block-start: 1px solid var(--border);
   background: transparent;
   border-radius: 0;
   padding: var(--sc-sp-6) 0 var(--sc-sp-1);
@@ -147,8 +147,8 @@
 .starterGroup {
   overflow: hidden;
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-panel);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
 }
 .starter {
   width: 100%;
@@ -169,24 +169,24 @@
   justify-content: center;
   inline-size: 1.375rem;
   block-size: 1.375rem;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .starterText {
   min-width: 0;
 }
 .starter:focus-visible {
-  outline: 2px solid var(--sc-focus);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 .starter:is(:hover, :focus-visible) .starterIcon {
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 @media (hover: hover) {
   .starter:hover {
     background: var(--fill-hover);
   }
   .row:has(.interactive:hover) {
-    background: var(--sc-soft);
+    background: var(--surface-secondary);
   }
 }
 @media (max-width: 47.999em) {
@@ -246,8 +246,8 @@
     flex: 1;
     min-height: 0;
     padding: 20px var(--sc-view-gutter) calc(20px + env(safe-area-inset-bottom));
-    border-radius: var(--sc-radius-composer) var(--sc-radius-composer) 0 0;
-    background: var(--sc-phone-sheet, var(--sc-canvas));
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    background: var(--sc-phone-sheet, var(--background));
   }
   .page[data-phone-directory] [data-slot='empty'] {
     flex: 1;
@@ -257,7 +257,7 @@
     width: 48px;
     height: 48px;
     border-radius: var(--sc-radius-circle);
-    background: var(--sc-phone-control, var(--sc-soft));
+    background: var(--sc-phone-control, var(--surface-secondary));
   }
   /* Empty index keeps the create affordance floating above the sheet tail. */
   .page[data-phone-empty] {
@@ -287,15 +287,15 @@
 }
 .row,
 .starter {
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 .row:has(.interactive:focus-visible) {
-  background: var(--sc-soft);
+  background: var(--surface-secondary);
 }
 .row:has(.interactive:active),
 .starter:active,
 [data-task-starters] .starter:active {
-  background: var(--sc-active);
+  background: var(--default-hover);
   transition-duration: var(--sc-motion-press);
 }
 

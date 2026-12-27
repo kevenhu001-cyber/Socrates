@@ -54,7 +54,7 @@
   font-weight: var(--sc-weight-medium);
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 .pill svg {
   flex: none;
@@ -89,7 +89,7 @@ button.pill {
   max-height: min(52dvh, 20rem);
   overflow: auto;
   border-color: var(--sc-media-viewer-edge);
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
   background: var(--image-layer);
   color: var(--image-ink);
 }
@@ -115,7 +115,7 @@ button.pill {
   -webkit-tap-highlight-color: transparent;
 }
 .dialog .viewport:focus-visible {
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
 }
 .canvas {
   display: grid;
@@ -129,7 +129,7 @@ button.pill {
   display: block;
   max-width: none;
   height: auto;
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
   -webkit-user-drag: none;
   user-select: none;
 }
@@ -187,7 +187,7 @@ button.pill {
 
 @media (prefers-reduced-motion: no-preference) {
   .image[data-ready] {
-    animation: photo-in var(--sc-motion-standard) var(--sc-ease-out);
+    animation: photo-in var(--sc-motion-standard) var(--ease-out);
   }
   @keyframes photo-in {
     from {

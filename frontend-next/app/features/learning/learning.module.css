@@ -8,8 +8,8 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--sc-canvas);
-  color: var(--sc-text);
+  background: var(--background);
+  color: var(--foreground);
 }
 
 .scroll {
@@ -50,7 +50,7 @@
   align-items: center;
   min-height: var(--sc-control);
   margin: 0;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-2xl);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-tight);
@@ -61,7 +61,7 @@
   text-wrap: balance;
   max-width: 46rem;
   margin: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-ui);
   line-height: var(--sc-leading-normal);
 }
@@ -75,8 +75,8 @@
   min-width: 0;
   padding: var(--sc-sp-5);
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-panel);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
 }
 
 .nextStep {
@@ -96,7 +96,7 @@
 
 .overviewTitle {
   margin: 0;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-base);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
@@ -105,7 +105,7 @@
 .nextStepText {
   max-width: 44rem;
   margin: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-ui);
   line-height: var(--sc-leading-prose);
   overflow-wrap: anywhere;
@@ -145,9 +145,9 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out),
-    opacity var(--sc-motion-press) var(--sc-ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out),
+    color var(--sc-motion-fast) var(--ease-out),
+    opacity var(--sc-motion-press) var(--ease-out);
 }
 
 .primaryAction {
@@ -163,14 +163,14 @@
   padding-inline: var(--sc-sp-2-5);
   white-space: normal;
   background: transparent;
-  color: var(--sc-dimmed);
-  border-radius: var(--sc-radius-control);
+  color: var(--muted);
+  border-radius: var(--field-radius);
   font-weight: var(--sc-weight-regular);
 }
 
 .quietAction:is(:hover, :focus-visible) {
   background: var(--fill-hover);
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 
 .primaryAction:focus-visible,
@@ -179,7 +179,7 @@
 .exerciseFilter button:focus-visible,
 .answerToggle:focus-visible,
 .askButton:focus-visible {
-  outline: 2px solid var(--sc-focus);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -194,8 +194,8 @@
   height: 1.25rem;
   padding-inline: var(--sc-sp-1);
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-active);
-  color: var(--sc-text);
+  background: var(--default-hover);
+  color: var(--foreground);
   font-size: var(--sc-fs-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -230,7 +230,7 @@
   align-items: center;
   gap: var(--sc-sp-1-5);
   margin: 0;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-lg);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
@@ -238,11 +238,11 @@
 
 .sectionTitle svg {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .count {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-regular);
   font-variant-numeric: tabular-nums;
@@ -267,16 +267,16 @@
   min-height: 0;
   padding: var(--sc-sp-3) var(--sc-sp-3-5);
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--radius-xl);
   background: transparent;
-  color: var(--sc-text);
+  color: var(--foreground);
   font: inherit;
   text-align: start;
   cursor: pointer;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    border-color var(--sc-motion-fast) var(--sc-ease-out),
-    box-shadow var(--sc-motion-fast) var(--sc-ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out),
+    border-color var(--sc-motion-fast) var(--ease-out),
+    box-shadow var(--sc-motion-fast) var(--ease-out);
 }
 
 .topicCard:hover {
@@ -285,7 +285,7 @@
 
 .topicCard[data-active] {
   border-color: var(--sc-line-strong);
-  background: var(--sc-soft);
+  background: var(--surface-secondary);
 }
 
 .topicCardTop {
@@ -299,7 +299,7 @@
 
 .topicCardTitle {
   min-width: 0;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-ui);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
@@ -308,7 +308,7 @@
 
 .topicCardPercent {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-snug);
   font-variant-numeric: tabular-nums;
@@ -319,7 +319,7 @@
   height: 3px;
   overflow: hidden;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-active);
+  background: var(--default-hover);
 }
 
 .topicMasteryTrack > span {
@@ -327,12 +327,12 @@
   height: 100%;
   border-radius: inherit;
   background: var(--sc-data-1);
-  transition: width var(--sc-motion-standard) var(--sc-ease-out);
+  transition: width var(--sc-motion-standard) var(--ease-out);
 }
 
 .topicCardMeta {
   margin-block-start: auto;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   line-height: var(--sc-leading-snug);
   font-variant-numeric: tabular-nums;
@@ -366,20 +366,20 @@
   padding: var(--sc-sp-4) var(--sc-sp-2-5);
   border-block-end: 1px solid var(--separator);
   background: transparent;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out);
 }
 
 .exerciseRow:hover {
-  background: color-mix(in srgb, var(--sc-text) 2.5%, transparent);
+  background: color-mix(in srgb, var(--foreground) 2.5%, transparent);
 }
 
 .exerciseRow[data-resolved] .question {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .question {
   flex: 1;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-base);
   line-height: var(--sc-leading-prose);
   overflow-wrap: anywhere;
@@ -399,8 +399,8 @@
   gap: var(--sc-sp-3);
   min-width: 0;
   padding: var(--sc-sp-3) var(--sc-sp-4);
-  border-radius: var(--sc-radius-control);
-  background: var(--sc-soft);
+  border-radius: var(--field-radius);
+  background: var(--surface-secondary);
 }
 
 .answerRow {
@@ -411,14 +411,14 @@
 }
 
 .answerLabel {
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
 }
 
 .answerText {
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-prose);
   overflow-wrap: anywhere;
@@ -434,7 +434,7 @@
 
 .answerMissing {
   margin: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-normal);
 }
@@ -453,7 +453,7 @@
   align-items: center;
   gap: var(--sc-sp-1-5);
   min-width: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-snug);
   overflow-wrap: anywhere;
@@ -491,35 +491,35 @@
   border: 0;
   border-radius: var(--sc-radius-pill);
   background: transparent;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font: inherit;
   font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-medium);
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+    background-color var(--sc-motion-fast) var(--ease-out),
+    color var(--sc-motion-fast) var(--ease-out);
 }
 
 .askButton {
-  background: var(--sc-soft);
-  color: var(--sc-text);
+  background: var(--surface-secondary);
+  color: var(--foreground);
 }
 
 .answerToggle:hover,
 .askButton:hover {
   background: var(--fill-hover);
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 
 :is(.quietAction, .topicCard, .answerToggle, .askButton):active {
-  background: var(--sc-active);
+  background: var(--default-hover);
   transition-duration: var(--sc-motion-press);
 }
 
 .answerToggle svg {
-  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+  transition: transform var(--sc-motion-fast) var(--ease-out);
 }
 
 .answerToggle svg[data-open] {
@@ -527,12 +527,12 @@
 }
 
 .rowIcon {
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .rowIcon:hover,
 .rowIcon[aria-pressed='true'] {
-  color: var(--sc-text);
+  color: var(--foreground);
 }
 
 /* ---- Empty states ---- */
@@ -545,7 +545,7 @@
   min-width: 0;
   padding-block: var(--sc-sp-4);
   border-block-start: 1px solid var(--separator);
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 .emptyBox :is(a, button) {
   min-height: var(--sc-control);
@@ -555,7 +555,7 @@
 
 .emptyBox > svg {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--muted);
 }
 
 .emptyText {
@@ -569,7 +569,7 @@
 }
 
 .emptyText strong {
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
 }
@@ -603,13 +603,13 @@
   width: 48px;
   height: 48px;
   border-radius: var(--sc-radius-circle);
-  background: var(--sc-soft);
-  color: var(--sc-text);
+  background: var(--surface-secondary);
+  color: var(--foreground);
 }
 
 .guestTitle {
   margin: 0;
-  color: var(--sc-text);
+  color: var(--foreground);
   font-size: var(--sc-fs-xl);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
@@ -618,7 +618,7 @@
 .guestText {
   max-width: 30rem;
   margin: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-prose);
 }
@@ -639,7 +639,7 @@
 
 .modalBody p {
   margin: 0;
-  color: var(--sc-dimmed);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
 }
@@ -743,11 +743,11 @@
   .exerciseList,
   .mapStage,
   .answerPanel {
-    animation: global(sc-fade-in) var(--sc-motion-fast) var(--sc-ease-out);
+    animation: global(sc-fade-in) var(--sc-motion-fast) var(--ease-out);
   }
 
   .rowIcon[aria-pressed='true'] svg {
-    animation: global(sc-fade-in) var(--sc-motion-fast) var(--sc-ease-out);
+    animation: global(sc-fade-in) var(--sc-motion-fast) var(--ease-out);
   }
 }
 

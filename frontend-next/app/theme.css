@@ -1,27 +1,10 @@
-/* Document fonts and a bundled fallback for Chinese on systems without one. */
-
-@font-face {
-  font-family: 'Inter';
-  src: url('../../assets/font/inter-variable.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 100 900;
-  font-style: normal;
-  unicode-range:
-    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
-}
-
-@font-face {
-  font-family: 'JetBrains Mono';
-  src: url('../../assets/font/jetbrains-mono-variable.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 100 800;
-  font-style: normal;
-  unicode-range: U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F;
-}
+/* The interface uses HeroUI's system font stack. Two bundled fonts remain:
+   a Chinese fallback for systems without one, and the serif the library's
+   template cover illustrations are typeset in. */
 
 @font-face {
   font-family: 'Noto Sans SC';
-  src: url('../../assets/font/noto-sans-sc-cjk-dynamic.woff2') format('woff2');
+  src: url('../../assets/font/noto-sans-sc-cjk-var.woff2') format('woff2');
   font-display: swap;
   font-weight: 100 900;
   unicode-range:
@@ -33,7 +16,7 @@
 
 @font-face {
   font-family: Newsreader;
-  src: url('../../site/media/fonts/newsreader-latin-400.woff2') format('woff2');
+  src: url('../../assets/font/newsreader-latin-400.woff2') format('woff2');
   font-display: swap;
   font-weight: 400;
 }
@@ -101,19 +84,7 @@
   --sc-control-touch: 44px;
   --sc-rail-collapsed: 52px;
   --sc-chat-bar-height: 52px;
-  --sc-radius-compact: var(--radius-md);
   --sc-radius-circle: 50%;
-  --sc-radius-row: var(--radius);
-  --sc-radius-control: var(--field-radius);
-  --sc-radius-panel: var(--radius-xl);
-  --sc-radius-menu: var(--radius-xl);
-  --sc-radius-dialog: var(--radius-xl);
-  --sc-radius-composer: var(--radius-xl);
-  --sc-radius-figure: var(--radius-xl);
-  --sc-radius-bubble: var(--radius-2xl);
-  --sc-radius-code-block: var(--radius-2xl);
-  --sc-radius-image: var(--radius-2xl);
-  --sc-radius-inline-code: var(--radius-md);
   --sc-radius-pill: 999px;
   --sc-slider-thumb: var(--field-background);
   /* Motion baseline. Duration tiers carry every one-shot transition;
@@ -132,9 +103,6 @@
   --sc-duration-slow: 420ms;
   /* Easing baseline: enter decelerates, exit accelerates, move does both;
      emphasized overshoots nothing but settles late for travelling chrome. */
-  --sc-ease-out: var(--ease-out);
-  --sc-ease-in: var(--ease-in);
-  --sc-ease-in-out: var(--ease-in-out);
   --sc-ease-emphasized: cubic-bezier(0.2, 0.72, 0.3, 1);
   --sc-ease-editor: cubic-bezier(0.23, 1, 0.32, 1);
   /* Symmetric easing for continuous busy feedback; entrances keep ease-out. */
@@ -166,8 +134,8 @@
   --sc-motion-shimmer: 1.45s;
   --sc-motion-activity-pulse: 1.6s;
   --sc-ease-slider: var(--sc-ease-emphasized);
-  --sc-ease-panel: var(--sc-ease-out);
-  --sc-ease-dock: var(--sc-ease-in-out);
+  --sc-ease-panel: var(--ease-out);
+  --sc-ease-dock: var(--ease-in-out);
 
   /* Layer baseline for page-level stacking. Local stacking inside a
      component stays 0-9; anything that floats over the page uses a layer.
@@ -200,18 +168,13 @@
   /* Near-white tile behind dark non-mono connector/provider marks. */
   --sc-mark-tile: #f4f4f5;
   /* Subtle slide-thumbnail elevation in the library studio. */
-  --sc-shadow-thumbnail: var(--surface-shadow);
   --sc-media-remove: rgb(0 0 0 / 64%);
   --sc-media-remove-backdrop: rgb(0 0 0 / 42%);
   --sc-media-download: rgb(0 0 0 / 55%);
   --sc-media-download-hover: rgb(0 0 0 / 75%);
-  --sc-shadow-menu-compact: var(--overlay-shadow);
   /* Compact tools card: light ring/ambient
      pair, dark inset highlight with deeper cast shadow. */
-  --sc-shadow-picker: var(--overlay-shadow);
-  --sc-shadow-compact-control: var(--surface-shadow);
   /* Fine raised-control edge: task checkboxes and floating block-action pills. */
-  --sc-shadow-xs: var(--surface-shadow);
   /* Fullscreen presenter stage in the slide editor: a fixed media surface that
      never flips with the app's appearance, like the other paper/media roles.
      Consumers: library/studio SlidesEditor presenter chrome only. */
@@ -242,34 +205,19 @@
 
 /* Product surfaces share HeroUI semantic colors. */
 :root[data-theme] {
-  --sc-canvas: var(--background);
-  --sc-sidebar: var(--surface);
-  --sc-group: var(--sc-soft);
-  --sc-panel: var(--surface);
-  --sc-float: var(--overlay);
-  --sc-tool-menu-bg: var(--sc-float);
-  --sc-dialog: var(--overlay);
   --sc-composer-bg: var(--surface);
-  --sc-action: var(--accent);
   --sc-code: var(--surface-secondary);
-  --sc-text: var(--foreground);
-  --sc-dimmed: var(--muted);
-  --sc-line: var(--border);
   --sc-line-strong: var(--focus);
-  --sc-active: var(--default-hover);
-  --sc-focus: var(--focus);
-  --sc-shadow-float: var(--overlay-shadow);
-  --sc-phone-chat: var(--sc-canvas);
-  --sc-phone-backdrop: var(--sc-sidebar);
-  --sc-phone-sheet: var(--sc-panel);
-  --sc-phone-control: var(--sc-group);
-  --sc-phone-card: var(--sc-float);
+  --sc-phone-chat: var(--background);
+  --sc-phone-backdrop: var(--surface);
+  --sc-phone-sheet: var(--surface);
+  --sc-phone-control: var(--surface-secondary);
+  --sc-phone-card: var(--overlay);
   --sc-phone-well: var(--sc-phone-control);
-  --sc-phone-drawer: var(--sc-panel);
-  --sc-nav-text: var(--sc-text);
-  --sc-nav-hover: var(--fill-hover);
-  --sc-nav-active: var(--sc-active);
-  --sc-nav-active-text: var(--sc-text);
+  --sc-phone-drawer: var(--surface);
+  --sc-nav-text: var(--foreground);
+  --sc-nav-active: var(--default-hover);
+  --sc-nav-active-text: var(--foreground);
   --sc-pill-shadow: 0 0 1px var(--sc-line-strong);
   --sc-data-1: var(--sc-chart-primary);
   --sc-tone-info-soft: color-mix(in srgb, var(--sc-data-1) 14%, transparent);
@@ -278,10 +226,9 @@
   --sc-tone-warning-soft: color-mix(in srgb, var(--sc-data-4) 14%, transparent);
   --sc-tone-danger-soft: color-mix(in srgb, var(--sc-data-5) 14%, transparent);
   --sc-tone-pink-soft: color-mix(in srgb, var(--sc-data-6) 14%, transparent);
-  --sc-soft: var(--surface-secondary);
   --sc-link: var(--accent-soft-foreground);
   --sc-phone-track: var(--fill);
-  --sc-bubble: var(--accent-soft);
+  --sc-bubble: var(--default);
   --sc-bubble-text: var(--foreground);
   --sc-phone-menu-border: var(--border);
   --sc-chart-line: var(--border);
@@ -289,12 +236,9 @@
   --sc-avatar: var(--default);
   --sc-avatar-text: var(--default-foreground);
   --sc-data-neutral: var(--default);
-  --sc-shadow-composer: var(--surface-shadow);
   --sc-skeleton-base: var(--default);
-  --sc-tool-menu-border: var(--border);
   --sc-model-card-bg: var(--overlay);
   --sc-model-card-shadow: var(--overlay-shadow);
-  --sc-desktop-field: var(--sc-composer-bg);
 }
 
 /* Chart series and syntax highlighting use scheme-specific colors for data and code. */
@@ -418,7 +362,7 @@ html[data-chat-motion]::view-transition-group(*) {
 html[data-chat-motion]::view-transition-old(*),
 html[data-chat-motion]::view-transition-new(*) {
   animation-duration: var(--sc-motion-standard);
-  animation-timing-function: var(--sc-ease-out);
+  animation-timing-function: var(--ease-out);
 }
 html[data-chat-motion]::view-transition-old(chat-history),
 html[data-chat-motion]::view-transition-new(chat-history),
@@ -430,12 +374,12 @@ html[data-chat-motion]::view-transition-new(chat-input) {
 html[data-chat-motion]::view-transition-old(chat-greeting),
 html[data-chat-motion]::view-transition-old(chat-learning),
 html[data-chat-motion]::view-transition-old(chat-directory) {
-  animation: mode-leave var(--sc-motion-fast) var(--sc-ease-out) both;
+  animation: mode-leave var(--sc-motion-fast) var(--ease-out) both;
 }
 html[data-chat-motion]::view-transition-new(chat-greeting),
 html[data-chat-motion]::view-transition-new(chat-learning),
 html[data-chat-motion]::view-transition-new(chat-directory) {
-  animation: mode-enter var(--sc-motion-slider) var(--sc-ease-out) var(--sc-motion-source-stagger)
+  animation: mode-enter var(--sc-motion-slider) var(--ease-out) var(--sc-motion-source-stagger)
     both;
 }
 @keyframes mode-enter {
@@ -471,10 +415,10 @@ html:not([data-chat-motion])::view-transition {
 }
 /* The old stage clears first, then the new one arrives and settles upward. */
 ::view-transition-old(route-stage) {
-  animation: sc-view-fade-out var(--sc-duration-micro) var(--sc-ease-in) both;
+  animation: sc-view-fade-out var(--sc-duration-micro) var(--ease-in) both;
 }
 ::view-transition-new(route-stage) {
-  animation: sc-view-rise-in var(--sc-motion-page) var(--sc-ease-out) var(--sc-duration-micro) both;
+  animation: sc-view-rise-in var(--sc-motion-page) var(--ease-out) var(--sc-duration-micro) both;
 }
 /* Settings brings its own rail, so its stage only fades. */
 html:has([data-settings-stage])::view-transition-new(route-stage) {
@@ -497,7 +441,7 @@ html[data-chat-motion]::view-transition-new(route-stage) {
 }
 html[data-theme-motion]::view-transition-new(root),
 html[data-theme-motion]::view-transition-new(route-stage) {
-  animation: sc-view-fade-in var(--sc-motion-overlay) var(--sc-ease-out) both;
+  animation: sc-view-fade-in var(--sc-motion-overlay) var(--ease-out) both;
 }
 @keyframes sc-view-fade-in {
   from {
