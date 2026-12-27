@@ -1926,6 +1926,7 @@ function ConversationComposer({
                 event.stopPropagation();
                 setComposerExpanded((current) => !current);
                 root.current?.querySelector('textarea')?.focus({ preventScroll: true });
+                scheduleEndOfDraftScroll();
               }}
               render={(attributes) => (
                 <button

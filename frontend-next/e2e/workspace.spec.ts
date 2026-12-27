@@ -2735,7 +2735,7 @@ test('multiline composer expands into the tall focus card and collapses back', a
     const input = page.getByRole('textbox', { name: 'Ask anything' });
     const composer = page.locator('[data-composer-root]');
     await expect(input).toBeVisible();
-    await input.fill('one\ntwo\nthree');
+    await input.fill(Array.from({ length: 12 }, (_, index) => `line${index + 1}`).join('\n'));
     await expect(composer).toHaveAttribute('data-layout', 'stacked');
     const expand = page.getByRole('button', { name: 'Expand', exact: true });
     await expect(expand).toBeVisible();
@@ -2763,6 +2763,9 @@ test('multiline composer expands into the tall focus card and collapses back', a
     await collapse.click();
     await expect(composer).not.toHaveAttribute('data-expanded');
     await expect.poll(async () => (await composer.boundingBox())!.height).toBe(stacked!.height);
+    await expect
+      .poll(() => input.evaluate((textarea) => textarea.parentElement?.scrollTop ?? 0))
+      .toBeGreaterThan(0);
     await input.fill('short');
     await expect(composer).not.toHaveAttribute('data-layout', 'stacked');
     await expect(page.getByRole('button', { name: 'Expand', exact: true })).toHaveCount(0);
