@@ -10,17 +10,23 @@ Use official HeroUI components and their semantic variants. Consult the docs
 matching the installed version. Use the [component registry](frontend-next/design/COMPONENTS.md)
 for recurring compositions and workflows.
 
-Use HeroUI's background, surface, overlay, field and status roles directly. Use
-its spacing and radii for feature layout, and system type for controls, with the
-bundled Chinese fallback where needed. Document templates, syntax highlighting,
-chart series and media previews have their own content requirements. Keep those
-values with their owner.
+Consume HeroUI's background, surface, overlay, field, default, accent and status
+roles directly — feature CSS reads `var(--surface)`, `var(--accent)` and their
+kin, not a re-aliased copy of them. The same goes for HeroUI's spacing scale,
+radius scale, motion and elevation. Do not introduce a parallel token that only
+renames a HeroUI role, and do not re-skin a control HeroUI already styles:
+a primary action is a primary `Button`, selection in lists and navigation is
+neutral, and segmented choices use the native toggle group. Use system type for
+controls, with the bundled Chinese fallback where needed. Document templates,
+syntax highlighting, chart series and media previews have their own content
+requirements. Keep those values with their owner.
 
 `frontend-next/app/theme.css` owns reading dimensions, appearance preferences,
-and shared product roles. It sets the primary accent to a darker blue so the
-default foreground meets text contrast requirements. The initial appearance
-defaults to dark, and users can choose light, dark or system. Their custom
-reading canvas and text-size options continue to apply.
+and the few genuinely product-specific roles: the composer well, phone frame
+surfaces, prose link ink, data-viz series, and motion choreography. The accent
+is HeroUI's native blue. The initial appearance defaults to dark, and users can
+choose light, dark or system. Their custom reading canvas and text-size options
+continue to apply.
 
 Feature CSS owns layout and intrinsic content dimensions. Keep responsive rules,
 focus treatment and state variations with the selector they affect. Shared
@@ -29,7 +35,7 @@ component CSS belongs to HeroUI unless a workflow has a specific requirement.
 ## Composition
 
 - **Chat.** Share one reading measure across the transcript and composer. Align
-  user messages to the end using the soft accent surface, and set assistant
+  user messages to the end on the neutral default surface, and set assistant
   prose directly on the canvas. Keep inline figures, sources, documents and
   interactive results in their reading position.
 - **Composer.** Keep attachment, model, dictation and send controls available as
