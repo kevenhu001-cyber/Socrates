@@ -28,7 +28,7 @@
   /* Reading measure shared by the transcript and composer (set by the
      reader's width preference) and the shell's fixed dimensions. */
   --sc-content-width: 44rem;
-  --sc-workbench-width: 27.5rem;
+  --sc-workbench-width: 25rem;
   --sc-directory-width: 64rem;
   --sc-directory-top: clamp(1.5rem, 4vh, 2.5rem);
   --sc-figure-gutter: clamp(0.75rem, 2.4vw, 1.125rem);

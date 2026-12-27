@@ -51,7 +51,7 @@
   transition: background-color 150ms var(--ease-out);
 }
 .threadTitleButton:is(:hover, :focus-visible, [aria-expanded='true']) {
-  background: var(--fill-hover);
+  background: var(--surface-secondary);
 }
 .threadTitleText {
   min-width: 0;
@@ -260,8 +260,11 @@
   text-wrap: balance;
 }
 
+.threadHeader:has(.headerModeSwitch) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 11.5rem) minmax(max-content, 1fr);
+}
 .headerModeSwitch {
-  grid-column: 1 / 4;
+  grid-column: 2;
   justify-self: center;
   width: min(11.5rem, 100%);
   padding: 2px;

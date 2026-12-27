@@ -39,8 +39,7 @@
 .tabPanel[data-inert='true'] {
   display: none;
 }
-/* The tab strip and browser bar sit straight on the canvas: no fill and no
-   drawn edge, as in the reference panel. */
+
 .tabList,
 .tabActions,
 .navigation,
@@ -48,6 +47,10 @@
   min-width: 0;
   background: transparent;
   border-block-end: 0;
+}
+.tabList,
+.tabActions {
+  border-block-end: 1px solid var(--separator);
 }
 .tabList {
   display: flex;
@@ -157,13 +160,40 @@
 .directory {
   max-width: 43rem;
   margin-inline: auto;
-  gap: 0.875rem;
+  gap: 1.5rem;
+}
+.directory[data-start] {
+  min-height: 100%;
+  justify-content: safe center;
+}
+.launchers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.launcher.launcher {
+  flex-direction: column;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  height: auto;
+  min-height: 5.75rem;
+  width: 100%;
+  min-width: 0;
+  padding: 1rem;
+  white-space: normal;
+  text-align: start;
+  border-radius: var(--radius-xl);
+}
+.launcher > svg {
+  align-self: flex-start;
+  margin-inline: 0;
 }
 .search {
   display: flex;
   align-items: center;
-  flex: 1;
-  min-width: min(100%, 10rem);
+  flex: none;
+  min-width: 0;
   gap: 0.5rem;
 }
 .search > button,
@@ -191,9 +221,6 @@
 .section,
 .appsSection {
   gap: 0.375rem;
-}
-.appsSection {
-  padding-block-start: 1.25rem;
 }
 .sectionHead {
   display: flex;
@@ -298,8 +325,23 @@
   min-height: 0;
   overflow: auto;
 }
+.live[data-idle] {
+  justify-content: safe center;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+.live[data-idle] .browserBar {
+  width: min(100%, 34rem);
+  margin-inline: auto;
+  border: 0;
+}
+.live[data-idle] .address {
+  height: 3rem;
+  font-size: 0.9375rem;
+}
 .browserBar {
   flex: none;
+  border-block-end: 1px solid var(--separator);
   min-height: 2.625rem;
   display: flex;
   align-items: center;
@@ -337,7 +379,15 @@
   width: min(100%, 150cqh);
   aspect-ratio: 3 / 2;
   overflow: hidden;
-  cursor: crosshair;
+  cursor: default;
+  touch-action: pan-x pinch-zoom;
+}
+.keyboard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 .screen:focus-visible {
   outline-offset: -2px;
@@ -393,7 +443,7 @@
   box-shadow: 0 0 0 6px var(--accent-soft);
   pointer-events: none;
 }
-@container (max-width: 21rem) {
+@container (max-width: 32rem) {
   .browserBar {
     flex-wrap: wrap;
   }

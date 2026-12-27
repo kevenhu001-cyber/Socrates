@@ -5056,7 +5056,7 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
      model entry and tools trigger sit on the same line, with model selection
      absent from the top bar. */
   const shellBox = (await shell.boundingBox())!;
-  expect(Math.round(shellBox.width)).toBe(Math.round(await cssVarPixels(page, '--sc-chat-width')));
+  expect(Math.round(shellBox.width)).toBe(Math.round(await cssVarPixels(page, '--sc-content-width')));
   const mainCenter = await page.locator('main').evaluate((element) => {
     const style = getComputedStyle(element);
     const rect = element.getBoundingClientRect();
@@ -10475,6 +10475,35 @@ test('workbench browser scrolls, clicks and attaches a marked snapshot', async (
   await expect.poll(() => sentImage).toBe(true);
   expect(commands.filter(({ op }) => op === 'pointer')).toHaveLength(1);
   expect(errors).toEqual([]);
+});
+
+test('workspace shortcuts open library tools and respect an active menu', async ({ page }) => {
+  await fixture(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open workspace', exact: true }).click();
+  const panel = page.locator('aside[aria-label="Files, web and plugins"]');
+  for (const [name, href] of [
+    ['Document', '/library?new=doc'],
+    ['Slides', '/library?new=slides'],
+    ['Checklist', '/library?new=checklist'],
+    ['Open library', '/library'],
+  ] as const) {
+    await expect(panel.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
+  }
+  const search = panel.getByRole('searchbox');
+  await search.fill('notes');
+  await expect(panel.getByRole('link', { name: 'Slides' })).toHaveCount(0);
+  await search.clear();
+  await expect(panel.getByRole('link', { name: 'Slides' })).toBeVisible();
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  await more.press('Enter');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Control+,');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await page.keyboard.press('Control+,');
+  await expect(page).toHaveURL(/\/settings/);
 });
 
 test('closing the desktop workbench returns keyboard focus to chat’s workspace button', async ({

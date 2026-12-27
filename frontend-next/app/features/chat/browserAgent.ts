@@ -5,6 +5,8 @@ export function browserCommand<T = { ok: true }>(command: object, signal?: Abort
 }
 
 export interface Frame {
+  width?: number;
+  height?: number;
   image: string;
   url: string;
 }

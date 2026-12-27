@@ -26,15 +26,20 @@ import { browserCommand, runBrowserTask, watchBrowser, type Frame } from './brow
 import type { AnnotationSource } from './PreviewAnnotation';
 import styles from './workbench.module.css';
 
-const viewportWidth = 960;
-const viewportHeight = 640;
+function destinationUrl(input: string) {
+  const term = input.trim();
+  if (!term || term.includes('@') || /^(localhost|127\.|0\.)/i.test(term)) return;
+  if (/^[a-z][\w+.-]*:/i.test(term) || /^[^\s/]+\.[^\s/]+(?:\/.*)?$/.test(term))
+    return httpsAddress(term);
+  return 'https://www.bing.com/search?q=' + encodeURIComponent(term);
+}
 
 function httpsAddress(input: string) {
   const value = input.trim();
   if (!value || (/^[a-z][\w+.-]*:\/\//i.test(value) && !/^https:\/\//i.test(value))) return;
   try {
     const url = new URL(/^https:\/\//i.test(value) ? value : 'https://' + value);
-    if (url.hostname && !url.port && !url.username && !url.password) return url.href;
+    if (url.protocol === 'https:' && url.hostname.includes('.') && !url.port && !url.username && !url.password) return url.href;
   } catch {
     /* empty-catch: intentional — report malformed input through the address field */
   }
@@ -50,11 +55,11 @@ interface Approval {
 }
 
 export default function LiveBrowser({
-  initialUrl,
+  destination,
   annotate,
   read,
 }: {
-  initialUrl: string;
+  destination: { url: string };
   annotate: (source: AnnotationSource, origin?: Element) => void;
   read: (url: string) => void;
 }) {
@@ -88,7 +93,14 @@ export default function LiveBrowser({
   });
   const takeLabel = t({ en: 'Take control', zh: '立即接管' });
   const ai = step !== 0;
-  const address = addressDraft ?? frame?.url ?? initialUrl;
+  const address = addressDraft ?? frame?.url ?? destination.url;
+  const viewportWidth = frame?.width ?? 960;
+  const viewportHeight = frame?.height ?? 640;
+  const stage = useRef<HTMLDivElement>(null);
+  const addressInput = useRef<HTMLInputElement>(null);
+  const keyboard = useRef<HTMLTextAreaElement>(null);
+  const composing = useRef(false);
+  const loaded = useRef<typeof destination>(undefined);
   const annotateLabel = t({ en: 'Annotate page', zh: '标注网页' });
   const back = t({ en: 'Back', zh: '后退' });
   const forward = t({ en: 'Forward', zh: '前进' });
@@ -123,7 +135,6 @@ export default function LiveBrowser({
       if (lastAddress) setAddress((value) => value ?? lastAddress);
       setStatus(disconnected);
       setFailure(true);
-      void browserCommand({ op: 'close', id }).catch(() => undefined);
     }
     void watchBrowser(id, controller.signal, (next) => {
       latestUrl = next.url;
@@ -136,13 +147,14 @@ export default function LiveBrowser({
     return () => controller.abort();
   }, [session, disconnected]);
 
-  async function open() {
+  async function open(value = address) {
     if (opening || ai) return;
-    const url = httpsAddress(address);
+    const url = destinationUrl(value);
     if (!url || url.length > 2000) {
       setInvalidAddress(true);
       return;
     }
+    setInvalidAddress(false);
     setOpening(true);
     setStatus('');
     if (session) {
@@ -155,6 +167,7 @@ export default function LiveBrowser({
     }
     try {
       const result = await browserCommand<Session>({ op: 'start', url });
+      if (!result.id) throw new Error('No browser session');
       if (!alive.current)
         return void browserCommand({ op: 'close', id: result.id }).catch(() => undefined);
       current.current = result;
@@ -204,6 +217,42 @@ export default function LiveBrowser({
     return manual.current;
   }
 
+  const openDestination = useEffectEvent((url: string) => {
+    setAddress(url);
+    void open(url);
+  });
+  useEffect(() => {
+    if (!destination.url || loaded.current === destination || opening || ai) return;
+    loaded.current = destination;
+    openDestination(destination.url);
+  }, [destination, opening, ai]);
+
+  // Old workers omit frame dimensions and use a fixed 960 by 640 viewport.
+  const resizable = Boolean(frame?.width && frame.height);
+  const resize = useEffectEvent((width: number, height: number) => {
+    if (width !== viewportWidth || height !== viewportHeight)
+      void send({ op: 'resize', width, height });
+  });
+  useEffect(() => {
+    const node = stage.current;
+    if (!node || !resizable || ai || opening) return;
+    let timer: number | undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      window.clearTimeout(timer);
+      if (!entry || !entry.contentRect.width || !entry.contentRect.height) return;
+      const { width, height } = entry.contentRect;
+      timer = window.setTimeout(() => {
+        resize(Math.min(1440, Math.max(320, Math.round(width))),
+          Math.min(1080, Math.max(240, Math.round(height))));
+      }, 160);
+    });
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [resizable, ai, opening]);
+
   const scrollPage = useEffectEvent((delta: number) => {
     if (!ai && !opening) void send({ op: 'scroll', delta });
   });
@@ -217,7 +266,10 @@ export default function LiveBrowser({
       if (event.ctrlKey || event.metaKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
       event.preventDefault();
       delta +=
-        event.deltaY * (event.deltaMode === 1 ? 18 : event.deltaMode === 2 ? viewportHeight : 1);
+        event.deltaY * (event.deltaMode === 1 ? 18 : event.deltaMode === 2 ? element?.clientHeight || 640 : 1);
+      schedule();
+    }
+    function schedule() {
       if (timer !== undefined) return;
       timer = window.setTimeout(() => {
         const amount = Math.max(-640, Math.min(640, Math.round(delta)));
@@ -226,8 +278,24 @@ export default function LiveBrowser({
         timer = undefined;
       }, 75);
     }
+    let lastY = 0;
+    function startTouch(event: TouchEvent) {
+      lastY = event.touches[0]?.clientY ?? 0;
+    }
+    function moveTouch(event: TouchEvent) {
+      if (event.touches.length !== 1) return;
+      const y = event.touches[0]!.clientY;
+      event.preventDefault();
+      delta += lastY - y;
+      lastY = y;
+      schedule();
+    }
+    element.addEventListener('touchstart', startTouch, { passive: true });
+    element.addEventListener('touchmove', moveTouch, { passive: false });
     element.addEventListener('wheel', wheel, { passive: false });
     return () => {
+      element.removeEventListener('touchstart', startTouch);
+      element.removeEventListener('touchmove', moveTouch);
       element.removeEventListener('wheel', wheel);
       window.clearTimeout(timer);
     };
@@ -308,9 +376,19 @@ export default function LiveBrowser({
   const scrollUp = t({ en: 'Scroll up', zh: '向上滚动' });
   const scrollDown = t({ en: 'Scroll down', zh: '向下滚动' });
   const screenLabel = t({ en: 'Browser viewport', zh: '浏览器画面' });
-  const readUrl = !session && failure && status ? httpsAddress(address) : undefined;
+  const readUrl = !session && failure && status ? destinationUrl(address) : undefined;
   return (
-    <div className={styles.live}>
+    <div
+      className={styles.live}
+      data-idle={!session && !opening || undefined}
+      onKeyDown={(event) => {
+        if (!ai && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'l') {
+          event.preventDefault();
+          addressInput.current?.focus();
+          addressInput.current?.select();
+        }
+      }}
+    >
       <div className={styles.browserBar}>
         {session && (
           <Toolbar
@@ -370,14 +448,24 @@ export default function LiveBrowser({
             miw={0}
             variant="secondary"
             className={styles.address}
+            ref={addressInput}
             aria-label={addressLabel}
+            onFocus={(event) => event.currentTarget.select()}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+                event.stopPropagation();
+                setAddress(null);
+                setInvalidAddress(false);
+                screen.current?.focus();
+              }
+            }}
             autoFocus
             aria-invalid={invalidAddress || undefined}
             invalid={invalidAddress}
-            placeholder="https://example.com"
+            placeholder={t({ en: 'Search Bing or enter a website', zh: '搜索必应或输入网址' })}
             disabled={ai || opening}
             type="text"
-            inputMode="url"
+            inputMode="search"
             autoComplete="off"
             spellCheck={false}
             maxLength={2000}
@@ -581,8 +669,8 @@ export default function LiveBrowser({
           icon={<GlobeIcon size={24} />}
           title={t({ en: 'Open a website', zh: '打开网站' })}
           description={t({
-            en: 'Enter an address to interact with its page in the remote browser.',
-            zh: '输入网址，即可在远程浏览器中操作网页。',
+            en: 'Browse public HTTPS sites in a temporary session. Avoid passwords and payment details.',
+            zh: '使用临时会话访问公开 HTTPS 网站，请勿输入密码或支付信息。',
           })}
         />
       )}
@@ -593,9 +681,13 @@ export default function LiveBrowser({
       )}
       {frame && (
         <>
-          <div className={styles.browserStage}>
+          <div ref={stage} className={styles.browserStage}>
             <div
               ref={screen}
+              style={{
+                aspectRatio: viewportWidth / viewportHeight,
+                width: 'min(100%, ' + (100 * viewportWidth / viewportHeight) + 'cqh)',
+              }}
               className={styles.screen}
               tabIndex={0}
               role="application"
@@ -605,6 +697,8 @@ export default function LiveBrowser({
                 if (ai || opening) return;
                 const rect = event.currentTarget.getBoundingClientRect();
                 event.currentTarget.focus({ preventScroll: true });
+                if (window.matchMedia('(pointer: fine)').matches)
+                  keyboard.current?.focus({ preventScroll: true });
                 void send({
                   op: 'pointer',
                   x: Math.max(
@@ -624,22 +718,21 @@ export default function LiveBrowser({
                 });
               }}
               onKeyDown={(event) => {
-                if (
-                  ai ||
-                  opening ||
-                  event.ctrlKey ||
-                  event.metaKey ||
-                  event.altKey ||
-                  event.nativeEvent.isComposing
-                )
-                  return;
-                if (event.key.length === 1) void send({ op: 'type', text: event.key });
-                else if (
-                  ['Backspace', 'Enter', 'Escape', 'ArrowUp', 'ArrowDown'].includes(event.key)
-                )
-                  void send({ op: 'key', key: event.key });
+                if (ai || opening || event.nativeEvent.isComposing || composing.current) return;
+                const mod = event.ctrlKey || event.metaKey;
+                if (mod && event.key.toLowerCase() === 'a') {
+                  void send({ op: 'key', key: 'ControlOrMeta+a' });
+                } else if (event.altKey && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+                  void send({ op: event.key === 'ArrowLeft' ? 'back' : 'forward' });
+                } else if (mod || event.altKey) return;
+                else if (event.key.length === 1) void send({ op: 'type', text: event.key });
+                else if ([
+                  'Backspace', 'Enter', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+                  'Home', 'End', 'Delete', 'PageUp', 'PageDown',
+                ].includes(event.key)) void send({ op: 'key', key: event.key });
                 else return;
                 event.preventDefault();
+                event.stopPropagation();
               }}
               onPaste={(event) => {
                 const text = event.clipboardData.getData('text').slice(0, 2000);
@@ -649,6 +742,23 @@ export default function LiveBrowser({
                 }
               }}
             >
+              {/* A real input target lets the OS commit composed text once, including CJK. */}
+              <textarea
+                ref={keyboard}
+                className={styles.keyboard}
+                tabIndex={-1}
+                aria-label={insertLabel}
+                autoComplete="off"
+                spellCheck={false}
+                onCompositionStart={() => { composing.current = true; }}
+                onCompositionEnd={(event) => {
+                  composing.current = false;
+                  if (!ai && !opening && event.data)
+                    void send({ op: 'type', text: event.data.slice(0, 2000) });
+                  event.currentTarget.value = '';
+                }}
+                onBlur={() => { composing.current = false; }}
+              />
               <img
                 alt={t({ en: 'Current remote page', zh: '当前远程网页' })}
                 draggable={false}
@@ -658,8 +768,8 @@ export default function LiveBrowser({
                 <span
                   className={styles.cursor}
                   style={{
-                    left: target.x / 9.6 + '%',
-                    top: target.y / 6.4 + '%',
+                    left: (target.x * 100) / viewportWidth + '%',
+                    top: (target.y * 100) / viewportHeight + '%',
                   }}
                 />
               )}

@@ -497,7 +497,7 @@ function ThreadHeader({
       {session && (
         <>
           <Typography.Heading level={1} className={styles.threadTitle}>
-            <Menu position="bottom-start">
+            <Menu position="bottom-start" width={244}>
               <Menu.Target>
                 <button
                   type="button"
@@ -518,9 +518,9 @@ function ThreadHeader({
                 <Menu.Item
                   leftSection={<NewChatIcon size={16} />}
                   rightSection={
-                    <Kbd className={styles.menuKbd}>
-                      <Kbd.Content>{platformShortcut('Ctrl+Shift+O')}</Kbd.Content>
-                    </Kbd>
+                    <span aria-hidden className="text-muted text-xs">
+                      {platformShortcut('Ctrl+Shift+O')}
+                    </span>
                   }
                   onClick={() => {
                     void Promise.resolve(
@@ -530,6 +530,23 @@ function ThreadHeader({
                 >
                   {newChatLabel}
                 </Menu.Item>
+                <Menu.Divider />
+                <Menu.Item
+                  leftSection={<SearchIcon size={16} />}
+                  rightSection={
+                    <span aria-hidden className="text-muted text-xs">
+                      {platformShortcut('Ctrl+F')}
+                    </span>
+                  }
+                  onClick={onFind}
+                >
+                  {findBase}
+                </Menu.Item>
+                {showShare && (
+                  <Menu.Item leftSection={<ShareIcon size={16} />} onClick={showShare}>
+                    {shareLabel}
+                  </Menu.Item>
+                )}
                 {parentPath && (
                   <Menu.Item
                     component={Link}
@@ -2140,7 +2157,7 @@ function ConversationComposer({
           data-composer-root
           ref={root}
           data-draft={Boolean(draft.trim() || attachmentCount) || undefined}
-          data-layout={composerLayoutAttr(selectedConnectors.length, multilineDraft)}
+          data-layout={composerLayoutAttr(selectedConnectors.length + attachmentCount, multilineDraft)}
           data-can-expand={multilineDraft || undefined}
           data-expanded={expandedComposer || undefined}
           onClick={(event) => {

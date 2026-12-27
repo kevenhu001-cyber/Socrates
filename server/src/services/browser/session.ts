@@ -29,16 +29,23 @@ export const commandSchema = z.discriminatedUnion('op', [
   }),
   z.object({ op: z.literal('navigate'), id, url: short }),
   z.object({
+    op: z.literal('resize'),
+    id,
+    width: z.int().min(320).max(1440),
+    height: z.int().min(240).max(1080),
+  }),
+  z.object({
     op: z.literal('pointer'),
     id,
-    x: z.number().min(0).lt(960),
-    y: z.number().min(0).lt(640),
+    x: z.number().min(0).lt(1440),
+    y: z.number().min(0).lt(1080),
   }),
   z.object({ op: z.literal('type'), id, text: short }),
   z.object({
     op: z.literal('key'),
     id,
-    key: z.enum(['Enter', 'Tab', 'Backspace', 'Escape', 'ArrowUp', 'ArrowDown', 'ControlOrMeta+a']),
+    key: z.enum(['Enter', 'Tab', 'Backspace', 'Escape', 'ArrowUp', 'ArrowDown',
+      'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Delete', 'PageUp', 'PageDown', 'ControlOrMeta+a']),
   }),
   z.object({ op: z.enum(['back', 'forward', 'reload']), id }),
 ]);
@@ -79,8 +86,12 @@ function describe(node: unknown) {
     getAttribute(name: string): string | null;
     getBoundingClientRect(): { top: number; left: number; bottom: number; right: number };
   };
+  const { innerWidth, innerHeight } = globalThis as unknown as {
+    innerWidth: number;
+    innerHeight: number;
+  };
   const rect = el.getBoundingClientRect();
-  if (el.disabled || rect.bottom <= 0 || rect.top >= 640 || rect.right <= 0 || rect.left >= 960)
+  if (el.disabled || rect.bottom <= 0 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth)
     return null;
   const tag = el.tagName.toLowerCase();
   const type = el.type || tag;
@@ -111,8 +122,8 @@ function describe(node: unknown) {
     label,
     type,
     action,
-    x: (Math.max(rect.left, 0) + Math.min(rect.right, 960)) / 2,
-    y: (Math.max(rect.top, 0) + Math.min(rect.bottom, 640)) / 2,
+    x: (Math.max(rect.left, 0) + Math.min(rect.right, innerWidth)) / 2,
+    y: (Math.max(rect.top, 0) + Math.min(rect.bottom, innerHeight)) / 2,
     options: el.options ? Array.from(el.options, (o) => o.label.slice(0, 80)).slice(0, 32) : [],
   };
 }
@@ -231,6 +242,9 @@ export class Session {
           this.clearTargets();
           break;
         }
+        case 'resize':
+          await page.setViewportSize({ width: cmd.width, height: cmd.height });
+          break;
         case 'pointer':
           await page.mouse.click(cmd.x, cmd.y);
           break;
@@ -284,9 +298,13 @@ export async function close(session: Session) {
   await session.browser.close().catch(() => undefined);
 }
 
-export async function start(owner: string, destination: string) {
+async function connectWorker() {
   const endpoint = process.env.SOCRATES_BROWSER_WS;
   if (!endpoint) throw new BrowserError(503, 'BROWSER_OFFLINE');
+  return chromium.connect(endpoint, { timeout: 8000 });
+}
+
+export async function start(owner: string, destination: string, connect = connectWorker) {
   const url = publicUrl(destination);
   if (
     sessions.size + opening.size >= 6 ||
@@ -298,7 +316,7 @@ export async function start(owner: string, destination: string) {
   let browser: Browser | undefined;
   try {
     await resolveAndPin(url.hostname);
-    browser = await chromium.connect(endpoint, { timeout: 8000 });
+    browser = await connect();
     const context = await browser.newContext({
       viewport,
       acceptDownloads: false,
@@ -327,8 +345,9 @@ export async function start(owner: string, destination: string) {
     sessions.set(session.id, session);
     browser.on('disconnected', () => sessions.delete(session.id));
     return session;
-  } catch {
+  } catch (error) {
     await browser?.close().catch(() => undefined);
+    if (error instanceof BrowserError) throw error;
     throw new BrowserError(502, 'OPEN_FAILED');
   } finally {
     opening.delete(owner);

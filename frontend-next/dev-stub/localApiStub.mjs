@@ -12,6 +12,8 @@
  * with FORCE_LOCAL_AUTH_BYPASS=1.
  */
 
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
 import { PHYSICS_EXAMPLES } from '../../packages/core/src/physicsExamples.js';
 
 function send(res, status, body) {
@@ -818,6 +820,24 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     const method = req.method || 'GET';
     const seg = pathOnly.split('/').filter(Boolean); // ['api','v2',...]
 
+    if (pathOnly === '/api/v2/browser') {
+      const host = req.headers.host ?? '';
+      if (
+        method !== 'POST' ||
+        !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) ||
+        !/^(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(host) ||
+        req.headers.origin !== 'http://' + host ||
+        req.headers['sec-fetch-site'] !== 'same-origin' ||
+        !req.headers['content-type']?.startsWith('application/json')
+      ) return send(res, 403, { code: 'FORBIDDEN' });
+      const entry = pathToFileURL(resolve('../server/scripts/local-browser.mjs')).href;
+      return void Promise.all([import(/* @vite-ignore */ entry), readJson(req)])
+        .then(([module, body]) => module.localBrowser(body, res))
+        .catch(() => {
+          if (!res.headersSent) send(res, 503, { code: 'BROWSER_OFFLINE' });
+          else res.end();
+        });
+    }
     if (pathOnly === '/api/v2/auth/csrf-token') {
       res.setHeader('Set-Cookie', 'csrf=local-csrf; Path=/; SameSite=Lax');
       return send(res, 200, { csrfToken: 'local-csrf', ok: true });

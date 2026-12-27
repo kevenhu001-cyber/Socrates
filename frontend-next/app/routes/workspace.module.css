@@ -15,6 +15,16 @@
     grid-template-columns: var(--sc-rail-collapsed) minmax(0, 1fr);
   }
 
+  .shell:not([data-settings-shell]) {
+    background: var(--background-secondary);
+  }
+  .shell .main:has([data-chat-header]) {
+    border-start-start-radius: var(--radius-xl);
+    border-end-start-radius: var(--radius-xl);
+    border-inline-start: 1px solid var(--separator);
+    border-block: 1px solid var(--separator);
+  }
+
   .shell > .header {
     display: none;
   }
@@ -806,8 +816,13 @@ html[data-show-grid='true'] .main {
   white-space: nowrap;
 }
 .accountMenuDetails > strong {
+  color: var(--foreground);
   font-size: 0.875rem;
   font-weight: 500;
+}
+.accountMenuValue {
+  margin-inline-start: auto;
+  white-space: nowrap;
 }
 .accountMenuDetails > span,
 .accountMenuValue {
@@ -982,7 +997,7 @@ html[data-show-grid='true'] .main {
   background-color: var(--default);
   color: var(--default-foreground);
 }
-.nav:not([data-collapsed]) .newChat:is([aria-current='page'], :hover, :focus-visible) {
+.nav:not([data-collapsed]) .newChat:is(:hover, :focus-visible) {
   background-color: var(--default-hover);
 }
 
@@ -1701,10 +1716,10 @@ html[data-show-grid='true'] .main {
     --sc-side-indent: calc(var(--sc-side-pad) + var(--sc-side-icon) + 0.5rem);
     --sc-side-gap: 0;
     --sc-side-edge: 0.5rem;
-    --sc-side-edge-end: var(--sc-side-edge);
+    --sc-side-edge-end: 1rem;
     --sc-side-pad: 0.625rem;
     --sc-side-icon: 16px;
-    --sc-side-radius: var(--radius);
+    --sc-side-radius: var(--radius-lg);
     --sc-recent-action: 2rem;
     color: var(--foreground);
   }
@@ -1720,8 +1735,8 @@ html[data-show-grid='true'] .main {
     min-height: 32px;
     padding: 0;
     border-radius: var(--radius);
-    color: var(--foreground);
-    font-size: 1.125rem;
+    color: var(--sc-text-secondary);
+    font-size: 1.25rem;
     line-height: 1.25;
     font-weight: 600;
     letter-spacing: -0.015em;

@@ -3951,7 +3951,9 @@ paths:
         Start with an HTTPS URL. Pass the returned id to all later commands.
         Grant exchanges a revision for an AI lease. Observe returns numbered controls and a snapshot.
         Act consumes a snapshot. Take revokes the lease and returns the next revision.
-        Stream returns newline-delimited JSON frames with a base64 JPEG image and URL.
+        Stream returns newline-delimited JSON frames with a base64 JPEG image, URL
+        without query or fragment, and viewport width and height in CSS pixels.
+        Resize changes the manual viewport. Pointer coordinates refer to the displayed frame.
       requestBody:
         required: true
         content:
@@ -3962,12 +3964,14 @@ paths:
               properties:
                 op:
                   type: string
-                  enum: [start, stream, grant, observe, act, take, close, navigate, pointer, scroll, type, key, back, forward, reload]
+                  enum: [start, stream, grant, observe, act, take, close, navigate, resize, pointer, scroll, type, key, back, forward, reload]
                 id: { type: string, format: uuid }
                 url: { type: string, format: uri }
                 lease: { type: string, format: uuid }
                 snapshot: { type: string, format: uuid }
                 revision: { type: integer }
+                width: { type: integer, minimum: 320, maximum: 1440 }
+                height: { type: integer, minimum: 240, maximum: 1080 }
                 index: { type: integer }
                 action: { type: string, enum: [click, fill, select] }
                 value: { type: string }

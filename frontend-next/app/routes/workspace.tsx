@@ -4,6 +4,7 @@ import { Typography } from '@heroui/react/typography';
 
 import { hasLocalColorScheme, useAppearance, useResolvedAppearance } from '../lib/display';
 import { Drawer } from '../ui/Drawer';
+import { libraryCreateLinks } from '../features/library/createLinks';
 import { Menu } from '../ui/Menu';
 import { Popover } from '../ui/Popover';
 import { Alert } from '../ui/Alert';
@@ -88,7 +89,6 @@ import {
   CheckIcon,
   EllipsisIcon,
   ExamsIcon,
-  FilePresentationIcon,
   FileTextIcon,
   GearIcon,
   HelpIcon,
@@ -99,7 +99,6 @@ import {
   LearningIcon,
   LibraryIcon,
   LinkIcon,
-  ListIcon,
   MoonIcon,
   NewChatIcon,
   PencilIcon,
@@ -458,6 +457,18 @@ function useWorkspaceHotkeys({
           if (!mobile || !drawerOpened || !ownsWorkspaceShortcut(event)) return;
           event.preventDefault();
           close();
+        },
+        { preventDefault: false },
+      ],
+      [
+        'mod+,',
+        (event) => {
+          if (settingsPage || !ownsWorkspaceShortcut(event)) return;
+          event.preventDefault();
+          if (drawerOpened) close();
+          void navigate('/settings', {
+            state: { settingsFrom: window.location.pathname + window.location.search },
+          });
         },
         { preventDefault: false },
       ],
@@ -877,31 +888,18 @@ function Navigation({
                   <PlusIcon size={18} />
                 </button>
               </Menu.Target>
-              <Menu.Dropdown className={styles.sidebarMenu}>
-                <Menu.Item
-                  component={Link}
-                  to="/library?new=doc"
-                  onClick={onNavigate}
-                  leftSection={<FileTextIcon size={20} />}
-                >
-                  {t({ en: 'Document', zh: '文档' })}
-                </Menu.Item>
-                <Menu.Item
-                  component={Link}
-                  to="/library?new=slides"
-                  onClick={onNavigate}
-                  leftSection={<FilePresentationIcon size={20} />}
-                >
-                  {t({ en: 'Slides', zh: '幻灯片' })}
-                </Menu.Item>
-                <Menu.Item
-                  component={Link}
-                  to="/library?new=checklist"
-                  onClick={onNavigate}
-                  leftSection={<ListIcon size={20} />}
-                >
-                  {t({ en: 'Checklist', zh: '清单' })}
-                </Menu.Item>
+              <Menu.Dropdown className={styles.sidebarMenu} data-workspace-menu>
+                {libraryCreateLinks.map(({ to, Icon, label }) => (
+                  <Menu.Item
+                    key={to}
+                    component={Link}
+                    to={to}
+                    onClick={onNavigate}
+                    leftSection={<Icon size={18} />}
+                  >
+                    {t(label)}
+                  </Menu.Item>
+                ))}
               </Menu.Dropdown>
             </Menu>
           </div>
@@ -927,7 +925,7 @@ function Navigation({
             {!collapsed && <ChevronRightIcon className={styles.navDisclosure} size={14} />}
           </button>
         </Menu.Target>
-        <Menu.Dropdown className={styles.sidebarMenu}>
+        <Menu.Dropdown className={styles.sidebarMenu} data-workspace-menu>
           {menuNavigation.map(({ path, title, Icon }) => (
             <Menu.Item
               key={path}
@@ -1623,7 +1621,7 @@ function ConversationListOptions({
             {mobile ? <SlidersIcon size={20} /> : <EllipsisIcon size={18} />}
           </SdkButton>
         </Menu.Target>
-        <Menu.Dropdown className={styles.sidebarMenu}>
+        <Menu.Dropdown className={styles.sidebarMenu} data-workspace-menu>
           <Menu.RadioItem
             value="list"
             checked={organization === 'list'}
@@ -1887,7 +1885,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
                 <SlidersIcon size={16} />
               </HeroButton>
             </Menu.Target>
-            <Menu.Dropdown className={styles.sidebarMenu}>
+            <Menu.Dropdown className={styles.sidebarMenu} data-workspace-menu>
               <Menu.RadioItem
                 value="default"
                 checked={!byName}
@@ -2576,15 +2574,15 @@ function RecentLink({
             variant="ghost"
             size="sm"
             isIconOnly
-            aria-label={`${t({ en: 'Conversation actions', zh: '对话操作' })}: ${baseTitle}`}
+            aria-label={t({ en: 'Conversation actions', zh: '对话操作' })}
             aria-expanded={menuOpened}
             aria-haspopup="menu"
-            render={(attributes) => <button {...attributes} />}
+            render={(attributes) => <button {...attributes} aria-description={baseTitle} />}
           >
             <EllipsisIcon size={16} />
           </SdkButton>
         </Menu.Target>
-        <Menu.Dropdown className={styles.sidebarMenu}>
+        <Menu.Dropdown className={styles.sidebarMenu} data-workspace-menu>
           <Menu.Item
             leftSection={row.pinned ? <UnpinIcon size={16} /> : <PinIcon size={16} />}
             disabled={pin.isPending}
@@ -2612,6 +2610,7 @@ function RecentLink({
           >
             {copyLabel}
           </Menu.Item>
+          <Menu.Divider />
           <Menu.Item leftSection={<ProjectsIcon size={16} />} onClick={setMoving.open}>
             {t({ en: 'Move to project', zh: '移至项目' })}
           </Menu.Item>
@@ -2626,14 +2625,15 @@ function RecentLink({
           >
             {t({ en: 'Tags', zh: '标签' })}
           </Menu.Item>
+          <Menu.Divider />
           <Menu.Item
             leftSection={<ArchiveIcon width={16} height={16} />}
             onClick={() => archive.mutate()}
           >
             {t({ en: 'Archive', zh: '归档' })}
           </Menu.Item>
-          <Menu.Divider />
           <Menu.Item
+            color="red"
             className="text-danger"
             leftSection={<TrashIcon size={15} />}
             onClick={setConfirming.open}
@@ -2779,6 +2779,7 @@ function AccountMenu({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const name = account?.displayName || account?.email || t({ en: 'Preferences', zh: '偏好设置' });
   const shortcuts = [
+    { keys: platformShortcut('Ctrl+,'), label: t({ en: 'Settings', zh: '设置' }) },
     { keys: platformShortcut('Ctrl+K'), label: t({ en: 'Search chats', zh: '搜索对话' }) },
     {
       keys: platformShortcut('Ctrl+\\'),
@@ -2831,7 +2832,7 @@ function AccountMenu({
             <ChevronDownIcon className={styles.accountChevron} size={14} />
           </HeroButton>
         </Menu.Target>
-        <Menu.Dropdown className={styles.sidebarMenu}>
+        <Menu.Dropdown className={styles.sidebarMenu} data-workspace-menu>
           {account && (
             <>
               <Menu.Label className={styles.accountMenuIdentity}>
@@ -2867,6 +2868,9 @@ function AccountMenu({
             state={settingsLinkState}
             onClick={close}
             leftSection={<GearIcon size={18} />}
+            rightSection={
+              <span aria-hidden className={styles.accountMenuValue}>{platformShortcut('Ctrl+,')}</span>
+            }
           >
             {t({ en: 'Settings', zh: '设置' })}
           </Menu.Item>

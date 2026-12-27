@@ -1,6 +1,4 @@
-/* One field owns the outline, editor and action layout in both schemes. The
-   reference composer is a 47px pill: 7px above and below 32px controls, with
-   the add control 12px in from the rounded end. */
+/* One field owns the editor and actions in both inline and stacked layouts. */
 
 .composer {
   --composer-actions: auto minmax(0, 1fr) auto auto auto;
@@ -67,7 +65,7 @@
 }
 
 .input textarea::placeholder {
-  color: color-mix(in srgb, var(--field-placeholder) 70%, var(--field-background));
+  color: var(--muted);
 }
 
 .input textarea:focus-visible {
@@ -88,6 +86,11 @@
   align-self: center;
 }
 
+.composer[data-layout='stacked'] .composerModel {
+  justify-content: flex-end;
+  margin-inline-start: 0;
+}
+
 @media (max-width: 47.999em) {
   .composer .composerModel {
     justify-content: flex-end;
@@ -97,7 +100,7 @@
 
 /* Idle composer controls sit two steps under the ink and rise on use. */
 .composer :is(.composerIconButton, .dictationButton) {
-  color: var(--sc-text-tertiary);
+  color: var(--sc-text-secondary);
   inline-size: 2rem;
   min-inline-size: 2rem;
   block-size: 2rem;
@@ -167,13 +170,7 @@
   .composer:not([data-layout='stacked'], [data-voice]) {
     grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
     grid-template-areas: 'add input context model options send';
-    padding-block: calc(0.5rem - 1px);
-  }
-
-  .composer:not([data-layout='stacked'], [data-voice]):has(.attachmentList:not(:empty)) {
-    grid-template-areas:
-      'files files files files files files'
-      'add input context model options send';
+    padding-block: 0.5rem;
   }
 
   .composer:not([data-layout='stacked']) .input {
@@ -646,8 +643,14 @@
 }
 
 .attachmentCard[data-attachment-image] {
-  width: 64px;
-  height: 64px;
+  width: 4rem;
+  height: 4rem;
+}
+@media (min-width: 48em) {
+  .attachmentCard[data-attachment-image] {
+    width: clamp(4rem, 15dvh, 8.5rem);
+    height: clamp(4rem, 15dvh, 8.5rem);
+  }
 }
 .attachmentCard .attachmentThumb {
   width: 100%;

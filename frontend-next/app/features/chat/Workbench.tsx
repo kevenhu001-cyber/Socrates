@@ -33,6 +33,7 @@ import {
   XmarkIcon,
 } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
+import { libraryCreateLinks } from '../library/createLinks';
 import { libraryQueryOptions } from '../library/api';
 import { toArtifactEntry, toFileEntry } from '../library/entries';
 import { FilePreviewModal } from '../library/FilePreviewModal';
@@ -89,7 +90,7 @@ export default function Workbench({
   const t = useLanguage();
   const incognito = useIncognito((state) => state.on);
   const mobile = useMediaQuery('(max-width: 47.999em)');
-  const [live, setLive] = useState<string>();
+  const [live, setLive] = useState<{ url: string }>();
   const [browserOpen, selectBrowser] = useState(false);
   const [annotation, setAnnotation] = useState<AnnotationSource>();
   const annotationOrigin = useRef<HTMLElement>(null);
@@ -154,7 +155,7 @@ export default function Workbench({
   const addTab = t({ en: 'New workspace tab', zh: '新建工作区标签页' });
   const closeTab = t({ en: 'Close current tab', zh: '关闭当前标签页' });
   function browse(url: string) {
-    if (url || live === undefined) setLive(url);
+    if (url || live === undefined) setLive({ url });
     selectBrowser(true);
   }
   function annotate(source: AnnotationSource, origin?: Element) {
@@ -266,8 +267,7 @@ export default function Workbench({
           <Tabs.Panel id="browser" shouldForceMount className={styles.tabPanel}>
             {live !== undefined && (
               <LiveBrowser
-                key={live}
-                initialUrl={live}
+                destination={live}
                 annotate={annotate}
                 read={(address) => {
                   if (page.kind !== 'web' || page.search || page.address !== address)
@@ -509,8 +509,15 @@ function Directory({
   const placeholder = t({ en: 'Search files or enter URL', zh: '搜索文件或输入 URL' });
   const retry = t({ en: 'Retry', zh: '重试' });
   const article = web.data?.[0];
+  const emptyStart =
+    showFiles &&
+    !term &&
+    !outputs.length &&
+    library.isSuccess &&
+    !library.hasNextPage &&
+    entries?.length === 0;
   return (
-    <div className={styles.directory}>
+    <div className={styles.directory} data-start={emptyStart || undefined}>
       <form
         className={styles.search}
         onSubmit={(event) => {
@@ -538,6 +545,36 @@ function Directory({
           </Button>
         )}
       </form>
+      {page.kind === 'home' && !term && (
+        <section className={styles.section}>
+          <h2 className={styles.heading}>{t({ en: 'Quick actions', zh: '快捷操作' })}</h2>
+          <div className={styles.launchers}>
+            {libraryCreateLinks.map(({ to, Icon, label }) => (
+              <ButtonLink
+                key={to}
+                as={Link}
+                to={to}
+                variant="secondary"
+                fullWidth
+                className={styles.launcher}
+              >
+                <Icon size={18} aria-hidden />
+                {t(label)}
+              </ButtonLink>
+            ))}
+            <ButtonLink
+              as={Link}
+              to="/library"
+              variant="secondary"
+              fullWidth
+              className={styles.launcher}
+            >
+              <LibraryIcon size={18} aria-hidden />
+              {t({ en: 'Open library', zh: '打开资料空间' })}
+            </ButtonLink>
+          </div>
+        </section>
+      )}
       {invalid && (
         <Typography.Paragraph size="sm" className={styles.notice} role="alert">
           {t({ en: 'Use a public HTTP or HTTPS URL.', zh: '请输入公开的 HTTP 或 HTTPS 地址。' })}
@@ -564,7 +601,7 @@ function Directory({
           open={(file) => go({ kind: 'file', file })}
         />
       )}
-      {showFiles && (
+      {showFiles && !emptyStart && (
         <section className={styles.section}>
           <h2 className={styles.heading}>{t({ en: 'Library', zh: '资料库' })}</h2>
           {(searching || library.isPending) && (
