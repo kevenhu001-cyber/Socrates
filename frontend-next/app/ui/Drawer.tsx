@@ -1,6 +1,7 @@
 import { Drawer as HeroDrawer } from '@heroui/react/drawer';
-import type { ComponentProps, CSSProperties, ReactNode } from 'react';
+import { useRef, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { useLanguage } from '../lib/language';
+import { useEscapeToClose } from '../lib/useEscapeToClose';
 
 type Props = {
   opened: boolean;
@@ -38,6 +39,8 @@ export function Drawer({
   const t = useLanguage();
   const edge = position === 'left' || position === 'right';
   const dimension = size === 'lg' ? '32rem' : size;
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useEscapeToClose(dialogRef, opened && closeOnEscape, onClose);
   return (
     <HeroDrawer.Backdrop
       isOpen={opened}
@@ -59,21 +62,23 @@ export function Drawer({
             ...contentStyle,
           }}
         >
-          {withCloseButton && (
-            <HeroDrawer.CloseTrigger
-              className={classNames?.close}
-              aria-label={t({ en: 'Close', zh: '关闭' })}
-              {...closeButtonProps}
-            />
-          )}
-          {title && (
-            <HeroDrawer.Header>
-              <HeroDrawer.Heading>{title}</HeroDrawer.Heading>
-            </HeroDrawer.Header>
-          )}
-          <HeroDrawer.Body className={classNames?.body} style={{ padding }}>
-            {children}
-          </HeroDrawer.Body>
+          <div ref={dialogRef} style={{ display: 'contents' }}>
+            {withCloseButton && (
+              <HeroDrawer.CloseTrigger
+                className={classNames?.close}
+                aria-label={t({ en: 'Close', zh: '关闭' })}
+                {...closeButtonProps}
+              />
+            )}
+            {title && (
+              <HeroDrawer.Header>
+                <HeroDrawer.Heading>{title}</HeroDrawer.Heading>
+              </HeroDrawer.Header>
+            )}
+            <HeroDrawer.Body className={classNames?.body} style={{ padding }}>
+              {children}
+            </HeroDrawer.Body>
+          </div>
         </HeroDrawer.Dialog>
       </HeroDrawer.Content>
     </HeroDrawer.Backdrop>

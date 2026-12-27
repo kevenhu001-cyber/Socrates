@@ -173,6 +173,22 @@ html {
   box-shadow: none;
 }
 
+/* Text entry shows focus through the caret and the field's own focus border;
+   the global outline would paint a second ring inside the input. */
+:where(
+    textarea,
+    input:not([type]),
+    input[type='text'],
+    input[type='search'],
+    input[type='email'],
+    input[type='password'],
+    input[type='url'],
+    input[type='tel'],
+    input[type='number']
+  ):where(:focus-visible) {
+  outline: none;
+}
+
 /* Press: the content of a control dips, its frame does not, so hit areas,
    neighbours and anchored popovers stay where they were. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {

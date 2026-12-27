@@ -642,7 +642,7 @@ function CitationPreviewFrame({
   label: string;
   children: React.ReactNode;
 }) {
-  const trapFocus = useFullscreenDialog(opened, focusReturn);
+  const trapFocus = useFullscreenDialog(opened, focusReturn, onClose);
   return createPortal(
     <section
       ref={trapFocus}
@@ -685,7 +685,7 @@ function FullscreenPreviewFrame({
   const open = t({ en: 'Open original', zh: '打开原文件' });
   const download = t({ en: 'Download', zh: '下载' });
   const close = t({ en: 'Close preview', zh: '关闭预览' });
-  const trapFocus = useFullscreenDialog(opened, focusReturn);
+  const trapFocus = useFullscreenDialog(opened, focusReturn, onClose);
   if (!opened || !title) return null;
   return createPortal(
     <section

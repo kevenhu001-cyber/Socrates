@@ -1,5 +1,6 @@
 import { useFocusTrap } from '@mantine/hooks';
 import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useEscapeToClose } from './useEscapeToClose';
 
 /** Focus containment for solid full-screen reading surfaces. Mantine traps
  * key events in the parent document, but iframe key events never reach it;
@@ -8,6 +9,7 @@ import { useCallback, useLayoutEffect, useRef } from 'react';
 export function useFullscreenDialog<T extends HTMLElement>(
   active = true,
   focusReturn?: { current: HTMLElement | null },
+  onClose?: () => void,
 ) {
   const trapFocus = useFocusTrap(active);
   const dialog = useRef<T | null>(null);
@@ -18,6 +20,7 @@ export function useFullscreenDialog<T extends HTMLElement>(
     },
     [trapFocus],
   );
+  useEscapeToClose(dialog, active && Boolean(onClose), () => onClose?.());
 
   useLayoutEffect(() => {
     const element = dialog.current;

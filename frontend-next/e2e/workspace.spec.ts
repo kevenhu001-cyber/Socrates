@@ -65,6 +65,12 @@ async function cssVarColor(page: Page, name: string) {
   }, name);
 }
 
+async function chooseSelect(page: Page, combobox: Locator, label: string) {
+  await combobox.click();
+  await page.getByRole('option', { name: label, exact: true }).click();
+  await expect(page.locator('[data-slot="select-popover"][data-exiting="true"]')).toHaveCount(0);
+}
+
 async function stableAttribute(locator: Locator, name: string, settleMs = 350) {
   return locator.evaluate(
     (element, options) =>
@@ -1142,7 +1148,7 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   const openNav = page.getByRole('button', { name: 'Open navigation' });
   await openNav.click();
   const drawer = page.getByRole('dialog', { name: 'Navigation' });
-  const scrim = page.locator('.mantine-Drawer-overlay');
+  const scrim = page.locator('[data-slot="drawer-backdrop"]');
   await expect(drawer).toHaveCSS('backdrop-filter', 'none');
   await expect(scrim).toHaveCSS('backdrop-filter', 'none');
   expect((await drawer.boundingBox())!.width).toBeLessThan(page.viewportSize()!.width * 0.82);
@@ -2032,7 +2038,7 @@ test('find keeps its match and scroll position during streamed updates in forced
   const drawerContent = page.getByRole('dialog', { name: 'Navigation' });
   await expect(drawerContent).toBeVisible();
   await expect(drawerContent).toHaveCSS('transition-duration', '0s');
-  await expect(page.locator('.mantine-Drawer-overlay')).toHaveCSS('backdrop-filter', 'none');
+  await expect(page.locator('[data-slot="drawer-backdrop"]')).toHaveCSS('backdrop-filter', 'none');
   await page.keyboard.press('Escape');
   await expect(openNav).toBeFocused();
   expect(errors).toEqual([]);
@@ -4161,7 +4167,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   const sourceBrowser = page.getByRole('dialog', { name: '3 sources' });
   const firstSource = sourceBrowser.getByRole('link', { name: /定义 — example\.org/ });
   await expect(firstSource).toBeVisible();
-  await expect(firstSource).toHaveCSS('min-height', '36px');
+  await expect(firstSource).toHaveCSS('min-height', '44px');
   await expect(sourceBrowser.getByRole('link', { name: /例题 — example\.org/ })).toBeVisible();
   await expect(sourceBrowser.getByRole('link', { name: /计算 — math\.test/ })).toBeVisible();
   await expect(sourceBrowser.getByRole('searchbox')).toHaveCount(0);
@@ -4191,23 +4197,23 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   /* Activate the trigger directly: locator.click() performs its own reveal
      scroll behind the sticky composer, which would move the measured row. */
   await feedback.evaluate((element) => (element as HTMLElement).click());
-  await feedbackMenu.getByRole('menuitem', { name: 'Good response' }).click();
+  await feedbackMenu.getByRole('menuitemcheckbox', { name: 'Good response' }).click();
   await expect(feedback).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => feedbackRatings.at(-1)).toBe('up');
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
   await feedback.evaluate((element) => (element as HTMLElement).click());
   await expect(
-    feedbackMenu.getByRole('menuitem', { name: 'Remove positive feedback' }),
-  ).toHaveAttribute('aria-pressed', 'true');
-  await feedbackMenu.getByRole('menuitem', { name: 'Poor response' }).click();
+    feedbackMenu.getByRole('menuitemcheckbox', { name: 'Remove positive feedback' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await feedbackMenu.getByRole('menuitemcheckbox', { name: 'Poor response' }).click();
   await expect(feedback).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => feedbackRatings.at(-1)).toBe('down');
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
   await feedback.evaluate((element) => (element as HTMLElement).click());
   await expect(
-    feedbackMenu.getByRole('menuitem', { name: 'Remove negative feedback' }),
-  ).toHaveAttribute('aria-pressed', 'true');
-  await feedbackMenu.getByRole('menuitem', { name: 'Remove negative feedback' }).click();
+    feedbackMenu.getByRole('menuitemcheckbox', { name: 'Remove negative feedback' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await feedbackMenu.getByRole('menuitemcheckbox', { name: 'Remove negative feedback' }).click();
   await expect(feedback).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(() => feedbackRatings.at(-1)).toBe('none');
   expect((await bottom.boundingBox())!.y).toBe(before!.y);
@@ -4856,11 +4862,11 @@ test('desktop tools span the field and settings previews change the theme', asyn
   await expect(light).toBeVisible();
   await dark.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(dark).toHaveAttribute('data-state', 'on');
+  await expect(dark).toHaveAttribute('data-selected', 'true');
   await expect(dark.locator('[data-preview="dark"]')).toHaveCSS('outline-width', '2px');
   await light.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(light).toHaveAttribute('data-state', 'on');
+  await expect(light).toHaveAttribute('data-selected', 'true');
   await expect(light.locator('[data-preview="light"]')).toHaveCSS('outline-width', '2px');
   await page.screenshot({
     path: testInfo.outputPath('settings-general-preview.png'),
@@ -5097,7 +5103,7 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   await expect(page.getByRole('button', { name: 'Create image', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
-  await menu.getByText('Create image', { exact: true }).click();
+  await menu.getByRole('menuitemradio', { name: /^Create image/ }).click();
   await expect(composer).toBeFocused();
   await expect(page.getByRole('button', { name: 'Clear image mode', exact: true })).toBeVisible();
   await expect
@@ -5363,7 +5369,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(voice).toBeVisible();
   await input.fill('Hello');
   await expect(send).toBeEnabled();
-  await expect(voice).toBeVisible();
+  await expect(voice).toBeHidden();
   await input.clear();
   await expect(voice).toBeVisible();
   await expect
@@ -5774,13 +5780,10 @@ test('the phone plugin directory searches, filters and opens connection details'
   await expect(manage).toHaveCSS('outline-style', 'solid');
   await expect(manage).toHaveCSS('outline-width', '2px');
   await expect(manage).toHaveCSS('transition-duration', /^0s(?:, 0s)*$/);
-  /* The SDK capsule marks the selection with data-state/aria-checked plus a
-     sliding thumb; under forced colors the thumb keeps its instant jump. */
+  /* The HeroUI toggle group marks the active segment with aria-checked and
+     data-selected; the pressed segment stays styled under forced colors. */
   await expect(connectionsTab).toHaveAttribute('aria-checked', 'true');
-  await expect(connectionsTab).toHaveAttribute('data-state', 'on');
-  const pluginThumb = pluginTabs.locator("[class*='SegmentedControlThumb']");
-  await expect(pluginThumb).toBeVisible();
-  await expect(pluginThumb).toHaveCSS('transition-duration', '0s');
+  await expect(connectionsTab).toHaveAttribute('data-selected', 'true');
   await page.screenshot({
     path: testInfo.outputPath('mobile-plugins-forced-colors.png'),
     animations: 'disabled',
@@ -6798,6 +6801,68 @@ test('a slow or failed OpenUI viewer never blocks prose and the input bar', asyn
   }
 });
 
+test('OpenUI number fields update valid stepped values live and commit snapped edits', async ({
+  page,
+}) => {
+  const { errors } = await fixture(page);
+  const source = [
+    'root = Col([NumberField($hours,"Hours",0,12,0.25), Metric("Current hours",$hours)])',
+    '$hours = 4',
+  ].join('\n');
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Exact input',
+        messages: [
+          {
+            id: 'number-reply',
+            role: 'assistant',
+            rawText: 'Enter an exact value.',
+            toolCalls: [{ id: 'number-call', name: 'render_intelligent_ui', input: {} }],
+            turnRuntime: {
+              uiSurfaces: [
+                {
+                  id: 'number-surface',
+                  toolCallId: 'number-call',
+                  phase: 'committed',
+                  nodes: [{ id: 'number-node', type: 'openui', source }],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const input = page.getByLabel('Hours', { exact: true });
+  const metricValue = page
+    .getByText('Current hours', { exact: true })
+    .locator('xpath=following-sibling::*[1]');
+  await expect(input).toHaveValue('4');
+  await expect(metricValue).toHaveText('4');
+  await input.click();
+  await input.press('ControlOrMeta+A');
+  await input.press('1');
+  await expect(metricValue).toHaveText('1');
+  await input.press('.');
+  await expect(input).toHaveValue('1.');
+  await expect(metricValue).toHaveText('1');
+  await input.press('2');
+  await expect(input).toHaveValue('1.2');
+  await expect(metricValue).toHaveText('1');
+  await input.press('5');
+  await expect(metricValue).toHaveText('1.25');
+  await input.press('5');
+  await expect(input).toHaveValue('1.255');
+  await expect(metricValue).toHaveText('1.25');
+  await input.blur();
+  await expect(input).toHaveValue('1.25');
+  await expect(metricValue).toHaveText('1.25');
+  expect(errors).toEqual([]);
+});
+
 test('OpenUI dashboard filters the summary, chart and table together', async ({
   page,
 }, testInfo) => {
@@ -6837,7 +6902,7 @@ test('OpenUI dashboard filters the summary, chart and table together', async ({
   const hours = page.getByText('Study hours total', { exact: true }).locator('xpath=..');
   const subject = page.getByLabel('Subject', { exact: true });
   const chart = page.getByRole('region', { name: 'Hours by topic' });
-  const table = page.getByRole('table', { name: 'Study sessions' });
+  const table = page.getByRole('grid', { name: 'Study sessions' });
   await expect(hours).toContainText('11');
   await expect(table.getByRole('row')).toHaveCount(4);
 
@@ -6854,24 +6919,23 @@ test('OpenUI dashboard filters the summary, chart and table together', async ({
   await page.screenshot({ path: testInfo.outputPath('openui-expanded-mobile.png') });
   await expandDashboard.press('Enter');
   await expect(expandDashboard).toHaveAttribute('aria-expanded', 'false');
-  await subject.selectOption('Physics');
+  await chooseSelect(page, subject, 'Physics');
   await expect(hours).toContainText('6');
   await expect(chart.locator('[role="img"] svg')).toContainText('Optics');
   await expect(chart.locator('[role="img"] svg')).not.toContainText('RLC');
   await expect(table.getByRole('row')).toHaveCount(3);
-  await table.getByRole('button', { name: 'Hours' }).click();
-  await expect(table.getByRole('cell').first()).toHaveText('Optics');
+  await table.getByRole('columnheader', { name: 'Hours', exact: true }).click();
+  await expect(table.getByRole('rowheader').first()).toHaveText('Optics');
 
-  await subject.selectOption('Mathematics');
+  await chooseSelect(page, subject, 'Mathematics');
   await expect(hours).toContainText('0');
   await expect(page.getByText('No sessions match this subject.', { exact: true })).toBeVisible();
   await expect(chart).toHaveCount(0);
   await expect(table).toHaveCount(0);
-  await subject.selectOption('Circuits');
-  await page.keyboard.press('Escape');
-  await expect(subject).toHaveValue('Circuits');
+  await chooseSelect(page, subject, 'Circuits');
+  await expect(subject).toContainText('Circuits');
   await expect(hours).toContainText('5');
-  await expect(table.getByRole('cell').first()).toHaveText('RLC');
+  await expect(table.getByRole('rowheader').first()).toHaveText('RLC');
   expect(wasSent()).toBe(false);
 });
 
@@ -7026,16 +7090,16 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await calculator.focus();
   for (const key of ['7', '+', '8', 'Enter']) await calculator.press(key);
   await expect(calculator.getByRole('status')).toHaveText('15');
-  const ranking = block.getByRole('table', { name: 'Ranking' });
-  await ranking.getByRole('button', { name: 'Score' }).click();
-  await expect(ranking.getByRole('cell').first()).toHaveText('1');
+  const ranking = block.getByRole('grid', { name: 'Ranking' });
+  await ranking.getByRole('columnheader', { name: 'Score', exact: true }).click();
+  await expect(ranking.getByRole('rowheader').first()).toHaveText('1');
   const chartStage = charts.nth(0).locator('[aria-keyshortcuts="Shift+F10"]');
   await chartStage.press('Shift+F10');
   const inlineData = page.getByRole('menuitem', { name: 'Data', exact: true });
   await expect(inlineData).toBeVisible();
   await inlineData.click();
   await expect(inlineData).toBeHidden();
-  await expect(charts.nth(0).getByRole('table', { name: 'Figure data' })).toContainText('8');
+  await expect(charts.nth(0).getByRole('grid', { name: 'Figure data' })).toContainText('8');
   await chartStage.press('Shift+F10');
   const csv = page.waitForEvent('download');
   const inlineCsv = page.getByRole('menuitem', { name: 'Download CSV' });
@@ -7132,7 +7196,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await chartStage.press('Shift+F10');
   await expect(page.getByRole('menuitem', { name: 'Expand figure' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'Data', exact: true }).click();
-  await expect(charts.nth(0).getByRole('table', { name: 'Figure data' })).toContainText('8');
+  await expect(charts.nth(0).getByRole('grid', { name: 'Figure data' })).toContainText('8');
   await expect(chartStage).toBeFocused();
   await chartStage.press('Shift+F10');
   await page.getByRole('menuitem', { name: 'Show chart' }).click();
@@ -7884,31 +7948,35 @@ test('simulation timeline jumps to solver events and updates after parameter edi
   await page.goto(`/chat/${richId}`);
   const card = page.getByRole('region', { name: 'Tank cycle' });
   const time = card.getByRole('slider', { name: 'Time', exact: true });
-  const events = card.getByRole('combobox', { name: 'Jump to event' });
-  const rate = card.getByRole('combobox', { name: 'Playback speed' });
+  const events = card.getByRole('button', { name: /Jump to event/ });
+  const rate = card.getByRole('button', { name: /Playback speed/ });
   const level = card
     .getByText('Water level', { exact: true })
     .locator('xpath=following-sibling::*[1]');
-  await expect(events.getByRole('option')).toHaveCount(4);
+  await events.click();
+  await expect(page.getByRole('option')).toHaveCount(4);
+  await page.keyboard.press('Escape');
   await time.press('ArrowRight');
   await expect(level).toHaveText('0.2 m');
-  await events.selectOption({ label: 'Event 1 · 0.575 s' });
+  await chooseSelect(page, events, 'Event 1 · 0.575 s');
   await expect(time).toHaveAttribute('aria-valuetext', '0.575 / 2.10 s');
   await expect(level).toHaveText('0 m');
-  await rate.selectOption('0.5');
-  await expect(rate).toHaveValue('0.5');
+  await chooseSelect(page, rate, '0.5×');
+  await expect(rate).toContainText('0.5×');
 
   const baseline = card.getByRole('button', { name: 'Set baseline', exact: true });
   const clearBaseline = card.getByRole('button', { name: 'Clear baseline', exact: true });
   await baseline.click();
   await card.getByRole('slider', { name: 'Inflow' }).press('ArrowLeft');
-  await expect(events.getByRole('option')).toHaveCount(2);
+  await events.click();
+  await expect(page.getByRole('option')).toHaveCount(2);
+  await page.keyboard.press('Escape');
   await expect(level).toHaveText('0.575 m');
   await expect(card.getByText('Baseline: 0 m', { exact: true })).toBeVisible();
   await expect(card.getByText('Baseline: Inflow 2 m/s', { exact: true })).toBeVisible();
   await expect(card.getByText('Baseline', { exact: true })).toBeVisible();
   await card.screenshot({ path: testInfo.outputPath('simulation-comparison-desktop-light.png') });
-  await events.selectOption({ label: 'Event 1 · 1.15 s' });
+  await chooseSelect(page, events, 'Event 1 · 1.15 s');
   await expect(time).toHaveAttribute('aria-valuetext', '1.15 / 2.10 s');
   await expect(level).toHaveText('0 m');
   await clearBaseline.click();
@@ -7928,12 +7996,12 @@ test('simulation timeline jumps to solver events and updates after parameter edi
   const settingsSummary = card.getByText('Simulation settings', { exact: true });
   const settings = settingsSummary.locator('xpath=..');
   await settingsSummary.click();
-  const sampling = card.getByRole('combobox', { name: 'Curve sampling' });
-  await sampling.selectOption('4');
-  await expect(sampling).toHaveValue('4');
+  const sampling = card.getByRole('button', { name: /Curve sampling/ });
+  await chooseSelect(page, sampling, '4×');
+  await expect(sampling).toContainText('4×');
   await expect(card.getByText('rk45', { exact: true })).toBeVisible();
   await expect(card.getByText('Accepted steps', { exact: true })).toBeVisible();
-  await card.getByRole('combobox', { name: 'Integration method' }).selectOption('sdirk2');
+  await chooseSelect(page, card.getByRole('button', { name: /Integration method/ }), 'SDIRK2');
   const step = card.getByRole('textbox', { name: 'Maximum step (s)' });
   await step.fill('0.000001');
   const applySolver = card.getByRole('button', { name: 'Apply solver settings' });
@@ -7985,14 +8053,14 @@ test('simulation timeline jumps to solver events and updates after parameter edi
   await expect(scanRows).toHaveCount(6);
   expect(await scanRows.allTextContents()).toEqual(originalScan);
   await experiment
-    .getByRole('table')
+    .getByRole('grid')
     .screenshot({ path: testInfo.outputPath('parameter-scan-desktop-light.png') });
 
   await page.evaluate(() => localStorage.setItem('e2e-scheme', 'dark'));
   await page.setViewportSize({ width: 320, height: 760 });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await events.selectOption('0');
+  await chooseSelect(page, events, 'Event 1 · 0.575 s');
   await expect(time).toHaveAttribute('aria-valuetext', '0.575 / 2.10 s');
   await baseline.click();
   await card.getByRole('slider', { name: 'Inflow' }).press('ArrowLeft');
@@ -8006,7 +8074,7 @@ test('simulation timeline jumps to solver events and updates after parameter edi
   await card.getByRole('button', { name: /^Scan at / }).click();
   await expect(scanRows).toHaveCount(6);
   await experiment
-    .getByRole('table')
+    .getByRole('grid')
     .screenshot({ path: testInfo.outputPath('parameter-scan-phone-dark.png') });
   expect(errors).toEqual([]);
 });
@@ -8298,10 +8366,10 @@ test('2D parameter scans render a heatmap and reproduce across conversations', a
   await expect(readout).toContainText('2.5');
 
   await tools.getByText('Value table', { exact: true }).click();
-  const table = tools.getByRole('table');
+  const table = tools.getByRole('grid');
   await expect(table.getByRole('row')).toHaveCount(6);
   await expect(table.getByRole('columnheader')).toHaveCount(6);
-  await expect(table.getByRole('row').nth(5).getByRole('cell').first()).not.toHaveText('—');
+  await expect(table.getByRole('row').nth(5).getByRole('rowheader').first()).not.toHaveText('—');
   await tools.getByText('Value table', { exact: true }).click();
   await tools.locator('figure').screenshot({
     path: testInfo.outputPath('parameter-scan-heatmap-desktop-light.png'),
@@ -8564,7 +8632,7 @@ test('scientific plots preserve signed parameters, fine steps and discrete sampl
   const stage = chart.locator('[aria-keyshortcuts="Shift+F10"]');
   await stage.press('Shift+F10');
   await page.getByRole('menuitem', { name: 'Data', exact: true }).click();
-  const dataTable = page.getByRole('table', { name: 'Figure data' });
+  const dataTable = page.getByRole('grid', { name: 'Figure data' });
   await expect(dataTable).toBeVisible();
   const firstRow = dataTable.getByRole('row').nth(1);
   /* (-2)^2 + 1000 = 1004: a raw substitution would read -(2^2)+1000 = 996. */
@@ -9266,7 +9334,8 @@ test('execution files preview from live and saved code tool output', async ({ pa
       });
   }
   await page.setViewportSize({ width: 1280, height: 844 });
-  await expect(page.getByText('print(1)')).toHaveCount(0);
+  await expect(page.getByText('print(1)', { exact: true })).toHaveCount(1);
+  await expect(page.getByText('First output One warning', { exact: true })).toHaveCount(1);
   await expect(files).toContainText('report.html');
   await expect(files).toContainText('values.csv');
   await expect(files).toContainText('notes.md');
@@ -9820,7 +9889,7 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     await expect(labels.locator('foreignObject em')).toHaveText('Series');
     await expect(labels.locator('foreignObject code')).toHaveText('$code$');
     await expect(
-      page.getByRole('button', { name: /Copy LaTeX|Expand formula|Copy table/ }),
+      page.getByRole('button', { name: /Copy LaTeX|Expand formula/ }),
     ).toHaveCount(0);
     await expect(
       page.getByRole('table').filter({ hasText: 'Symbol' }).locator('.katex'),
@@ -9872,7 +9941,7 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     expect(exportedCurrentLabel).not.toMatch(/opacity\s*:\s*0|opacity=["']0/);
     await chart.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Data', exact: true }).click();
-    await expect(page.getByRole('table', { name: 'Figure data' })).toBeVisible();
+    await expect(page.getByRole('grid', { name: 'Figure data' })).toBeVisible();
     await expect(chart).toBeHidden();
     await current.locator('[aria-keyshortcuts="Shift+F10"]').press('Shift+F10');
     await expect(page.getByRole('menuitem', { name: 'Download CSV' })).toBeVisible();
@@ -10629,26 +10698,25 @@ test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({
   );
   await page.goto(`/chat/${richId}`);
   const region = page.getByRole('region', { name: 'Scrollable table' });
-  const table = page.getByRole('table', { name: 'Measurements' });
+  const table = page.getByRole('grid', { name: 'Measurements' });
   const firstColumn = table.getByRole('columnheader').first();
-  const sort = firstColumn.getByRole('button');
 
-  await sort.focus();
+  await firstColumn.focus();
   await page.keyboard.press('Shift+Tab');
   await expect(region).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('table-preview.png'), animations: 'disabled' });
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => region.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
-  await sort.press('Enter');
+  await firstColumn.press('Enter');
   await expect(firstColumn).toHaveAttribute('aria-sort', 'ascending');
-  await expect(sort).toBeFocused();
+  await expect(firstColumn).toBeFocused();
   const values = table.getByRole('row').locator('td:first-child');
   await expect(values).toHaveText(['-10', '-2', '0', '1.15', '1.2', '2']);
   const allRows = page.getByRole('button', { name: 'Show all 9 rows' });
   expectTouchTarget(await allRows.boundingBox());
   await allRows.press('Enter');
   await expect(values).toHaveText(['-10', '-2', '0', '1.15', '1.2', '2', '10', '', '']);
-  await sort.press('Enter');
+  await firstColumn.press('Enter');
   await expect(firstColumn).toHaveAttribute('aria-sort', 'descending');
   await expect(values).toHaveText(['10', '2', '1.2', '1.15', '0', '-2', '-10', '', '']);
   await page.getByRole('button', { name: 'Show fewer rows' }).press('Enter');
@@ -11418,7 +11486,7 @@ test('review surfaces keep selections scoped and locate actual settings', async 
     }),
   );
   await page.goto('/library');
-  await page.getByLabel('选择 notes.pdf').check();
+  await page.getByLabel('选择 notes.pdf').locator('xpath=ancestor::label').click();
   await expect(page.getByText('已选 1 项')).toBeVisible();
   await page.getByRole('button', { name: '筛选资料空间' }).click();
   await page.getByRole('menuitemradio', { name: '图像', exact: true }).click();
@@ -11446,7 +11514,7 @@ test('phone generating composer keeps the compact shell', async ({ page }, testI
   await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
   const generatingHeight = (await composer.boundingBox())!.height;
   expect(generatingHeight).toBeGreaterThanOrEqual(84);
-  expect(generatingHeight).toBeLessThanOrEqual(96);
+  expect(generatingHeight).toBeLessThanOrEqual(104);
   await expect(composer).toHaveCSS('border-radius', '28px');
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeVisible();

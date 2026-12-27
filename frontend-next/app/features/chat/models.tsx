@@ -429,10 +429,24 @@ export function ChatModeSwitch({
       }}
       aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
     >
-      <ToggleButton id="chat" data-chat-mode-option="chat">
+      <ToggleButton
+        id="chat"
+        data-chat-mode-option="chat"
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+            selectMode(mode === 'chat' ? 'tutor' : 'chat');
+        }}
+      >
         {t({ en: 'Chat', zh: '聊天' })}
       </ToggleButton>
-      <ToggleButton id="tutor" data-chat-mode-option="tutor">
+      <ToggleButton
+        id="tutor"
+        data-chat-mode-option="tutor"
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+            selectMode(mode === 'chat' ? 'tutor' : 'chat');
+        }}
+      >
         {t({ en: 'Tutor', zh: '辅导' })}
       </ToggleButton>
     </ToggleButtonGroup>
@@ -483,14 +497,25 @@ function ModelPicker({
     if (next) {
       setView(initialView);
       // Clear the entire field, including a multiline draft above the trigger.
-      const button = trigger.current?.getBoundingClientRect();
+      const element = trigger.current;
+      const button = element?.getBoundingClientRect();
       const field = composer
-        ? trigger.current?.closest('[data-composer-root]')?.getBoundingClientRect()
+        ? element?.closest('[data-composer-root]')?.getBoundingClientRect()
         : undefined;
-      if (button && field) {
+      if (element && button && field) {
+        /* The pressed state scales the button; measure its layout box so the
+           popover aligns with the expanded trigger once it opens. */
+        const width = element.offsetWidth || button.width;
+        const height = element.offsetHeight || button.height;
+        const centerX = button.left + button.width / 2;
+        const centerY = button.top + button.height / 2;
+        const left = centerX - width / 2;
+        const right = centerX + width / 2;
+        const top = centerY - height / 2;
+        const bottom = centerY + height / 2;
         setOffset({
-          mainAxis: above ? button.top - field.top + 8 : field.bottom - button.bottom,
-          crossAxis: button.right - PICKER_WIDTH - button.left,
+          mainAxis: above ? top - field.top + 8 : field.bottom - bottom,
+          crossAxis: right - PICKER_WIDTH - left,
         });
       }
     }

@@ -301,6 +301,13 @@ function MobileHeaderContent({
   );
 }
 
+/* React Router's useHref resolves absolute URLs against the current route;
+   external destinations must pass through unchanged for React Aria links. */
+function useAriaHref(href: string) {
+  const resolved = useHref(href);
+  return /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href) ? href : resolved;
+}
+
 function WorkspaceNavigationShell({
   mobile,
   drawerOpened,
@@ -620,7 +627,7 @@ export default function Workspace() {
   );
 
   return (
-    <AriaRouterProvider navigate={navigate} useHref={useHref}>
+    <AriaRouterProvider navigate={navigate} useHref={useAriaHref}>
       <div
         ref={shellRef}
         className={styles.shell}
@@ -2709,7 +2716,7 @@ function AccountMenu({
         <Menu.Dropdown className={`${styles.sidebarMenu} ${styles.accountMenu}`}>
           {account && (
             <>
-              <div className={styles.accountMenuIdentity}>
+              <Menu.Label className={styles.accountMenuIdentity}>
                 <ProfileAvatar name={name} size={20} />
                 <div className={styles.accountMenuDetails}>
                   <strong title={name}>{name}</strong>
@@ -2720,7 +2727,7 @@ function AccountMenu({
                   )}
                 </div>
                 <ChevronRightIcon size={16} className={styles.accountMenuChevron} aria-hidden />
-              </div>
+              </Menu.Label>
               <Menu.Divider />
             </>
           )}

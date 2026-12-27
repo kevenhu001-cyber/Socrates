@@ -13,9 +13,8 @@ export function ActionHint({
   disabled?: boolean;
   children: ReactElement;
 }>) {
-  if (disabled) return children;
   return (
-    <Tooltip delay={350}>
+    <Tooltip delay={350} isDisabled={disabled}>
       {typeof children.type === 'string' ? (
         <Focusable>{children as ComponentProps<typeof Focusable>['children']}</Focusable>
       ) : (

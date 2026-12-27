@@ -115,6 +115,7 @@ export function GeneralSettingsSection() {
                   aria-label={colorLabel}
                   value={colorScheme === 'auto' ? 'system' : colorScheme}
                   onChange={(theme) => saveTheme(theme as ThemeChoice)}
+                  className={styles.segments}
                 >
                   {themeOptions.map((option) => (
                     <SegmentedControl.Option
@@ -122,7 +123,14 @@ export function GeneralSettingsSection() {
                       value={option.value}
                       aria-label={option.label}
                     >
-                      {option.label}
+                      <span className={styles.themeOptionContent}>
+                        <span
+                          className={styles.themePreview}
+                          data-preview={option.value}
+                          aria-hidden="true"
+                        />
+                        <span>{option.label}</span>
+                      </span>
                     </SegmentedControl.Option>
                   ))}
                 </SegmentedControl>

@@ -588,7 +588,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
   const directoryHasEntries = projects.length > 0 || query.trim().length > 0;
   const createControl = directoryHasEntries ? (
     <HeroButton
-      size="lg"
+      size="md"
       className={projectStyles.createButton}
       aria-label={t({ en: 'Create project', zh: '创建项目' })}
       onPress={openCreate}
@@ -747,7 +747,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
               ) : projects.length === 0 ? (
                 <div className={projectStyles.emptyArea}>
                   {mobile && mobileHeaderSlot && emptyDescription}
-                  <HeroButton size="lg" className={projectStyles.createButton} onPress={openCreate}>
+                  <HeroButton size="md" className={projectStyles.createButton} onPress={openCreate}>
                     <PlusIcon size={16} />
                     {t({ en: 'New project', zh: '新建项目' })}
                   </HeroButton>

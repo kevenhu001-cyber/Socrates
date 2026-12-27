@@ -427,6 +427,69 @@
   --segmented-control-option-highlight-background-color: var(--sc-hover);
   --color-ring: var(--sc-focus);
 }
+.themeOptionContent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sc-sp-2);
+  min-width: 0;
+}
+.themePreview {
+  position: relative;
+  width: 2rem;
+  height: 1.375rem;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--sc-line);
+  border-radius: 5px;
+  background: #ffffff;
+  outline: 0 solid var(--sc-focus);
+  outline-offset: 1px;
+}
+.themePreview::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  border-bottom: 1px solid rgb(0 0 0 / 12%);
+  background: rgb(0 0 0 / 5%);
+}
+.themePreview::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: 5px;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  box-shadow: 0 4px 0 currentColor;
+  color: rgb(0 0 0 / 42%);
+}
+.themePreview[data-preview='dark'] {
+  border-color: rgb(255 255 255 / 18%);
+  background: #171717;
+}
+.themePreview[data-preview='dark']::before {
+  border-bottom-color: rgb(255 255 255 / 12%);
+  background: rgb(255 255 255 / 7%);
+}
+.themePreview[data-preview='dark']::after {
+  color: rgb(255 255 255 / 48%);
+}
+.themePreview[data-preview='system'] {
+  background: linear-gradient(90deg, #ffffff 50%, #171717 50%);
+}
+.themePreview[data-preview='system']::before {
+  border-bottom-color: rgb(128 128 128 / 28%);
+  background: linear-gradient(90deg, rgb(0 0 0 / 5%) 50%, rgb(255 255 255 / 7%) 50%);
+}
+.themePreview[data-preview='system']::after {
+  color: rgb(128 128 128 / 72%);
+}
+.segments [data-selected='true'] .themePreview {
+  outline-width: 2px;
+}
 .preferenceControl [role='switch'],
 .recordSwitch [role='switch'] {
   --color-ring: var(--sc-focus);

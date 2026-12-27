@@ -2,6 +2,23 @@ import { NumberField } from '@heroui/react/number-field';
 import { Label } from '@heroui/react/label';
 import type { ReactNode } from 'react';
 
+
+function withinSteppingConstraints(
+  value: number,
+  min: number | undefined,
+  max: number | undefined,
+  step: number | undefined,
+  allowDecimal: boolean,
+) {
+  if (min !== undefined && value < min) return false;
+  if (max !== undefined && value > max) return false;
+  if (!allowDecimal && !Number.isInteger(value)) return false;
+  if (step === undefined || !Number.isFinite(step) || step <= 0) return true;
+  const remainder = Math.abs((value - (min ?? 0)) % step);
+  const distance = Math.min(remainder, step - remainder);
+  return distance <= 1e-9 * Math.max(1, Math.abs(value), step);
+}
+
 type Props = {
   label?: ReactNode;
   'aria-label'?: string;
@@ -48,7 +65,22 @@ export function NumberInput({
       {label && <Label>{label}</Label>}
       <NumberField.Group>
         {!hideControls && <NumberField.DecrementButton />}
-        <NumberField.Input onBlur={onBlur} />
+        <NumberField.Input
+          onBlur={onBlur}
+          onInput={(event) => {
+            const raw = event.currentTarget.value;
+            if (raw.trim() === '') {
+              onChange('');
+              return;
+            }
+            const next = Number(raw);
+            if (
+              Number.isFinite(next) &&
+              withinSteppingConstraints(next, min, max, step, allowDecimal)
+            )
+              onChange(next);
+          }}
+        />
         {!hideControls && <NumberField.IncrementButton />}
       </NumberField.Group>
     </NumberField>

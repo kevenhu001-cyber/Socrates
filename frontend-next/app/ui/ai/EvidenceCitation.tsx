@@ -123,6 +123,11 @@ export function EvidenceCitation({
         data-slot="citation-trigger"
         onMouseEnter={() => showPreview(true)}
         onMouseLeave={() => showPreview(false)}
+        onFocus={() => showPreview(true)}
+        onBlur={() => showPreview(false)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setHovered(false);
+        }}
       >
         {chip}
       </a>

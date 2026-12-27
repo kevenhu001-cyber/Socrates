@@ -1988,14 +1988,14 @@ function ConversationComposer({
             <AuiIf condition={(state) => !state.thread.isRunning && !state.composer.submission}>
               {draft.trim() || attachmentCount > 0 || rejectedAttachments ? (
                 <ComposerPrimitive.Send asChild disabled={rejectedAttachments}>
-                  <HeroButton
+                  <SdkButton
                     size="lg"
-                    isIconOnly
+                    uniform
                     className={styles.sendButton}
                     aria-label={t({ en: 'Send message', zh: '发送消息' })}
                   >
                     <ComposerSendIcon size={20} data-no-autosize />
-                  </HeroButton>
+                  </SdkButton>
                 </ComposerPrimitive.Send>
               ) : (
                 <HeroButton
@@ -2183,11 +2183,29 @@ function AttachmentMenu({
   const [open, { open: show, close }] = useDisclosure(false);
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const aui = useAui();
-  const emptyThread = useAuiState((state) => state.thread.isEmpty);
   const research = presetForDirective(directive)?.id === 'research';
   const toolsTrigger = useRef<HTMLButtonElement>(null);
+  const toolsPressLeft = useRef(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
+  useEffect(() => {
+    const trigger = toolsTrigger.current;
+    if (!trigger) return undefined;
+    const onDown = () => {
+      toolsPressLeft.current = false;
+    };
+    const onLeave = (event: PointerEvent) => {
+      if (event.buttons !== 1) return;
+      toolsPressLeft.current = true;
+      setToolsOpen(false);
+    };
+    trigger.addEventListener('pointerdown', onDown);
+    trigger.addEventListener('pointerleave', onLeave);
+    return () => {
+      trigger.removeEventListener('pointerdown', onDown);
+      trigger.removeEventListener('pointerleave', onLeave);
+    };
+  }, []);
   const [menuOverflow, setMenuOverflow] = useState(false);
   const [placement, setPlacement] = useState<{
     position: 'top-start' | 'bottom-start';
@@ -2201,10 +2219,18 @@ function AttachmentMenu({
     const button = trigger.getBoundingClientRect();
     const field = composer.getBoundingClientRect();
     const spaceBelow = document.documentElement.clientHeight - field.bottom;
-    const openBelow = !mobile && emptyThread && (spaceBelow >= 160 || spaceBelow >= field.top);
+    const openBelow = !mobile && (spaceBelow >= 160 || spaceBelow >= field.top);
     const position = openBelow ? 'bottom-start' : 'top-start';
     const mainAxis = (openBelow ? field.bottom - button.bottom : button.top - field.top) + 4;
     const crossAxis = field.left - button.left;
+    const padding = mobile ? 64 : 12;
+    const available = Math.max(
+      0,
+      openBelow
+        ? document.documentElement.clientHeight - button.bottom - mainAxis - padding
+        : button.top - mainAxis - padding,
+    );
+    dropdownRef.current?.style.setProperty('--tool-menu-available', `${available}px`);
     setPlacement((previous) =>
       previous?.position === position &&
       previous.width === field.width &&
@@ -2213,7 +2239,7 @@ function AttachmentMenu({
         ? previous
         : { position, offset: { mainAxis, crossAxis }, width: field.width },
     );
-  }, [emptyThread, mobile]);
+  }, [mobile]);
   useLayoutEffect(() => {
     const composer = toolsTrigger.current?.closest('[data-composer-root]');
     if (!toolsOpen || !composer) return undefined;
@@ -2463,20 +2489,19 @@ function AttachmentMenu({
       <Menu
         position={placement?.position ?? 'top-start'}
         opened={toolsOpen}
-        onChange={setToolsOpen}
+        onChange={(next) => {
+          if (next && toolsPressLeft.current) {
+            toolsPressLeft.current = false;
+            return;
+          }
+          setToolsOpen(next);
+        }}
         offset={placement?.offset ?? 4}
         onOpen={measureMenuAnchor}
         width={placement?.width}
         classNames={{
-          dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
+          dropdown: styles.toolsPopover,
           itemIndicator: styles.menuChecked,
-        }}
-        styles={{
-          dropdown: {
-            backgroundColor: 'var(--sc-tool-menu-bg)',
-            borderColor: 'var(--sc-tool-menu-border)',
-            boxShadow: 'none',
-          },
         }}
       >
         <Menu.Target>
@@ -2493,12 +2518,15 @@ function AttachmentMenu({
         </Menu.Target>
         <Menu.Dropdown
           ref={dropdownRef}
+          shouldFlip={false}
           inert={!toolsOpen}
           data-composer-popup
           data-overflow={menuOverflow || undefined}
           onScroll={syncMenuOverflow}
           aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
-          menuClassName={mobile ? styles.mobileToolsList : styles.desktopToolsList}
+          menuClassName={`${styles.composerMenu} ${styles.toolsMenu} ${
+            mobile ? styles.mobileToolsList : styles.desktopToolsList
+          }`}
         >
           {mobile ? (
             /* Keep the full row tappable around the compact glyph and label. */

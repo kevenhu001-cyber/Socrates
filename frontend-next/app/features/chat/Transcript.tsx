@@ -1163,6 +1163,9 @@ function TurnActivity({ data }: Readonly<TurnActivityProps>) {
   const hasToolActivity = useAuiState((state) =>
     state.message.content.some((part) => part.type === 'tool-call'),
   );
+  const toolFailed = useAuiState((state) =>
+    state.message.content.some((part) => part.type === 'tool-call' && part.isError),
+  );
   const sourceEvidence = useOrderedResponsePages().length > 0;
   const summary = data.summary?.trim();
   if (running || data.kind !== 'reasoning' || data.phase === 'running') return null;
@@ -1191,6 +1194,15 @@ function TurnActivity({ data }: Readonly<TurnActivityProps>) {
     return (
       <Trace className={activityStyles.runTrace} data-turn-summary>
         {line}
+      </Trace>
+    );
+  if (toolFailed)
+    return (
+      <Trace className={activityStyles.runTrace} data-turn-summary>
+        {line}
+        <p className={activityStyles.thinkingSummary} dir="auto">
+          {summary}
+        </p>
       </Trace>
     );
   return (
@@ -1506,22 +1518,24 @@ function MessageActions({
         </TurnActionButton>
       </Menu.Target>
       <Menu.Dropdown className={`${styles.messageActionMenu} ${styles.turnMenu}`}>
-        <Menu.Item
+        <Menu.CheckboxItem
           leftSection={<ThumbsUpIcon size={16} />}
           aria-disabled={rating.pending || undefined}
-          aria-pressed={rating.accepted === 'up'}
-          onClick={() => void rating.vote('up')}
+          checked={rating.accepted === 'up'}
+          closeMenuOnClick
+          onChange={() => void rating.vote('up')}
         >
           {up}
-        </Menu.Item>
-        <Menu.Item
+        </Menu.CheckboxItem>
+        <Menu.CheckboxItem
           leftSection={<ThumbsDownIcon size={16} />}
           aria-disabled={rating.pending || undefined}
-          aria-pressed={rating.accepted === 'down'}
-          onClick={() => void rating.vote('down')}
+          checked={rating.accepted === 'down'}
+          closeMenuOnClick
+          onChange={() => void rating.vote('down')}
         >
           {down}
-        </Menu.Item>
+        </Menu.CheckboxItem>
       </Menu.Dropdown>
     </Menu>
   );

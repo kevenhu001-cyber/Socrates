@@ -11,16 +11,22 @@ const INLINE_ROWS = 6;
 
 /** Both table formats sort and format the full data set before previewing it.
  * Keep the disclosure outside the horizontal scroller, even on wide tables. */
+type ResultSort = { column: string; direction: 'ascending' | 'descending' };
+
 export function ResultTable<T>({
   caption,
   children,
   rows,
   renderRow,
+  sortDescriptor,
+  onSortChange,
 }: {
   caption?: ReactNode;
   children: ReactNode;
   rows: readonly T[];
   renderRow: (row: T, index: number) => ReactNode;
+  sortDescriptor?: ResultSort;
+  onSortChange?: (descriptor: ResultSort) => void;
 }) {
   const t = useLanguage();
   const id = useId();
@@ -46,27 +52,36 @@ export function ResultTable<T>({
           {caption}
         </div>
       )}
-      <div
-        ref={scrollBox}
-        id={id}
-        className={styles.surfaceTableWrap}
-        role={scrollable ? 'region' : undefined}
-        aria-label={scrollable ? t({ en: 'Scrollable table', zh: '可横向滚动的表格' }) : undefined}
-        tabIndex={scrollable ? 0 : undefined}
-      >
-        <Table>
+      <Table>
+        <Table.ScrollContainer
+          ref={scrollBox}
+          id={id}
+          className={styles.surfaceTableWrap}
+          role={scrollable ? 'region' : undefined}
+          aria-label={
+            scrollable ? t({ en: 'Scrollable table', zh: '可横向滚动的表格' }) : undefined
+          }
+          tabIndex={scrollable ? 0 : undefined}
+        >
           <Table.Content
             className={styles.surfaceTable}
             aria-labelledby={caption ? `${id}-caption` : undefined}
             aria-label={caption ? undefined : t({ en: 'Results', zh: '结果' })}
+            sortDescriptor={sortDescriptor}
+            onSortChange={(descriptor) =>
+              onSortChange?.({
+                column: String(descriptor.column),
+                direction: descriptor.direction,
+              })
+            }
           >
             {children}
             <Table.Body>
               {(preview && !showAll ? rows.slice(0, INLINE_ROWS) : rows).map(renderRow)}
             </Table.Body>
           </Table.Content>
-        </Table>
-      </div>
+        </Table.ScrollContainer>
+      </Table>
       {preview && (
         <Button
           color="secondary"

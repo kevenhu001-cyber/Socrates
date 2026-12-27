@@ -340,7 +340,9 @@ function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>
   const previewLabel = t({ en: 'Table preview', zh: '表格预览' });
   const CopyStatusIcon =
     status === 'copied' ? CodeCopiedIcon : status === 'failed' ? AlertIcon : CodeCopyIcon;
-  const sizedChildren = withMarkdownColumnSizes(children, markdownColumnSizes(children));
+  const renderTable = () => (
+    <table>{withMarkdownColumnSizes(children, markdownColumnSizes(children))}</table>
+  );
   const copyTable = () => {
     const table = scrollerRef.current?.querySelector('table');
     if (table) void copy(markdownTablePayload(table));
@@ -364,7 +366,6 @@ function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>
         (event.altKey ? scrollerRef.current.clientWidth : 40),
     });
   };
-  const table = <table>{sizedChildren}</table>;
   return (
     <div
       className={styles.tableContainer}
@@ -415,7 +416,7 @@ function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>
         data-horizontal-scroll
         dir="auto"
       >
-        <div className={styles.tableInner}>{table}</div>
+        <div className={styles.tableInner}>{renderTable()}</div>
       </div>
       <Modal
         opened={expanded}
@@ -435,7 +436,7 @@ function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>
           aria-label={scrollLabel}
           dir="auto"
         >
-          <div className={styles.tableInner}>{table}</div>
+          <div className={styles.tableInner}>{renderTable()}</div>
         </div>
       </Modal>
     </div>

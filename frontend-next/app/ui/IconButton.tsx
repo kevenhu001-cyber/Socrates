@@ -44,8 +44,10 @@ export function IconButton({
       {loading ? <Spinner size="sm" color="current" /> : children}
     </Button>
   );
-  return title && !disabled && !loading && props['aria-expanded'] !== true ? (
-    <ActionHint label={title}>{control}</ActionHint>
+  return title && !disabled && !loading ? (
+    <ActionHint label={title} disabled={props['aria-expanded'] === true}>
+      {control}
+    </ActionHint>
   ) : (
     control
   );

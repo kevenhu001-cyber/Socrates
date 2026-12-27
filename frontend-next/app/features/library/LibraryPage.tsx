@@ -1030,9 +1030,9 @@ function LibraryScreen() {
           {previewTarget && (
             <Suspense
               fallback={
-                <Modal opened centered title={previewTarget.name} onClose={closePreview}>
-                  <span role="status">{t({ en: 'Loading preview', zh: '正在加载预览' })}</span>
-                </Modal>
+                <div className={styles.previewLoading} role="status" aria-live="polite">
+                  {t({ en: 'Loading preview', zh: '正在加载预览' })}
+                </div>
               }
             >
               <FilePreviewModal opened entry={previewTarget} t={t} onClose={closePreview} />

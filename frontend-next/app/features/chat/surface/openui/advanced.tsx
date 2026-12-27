@@ -9,11 +9,19 @@ import { ArcTabs, TabView } from '../arc/ArcTabs';
 import { ResultTable } from '../ResultTable';
 import { useStateField, type ComponentRenderProps } from '@openuidev/react-lang';
 import { calculatorStep, initialCalculatorState } from '@socrates/core/calculator';
-import { lazy, Suspense, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { useLanguage } from '../../../../lib/language';
 import { normalizeIntelligentUiImageUrl } from '@socrates/core/intelligentUi';
 import { FigureStatus } from '../../viz/FigureCard';
-import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon } from '../../../../ui/icons';
 import { RichText } from '../../../../ui/RichText';
 import type { Components } from 'react-markdown';
 import styles from '../../chat.module.css';
@@ -367,6 +375,12 @@ export function TableView({ props }: ComponentRenderProps) {
     <ResultTable
       caption={text(props.caption) ? <InlineText value={props.caption} /> : undefined}
       rows={records}
+      sortDescriptor={active ? { column: active.key, direction: active.direction } : undefined}
+      onSortChange={(descriptor) => {
+        if (props.sortable === true) {
+          setSort({ key: descriptor.column, direction: descriptor.direction });
+        }
+      }}
       renderRow={(entry, index) => (
         <Table.Row key={index}>
           {columns.map(({ key }) => {
@@ -386,35 +400,20 @@ export function TableView({ props }: ComponentRenderProps) {
           return (
             <Table.Column
               key={name}
+              id={name}
               isRowHeader={key === columns[0].key}
+              allowsSorting={props.sortable === true}
               data-numeric={numeric.has(name) || undefined}
-              aria-sort={active?.key === name ? active.direction : undefined}
             >
-              {props.sortable === true ? (
-                <HeroButton
-                  variant="ghost"
-                  onClick={() =>
-                    setSort((previous) => ({
-                      key: name,
-                      direction:
-                        previous?.key === name && previous.direction === 'ascending'
-                          ? 'descending'
-                          : 'ascending',
-                    }))
-                  }
-                >
+              {({ sortDirection }) =>
+                props.sortable === true ? (
+                  <Table.SortableColumnHeader sortDirection={sortDirection}>
+                    <InlineText value={text(label) || name} />
+                  </Table.SortableColumnHeader>
+                ) : (
                   <InlineText value={text(label) || name} />
-                  {active?.key !== name ? (
-                    <ChevronDownIcon size={14} aria-hidden />
-                  ) : active.direction === 'ascending' ? (
-                    <ArrowUpIcon size={14} aria-hidden />
-                  ) : (
-                    <ArrowDownIcon size={14} aria-hidden />
-                  )}
-                </HeroButton>
-              ) : (
-                <InlineText value={text(label) || name} />
-              )}
+                )
+              }
             </Table.Column>
           );
         })}

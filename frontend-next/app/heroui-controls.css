@@ -52,3 +52,30 @@
 [data-slot='modal-container'][data-no-animation] {
   animation: none;
 }
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  [data-slot^='drawer'],
+  [data-slot^='modal'],
+  [data-slot='popover'],
+  [data-slot='dropdown-popover'],
+  [data-slot='tooltip'],
+  [data-slot='toast'] {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+[data-composer-root] :is(button, [role='button']):active,
+[data-composer-root] :is(button, [role='button'])[data-pressed='true'],
+[data-workspace-rail] :is(a, button, [role='button']):active,
+[data-workspace-rail] :is(a, button, [role='button'])[data-pressed='true'] {
+  transform: none;
+}
+
+@media (max-width: 47.999em) {
+  .toast-region--bottom,
+  .toast-region--bottom-start,
+  .toast-region--bottom-end {
+    bottom: calc(max(5.75rem, 15dvh) + env(safe-area-inset-bottom));
+  }
+}

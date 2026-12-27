@@ -2349,6 +2349,49 @@ html[data-show-grid='true'] .main {
     pointer-events: auto;
     z-index: 1;
   }
+  .phoneModeSwitch.phoneModeSwitch {
+    gap: 0;
+    width: min(
+      186px,
+      calc(100vw - 4 * var(--sc-control-touch) - 2 * max(8px, env(safe-area-inset-left), env(safe-area-inset-right)))
+    );
+    height: var(--sc-control);
+    overflow: visible;
+    padding: 0 2px;
+    border-radius: var(--sc-radius-pill);
+    background-color: var(--sc-phone-track);
+    white-space: nowrap;
+  }
+  .phoneModeSwitch.phoneModeSwitch [role='radio'] {
+    --toggle-button-bg: transparent;
+    --toggle-button-bg-hover: var(--sc-hover);
+    --toggle-button-bg-pressed: var(--sc-active);
+    --toggle-button-fg: var(--sc-phone-mode-muted, var(--sc-dimmed));
+    --toggle-button-bg-selected: var(--sc-phone-segment-thumb);
+    --toggle-button-bg-selected-hover: var(--sc-phone-segment-thumb);
+    --toggle-button-bg-selected-pressed: var(--sc-phone-segment-thumb);
+    --toggle-button-fg-selected: var(--sc-text);
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: 1 1 0;
+    min-inline-size: 0;
+    min-block-size: 36px;
+    height: 36px;
+    padding-inline: 0;
+    border-radius: var(--sc-radius-pill);
+    font-size: var(--sc-fs-md);
+    line-height: 20px;
+    font-weight: var(--sc-weight-medium);
+  }
+  .phoneModeSwitch.phoneModeSwitch [role='radio']::after {
+    content: '';
+    position: absolute;
+    inset: calc((var(--sc-control) - var(--sc-control-touch)) / 2) 0;
+  }
+  .phoneModeSwitch.phoneModeSwitch [role='radio'][data-selected='true'] {
+    box-shadow: var(--sc-mode-shadow);
+  }
 }
 
 @media (min-width: 48em) {

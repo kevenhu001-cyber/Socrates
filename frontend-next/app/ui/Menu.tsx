@@ -12,6 +12,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useRef,
   useState,
   type ComponentProps,
   type ReactElement,
@@ -67,6 +68,13 @@ function Root({
 }: MenuProps) {
   const [localOpen, setLocalOpen] = useState(false);
   const open = opened ?? localOpen;
+  const reportedOpen = useRef(false);
+  useEffect(() => {
+    if (reportedOpen.current === open) return;
+    reportedOpen.current = open;
+    if (open) onOpen?.();
+    else onClose?.();
+  }, [open, onOpen, onClose]);
   return (
     <MenuContext
       value={{
@@ -85,8 +93,6 @@ function Root({
         onOpenChange={(next) => {
           setLocalOpen(next);
           onChange?.(next);
-          if (next) onOpen?.();
-          else onClose?.();
         }}
       >
         {children}
@@ -106,6 +112,7 @@ export function OverlayTarget({ children }: { children: ReactElement }) {
 type ContentProps = Omit<ComponentProps<'div'>, 'children'> & {
   children: ReactNode;
   triggerRef?: ComponentProps<typeof Dropdown.Popover>['triggerRef'];
+  shouldFlip?: ComponentProps<typeof Dropdown.Popover>['shouldFlip'];
   menuClassName?: string;
 };
 function LabelMarker({ children }: { children: ReactNode; className?: string; role?: string }) {

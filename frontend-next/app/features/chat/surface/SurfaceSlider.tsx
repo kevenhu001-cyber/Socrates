@@ -1,7 +1,7 @@
 import { Typography } from '@heroui/react/typography';
 
 import { Slider } from '@heroui/react/slider';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useLanguage } from '../../../lib/language';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
@@ -33,6 +33,13 @@ export default function SurfaceSlider({
   continuous?: boolean;
 }>) {
   const t = useLanguage();
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.setAttribute('aria-valuetext', readout);
+    input.setAttribute('aria-valuenow', String(value));
+  }, [readout, value]);
   const tick = (entry: number) => formatSliderValue(entry, step);
   const ticks = marks ?? [
     { value: min, label: tick(min) },
@@ -66,7 +73,7 @@ export default function SurfaceSlider({
       >
         <Slider.Track>
           <Slider.Fill />
-          <Slider.Thumb aria-valuetext={readout} />
+          <Slider.Thumb inputRef={inputRef} aria-valuetext={readout} />
         </Slider.Track>
         {ticks.length > 0 && (
           <Slider.Marks>

@@ -1115,8 +1115,13 @@ function FigureDataSection({ data }: Readonly<{ data: FigureData }>) {
   const label = t({ en: 'Figure data', zh: '图形数据' });
   return (
     <div className={styles.figureData}>
-      <div className={styles.surfaceTableWrap} role="region" tabIndex={0} aria-label={label}>
-        <Table>
+      <Table>
+        <Table.ScrollContainer
+          className={styles.surfaceTableWrap}
+          role="region"
+          tabIndex={0}
+          aria-label={label}
+        >
           <Table.Content className={styles.surfaceTable} aria-label={label}>
             <Table.Header>
               {data.headings.map((label, index) => (
@@ -1140,8 +1145,8 @@ function FigureDataSection({ data }: Readonly<{ data: FigureData }>) {
               })}
             </Table.Body>
           </Table.Content>
-        </Table>
-      </div>
+        </Table.ScrollContainer>
+      </Table>
       <Typography.Paragraph size="sm" color="muted">
         {data.rows.length > rows.length
           ? t({

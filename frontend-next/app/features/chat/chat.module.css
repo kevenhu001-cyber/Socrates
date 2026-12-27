@@ -277,19 +277,25 @@
    track, a thumb one step lighter, and no persistent chrome once the
    conversation starts. */
 .homeModeSwitch.homeModeSwitch {
-  --segmented-control-background: var(--sc-phone-track);
-  --segmented-control-thumb-background: var(--sc-phone-segment-thumb);
-  --segmented-control-thumb-shadow: var(--sc-mode-shadow);
-  --segmented-control-gutter: var(--sc-sp-0-5);
   gap: 0;
   flex: none;
   width: 186px;
   height: 36px;
   margin-block-end: var(--sc-sp-4);
   padding: 0 2px;
+  border-radius: var(--sc-radius-pill);
+  background-color: var(--sc-phone-track);
   white-space: nowrap;
 }
 .homeModeSwitch.homeModeSwitch [role='radio'] {
+  --toggle-button-bg: transparent;
+  --toggle-button-bg-hover: var(--sc-hover);
+  --toggle-button-bg-pressed: var(--sc-active);
+  --toggle-button-fg: var(--sc-phone-mode-muted, var(--sc-dimmed));
+  --toggle-button-bg-selected: var(--sc-phone-segment-thumb);
+  --toggle-button-bg-selected-hover: var(--sc-phone-segment-thumb);
+  --toggle-button-bg-selected-pressed: var(--sc-phone-segment-thumb);
+  --toggle-button-fg-selected: var(--sc-text);
   position: relative;
   display: grid;
   place-items: center;
@@ -298,15 +304,13 @@
   min-block-size: 36px;
   height: 36px;
   padding-inline: 0;
+  border-radius: var(--sc-radius-pill);
   font-size: var(--sc-fs-md);
   line-height: 20px;
   font-weight: var(--sc-weight-medium);
 }
-.homeModeSwitch.homeModeSwitch [role='radio'][data-state='off'] {
-  color: var(--sc-phone-mode-muted, var(--sc-dimmed));
-}
-.homeModeSwitch.homeModeSwitch [role='radio'][data-state='on'] {
-  color: var(--sc-text);
+.homeModeSwitch.homeModeSwitch [role='radio'][data-selected='true'] {
+  box-shadow: var(--sc-mode-shadow);
 }
 
 @media (max-width: 47.999em) {
@@ -570,9 +574,15 @@
 .composerIconButton,
 .dictationButton {
   --button-ring-color: var(--sc-focus);
-  --color-text-secondary-ghost: var(--sc-composer-icon-muted);
-  --color-background-secondary-ghost-hover: var(--sc-hover);
-  --color-background-secondary-ghost-active: var(--sc-active);
+  --button-fg: var(--sc-composer-icon-muted);
+  --button-bg-hover: var(--sc-hover);
+  --button-bg-pressed: var(--sc-active);
+}
+/* Once a draft exists, the trailing pair gives priority to Send and the
+   microphone leaves the composer. Voice input can still start from an
+   empty draft. */
+.composer[data-draft]:not([data-voice]) [data-dictation-trigger] {
+  display: none;
 }
 .composerIconButton[aria-expanded='true']::before {
   background: var(--sc-active);
@@ -589,10 +599,20 @@
   }
 }
 
+/* The popover is only the positioning layer for the tools card: the inner
+   menu carries the surface, padding and scroll so the menu itself aligns
+   with the composer field. */
+.toolsPopover {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
 .composerMenu {
   max-width: calc(100vw - 14px);
-  /* floating-ui's size middleware measures the room left between the trigger
-     and the viewport edge; the fallback covers the first pre-measure frame. */
+  /* The anchor measurement writes the room left between the trigger and the
+     viewport edge; the fallback covers the first pre-measure frame. */
   max-height: min(var(--tool-menu-available, 76dvh), 40rem);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -606,7 +626,7 @@
   border-color: var(--sc-tool-menu-border, var(--sc-line));
   box-shadow: var(--sc-tool-menu-shadow, var(--sc-shadow-menu-card));
 }
-.composerMenu[data-position^='top'] {
+.composerMenu[data-placement^='top'] {
   --tool-menu-nudge: 4px;
 }
 .composerMenu :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio']) {
@@ -1381,12 +1401,10 @@
 
 .sendButton {
   --button-ring-color: var(--sc-focus);
-  --color-background-primary-solid: var(--sc-text);
-  --color-background-primary-solid-hover: color-mix(in srgb, var(--sc-text) 86%, var(--sc-canvas));
-  --color-background-primary-solid-active: color-mix(in srgb, var(--sc-text) 74%, var(--sc-canvas));
-  --color-text-primary-solid: var(--sc-canvas);
-  --color-background-disabled: var(--sc-send-disabled-bg);
-  --color-text-disabled: var(--sc-send-disabled-ink);
+  --button-bg: var(--sc-text);
+  --button-bg-hover: color-mix(in srgb, var(--sc-text) 86%, var(--sc-canvas));
+  --button-bg-pressed: color-mix(in srgb, var(--sc-text) 74%, var(--sc-canvas));
+  --button-fg: var(--sc-canvas);
 }
 .sendControl .sendButton {
   width: 36px;
@@ -2213,6 +2231,10 @@
   min-height: var(--sc-control);
   color: var(--sc-message-action-ink);
 }
+.tableAction svg {
+  width: 20px;
+  height: 20px;
+}
 .tableAction:hover {
   background: var(--sc-hover);
   color: var(--sc-text);
@@ -2736,22 +2758,19 @@
   border-radius: var(--sc-radius-circle);
   font-size: var(--sc-fs-base);
   line-height: 1.5;
-  --color-text-secondary-ghost: var(--turn-action-ink, var(--sc-dimmed));
-  --color-background-secondary-ghost-hover: var(--sc-hover);
-  --color-background-secondary-ghost-active: var(--sc-active);
-  --color-ring-secondary-ghost: var(--sc-focus);
+  --button-fg: var(--turn-action-ink, var(--sc-dimmed));
+  --button-bg-hover: var(--sc-hover);
+  --button-bg-pressed: var(--sc-active);
 }
 .bottom button[aria-expanded='true'],
 .bottom button[aria-pressed='true'] {
-  --color-text-secondary-ghost: var(--sc-text);
-  --color-text-secondary-ghost-hover: var(--sc-text);
-  --color-background-secondary-ghost-hover: var(--sc-active);
+  --button-fg: var(--sc-text);
+  --button-bg-hover: var(--sc-active);
 }
 /* The overflow trigger sits one ink step below the primary actions,
    matching the reference action row. */
 .bottom .moreAction {
-  --color-text-secondary-ghost: var(--sc-dimmed);
-  --color-text-secondary-ghost-hover: var(--sc-text);
+  --button-fg: var(--sc-dimmed);
 }
 .bottom .moreAction svg {
   width: 16px;
@@ -4667,7 +4686,7 @@ button.surfaceEntityAction {
 @media (max-width: 47.999em), (pointer: coarse) {
   button.resultDisclosure,
   button.surfaceEntityAction,
-  .resultTable .surfaceTable th > button,
+  .resultTable .surfaceTable th[data-allows-sorting='true'],
   .surfaceGalleryItem figcaption a {
     min-block-size: var(--sc-control-touch);
   }
@@ -4681,6 +4700,8 @@ button.surfaceEntityAction {
 }
 
 .surfaceTable {
+  width: max-content;
+  min-width: 100%;
   font-size: var(--sc-fs-ui);
 }
 
@@ -4707,18 +4728,19 @@ button.surfaceEntityAction {
   font-variant-numeric: tabular-nums;
 }
 
-.surfaceTable th > button {
+.surfaceTable th > [data-slot='table-sortable-column-header'] {
   display: inline-flex;
   align-items: center;
   gap: var(--sc-sp-1);
   min-block-size: var(--sc-control-small);
   color: inherit;
 }
-.surfaceTable th > button svg {
+.surfaceTable th [data-slot='table-sortable-column-indicator'] {
   flex: none;
   color: var(--sc-dimmed);
 }
-.surfaceTable th[aria-sort] > button svg {
+.surfaceTable th:is([aria-sort='ascending'], [aria-sort='descending'])
+  [data-slot='table-sortable-column-indicator'] {
   color: var(--sc-link);
 }
 @media (hover: hover) {
@@ -7204,7 +7226,7 @@ button.surfaceEntityAction {
       'add model context options send';
     grid-template-columns: auto minmax(0, 1fr) auto auto auto;
     border: 0;
-    border-radius: var(--sc-radius-chat-field);
+    border-radius: var(--sc-radius-composer);
     background: var(--sc-composer-bg, var(--sc-panel));
     box-shadow: var(--sc-shadow-composer, none);
   }

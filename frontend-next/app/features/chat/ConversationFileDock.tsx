@@ -69,7 +69,7 @@ export function ConversationFileDock({
   const close = t({ en: 'Close file preview', zh: '关闭文件预览' });
   const download = t({ en: 'Download file', zh: '下载文件' });
   const original = t({ en: 'Open original in a new tab', zh: '在新标签页打开原文件' });
-  const trapFocus = useFullscreenDialog();
+  const trapFocus = useFullscreenDialog(true, undefined, onClose);
 
   const preview = (
     <Suspense

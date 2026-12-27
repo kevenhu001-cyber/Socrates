@@ -737,6 +737,132 @@
   --sc-desktop-edge: #383838;
 }
 
+/* Product color primitives. These scales predate the HeroUI migration and
+   still carry the data, syntax and status roles; define them here so every
+   token that references a step resolves to a concrete color. */
+:root {
+  --green-25: #edfaf2;
+  --green-50: #d9f4e4;
+  --green-75: #b8ebcc;
+  --green-100: #8cdfad;
+  --green-200: #66d492;
+  --green-300: #40c977;
+  --green-400: #04b84c;
+  --green-500: #00a240;
+  --green-600: #008635;
+  --green-700: #00692a;
+  --red-25: #fff0f0;
+  --red-50: #ffd9d9;
+  --red-75: #ffc6c5;
+  --red-100: #ffa4a2;
+  --red-200: #ff8583;
+  --red-300: #ff6764;
+  --red-400: #fa423e;
+  --red-500: #e02e2a;
+  --red-600: #ba2623;
+  --red-700: #911e1b;
+  --pink-100: #ffbada;
+  --pink-200: #ffa3ce;
+  --pink-300: #ff8cc1;
+  --pink-400: #ff66ad;
+  --pink-500: #e04c91;
+  --pink-600: #ba437a;
+  --pink-700: #963c67;
+  --orange-100: #ffb790;
+  --orange-200: #ff9e6c;
+  --orange-300: #ff8549;
+  --orange-400: #fb6a22;
+  --orange-500: #e25507;
+  --orange-600: #b9480d;
+  --orange-700: #923b0f;
+  --yellow-300: #ffd240;
+  --yellow-400: #ffc300;
+  --yellow-500: #e0ac00;
+  --yellow-600: #ba8e00;
+  --yellow-700: #916f00;
+  --purple-100: #ceb0fb;
+  --purple-200: #be95fa;
+  --purple-300: #ad7bf9;
+  --purple-400: #924ff7;
+  --purple-500: #8046d9;
+  --purple-600: #6b3ab4;
+  --blue-100: #99ceff;
+  --blue-200: #66b5ff;
+  --blue-300: #339cff;
+  --blue-400: #0285ff;
+  --blue-500: #0169cc;
+  --blue-600: #004f99;
+  --blue-700: #003f7a;
+}
+
+/* HeroUI semantic tokens carry the Socrates palette so official components
+   inherit the product's canvas, surfaces, ink and borders. */
+:root[data-theme='light'] {
+  --background: #fcfcfc;
+  --foreground: #0d0d0d;
+  --surface: #ffffff;
+  --surface-secondary: #f9f9f9;
+  --surface-tertiary: #f3f3f3;
+  --overlay: #ffffff;
+  --muted: #5d5d5d;
+  --default: #ededed;
+  --default-foreground: #0d0d0d;
+  --default-hover: #dfdfdf;
+  --field-background: #ffffff;
+  --field-foreground: #0d0d0d;
+  --field-placeholder: #8f8f8f;
+  --border: rgb(0 0 0 / 10%);
+  --separator: rgb(0 0 0 / 5%);
+  --focus: #3a83f7;
+  --link: var(--blue-500);
+  --accent: #2c67c5;
+  --accent-hover: #1f4e94;
+  --accent-foreground: #ffffff;
+  --accent-soft-foreground: var(--blue-500);
+  --danger: var(--red-500);
+  --danger-foreground: #ffffff;
+  --danger-soft-foreground: var(--red-600);
+  --success: var(--green-500);
+  --success-soft-foreground: var(--green-600);
+  --warning: var(--orange-500);
+  --warning-soft-foreground: var(--orange-700);
+  --segment: #ffffff;
+  --backdrop: rgb(0 0 0 / 44%);
+}
+
+:root[data-theme='dark'] {
+  --background: #000000;
+  --foreground: #ededed;
+  --surface: #212121;
+  --surface-secondary: #181818;
+  --surface-tertiary: #131313;
+  --overlay: #303030;
+  --muted: #cdcdcd;
+  --default: #303030;
+  --default-foreground: #ededed;
+  --default-hover: #393939;
+  --field-background: #212121;
+  --field-foreground: #ededed;
+  --field-placeholder: #afafaf;
+  --border: rgb(255 255 255 / 15%);
+  --separator: rgb(255 255 255 / 10%);
+  --focus: #3a83f7;
+  --link: var(--blue-200);
+  --accent: #2c67c5;
+  --accent-hover: #1f4e94;
+  --accent-foreground: #ffffff;
+  --accent-soft-foreground: var(--blue-200);
+  --danger: var(--red-400);
+  --danger-foreground: #ffffff;
+  --danger-soft-foreground: var(--red-300);
+  --success: var(--green-400);
+  --success-soft-foreground: var(--green-300);
+  --warning: var(--orange-400);
+  --warning-soft-foreground: var(--orange-300);
+  --segment: #353535;
+  --backdrop: rgb(0 0 0 / 44%);
+}
+
 @media (min-width: 48em) {
   :root {
     --sc-rail-width: 260px;

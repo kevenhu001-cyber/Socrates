@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useLanguage } from '../lib/language';
+import { useEscapeToClose } from '../lib/useEscapeToClose';
 
 type Slot = 'overlay' | 'inner' | 'content' | 'header' | 'title' | 'body' | 'close';
 
@@ -85,6 +86,8 @@ export function Modal({
           ? size
           : undefined;
   const animations = transitionProps?.duration === 0 ? { animation: 'none' } : undefined;
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useEscapeToClose(dialogRef, opened && closeOnEscape, onClose);
   return (
     <HeroModal.Backdrop
       isOpen={opened}
@@ -110,32 +113,34 @@ export function Modal({
           className={classNames?.content}
           style={{ maxWidth: width, padding: padding === 0 ? 0 : undefined, ...styles?.content }}
         >
-          <InitialFocus />
-          {withCloseButton && (
-            <HeroModal.CloseTrigger
-              className={classNames?.close}
-              style={styles?.close}
-              aria-label={t({ en: 'Close', zh: '关闭' })}
-              {...closeButtonProps}
-            />
-          )}
-          {title && (
-            <HeroModal.Header className={classNames?.header} style={styles?.header}>
-              <HeroModal.Heading className={classNames?.title} style={styles?.title}>
-                {title}
-              </HeroModal.Heading>
-            </HeroModal.Header>
-          )}
-          <HeroModal.Body className={classNames?.body} style={styles?.body}>
-            {children}
-          </HeroModal.Body>
-          {onExitTransitionEnd && (
-            <ExitObserver
-              onExit={() => {
-                if (!opened) onExitTransitionEnd();
-              }}
-            />
-          )}
+          <div ref={dialogRef} style={{ display: 'contents' }}>
+            <InitialFocus />
+            {withCloseButton && (
+              <HeroModal.CloseTrigger
+                className={classNames?.close}
+                style={styles?.close}
+                aria-label={t({ en: 'Close', zh: '关闭' })}
+                {...closeButtonProps}
+              />
+            )}
+            {title && (
+              <HeroModal.Header className={classNames?.header} style={styles?.header}>
+                <HeroModal.Heading className={classNames?.title} style={styles?.title}>
+                  {title}
+                </HeroModal.Heading>
+              </HeroModal.Header>
+            )}
+            <HeroModal.Body className={classNames?.body} style={styles?.body}>
+              {children}
+            </HeroModal.Body>
+            {onExitTransitionEnd && (
+              <ExitObserver
+                onExit={() => {
+                  if (!opened) onExitTransitionEnd();
+                }}
+              />
+            )}
+          </div>
         </HeroModal.Dialog>
       </HeroModal.Container>
     </HeroModal.Backdrop>
