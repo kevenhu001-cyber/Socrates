@@ -1,3 +1,4 @@
+import { Kbd } from '@heroui/react/kbd';
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Button as HeroButton } from '@heroui/react/button';
 import { Link as HeroLink } from '@heroui/react/link';
@@ -485,7 +486,9 @@ function ThreadHeader({
                 <Menu.Item
                   leftSection={<NewChatIcon size={16} />}
                   rightSection={
-                    <kbd className={styles.menuKbd}>{platformShortcut('Ctrl+Shift+O')}</kbd>
+                    <Kbd className={styles.menuKbd}>
+                      <Kbd.Content>{platformShortcut('Ctrl+Shift+O')}</Kbd.Content>
+                    </Kbd>
                   }
                   onClick={() => {
                     void navigate('/', { state: { newDraft: true }, viewTransition: true });
@@ -2575,7 +2578,9 @@ function AttachmentMenu({
                   <PaperclipIcon size={20} />,
                   t({ en: 'Add photos and files', zh: '添加照片和文件' }),
                   t({ en: 'Upload from your computer', zh: '从计算机上传' }),
-                  <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>,
+                  <Kbd className={styles.menuKbd}>
+                    <Kbd.Content>{uploadShortcut}</Kbd.Content>
+                  </Kbd>,
                 )}
               </Menu.Item>
               {libraryItem}

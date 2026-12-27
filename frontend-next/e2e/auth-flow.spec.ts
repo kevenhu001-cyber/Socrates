@@ -49,6 +49,8 @@ test('sign-in starts as one complete password form and keeps email across code m
   const email = page.getByRole('textbox', { name: 'Email', exact: true });
   await expect(email).toBeVisible();
   await expect(email).toBeFocused();
+  await expect(email).toHaveAttribute('type', 'email');
+  await expect(email).toHaveJSProperty('required', true);
   await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
 
   await email.fill('person@example.test');

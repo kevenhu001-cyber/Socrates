@@ -34,11 +34,6 @@
   inline-size: 15rem;
   max-inline-size: 15rem;
   margin-inline-start: auto;
-  --input-outline-border-color: color-mix(in srgb, var(--sc-text) 20%, transparent);
-  --input-outline-border-color-hover: color-mix(in srgb, var(--sc-text) 34%, transparent);
-  --input-outline-border-color-focus: color-mix(in srgb, var(--sc-text) 42%, transparent);
-  --input-gap: 8px;
-  --input-gutter: 12px;
 }
 .toolbar {
   display: flex;
@@ -60,77 +55,6 @@
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
-.page [role='radio'] {
-  font-weight: 500;
-  line-height: 20px;
-}
-.page [role='radio'][data-state='off'] {
-  color: color-mix(in srgb, var(--sc-text) 86%, transparent);
-}
-.page [role='radio'][data-state='on'] {
-  color: var(--sc-text);
-}
-.page [role='radiogroup'] {
-  --segmented-control-background: transparent;
-  --segmented-control-thumb-background: color-mix(in srgb, var(--sc-text) 10%, transparent);
-  --segmented-control-thumb-shadow: none;
-  --segmented-control-option-gutter: 16px;
-  --segmented-control-gutter: 0px;
-  --segmented-control-size: 36px;
-  gap: 4px;
-}
-.manageButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 36px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--sc-radius-pill);
-  background: transparent;
-  color: var(--sc-dimmed);
-  font: inherit;
-  font-size: var(--sc-fs-md);
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
-}
-@media (hover: hover) {
-  .manageButton:hover {
-    background: var(--sc-hover);
-    color: var(--sc-text);
-  }
-}
-.manageButton:focus-visible {
-  outline: 2px solid var(--sc-focus, var(--sc-link));
-  outline-offset: -2px;
-}
-.addPlugin.addPlugin {
-  --color-background-primary-solid: #ededed;
-  --color-background-primary-solid-hover: rgb(255 255 255 / 80%);
-  --color-background-primary-solid-active: rgb(255 255 255 / 80%);
-  padding-inline: 12px 8px;
-  border: 1px solid rgb(255 255 255 / 15%);
-  line-height: 18px;
-  --button-gap: var(--sc-sp-1);
-  --button-icon-size: 20px;
-}
-
-:global([data-theme='light']) .addPlugin.addPlugin {
-  border-color: rgb(0 0 0 / 10%);
-  --color-background-primary-solid: #0d0d0d;
-  --color-background-primary-solid-hover: #303030;
-  --color-background-primary-solid-active: #303030;
-}
-
-@media (min-width: 48em) {
-  .addPlugin.addPlugin {
-    min-width: 80px;
-  }
-}
-
 .addMenu {
   max-inline-size: calc(100vw - 2 * var(--sc-view-gutter));
   max-block-size: min(22rem, 60dvh);
@@ -555,9 +479,6 @@
 
   .headerActions {
     gap: var(--sc-sp-2);
-  }
-  .addPlugin.addPlugin {
-    min-width: 0;
   }
   .toolbar {
     flex-direction: row;

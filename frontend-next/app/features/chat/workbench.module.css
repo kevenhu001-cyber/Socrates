@@ -62,14 +62,6 @@
     background-color var(--sc-motion-fast) var(--sc-ease-out),
     color var(--sc-motion-fast) var(--sc-ease-out);
 }
-.tab > button:first-child {
-  border: 0;
-  background-color: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
 .tab > button:last-child {
   opacity: 0;
   transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
@@ -87,15 +79,10 @@
   flex: 0 1 15rem;
 }
 .tabSelect {
-  display: flex;
-  align-items: center;
   flex: 1;
-  gap: var(--sc-sp-2);
+  justify-content: start;
   min-width: 0;
-  min-height: var(--sc-control-small);
-  padding-block: 0;
-  font-size: var(--sc-fs-sm);
-  font-weight: var(--sc-weight-medium);
+  padding-inline: 0;
 }
 .tabSelect svg {
   flex: none;
@@ -132,71 +119,6 @@
   display: flex;
   align-items: center;
   gap: var(--sc-sp-2);
-  min-height: var(--sc-control);
-  padding: 0 var(--sc-sp-3);
-  border: 1px solid transparent;
-  border-radius: var(--sc-radius-control);
-  background: var(--sc-soft);
-  color: var(--sc-dimmed);
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    border-color var(--sc-motion-fast) var(--sc-ease-out);
-}
-.search:focus-within {
-  border-color: var(--sc-focus);
-}
-/* Home search is the workbench's one rounded entry point: a soft, pill-shaped
-   field on the panel tone, with the open actions collected beneath it. */
-.home .search {
-  min-height: var(--sc-control-touch);
-  padding-inline: var(--sc-sp-4);
-  border-radius: var(--sc-radius-composer);
-  background: color-mix(in srgb, var(--sc-text) 7%, var(--sc-panel));
-}
-.home .search:focus-within {
-  border-color: var(--sc-focus);
-  background: color-mix(in srgb, var(--sc-text) 8%, var(--sc-panel));
-}
-.home .search input {
-  font-size: var(--sc-fs-base);
-}
-.search > svg {
-  flex: none;
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--sc-text);
-  font: inherit;
-}
-.search input::placeholder {
-  color: var(--sc-dimmed);
-  opacity: 1;
-}
-.searchAction {
-  flex: none;
-  min-height: var(--sc-control-small);
-  padding-inline: var(--sc-sp-3);
-  border: 0;
-  border-radius: var(--sc-radius-pill);
-  background: var(--sc-active);
-  color: var(--sc-text);
-  font: inherit;
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-medium);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.searchAction:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--sc-text) 20%, transparent);
-}
-.searchAction:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 .notice {
   margin: 0;
@@ -254,20 +176,9 @@
   min-width: 0;
 }
 .action {
-  display: flex;
-  align-items: center;
-  gap: var(--sc-sp-2-5);
+  justify-content: start;
   width: 100%;
   min-width: 0;
-  min-height: calc(var(--sc-control) + var(--sc-sp-1));
-  padding: 0 var(--sc-sp-2-5);
-  border: 0;
-  border-radius: var(--sc-radius-control);
-  background: transparent;
-  color: var(--sc-text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
 }
 .action > :is(svg, img) {
   flex: none;
@@ -285,7 +196,6 @@
   margin-inline-start: auto;
   color: var(--sc-text);
 }
-.action:hover,
 .hit:hover {
   background: var(--sc-hover);
 }
@@ -345,16 +255,12 @@
   .action,
   .manage,
   .tabSelect,
-  .search {
+  .search [data-slot='search-field-group'],
+  .search > button {
     min-height: var(--sc-control-touch);
   }
-  .searchAction {
-    position: relative;
-  }
-  .searchAction::after {
-    content: '';
-    position: absolute;
-    inset: calc(-1 * var(--sc-sp-1-5)) calc(-1 * var(--sc-sp-1));
+  .search input {
+    font-size: var(--sc-fs-base);
   }
 }
 @media (forced-colors: active) {
@@ -363,16 +269,10 @@
     outline: 1px solid Highlight;
     outline-offset: -1px;
   }
-  .search:focus-within {
-    outline: 1px solid Highlight;
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .tab,
-  .action,
   .manage,
-  .search,
-  .searchAction,
   .hit {
     transition:
       background-color var(--sc-motion-fast) var(--sc-ease-out),

@@ -219,13 +219,13 @@ html {
    rendered in the browser's default mono (with SimSun-class CJK fallback)
    no matter what the parent declares. Pin the elements to our mono stack. */
 code,
-kbd,
+kbd:not(.kbd),
 samp {
   font-family: var(--sc-font-mono);
 }
 
 @media (forced-colors: active) {
-  [data-chat-mode-switch] button[aria-pressed='true'] {
+  [data-chat-mode-switch] button[aria-checked='true'] {
     text-decoration: underline 2px;
     text-underline-offset: 0.25em;
   }

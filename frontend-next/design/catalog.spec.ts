@@ -82,3 +82,24 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+test('study controls keep the selected scope and language accessible', async ({ page }, testInfo) => {
+  for (const [theme, width] of [['light', 390], ['dark', 1440]] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(
+      `/iframe.html?id=socrates-component-catalog--study-controls&viewMode=story&globals=theme:${theme}`,
+    );
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const all = page.getByRole('radio', { name: 'All · 12' });
+    await all.click();
+    await expect(all).toBeChecked();
+    await page.getByRole('button', { name: /Language/ }).click();
+    await page.getByRole('option', { name: 'English' }).click();
+    await expect(page.getByRole('button', { name: /Language/ })).toContainText('English');
+    await page.getByRole('button', { name: 'Reset options' }).click();
+    await expect(page.getByRole('radio', { name: 'This topic · 3' })).toBeChecked();
+    await expect(page.getByRole('button', { name: /Language/ })).toContainText('中文');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: testInfo.outputPath(`controls-${theme}.png`), animations: 'disabled' });
+  }
+});

@@ -1,3 +1,4 @@
+import { SearchField } from '@heroui/react/search-field';
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
@@ -141,15 +142,17 @@ export default function Workbench(props: Props) {
                     className={styles.tab}
                     data-active={active === index || undefined}
                   >
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       className={styles.tabSelect}
                       title={label}
                       aria-pressed={active === index}
-                      onClick={() => select(index)}
+                      onPress={() => select(index)}
                     >
                       <TabIcon size={14} aria-hidden />
                       <span>{label}</span>
-                    </button>
+                    </Button>
                     <IconButton
                       compact
                       aria-label={t({ en: 'Close tab', zh: '关闭标签页' }) + ' ' + label}
@@ -375,18 +378,24 @@ function Directory({
           if (!invalid && term) go({ kind: 'web', address: url || term, search: !url });
         }}
       >
-        <SearchIcon size={16} />
-        <input
-          type="search"
+        <SearchField
           aria-label={placeholder}
-          placeholder={placeholder}
           value={input}
-          onChange={(event) => setInput(event.target.value)}
-        />
+          onChange={setInput}
+          isInvalid={invalid}
+          variant="secondary"
+          className="min-w-0 flex-1"
+        >
+          <SearchField.Group>
+            <SearchField.SearchIcon />
+            <SearchField.Input placeholder={placeholder} autoComplete="off" />
+            <SearchField.ClearButton />
+          </SearchField.Group>
+        </SearchField>
         {term && (
-          <button className={styles.searchAction} disabled={invalid}>
+          <HeroButton type="submit" variant="secondary" isDisabled={invalid}>
             {url ? t({ en: 'Go', zh: '访问' }) : t({ en: 'Search web', zh: '搜网页' })}
-          </button>
+          </HeroButton>
         )}
       </form>
       {invalid && (
@@ -431,12 +440,13 @@ function Directory({
               {connected.map(({ id, name, service }) => {
                 const active = selected.some((item) => item.id === id);
                 return (
-                  <button
+                  <Button
+                    variant="ghost"
                     key={id}
                     className={styles.action}
                     title={name}
                     aria-pressed={active}
-                    onClick={() => {
+                    onPress={() => {
                       toggle({ id, name });
                       returnToChat();
                     }}
@@ -444,7 +454,7 @@ function Directory({
                     <ConnectorIcon id={service || id} />
                     <span>{name}</span>
                     {active && <CheckIcon size={16} className={styles.check} />}
-                  </button>
+                  </Button>
                 );
               })}
             </div>

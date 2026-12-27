@@ -1,10 +1,4 @@
-/* Socrates surface roles for the application and Mantine's portaled controls. */
-/* The web UI uses OpenAI Sans for Latin text and the bundled GB2312-coverage
-   OpenAI Sans SC subset for Chinese; the two faces are separate families in
-   one --sc-font-ui chain. Inter, JetBrains Mono and Newsreader stay loaded as
-   document/slide artwork fonts for the library studio, not as the application
-   UI face. OpenAI Sans ships static Latin weights only, so each weight/style
-   gets its own @font-face; the SC face is a single variable font (wght 300-700). */
+/* Bundled reading and document faces. UI controls inherit the system stack. */
 @font-face {
   font-family: 'OpenAI Sans';
   src: url('../../assets/font/openai-sans-regular.woff2') format('woff2');
@@ -215,11 +209,11 @@
   --sc-chat-bar-height: 52px;
   --sc-radius-compact: 6px;
   --sc-radius-circle: 50%;
-  --sc-radius-row: 8px;
-  --sc-radius-control: 10px;
-  --sc-radius-panel: 12px;
-  --sc-radius-menu: 20px;
-  --sc-radius-dialog: 20px;
+  --sc-radius-row: var(--radius);
+  --sc-radius-control: var(--field-radius);
+  --sc-radius-panel: calc(var(--radius) * 1.5);
+  --sc-radius-menu: calc(var(--radius) * 2.5);
+  --sc-radius-dialog: calc(var(--radius) * 2.5);
   --sc-radius-composer: 28px;
   --sc-radius-chat-field: 26px;
   --sc-radius-figure: 20px;
@@ -373,17 +367,12 @@
   --sc-group: var(--sc-soft);
   --sc-panel: var(--surface);
   --sc-float: var(--overlay);
+  --sc-tool-menu-bg: var(--sc-float);
   --sc-dialog: var(--overlay);
   --sc-composer-bg: var(--surface);
-  /* Blue highlights selected modes and branded actions. Values follow the
-     reference accent ramp: #2c67c5 → darker #1f4e94 on hover/press. */
   --sc-action: var(--accent);
   --sc-action-hover: var(--accent-hover);
-  --sc-action-text: #ffffff;
-  /* Selected switches use the control-family action blue in both themes:
-     quieter than the old blue-400 track and identical to every other
-     selected/branded control fill. */
-  --switch-track-color-checked: var(--sc-action);
+  --sc-action-text: var(--accent-foreground);
   --sc-composer-line: var(--border);
   /* Send and stop inherit the primary monochrome button palette. */
   --sc-composer-border: var(--sc-line);
@@ -416,7 +405,7 @@
   --sc-on-action: var(--accent-foreground);
   --sc-brand-text: var(--foreground);
   --sc-accent: var(--sc-action);
-  --sc-shadow-float: var(--shadow-200);
+  --sc-shadow-float: var(--overlay-shadow);
   --sc-shadow-dialog: var(--shadow-400);
   /* The phone header menu disc: 44px round control lifting 4px over
      the canvas with a tight 5% shadow in both schemes. Consumer:
@@ -438,8 +427,8 @@
   --sc-phone-drawer: var(--sc-panel);
   --sc-phone-drawer-base: #fff;
   --sc-phone-drawer-ink: #0d0d0d;
-  --sc-phone-track: rgb(13 13 13 / 5%);
-  --sc-phone-segment-thumb: #ffffff;
+  --sc-phone-track: color-mix(in oklab, var(--foreground) 6%, transparent);
+  --sc-phone-segment-thumb: var(--surface);
   --sc-mode-shadow: 0 1px 6px rgb(0 0 0 / 5%);
   /* Capability glyphs in the phone tools sheet are tinted; utility rows stay monochrome. Image, research and
      canvas rows draw multicolor glyphs instead, so their hues live in the
@@ -465,16 +454,6 @@
   --sc-brand-hover: var(--accent-hover);
   --sc-pill: var(--sc-panel);
   --sc-pill-shadow: 0 0 1px var(--sc-line-strong);
-
-  --mantine-color-body: var(--sc-canvas);
-  --mantine-color-text: var(--sc-text);
-  --mantine-color-dimmed: var(--sc-dimmed);
-  --mantine-color-placeholder: var(--sc-placeholder);
-  --mantine-color-default: var(--sc-panel);
-  --mantine-color-default-color: var(--sc-text);
-  --mantine-color-default-border: var(--sc-line);
-  --mantine-color-default-hover: var(--sc-hover);
-  --mantine-color-anchor: var(--sc-link);
 
   /* Data palette: the one categorical order for charts, figure series,
      widget dots and tool glyph tints. Each step clears 3:1 as a graphic on
@@ -519,7 +498,6 @@
   --sc-task-checkbox-checked: #ededed;
   --sc-phone-menu-border: rgb(0 0 0 / 10%);
   --sc-composer-border: transparent;
-  --sc-placeholder: #8f8f8f;
   --sc-phone-muted: #8f8f8f;
   --sc-phone-editor-edge: rgb(0 0 0 / 10%);
   --sc-chart-primary: #1874cc;
@@ -564,11 +542,6 @@
   --sc-tone-warning: var(--orange-700);
   --sc-tone-danger: var(--red-600);
   --sc-tone-pink: var(--pink-700);
-  /* Tertiary ink carries timestamps, unit labels and the prose link rule, so
-     it must clear AA on every surface: the SDK tertiary step measures 3.15:1
-     on the light canvas and 2.9:1 on the bubble. This step measures 4.9:1 /
-     4.5:1 and stays distinct from --sc-dimmed (6.4:1). */
-  --sc-faint: #8f8f8f;
   /* Layered paper shadows: a tight contact edge plus a wide ambient bloom,
      instead of a single tight shadow step. */
   --shadow-200: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
@@ -580,7 +553,6 @@
   --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 80%, transparent);
   --sc-side-section: var(--sc-faint);
   --sc-composer-icon-muted: var(--sc-faint);
-  --sc-tool-menu-bg: #ffffff;
   --sc-tool-menu-border: rgb(0 0 0 / 10%);
   --sc-code-block-bg: #0000000d;
   --sc-tool-menu-shadow: 0 4px 8px -2px rgb(0 0 0 / 10%);
@@ -591,10 +563,6 @@
 }
 
 :root[data-theme='dark'] {
-  /* Dark text ladder matches the reference: #ededed / #cdcdcd / #afafaf. */
-  --sc-text: #ededed;
-  --sc-dimmed: #cdcdcd;
-  --sc-faint: #afafaf;
   /* Dark tokens: blue author bubble, 15% white edges, raised composer with
      an inset highlight, monochrome send disc and muted placeholder. */
   --sc-bubble: #173e76;
@@ -611,7 +579,6 @@
   --sc-task-checkbox-checked: #303030;
   --sc-phone-menu-border: rgb(255 255 255 / 15%);
   --sc-composer-border: transparent;
-  --sc-placeholder: #afafaf;
   --sc-chart-primary: #60b5ff;
   --sc-chart-line: rgb(255 255 255 / 16%);
   --sc-chart-grid: rgb(255 255 255 / 7%);
@@ -623,7 +590,6 @@
   --sc-code-attribute: #f9dc78;
   --sc-code-name: #63a8f8;
   --sc-code-error: #ff8583;
-  --sc-shadow-phone-composer: 0 2px 8px rgb(0 0 0 / 8%);
   --sc-code: #0a0a0a;
   --sc-group: #212121;
   --sc-avatar: var(--border);
@@ -646,7 +612,9 @@
   --sc-tone-pink: var(--pink-300);
   --shadow-200: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
   --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
-  --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 20%);
+  --sc-shadow-composer:
+    inset 0 1px 0 rgb(255 255 255 / 8%), inset 0 0 0 1px rgb(255 255 255 / 7%),
+    0 8px 24px rgb(0 0 0 / 18%);
   --sc-shadow-menu-card:
     0 8px 16px rgb(0 0 0 / 32%), inset 0 0 1px rgb(255 255 255 / 20%), 0 0 1px rgb(0 0 0 / 62%);
   /* The soft step (#131313) sinks below the raised #191919 canvas, so skeleton
@@ -658,7 +626,6 @@
   --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 80%, transparent);
   --sc-side-section: #afafaf;
   --sc-composer-icon-muted: var(--sc-faint);
-  --sc-tool-menu-bg: #303030;
   --sc-tool-menu-border: rgb(255 255 255 / 15%);
   --sc-code-block-bg: #ffffff1a;
   --sc-tool-menu-shadow: 0 4px 8px -2px rgb(0 0 0 / 10%);
@@ -676,9 +643,6 @@
      to both the black drawer and the raised desktop/settings rails. */
   --sc-sidebar-hover: color-mix(in oklab, var(--foreground) 5%, transparent);
   --sc-sidebar-fill: color-mix(in oklab, var(--foreground) 10%, transparent);
-  /* 3:1 against even the lighter phone track; white labels stay above 5:1. */
-  --sc-segment-selected: color-mix(in srgb, var(--default-hover) 60%, var(--surface-tertiary));
-  --segmented-control-thumb-background: var(--sc-segment-selected);
   --sc-edit-surface: #303030;
   --sc-desktop-track: #1b1b1b;
   --sc-desktop-ink: #ededed;
@@ -687,7 +651,6 @@
   /* Phone stage and shared Chat/Tutor switch. */
   --sc-voice-confirm: var(--sc-action);
   --sc-composer-icon: #afafaf;
-  --sc-phone-mode-muted: #b4b4b4;
   --sc-phone-chat: var(--background);
   --sc-phone-editor: #212121;
   --sc-phone-editor-edge: transparent;
@@ -696,9 +659,9 @@
   --sc-phone-muted: #afafaf;
   --sc-phone-dimmed: #afafaf;
   --sc-phone-bubble: var(--sc-bubble);
-  --sc-phone-track: #1b1b1b;
-  --sc-phone-segment-thumb: #353535;
-  --sc-mode-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+  --sc-phone-track: var(--surface);
+  --sc-phone-segment-thumb: var(--default);
+  --sc-mode-shadow: var(--surface-shadow);
   /* Plugins directory tabs ride the canvas as quiet #272727 pills. */
   --sc-phone-tab-thumb: #272727;
   --sc-phone-selected: #383838;
@@ -714,6 +677,16 @@
   --sc-phone-drawer-ink: #ededed;
   /* The composer fill sits one step above the conversation canvas. */
   --sc-composer-bg: var(--sc-panel);
+}
+
+/* Only large floating menus use diffusion. Keep the fallback opaque. */
+@supports (backdrop-filter: blur(1px)) {
+  @media (min-width: 48em) and (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+    :root[data-theme] {
+      --sc-tool-menu-bg: color-mix(in srgb, var(--sc-float) 89%, transparent);
+      --sc-tool-menu-filter: blur(24px) saturate(135%);
+    }
+  }
 }
 
 /* Reader-selected canvas colors take precedence over the default stage. */
@@ -795,72 +768,10 @@
   --blue-700: #003f7a;
 }
 
-/* HeroUI semantic tokens carry the Socrates palette so official components
-   inherit the product's canvas, surfaces, ink and borders. */
-:root[data-theme='light'] {
-  --background: #fcfcfc;
-  --foreground: #0d0d0d;
-  --surface: #ffffff;
-  --surface-secondary: #f9f9f9;
-  --surface-tertiary: #f3f3f3;
-  --overlay: #ffffff;
-  --muted: #5d5d5d;
-  --default: #ededed;
-  --default-foreground: #0d0d0d;
-  --default-hover: #dfdfdf;
-  --field-background: #ffffff;
-  --field-foreground: #0d0d0d;
-  --field-placeholder: #8f8f8f;
-  --border: rgb(0 0 0 / 10%);
-  --separator: rgb(0 0 0 / 5%);
-  --focus: #3a83f7;
-  --link: var(--blue-500);
-  --accent: #2c67c5;
-  --accent-hover: #1f4e94;
-  --accent-foreground: #ffffff;
-  --accent-soft-foreground: var(--blue-500);
-  --danger: var(--red-500);
-  --danger-foreground: #ffffff;
-  --danger-soft-foreground: var(--red-600);
-  --success: var(--green-500);
-  --success-soft-foreground: var(--green-600);
-  --warning: var(--orange-500);
-  --warning-soft-foreground: var(--orange-700);
-  --segment: #ffffff;
-  --backdrop: rgb(0 0 0 / 44%);
-}
-
+/* HeroUI owns the control palette in both schemes. Keep the reading stage
+   black by default; custom canvas preferences can still override it. */
 :root[data-theme='dark'] {
-  --background: #000000;
-  --foreground: #ededed;
-  --surface: #212121;
-  --surface-secondary: #181818;
-  --surface-tertiary: #131313;
-  --overlay: #303030;
-  --muted: #cdcdcd;
-  --default: #303030;
-  --default-foreground: #ededed;
-  --default-hover: #393939;
-  --field-background: #212121;
-  --field-foreground: #ededed;
-  --field-placeholder: #afafaf;
-  --border: rgb(255 255 255 / 15%);
-  --separator: rgb(255 255 255 / 10%);
-  --focus: #3a83f7;
-  --link: var(--blue-200);
-  --accent: #2c67c5;
-  --accent-hover: #1f4e94;
-  --accent-foreground: #ffffff;
-  --accent-soft-foreground: var(--blue-200);
-  --danger: var(--red-400);
-  --danger-foreground: #ffffff;
-  --danger-soft-foreground: var(--red-300);
-  --success: var(--green-400);
-  --success-soft-foreground: var(--green-300);
-  --warning: var(--orange-400);
-  --warning-soft-foreground: var(--orange-300);
-  --segment: #353535;
-  --backdrop: rgb(0 0 0 / 44%);
+  --background: #000;
 }
 
 @media (min-width: 48em) {

@@ -44,7 +44,7 @@ Custom canvas preferences remain user-controlled reading preferences. They must 
 
 ## Typography and language
 
-- UI uses OpenAI Sans for Latin text and OpenAI Sans SC (a GB2312-coverage variable subset) for Chinese; the two register as separate families in one chain (`--sc-font-ui`) because a shared family name lets the static Latin faces win CJK weight matching and drops Chinese to the system fallback. Noto Sans SC and platform CJK faces remain deep fallbacks. Mono uses the platform mono stack.
+- UI follows the HeroUI system sans stack with platform CJK fallbacks. Keep reading and artwork fonts scoped to their content.
 - Inter, JetBrains Mono, and Newsreader are document/artwork faces only, not a competing application UI voice.
 - Transcript prose is optimized for sustained reading. Keep line length comfortable, permit wrapping and zoom, and test mixed Chinese/English, punctuation, formulas, tables, and code.
 - Hierarchy comes from size, weight, spacing, and placement. Do not use decorative display type for ordinary product controls.
@@ -102,7 +102,7 @@ Arrivals use `--sc-ease-out` and leave faster than they came. Loop cadences such
 
 **Page changes.** Every link that changes the main stage uses the View Transitions API. The old stage clears first, then the new one fades in and rises 8px; the sidebar never moves. Settings brings its own rail, so it only fades.
 
-**Press.** The content of a control dips; its frame does not. Hit areas, neighbours and anchored popovers stay where they were. A completed copy draws its check mark once.
+**Press.** HeroUI controls keep their native feedback. Custom controls preserve stable hit areas and anchored overlays. A completed copy draws its check mark once.
 
 **Overlays.** Menus and popovers grow from the edge nearest their trigger. Dialogs settle from slightly below. The search palette is instant.
 

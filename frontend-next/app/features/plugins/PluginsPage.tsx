@@ -420,14 +420,15 @@ export default function PluginsPage() {
   const manageMenu = (
     <Menu position="bottom-end" width={200}>
       <Menu.Target>
-        <button
+        <HeroButton
+          variant="ghost"
           type="button"
           className={styles.manageButton}
           aria-label={t({ en: 'Plugin settings', zh: '插件设置' })}
         >
           <span>{t({ en: 'Manage', zh: '管理' })}</span>
           <ArrowUpRightIcon size={15} aria-hidden />
-        </button>
+        </HeroButton>
       </Menu.Target>
       <Menu.Dropdown>
         <Menu.Item

@@ -1,3 +1,4 @@
+import { Card } from '@heroui/react/card';
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Button as HeroButton } from '@heroui/react/button';
 import styles from './auth.module.css';
@@ -258,7 +259,7 @@ export default function AuthPage() {
           </span>
         </header>
         <main className={styles.main}>
-          <section className={styles.authPanel}>
+          <Card className={styles.authPanel}>
             <div className={styles.intro}>
               <h1 className={styles.title}>
                 {t({ en: 'Android sign-in link', zh: 'Android 登录链接' })}
@@ -273,7 +274,7 @@ export default function AuthPage() {
             <Link className={styles.textButton} to="/sign-in">
               {t({ en: 'Back to sign in', zh: '返回登录' })}
             </Link>
-          </section>
+          </Card>
         </main>
       </div>
     );
@@ -289,7 +290,7 @@ export default function AuthPage() {
           </span>
         </header>
         <main className={styles.main}>
-          <section className={styles.authPanel} aria-live="polite">
+          <Card className={styles.authPanel} aria-live="polite">
             <div className={styles.intro}>
               <h1 className={styles.title}>
                 {t({ en: 'Sign in to Socrates Android', zh: '登录 Socrates Android' })}
@@ -332,7 +333,7 @@ export default function AuthPage() {
             {switchNativeAccount.error && (
               <Alert color="danger" description={switchNativeAccount.error.message} />
             )}
-          </section>
+          </Card>
         </main>
       </div>
     );
@@ -404,7 +405,7 @@ export default function AuthPage() {
         </Link>
       </header>
       <main className={styles.main}>
-        <section className={styles.authPanel} aria-labelledby="auth-title">
+        <Card className={styles.authPanel} aria-labelledby="auth-title">
           {verifyToken ? (
             <>
               <div className={styles.intro}>
@@ -474,62 +475,54 @@ export default function AuthPage() {
 
               <form onSubmit={submit} className={styles.credentials}>
                 {emailVisible && (
-                  <label className={styles.field}>
-                    <span>{t({ en: 'Email', zh: '邮箱' })}</span>
-                    <Input
-                      ref={emailInput}
-                      variant="soft"
-                      name="email"
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={email}
-                      onChange={(event) => setEmail(event.currentTarget.value)}
-                    />
-                  </label>
+                  <Input
+                    label={t({ en: 'Email', zh: '邮箱' })}
+                    ref={emailInput}
+                    variant="secondary"
+                    name="email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.currentTarget.value)}
+                  />
                 )}
                 {passwordVisible && (
-                  <label className={styles.field}>
-                    <span>{t({ en: 'Password', zh: '密码' })}</span>
-                    <Input
-                      ref={passwordInput}
-                      variant="soft"
-                      name="password"
-                      type="password"
-                      required
-                      autoComplete={mode === 'password' ? 'current-password' : 'new-password'}
-                    />
-                  </label>
+                  <Input
+                    label={t({ en: 'Password', zh: '密码' })}
+                    ref={passwordInput}
+                    variant="secondary"
+                    name="password"
+                    type="password"
+                    required
+                    autoComplete={mode === 'password' ? 'current-password' : 'new-password'}
+                  />
                 )}
                 {mode === 'mfa' && (
-                  <label className={styles.field}>
-                    <span>{t({ en: 'Authentication code', zh: '验证码' })}</span>
-                    <Input
-                      ref={mfaCodeInput}
-                      variant="soft"
-                      name="code"
-                      required
-                      inputMode="text"
-                      autoComplete="one-time-code"
-                    />
-                  </label>
+                  <Input
+                    label={t({ en: 'Authentication code', zh: '验证码' })}
+                    ref={mfaCodeInput}
+                    variant="secondary"
+                    name="code"
+                    required
+                    inputMode="text"
+                    autoComplete="one-time-code"
+                  />
                 )}
                 {mode === 'code' && (
                   <div className={styles.codeRow}>
-                    <label className={styles.field}>
-                      <span>{t({ en: 'Email code', zh: '邮箱验证码' })}</span>
-                      <Input
-                        ref={emailCodeInput}
-                        variant="soft"
-                        name="code"
-                        required
-                        inputMode="text"
-                        autoCapitalize="characters"
-                        spellCheck={false}
-                        maxLength={8}
-                        autoComplete="one-time-code"
-                      />
-                    </label>
+                    <Input
+                      label={t({ en: 'Email code', zh: '邮箱验证码' })}
+                      ref={emailCodeInput}
+                      variant="secondary"
+                      name="code"
+                      required
+                      inputMode="text"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      maxLength={8}
+                      autoComplete="one-time-code"
+                    />
                     <HeroButton
                       variant="outline"
                       size="lg"
@@ -575,7 +568,7 @@ export default function AuthPage() {
                     <HeroButton
                       variant="ghost"
                       type="button"
-                      className={styles.textButton}
+                      size="sm"
                       onPress={() => openMode('code')}
                     >
                       {headings.code}
@@ -583,7 +576,7 @@ export default function AuthPage() {
                     <HeroButton
                       variant="ghost"
                       type="button"
-                      className={styles.textButton}
+                      size="sm"
                       onPress={() => openMode('forgot')}
                     >
                       {headings.forgot}
@@ -594,7 +587,7 @@ export default function AuthPage() {
                   <HeroButton
                     variant="ghost"
                     type="button"
-                    className={styles.textButton}
+                    size="sm"
                     onPress={() => openMode('password')}
                   >
                     {t({ en: 'Back to password sign-in', zh: '返回密码登录' })}
@@ -604,7 +597,7 @@ export default function AuthPage() {
                   <HeroButton
                     variant="ghost"
                     type="button"
-                    className={styles.textButton}
+                    size="sm"
                     onPress={() => openMode('password')}
                   >
                     {t({ en: 'Start over', zh: '重新开始' })}
@@ -618,7 +611,7 @@ export default function AuthPage() {
                   <HeroButton
                     variant="ghost"
                     type="button"
-                    className={styles.textButton}
+                    size="sm"
                     onPress={() => openMode('register')}
                   >
                     {t({ en: 'Create one', zh: '创建账户' })}
@@ -630,7 +623,7 @@ export default function AuthPage() {
                   <HeroButton
                     variant="ghost"
                     type="button"
-                    className={styles.textButton}
+                    size="sm"
                     onPress={() => openMode('password')}
                   >
                     {t({ en: 'Sign in', zh: '登录' })}
@@ -651,7 +644,7 @@ export default function AuthPage() {
               </p>
             </>
           )}
-        </section>
+        </Card>
       </main>
     </div>
   );

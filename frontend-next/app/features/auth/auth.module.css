@@ -34,10 +34,16 @@
 }
 
 .authPanel {
-  display: grid;
-  gap: var(--sc-sp-5);
-  width: min(100%, 24rem);
+  align-self: start;
+  width: min(100%, 27rem);
   min-width: 0;
+  padding: clamp(var(--sc-sp-4), 5vw, var(--sc-sp-6));
+}
+
+/* Required is already announced by the field. Keep the visual mark out
+   of the accessible name so voice commands can use the visible label. */
+.credentials [data-required='true'] > [data-slot='label']::after {
+  content: '*' / '';
 }
 
 .intro {
@@ -114,19 +120,6 @@
   content: '';
 }
 
-.field {
-  display: grid;
-  gap: var(--sc-sp-1-5);
-  min-width: 0;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-medium);
-}
-
-.field > span {
-  padding-inline-start: var(--sc-sp-2);
-}
-
 .credentials :global([data-turnstile='ready']) {
   display: flex;
   justify-content: center;
@@ -182,11 +175,6 @@
   text-align: center;
 }
 
-.switchMode .textButton {
-  min-height: 0;
-  padding-inline: var(--sc-sp-0-5);
-}
-
 .agreement {
   max-inline-size: 34ch;
   margin: var(--sc-sp-4) auto 0;
@@ -197,6 +185,12 @@
 .agreement a {
   color: inherit;
   text-underline-offset: 0.14em;
+}
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .authPanel :is(button, a) {
+    min-block-size: var(--sc-control-touch);
+  }
 }
 
 @media (max-width: 30em) {

@@ -1,3 +1,4 @@
+import { Tabs } from '@heroui/react/tabs';
 import { Button as HeroButton } from '@heroui/react/button';
 /* XLSX grid editor — plain-value cell editing over the preview parser's
    sheet model. Structure edits are limited to appending rows and columns;
@@ -59,6 +60,7 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
     const [visibleRows, setVisibleRows] = useState(ROW_CHUNK);
     const [selected, setSelected] = useState<Cell>({ row: 0, col: 0 });
     const [editing, setEditing] = useState<(Cell & { value: string }) | null>(null);
+    const tabsRef = useRef<HTMLDivElement>(null);
     const gridRef = useRef<HTMLTableSectionElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -127,7 +129,8 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
     );
 
     useEffect(() => {
-      if (!editing) {
+      // Arrow navigation should stay in the tab list until the user enters the grid.
+      if (!editing && !tabsRef.current?.contains(document.activeElement)) {
         gridRef.current
           ?.querySelector<HTMLElement>(`[data-cell="${selected.row}:${selected.col}"]`)
           ?.focus();
@@ -239,7 +242,16 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
     }
 
     return (
-      <div className={styles.xlsxEditor}>
+      <Tabs
+        className={styles.xlsxEditor}
+        selectedKey={String(active)}
+        onSelectionChange={(key) => {
+          commitEdit();
+          setActive(Number(key));
+          setSelected({ row: 0, col: 0 });
+          setVisibleRows(ROW_CHUNK);
+        }}
+      >
         {parsed.formulas && (
           <Alert color="yellow" className={styles.notice}>
             {t({
@@ -249,49 +261,26 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
           </Alert>
         )}
         <div className={styles.tools}>
-          <div
-            className={styles.sheetTabs}
-            role="tablist"
-            aria-label={t({ en: 'Sheets', zh: '工作表' })}
-          >
-            {sheets.map((item, index) => (
-              <button
-                key={index}
-                type="button"
-                role="tab"
-                aria-selected={index === active}
-                className={index === active ? styles.sheetTabActive : styles.sheetTab}
-                onClick={() => {
-                  commitEdit();
-                  setActive(index);
-                  setSelected({ row: 0, col: 0 });
-                  setVisibleRows(ROW_CHUNK);
-                }}
-              >
-                {item.name}
-              </button>
-            ))}
-          </div>
+          <Tabs.ListContainer className={styles.sheetTabs}>
+            <Tabs.List ref={tabsRef} aria-label={t({ en: 'Sheets', zh: '工作表' })}>
+              {sheets.map((item, index) => (
+                <Tabs.Tab key={index} id={String(index)}>
+                  {item.name}
+                  <Tabs.Indicator />
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+          </Tabs.ListContainer>
           <div className={styles.structure}>
-            <HeroButton
-              variant="ghost"
-              type="button"
-              className={styles.structureButton}
-              onPress={addRow}
-            >
+            <HeroButton variant="secondary" size="sm" type="button" onPress={addRow}>
               {t({ en: 'Add row', zh: '添加行' })}
             </HeroButton>
-            <HeroButton
-              variant="ghost"
-              type="button"
-              className={styles.structureButton}
-              onPress={addColumn}
-            >
+            <HeroButton variant="secondary" size="sm" type="button" onPress={addColumn}>
               {t({ en: 'Add column', zh: '添加列' })}
             </HeroButton>
           </div>
         </div>
-        <div className={styles.gridScroll}>
+        <Tabs.Panel id={String(active)} key={active} className={styles.gridScroll}>
           <table className={styles.grid} role="grid" aria-label={sheet?.name}>
             <thead>
               <tr>
@@ -366,7 +355,7 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
             <HeroButton
               variant="ghost"
               type="button"
-              className={styles.structureButton + ' ' + styles.moreRows}
+              className={styles.moreRows}
               onPress={() => setVisibleRows((count) => count + ROW_CHUNK)}
             >
               {t({
@@ -375,8 +364,8 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
               })}
             </HeroButton>
           )}
-        </div>
-      </div>
+        </Tabs.Panel>
+      </Tabs>
     );
   },
 );

@@ -1,3 +1,4 @@
+import { SegmentedControl } from '../../ui/ChoiceControls';
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Button as HeroButton } from '@heroui/react/button';
 
@@ -551,10 +552,10 @@ export default function LearningPage() {
                         {mobile && (
                           <Menu position="bottom-end">
                             <Menu.Target>
-                              <button type="button" className={styles.quietAction}>
+                              <HeroButton type="button" variant="secondary" size="sm">
                                 {t({ en: 'More practice', zh: '更多练习' })}
                                 <ChevronDownIcon size={16} />
-                              </button>
+                              </HeroButton>
                             </Menu.Target>
                             <Menu.Dropdown>{exercises}</Menu.Dropdown>
                           </Menu>
@@ -708,38 +709,28 @@ export default function LearningPage() {
                   aria-label={t({ en: 'AI generated exercises', zh: 'AI 生成的习题' })}
                 >
                   {mistakeItems.length > 0 && (
-                    <div
+                    <SegmentedControl
                       className={styles.exerciseFilter}
-                      role="group"
                       aria-label={t({ en: 'Exercise filter', zh: '习题筛选' })}
+                      value={selectedTopic && !showAllExercises ? 'topic' : 'all'}
+                      onChange={(value) => setShowAllExercises(value === 'all')}
+                      size="sm"
                     >
                       {selectedTopic && (
-                        <button
-                          type="button"
-                          className={styles.filterButton}
-                          aria-pressed={!showAllExercises}
-                          title={topicLabel}
-                          onClick={() => setShowAllExercises(false)}
-                        >
+                        <SegmentedControl.Option value="topic" aria-description={topicLabel}>
                           {t({
                             en: `This topic · ${topicExercises.length}`,
                             zh: `当前主题 · ${topicExercises.length}`,
                           })}
-                        </button>
+                        </SegmentedControl.Option>
                       )}
-                      <HeroButton
-                        variant="ghost"
-                        type="button"
-                        className={styles.filterButton}
-                        aria-pressed={showAllExercises || !selectedTopic}
-                        onPress={() => setShowAllExercises(true)}
-                      >
+                      <SegmentedControl.Option value="all">
                         {t({
                           en: `All · ${mistakeItems.length}`,
                           zh: `全部 · ${mistakeItems.length}`,
                         })}
-                      </HeroButton>
-                    </div>
+                      </SegmentedControl.Option>
+                    </SegmentedControl>
                   )}
 
                   {visibleExercises.length > 0 ? (

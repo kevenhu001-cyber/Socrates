@@ -1,14 +1,12 @@
 import { settingFields } from './settingFields';
 
 import { ButtonLink } from '../../ui/Button';
-import { Input } from '../../ui/Fields';
+import { SearchField } from '@heroui/react/search-field';
 
 import { useMediaQuery } from '@mantine/hooks';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useLanguage, type Localized } from '../../lib/language';
-import { ActionHint } from '../../ui/ActionHint';
-import { IconButton } from '../../ui/IconButton';
 import {
   AccountIcon,
   ArrowLeftIcon,
@@ -19,7 +17,6 @@ import {
   MemoryIcon,
   ModelIcon,
   NotificationIcon,
-  SearchIcon,
   SecurityIcon,
   XmarkIcon,
   type UiIcon,
@@ -309,43 +306,22 @@ export default function SettingsPage() {
             {t({ en: 'Back to app', zh: '返回应用' })}
           </Link>
         )}
-        <Input
-          ref={input}
+        <SearchField
           className={styles.search}
-          type="search"
-          variant="outline"
-          startAdornment={<SearchIcon size={16} />}
-          endAdornment={
-            search && (
-              <ActionHint label={clearLabel}>
-                <IconButton
-                  compact
-                  className={styles.clearSearch}
-                  aria-label={clearLabel}
-                  onClick={clearSearch}
-                >
-                  <XmarkIcon size={14} />
-                </IconButton>
-              </ActionHint>
-            )
-          }
           aria-label={searchLabel}
-          placeholder={searchLabel}
           value={search}
-          enterKeyHint="go"
-          onChange={(event) => setSearch(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (
-              event.key !== 'Enter' ||
-              event.nativeEvent.isComposing ||
-              !needle ||
-              !results.length
-            )
-              return;
-            event.preventDefault();
+          onChange={setSearch}
+          onSubmit={() => {
+            if (!needle || !results.length) return;
             void navigate(`/settings/${results[0].id}`, { state: resultState(results[0].target) });
           }}
-        />
+        >
+          <SearchField.Group>
+            <SearchField.SearchIcon />
+            <SearchField.Input ref={input} placeholder={searchLabel} enterKeyHint="go" />
+            <SearchField.ClearButton aria-label={clearLabel} />
+          </SearchField.Group>
+        </SearchField>
         {groups.map(({ label, sections: items }) => {
           const visible = results.filter((result) => items.some((item) => item.id === result.id));
           if (!visible.length) return null;

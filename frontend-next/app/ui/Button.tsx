@@ -22,17 +22,23 @@ function appearance({ color, variant, size, block, fullWidth }: Appearance) {
     (variant === 'soft' && color !== 'primary');
   const danger = color === 'red' || color === 'danger';
   return {
-    variant: danger
-      ? quiet || secondary
-        ? 'danger-soft'
-        : 'danger'
-      : quiet
-        ? 'ghost'
-        : variant === 'outline'
-          ? 'outline'
-          : secondary
-            ? 'secondary'
-            : 'primary',
+    variant:
+      variant === 'tertiary' ||
+      variant === 'danger-soft' ||
+      variant === 'danger' ||
+      variant === 'secondary'
+        ? variant
+        : danger
+          ? quiet || secondary
+            ? 'danger-soft'
+            : 'danger'
+          : quiet
+            ? 'ghost'
+            : variant === 'outline'
+              ? 'outline'
+              : secondary
+                ? 'secondary'
+                : 'primary',
     size:
       size === 'xs' || size === 'compact-xs' || size === 'compact-sm' || size === 'sm'
         ? 'sm'
@@ -115,9 +121,9 @@ export function Button({
       {...variants}
       className={className}
       style={{ marginBottom: mb, width: w, ...style }}
-      isDisabled={disabled}
-      isPending={loading}
-      isIconOnly={uniform}
+      isDisabled={disabled ?? props.isDisabled}
+      isPending={loading ?? props.isPending}
+      isIconOnly={uniform ?? props.isIconOnly}
       value={value === undefined ? undefined : String(value)}
       render={
         description || title
@@ -129,7 +135,7 @@ export function Button({
         onClick ? (event) => onClick(event as React.MouseEvent<HTMLButtonElement>) : undefined
       }
     >
-      {loading ? <Spinner size="sm" color="current" /> : leftSection}
+      {(loading ?? props.isPending) ? <Spinner size="sm" color="current" /> : leftSection}
       {children}
       {rightSection}
     </HeroButton>

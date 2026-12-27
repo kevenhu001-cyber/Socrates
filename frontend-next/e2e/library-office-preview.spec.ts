@@ -33,16 +33,21 @@ function xlsxBytes(): Uint8Array {
     'xl/workbook.xml': strToU8(
       '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-        '<sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        '<sheets><sheet name="Data" sheetId="1" r:id="rId1"/><sheet name="复习" sheetId="2" r:id="rId2"/></sheets></workbook>',
     ),
     'xl/_rels/workbook.xml.rels': strToU8(
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>' +
         '</Relationships>',
     ),
     'xl/sharedStrings.xml': strToU8(
       '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
         '<si><t>Alpha</t></si><si><t>Beta</t></si></sst>',
+    ),
+    'xl/worksheets/sheet2.xml': strToU8(
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+        '<row r="1"><c r="A1"><v>88</v></c></row></sheetData></worksheet>',
     ),
     'xl/worksheets/sheet1.xml': strToU8(
       '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
@@ -427,6 +432,30 @@ for (const width of [390, 1280]) {
   });
 }
 
+
+test('sheet tabs preserve edits and keep keyboard focus during navigation', async ({ page }) => {
+  const errors = await fixture(page);
+  await page.route('**/api/v2/studio/resolve/xlsx-1', (route) =>
+    route.fulfill({
+      json: {
+        kind: 'file',
+        file: { id: 'xlsx-1', name: 'budget.xlsx', mimeType: XLSX_MIME, kind: 'document', size: 100 },
+      },
+    }),
+  );
+  await page.goto('/library/studio/xlsx-1');
+  await page.getByRole('gridcell', { name: 'Alpha' }).dblclick();
+  await page.getByRole('textbox', { name: 'Cell value' }).fill('Updated');
+  const first = page.getByRole('tab', { name: 'Data' });
+  const second = page.getByRole('tab', { name: '复习' });
+  await second.click();
+  await expect(page.getByRole('grid', { name: '复习' })).toContainText('88');
+  await second.press('ArrowLeft');
+  await expect(first).toBeFocused();
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('gridcell', { name: 'Updated' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
 
 test('office editors follow the resolved system appearance', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });

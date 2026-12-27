@@ -65,6 +65,16 @@ async function cssVarColor(page: Page, name: string) {
   }, name);
 }
 
+// HeroUI emits OKLCH. Sample the same sRGB pixels as the rendered surface.
+async function cssVarRgb(page: Page, name: string) {
+  return page.evaluate((color) => {
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+    return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
+  }, await cssVarColor(page, name));
+}
+
 async function chooseSelect(page: Page, combobox: Locator, label: string) {
   await combobox.click();
   await page.getByRole('option', { name: label, exact: true }).click();
@@ -5339,7 +5349,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
   expect(emptyEditorTone.slice(0, 3)).toEqual(
-    parseRgb(await cssVarColor(page, '--sc-desktop-field')),
+    await cssVarRgb(page, '--sc-desktop-field'),
   );
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
@@ -5405,7 +5415,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     sample.fillRect(0, 0, 1, 1);
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
-  expect(menuTone.slice(0, 3)).toEqual(parseRgb(await cssVarColor(page, '--sc-float')));
+  expect(menuTone.slice(0, 3)).toEqual(await cssVarRgb(page, '--sc-float'));
   await expect(menu).toHaveCSS('border-radius', '20px');
   await expect(menu).toHaveCSS('border-top-color', 'rgba(255, 255, 255, 0.15)');
   const menuPadding = await menu.evaluate((element) =>
@@ -10856,8 +10866,8 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
   await expect(exercises.getByText('Reference answer')).toHaveCount(0);
 
   await page.emulateMedia({ forcedColors: 'active' });
-  const topicFilter = exercises.getByRole('button', { name: /This topic/ });
-  const allFilter = exercises.getByRole('button', { name: /All ·/ });
+  const topicFilter = exercises.getByRole('radio', { name: /This topic/ });
+  const allFilter = exercises.getByRole('radio', { name: /All ·/ });
   await expect(topicFilter).toHaveCSS('outline-style', 'none');
   await expect(topicFilter).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await allFilter.focus();
@@ -11113,7 +11123,9 @@ test('learning dashboard filters exercises by selected topic', async ({ page }, 
     animations: 'disabled',
   });
 
-  await exercises.getByRole('button', { name: /^All · 2$/ }).click();
+  const all = exercises.getByRole('radio', { name: /^All · 2$/ });
+  await all.click();
+  await expect(all).toBeChecked();
   await expect(exercises.getByText('Differentiate x squared.')).toBeVisible();
   await expect(exercises.getByText(/momentum of a 2 kg ball/)).toBeVisible();
   expect(errors).toEqual([]);
@@ -11360,47 +11372,26 @@ test('project creation from search keeps the entered name editable', async ({ pa
   );
 });
 
-test('settings search keeps neutral border states', async ({ page }) => {
+test('settings search shows one focus ring and keeps keyboard navigation', async ({ page }) => {
   const { errors } = await fixture(page);
-  await page.emulateMedia({ colorScheme: 'dark' });
-  const borderShadow = async (search: Locator) =>
-    search.evaluate((element) => getComputedStyle(element.parentElement!).boxShadow);
-  const expectNeutral = (shadow: string) => {
-    const oklab = /oklab\([\d.]+\s+(-?[\d.]+)\s+(-?[\d.]+)/.exec(shadow);
-    if (oklab) {
-      expect(Math.hypot(Number(oklab[1]), Number(oklab[2]))).toBeLessThan(0.01);
-      return;
-    }
-    const [red, green, blue] = parseRgb(shadow);
-    expect(blue - Math.max(red, green)).toBeLessThanOrEqual(1);
-  };
-
-  /* The container shadow is only half of the story: the inner input itself
-     must not carry the global blue focus ring either — text entry shows
-     focus through the caret. */
-  const expectNoInnerRing = async (search: Locator) => {
-    const outline = await search.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return { style: style.outlineStyle, color: style.outlineColor };
-    });
-    expect(outline.style).toBe('none');
-  };
-
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/settings');
-  const desktopSearch = page.getByRole('searchbox', { name: 'Search settings' });
-  await desktopSearch.hover();
-  expectNeutral(await borderShadow(desktopSearch));
-  await desktopSearch.focus();
-  expectNeutral(await borderShadow(desktopSearch));
-  await expectNoInnerRing(desktopSearch);
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/settings');
-  const mobileSearch = page.getByRole('searchbox', { name: 'Search settings' });
-  await mobileSearch.focus();
-  expectNeutral(await borderShadow(mobileSearch));
-  await expectNoInnerRing(mobileSearch);
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/settings');
+    const search = page.getByRole('searchbox', { name: 'Search settings' });
+    const group = search.locator('..');
+    await search.hover();
+    await search.focus();
+    await expect(group).toHaveCSS('box-shadow', /0px 0px 0px 2px/);
+    await expect(search).toHaveCSS('outline-style', 'none');
+    await search.fill('Display');
+    await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('');
+    await search.fill('Display');
+    await search.press('Enter');
+    await expect(page).toHaveURL(/settings\/display$/);
+  }
   expect(errors).toEqual([]);
 });
 

@@ -1,5 +1,4 @@
-/* shadcn Prompt Input, Attachment and Queue patterns composed with the
-   existing Socrates surface tokens and assistant-ui state. */
+/* Composer controls share the assistant-ui draft and queue state. */
 .queue[data-slot='queue'] {
   display: block;
   padding: 3px 5px;
@@ -100,6 +99,69 @@
   display: flex;
   align-items: center;
   gap: 3px;
+}
+
+/* The two choices share a single moving surface. Selection and focus
+   still belong to the HeroUI radio buttons. */
+.modeSwitch {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  block-size: var(--sc-control);
+  padding: 3px;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-phone-track);
+  white-space: nowrap;
+}
+.modeSwitch::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset-block: 3px;
+  inset-inline-start: 3px;
+  inline-size: calc(50% - 3px);
+  border-radius: inherit;
+  background: var(--sc-phone-segment-thumb);
+  box-shadow: var(--sc-mode-shadow);
+}
+.modeSwitch:has([data-chat-mode-option='tutor'][aria-checked='true'])::before {
+  translate: 100% 0;
+}
+.modeSwitch:dir(rtl):has([data-chat-mode-option='tutor'][aria-checked='true'])::before {
+  translate: -100% 0;
+}
+.modeSwitch [role='radio'] {
+  --toggle-button-bg: transparent;
+  --toggle-button-bg-hover: var(--sc-sidebar-hover);
+  --toggle-button-bg-pressed: var(--sc-sidebar-fill);
+  --toggle-button-fg: var(--sc-dimmed);
+  --toggle-button-bg-selected: transparent;
+  --toggle-button-bg-selected-hover: transparent;
+  --toggle-button-bg-selected-pressed: transparent;
+  --toggle-button-fg-selected: var(--foreground);
+  position: relative;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: 0;
+  block-size: 100%;
+  padding-inline: 0;
+  border-radius: inherit;
+}
+.modeSwitch [role='radio']::after {
+  content: '';
+  position: absolute;
+  inset: calc((var(--sc-control) - var(--sc-control-touch)) / 2 - 3px) 0;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .modeSwitch::before {
+    transition: translate var(--sc-motion-slider) var(--sc-ease-slider);
+  }
+}
+@media (forced-colors: active) {
+  .modeSwitch [aria-checked='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 .modeSwitchBoundary {

@@ -273,48 +273,13 @@
   color: var(--sc-dimmed);
 }
 
-/* The desktop home mode switch mirrors the phone header control: a quiet
-   track, a thumb one step lighter, and no persistent chrome once the
-   conversation starts. */
-.homeModeSwitch.homeModeSwitch {
-  gap: 0;
-  flex: none;
+.homeModeSwitch {
   width: 186px;
-  height: 36px;
-  margin-block-end: var(--sc-sp-4);
-  padding: 0 2px;
-  border-radius: var(--sc-radius-pill);
-  background-color: var(--sc-phone-track);
-  white-space: nowrap;
-}
-.homeModeSwitch.homeModeSwitch [role='radio'] {
-  --toggle-button-bg: transparent;
-  --toggle-button-bg-hover: var(--sc-hover);
-  --toggle-button-bg-pressed: var(--sc-active);
-  --toggle-button-fg: var(--sc-phone-mode-muted, var(--sc-dimmed));
-  --toggle-button-bg-selected: var(--sc-phone-segment-thumb);
-  --toggle-button-bg-selected-hover: var(--sc-phone-segment-thumb);
-  --toggle-button-bg-selected-pressed: var(--sc-phone-segment-thumb);
-  --toggle-button-fg-selected: var(--sc-text);
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: 1 1 0;
-  min-inline-size: 0;
-  min-block-size: 36px;
-  height: 36px;
-  padding-inline: 0;
-  border-radius: var(--sc-radius-pill);
-  font-size: var(--sc-fs-md);
-  line-height: 20px;
-  font-weight: var(--sc-weight-medium);
-}
-.homeModeSwitch.homeModeSwitch [role='radio'][data-selected='true'] {
-  box-shadow: var(--sc-mode-shadow);
+  margin-block-end: var(--sc-sp-6);
 }
 
 @media (max-width: 47.999em) {
-  .homeModeSwitch.homeModeSwitch {
+  .homeModeSwitch {
     display: none;
   }
 }
@@ -932,14 +897,6 @@
 .menuKbd {
   flex: none;
   margin-inline-start: auto;
-  padding: 2px var(--sc-sp-1);
-  border: 0;
-  border-radius: var(--sc-radius-compact);
-  background: var(--sc-hover);
-  color: var(--sc-dimmed);
-  font-family: inherit;
-  font-size: var(--sc-fs-2xs);
-  line-height: var(--sc-leading-snug);
 }
 .toolsMenu .menuChecked {
   color: inherit;
@@ -3419,11 +3376,6 @@
   }
   .waiting {
     min-height: var(--sc-control-touch);
-  }
-  /* The phone composer keeps a 96px two-row shell; only the
-     shadow joins the phone chrome here. */
-  :global([data-theme='dark']) .composer {
-    --sc-shadow-composer: var(--sc-shadow-phone-composer);
   }
   .composer:has(.attachmentList:not(:empty)) {
     row-gap: var(--sc-sp-2);
@@ -6551,12 +6503,10 @@ button.surfaceEntityAction {
 .openUiSegmented {
   max-inline-size: 100%;
   font-size: var(--sc-fs-base);
-  --segmented-control-thumb-background: color-mix(in srgb, var(--sc-text) 12%, transparent);
-  --segmented-control-thumb-shadow: none;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .openUiSegmented.openUiSegmented {
-    --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter));
+  .openUiSegmented button {
+    min-block-size: var(--sc-control-touch);
   }
 }
 
@@ -6989,18 +6939,6 @@ button.surfaceEntityAction {
   font-weight: var(--sc-weight-regular);
   line-height: 1.4286;
 }
-.composerMenu.toolsMenu .menuKbd {
-  flex: none;
-  margin-inline-start: auto;
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 6px;
-  border-radius: var(--sc-radius-compact);
-  background: color-mix(in srgb, var(--sc-text) 10%, transparent);
-  color: var(--sc-text);
-  font-size: var(--sc-fs-xs);
-  line-height: 1;
-}
 .composerMenu.toolsMenu
   :is(
     [role='menuitem'],
@@ -7077,8 +7015,11 @@ button.surfaceEntityAction {
 
   /* Keep the invitation and editor centered as a pair in the reading pane. */
   .viewport[data-empty] {
-    gap: 22px;
+    gap: var(--sc-sp-6);
     padding-block: var(--sc-sp-3) 8rem;
+  }
+  .homeTitle:lang(en) {
+    letter-spacing: -0.028em;
   }
   .homeTitle {
     min-height: 42px;
@@ -7213,7 +7154,6 @@ button.surfaceEntityAction {
   }
   :global([data-theme='dark']) .thread .footer .composer:not([data-voice]) {
     --sc-composer-bg: var(--sc-desktop-field);
-    --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 20%);
   }
   .composer:not([data-voice]),
   .composer:not([data-voice])[data-layout='stacked'] {
@@ -7589,41 +7529,33 @@ button.surfaceEntityAction {
   }
 }
 
-/* ── Desktop tools panel: reference composer-width card ─────────────────
-   Single authoritative layer for the desktop tools menu. The row palette
-   rides CSS variables so the light surface resolves its own tones; the dark
-   scheme overrides below keep the charcoal card's exact values. */
+/* The desktop tools panel aligns descriptions across the composer width. */
 @media (min-width: 48em) {
   .composerMenu.toolsMenu {
-    --chat-glass-base: var(--sc-desktop-menu, var(--sc-float));
-    --chat-glass-strength: 100%;
     --tools-row-ink: var(--foreground);
     --tools-row-icon: var(--sc-dimmed);
     --tools-row-title: var(--foreground);
     --tools-row-hint: var(--sc-dimmed);
     --tools-row-hover: var(--sc-menu-row-hover);
     --tools-row-checked: var(--sc-active);
-    --tools-kbd-bg: rgb(0 0 0 / 6%);
-    --tools-kbd-ink: var(--sc-dimmed);
-    --tools-scroll: rgb(0 0 0 / 28%);
+    --tools-scroll: var(--scrollbar-thumb);
+    backdrop-filter: var(--sc-tool-menu-filter, none);
     max-height: min(var(--tool-menu-available, 25rem), 25rem);
     border: 1px solid var(--sc-tool-menu-border, var(--sc-line));
     border-radius: var(--sc-radius-menu);
-    box-shadow: none;
-    padding: 8px;
+    box-shadow: var(--overlay-shadow), 0 12px 36px rgb(0 0 0 / 12%);
+    padding: var(--sc-sp-2);
     scrollbar-width: thin;
     scrollbar-color: var(--tools-scroll) transparent;
   }
-  :global([data-theme='dark']) .composerMenu.toolsMenu {
-    --tools-row-ink: #ededed;
-    --tools-row-icon: #ededed;
-    --tools-row-title: #ededed;
-    --tools-row-hint: #afafaf;
-    --tools-row-hover: rgb(255 255 255 / 10%);
-    --tools-row-checked: rgb(255 255 255 / 10%);
-    --tools-kbd-bg: #4a4a4a;
-    --tools-kbd-ink: #ededed;
-    --tools-scroll: #4a4a4a;
+  .composerMenu.toolsMenu [data-slot='label']:has(.menuRow) {
+    flex: 1;
+    min-width: 0;
+  }
+  @container tools (min-width: 32rem) {
+    .composerMenu.toolsMenu .menuRowTitle:has(+ .menuRowHint) {
+      flex-basis: clamp(10rem, 28cqi, 14rem);
+    }
   }
   .composerMenu.toolsMenu::-webkit-scrollbar {
     width: 8px;
@@ -7672,22 +7604,9 @@ button.surfaceEntityAction {
   .composerMenu.toolsMenu .menuRowHint {
     flex: 0 1 auto;
     color: var(--tools-row-hint);
-    font-size: 14px;
+    font-size: var(--sc-fs-sm);
     line-height: 20px;
     font-weight: 400;
-  }
-  .composerMenu.toolsMenu .menuKbd {
-    flex: none;
-    margin-inline-start: auto;
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 6px;
-    border-radius: 8px;
-    background: var(--tools-kbd-bg);
-    color: var(--tools-kbd-ink);
-    font-family: inherit;
-    font-size: 12px;
-    line-height: 12px;
   }
   .composerMenu.toolsMenu
     :is(

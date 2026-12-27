@@ -1,3 +1,7 @@
+import { Card } from '@heroui/react/card';
+import { Button } from '../app/ui/Button';
+import { Select } from '../app/ui/Select';
+import { SegmentedControl } from '../app/ui/ChoiceControls';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Button as HeroButton } from '@heroui/react/button';
 
@@ -311,3 +315,43 @@ function TabDraftExample() {
 }
 
 export const TabDrafts: Story = { render: () => <TabDraftExample /> };
+
+function StudyControlsExample() {
+  const [scope, setScope] = useState('topic');
+  const [language, setLanguage] = useState<string | null>('中文');
+  return (
+    <Card className="w-full max-w-md">
+      <Card.Header>
+        <Card.Title>Review exercises</Card.Title>
+        <Card.Description>Choose what to practice.</Card.Description>
+      </Card.Header>
+      <SegmentedControl aria-label="Exercise filter" value={scope} onChange={setScope}>
+        <SegmentedControl.Option value="topic">This topic · 3</SegmentedControl.Option>
+        <SegmentedControl.Option value="all">All · 12</SegmentedControl.Option>
+      </SegmentedControl>
+      <TextInput label="Study goal" variant="secondary" placeholder="复习导数" />
+      <Select
+        label="Language"
+        variant="secondary"
+        data={['中文', 'English']}
+        value={language}
+        onChange={setLanguage}
+        allowDeselect={false}
+      />
+      <Card.Footer>
+        <Button
+          variant="secondary"
+          onPress={() => {
+            setScope('topic');
+            setLanguage('中文');
+          }}
+        >
+          Reset options
+        </Button>
+        <Button isPending>Preparing exercises</Button>
+      </Card.Footer>
+    </Card>
+  );
+}
+
+export const StudyControls: Story = { render: () => <StudyControlsExample /> };

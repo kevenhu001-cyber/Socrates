@@ -176,7 +176,7 @@
 .primaryAction:focus-visible,
 .quietAction:focus-visible,
 .topicCard:focus-visible,
-.filterButton:focus-visible,
+.exerciseFilter button:focus-visible,
 .answerToggle:focus-visible,
 .askButton:focus-visible {
   outline: 2px solid var(--sc-focus);
@@ -356,38 +356,7 @@
 
 .exerciseFilter {
   align-self: flex-end;
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: var(--sc-radius-pill);
-  background: var(--sc-soft);
-}
-
-.filterButton {
-  min-height: var(--sc-control-small);
-  padding-inline: var(--sc-sp-2-5);
-  border: 0;
-  border-radius: var(--sc-radius-pill);
-  background: transparent;
-  color: var(--sc-dimmed);
-  font: inherit;
-  font-size: var(--sc-fs-sm);
-  font-weight: var(--sc-weight-medium);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
-}
-
-.filterButton:hover {
-  color: var(--sc-text);
-}
-
-.filterButton[aria-pressed='true'] {
-  background: var(--sc-panel);
-  box-shadow: var(--sc-shadow-compact-control);
-  color: var(--sc-text);
+  max-inline-size: 100%;
 }
 
 .exerciseList {
@@ -552,7 +521,7 @@
   color: var(--sc-text);
 }
 
-:is(.quietAction, .topicCard, .filterButton, .answerToggle, .askButton):active {
+:is(.quietAction, .topicCard, .answerToggle, .askButton):active {
   background: var(--sc-active);
   transition-duration: var(--sc-motion-press);
 }
@@ -770,9 +739,9 @@
 
 @media (max-width: 47.999em), (pointer: coarse) {
   .emptyBox :is(a, button),
-  .primaryAction,
+  .stepActions button,
   .quietAction,
-  .filterButton,
+  .exerciseFilter button,
   .answerToggle,
   .askButton {
     min-height: var(--sc-control-touch);
@@ -795,7 +764,7 @@
   .primaryAction,
   .quietAction,
   .topicCard,
-  .filterButton,
+  .exerciseFilter button,
   .answerToggle,
   .askButton,
   .answerToggle svg,
@@ -809,7 +778,7 @@
     border-color: Highlight;
   }
 
-  .filterButton[aria-pressed='true'] {
+  .exerciseFilter button[aria-checked='true'] {
     background: Highlight;
     color: HighlightText;
   }
@@ -817,7 +786,7 @@
   .primaryAction:focus-visible,
   .quietAction:focus-visible,
   .topicCard:focus-visible,
-  .filterButton:focus-visible,
+  .exerciseFilter button:focus-visible,
   .answerToggle:focus-visible,
   .askButton:focus-visible {
     outline: 2px solid Highlight;
