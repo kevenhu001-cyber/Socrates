@@ -417,7 +417,6 @@ export function PermissionsSettingsSection() {
                             <IconButton
                               compact
                               variant="danger-soft"
-                              className={styles.quietDanger}
                               label={t({ en: 'Revoke key', zh: '撤销密钥' })}
                               onClick={() => {
                                 revokeKey.reset();

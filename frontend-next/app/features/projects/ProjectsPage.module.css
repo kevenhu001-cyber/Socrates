@@ -48,30 +48,6 @@
   inline-size: 15rem;
   max-inline-size: 15rem;
   margin-inline-start: auto;
-  --input-outline-border-color: color-mix(in srgb, var(--foreground) 20%, transparent);
-  --input-outline-border-color-hover: color-mix(in srgb, var(--foreground) 34%, transparent);
-  --input-outline-border-color-focus: color-mix(in srgb, var(--foreground) 42%, transparent);
-  --input-gap: 8px;
-  --input-gutter: 12px;
-}
-
-.createButton.createButton {
-  min-width: 92.5px;
-  padding-inline: 8px 12px;
-  border: 1px solid rgb(255 255 255 / 15%);
-  font-weight: 400;
-  line-height: 18px;
-  --button-gap: 0.25rem;
-  --color-background-primary-solid: #ededed;
-  --color-background-primary-solid-hover: rgb(255 255 255 / 80%);
-  --color-background-primary-solid-active: rgb(255 255 255 / 80%);
-}
-
-:global([data-theme='light']) .createButton.createButton {
-  border-color: rgb(0 0 0 / 10%);
-  --color-background-primary-solid: #0d0d0d;
-  --color-background-primary-solid-hover: #303030;
-  --color-background-primary-solid-active: #303030;
 }
 
 .mobileTopbar {
@@ -156,13 +132,11 @@
 
 .projectRows {
   min-width: 0;
-  margin-inline: -20px;
-  padding-inline: 20px;
   overflow: visible;
 }
 
-.projectRowWrapper {
-  border-block-end: 1px solid var(--border);
+.projectRowWrapper:not(:last-child) {
+  border-block-end: 1px solid var(--separator);
 }
 
 .projectRow {
@@ -177,8 +151,8 @@
 
 .projectRow::before {
   position: absolute;
-  inset: 0 -20px;
-  border-radius: 8px;
+  inset: 0 -0.5rem;
+  border-radius: var(--radius);
   background: transparent;
   content: '';
   pointer-events: none;
@@ -356,16 +330,3 @@
   }
 }
 
-.projectRowWrapper:has(> .projectRow:is(:hover, :focus-within)),
-.projectRowWrapper:has(+ .projectRowWrapper > .projectRow:is(:hover, :focus-within)) {
-  border-block-end-color: transparent;
-}
-
-.createButton > span {
-  gap: 4px;
-}
-
-.createButton svg {
-  width: 20px;
-  height: 20px;
-}

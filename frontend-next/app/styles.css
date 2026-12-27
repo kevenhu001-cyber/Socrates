@@ -41,14 +41,6 @@
   }
 }
 
-/* Semantic ink for inline status text. */
-.scTextSuccess {
-  color: var(--success);
-}
-.scTextDanger {
-  color: var(--danger);
-}
-
 html,
 body {
   background: var(--background);
@@ -95,7 +87,7 @@ h3 {
   letter-spacing: normal;
 }
 
-:where(a:not(.button, .link)) {
+:where(a:not(.button, .link, .menu-item)) {
   color: var(--link, var(--foreground));
   text-decoration-line: underline;
   text-underline-offset: 2px;
@@ -160,12 +152,7 @@ html {
   outline: none;
 }
 
-/* Press: the content of a control dips, its frame does not, so hit areas,
-   neighbours and anchored popovers stay where they were. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  :where(button, [role='button']):not(:disabled, [data-rac]) > :where(svg, img, span) {
-    transition: scale 200ms var(--ease-out);
-  }
   /* A completed copy draws its check mark once. */
   [data-drawn],
   [data-copy-status='copied'] svg {
@@ -310,10 +297,6 @@ samp {
 
 [data-chat-header] {
   background: var(--background);
-}
-
-[data-slot='dropdown-popover'][data-exiting='true'] {
-  pointer-events: none;
 }
 
 /* OpenUI's development launcher otherwise covers the phone send button. */

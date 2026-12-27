@@ -1,10 +1,13 @@
 /* Composer controls share the assistant-ui draft and queue state. */
 .queue[data-slot='queue'] {
   display: block;
+  margin-block-end: 6px;
   padding: 3px 5px;
-  border-color: var(--separator);
+  border: 0;
   border-radius: var(--radius-xl);
   background: var(--surface);
+  font-size: 0.875rem;
+  animation: global(sc-enter) 150ms var(--ease-out);
 }
 
 .queueHead,
@@ -38,6 +41,24 @@
 .queueTrigger output > span {
   flex: none;
 }
+
+.queueLabel {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.queueLabel strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--foreground);
+  font-weight: 500;
+}
+
 .queueTrigger:hover,
 .queueTrigger[aria-expanded='true'] {
   background: var(--fill-hover);

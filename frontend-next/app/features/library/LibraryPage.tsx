@@ -1,5 +1,7 @@
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Button as HeroButton } from '@heroui/react/button';
+import { ToggleButton } from '@heroui/react/toggle-button';
+import { ToggleButtonGroup } from '@heroui/react/toggle-button-group';
 import { FilePicker } from '../../ui/BrowserActions';
 import { Typography } from '@heroui/react/typography';
 import { DirectoryEmpty, DirectorySearch } from '../workspace/DirectoryFrame';
@@ -195,16 +197,12 @@ function TemplateShelf({
           onPress={() => onChoose(todo)}
         >
           <span className={styles.art} aria-hidden>
-            <span className={styles.todo}>
-              <b>{todo.title}</b>
-              {t({ en: 'Today', zh: '今天' })}
-              <i />
-              <i />
-              <i />
-            </span>
+            <ListIcon size={22} />
           </span>
-          {todo.title}
-          <small>{subtitle}</small>
+          <span className={styles.templateText}>
+            {todo.title}
+            <small>{subtitle}</small>
+          </span>
         </HeroButton>
         <HeroButton
           variant="ghost"
@@ -213,31 +211,20 @@ function TemplateShelf({
           onPress={() => onChoose(portfolio)}
         >
           <span className={styles.art} aria-hidden>
-            <span className={styles.notebook}>
-              Field Notes
-              <span>
-                <i />
-                <i />
-                <i />
-              </span>
-            </span>
+            <FilePresentationIcon size={22} />
           </span>
-          {portfolio.title}
-          <small>{t({ en: 'Slides template', zh: '幻灯片模板' })}</small>
+          <span className={styles.templateText}>
+            {portfolio.title}
+            <small>{t({ en: 'Slides template', zh: '幻灯片模板' })}</small>
+          </span>
         </HeroButton>
         <HeroButton variant="ghost" type="button" onPress={onBrowse}>
           <span className={styles.art} aria-hidden>
-            <span className={styles.mosaic}>
-              <span>
-                Study
-                <br />
-                Planner
-              </span>
-              <span>01 / 12</span>
-              <span>JOURNAL</span>
-            </span>
+            <MoreAppsIcon size={22} />
           </span>
-          {t({ en: 'Browse all templates', zh: '浏览所有模板' })}
+          <span className={styles.templateText}>
+            {t({ en: 'Browse all templates', zh: '浏览所有模板' })}
+          </span>
         </HeroButton>
       </div>
     </section>
@@ -255,29 +242,6 @@ function LibraryFirstUse({
 }) {
   return (
     <section className={styles.firstUse} aria-labelledby="library-first-use-title">
-      <p className={styles.firstUseLabel}>{t({ en: 'Start with an upload', zh: '从上传开始' })}</p>
-      <div className={styles.firstUseCard} data-slot="library-first-use-card">
-        <div className={styles.firstUseSheet}>
-          <span className={styles.firstUseGlyph} aria-hidden="true">
-            <UploadIcon size={22} />
-          </span>
-          <span className={styles.firstUseDoc} aria-hidden="true">
-            <FileTextIcon size={20} />
-            <span className={styles.firstUseDocCopy}>
-              <i />
-              <i />
-            </span>
-          </span>
-          <FilePicker multiple onChange={onFiles}>
-            {(props) => (
-              <Button {...props} className={styles.firstUseUpload} size="lg" isPending={pending}>
-                {pending ? <HeroSpinner size="sm" color="current" /> : null}
-                {t({ en: 'Upload files', zh: '上传文件' })}
-              </Button>
-            )}
-          </FilePicker>
-        </div>
-      </div>
       <h2 id="library-first-use-title" className={styles.firstUseTitle}>
         {t({ en: 'Your library is ready', zh: '你的资料空间已就绪' })}
       </h2>
@@ -287,6 +251,14 @@ function LibraryFirstUse({
           zh: '上传文件，或在对话中添加附件。',
         })}
       </p>
+      <FilePicker multiple onChange={onFiles}>
+        {(props) => (
+          <Button {...props} className={styles.firstUseUpload} size="lg" isPending={pending}>
+            {pending ? <HeroSpinner size="sm" color="current" /> : null}
+            {t({ en: 'Upload files', zh: '上传文件' })}
+          </Button>
+        )}
+      </FilePicker>
     </section>
   );
 }
@@ -909,7 +881,7 @@ function LibraryScreen() {
                 >
                   <Menu.Target>
                     <HeroButton
-                      variant="outline"
+                      variant="secondary"
                       size="lg"
                       className={styles.createButton}
                       aria-label={createLabel}
@@ -1035,29 +1007,24 @@ function LibraryScreen() {
                 ))}
               </Menu.Dropdown>
             </Menu>
-            <div
-              role="radiogroup"
+            <ToggleButtonGroup
+              selectionMode="single"
+              disallowEmptySelection
+              isDetached
+              selectedKeys={[tab]}
+              onSelectionChange={(keys) => {
+                const next = keys.values().next().value;
+                if (typeof next === 'string') setTab(next as Category);
+              }}
               aria-label={t({ en: 'Library filter', zh: '资料空间筛选' })}
               className={styles.tabs}
             >
               {TABS.map((option) => (
-                <label
-                  key={option.value}
-                  className={styles.tab}
-                  data-active={tab === option.value || undefined}
-                >
-                  <input
-                    type="radio"
-                    name="library-type"
-                    checked={tab === option.value}
-                    onChange={() => {
-                      setTab(option.value);
-                    }}
-                  />
+                <ToggleButton key={option.value} id={option.value}>
                   {t(option)}
-                </label>
+                </ToggleButton>
               ))}
-            </div>
+            </ToggleButtonGroup>
             <div
               className={styles.layout}
               role="group"

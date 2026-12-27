@@ -9,6 +9,7 @@ import {
   ThreadPrimitive,
   useAuiState,
   useThreadViewport,
+  useThreadViewportStore,
   type DataMessagePartProps,
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
@@ -461,7 +462,6 @@ function ResponseSources({
           title={count}
           position="bottom"
           size="min(72dvh, 32rem)"
-          classNames={{ close: styles.sourceDrawerClose }}
           closeButtonProps={{ 'aria-label': t({ en: 'Close sources', zh: '关闭来源' }) }}
         >
           <SourceBrowser pages={pages} />
@@ -1490,7 +1490,7 @@ function MessageActions({
             <Menu.Item
               leftSection={<TrashIcon size={16} />}
               color={assistant ? undefined : 'red'}
-              className={assistant ? 'scTextDanger' : undefined}
+              className={assistant ? 'text-danger' : undefined}
               onClick={() => actions.remove?.(id)}
             >
               {deleteLabel}
@@ -2108,7 +2108,7 @@ function ExecutionHistory() {
         </Typography.Paragraph>
         {retry && (
           <ActionBarPrimitive.Reload asChild>
-            <HeroButton variant="outline" size="sm" className={activityStyles.noticeRetry}>
+            <HeroButton variant="secondary" size="sm" className={activityStyles.noticeRetry}>
               {t({ en: 'Retry reply', zh: '重新生成回答' })}
             </HeroButton>
           </ActionBarPrimitive.Reload>
@@ -2485,19 +2485,23 @@ export function ScrollToBottom() {
   const t = useLanguage();
   const allowMotion = !useMotionSuppressed();
   const atBottom = useThreadViewport((state) => state.isAtBottom);
+  const viewportStore = useThreadViewportStore();
   return (
-    <ThreadPrimitive.ScrollToBottom asChild behavior={allowMotion ? 'smooth' : 'instant'}>
-      <button
-        type="button"
-        className={styles.scrollToBottom}
-        aria-label={t({ en: 'Scroll to bottom', zh: '滚动到底部' })}
-        aria-hidden={atBottom || undefined}
-        tabIndex={atBottom ? -1 : undefined}
-      >
-        <span className={styles.scrollToBottomChip}>
-          <ScrollBottomIcon size={20} />
-        </span>
-      </button>
-    </ThreadPrimitive.ScrollToBottom>
+    <HeroButton
+      type="button"
+      variant="tertiary"
+      size="sm"
+      isIconOnly
+      className={styles.scrollToBottom}
+      aria-label={t({ en: 'Scroll to bottom', zh: '滚动到底部' })}
+      aria-hidden={atBottom || undefined}
+      tabIndex={atBottom ? -1 : undefined}
+      isDisabled={atBottom}
+      onPress={() =>
+        viewportStore.getState().scrollToBottom({ behavior: allowMotion ? 'smooth' : 'instant' })
+      }
+    >
+      <ScrollBottomIcon size={20} />
+    </HeroButton>
   );
 }

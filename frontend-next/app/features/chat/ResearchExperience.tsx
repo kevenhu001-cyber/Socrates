@@ -393,7 +393,6 @@ function ResearchCard({
             )}
             {live && editing && (
               <form
-                className={styles.setup}
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (focus.trim() && !action.isPending) action.mutate('refine');

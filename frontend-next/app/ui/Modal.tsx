@@ -38,20 +38,6 @@ function ExitObserver({ onExit }: { onExit: () => void }) {
   return null;
 }
 
-function InitialFocus() {
-  const marker = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const dialog = marker.current?.closest('[role="dialog"]');
-    const target = dialog?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)');
-    if (!target) return;
-    const frame = requestAnimationFrame(() => {
-      if (target.isConnected) target.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  return <span hidden ref={marker} />;
-}
-
 export function Modal({
   opened,
   onClose,
@@ -88,6 +74,16 @@ export function Modal({
   const animations = transitionProps?.duration === 0 ? { animation: 'none' } : undefined;
   const dialogRef = useRef<HTMLDivElement>(null);
   useEscapeToClose(dialogRef, opened && closeOnEscape, onClose);
+  useEffect(() => {
+    if (!opened) return undefined;
+    const dialog = dialogRef.current?.closest('[role="dialog"]');
+    const target = dialog?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)');
+    if (!target) return undefined;
+    const frame = requestAnimationFrame(() => {
+      if (target.isConnected) target.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [opened]);
   return (
     <HeroModal.Backdrop
       isOpen={opened}
@@ -106,15 +102,13 @@ export function Modal({
         placement={centered === false ? 'top' : 'center'}
         size={modalSize}
         className={classNames?.inner}
-        data-no-animation={animations ? true : undefined}
       >
         <HeroModal.Dialog
           aria-label={label}
           className={classNames?.content}
-          style={{ maxWidth: width, padding: padding === 0 ? 0 : undefined, ...styles?.content }}
+          style={{ maxWidth: width, padding, ...styles?.content }}
         >
           <div ref={dialogRef} style={{ display: 'contents' }}>
-            <InitialFocus />
             {withCloseButton && (
               <HeroModal.CloseTrigger
                 className={classNames?.close}

@@ -12,7 +12,7 @@ import { ToggleButtonGroup } from '@heroui/react/toggle-button-group';
 
 import { useQuery } from '@tanstack/react-query';
 import { ProviderMark } from '../../ui/ProviderMark';
-import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { shouldReduceMotion } from '../../lib/motionPreference';
 import { create } from 'zustand';
@@ -24,7 +24,6 @@ import {
   GearIcon,
   ImageIcon,
   SearchIcon,
-  ThinkingIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 import menuStyles from './composerMenus.module.css';
@@ -489,8 +488,7 @@ function ModelPicker({
   const activeEffort = effortOptionId(reasoning, speed);
   const activeEffortIndex = effortOptions.findIndex((option) => option.id === activeEffort);
   const selectedEffort = effortOptions[activeEffortIndex]!;
-  const effort = t(selectedEffort.label);
-  const triggerEffort = activeEffort === 'auto' ? t({ en: 'Think', zh: '思考' }) : effort;
+  const effort = t(selectedEffort.label);  const triggerEffort = activeEffort === 'auto' ? t({ en: 'Think', zh: '思考' }) : effort;
   const effortLabel = t({ en: 'Reasoning effort', zh: '思考强度' });
   const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
   const modelTitle = model ? modelName(model) : t({ en: 'Choose a model', zh: '选择模型' });
@@ -547,6 +545,22 @@ function ModelPicker({
     }
   }
 
+  /* HeroUI's group moves focus with the arrow keys but keeps the selection;
+     a moved level should take effect right away. */
+  function handleEffortKey(event: KeyboardEvent<HTMLDivElement>) {
+    if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || event.nativeEvent.isComposing)
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    const step = event.key === 'ArrowRight' ? 1 : effortOptions.length - 1;
+    const next = effortOptions[(activeEffortIndex + step) % effortOptions.length];
+    if (!next) return;
+    applyEffortOption(next.id, setReasoning, setSpeed);
+    event.currentTarget
+      .querySelector<HTMLElement>(`[data-effort-option="${next.id}"]`)
+      ?.focus();
+  }
+
   function handlePanelKey(event: KeyboardEvent<HTMLDivElement>) {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'Escape') {
@@ -601,15 +615,13 @@ function ModelPicker({
             variant="ghost"
             {...triggerProps}
             type="button"
-            className={`${mobile ? styles.mobileSettingsTrigger : styles.effortButton} ${styles.composerModelTrigger}`}
+            className={`${styles.composerModelTrigger}${mobile ? ` ${styles.mobileSettingsTrigger}` : ''}`}
             data-selected-model={(model && model.id === selectedModelId) || undefined}
             render={(attributes) => <button {...attributes} title={triggerTitle} />}
           >
             <span className={styles.composerModelText}>
-              <ThinkingIcon className={styles.composerModelThinking} size={20} />
               <span className={styles.composerModelName}>{modelTitle}</span>
               <span className={styles.composerModelMode}>{triggerEffort}</span>
-              <ChevronDownIcon className={styles.composerModelChevron} size={14} />
             </span>
           </HeroButton>
         ) : (
@@ -690,43 +702,35 @@ function ModelPicker({
               <span className={styles.effortValueLabel}>{modelTitle}</span>
               <ChevronRightIcon size={12} aria-hidden />
             </HeroButton>
-            <div className={styles.effortHeading}>{effortLabel}</div>
-            <div
-              className={menuStyles.effortSlider}
-              style={
-                {
-                  '--effort-ratio': activeEffortIndex / (effortOptions.length - 1),
-                } as CSSProperties
-              }
-            >
-              <div className={styles.effortTrack} aria-hidden="true">
-                <span className={menuStyles.effortFill} />
-                <span className={menuStyles.effortThumb} />
-              </div>
-              <div className={styles.effortLabels} aria-hidden="true">
-                {effortOptions.map((option) => (
-                  <span key={option.id} data-active={option.id === activeEffort || undefined}>
-                    {t(option.label)}
-                  </span>
-                ))}
-              </div>
-              <input
-                type="range"
-                className={menuStyles.effortInput}
-                min={0}
-                max={effortOptions.length - 1}
-                step={1}
-                value={activeEffortIndex}
-                aria-label={effortLabel}
-                aria-valuetext={effort}
-                title={t(selectedEffort.hint)}
-                data-autofocus
-                onChange={(event) => {
-                  const option = effortOptions[Number(event.currentTarget.value)];
-                  if (option) applyEffortOption(option.id, setReasoning, setSpeed);
-                }}
-              />
+            <div className={styles.effortHeading}>
+              <span>{effortLabel}</span>
+              <span className={styles.effortHint}>{t(selectedEffort.hint)}</span>
             </div>
+            <ToggleButtonGroup
+              className={menuStyles.effortGroup}
+              size="sm"
+              fullWidth
+              selectionMode="single"
+              disallowEmptySelection
+              selectedKeys={[activeEffort]}
+              aria-label={effortLabel}
+              render={(attributes) => <div {...attributes} onKeyDownCapture={handleEffortKey} />}
+              onSelectionChange={(keys) => {
+                const next = keys.values().next().value;
+                if (next) applyEffortOption(next as EffortOptionId, setReasoning, setSpeed);
+              }}
+            >
+              {effortOptions.map((option) => (
+                <ToggleButton
+                  key={option.id}
+                  id={option.id}
+                  data-effort-option={option.id}
+                  data-autofocus={option.id === activeEffort || undefined}
+                >
+                  {t(option.label)}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
           </>
         )}
       </Popover.Dropdown>

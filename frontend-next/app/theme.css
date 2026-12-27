@@ -32,16 +32,7 @@
   --sc-directory-width: 64rem;
   --sc-directory-top: clamp(1.5rem, 4vh, 2.5rem);
   --sc-figure-gutter: clamp(0.75rem, 2.4vw, 1.125rem);
-  --sc-code: var(--surface-secondary);
-  /* Status and data tones for charts, file kinds and tags. */
-  --sc-tone-info: var(--color-blue-600);
-  --sc-tone-success: var(--color-green-700);
-  --sc-tone-purple: var(--color-purple-600);
-  --sc-tone-warning: var(--color-orange-700);
-  --sc-tone-danger: var(--color-red-600);
-  --sc-tone-pink: var(--color-pink-700);
-  --sc-tone-purple-soft: color-mix(in oklab, var(--sc-data-3) 14%, transparent);
-  --sc-tone-pink-soft: color-mix(in oklab, var(--sc-data-6) 14%, transparent);
+  /* Data tones for charts, file kinds and tags. */
   --sc-view-gutter: clamp(1rem, 3.2vw, 1.5rem);
   --sc-page-bottom: max(3rem, env(safe-area-inset-bottom));
   --sc-topbar-height: 3rem;
@@ -104,15 +95,6 @@
 
 /* Data-viz series and syntax highlighting use scheme-specific colors. */
 :root[data-theme='light'] {
-  /* The user's own turns read on a semantic accent tint; every other surface
-     in the transcript stays neutral. */
-  --sc-user-bubble: #e8f3fe;
-  --sc-user-bubble-ink: #0c274a;
-  /* Composer: hairline ring plus a soft ambient lift on white. */
-  --sc-composer-ring: 0 0 0 1px rgb(0 0 0 / 4%);
-  --sc-composer-lift:
-    0 2px 8px rgb(0 0 0 / 4%),
-    0 4px 80px 8px rgb(0 0 0 / 2.4%);
   --sc-chart-primary: #1874cc;
   --sc-data-2: var(--color-green-500);
   --sc-data-3: var(--color-purple-500);
@@ -122,12 +104,6 @@
   --sc-file-video-ink: #7d43cf;
   --sc-file-presentation-ink: #b94923;
   --sc-file-spreadsheet-ink: #147d51;
-  --sc-tone-info: var(--color-blue-200);
-  --sc-tone-success: var(--color-green-300);
-  --sc-tone-purple: var(--color-purple-200);
-  --sc-tone-warning: var(--color-orange-300);
-  --sc-tone-danger: var(--color-red-300);
-  --sc-tone-pink: var(--color-pink-300);
   --sc-code-comment: #4f4f4f;
   --sc-code-keyword: #ab4f7a;
   --sc-code-literal: #ac4f23;
@@ -139,11 +115,6 @@
 }
 
 :root[data-theme='dark'] {
-  --sc-user-bubble: #173e76;
-  --sc-user-bubble-ink: #f6fafe;
-  /* Composer: a single inset hairline catches the top light on black. */
-  --sc-composer-ring: inset 0 0 0 1px rgb(255 255 255 / 20%);
-  --sc-composer-lift: 0 0 0 rgb(0 0 0 / 0%);
   --sc-chart-primary: #60b5ff;
   --sc-data-2: var(--color-green-400);
   --sc-data-3: var(--color-purple-300);
@@ -203,12 +174,6 @@
     scale: var(--sc-enter-scale);
   }
 }
-@keyframes sc-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-
 @keyframes sc-fade-in {
   from {
     opacity: 0;

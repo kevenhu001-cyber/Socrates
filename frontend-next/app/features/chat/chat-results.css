@@ -7,8 +7,7 @@
   gap: 0.5rem;
   margin-block: 1.25em 0;
   padding: 0.25rem 0.625rem 0.25rem 1rem;
-  border: 1px solid var(--separator);
-  border-block-end: 0;
+  border: 0;
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   background: var(--surface);
   color: var(--foreground);
@@ -66,7 +65,7 @@
 .codeHeader .codeAction[data-compact]:hover {
   background: var(--fill-hover);
 }
-/* The header and code body share one surface and border. */
+/* The header and code body share one surface. */
 .markdown .codeHeader {
   position: relative;
   display: flex;
@@ -74,8 +73,7 @@
   height: 49px;
   margin-block: 1.25rem 0;
   padding: 0 6px 0 1rem;
-  border: 1px solid var(--separator);
-  border-block-end: 0;
+  border: 0;
   border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
   background-color: var(--surface);
   color: var(--foreground);
@@ -103,7 +101,7 @@
   gap: 0.25rem;
   min-inline-size: 0;
   padding: 0 0.75rem;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 999px;
   cursor: default;
   opacity: 0.4;
@@ -127,8 +125,7 @@
   white-space: pre;
   margin-block-start: 0;
   padding: 0 1rem 0.75rem;
-  border: 1px solid var(--separator);
-  border-block-start: 0;
+  border: 0;
   border-start-start-radius: 0;
   border-start-end-radius: 0;
   border-end-start-radius: var(--radius-2xl);
@@ -176,23 +173,22 @@
   container: figure / inline-size;
   min-width: 0;
   margin-block: 0;
-  border: 1px solid var(--separator);
+  border: 0;
   border-radius: var(--radius-xl);
-  background: var(--background);
+  background: var(--surface);
 }
 .figureCard[data-figure-kind='document'] {
   margin-block: 1em;
 }
 @media (forced-colors: active) {
   .figureCard {
-    border-color: ButtonBorder;
+    border: 1px solid ButtonBorder;
   }
   .surfaceIconAction {
     color: ButtonText;
   }
 }
 .figureCard[data-viz-language='mermaid'] {
-  border-color: transparent;
   background: transparent;
 }
 .figureCard[data-viz-language='mermaid'] .figureStage {
@@ -220,7 +216,7 @@
   color: var(--muted);
   font-size: 0.875rem;
   padding-block: 0.625rem 0.875rem;
-  border-block-start: 1px solid var(--separator);
+  border-block-start: 0;
   line-height: 1.5;
 }
 /* A figure inside a surface is part of the widget composition, never a
@@ -259,9 +255,9 @@
   min-block-size: 2rem;
   min-inline-size: 2rem;
   padding-inline: 0.625rem;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 999px;
-  background: var(--surface);
+  background: var(--default);
   color: var(--foreground);
   font: inherit;
   font-size: 0.875rem;
@@ -324,7 +320,6 @@
 }
 .vizFail .vizTab {
   min-block-size: var(--sc-control-touch);
-  border: 1px solid var(--border);
 }
 .vizSource,
 .markdown .vizSource {
@@ -349,15 +344,15 @@
   line-height: 1.5;
   white-space: pre-wrap;
 }
-/* Code-interpreter result card: canvas plane and one hairline border; header,
-   source and output are bands separated by hairlines, never nested wells. */
+/* Code-interpreter result card: one raised plane; header, source and output
+   are bands separated by spacing, never nested wells. */
 .executionCard {
   inline-size: 100%;
   margin-block: 0.75rem;
   overflow: hidden;
-  border: 1px solid var(--separator);
+  border: 0;
   border-radius: var(--radius-2xl);
-  background: var(--background);
+  background: var(--surface);
   color: var(--foreground);
 }
 .executionHeader {
@@ -398,7 +393,7 @@
   margin: 0;
   padding: 0.75rem 1.25rem 1rem;
   overflow-wrap: anywhere;
-  border-block-start: 1px solid var(--separator);
+  border-block-start: 0;
   color: var(--foreground);
   font-family: var(--font-mono);
   font-size: 0.75rem;
@@ -451,45 +446,12 @@
   }
 }
 
-/* Queued follow-up: the banner rides on the composer's top edge, mirroring the
-   attachment chips row, and cancels without touching the live stream. */
-.queueBanner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-block-end: 6px;
-  padding: 6px 8px 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  font-size: 0.875rem;
-  animation: global(sc-enter) 150ms var(--ease-out);
-}
-
-.queueLabel {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-  color: var(--muted);
-}
-
-.queueLabel strong {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--foreground);
-  font-weight: 500;
-}
-
 /* Intelligent UI surface (render_intelligent_ui). The node vocabulary and
    state live in @socrates/core; these rules only give the shared shapes the
    transcript's own spacing and colours. A surface draws directly on the
-   transcript canvas: regions separate by spacing and hairlines, never by a
-   card around a card, and fills are reserved for the one sheet (code, a
-   selected state) that needs to read as a thing rather than as prose. */
+   transcript canvas: regions separate by spacing, never by a card around a
+   card, and fills are reserved for the one sheet (code, a selected state)
+   that needs to read as a thing rather than as prose. */
 .surfaceDisplay {
   min-width: 0;
 }
@@ -521,7 +483,7 @@
   );
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-xl);
   background: var(--overlay);
   box-shadow: var(--overlay-shadow);
@@ -529,7 +491,6 @@
   scrollbar-color: var(--focus) transparent;
 }
 .liveSessionPinned .figureCard {
-  border-color: transparent;
   background: transparent;
 }
 .liveSessionPinned .figureTitle {
@@ -627,13 +588,10 @@
   .surfaceIconAction::before {
     position: absolute;
     inset: calc((var(--sc-control-touch) - 2rem) / 2);
-    border: 1px solid var(--border);
     border-radius: inherit;
     content: '';
+    background: var(--default);
     pointer-events: none;
-  }
-  .surfaceExpanded .surfaceIconAction::before {
-    content: none;
   }
   .surfaceReset {
     min-block-size: var(--sc-control-touch);
@@ -647,7 +605,7 @@
 
 .surfaceExpanded {
   padding: var(--sc-figure-gutter);
-  border: 1px solid var(--separator);
+  border: 0;
   border-radius: var(--radius-xl);
   background: var(--surface);
 }
@@ -909,37 +867,37 @@
 .surfaceBadge[data-tone='info'] {
   border-color: transparent;
   background: var(--accent-soft);
-  color: var(--sc-tone-info);
+  color: var(--accent-soft-foreground);
 }
 
 .surfaceBadge[data-tone='success'] {
   border-color: transparent;
   background: var(--success-soft);
-  color: var(--sc-tone-success);
+  color: var(--success-soft-foreground);
 }
 
 .surfaceBadge[data-tone='warning'] {
   border-color: transparent;
   background: var(--warning-soft);
-  color: var(--sc-tone-warning);
+  color: var(--warning-soft-foreground);
 }
 
 .surfaceBadge[data-tone='danger'] {
   border-color: transparent;
   background: var(--danger-soft);
-  color: var(--sc-tone-danger);
+  color: var(--danger-soft-foreground);
 }
 
 .surfaceBadge[data-tone='purple'] {
   border-color: transparent;
-  background: var(--sc-tone-purple-soft);
-  color: var(--sc-tone-purple);
+  background: color-mix(in oklab, var(--sc-data-3) 14%, transparent);
+  color: var(--sc-data-3);
 }
 
 .surfaceBadge[data-tone='pink'] {
   border-color: transparent;
-  background: var(--sc-tone-pink-soft);
-  color: var(--sc-tone-pink);
+  background: color-mix(in oklab, var(--sc-data-6) 14%, transparent);
+  color: var(--sc-data-6);
 }
 
 /* Consecutive metrics read as one stat strip, not a stack of tiles. */
@@ -1005,8 +963,8 @@
   min-width: 0;
 }
 
-button.resultDisclosure,
-button.surfaceEntityAction {
+.resultDisclosure,
+.surfaceEntityAction {
   justify-self: start;
   max-inline-size: 100%;
   height: auto;
@@ -1031,8 +989,8 @@ button.surfaceEntityAction {
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
-  button.resultDisclosure,
-  button.surfaceEntityAction,
+  .resultDisclosure,
+  .surfaceEntityAction,
   .resultTable .surfaceTable th[data-allows-sorting='true'],
   .surfaceGalleryItem figcaption a {
     min-block-size: var(--sc-control-touch);
@@ -1800,13 +1758,13 @@ button.surfaceEntityAction {
 .surfaceLearnOption[data-mark='correct'] .surfaceLearnLetter,
 .surfaceLearnOption[data-mark='missed'] .surfaceLearnLetter {
   border-color: transparent;
-  background: var(--color-green-600);
-  color: var(--sc-on-saturated);
+  background: var(--success);
+  color: var(--success-foreground);
 }
 .surfaceLearnOption[data-mark='incorrect'] .surfaceLearnLetter {
   border-color: transparent;
-  background: var(--color-red-600);
-  color: var(--sc-on-saturated);
+  background: var(--danger);
+  color: var(--danger-foreground);
 }
 
 .surfaceLearnLetter {

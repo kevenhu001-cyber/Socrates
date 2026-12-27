@@ -109,7 +109,7 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
             {t({ en: 'Save', zh: '保存' })}
           </HeroButton>
           {updateProfile.isError && (
-            <Typography.Paragraph size="sm" className="scTextDanger" role="alert">
+            <Typography.Paragraph size="sm" className="text-danger" role="alert">
               {readErrorMessage(
                 updateProfile.error,
                 t({ en: 'Could not save the display name.', zh: '未能保存显示名称。' }),

@@ -6,7 +6,7 @@ import { Alert } from '../../ui/Alert';
 import { TextInput } from '../../ui/Fields';
 import { DirectoryEmpty, DirectorySearch, DirectorySegments } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Badge } from '../../ui/Status';
@@ -190,7 +190,7 @@ function PluginListSkeleton({ label }: { label: string }) {
   return (
     <SkeletonGroup className={styles.loadingGrid} role="status" aria-label={label}>
       {Array.from({ length: 6 }, (_, index) => (
-        <div className={styles.loadingCard} aria-hidden="true" key={index}>
+        <div className={styles.loadingRow} aria-hidden="true" key={index}>
           <Skeleton className={styles.loadingMark} />
           <div className={styles.loadingText}>
             <Skeleton className={styles.loadingTitle} />
@@ -463,6 +463,7 @@ export default function PluginsPage() {
         <Menu position="bottom-end" width={256} classNames={{ dropdown: styles.addMenu }}>
           <Menu.Target>
             <HeroButton
+              variant="secondary"
               size="lg"
               className={styles.addPlugin}
               aria-label={t({ en: 'Add plugin', zh: '添加插件' })}
@@ -855,28 +856,6 @@ export default function PluginsPage() {
   );
 }
 
-function promptGradient(id: string): CSSProperties {
-  // Stable across reloads, catalog sorting, and server rendering.
-  let hash = 2166136261;
-  for (const char of id) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619);
-  const seed = hash >>> 0;
-  const pick = (shift: number, min: number, span: number) => min + ((seed >>> shift) % span);
-  return {
-    '--prompt-cool': '#3558ff',
-    '--prompt-warm': '#ff3f2e',
-    '--prompt-bridge': '#f42bd2',
-    '--prompt-highlight': '#ff9f00',
-    '--prompt-warm-x': `${pick(0, 4, 24)}%`,
-    '--prompt-warm-y': `${pick(5, 92, 24)}%`,
-    '--prompt-cool-x': `${pick(10, 76, 23)}%`,
-    '--prompt-cool-y': `${pick(15, -26, 28)}%`,
-    '--prompt-bridge-x': `${pick(19, 38, 28)}%`,
-    '--prompt-bridge-y': `${pick(23, 84, 27)}%`,
-    '--prompt-highlight-x': `${pick(3, 8, 28)}%`,
-    '--prompt-highlight-y': `${pick(8, -24, 27)}%`,
-  } as CSSProperties;
-}
-
 // Examples are anchored to reviewed tools, never to a provider's wider API.
 const examples: Record<string, { zh: string; en: string }> = {
   'github.get_current_user': {
@@ -997,7 +976,6 @@ function ConnectorDetail({
         {prompts.length > 0 && (
           <section
             className={styles.promptList}
-            style={promptGradient(connector.id)}
             aria-label={t({ en: 'Try asking', zh: '试着这样问' })}
           >
             {prompts.map((prompt) =>

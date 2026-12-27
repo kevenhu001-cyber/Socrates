@@ -2,6 +2,7 @@ import './heroui.css';
 import './theme.css';
 import './styles.css';
 
+import { Button } from '@heroui/react/button';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import {
@@ -217,20 +218,12 @@ function CookieConsent() {
         {t({ en: '.', zh: '。' })}
       </p>
       <div className="cookieConsentActions">
-        <button
-          type="button"
-          className="button button--md button--secondary"
-          onClick={() => choose('essential')}
-        >
+        <Button variant="secondary" size="md" onPress={() => choose('essential')}>
           {t({ en: 'Essential cookies only', zh: '仅必要 Cookie' })}
-        </button>
-        <button
-          type="button"
-          className="button button--md button--primary"
-          onClick={() => choose('all')}
-        >
+        </Button>
+        <Button variant="primary" size="md" onPress={() => choose('all')}>
           {t({ en: 'Accept all', zh: '全部接受' })}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -286,13 +279,9 @@ export function ErrorBoundary() {
           style={{ gap: '0.75rem', marginTop: '0.5rem' }}
         >
           {/* Reloading keeps the requested route and the persisted composer draft. */}
-          <button
-            type="button"
-            className="button button--md button--primary"
-            onClick={() => window.location.reload()}
-          >
+          <Button variant="primary" size="md" onPress={() => window.location.reload()}>
             {t({ en: 'Try again', zh: '重试' })}
-          </button>
+          </Button>
           <a href="/">{t({ en: 'Back to Socrates', zh: '返回 Socrates' })}</a>
         </div>
       </div>

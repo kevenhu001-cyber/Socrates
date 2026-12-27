@@ -381,14 +381,14 @@ async function fixture(
   };
 }
 
+/* The composer's thinking-effort level is one segment of a radio group. */
+const effortGroup = (page: Page) => page.getByRole('radiogroup', { name: 'Reasoning effort' });
+const effortLevel = (page: Page, name: string) => effortGroup(page).getByRole('radio', { name });
+
 async function chooseMediumEffort(page: Page) {
   await page.getByRole('button', { name: /Reasoning effort:/ }).click();
-  const slider = page.getByRole('slider', { name: 'Reasoning effort' });
-  await expect(slider).toBeVisible();
-  await slider.press('Home');
-  await slider.press('ArrowRight');
-  await slider.press('ArrowRight');
-  await expect(slider).toHaveAttribute('aria-valuetext', 'Balanced');
+  await effortLevel(page, 'Balanced').click();
+  await expect(effortLevel(page, 'Balanced')).toBeChecked();
   await page.keyboard.press('Escape');
 }
 
@@ -2559,7 +2559,11 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
   await effortTrigger.click();
   const panel = page.locator('[data-composer-popup][data-view="effort"]');
   await expect(panel).toBeInViewport({ ratio: 1 });
-  expectTouchTarget(await panel.getByRole('slider').boundingBox());
+  /* The entry animation scales the panel up from 90%; wait it out. */
+  await expect
+    .poll(async () => (await panel.getByRole('radio', { name: 'Auto' }).boundingBox())!.height)
+    .toBeGreaterThanOrEqual(44);
+  expectTouchTarget(await panel.getByRole('radio', { name: 'Auto' }).boundingBox());
   const box = await panel.boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual((await field.boundingBox())!.y);
   await page.screenshot({ path: testInfo.outputPath('home-effort.png') });
@@ -3430,7 +3434,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await expect(page.getByRole('menu', { name: 'Conversation options' })).toBeHidden();
   const settings = page.getByRole('button', { name: /Reasoning effort: Auto/ });
   await settings.click();
-  await expect(page.getByRole('slider', { name: 'Reasoning effort' })).toBeVisible();
+  await expect(effortLevel(page, 'Auto')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(settings).toBeFocused();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -4814,16 +4818,15 @@ test('desktop tools span the field and settings previews change the theme', asyn
 
   const modelTrigger = page.getByRole('button', { name: /^Model selection:/ });
   await modelTrigger.click();
-  const slider = page.getByRole('slider', { name: 'Reasoning effort' });
-  await expect(slider).toBeVisible();
-  await expect(slider).toBeFocused();
+  await expect(effortGroup(page)).toBeVisible();
+  await expect(effortLevel(page, 'Auto')).toBeFocused();
   const sliderPanel = page.locator('[data-composer-popup][data-view="effort"]');
   const sliderBox = await sliderPanel.boundingBox();
   expect(sliderBox!.y + sliderBox!.height).toBeLessThanOrEqual(
     (await dockedField.boundingBox())!.y + 1,
   );
-  await slider.press('ArrowRight');
-  await expect(slider).toHaveAttribute('aria-valuetext', 'Fast');
+  await page.keyboard.press('ArrowRight');
+  await expect(effortLevel(page, 'Fast')).toBeChecked();
   await page.getByRole('button', { name: 'Model selection: Beagle', exact: true }).click();
   const modelGroup = page.getByRole('group', { name: 'Model selection' });
   await expect(modelGroup).toBeVisible();
@@ -5142,9 +5145,8 @@ test('desktop model entry sits in the message box and opens the slider below', a
     const field = await page.locator('[data-composer-root]').boundingBox();
     expect(field!.x + 51).toBeLessThanOrEqual((await trigger.boundingBox())!.x);
     await trigger.click();
-    const slider = page.getByRole('slider', { name: 'Reasoning effort' });
-    await expect(slider).toBeVisible();
-    await expect(slider).toBeFocused();
+    await expect(effortGroup(page)).toBeVisible();
+    await expect(effortLevel(page, 'Auto')).toBeFocused();
     const panel = page.locator('[data-composer-popup][data-view="effort"]');
     await expect(panel).toHaveCSS('opacity', '1');
     await expect(panel).toBeInViewport();
@@ -5156,14 +5158,12 @@ test('desktop model entry sits in the message box and opens the slider below', a
     expect(
       Math.abs(panelBox!.x + panelBox!.width - (triggerBox!.x + triggerBox!.width)),
     ).toBeLessThanOrEqual(2);
-    const range = (await slider.boundingBox())!;
-    for (const [index, label] of ['Auto', 'Fast', 'Balanced', 'Deep'].entries()) {
-      await expect(panel.getByText(label, { exact: true })).toBeVisible();
-      await slider.click({ position: { x: (range.width * (index + 0.5)) / 4, y: range.height - 10 } });
-      await expect(slider).toHaveAttribute('aria-valuetext', label);
+    for (const label of ['Auto', 'Fast', 'Balanced', 'Deep']) {
+      await effortLevel(page, label).click();
+      await expect(effortLevel(page, label)).toBeChecked();
     }
-    await slider.press('ArrowLeft');
-    await expect(slider).toHaveAttribute('aria-valuetext', 'Balanced');
+    await page.keyboard.press('ArrowLeft');
+    await expect(effortLevel(page, 'Balanced')).toBeChecked();
     await page.screenshot({
       path: testInfo.outputPath(`desktop-slider-${colorScheme}.png`),
       animations: 'disabled',
@@ -5206,14 +5206,13 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await input.fill('Choose a model');
   await expect(trigger).toBeVisible();
   await trigger.click();
-  const effortSlider = page.getByRole('slider', { name: 'Reasoning effort' });
-  await expect(effortSlider).toBeVisible();
-  await expect(effortSlider).toBeFocused();
-  await expect(effortSlider).toHaveAttribute('aria-valuetext', 'Auto');
-  await effortSlider.press('ArrowRight');
-  await expect(effortSlider).toHaveAttribute('aria-valuetext', 'Fast');
-  await effortSlider.press('ArrowRight');
-  await expect(effortSlider).toHaveAttribute('aria-valuetext', 'Balanced');
+  await expect(effortGroup(page)).toBeVisible();
+  await expect(effortLevel(page, 'Auto')).toBeFocused();
+  await expect(effortLevel(page, 'Auto')).toBeChecked();
+  await page.keyboard.press('ArrowRight');
+  await expect(effortLevel(page, 'Fast')).toBeChecked();
+  await page.keyboard.press('ArrowRight');
+  await expect(effortLevel(page, 'Balanced')).toBeChecked();
   await expect(page.getByRole('switch', { name: 'Fast response' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Model selection: Beagle', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Beagle', pressed: true })).toBeVisible();
@@ -5221,15 +5220,15 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await expect(study).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('mobile-models.png'), animations: 'disabled' });
   await study.click();
-  /* Choosing a model returns to the slider card so the level can be adjusted. */
-  await expect(effortSlider).toBeVisible();
-  await expect(effortSlider).toBeFocused();
+  /* Choosing a model returns to the effort card so the level can be adjusted. */
+  await expect(effortGroup(page)).toBeVisible();
+  await expect(effortLevel(page, 'Balanced')).toBeFocused();
   const mediumTrigger = page.getByRole('button', { name: /Reasoning effort: Balanced/ });
   await expect(mediumTrigger).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(mediumTrigger).toBeFocused();
   await expect(mediumTrigger.getByText('Study model', { exact: true })).toBeVisible();
-  await expect(effortSlider).toBeHidden();
+  await expect(effortGroup(page)).toBeHidden();
   /* Reopen under reduced motion: no transition, but the popover must still
      return focus to the collapsed trigger. */
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -5238,7 +5237,7 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await expect(page.getByRole('button', { name: /Study model/, pressed: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(mediumTrigger).toBeFocused();
-  await expect(effortSlider).toBeHidden();
+  await expect(effortGroup(page)).toBeHidden();
   await page.route('**/api/v2/chat/stream', async (route) => {
     const body = route.request().postDataJSON();
     expect(body.providerId).toBe('test-provider');

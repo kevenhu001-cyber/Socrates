@@ -35,9 +35,6 @@
   display: grid;
   gap: 9px;
   padding-block: 1rem;
-  border-bottom: 1px solid var(--border);
-}
-.loadingRow:last-child {
   border-bottom: 0;
 }
 .loadingTitle,
@@ -83,12 +80,9 @@
 }
 .row {
   background: transparent;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0;
   border-radius: 0;
   padding: 1rem 0.125rem;
-}
-.row:last-child {
-  border-bottom: 0;
 }
 .interactive {
   display: block;
@@ -139,14 +133,14 @@
   max-inline-size: 100%;
 }
 .sheet {
-  border-block-start: 1px solid var(--border);
+  border-block-start: 0;
   background: transparent;
   border-radius: 0;
   padding: 1.5rem 0 0.25rem;
 }
 .starterGroup {
   overflow: hidden;
-  border: 1px solid var(--separator);
+  border: 0;
   border-radius: var(--radius-xl);
   background: var(--surface);
 }
@@ -166,7 +160,7 @@
   cursor: pointer;
 }
 .starter + .starter {
-  border-block-start: 1px solid var(--separator);
+  border-block-start: 0;
 }
 .starterIcon {
   display: inline-flex;

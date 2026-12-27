@@ -114,8 +114,6 @@ html[data-show-grid='true'] .main {
 }
 
 .chromeButton {
-  --ai-color: var(--foreground);
-  --ai-hover: var(--fill-hover, var(--default-hover));
   flex: none;
   width: 2rem;
   height: 2rem;
@@ -123,17 +121,17 @@ html[data-show-grid='true'] .main {
 }
 
 .rail {
-  /* The rail shares the canvas color; fills stay at the reference's
-     ~7% hover / ~10% selected alphas rather than the opaque --default. */
+  /* One quiet step above the canvas — the same HeroUI semantic split the
+     settings rail uses. Fills stay at the reference's ~7% hover / ~10%
+     selected alphas rather than the opaque --default. */
   --fill-hover: color-mix(in oklab, var(--foreground) 7%, transparent);
   --default-hover: color-mix(in oklab, var(--foreground) 10%, transparent);
-  background: var(--background);
+  background: var(--background-secondary);
   inset-block: 0;
   height: 100dvh;
   border: 0;
   border-inline-end: 0;
-  /* 1px separator painted inside the box so rows keep the full rail width. */
-  box-shadow: inset -1px 0 0 var(--border);
+  /* The rail/canvas value step separates the panes; no drawn edge. */
   /* Match the AppShell content offset when the rail changes width. */
   transition: width 200ms var(--ease-out, ease-out);
 }
@@ -158,7 +156,7 @@ html[data-show-grid='true'] .main {
   }
 }
 
-.drawerBody.drawerBody {
+.drawerBody {
   display: flex;
   flex: 1;
   min-width: 0;
@@ -288,6 +286,15 @@ html[data-show-grid='true'] .main {
 }
 .sidebarMenu :is([aria-current='page'], [aria-checked='true']) {
   background: var(--default-hover);
+}
+.sidebarMenu :global(.menu-section) {
+  align-items: stretch;
+}
+.sidebarMenu :global(.menu-item__indicator) {
+  display: none;
+}
+.sidebarMenu :global(.menu-item.menu-item[data-selection-mode]) {
+  padding-inline-start: 10px;
 }
 
 .navLink,
@@ -454,7 +461,6 @@ html[data-show-grid='true'] .main {
   border-radius: inherit;
 }
 .recents .chromeButton {
-  --button-ring-offset: -1px;
   border-radius: 50%;
 }
 .recents .chromeButton::before,
@@ -712,8 +718,6 @@ html[data-show-grid='true'] .main {
 }
 
 .recentAction {
-  --color-text-secondary-ghost: var(--muted);
-  --button-ring-offset: -1px;
   flex: none;
   width: 2rem;
   height: 2rem;
@@ -839,45 +843,23 @@ html[data-show-grid='true'] .main {
   display: none;
 }
 .nav[data-collapsed] .navHeader {
-  justify-content: flex-end;
-  padding-inline-start: 0;
+  justify-content: center;
+  padding-inline: 0;
+}
+.nav[data-collapsed] .navHeaderActions {
+  margin-inline-start: 0;
 }
 .nav[data-collapsed] .navHeaderActions .chromeButton {
-  width: var(--sc-control-touch);
-  height: var(--sc-control-touch);
-  border-radius: 50%;
+  width: 35px;
+  height: 35px;
+  border-radius: 999px;
 }
 .nav[data-collapsed] .navHeaderActions .chromeButton::before,
 .nav[data-collapsed] .navHeaderActions .chromeButton::after {
-  inset: 6px;
-  border-radius: 50%;
+  inset: 0;
+  border-radius: 999px;
 }
 
-.railToggleIcons {
-  display: grid;
-  width: 20px;
-  height: 20px;
-  place-items: center;
-}
-
-.railToggleIcons > * {
-  grid-area: 1 / 1;
-  transition: opacity 150ms var(--ease-out);
-}
-
-.railToggleAction {
-  opacity: 0;
-}
-
-.nav[data-collapsed]:hover .railToggleBrand,
-.nav[data-collapsed] [data-rail-toggle]:focus-visible .railToggleBrand {
-  opacity: 0;
-}
-
-.nav[data-collapsed]:hover .railToggleAction,
-.nav[data-collapsed] [data-rail-toggle]:focus-visible .railToggleAction {
-  opacity: 1;
-}
 .nav[data-collapsed] :is(.navRows, .navFooter) {
   width: var(--sc-rail-collapsed);
 }
@@ -1249,28 +1231,12 @@ html[data-show-grid='true'] .main {
     margin-inline-end: 6px;
   }
   .drawer .drawerAction {
-    display: inline-grid;
-    place-items: center;
-    flex: none;
-    padding: 0;
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
-    color: var(--muted);
-    border-radius: 999px;
-    text-decoration: none;
   }
   .drawer .recentAction {
-    display: inline-grid;
-    place-items: center;
-    flex: none;
-    padding: 0;
-    min-width: var(--sc-control-touch);
-    min-height: var(--sc-control-touch);
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
-    color: var(--muted);
-    border-radius: 999px;
-    text-decoration: none;
   }
   .drawer .drawerAction svg {
     width: 16px;
@@ -1355,7 +1321,7 @@ html[data-show-grid='true'] .main {
     position: relative;
     gap: 0.5rem;
     padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
-    background: var(--surface);
+    background: var(--background-secondary);
   }
   .navFooter::before {
     content: '';
@@ -1364,7 +1330,7 @@ html[data-show-grid='true'] .main {
     inset-block-end: 100%;
     block-size: 1rem;
     pointer-events: none;
-    background: linear-gradient(transparent, var(--surface));
+    background: linear-gradient(transparent, var(--background-secondary));
   }
   .drawer .accountTrigger {
     min-height: 48px;
@@ -1437,7 +1403,6 @@ html[data-show-grid='true'] .main {
   }
   .shell:is([data-phone-chat], [data-quiet-chrome]) {
     --sc-topbar-height: 52px;
-    --surface: var(--background);
     --surface: var(--background);
     --surface-secondary: transparent;
   }
@@ -1558,10 +1523,9 @@ html[data-show-grid='true'] .main {
     color: var(--accent);
   }
   .shell[data-tabbed] .header .chromeButton:active {
-    background: color-mix(in srgb, var(--surface-secondary), var(--foreground) 16%);
+    background: var(--default-hover);
   }
   .shell[data-tabbed] .header .chromeButton[aria-pressed='true'] {
-    --ai-color: var(--surface);
     background: var(--foreground);
   }
 }
@@ -1606,7 +1570,7 @@ html[data-show-grid='true'] .main {
 }
 
 .railHistoryFlyout {
-  border: 1px solid var(--separator);
+  border: 0;
   border-radius: var(--radius-xl);
   background: var(--overlay);
   box-shadow: var(--overlay-shadow);
@@ -1633,7 +1597,7 @@ html[data-show-grid='true'] .main {
 .shortcutChord {
   flex: none;
   padding: 2px 0.5rem;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--field-radius);
   background: var(--default-hover);
   color: var(--foreground);
@@ -1696,7 +1660,7 @@ html[data-show-grid='true'] .main {
   display: none;
 }
 
-.mobileSignIn.mobileSignIn {
+.mobileSignIn {
   min-block-size: var(--sc-control-touch);
   padding-inline: 1rem;
   flex-shrink: 0;
@@ -1743,10 +1707,6 @@ html[data-show-grid='true'] .main {
     --sc-side-radius: var(--field-radius);
     --sc-recent-action: 2rem;
     color: var(--foreground);
-    background: var(--surface);
-    --default-hover: var(--default);
-  }
-  .rail .nav:not([data-collapsed]) {
   }
   .rail .navHeader {
     height: 64px;
@@ -1770,7 +1730,6 @@ html[data-show-grid='true'] .main {
     gap: 0.25rem;
   }
   .rail .navHeaderActions .chromeButton {
-    --ai-color: var(--muted);
     width: 2.25rem;
     height: 2.25rem;
     border-radius: 50%;
@@ -1852,7 +1811,6 @@ html[data-show-grid='true'] .main {
     height: 16px;
   }
   .rail .sectionHead .sectionActions .chromeButton {
-    --ai-color: var(--muted);
     color: var(--muted);
   }
   .rail .recentRow {
@@ -1873,7 +1831,6 @@ html[data-show-grid='true'] .main {
     color: var(--muted);
   }
   .rail .recentRow .recentAction {
-    --button-size: var(--sc-recent-action);
     width: var(--sc-recent-action);
     height: var(--sc-recent-action);
     margin-inline-end: 0;
@@ -1962,8 +1919,6 @@ html[data-show-grid='true'] .main {
 @media (min-width: 48em) and (pointer: coarse) {
   .rail {
     --sc-recent-action: var(--sc-control-touch);
-    background: var(--surface);
-    --default-hover: var(--default);
   }
   .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat),
   .rail .nav[data-collapsed] :is(.navLink, .newChat),
@@ -2056,7 +2011,7 @@ html[data-show-grid='true'] .main {
     pointer-events: auto;
     z-index: 1;
   }
-  .phoneModeSwitch.phoneModeSwitch {
+  .phoneModeSwitch {
     gap: 0;
     width: min(
       186px,

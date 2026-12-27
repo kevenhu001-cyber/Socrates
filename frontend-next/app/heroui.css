@@ -6,7 +6,6 @@
 /* Ship the official sheets for the primitives used by the app. */
 @import '@heroui/styles/components/close-button.css' layer(components);
 @import '@heroui/styles/components/description.css' layer(components);
-@import '@heroui/styles/components/error-message.css' layer(components);
 @import '@heroui/styles/components/field-error.css' layer(components);
 @import '@heroui/styles/components/label.css' layer(components);
 @import '@heroui/styles/components/disclosure.css' layer(components);
@@ -72,45 +71,45 @@
 /* Socrates palette: HeroUI's roles recalibrated to a true black, white and
    neutral-gray scale. The default theme carries a blue tint on its grays and
    sits lighter in dark mode; these values match the conversational reference
-   (canvas #0d0d0d / #fcfcfc, raised #212121 / #ffffff). Saturated color stays
+   (canvas black / #fcfcfc, raised #212121 / #ffffff). Saturated color stays
    semantic — HeroUI's accent and status tokens are untouched. */
 @layer theme {
   :root {
     --eclipse: oklch(0.205 0 0);
-    --accent: #2c67c5;
   }
 
   :root[data-theme='light'] {
-    --background: #fcfcfc;
-    --foreground: #0d0d0d;
-    --surface: #ffffff;
-    --surface-secondary: #f3f3f3;
-    --surface-tertiary: #ededed;
-    --overlay: #ffffff;
-    --muted: #5d5d5d;
-    --default: #efefef;
-    --field-background: #ffffff;
+    --background: oklch(99.11% 0 0);
+    --foreground: oklch(15.91% 0 0);
+    --surface: oklch(100% 0 0);
+    --surface-secondary: oklch(96.42% 0 0);
+    --surface-tertiary: oklch(94.61% 0 0);
+    --overlay: oklch(100% 0 0);
+    --muted: oklch(47.84% 0 0);
+    --default: oklch(95.21% 0 0);
+    --field-background: oklch(100% 0 0);
     --field-foreground: var(--foreground);
-    --border: #e3e3e3;
-    --separator: #ececec;
+    --border: oklch(91.58% 0 0);
+    --separator: oklch(94.31% 0 0);
   }
 
   :root[data-theme='dark'] {
-    --background: #000000;
-    --foreground: #ededed;
-    --surface: #212121;
-    --surface-secondary: #282828;
-    --surface-tertiary: #303030;
-    --overlay: #282828;
-    --muted: #afafaf;
-    --default: #303030;
-    --field-background: #1b1b1b;
-    --segment: #424242;
-    --border: #2e2e2e;
-    --separator: #242424;
-    /* The default white ring reads too bright against near-black surfaces. */
-    --field-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-    --surface-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+    --background: oklch(0% 0 0);
+    --foreground: oklch(94.61% 0 0);
+    --surface: oklch(24.78% 0 0);
+    --surface-secondary: oklch(27.68% 0 0);
+    --surface-tertiary: oklch(30.92% 0 0);
+    --overlay: oklch(27.68% 0 0);
+    --muted: oklch(75.4% 0 0);
+    --default: oklch(30.92% 0 0);
+    --field-background: oklch(22.21% 0 0);
+    --segment: oklch(37.91% 0 0);
+    --border: oklch(30.12% 0 0);
+    --separator: oklch(26.03% 0 0);
+    /* No hairline ring: surfaces and fields separate by value, not by an
+       edge line. Only the soft drop shadow remains. */
+    --field-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+    --surface-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
   }
 }
 

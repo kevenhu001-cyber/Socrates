@@ -1,65 +1,89 @@
 # Socrates Web design
 
 The production Web app lives in `frontend-next/`. HeroUI v3 supplies the component
-anatomy, interaction states, light and dark palettes, and visual tokens. The app
-uses React Router for navigation and assistant-ui for the conversation runtime.
+anatomy, interaction states, light and dark palettes, motion, elevation and visual
+tokens. The app uses React Router for navigation and assistant-ui for the
+conversation runtime. ADR 0033 is the decision record for this direction.
 
-## Styling
+## Styling authority
 
 Use official HeroUI components and their semantic variants. Consult the docs
-matching the installed version. Use the [component registry](frontend-next/design/COMPONENTS.md)
-for recurring compositions and workflows.
+matching the installed version and the [component registry](frontend-next/design/COMPONENTS.md)
+for recurring compositions. Do not build a parallel palette, icon set, control
+system or visual token layer.
 
 Consume HeroUI's background, surface, overlay, field, default, accent and status
 roles directly — feature CSS reads `var(--surface)`, `var(--accent)` and their
-kin, not a re-aliased copy of them. The same goes for HeroUI's spacing scale,
-radius scale, motion and elevation. Do not introduce a parallel token that only
-renames a HeroUI role, and do not re-skin a control HeroUI already styles:
-a primary action is a primary `Button`, selection in lists and navigation is
-neutral, and segmented choices use the native toggle group. Use system type for
-controls, with the bundled Chinese fallback where needed. Document templates,
-syntax highlighting, chart series and media previews have their own content
-requirements. Keep those values with their owner.
+kin, not a re-aliased copy of them. The same goes for HeroUI's radius, spacing,
+motion and elevation. Do not re-skin a state HeroUI already styles: a primary
+action is a primary `Button`, fields use HeroUI field treatment, selection in
+lists and navigation is neutral, and segmented choices use the native toggle
+group.
 
-`frontend-next/app/heroui.css` loads the official component styles and appends
-the bundled Chinese fallback to the system font stack. `app/theme.css` owns
-reading dimensions, viewport geometry, stacking, and the colors needed by
-authored documents, media, syntax highlighting, and charts. HeroUI's blue
-marks committed actions and focus. Navigation selection uses neutral fills.
-Dark is the initial appearance. Light, system, custom reading canvas, and text
-size are available in settings.
+`frontend-next/app/heroui.css` is the only global HeroUI theme customization.
+It keeps HeroUI's semantic model while recalibrating the neutral ramp for the
+product's true-black dark canvas and quiet paper-like light canvas, and appends
+the bundled Chinese fallback to the system font stack. Saturated accent and
+status colors remain HeroUI's own unless a future ADR changes them. Any further
+global customization belongs in that file, uses HeroUI tokens or exposed
+component custom properties, and must work in both schemes.
 
-The chat module assembles the thread, composer, transcript, docking, results,
-and workbench styles in cascade order. Document preview styles live with the
-library viewer. Use the owning stylesheet when changing a surface.
+`app/theme.css` owns only product concerns HeroUI does not provide: reading
+measure, viewport geometry, page stacking, touch floors, chart/data palettes,
+syntax colors, file-kind colors, and fixed document/media/presenter colors.
+Feature CSS owns layout, reading measure and genuinely feature-specific shapes.
+Shared control appearance belongs to HeroUI.
 
-Feature CSS owns layout and intrinsic content dimensions. Keep responsive rules,
-focus treatment and state variations with the selector they affect. Shared
-component CSS belongs to HeroUI unless a workflow has a specific requirement.
+## Visual language
+
+The interface is a quiet learning workspace close in spirit to ChatGPT's dark
+conversational surface, not a dashboard of feature cards.
+
+- Dark begins as true black; light is a calm paper white. Regions separate
+  primarily through small neutral value steps, spacing and hairlines where
+  HeroUI or the workflow calls for them.
+- HeroUI accent is reserved for committed actions, links, focus and explicit
+  information/status semantics. Passive model/project/context pills, ordinary
+  selection, navigation and decorative chrome are neutral.
+- Chrome icons use the shared monochrome stroke set. Color in icons is not a
+  launcher language; color belongs to content, data, learning state or a real
+  brand/provider mark.
+- Cards are for actual objects or grouped controls. Assistant prose, ordinary
+  directory rows and settings rows should not become nested decorative boxes.
+- Learning, chart, document and media content may be rich. Their containers
+  remain quiet so the content carries the visual weight.
 
 ## Composition
 
-- **Chat.** Share one reading measure across the transcript and composer. Align
-  user messages to the end on the neutral default surface, and set assistant
-  prose directly on the canvas. Keep inline figures, sources, documents and
-  interactive results in their reading position.
-- **Composer.** Keep attachment, model, dictation and send controls available as
-  their state permits. Stack the editor above its controls on phones and for
-  multiline drafts. Give the editor a visible focus boundary and reserve space
-  for its controls as it expands.
-- **Navigation.** Make the current destination and primary action easy to
-  identify. Keep secondary row actions available to keyboard and touch users.
-  Give the mobile drawer its own scrollable history area.
-- **Settings and workspaces.** Use a stable heading and content measure. Follow
-  the shared directory frame for search, filters and empty states. Preserve
-  drafts, focus and scroll context when a workflow changes views.
+- **Chat.** Share one reading measure across the transcript and composer. The
+  empty first run centers the greeting and composer without competing prompt or
+  recommendation chrome. Align user messages to the end on the neutral default
+  surface, and set assistant prose directly on the canvas. Keep inline figures,
+  sources, documents and interactive results in their reading position.
+- **Composer.** Treat the composer as one field with one visual owner. Keep
+  attachment, model, dictation and send controls available as their state
+  permits. Stack the editor above its controls on phones and for multiline
+  drafts; this is a workflow layout, not a separate material. Give the editor a
+  visible focus boundary and reserve space for controls as it expands.
+- **Navigation.** Use one neutral rail/drawer tone. Make the current destination
+  and primary action easy to identify. Keep secondary row actions available to
+  keyboard and touch users. Give the mobile drawer its own scrollable history
+  area.
+- **Settings and workspaces.** Use stable headings, quiet row directories,
+  hairline grouping and a readable content measure. Follow the shared directory
+  frame for search, filters and empty states. Preserve drafts, focus and scroll
+  context when a workflow changes views.
+- **Menus and overlays.** Prefer direct HeroUI Dropdown, Popover, Modal, Drawer,
+  Tabs, Slider and field anatomy. Shared adapters exist only where they encode
+  recurring product behavior; they must not reimplement behavior React Aria or
+  HeroUI already owns.
 
 ## Accessibility and verification
 
 Preserve labels, keyboard navigation, visible focus, focus return, touch targets,
 contrast, safe areas, reduced motion, forced colors, zoom, and English and
 Chinese wrapping. Use HeroUI motion for its own controls. Keep product motion
-for an actual change of state, such as docking the composer.
+for an actual change of state, such as docking the composer or changing routes.
 
 Use Storybook to check reusable components and Playwright to check workflows in
 the app. Check light and dark appearance and desktop and phone widths. Prefer
@@ -67,5 +91,6 @@ assertions for role colors, visible controls, overflow, hit areas, focus and
 state preservation. Keep screenshot evidence out of Git.
 
 The [architecture index](docs/architecture/README.md) identifies archived design
-material. The [frontend QA checklist](frontend-next/design-qa.md) records the
-current review criteria.
+material. `docs/design/` is historical evidence only; it is not a competing
+current contract. The [frontend QA checklist](frontend-next/design-qa.md) records
+the current review criteria.

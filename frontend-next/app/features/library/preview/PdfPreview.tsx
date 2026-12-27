@@ -264,7 +264,7 @@ function PdfReader({
               : undefined
         }
         actions={
-          <HeroButton variant="outline" size="lg" onPress={retryable ? onRetry : onReturnToAnswer}>
+          <HeroButton variant="secondary" size="lg" onPress={retryable ? onRetry : onReturnToAnswer}>
             {retryable
               ? t({ en: 'Retry', zh: '重试' })
               : t({ en: 'Return to answer', zh: '返回回答' })}

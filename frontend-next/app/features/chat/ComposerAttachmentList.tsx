@@ -40,7 +40,6 @@ export function ComposerAttachmentList({
   return (
     <div
       className={`${feedback.tray} ${composerUi.previewAttachmentGroup}`}
-      data-slot="input-group-addon"
       data-align="block-start"
     >
       {submission?.text && (

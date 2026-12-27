@@ -541,7 +541,7 @@ export default function LearningPage() {
                       <div className={styles.stepActions}>
                         {canReview && (
                           <HeroButton
-                            variant="ghost"
+                            variant="primary"
                             type="button"
                             className={styles.primaryAction}
                             onPress={startSuggestedNextStep}
@@ -810,7 +810,6 @@ export default function LearningPage() {
                                 <HeroButton
                                   variant="ghost"
                                   type="button"
-                                  className={styles.askButton}
                                   onPress={() => redoExercise(item)}
                                 >
                                   {t({ en: 'Redo with AI', zh: '和 AI 重做' })}

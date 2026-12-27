@@ -546,7 +546,7 @@ function SimulationCard({
               <Action
                 key={index}
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 isDisabled={!preset.values || controlsStale}
                 onClick={() => {
@@ -630,7 +630,7 @@ function SimulationCard({
             {parameterBlock()}
             <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
               <HeroButton
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 type="button"
                 isDisabled={controlsStale}
@@ -809,7 +809,7 @@ function SimulationCard({
                           style={{ gap: '0.5rem', flexWrap: 'wrap' }}
                         >
                           <HeroButton
-                            variant="outline"
+                            variant="secondary"
                             size="sm"
                             type="button"
                             isDisabled={

@@ -1,6 +1,6 @@
 # ADR 0032 — 修订跨端 UI 宪章：真黑材质、navy 气泡、双行 composer、彩色 launcher、蓝色收敛
 
-- 状态：Accepted
+- 状态：Superseded by 0033
 - 日期：2026-12-25
 - 决策者：项目所有者（2026-12-25 UI 审计评审中逐项确认）
 - 关联：0030（修订其事实前提与实施顺序，核心决策不变）；[`../design/README.md`](../design/README.md)；[`../../DESIGN.md`](../../DESIGN.md)

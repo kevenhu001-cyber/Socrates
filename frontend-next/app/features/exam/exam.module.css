@@ -71,7 +71,7 @@
   margin-block: 12px;
   padding: 10px 12px;
   border-radius: var(--field-radius);
-  background: var(--fill-hover);
+  background: var(--surface);
 }
 
 /* Wide screens split the two sections into columns so the setup form uses

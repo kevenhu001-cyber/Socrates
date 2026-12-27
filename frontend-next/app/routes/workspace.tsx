@@ -335,7 +335,7 @@ function WorkspaceNavigationShell({
       onClose={close}
       position="left"
       size="260px"
-      contentStyle={{ backgroundColor: 'var(--surface)' }}
+      contentStyle={{ backgroundColor: 'var(--background-secondary)' }}
       withCloseButton={false}
       closeOnEscape={false}
       data-workspace-drawer
@@ -1014,14 +1014,7 @@ function Navigation({
             aria-expanded={mobile ? undefined : !collapsed}
             render={(attributes) => <button {...attributes} title={collapseHint} />}
           >
-            {collapsed ? (
-              <span className={styles.railToggleIcons} aria-hidden>
-                <BrandMark size={20} className={styles.railToggleBrand} />
-                <SidebarIcon size={20} className={styles.railToggleAction} />
-              </span>
-            ) : (
-              <SidebarIcon size={20} />
-            )}
+            <SidebarIcon size={20} />
           </SdkButton>
         </ActionHint>
       </div>
@@ -1389,8 +1382,7 @@ function SearchPalette({
       transitionProps={{ duration: 0, exitDuration: 0 }}
       styles={{
         content: {
-          backgroundColor: 'var(--sc-palette-bg)',
-          border: '1px solid var(--sc-phone-menu-border)',
+          backgroundColor: 'var(--overlay)',
           boxShadow: '0 16px 32px -8px rgb(0 0 0 / 19%)',
         },
         overlay: { backgroundColor: 'transparent', backdropFilter: 'none' },
@@ -1645,7 +1637,6 @@ function ConversationListOptions({
         title={t({ en: 'Archived conversations', zh: '已归档的对话' })}
         size="md"
         closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
-        classNames={{ close: styles.modalClose }}
       >
         <div className="flex flex-col" style={{ gap: '0.5rem' }}>
           {restore.error && (
@@ -1725,7 +1716,6 @@ function ConversationListOptions({
           centered
           title={t({ en: 'Delete forever?', zh: '永久删除？' })}
           closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
-          classNames={{ close: styles.modalClose }}
         >
           <div className="flex flex-col" style={{ gap: '1rem' }}>
             <Typography.Paragraph size="sm">
@@ -2515,7 +2505,7 @@ function RecentLink({
           </Menu.Item>
           <Menu.Divider />
           <Menu.Item
-            className="scTextDanger"
+            className="text-danger"
             leftSection={<TrashIcon size={15} />}
             onClick={setConfirming.open}
           >
@@ -2530,7 +2520,6 @@ function RecentLink({
         title={t({ en: 'Conversation tags', zh: '对话标签' })}
         size="sm"
         closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
-        classNames={{ close: styles.modalClose }}
       >
         <form
           onSubmit={(event) => {
@@ -2584,7 +2573,6 @@ function RecentLink({
         title={t({ en: 'Delete conversation', zh: '删除对话' })}
         size="sm"
         closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
-        classNames={{ close: styles.modalClose }}
       >
         <Typography.Paragraph size="sm" style={{ marginBottom: '1rem' }}>
           {t({
@@ -2714,7 +2702,7 @@ function AccountMenu({
             <ChevronDownIcon className={styles.accountChevron} size={14} />
           </HeroButton>
         </Menu.Target>
-        <Menu.Dropdown className={`${styles.sidebarMenu} ${styles.accountMenu}`}>
+        <Menu.Dropdown className={styles.sidebarMenu}>
           {account && (
             <>
               <Menu.Label className={styles.accountMenuIdentity}>
@@ -2814,7 +2802,7 @@ function AccountMenu({
             </>
           )}
           {logout.error && (
-            <Menu.Label className="scTextDanger" role="alert">
+            <Menu.Label className="text-danger" role="alert">
               {t({
                 en: 'Could not sign out. Check your connection and try again.',
                 zh: '退出登录失败，请检查网络连接后重试。',
@@ -2829,7 +2817,6 @@ function AccountMenu({
         title={t({ en: 'Keyboard shortcuts', zh: '键盘快捷键' })}
         size="sm"
         closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
-        classNames={{ close: styles.modalClose }}
       >
         <div className="flex flex-col" style={{ gap: '0.5rem' }}>
           {shortcuts.map(({ keys, label }) => (

@@ -260,7 +260,7 @@ function Quiz({ card }: { card: LearningUiNode }) {
           style={{ gap: 6 }}
         >
           <HeroButton
-            variant="outline"
+            variant="secondary"
             size="sm"
             className={styles.surfaceLearnAction}
             isDisabled={!state.selected.length}
@@ -283,7 +283,7 @@ function Quiz({ card }: { card: LearningUiNode }) {
               <div className={styles.surfaceLearnVerdict} role="status">
                 <Typography.Paragraph
                   size="sm"
-                  className={state.verdict === 'correct' ? 'scTextSuccess' : 'scTextDanger'}
+                  className={state.verdict === 'correct' ? 'text-success' : 'text-danger'}
                 >
                   {state.verdict === 'correct' ? strings.quizCorrect : strings.quizIncorrect}
                 </Typography.Paragraph>
@@ -294,7 +294,7 @@ function Quiz({ card }: { card: LearningUiNode }) {
               {state.verdict === 'incorrect' && (
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   className={styles.surfaceLearnAction}
                   onClick={(event) => {
                     keepKeyboardFocus(event, 'choices');
@@ -365,7 +365,7 @@ function Flashcard({ card }: { card: LearningUiNode }) {
           <div className={styles.surfaceLearnBody}>
             <RichText text={card.front ?? ''} />
           </div>
-          <Typography.Paragraph size="xs" color="muted" className={styles.surfaceLearnFlashHint}>
+          <Typography.Paragraph size="xs" color="muted">
             {strings.flashcardPrompt}
           </Typography.Paragraph>
         </div>

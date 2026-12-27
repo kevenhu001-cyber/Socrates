@@ -371,7 +371,7 @@
 }
 .noticeIcon {
   flex: none;
-  color: var(--sc-tone-warning, var(--muted));
+  color: var(--warning, var(--muted));
 }
 .noticeText.noticeText {
   flex: 0 1 auto;

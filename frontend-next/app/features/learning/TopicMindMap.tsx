@@ -1,6 +1,5 @@
 import { Button as HeroButton } from '@heroui/react/button';
 
-import { Button } from '@heroui/react/button';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useLanguage } from '../../lib/language';
@@ -40,14 +39,12 @@ function ConceptBranch({
   node,
   selected,
   related,
-  side,
   branchRef,
   onSelect,
 }: {
   node: TopicMindMapNode;
   selected: boolean;
   related: boolean;
-  side: 'left' | 'right';
   branchRef: (element: HTMLButtonElement | null) => void;
   onSelect: () => void;
 }) {
@@ -57,7 +54,7 @@ function ConceptBranch({
     <button
       ref={branchRef}
       type="button"
-      className={`${styles.branch} ${side === 'left' ? styles.leftBranch : styles.rightBranch}`}
+      className={styles.branch}
       data-status={node.status}
       data-related={related && !selected ? 'true' : undefined}
       aria-current={selected ? 'true' : undefined}
@@ -194,7 +191,6 @@ export function TopicMindMap({
       <ConceptBranch
         key={key}
         node={node}
-        side={side}
         branchRef={(element) => {
           if (element) branchRefs.current.set(key, element);
           else branchRefs.current.delete(key);
@@ -332,7 +328,7 @@ export function TopicMindMap({
             )}
             <div className={styles.detailActions}>
               <HeroButton
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className={styles.detailAction}
                 onPress={() => onPractice(selected)}
@@ -340,7 +336,7 @@ export function TopicMindMap({
                 {t({ en: 'Practice with AI', zh: '让 AI 练习这个知识点' })}
               </HeroButton>
               {selected.evidenceMessageId && selected.sessionId && (
-                <Button
+                <HeroButton
                   className={styles.detailAction}
                   size="sm"
                   variant="ghost"
@@ -351,7 +347,7 @@ export function TopicMindMap({
                   }}
                 >
                   {t({ en: 'View this explanation', zh: '查看这次解释' })}
-                </Button>
+                </HeroButton>
               )}
               {selected.sessionId && (
                 <Link

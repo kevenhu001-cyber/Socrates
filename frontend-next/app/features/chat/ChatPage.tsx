@@ -149,7 +149,6 @@ import composerUi from './composerUi.module.css';
 
 const sendButtonClass = buttonVariants({
   isIconOnly: true,
-  size: 'lg',
   className: styles.sendButton,
 });
 
@@ -334,7 +333,6 @@ function ThreadHeader({
   const workspaceButton = (
     <IconButton
       ref={mobile ? undefined : workspaceTriggerRef}
-      className={styles.workspaceTrigger}
       label={workspaceLabel}
       tooltip={workspaceLabel}
       aria-expanded={workspaceOpen}
@@ -437,7 +435,6 @@ function ThreadHeader({
           <span className={styles.mobileThreadTrail}>
             {showShare && (
               <IconButton
-                className={styles.threadShare}
                 label={shareLabel}
                 tooltip={shareLabel}
                 onClick={showShare}
@@ -454,6 +451,7 @@ function ThreadHeader({
   }
   return (
     <header className={styles.threadHeader} data-chat-header>
+      {!modeLocked && <ChatModeSwitch className={styles.headerModeSwitch} />}
       {!session && (
         <div
           className={['flex items-center', styles.threadActions].filter(Boolean).join(' ')}
@@ -526,7 +524,6 @@ function ThreadHeader({
             {outputsButton}
             {showShare && (
               <IconButton
-                className={styles.threadShare}
                 label={shareLabel}
                 tooltip={shareLabel}
                 onClick={showShare}
@@ -883,7 +880,6 @@ function ConversationBody({
             {isEmpty ? (
               home && (
                 <div className={styles.home}>
-                  <ChatModeSwitch className={styles.homeModeSwitch} />
                   <HomeTitle signedIn />
                 </div>
               )
@@ -1042,7 +1038,7 @@ function CanvasPanel({
       />
       {saveError && <Alert color="red">{saveError.message}</Alert>}
       {saved && (
-        <output className={['text-sm', 'scTextSuccess'].filter(Boolean).join(' ')}>
+        <output className="text-sm text-success">
           {t({ en: 'Saved to your library.', zh: '已存入资料空间。' })}
         </output>
       )}
@@ -1233,11 +1229,11 @@ function QueueBanner({
   const pendingText = (item: QueuedPrompt) =>
     item.text.trim() || item.attachments[0]?.name || t({ en: 'Attachment', zh: '附件' });
   return (
-    <Disclosure className={`${styles.queueBanner} ${composerUi.queue}`} data-slot="queue">
+    <Disclosure className={composerUi.queue} data-slot="queue">
       <div className={composerUi.queueHead}>
         <Disclosure.Trigger className={composerUi.queueTrigger}>
           <StackIcon size={16} aria-hidden />
-          <output className={styles.queueLabel}>
+          <output className={composerUi.queueLabel}>
             <span>{t({ en: `${count} queued`, zh: `${count} 条排队` })}</span>
             <strong dir="auto">{pendingText(head)}</strong>
           </output>
@@ -1767,7 +1763,6 @@ function ConversationComposer({
         <ComposerPrimitive.Root
           className={styles.composer}
           data-composer-root
-          data-slot="input-group"
           ref={root}
           data-draft={Boolean(draft.trim() || attachmentCount) || undefined}
           data-layout={selectedConnectors.length > 0 || multilineDraft ? 'stacked' : undefined}
@@ -1788,11 +1783,7 @@ function ConversationComposer({
           }}
         >
           <ComposerAttachmentList uploads={conversation.uploads} queueing={conversation.running} />
-          <div
-            className={styles.addControl}
-            data-slot="input-group-addon"
-            data-align="inline-start"
-          >
+          <div className={styles.addControl} data-align="inline-start">
             <AttachmentMenu
               addLibraryFile={addLibraryFile}
               userId={userId}
@@ -1843,7 +1834,6 @@ function ConversationComposer({
             )}
             <ComposerPrimitive.Input
               {...slash.inputProps}
-              data-slot="input-group-control"
               minRows={1}
               maxRows={expandedComposer || multilineDraft ? undefined : draft ? 8 : 1}
               placeholder={project && !draft ? '' : composerPlaceholder}
@@ -1961,11 +1951,7 @@ function ConversationComposer({
               }
             />
           </div>
-          <div
-            className={`${styles.sendControl} ${composerUi.sendActions}`}
-            data-slot="input-group-addon"
-            data-align="inline-end"
-          >
+          <div className={`${styles.sendControl} ${composerUi.sendActions}`} data-align="inline-end">
             <AuiIf
               condition={(state) => state.thread.isRunning || Boolean(state.composer.submission)}
             >
@@ -2301,15 +2287,9 @@ function AttachmentMenu({
   );
   const uploadShortcut =
     typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘U' : 'Ctrl+U';
-  const menuRow = (
-    icon: ReactNode,
-    label: string,
-    hint?: string,
-    trailing?: ReactNode,
-    tint?: string,
-  ) => (
+  const menuRow = (icon: ReactNode, label: string, hint?: string, trailing?: ReactNode) => (
     <span className={menuStyles.menuRow}>
-      <span className={menuStyles.menuIcon} aria-hidden="true" data-tint={tint}>
+      <span className={menuStyles.menuIcon} aria-hidden="true">
         {icon}
       </span>
       <span className={menuStyles.menuRowTitle} title={hint}>
@@ -2349,8 +2329,6 @@ function AttachmentMenu({
           ),
           t(item.label),
           'hint' in item ? t(item.hint) : undefined,
-          undefined,
-          item.id,
         )}
       </Menu.RadioItem>
     );
@@ -2378,8 +2356,6 @@ function AttachmentMenu({
         mobile ? <ResearchTelescopeColorIcon size={20} /> : <ResearchIcon size={20} />,
         t({ en: 'Deep research', zh: '深度调研' }),
         t({ en: 'Get a detailed report', zh: '获取详细报告' }),
-        undefined,
-        'research',
       )}
     </Menu.CheckboxItem>
   );
@@ -2729,7 +2705,7 @@ function ShareConversation({
                   <Menu.Item
                     leftSection={<TrashIcon size={16} />}
                     disabled={busy}
-                    className="scTextDanger"
+                    className="text-danger"
                     onClick={() => change.mutate(false)}
                   >
                     {t({ en: 'Revoke link', zh: '撤销链接' })}
@@ -2751,7 +2727,6 @@ function ShareConversation({
           share.data && (
             <>
               <Radio.Group
-                className={styles.shareVisibility}
                 label={t({ en: 'Link access', zh: '链接访问权限' })}
                 value={visibility}
                 onChange={(value) => chooseVisibility(value)}

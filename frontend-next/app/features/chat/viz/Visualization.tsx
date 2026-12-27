@@ -224,6 +224,7 @@ export function ChartStage({
   const host = useRef<HTMLDivElement>(null);
   const [chart, setChart] = useState<EChartsType | null>(null);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
   const dark = useResolvedAppearance() === 'dark';
   const staticMotion = useMediaQuery('(prefers-reduced-motion: reduce), (forced-colors: active)');
   const painted = useRef(false);
@@ -270,7 +271,7 @@ export function ChartStage({
       stopMath?.();
       instance?.dispose();
     };
-  }, [renderer]);
+  }, [renderer, attempt]);
 
   useEffect(() => {
     if (!chart || chart.isDisposed()) return;
@@ -463,9 +464,25 @@ export function ChartStage({
         </FigureStatus>
       )}
       {phase === 'error' && (
-        <FigureStatus pending={false} className={styles.chartStageStatus}>
-          {t({ en: 'This chart could not be drawn.', zh: '该图表无法绘制。' })}
-        </FigureStatus>
+        <div className={styles.vizFail}>
+          <FigureFailureRow
+            actions={
+              <HeroButton
+                variant="ghost"
+                size="sm"
+                onPress={() => {
+                  painted.current = false;
+                  setPhase('loading');
+                  setAttempt((value) => value + 1);
+                }}
+              >
+                {t({ en: 'Retry', zh: '重试' })}
+              </HeroButton>
+            }
+          >
+            {t({ en: 'This chart could not be drawn.', zh: '该图表无法绘制。' })}
+          </FigureFailureRow>
+        </div>
       )}
     </div>
   );

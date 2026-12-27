@@ -130,7 +130,6 @@
     max-height: none;
     margin-block-start: 0;
     translate: none;
-    border: 0 !important;
   }
   .paletteHeader {
     padding: 0 12px 0 24px;
@@ -141,15 +140,7 @@
   .paletteClose {
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
-  }
-}
-
-@media (max-width: 47.999em) {
-  .paletteClose {
     min-width: var(--sc-control-touch);
     min-height: var(--sc-control-touch);
-  }
-  .paletteSheet {
-    margin-block-start: 0;
   }
 }

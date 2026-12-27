@@ -88,8 +88,8 @@ function Drawing({
     if (frame) {
       const theme = getComputedStyle(frame);
       root.style.setProperty('--viz-ink', theme.color);
-      root.style.setProperty('--drawing-paper', theme.getPropertyValue('--sc-canvas'));
-      root.style.setProperty('--viz-muted', theme.getPropertyValue('--sc-dimmed'));
+      root.style.setProperty('--drawing-paper', theme.getPropertyValue('--background'));
+      root.style.setProperty('--viz-muted', theme.getPropertyValue('--muted'));
       root.style.setProperty('--viz-line', theme.getPropertyValue('--border'));
       root.style.setProperty('--viz-accent', theme.getPropertyValue('--sc-chart-primary'));
     }

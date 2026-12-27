@@ -288,7 +288,6 @@ export function ModelsSettingsSection() {
                         <IconButton
                           compact
                           variant="danger-soft"
-                          className={styles.quietDanger}
                           label={t({ en: 'Delete provider', zh: '删除服务商' })}
                           onClick={() => {
                             setActionError(null);
@@ -361,7 +360,7 @@ export function ModelsSettingsSection() {
                     {saveImage.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                     <span className={styles.modelSaveLabel}>
                       <span aria-hidden={imageSaved}>{t({ en: 'Save', zh: '保存' })}</span>
-                      <span aria-hidden={!imageSaved} className="scTextSuccess">
+                      <span aria-hidden={!imageSaved} className="text-success">
                         {t({ en: 'Saved', zh: '已保存' })}
                       </span>
                     </span>

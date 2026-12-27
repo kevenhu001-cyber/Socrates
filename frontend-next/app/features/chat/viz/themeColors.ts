@@ -1,9 +1,9 @@
 import type { VizColors } from './options';
 
-/* One source for resolving theme roles into engines and sandboxed documents.
-   The literals below are first-paint/SSR fallbacks only; every runtime read
-   prefers the CSS custom properties in app/theme.css so light and dark
-   palettes stay aligned. */
+/* One source for resolving HeroUI theme roles into engines and sandboxed
+   documents. The literals below are first-paint/SSR fallbacks only; every
+   runtime read prefers the CSS custom properties so light and dark palettes
+   stay aligned. */
 
 export type VizFrameColors = {
   bg: string;
@@ -66,11 +66,11 @@ function panelFallback(dark: boolean) {
 
 export function chartPalette(dark: boolean): VizColors {
   return {
-    text: readThemeColor('--sc-text', pick(FALLBACK.text, dark)),
-    muted: readThemeColor('--sc-dimmed', pick(FALLBACK.muted, dark)),
+    text: readThemeColor('--foreground', pick(FALLBACK.text, dark)),
+    muted: readThemeColor('--muted', pick(FALLBACK.muted, dark)),
     line: readThemeColor('--border', pick(FALLBACK.line, dark)),
     grid: readThemeColor('--separator', pick(FALLBACK.grid, dark)),
-    surface: readThemeColor('--sc-panel', panelFallback(dark)),
+    surface: readThemeColor('--surface', panelFallback(dark)),
     primary: readThemeColor('--sc-chart-primary', pick(FALLBACK.primary, dark)),
     secondary: readThemeColor('--sc-data-2', pick(FALLBACK.secondary, dark)),
     comparison: readThemeColor('--sc-data-3', pick(FALLBACK.comparison, dark)),

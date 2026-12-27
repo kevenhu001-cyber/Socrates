@@ -142,7 +142,6 @@
 }
 .addCommentButton {
   margin-inline-start: 0.125rem;
-  border-inline-start: 1px solid var(--separator);
 }
 :is(.addCommentButton, .zoomControl):is(:hover, [aria-expanded='true']),
 .smallPill > [data-selected] {

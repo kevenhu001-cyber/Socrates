@@ -72,7 +72,7 @@
   margin: 0;
   overflow: auto;
   padding: 1rem;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-xl);
   background: var(--surface-secondary);
   white-space: pre-wrap;

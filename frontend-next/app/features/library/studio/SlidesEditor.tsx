@@ -717,7 +717,6 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
                 <HeroButton
                   variant="secondary"
                   size="sm"
-                  className={styles.presentButton}
                   aria-label={t({ en: 'Present', zh: '演示' })}
                 >
                   <PlayIcon size={17} />

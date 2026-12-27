@@ -18,7 +18,7 @@
 .files[data-grouped] {
   gap: 0;
   overflow: hidden;
-  border: 1px solid var(--separator);
+  border: 0;
   border-radius: var(--radius-xl);
   background: var(--surface);
 }
@@ -29,7 +29,7 @@
   background: transparent;
 }
 .files[data-grouped] .tile + .tile {
-  border-block-start: 1px solid var(--separator);
+  border-block-start: 0;
 }
 .files[data-grouped] .tile .open {
   border-radius: 0;

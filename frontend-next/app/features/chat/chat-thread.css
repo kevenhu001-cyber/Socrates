@@ -195,7 +195,7 @@
 .viewport[data-empty] {
   justify-content: safe center;
   gap: clamp(21px, 2.35vw, 32px);
-  padding-block: var(--sc-view-gutter) clamp(4rem, 12dvh, 8rem);
+  padding-block: var(--sc-view-gutter) clamp(6rem, 22dvh, 13rem);
 }
 
 .home,
@@ -203,7 +203,7 @@
 .historySkeleton,
 .footer {
   box-sizing: border-box;
-  width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-chat-width, var(--sc-content-width)));
+  width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-content-width));
   margin-inline: auto;
 }
 
@@ -214,10 +214,6 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-}
-
-.home:empty {
-  display: none;
 }
 
 .guestHome {
@@ -263,15 +259,27 @@
   text-wrap: balance;
 }
 
-.homeModeSwitch {
-  width: 186px;
-  margin-block-end: 1.5rem;
+.headerModeSwitch {
+  grid-column: 1 / 4;
+  justify-self: center;
+  width: min(11.5rem, 100%);
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--surface-shadow);
 }
 
-@media (max-width: 47.999em) {
-  .homeModeSwitch {
-    display: none;
-  }
+/* Mode is navigation state, not a committed accent action. Keep both the
+   desktop header control and the phone shell control on neutral HeroUI fills. */
+[data-chat-mode-switch] button {
+  --toggle-button-bg: transparent;
+  --toggle-button-bg-hover: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --toggle-button-bg-pressed: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --toggle-button-bg-selected: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --toggle-button-bg-selected-hover: color-mix(in srgb, var(--foreground) 13%, transparent);
+  --toggle-button-bg-selected-pressed: color-mix(in srgb, var(--foreground) 13%, transparent);
+  --toggle-button-fg: var(--muted);
+  --toggle-button-fg-selected: var(--foreground);
 }
 
 .composeArea {

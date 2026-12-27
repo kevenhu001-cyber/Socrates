@@ -40,15 +40,11 @@
   margin-inline-start: auto;
   margin-block: 0.375rem 0;
   padding: 0.25rem 0.25rem 0.25rem 0.7rem;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 999px;
   box-shadow: var(--overlay-shadow);
   --chat-glass-base: var(--surface);
   background-color: var(--chat-glass-base);
-}
-
-.findBar:focus-within {
-  border-color: var(--muted);
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
@@ -130,18 +126,14 @@
 }
 
 .userMessage {
-  /* The user's own turn carries the semantic accent tint; find highlights
-     share the bubble ink. */
-  --sc-find-ink: var(--sc-user-bubble-ink);
   width: fit-content;
   max-width: min(70%, 42rem);
   margin-inline-start: auto;
   padding: 0.625rem 1rem;
   line-height: 1.5;
-  /* Matches the 22px bubble radius of the conversational reference. */
-  border-radius: 22px;
-  background: var(--sc-user-bubble);
-  color: var(--sc-user-bubble-ink);
+  border-radius: var(--radius-3xl);
+  background: var(--default);
+  color: var(--foreground);
   font-size: 1rem;
   white-space: pre-wrap;
 }
@@ -610,7 +602,7 @@
   margin: 0;
   padding: 0.875rem 1rem;
   border-radius: var(--radius-xl);
-  background: var(--sc-code);
+  background: var(--surface-secondary);
   color: var(--foreground);
   font-family: var(--font-mono);
   font-size: 0.875rem;
@@ -960,7 +952,7 @@
   inline-size: 18px;
   block-size: 18px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 50%;
   color: var(--muted);
   font-size: 0.75rem;
@@ -974,7 +966,7 @@
 }
 .sourcesPopover.sourcesPopover {
   padding: 0.375rem;
-  border: 1px solid var(--separator);
+  border: 0;
   border-radius: var(--radius-xl);
   background: var(--overlay);
   box-shadow: var(--overlay-shadow);

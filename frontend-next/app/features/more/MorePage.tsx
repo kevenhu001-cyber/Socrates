@@ -1,23 +1,28 @@
 import { Button as HeroButton } from '@heroui/react/button';
-import type { ReactElement } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router';
 import { useLanguage } from '../../lib/language';
-import { ChevronRightIcon, GearIcon, SearchIcon } from '../../ui/icons';
+import {
+  ChevronRightIcon,
+  ExamsIcon,
+  GearIcon,
+  LibraryIcon,
+  PluginsIcon,
+  ProjectsIcon,
+  ScheduledIcon,
+  SearchIcon,
+  type UiIcon,
+} from '../../ui/icons';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { DirectoryHeader } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
-import { ExamsGlyph, LibraryGlyph, PluginsGlyph, ProjectsGlyph, ScheduledGlyph } from './moreIcons';
 import styles from './more.module.css';
 
 type MoreItem = {
   path: string;
   title: { en: string; zh: string };
   description: { en: string; zh: string };
-  Glyph: () => ReactElement;
+  Glyph: UiIcon;
 };
-
-/* Desktop reads as a directory index like the other sections; the phone keeps
-   the reference launcher grid with its artwork glyphs. */
 const items: MoreItem[] = [
   {
     path: '/library',
@@ -26,7 +31,7 @@ const items: MoreItem[] = [
       en: 'Files you uploaded and artifacts generated in chats.',
       zh: '已上传的文件和对话中生成的产物。',
     },
-    Glyph: LibraryGlyph,
+    Glyph: LibraryIcon,
   },
   {
     path: '/projects',
@@ -35,7 +40,7 @@ const items: MoreItem[] = [
       en: 'Group related chats and keep instructions in one place.',
       zh: '把相关对话分组，并将指令集中保存。',
     },
-    Glyph: ProjectsGlyph,
+    Glyph: ProjectsIcon,
   },
   {
     path: '/plugins',
@@ -44,7 +49,7 @@ const items: MoreItem[] = [
       en: 'Connect apps and let Socrates use their tools.',
       zh: '连接应用，让 Socrates 使用它们的工具。',
     },
-    Glyph: PluginsGlyph,
+    Glyph: PluginsIcon,
   },
   {
     path: '/exam',
@@ -53,7 +58,7 @@ const items: MoreItem[] = [
       en: 'Generate a practice exam and review saved answers.',
       zh: '生成练习考试并复习已保存的答案。',
     },
-    Glyph: ExamsGlyph,
+    Glyph: ExamsIcon,
   },
   {
     path: '/scheduled',
@@ -62,7 +67,7 @@ const items: MoreItem[] = [
       en: 'Plan a recurring task and let Socrates run it.',
       zh: '安排重复任务，让 Socrates 自动执行。',
     },
-    Glyph: ScheduledGlyph,
+    Glyph: ScheduledIcon,
   },
   {
     path: '/settings',
@@ -71,7 +76,7 @@ const items: MoreItem[] = [
       en: 'Appearance, language, models and privacy.',
       zh: '外观、语言、模型与隐私。',
     },
-    Glyph: () => <GearIcon size={32} aria-hidden />,
+    Glyph: GearIcon,
   },
 ];
 
@@ -89,7 +94,7 @@ export default function MorePage() {
         {items.map((item) => (
           <Link key={item.path} to={item.path} prefetch="intent" className={styles.row}>
             <span className={styles.icon}>
-              <item.Glyph />
+              <item.Glyph size={22} aria-hidden />
             </span>
             <span className={styles.text}>
               <span className={styles.title}>{t(item.title)}</span>

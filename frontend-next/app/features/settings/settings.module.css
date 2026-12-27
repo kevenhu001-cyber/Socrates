@@ -169,7 +169,7 @@
   min-width: 0;
   min-height: 0;
   background: var(--background);
-  border-inline-start: 1px solid var(--border);
+  border-inline-start: 0;
   overflow: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
@@ -184,9 +184,6 @@
 .accountSettings {
   display: grid;
   gap: var(--settings-section-gap);
-}
-.accountSettings .preferenceGroup {
-  border-block-start: 1px solid var(--separator);
 }
 .accountSettings .preference {
   min-block-size: 3.5rem;
@@ -217,12 +214,11 @@
   display: grid;
   gap: 0.625rem;
   padding: 0.75rem 0.875rem;
-  border: 1px solid var(--separator);
   border-radius: var(--radius-xl);
   background: var(--surface-secondary);
 }
 /* One calm list: the active connection first, then every saved provider,
-   separated by hairlines instead of cards-in-cards. */
+   on plain rows instead of cards-in-cards. */
 .providerList {
   display: grid;
   gap: 2px;
@@ -232,13 +228,11 @@
   align-items: center;
   gap: 0.625rem;
   padding-block: 0.625rem;
-  border-block-end: 1px solid var(--separator);
 }
 .providerRow[data-current] {
   background: var(--surface-secondary);
   margin-inline: calc(-1 * 0.625rem);
   padding-inline: 0.625rem;
-  border-block-end-color: transparent;
   border-radius: var(--field-radius);
 }
 .providerCopy {
@@ -329,13 +323,9 @@
 .modelCard[data-preferences] {
   padding-block: 0;
   gap: 0;
-  border-color: transparent;
 }
 .modelCard[data-preferences] .preference {
   min-block-size: 3.5rem;
-}
-.modelCard[data-preferences] .preference ~ .preference {
-  border-block-start: 1px solid var(--separator);
 }
 .modelCard[data-preferences] > .status {
   padding-block-end: 0.625rem;
@@ -397,21 +387,8 @@
 .preference {
   flex-wrap: wrap;
 }
-.preferenceGroup {
-  border-block-start: 0;
-}
 .preferenceGroup > p {
   margin-block-start: 0.875rem;
-}
-.preferenceGroup .preference:not(:last-child)::after,
-.record:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  height: 1px;
-  background: var(--border);
-  pointer-events: none;
 }
 .preferenceCopy {
   flex: 1 1 9rem;
@@ -623,8 +600,8 @@
 .readingPreview {
   margin: 0;
   padding: 1rem 1.25rem 1.25rem;
-  border: 1px solid var(--separator);
   border-radius: var(--radius-xl);
+  background: var(--surface);
 }
 .readingPreview figcaption {
   color: var(--muted);
@@ -656,9 +633,6 @@
   border-radius: var(--radius-2xl);
   background: var(--default);
   color: var(--foreground, inherit);
-}
-.advanced {
-  border-block: 1px solid var(--separator);
 }
 .advanced > summary {
   display: flex;
@@ -759,14 +733,6 @@
     padding-inline: 0.875rem;
     font-size: 1rem;
   }
-  .tab + .tab::before {
-    content: '';
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline: 2.625rem 0.875rem;
-    border-block-start: 1px solid var(--separator);
-    pointer-events: none;
-  }
   .categoryChevron {
     display: block;
     margin-inline-start: auto;
@@ -777,23 +743,9 @@
   }
   .panel {
     padding-block-start: 20px;
-    border: 0;
-    border-radius: 0;
-    background: var(--background);
   }
   .pageIntro {
     margin-block-end: 1.5rem;
-  }
-  .preferenceGroup {
-    border-block-start: 0;
-    border-radius: 0;
-    background: transparent;
-  }
-  .preferenceGroup .preference,
-  .preferenceGroup .record {
-    gap: 4px 24px;
-    padding: 12px 0;
-    padding-inline: 0;
   }
   .preferenceCopy {
     flex: 1 1 0;
@@ -808,19 +760,6 @@
   .preferenceTitle {
     font-weight: 500;
     line-height: 20px;
-  }
-  .preferenceGroup .preference ~ .preference,
-  .preferenceGroup .record + .record {
-    position: relative;
-    border-block-start: 0;
-  }
-  .preferenceGroup .preference ~ .preference::before,
-  .preferenceGroup .record + .record::before {
-    content: none;
-  }
-  .preferenceGroup > p,
-  .preferenceGroup > .status {
-    padding-inline: 0;
   }
   .preferenceControl:has(.nameEdit, .modelForm) {
     inline-size: 100%;

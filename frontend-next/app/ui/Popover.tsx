@@ -1,4 +1,3 @@
-import { Button as HeroButton } from '@heroui/react/button';
 import { Popover as HeroPopover } from '@heroui/react/popover';
 import { OverlayTriggerStateContext } from 'react-aria-components/Dialog';
 import { PopoverContext as RACPopoverContext } from 'react-aria-components/Popover';
@@ -20,16 +19,16 @@ import {
 import { Button } from '@heroui/react/button';
 import { IconButton } from './IconButton';
 import { overlayPlacement } from './Menu';
+import { scheduleStalledOverlayReveal } from './stalledOverlay';
 
 const Context = createContext<
   Pick<
     ComponentProps<typeof HeroPopover.Content>,
     'placement' | 'offset' | 'crossOffset' | 'style' | 'isKeyboardDismissDisabled' | 'isNonModal'
-  > & { overlayElement?: RefObject<HTMLDivElement | null> }
+  > & { opened?: boolean; overlayElement?: RefObject<HTMLDivElement | null> }
 >({});
 
 type RACPopoverContextValue = {
-  id?: string;
   triggerRef?: { current: Element | null };
   'aria-labelledby'?: string;
 };
@@ -41,16 +40,13 @@ function NonModalDismiss() {
     | null
     | undefined;
   const triggerRef = popoverContext?.triggerRef;
-  const overlayId = popoverContext?.id;
   const overlayElement = use(Context).overlayElement;
   useEffect(() => {
     if (!state?.isOpen) return undefined;
     const closeOutside = (target: EventTarget | null) => {
       if (!(target instanceof Node)) return;
       if (triggerRef?.current?.contains(target)) return;
-      const overlay =
-        overlayElement?.current ?? (overlayId ? document.getElementById(overlayId) : null);
-      if (overlay?.contains(target)) return;
+      if (overlayElement?.current?.contains(target)) return;
       state.close();
     };
     const onPointerDown = (event: PointerEvent) => closeOutside(event.target);
@@ -61,22 +57,8 @@ function NonModalDismiss() {
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('focusin', onFocusIn, true);
     };
-  }, [state, triggerRef, overlayElement, overlayId]);
+  }, [state, triggerRef, overlayElement]);
   return null;
-}
-
-function InitialFocus() {
-  const marker = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const dialog = marker.current?.closest('[role="dialog"]');
-    const target = dialog?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)');
-    if (!target) return;
-    const frame = requestAnimationFrame(() => {
-      if (target.isConnected) target.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  return <span hidden ref={marker} />;
 }
 
 function Root({
@@ -113,6 +95,7 @@ function Root({
         },
         isKeyboardDismissDisabled: !closeOnEscape,
         isNonModal: true,
+        opened,
         overlayElement,
       }}
     >
@@ -152,17 +135,27 @@ function Content({
     | null
     | undefined;
   const triggerRef = popoverContext?.triggerRef;
-  const { overlayElement, ...contentContext } = context;
+  const { overlayElement, opened, ...contentContext } = context;
+  useEffect(
+    () => scheduleStalledOverlayReveal(() => overlayElement?.current ?? null, opened === true),
+    [opened, overlayElement],
+  );
   const setOverlayElement = useCallback(
     (node: HTMLDivElement | null) => {
       if (overlayElement) overlayElement.current = node;
       if (typeof ref === 'function') ref(node);
-      else if (ref && typeof ref === 'object') {
-        (ref as { current: HTMLDivElement | null }).current = node;
-      }
+      else if (ref) ref.current = node;
     },
     [overlayElement, ref],
   );
+  const focusAutofocus = useCallback((dialog: HTMLElement | null) => {
+    const target = dialog?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)');
+    if (!target) return undefined;
+    const frame = requestAnimationFrame(() => {
+      if (target.isConnected) target.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   return (
     <HeroPopover.Content
       {...contentContext}
@@ -174,20 +167,17 @@ function Content({
       }}
     >
       <section
+        ref={focusAutofocus}
         role="dialog"
         aria-label={label}
         aria-labelledby={label ? undefined : popoverContext?.['aria-labelledby']}
         tabIndex={-1}
+        onKeyDown={onKeyDown}
+        onKeyDownCapture={onKeyDownCapture}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
       >
-        <InitialFocus />
-        <div
-          onKeyDown={onKeyDown}
-          onKeyDownCapture={onKeyDownCapture}
-          onMouseEnter={onMouseEnter}
-          onMouseLeave={onMouseLeave}
-        >
-          {children}
-        </div>
+        {children}
       </section>
     </HeroPopover.Content>
   );
@@ -204,13 +194,11 @@ function Target({ children }: { children: ReactElement }) {
     (node: Element | null) => {
       if (triggerRef) triggerRef.current = node;
       if (typeof childRef === 'function') childRef(node);
-      else if (childRef && typeof childRef === 'object') {
-        (childRef as { current: Element | null }).current = node;
-      }
+      else if (childRef) childRef.current = node;
     },
     [childRef, triggerRef],
   );
-  const isButtonLike = children.type === Button || children.type === HeroButton || children.type === IconButton;
+  const isButtonLike = children.type === Button || children.type === IconButton;
   if (isButtonLike) return children;
   return cloneElement(children, { ref: mergedRef } as Partial<typeof children.props>);
 }

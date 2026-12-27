@@ -5,7 +5,8 @@ import type { VizSpec } from './spec';
 import { installVisualizationMath } from './typesetMath';
 import { VIZ_FONT_FAMILY } from './options';
 import { chartPalette } from './themeColors';
-import { FigureStatus } from './FigureCard';
+import { FigureStatus, FigureFailure } from './FigureCard';
+import { Button as HeroButton } from '@heroui/react/button';
 import styles from '../chat.module.css';
 
 /* Minimal Plotly surface: only the calls the paper_chart renderer makes.
@@ -46,6 +47,7 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
   const host = useRef<HTMLDivElement>(null);
   const t = useLanguage();
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
   const dark = useResolvedAppearance() === 'dark';
 
   useEffect(() => {
@@ -156,7 +158,7 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
         /* empty-catch: intentional — the Plotly element is already gone */
       }
     };
-  }, [dark, spec]);
+  }, [dark, spec, attempt]);
 
   return (
     <div className={styles.chartViewport}>
@@ -167,13 +169,31 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
         data-render-pending={phase !== 'ready' || undefined}
         aria-label={spec.accessibilitySummary || spec.title || undefined}
       />
-      {phase !== 'ready' && (
-        <FigureStatus pending={phase === 'loading'} className={styles.chartStageStatus}>
-          {phase === 'loading'
-            ? t({ en: 'Drawing chart…', zh: '正在绘制图表…' })
-            : t({ en: 'This chart could not be drawn.', zh: '该图表无法绘制。' })}
-        </FigureStatus>
-      )}
+      {phase !== 'ready' &&
+        (phase === 'loading' ? (
+          <FigureStatus className={styles.chartStageStatus}>
+            {t({ en: 'Drawing chart…', zh: '正在绘制图表…' })}
+          </FigureStatus>
+        ) : (
+          <div className={styles.vizFail}>
+            <FigureFailure
+              actions={
+              <HeroButton
+                variant="ghost"
+                size="sm"
+                onPress={() => {
+                  setPhase('loading');
+                  setAttempt((value) => value + 1);
+                }}
+              >
+                {t({ en: 'Retry', zh: '重试' })}
+              </HeroButton>
+            }
+          >
+            {t({ en: 'This chart could not be drawn.', zh: '该图表无法绘制。' })}
+          </FigureFailure>
+          </div>
+        ))}
     </div>
   );
 }

@@ -1,0 +1,509 @@
+"use strict";
+import { jsx, jsxs } from "react/jsx-runtime";
+import { Spinner as HeroSpinner } from "@heroui/react/spinner";
+import { Button as HeroButton } from "@heroui/react/button";
+import { Typography } from "@heroui/react/typography";
+import { DirectoryEmpty, DirectoryHeader } from "../workspace/DirectoryFrame";
+import { ButtonLink } from "../../ui/Button";
+import { Alert } from "../../ui/Alert";
+import { Checkbox } from "../../ui/ChoiceControls";
+import { Select } from "../../ui/Select";
+import { TextInput, Textarea } from "../../ui/Fields";
+import directory from "../workspace/directory.module.css";
+import {
+  detectExamLanguage,
+  EXAM_DIFFICULTIES,
+  EXAM_QUESTION_TYPES,
+  examGenerationPrompt,
+  examPromptTypes,
+  parseExamQuestionResponse
+} from "@socrates/core/examModel";
+import { NumberInput } from "../../ui/NumberInput";
+import { Progress } from "../../ui/Status";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { ApiError, api, apiResponse } from "../../lib/api";
+import { useLanguage } from "../../lib/language";
+import { useAccount } from "../auth/session";
+import { ModelSelector, useModels } from "../chat/models";
+import { createChatStream } from "../chat/transport";
+import { ExamSheet } from "./ExamSheet";
+import { readExamContext } from "./examContext";
+import { AlertIcon, ExamsIcon } from "../../ui/icons";
+import { Spinner } from "../../ui/Spinner";
+import styles from "./exam.module.css";
+const labels = {
+  "multiple-choice": { en: "Multiple choice", zh: "\u9009\u62E9\u9898" },
+  "fill-blank": { en: "Fill in the blank", zh: "\u586B\u7A7A\u9898" },
+  "short-answer": { en: "Short answer", zh: "\u7B80\u7B54\u9898" },
+  beginner: { en: "Beginner", zh: "\u5165\u95E8" },
+  intermediate: { en: "Intermediate", zh: "\u4E2D\u7EA7" },
+  hard: { en: "Advanced", zh: "\u8FDB\u9636" },
+  expert: { en: "Expert", zh: "\u4E13\u5BB6" }
+};
+export default function ExamPage() {
+  const { examId } = useParams();
+  const location = useLocation();
+  const t = useLanguage();
+  const account = useAccount();
+  if (account.isPending)
+    return /* @__PURE__ */ jsx("div", { className: "flex items-center justify-center", style: { padding: "2rem" }, children: /* @__PURE__ */ jsx(
+      Spinner,
+      {
+        size: 28,
+        label: t({ en: "Loading account", zh: "\u6B63\u5728\u52A0\u8F7D\u8D26\u6237" }),
+        delayed: false
+      }
+    ) });
+  if (!account.data)
+    return /* @__PURE__ */ jsx("div", { className: "flex items-center justify-center", style: { padding: "2rem" }, children: /* @__PURE__ */ jsx(
+      ButtonLink,
+      {
+        as: Link,
+        to: `/sign-in?next=${encodeURIComponent(examId ? `/exam/${examId}` : "/exam")}`,
+        children: t({ en: "Sign in to open exams", zh: "\u767B\u5F55\u540E\u8BBF\u95EE\u8003\u8BD5" })
+      }
+    ) });
+  return examId ? /* @__PURE__ */ jsx(SavedExam, { id: examId, userId: account.data.id }, examId) : /* @__PURE__ */ jsx(
+    ExamSetup,
+    {
+      userId: account.data.id,
+      context: readExamContext(location.state)
+    },
+    location.key
+  );
+}
+function saveExam(examData, signal, existing) {
+  return api("/api/v2/sessions", {
+    method: "POST",
+    signal,
+    body: JSON.stringify({
+      id: existing?.id,
+      kind: "exam",
+      mode: existing?.mode ?? "chat",
+      phase: "chat",
+      topic: examData.topic,
+      title: examData.topic,
+      domain: examData.topic,
+      examData
+    })
+  });
+}
+function SavedExam({ id, userId }) {
+  const t = useLanguage();
+  const client = useQueryClient();
+  const queryKey = ["exam", userId, id];
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => api(
+      `/api/v2/sessions/${encodeURIComponent(id)}?tail=1`,
+      { signal }
+    )
+  });
+  const save = useMutation({
+    mutationFn: (data) => saveExam(data, void 0, { id, mode: query.data?.mode ?? "chat" }),
+    onSuccess: (_response, examData) => {
+      client.setQueryData(
+        queryKey,
+        (previous) => previous ? { ...previous, examData } : previous
+      );
+      void client.invalidateQueries({ queryKey: ["sessions", userId] });
+    }
+  });
+  if (query.isPending)
+    return /* @__PURE__ */ jsx("div", { className: "flex items-center justify-center", style: { padding: "2rem" }, children: /* @__PURE__ */ jsx(Spinner, { size: 28, label: t({ en: "Loading exam", zh: "\u6B63\u5728\u52A0\u8F7D\u8003\u8BD5" }), delayed: false }) });
+  if (!query.data?.examData) {
+    const failed = query.isError && !(query.error instanceof ApiError && query.error.status === 404);
+    return /* @__PURE__ */ jsxs("div", { className: directory.page, children: [
+      /* @__PURE__ */ jsx(DirectoryHeader, { title: t({ en: "Exam", zh: "\u8003\u8BD5" }) }),
+      failed ? /* @__PURE__ */ jsx(
+        Alert,
+        {
+          color: "red",
+          role: "alert",
+          icon: /* @__PURE__ */ jsx(AlertIcon, { size: 18 }),
+          title: t({ en: "Could not load the exam", zh: "\u65E0\u6CD5\u52A0\u8F7D\u8003\u8BD5" }),
+          children: /* @__PURE__ */ jsxs("div", { className: "flex flex-col", style: { gap: "0.5rem", alignItems: "flex-start" }, children: [
+            /* @__PURE__ */ jsx(Typography.Paragraph, { size: "sm", children: t({ en: "Please try loading the exam again.", zh: "\u8BF7\u91CD\u65B0\u52A0\u8F7D\u8003\u8BD5\u3002" }) }),
+            /* @__PURE__ */ jsxs(
+              HeroButton,
+              {
+                variant: "secondary",
+                size: "sm",
+                isPending: query.isFetching,
+                onPress: () => void query.refetch(),
+                children: [
+                  query.isFetching ? /* @__PURE__ */ jsx(HeroSpinner, { size: "sm", color: "current" }) : null,
+                  t({ en: "Retry", zh: "\u91CD\u8BD5" })
+                ]
+              }
+            )
+          ] })
+        }
+      ) : /* @__PURE__ */ jsx(
+        DirectoryEmpty,
+        {
+          icon: /* @__PURE__ */ jsx(ExamsIcon, { size: 24 }),
+          title: t({ en: "Exam not found", zh: "\u672A\u627E\u5230\u8003\u8BD5" }),
+          description: t({
+            en: "This exam may have been deleted, or the link may no longer work.",
+            zh: "\u8003\u8BD5\u53EF\u80FD\u5DF2\u5220\u9664\uFF0C\u6216\u94FE\u63A5\u5DF2\u5931\u6548\u3002"
+          }),
+          action: /* @__PURE__ */ jsx(ButtonLink, { as: Link, to: "/exam", variant: "tertiary", size: "lg", children: t({ en: "Back to exams", zh: "\u8FD4\u56DE\u8003\u8BD5" }) })
+        }
+      )
+    ] });
+  }
+  return /* @__PURE__ */ jsx(
+    ExamSheet,
+    {
+      exam: query.data.examData,
+      onSave: save.mutate,
+      saving: save.isPending,
+      error: save.error?.message
+    }
+  );
+}
+function ExamSetup({ userId, context }) {
+  const t = useLanguage();
+  const { model } = useModels();
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [topic, setTopic] = useState(context?.topic ?? "");
+  const [instructions, setInstructions] = useState(context?.instructions ?? "");
+  const [showContext, setShowContext] = useState(Boolean(context));
+  const [count, setCount] = useState(5);
+  const [difficulty, setDifficulty] = useState("intermediate");
+  const [types, setTypes] = useState(["multiple-choice", "fill-blank"]);
+  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState("");
+  const run = useRef(null);
+  const [generating, setGenerating] = useState(false);
+  const [partial, setPartial] = useState(null);
+  const [savingPartial, setSavingPartial] = useState(false);
+  useEffect(() => () => run.current?.abort.abort(), []);
+  async function generate(event) {
+    event.preventDefault();
+    if (!model || !topic.trim() || run.current || typeof count !== "number" || !types.length)
+      return;
+    const operation = { abort: new AbortController() };
+    run.current = operation;
+    setGenerating(true);
+    setProgress(0);
+    setError("");
+    setPartial(null);
+    const enabled = examPromptTypes(
+      types.filter(
+        (type) => EXAM_QUESTION_TYPES.some((known) => known === type)
+      )
+    );
+    const questions = [];
+    const lang = detectExamLanguage(topic);
+    try {
+      for (let index = 0; index < count; index++) {
+        if (operation.abort.signal.aborted) return;
+        const prompt = examGenerationPrompt({
+          topic: topic.trim(),
+          difficulty,
+          index,
+          count,
+          type: enabled[index % enabled.length],
+          lang,
+          instructions,
+          previousPrompts: questions.map((question2) => question2.prompt)
+        });
+        operation.stream = createChatStream(
+          {
+            providerId: model.id,
+            messages: [
+              { role: "system", content: `[Assistant mode instructions]
+${prompt}` },
+              { role: "user", content: `Generate question ${index + 1} now.` }
+            ]
+          },
+          { fetch: apiResponse, signal: operation.abort.signal }
+        );
+        const response = await operation.stream.result;
+        if (operation.abort.signal.aborted) return;
+        if (response.error) throw response.error;
+        const question = parseExamQuestionResponse(response.text, index);
+        if (!question)
+          throw new Error(
+            t({
+              en: `Question ${index + 1} could not be read.`,
+              zh: `\u65E0\u6CD5\u89E3\u6790\u7B2C ${index + 1} \u9053\u9898\u3002`
+            })
+          );
+        questions.push(question);
+        setPartial([...questions]);
+        setProgress((index + 1) / count * 100);
+      }
+      const saved = await saveExam(
+        {
+          topic: topic.trim(),
+          difficulty,
+          count,
+          lang,
+          types: enabled,
+          answers: {},
+          submitted: false,
+          generatedAt: Date.now(),
+          questions: questions.map((question) => ({
+            q: question.prompt,
+            type: question.type,
+            opts: question.options.map(({ letter, text }) => ({ letter, text })),
+            answer: question.answer,
+            answers: question.answers,
+            explanation: question.explanation
+          }))
+        },
+        operation.abort.signal
+      );
+      if (operation.abort.signal.aborted) return;
+      void client.invalidateQueries({ queryKey: ["sessions", userId] });
+      void navigate(`/exam/${encodeURIComponent(saved.id)}`);
+    } catch (err) {
+      if (!operation.abort.signal.aborted)
+        setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (run.current === operation) {
+        run.current = null;
+        setGenerating(false);
+      }
+    }
+  }
+  async function savePartialExam() {
+    if (!partial?.length || savingPartial) return;
+    setSavingPartial(true);
+    try {
+      const enabled = types.filter(
+        (type) => EXAM_QUESTION_TYPES.some((known) => known === type)
+      );
+      const saved = await saveExam({
+        topic: topic.trim(),
+        difficulty,
+        count: partial.length,
+        lang: detectExamLanguage(topic),
+        types: enabled,
+        answers: {},
+        submitted: false,
+        generatedAt: Date.now(),
+        questions: partial.map((question) => ({
+          q: question.prompt,
+          type: question.type,
+          opts: question.options.map(({ letter, text }) => ({ letter, text })),
+          answer: question.answer,
+          answers: question.answers,
+          explanation: question.explanation
+        }))
+      });
+      void client.invalidateQueries({ queryKey: ["sessions", userId] });
+      void navigate(`/exam/${encodeURIComponent(saved.id)}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingPartial(false);
+    }
+  }
+  return /* @__PURE__ */ jsx("div", { className: directory.page, children: /* @__PURE__ */ jsxs("div", { className: "flex flex-col", style: { gap: "1.25rem" }, children: [
+    /* @__PURE__ */ jsx(DirectoryHeader, { title: t({ en: "Create an exam", zh: "\u521B\u5EFA\u8003\u8BD5" }) }),
+    /* @__PURE__ */ jsxs("div", { className: styles.setup, children: [
+      /* @__PURE__ */ jsx("p", { className: styles.intro, children: t({
+        en: "Choose a topic and format. Completed exams are saved automatically.",
+        zh: "\u9009\u62E9\u4E3B\u9898\u548C\u9898\u578B\uFF0C\u751F\u6210\u5B8C\u6210\u540E\u81EA\u52A8\u4FDD\u5B58\u8003\u5377\u3002"
+      }) }),
+      showContext && context && /* @__PURE__ */ jsxs("div", { className: styles.context, children: [
+        /* @__PURE__ */ jsxs("div", { children: [
+          /* @__PURE__ */ jsx(Typography.Paragraph, { size: "sm", style: { fontWeight: 600 }, children: context.source === "review" ? t({ en: "From your focused review", zh: "\u6765\u81EA\u4E13\u6CE8\u590D\u4E60\u7684\u8584\u5F31\u9879" }) : context.source === "draft" ? t({ en: "From your chat draft", zh: "\u5DF2\u5E26\u5165\u5BF9\u8BDD\u8349\u7A3F" }) : t({ en: "From the latest reply", zh: "\u5DF2\u5E26\u5165\u6700\u8FD1\u7684\u56DE\u7B54" }) }),
+          /* @__PURE__ */ jsx(Typography.Paragraph, { size: "xs", color: "muted", children: context.shortened ? t({
+            en: "Only the first 2,000 characters were copied. Review before generating.",
+            zh: "\u4EC5\u5E26\u5165\u524D 2,000 \u5B57\u7B26\u3002\u53EF\u7F16\u8F91\uFF0C\u786E\u8BA4\u540E\u518D\u751F\u6210\u3002"
+          }) : t({ en: "Review and edit before generating.", zh: "\u53EF\u5148\u7F16\u8F91\uFF0C\u518D\u751F\u6210\u8003\u5377\u3002" }) })
+        ] }),
+        /* @__PURE__ */ jsx(
+          HeroButton,
+          {
+            variant: "ghost",
+            size: "sm",
+            type: "button",
+            isDisabled: generating,
+            onPress: () => {
+              if (topic === context.topic) setTopic("");
+              if (instructions === context.instructions) setInstructions("");
+              setShowContext(false);
+            },
+            children: t({ en: "Clear imported text", zh: "\u6E05\u9664\u5E26\u5165\u5185\u5BB9" })
+          }
+        )
+      ] }),
+      error && /* @__PURE__ */ jsx(Alert, { color: "red", role: "alert", children: error }),
+      !generating && partial && partial.length > 0 && /* @__PURE__ */ jsx(
+        Alert,
+        {
+          color: "yellow",
+          role: "status",
+          title: t({ en: "Partial exam ready", zh: "\u5DF2\u6709\u90E8\u5206\u9898\u76EE" }),
+          children: /* @__PURE__ */ jsxs("div", { className: "flex flex-col", style: { gap: "0.5rem", alignItems: "flex-start" }, children: [
+            /* @__PURE__ */ jsx(Typography.Paragraph, { size: "sm", children: t({
+              en: `${partial.length} question${partial.length === 1 ? "" : "s"} were generated before generation stopped.`,
+              zh: `\u751F\u6210\u505C\u6B62\u524D\u5DF2\u751F\u6210 ${partial.length} \u9053\u9898\u3002`
+            }) }),
+            /* @__PURE__ */ jsxs("div", { className: "flex items-center flex-wrap gap-4", children: [
+              /* @__PURE__ */ jsxs(
+                HeroButton,
+                {
+                  size: "sm",
+                  isPending: savingPartial,
+                  onPress: () => void savePartialExam(),
+                  children: [
+                    savingPartial ? /* @__PURE__ */ jsx(HeroSpinner, { size: "sm", color: "current" }) : null,
+                    t({ en: "Save as draft exam", zh: "\u4FDD\u5B58\u4E3A\u8349\u7A3F\u8003\u5377" })
+                  ]
+                }
+              ),
+              /* @__PURE__ */ jsx(HeroButton, { variant: "ghost", size: "sm", onPress: () => setPartial(null), children: t({ en: "Discard", zh: "\u653E\u5F03" }) })
+            ] })
+          ] })
+        }
+      ),
+      /* @__PURE__ */ jsxs("form", { className: styles.form, onSubmit: generate, children: [
+        /* @__PURE__ */ jsxs("section", { className: styles.section, children: [
+          /* @__PURE__ */ jsx("h2", { className: styles.sectionTitle, children: t({ en: "Exam content", zh: "\u8003\u8BD5\u5185\u5BB9" }) }),
+          /* @__PURE__ */ jsx(
+            TextInput,
+            {
+              placeholder: t({ en: "For example, Fourier series", zh: "\u4F8B\u5982\uFF1A\u5085\u91CC\u53F6\u7EA7\u6570" }),
+              label: t({ en: "Topic", zh: "\u4E3B\u9898" }),
+              required: true,
+              value: topic,
+              maxLength: 500,
+              disabled: generating,
+              onChange: (event) => setTopic(event.currentTarget.value)
+            }
+          ),
+          /* @__PURE__ */ jsx(
+            Textarea,
+            {
+              label: t({ en: "Instructions", zh: "\u8981\u6C42" }),
+              placeholder: t({
+                en: "Optional \xB7 Topics to cover or skills to test",
+                zh: "\u9009\u586B\uFF0C\u4F8B\u5982\u91CD\u70B9\u8003\u67E5\u7684\u77E5\u8BC6\u70B9\u6216\u89E3\u9898\u65B9\u6CD5"
+              }),
+              value: instructions,
+              autosize: true,
+              minRows: 2,
+              maxRows: 6,
+              maxLength: 2e3,
+              disabled: generating,
+              onChange: (event) => setInstructions(event.currentTarget.value)
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxs("section", { className: styles.section, children: [
+          /* @__PURE__ */ jsx("h2", { className: styles.sectionTitle, children: t({ en: "Format", zh: "\u8003\u5377\u683C\u5F0F" }) }),
+          /* @__PURE__ */ jsxs("div", { className: "flex items-center flex-wrap gap-4 [&>*]:flex-1 [&>*]:min-w-0", children: [
+            /* @__PURE__ */ jsx(
+              NumberInput,
+              {
+                label: t({ en: "Questions", zh: "\u9898\u76EE\u6570\u91CF" }),
+                min: 1,
+                max: 20,
+                allowDecimal: false,
+                value: count,
+                onChange: setCount,
+                disabled: generating
+              }
+            ),
+            /* @__PURE__ */ jsx(
+              Select,
+              {
+                label: t({ en: "Difficulty", zh: "\u96BE\u5EA6" }),
+                data: EXAM_DIFFICULTIES.map((id) => ({ value: id, label: t(labels[id]) })),
+                value: difficulty,
+                allowDeselect: false,
+                onChange: (value) => value && setDifficulty(value),
+                disabled: generating
+              }
+            )
+          ] }),
+          /* @__PURE__ */ jsx(
+            Checkbox.Group,
+            {
+              label: t({ en: "Question types", zh: "\u9898\u578B" }),
+              value: types,
+              onChange: setTypes,
+              children: /* @__PURE__ */ jsx("div", { className: "flex items-center flex-wrap", style: { gap: "1rem" }, children: EXAM_QUESTION_TYPES.map((type) => /* @__PURE__ */ jsx(
+                Checkbox,
+                {
+                  value: type,
+                  label: t(labels[type]),
+                  disabled: generating
+                },
+                type
+              )) })
+            }
+          ),
+          /* @__PURE__ */ jsxs("div", { className: styles.modelField, children: [
+            /* @__PURE__ */ jsx("span", { className: styles.modelLabel, children: t({ en: "Model", zh: "\u6A21\u578B" }) }),
+            /* @__PURE__ */ jsx(ModelSelector, {})
+          ] })
+        ] }),
+        generating && /* @__PURE__ */ jsxs("div", { className: styles.progress, children: [
+          /* @__PURE__ */ jsx(
+            Progress,
+            {
+              value: progress,
+              "aria-label": t({ en: "Generation progress", zh: "\u751F\u6210\u8FDB\u5EA6" })
+            }
+          ),
+          /* @__PURE__ */ jsx(Typography.Paragraph, { size: "sm", color: "muted", role: "status", children: typeof count === "number" ? t({
+            en: `Generating question ${Math.min(count, Math.floor(progress / 100 * count) + 1)} of ${count}\u2026`,
+            zh: `\u6B63\u5728\u751F\u6210\u7B2C ${Math.min(count, Math.floor(progress / 100 * count) + 1)} \u9053\u9898\uFF0C\u5171 ${count} \u9053\u2026`
+          }) : t({ en: "Generating questions\u2026", zh: "\u6B63\u5728\u751F\u6210\u9898\u76EE\u2026" }) })
+        ] }),
+        !model && /* @__PURE__ */ jsx(
+          Typography.Paragraph,
+          {
+            size: "sm",
+            color: "muted",
+            className: styles.modelHint,
+            style: { paddingTop: "0.75rem" },
+            children: t({
+              en: "Choose a model to generate questions.",
+              zh: "\u8BF7\u9009\u62E9\u7528\u4E8E\u751F\u6210\u9898\u76EE\u7684\u6A21\u578B\u3002"
+            })
+          }
+        ),
+        /* @__PURE__ */ jsxs("div", { className: styles.actions, children: [
+          generating && /* @__PURE__ */ jsx(
+            HeroButton,
+            {
+              variant: "secondary",
+              size: "lg",
+              type: "button",
+              onPress: () => {
+                run.current?.stream?.stop();
+                run.current?.abort.abort();
+              },
+              children: t({ en: "Stop", zh: "\u505C\u6B62" })
+            }
+          ),
+          /* @__PURE__ */ jsxs(
+            HeroButton,
+            {
+              size: "lg",
+              type: "submit",
+              isPending: generating,
+              isDisabled: !model || !topic.trim() || !types.length || typeof count !== "number" || count < 1 || count > 20,
+              children: [
+                generating ? /* @__PURE__ */ jsx(HeroSpinner, { size: "sm", color: "current" }) : null,
+                t({ en: "Generate exam", zh: "\u751F\u6210\u8003\u5377" })
+              ]
+            }
+          )
+        ] })
+      ] })
+    ] })
+  ] }) });
+}

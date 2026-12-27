@@ -16,7 +16,6 @@ import type { ExamData } from '@socrates/contracts';
 import { Card } from '@heroui/react/card';
 import { Badge, Progress } from '../../ui/Status';
 import { Alert } from '../../ui/Alert';
-import { Button } from '@heroui/react/button';
 import { Radio } from '../../ui/ChoiceControls';
 import { Textarea } from '../../ui/Fields';
 import { useState } from 'react';
@@ -84,17 +83,11 @@ export function ExamSheet({
                 String(examAnswerValue(question, answers[question.index]) ?? '') !== '';
               const row = result?.questions[index];
               return (
-                <Button
+                <HeroButton
                   key={question.index}
                   size="sm"
                   variant={
-                    (row ? (row.isCorrect ? 'teal' : 'red') : undefined) === 'red'
-                      ? 'danger'
-                      : row
-                        ? 'primary'
-                        : answered
-                          ? 'tertiary'
-                          : 'ghost'
+                    row && !row.isCorrect ? 'danger' : answered || row ? 'tertiary' : 'ghost'
                   }
                   aria-label={t({ en: `Question ${index + 1}`, zh: `第 ${index + 1} 题` })}
                   onClick={() =>
@@ -104,7 +97,7 @@ export function ExamSheet({
                   }
                 >
                   {index + 1}
-                </Button>
+                </HeroButton>
               );
             })}
           </div>

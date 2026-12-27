@@ -240,7 +240,7 @@ export function NotificationSettingsSection() {
                 </Typography.Paragraph>
               )}
               {pushState === 'subscribed' && (
-                <Typography.Paragraph size="xs" className="scTextSuccess">
+                <Typography.Paragraph size="xs" className="text-success">
                   {t({
                     en: 'This browser is subscribed to push notifications.',
                     zh: '此浏览器已订阅推送通知。',

@@ -40,7 +40,7 @@
   gap: 0.5rem;
   flex: none;
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--separator);
+  border-bottom: 0;
 }
 .canvasBody {
   flex: 1;
@@ -170,14 +170,6 @@
   }
 }
 
-.starter svg {
-  flex: none;
-  color: var(--link);
-}
-.starter:is(:hover, :focus-visible) {
-  color: var(--foreground);
-  background: var(--fill-hover);
-}
 .followups {
   display: flex;
   flex-direction: column;
@@ -189,9 +181,9 @@
   display: block;
   width: 100%;
   padding: 8px 14px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-xl);
-  background: transparent;
+  background: var(--surface);
   color: var(--muted);
   font: inherit;
   font-size: 0.875rem;
@@ -216,66 +208,6 @@
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
   }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .starter {
-    animation: global(sc-fade-in) 150ms var(--ease-out);
-  }
-}
-
-@media (max-width: 47.999em) {
-  .starter {
-    flex-wrap: wrap;
-    gap: 4px 8px;
-    padding: 8px 12px;
-    text-align: center;
-  }
-  .starterText {
-    white-space: normal;
-  }
-}
-
-/* The composer trigger uses a quiet effort label. The model name
-   lives in the picker card; keeping only the level leaves more room for the editor. */
-.composer .composerModelTrigger {
-  min-width: 60px;
-  min-height: 2.25rem;
-  padding: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--muted);
-  font-size: 1rem;
-  line-height: 1.625;
-  font-weight: 400;
-}
-.composer .composerModelText {
-  gap: 0.25rem;
-  min-height: 2.25rem;
-  padding-inline: 0.5rem;
-  border-radius: var(--radius);
-  background: transparent;
-}
-.composer .composerModelName {
-  display: none;
-}
-.composer .composerModelChevron {
-  display: block;
-  color: inherit;
-}
-.composer .composerModelMode {
-  flex: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: inherit;
-  font-size: inherit;
-  line-height: inherit;
-  font-weight: inherit;
-}
-.composer
-  .composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true'])
-  .composerModelText {
-  background: var(--fill-hover);
 }
 
 /* Compact menus stay quiet at rest, but the active row must expose its
@@ -319,7 +251,7 @@
   /* Keep the invitation and editor centered as a pair in the reading pane. */
   .viewport[data-empty] {
     gap: 1.5rem;
-    padding-block: 0.75rem 8rem;
+    padding-block: 0.75rem calc(clamp(9rem, 24dvh, 14rem) + env(safe-area-inset-bottom));
   }
   .homeTitle:lang(en) {
     letter-spacing: -0.028em;
@@ -333,6 +265,7 @@
   /* Center the invitation in the space left above the two-row composer. */
   .viewport[data-empty] {
     container: chat-home / size;
+    padding-block-end: clamp(4rem, 12dvh, 8rem);
   }
   .home {
     flex: 1 0 auto;
@@ -363,21 +296,6 @@
 
   .thread:has(.composerIconButton[aria-expanded='true']) .homeGreeting {
     opacity: 0;
-  }
-
-  /* Reserve space for the editor and a separate row of full touch targets. */
-  .footer[data-empty] {
-    padding-block: 0 max(1.5rem, env(safe-area-inset-bottom));
-  }
-  .thread .footer[data-empty] {
-    width: min(calc(100% - 32px), var(--sc-content-width));
-    margin-inline: auto;
-    padding-block-end: max(1.5rem, env(safe-area-inset-bottom));
-  }
-  .thread .footer:not([data-empty]) {
-    width: min(calc(100% - 32px), var(--sc-content-width));
-    margin-inline: auto;
-    padding-block-end: max(1.5rem, env(safe-area-inset-bottom));
   }
 
   /* Phone conversation header: new chat 36px at x=8,
@@ -486,8 +404,3 @@
   }
 }
 
-.composer .composerModelTrigger[data-selected-model] .composerModelName {
-  display: block;
-  max-inline-size: 12ch;
-  color: inherit;
-}

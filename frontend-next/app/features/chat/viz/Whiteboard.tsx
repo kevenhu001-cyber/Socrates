@@ -13,7 +13,7 @@ type Stroke = { points: Point[]; id: number };
 const BOARD_WIDTH = 640;
 const BOARD_HEIGHT = 420;
 const MAX_NOTES = 200;
-/* Index into the scheme-aware note roles declared in app/theme.css. */
+/* Indexes select neutral-tinted steps from the chart palette. */
 const colors = [1, 2, 3, 4];
 const arrows = {
   ArrowUp: [0, -0.02],
@@ -186,10 +186,10 @@ function Board({ spec }: { spec: VizSpec }) {
               <div
                 className={figureStyles.whiteboardSticky}
                 key={note.id}
+                data-color={colors[note.color]}
                 style={{
                   left: note.x * 100 + '%',
                   top: note.y * 100 + '%',
-                  background: `var(--sc-note-${colors[note.color]})`,
                 }}
               >
                 <div

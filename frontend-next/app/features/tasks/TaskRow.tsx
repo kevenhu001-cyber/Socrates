@@ -103,7 +103,7 @@ export function TaskRow({
               {statusText(task.status, t)}
             </Badge>
             {task.notificationConfig?.enabled === false ? (
-              <Badge size="xs" color="gray" variant="outline">
+              <Badge size="xs" color="gray" variant="secondary">
                 {t({ en: 'Notifications off', zh: '通知已关' })}
               </Badge>
             ) : null}

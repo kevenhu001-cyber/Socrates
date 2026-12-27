@@ -1,5 +1,4 @@
 import { Dropdown } from '@heroui/react/dropdown';
-import { Button as HeroButton } from '@heroui/react/button';
 import { Header } from '@heroui/react/header';
 import { Label } from '@heroui/react/label';
 import { Separator } from '@heroui/react/separator';
@@ -9,6 +8,7 @@ import {
   createContext,
   isValidElement,
   use,
+  useCallback,
   useEffect,
   useEffectEvent,
   useId,
@@ -22,6 +22,7 @@ import { Pressable } from 'react-aria-components/Modal';
 import { Link } from 'react-router';
 import { Button } from '@heroui/react/button';
 import { IconButton } from './IconButton';
+import { scheduleStalledOverlayReveal } from './stalledOverlay';
 
 type MenuState = {
   placement: ComponentProps<typeof Dropdown.Popover>['placement'];
@@ -102,7 +103,7 @@ function Root({
 }
 
 export function OverlayTarget({ children }: { children: ReactElement }) {
-  return children.type === Button || children.type === HeroButton || children.type === IconButton ? (
+  return children.type === Button || children.type === IconButton ? (
     children
   ) : (
     <Pressable>{children as ComponentProps<typeof Pressable>['children']}</Pressable>
@@ -174,12 +175,27 @@ function Content({
   menuClassName,
   style,
   'aria-label': label,
+  ref,
   ...props
 }: ContentProps) {
   const ctx = use(MenuContext);
+  const overlay = useRef<HTMLDivElement | null>(null);
+  const setOverlay = useCallback(
+    (node: HTMLDivElement | null) => {
+      overlay.current = node;
+      if (typeof ref === 'function') ref(node);
+      else if (ref) ref.current = node;
+    },
+    [ref],
+  );
+  useEffect(
+    () => scheduleStalledOverlayReveal(() => overlay.current, ctx?.open === true),
+    [ctx?.open],
+  );
   return (
     <Dropdown.Popover
       {...props}
+      ref={setOverlay}
       className={[ctx?.classNames?.dropdown, className].filter(Boolean).join(' ') || undefined}
       placement={ctx?.placement}
       offset={ctx?.offset}

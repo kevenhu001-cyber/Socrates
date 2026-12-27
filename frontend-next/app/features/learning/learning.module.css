@@ -74,7 +74,6 @@
   gap: 0.875rem;
   min-width: 0;
   padding: 1.25rem;
-  border: 1px solid var(--separator);
   border-radius: var(--radius-xl);
   background: var(--surface);
 }
@@ -129,62 +128,16 @@
   flex: none;
 }
 
-.primaryAction,
+/* Buttons here are plain HeroUI variants; the classes only carry layout
+   adjustments the variant cannot know about. */
 .quietAction {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  min-height: 2.25rem;
-  padding-inline: 1rem;
-  border: 0;
-  border-radius: 999px;
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color 150ms var(--ease-out),
-    color 150ms var(--ease-out),
-    opacity 100ms var(--ease-out);
-}
-
-.primaryAction {
-  background: var(--accent);
-  color: var(--accent-foreground);
-}
-
-.primaryAction:is(:hover, :focus-visible) {
-  opacity: 0.88;
-}
-
-.quietAction {
-  padding-inline: 0.625rem;
   white-space: normal;
-  background: transparent;
-  color: var(--muted);
-  border-radius: var(--field-radius);
-  font-weight: 400;
 }
 
-.quietAction:is(:hover, :focus-visible) {
-  background: var(--fill-hover);
-  color: var(--foreground);
-}
-
-.primaryAction:focus-visible,
-.quietAction:focus-visible,
 .topicCard:focus-visible,
-.exerciseFilter button:focus-visible,
-.answerToggle:focus-visible,
-.askButton:focus-visible {
+.exerciseFilter button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-}
-
-.primaryAction:active {
-  opacity: 0.76;
 }
 
 .actionCount {
@@ -266,26 +219,22 @@
   max-width: 22rem;
   min-height: 0;
   padding: 0.75rem 0.875rem;
-  border: 1px solid var(--separator);
+  border: 0;
   border-radius: var(--radius-xl);
-  background: transparent;
+  background: var(--surface);
   color: var(--foreground);
   font: inherit;
   text-align: start;
   cursor: pointer;
-  transition:
-    background-color 150ms var(--ease-out),
-    border-color 150ms var(--ease-out),
-    box-shadow 150ms var(--ease-out);
+  transition: background-color 150ms var(--ease-out);
 }
 
 .topicCard:hover {
-  background: var(--fill-hover);
+  background: var(--surface-secondary);
 }
 
 .topicCard[data-active] {
-  border-color: var(--focus);
-  background: var(--surface-secondary);
+  background: var(--segment);
 }
 
 .topicCardTop {
@@ -322,11 +271,13 @@
   background: var(--default-hover);
 }
 
+/* The fill is progress chrome, not a status signal — the percentage and the
+   per-concept mastery colors carry the data, so it stays neutral. */
 .topicMasteryTrack > span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--sc-chart-primary);
+  background: var(--foreground);
   transition: width 200ms var(--ease-out);
 }
 
@@ -370,7 +321,7 @@
 }
 
 .exerciseRow:hover {
-  background: color-mix(in srgb, var(--foreground) 2.5%, transparent);
+  background: var(--fill-hover);
 }
 
 .exerciseRow[data-resolved] .question {
@@ -481,39 +432,7 @@
   margin-inline-start: auto;
 }
 
-.answerToggle,
-.askButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-height: 2rem;
-  padding-inline: 0.625rem;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color 150ms var(--ease-out),
-    color 150ms var(--ease-out);
-}
-
-.askButton {
-  background: var(--surface-secondary);
-  color: var(--foreground);
-}
-
-.answerToggle:hover,
-.askButton:hover {
-  background: var(--fill-hover);
-  color: var(--foreground);
-}
-
-:is(.quietAction, .topicCard, .answerToggle, .askButton):active {
+.topicCard:active {
   background: var(--default-hover);
   transition-duration: 100ms;
 }
@@ -546,11 +465,6 @@
   padding-block: 1rem;
   border-block-start: 1px solid var(--separator);
   color: var(--muted);
-}
-.emptyBox :is(a, button) {
-  min-height: 2.25rem;
-  border-radius: 999px;
-  padding-inline: 1rem;
 }
 
 .emptyBox > svg {
@@ -686,13 +600,6 @@
     justify-self: start;
   }
 
-  .primaryAction,
-  .quietAction {
-    justify-content: center;
-    padding-inline: 0.5rem;
-    white-space: normal;
-  }
-
   .primaryAction {
     flex: 1;
   }
@@ -700,7 +607,6 @@
   .quietAction {
     justify-content: flex-start;
     text-align: start;
-    font-size: 0.875rem;
     overflow-wrap: anywhere;
   }
 
@@ -733,8 +639,7 @@
   .stepActions button,
   .quietAction,
   .exerciseFilter button,
-  .answerToggle,
-  .askButton {
+  .answerToggle {
     min-height: var(--sc-control-touch);
   }
 }
@@ -752,12 +657,8 @@
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .primaryAction,
-  .quietAction,
   .topicCard,
   .exerciseFilter button,
-  .answerToggle,
-  .askButton,
   .answerToggle svg,
   .topicMasteryTrack > span {
     transition: none;
@@ -766,7 +667,8 @@
 
 @media (forced-colors: active) {
   .topicCard[data-active] {
-    border-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 
   .exerciseFilter button[aria-checked='true'] {
@@ -774,12 +676,8 @@
     color: HighlightText;
   }
 
-  .primaryAction:focus-visible,
-  .quietAction:focus-visible,
   .topicCard:focus-visible,
-  .exerciseFilter button:focus-visible,
-  .answerToggle:focus-visible,
-  .askButton:focus-visible {
+  .exerciseFilter button:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }

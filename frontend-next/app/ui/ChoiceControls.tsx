@@ -39,10 +39,7 @@ export function Switch({
         onChange?.({ currentTarget: { checked: value }, target: { checked: value } });
       }}
     >
-      <HeroSwitch.Content
-        aria-label={props['aria-label']}
-        aria-describedby={props['aria-describedby']}
-      >
+      <HeroSwitch.Content>
         <HeroSwitch.Control>
           <HeroSwitch.Thumb />
         </HeroSwitch.Control>

@@ -33,7 +33,7 @@
   width: 3rem;
   height: 3rem;
   margin-block-end: 0.25rem;
-  border: 1px solid var(--separator);
+  border: 0;
   border-radius: var(--radius-xl);
   background: var(--surface-secondary);
   color: var(--muted);

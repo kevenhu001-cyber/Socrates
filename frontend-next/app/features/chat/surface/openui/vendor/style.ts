@@ -44,24 +44,47 @@ export type Option = z.infer<typeof option>;
 export const toOption = (o: Option) => (typeof o === 'string' ? { value: o, label: o } : o);
 
 // Values to CSS
-const STATUS = ['info', 'success', 'warning', 'danger', 'purple', 'pink'] as const;
+type StatusTone = 'info' | 'success' | 'warning' | 'danger' | 'purple' | 'pink';
+const CHART_COLORS = [
+  'var(--sc-chart-primary)',
+  'var(--sc-data-2)',
+  'var(--sc-data-3)',
+  'var(--sc-data-4)',
+  'var(--sc-data-5)',
+  'var(--sc-data-6)',
+] as const;
+
+const STATUS_FOREGROUND: Record<StatusTone, string> = {
+  info: 'var(--accent)',
+  success: 'var(--success)',
+  warning: 'var(--warning)',
+  danger: 'var(--danger)',
+  purple: 'var(--sc-data-3)',
+  pink: 'var(--sc-data-6)',
+};
+const STATUS_BACKGROUND: Record<StatusTone, string> = {
+  info: 'var(--accent-soft)',
+  success: 'var(--success-soft)',
+  warning: 'var(--warning-soft)',
+  danger: 'var(--danger-soft)',
+  purple: 'color-mix(in oklab, var(--sc-data-3) 14%, transparent)',
+  pink: 'color-mix(in oklab, var(--sc-data-6) 14%, transparent)',
+};
 const FOREGROUND: Record<string, string> = {
   ink: 'var(--foreground)',
   muted: 'var(--muted)',
   faint: 'var(--muted)',
   canvas: 'var(--background)',
   surface: 'var(--surface)',
-  ...Object.fromEntries(STATUS.map((s) => [s, `var(--sc-tone-${s})`])),
-  ...Object.fromEntries(
-    Array.from({ length: 6 }, (_, i) => [`chart${i + 1}`, `var(--sc-data-${i + 1})`]),
-  ),
+  ...STATUS_FOREGROUND,
+  ...Object.fromEntries(CHART_COLORS.map((color, index) => [`chart${index + 1}`, color])),
 };
 const BACKGROUND: Record<string, string> = {
   ...FOREGROUND,
   surface: 'var(--surface)',
   'surface-strong': 'var(--overlay)',
   border: 'var(--border)',
-  ...Object.fromEntries(STATUS.map((s) => [s, `var(--sc-tone-${s}-soft)`])),
+  ...STATUS_BACKGROUND,
 };
 
 const cssValue = (value: unknown) =>

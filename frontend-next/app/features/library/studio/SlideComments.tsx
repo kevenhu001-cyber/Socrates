@@ -600,7 +600,6 @@ export function SlideComments({
             autosize
             minRows={2}
             maxRows={5}
-            className={styles.input}
           />
           <div className={styles.actions}>
             <HeroButton variant="secondary" size="sm" type="submit" isDisabled={!draft.trim()}>

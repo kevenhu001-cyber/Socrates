@@ -215,7 +215,6 @@ export function MemorySettingsSection() {
                       <IconButton
                         compact
                         variant="danger-soft"
-                        className={styles.quietDanger}
                         label={t({ en: 'Delete memory', zh: '删除记忆' })}
                         aria-describedby={`memory-${memory.id}`}
                         isPending={deleteMemory.isPending && deleteMemory.variables === memory.id}

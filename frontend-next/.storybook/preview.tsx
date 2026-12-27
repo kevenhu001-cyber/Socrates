@@ -1,7 +1,6 @@
 import type { Preview } from '@storybook/react-vite';
 import { useLayoutEffect, type ReactNode } from 'react';
 import '../app/heroui.css';
-import '../app/heroui-controls.css';
 import '../app/theme.css';
 import '../app/styles.css';
 

@@ -439,7 +439,7 @@ export default function AuthPage() {
                 <>
                   <div className={styles.oauthList}>
                     {providers.data?.github !== false && (
-                      <ButtonLink href={githubStart} variant="outline" size="lg" fullWidth>
+                      <ButtonLink href={githubStart} variant="secondary" size="lg" fullWidth>
                         <span className={styles.providerIcon} aria-hidden="true">
                           <span className={styles.githubMark} />
                         </span>
@@ -447,7 +447,7 @@ export default function AuthPage() {
                       </ButtonLink>
                     )}
                     {providers.data?.google !== false && (
-                      <ButtonLink href={googleStart} variant="outline" size="lg" fullWidth>
+                      <ButtonLink href={googleStart} variant="secondary" size="lg" fullWidth>
                         <span className={styles.providerIcon} aria-hidden="true">
                           <GoogleMark />
                         </span>
@@ -512,7 +512,7 @@ export default function AuthPage() {
                       autoComplete="one-time-code"
                     />
                     <HeroButton
-                      variant="outline"
+                      variant="secondary"
                       size="lg"
                       type="button"
                       isPending={action.isPending}
