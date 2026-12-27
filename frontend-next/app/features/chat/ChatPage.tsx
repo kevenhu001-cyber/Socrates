@@ -1508,6 +1508,25 @@ function ConversationComposer({
       viewport.removeAttribute('data-expanded-composer');
     };
   }, [expandedComposer]);
+  /* In the stacked writing surface the textarea itself stays visually open
+     and the padded input host is the scrollport. Chromium does not reliably
+     move that outer scrollport for caret input, so keep the bottom edge in
+     view when the user is typing at the end of the draft. */
+  useLayoutEffect(() => {
+    if (!multilineDraft) return undefined;
+    const syncEndScroll = () => {
+      const textarea = root.current?.querySelector('textarea');
+      const host = textarea?.parentElement;
+      if (!(textarea instanceof HTMLTextAreaElement) || !host) return;
+      if (document.activeElement !== textarea) return;
+      if (textarea.selectionStart !== textarea.value.length) return;
+      if (textarea.selectionEnd !== textarea.value.length) return;
+      if (host.scrollHeight > host.clientHeight) host.scrollTop = host.scrollHeight;
+    };
+    syncEndScroll();
+    const frame = window.requestAnimationFrame(syncEndScroll);
+    return () => window.cancelAnimationFrame(frame);
+  }, [draft, expandedComposer, multilineDraft]);
   // Measure after textarea sizing and the grid shape have both committed.
   // When the draft changes mid-transition, start from the visible height.
   useLayoutEffect(() => {
