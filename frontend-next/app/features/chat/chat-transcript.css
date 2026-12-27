@@ -130,16 +130,18 @@
 }
 
 .userMessage {
-  /* Find highlights sit on the same neutral bubble surface in both color schemes. */
-  --sc-find-ink: var(--foreground);
+  /* The user's own turn carries the semantic accent tint; find highlights
+     share the bubble ink. */
+  --sc-find-ink: var(--sc-user-bubble-ink);
   width: fit-content;
   max-width: min(70%, 42rem);
   margin-inline-start: auto;
   padding: 0.625rem 1rem;
   line-height: 1.5;
-  border-radius: var(--radius-2xl);
-  background: var(--default);
-  color: var(--foreground);
+  /* Matches the 22px bubble radius of the conversational reference. */
+  border-radius: 22px;
+  background: var(--sc-user-bubble);
+  color: var(--sc-user-bubble-ink);
   font-size: 1rem;
   white-space: pre-wrap;
 }
@@ -808,7 +810,7 @@
 }
 .markdown th {
   padding-block: 0.5rem;
-  border-block-end: 1px solid var(--focus);
+  border-block-end: 1px solid var(--border);
   font-weight: 600;
   line-height: 1rem;
 }

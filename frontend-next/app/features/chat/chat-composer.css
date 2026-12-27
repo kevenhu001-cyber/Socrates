@@ -11,9 +11,13 @@
   width: 100%;
   min-width: 0;
   padding: 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-3xl);
+  border: 0;
+  /* Matches the 26px composer geometry of the conversational reference. */
+  border-radius: 26px;
   background: var(--field-background);
+  box-shadow:
+    var(--sc-composer-ring),
+    var(--sc-composer-lift);
 }
 
 .composer:has(.attachmentList:not(:empty)) {
@@ -24,7 +28,9 @@
 }
 
 .composer:focus-within {
-  border-color: var(--focus);
+  box-shadow:
+    inset 0 0 0 1.5px var(--focus),
+    var(--sc-composer-lift);
 }
 
 .composer[data-morphing] {
@@ -121,8 +127,8 @@
 }
 
 .composer .sendButton:disabled {
-  background-color: var(--default);
-  color: var(--muted);
+  /* The reference keeps the accent button and dims it wholesale. */
+  opacity: 0.5;
 }
 
 .composer[data-draft]:not([data-voice]) [data-dictation-trigger] {
@@ -192,7 +198,8 @@
 
 @media (forced-colors: active) {
   .composer {
-    border-color: ButtonBorder;
+    border: 1px solid ButtonBorder;
+    box-shadow: none;
   }
 
   .composer:focus-within {
@@ -470,7 +477,7 @@
   padding: 7px;
   border-radius: var(--radius-xl);
   background: var(--surface-secondary);
-  border-color: transparent;
+  box-shadow: none;
 }
 .composeArea:has(.composer[data-voice]) .starter,
 .composer[data-voice] > :not(.composerOptions),

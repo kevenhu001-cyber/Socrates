@@ -152,12 +152,17 @@
 }
 .starter {
   width: 100%;
+  /* The HeroUI button base pins h-10 + nowrap for single-line controls;
+     starter rows are multi-line content, so height follows content. */
+  block-size: auto;
+  min-block-size: 3.5rem;
   text-align: start;
   color: inherit;
   background: transparent;
   border: 0;
   border-radius: 0;
   padding: 1rem;
+  white-space: normal;
   cursor: pointer;
 }
 .starter + .starter {

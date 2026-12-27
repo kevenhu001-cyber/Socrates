@@ -104,6 +104,15 @@
 
 /* Data-viz series and syntax highlighting use scheme-specific colors. */
 :root[data-theme='light'] {
+  /* The user's own turns read on a semantic accent tint; every other surface
+     in the transcript stays neutral. */
+  --sc-user-bubble: #e8f3fe;
+  --sc-user-bubble-ink: #0c274a;
+  /* Composer: hairline ring plus a soft ambient lift on white. */
+  --sc-composer-ring: 0 0 0 1px rgb(0 0 0 / 4%);
+  --sc-composer-lift:
+    0 2px 8px rgb(0 0 0 / 4%),
+    0 4px 80px 8px rgb(0 0 0 / 2.4%);
   --sc-chart-primary: #1874cc;
   --sc-data-2: var(--color-green-500);
   --sc-data-3: var(--color-purple-500);
@@ -130,6 +139,11 @@
 }
 
 :root[data-theme='dark'] {
+  --sc-user-bubble: #173e76;
+  --sc-user-bubble-ink: #f6fafe;
+  /* Composer: a single inset hairline catches the top light on black. */
+  --sc-composer-ring: inset 0 0 0 1px rgb(255 255 255 / 20%);
+  --sc-composer-lift: 0 0 0 rgb(0 0 0 / 0%);
   --sc-chart-primary: #60b5ff;
   --sc-data-2: var(--color-green-400);
   --sc-data-3: var(--color-purple-300);

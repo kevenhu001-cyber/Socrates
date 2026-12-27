@@ -68,3 +68,68 @@
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
     'Noto Sans SC', monospace;
 }
+
+/* Socrates palette: HeroUI's roles recalibrated to a true black, white and
+   neutral-gray scale. The default theme carries a blue tint on its grays and
+   sits lighter in dark mode; these values match the conversational reference
+   (canvas #0d0d0d / #fcfcfc, raised #212121 / #ffffff). Saturated color stays
+   semantic — HeroUI's accent and status tokens are untouched. */
+@layer theme {
+  :root {
+    --eclipse: oklch(0.205 0 0);
+    --accent: #2c67c5;
+  }
+
+  :root[data-theme='light'] {
+    --background: #fcfcfc;
+    --foreground: #0d0d0d;
+    --surface: #ffffff;
+    --surface-secondary: #f3f3f3;
+    --surface-tertiary: #ededed;
+    --overlay: #ffffff;
+    --muted: #5d5d5d;
+    --default: #efefef;
+    --field-background: #ffffff;
+    --field-foreground: var(--foreground);
+    --border: #e3e3e3;
+    --separator: #ececec;
+  }
+
+  :root[data-theme='dark'] {
+    --background: #000000;
+    --foreground: #ededed;
+    --surface: #212121;
+    --surface-secondary: #282828;
+    --surface-tertiary: #303030;
+    --overlay: #282828;
+    --muted: #afafaf;
+    --default: #303030;
+    --field-background: #1b1b1b;
+    --segment: #424242;
+    --border: #2e2e2e;
+    --separator: #242424;
+    /* The default white ring reads too bright against near-black surfaces. */
+    --field-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+    --surface-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  }
+}
+
+@layer components {
+  /* Selection is neutral across the product — the accent is reserved for
+     primary actions, links and focus. HeroUI defaults a selected toggle to
+     --accent-soft; the raised --segment chip matches the reference instead. */
+  .toggle-button {
+    --toggle-button-bg-selected: var(--segment);
+    --toggle-button-bg-selected-hover: color-mix(
+      in srgb,
+      var(--segment) 92%,
+      var(--foreground)
+    );
+    --toggle-button-bg-selected-pressed: color-mix(
+      in srgb,
+      var(--segment) 88%,
+      var(--foreground)
+    );
+    --toggle-button-fg-selected: var(--segment-foreground);
+  }
+}

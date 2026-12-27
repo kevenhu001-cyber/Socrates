@@ -123,8 +123,11 @@ html[data-show-grid='true'] .main {
 }
 
 .rail {
-  --default-hover: var(--default);
-  background: var(--background-secondary);
+  /* The rail shares the canvas color; fills stay at the reference's
+     ~7% hover / ~10% selected alphas rather than the opaque --default. */
+  --fill-hover: color-mix(in oklab, var(--foreground) 7%, transparent);
+  --default-hover: color-mix(in oklab, var(--foreground) 10%, transparent);
+  background: var(--background);
   inset-block: 0;
   height: 100dvh;
   border: 0;
@@ -218,7 +221,9 @@ html[data-show-grid='true'] .main {
 .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
   gap: 10px;
   padding-inline: 10px;
-  border-radius: var(--radius);
+}
+.nav:not([data-collapsed]) .navRows .navLink {
+  border-radius: var(--radius-lg);
 }
 
 .navRowWithAction {
@@ -295,10 +300,10 @@ html[data-show-grid='true'] .main {
   padding-block: 0;
   padding-inline: 8px 4px;
   border: 0 solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-lg);
   background: transparent;
   background-clip: padding-box;
-  color: var(--foreground);
+  color: color-mix(in srgb, var(--foreground) 80%, transparent);
   text-decoration: none;
   text-align: start;
   font: inherit;
@@ -311,8 +316,10 @@ html[data-show-grid='true'] .main {
     color 150ms var(--ease-out, ease-out);
 }
 
-/* Only the current destination gets a persistent fill. */
+/* Only the current destination gets a persistent fill. New chat is the
+   one pill-shaped row; every other nav row is an 8px rectangle. */
 .newChat {
+  color: var(--foreground);
   font-weight: 500;
 }
 .nav:not([data-collapsed]) .navRows .newChat {
