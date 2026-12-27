@@ -281,6 +281,12 @@
   --toggle-button-fg: var(--muted);
   --toggle-button-fg-selected: var(--foreground);
 }
+@media (forced-colors: active) {
+  [data-chat-mode-switch] button[data-selected='true'] {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.25em;
+  }
+}
 
 .composeArea {
   container: compose / inline-size;

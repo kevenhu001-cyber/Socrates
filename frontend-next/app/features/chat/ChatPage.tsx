@@ -1659,7 +1659,7 @@ function ComposerSendControls({
   t: Translate;
 }>) {
   return (
-    <div className={`${styles.sendControl} ${composerUi.sendActions}`} data-align="inline-end">
+    <div className={`${styles.sendControl} ${composerUi.sendActions}`}>
       <AuiIf condition={(state) => state.thread.isRunning || Boolean(state.composer.submission)}>
         <ComposerPrimitive.Cancel
           className={sendButtonClass}
@@ -2158,7 +2158,7 @@ function ConversationComposer({
           }}
         >
           <ComposerAttachmentList uploads={conversation.uploads} queueing={conversation.running} />
-          <div className={styles.addControl} data-align="inline-start">
+          <div className={styles.addControl}>
             <AttachmentMenu
               addLibraryFile={addLibraryFile}
               userId={userId}

@@ -187,11 +187,6 @@ samp {
 }
 
 @media (forced-colors: active) {
-  [data-chat-mode-switch] button[aria-checked='true'] {
-    text-decoration: underline 2px;
-    text-underline-offset: 0.25em;
-  }
-
   :focus-visible {
     outline: 2px solid Highlight;
     outline-offset: -2px;
@@ -301,10 +296,6 @@ samp {
   .cookieConsent[data-leaving] {
     animation: none;
   }
-}
-
-[data-chat-header] {
-  background: var(--background);
 }
 
 /* OpenUI's development launcher otherwise covers the phone send button. */

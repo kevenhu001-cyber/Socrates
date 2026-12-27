@@ -118,7 +118,7 @@
 
 
 .composer .sendButton:disabled {
-  /* The reference keeps the accent button and dims it wholesale. */
+  /* Keep the committed-action affordance visible but dimmed while unavailable. */
   opacity: 0.5;
 }
 
