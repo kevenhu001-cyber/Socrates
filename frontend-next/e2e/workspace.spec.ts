@@ -823,7 +823,7 @@ test('mobile settings detail keeps preferences in a flat full-width list', async
   expect(separator.lineHeight).toBe('1px');
   expect(separator.lineLeft).toBe(0);
   expect(separator.lineRight).toBe(0);
-  expect(separator.lineBackground).toBe(await cssVarColor(page, '--sc-line'));
+  expect(separator.lineBackground).toBe(await cssVarColor(page, '--border'));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -1207,7 +1207,7 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   await expect(userBubble).toHaveCSS('background-color', darkBubble);
   await expect(userBubble).toHaveCSS('color', darkBubbleInk);
   expect(await contrastRatio(page, darkBubble, darkBubbleInk)).toBeGreaterThanOrEqual(4.5);
-  await expect(userBubble).toHaveCSS('border-radius', `${await cssVarPixels(page, '--sc-radius-bubble')}px`);
+  await expect(userBubble).toHaveCSS('border-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
   await expect(userBubble).toHaveCSS('padding', '10px 16px');
   const mobileBubbleType = await userBubble.evaluate((element) => {
     const style = getComputedStyle(element);
@@ -1268,7 +1268,7 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
     fontSize: '14px',
     lineHeight: '26px',
     cellPadding: '10px 24px 10px 0px',
-    cellBorder: '1px solid rgba(255, 255, 255, 0.05)',
+    cellBorder: `1px solid ${await cssVarColor(page, '--separator')}`,
   });
   await page.screenshot({
     path: testInfo.outputPath('mobile-dark-chat-markdown.png'),
@@ -1312,7 +1312,6 @@ test('mobile chat header centers the mode switch between reachable controls', as
   await expect(mode).toBeVisible();
   const modeBox = await mode.boundingBox();
   expect(Math.abs(modeBox!.x + modeBox!.width / 2 - 195)).toBeLessThan(1.5);
-  await expect(mode).toHaveCSS('background-color', await cssVarColor(page, '--sc-phone-track'));
   await expect(mode.getByRole('radio')).toHaveCount(2);
   await expect(mode.getByRole('radio', { name: 'Chat', exact: true })).toBeChecked();
   await expect(header.getByRole('link', { name: 'Socrates', exact: true })).toHaveCount(0);
@@ -1474,7 +1473,7 @@ test('conversation prose and message actions use the production reading system',
   await expect(bubble).toHaveCSS('background-color', bubbleFill);
   await expect(bubble).toHaveCSS('color', bubbleInk);
   expect(await contrastRatio(page, bubbleFill, bubbleInk)).toBeGreaterThanOrEqual(4.5);
-  await expect(bubble).toHaveCSS('border-radius', `${await cssVarPixels(page, '--sc-radius-bubble')}px`);
+  await expect(bubble).toHaveCSS('border-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
   await expect(bubble).toHaveCSS('padding', '10px 16px');
   await expect(bubble).toHaveCSS('font-size', '16px');
   const bubbleType = await bubble.evaluate((element) => {
@@ -1572,7 +1571,7 @@ test('conversation prose and message actions use the production reading system',
   const codeHeader = assistant.locator('[data-slot="code-block-header"]');
   await expect(codeHeader).toHaveCSS('height', '49px');
   await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
-  await expect(codeHeader).toHaveCSS('border-top-left-radius', `${await cssVarPixels(page, '--sc-radius-code-block')}px`);
+  await expect(codeHeader).toHaveCSS('border-top-left-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
   await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS('font-size', '14px');
   await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS(
     'color',
@@ -1595,7 +1594,7 @@ test('conversation prose and message actions use the production reading system',
   await expect(pre).toHaveCSS('font-size', '12px');
   await expect(pre).toHaveCSS('line-height', '20px');
   await expect(pre).toHaveCSS('padding', '0px 20px 12px');
-  await expect(pre).toHaveCSS('border-bottom-left-radius', `${await cssVarPixels(page, '--sc-radius-code-block')}px`);
+  await expect(pre).toHaveCSS('border-bottom-left-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
   const headerBox = await codeHeader.boundingBox();
   const preBox = await pre.boundingBox();
   const wrapBox = await wrapCode.boundingBox();
@@ -1940,7 +1939,7 @@ test('markdown images use block media rhythm', async ({ page }) => {
   await expect(image).toHaveCSS('display', 'block');
   await expect(image).toHaveCSS('margin', '12px 0px');
   await expect(image).toHaveCSS('object-fit', 'contain');
-  await expect(image).toHaveCSS('border-radius', `${await cssVarPixels(page, '--sc-radius-image')}px`);
+  await expect(image).toHaveCSS('border-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
   expect(errors).toEqual([]);
 });
 
@@ -2144,7 +2143,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     await expect(page.locator('[data-empty]').first()).toHaveCSS('background-image', 'none');
     await expect(page.locator('body')).toHaveCSS(
       'background-color',
-      await cssVarColor(page, '--sc-canvas'),
+      await cssVarColor(page, '--background'),
     );
 
     /* The sessions list is still held: the recents block draws three quiet
@@ -4242,7 +4241,7 @@ test('chat header and settled actions stay aligned through quick changes', async
 
   const chrome = page.locator('[data-thread]');
   await expect(chrome).toBeVisible();
-  await expect(chrome).toHaveCSS('background-color', await cssVarColor(page, '--sc-canvas'));
+  await expect(chrome).toHaveCSS('background-color', await cssVarColor(page, '--background'));
   await expect(viewport).toBeVisible();
   await expect
     .poll(() => viewport.evaluate((element) => getComputedStyle(element).marginBlockStart))
@@ -4703,7 +4702,6 @@ test('home defaults to the HeroUI dark canvas', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  expect(await cssVarColor(page, '--sc-canvas')).toBe(await cssVarColor(page, '--background'));
 });
 
 test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ page }, testInfo) => {
@@ -4723,9 +4721,7 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
       await expect(page.getByRole('heading', { name: '今天想聊点什么？' })).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
-      await expect(thread).toHaveCSS('background-color', await cssVarColor(page, '--sc-canvas'));
-      if (colorScheme === 'dark')
-        expect(await cssVarColor(page, '--sc-canvas')).toBe(await cssVarColor(page, '--background'));
+      await expect(thread).toHaveCSS('background-color', await cssVarColor(page, '--background'));
       await page.screenshot({
         path: testInfo.outputPath(`home-${width}-${colorScheme}.png`),
         animations: 'disabled',
@@ -5480,7 +5476,7 @@ test('mobile light mode separates the composer from the canvas', async ({ page }
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('body')).toHaveCSS(
     'background-color',
-    await cssVarColor(page, '--sc-canvas'),
+    await cssVarColor(page, '--background'),
   );
   const composer = page.locator('[data-composer-root]');
   await expect(composer).toHaveCSS('background-color', await cssVarColor(page, '--sc-composer-bg'));
@@ -9549,7 +9545,7 @@ test('shared appearance and chat controls adapt across desktop and phone', async
   ).toBeVisible();
   await expect(page.locator('body')).toHaveCSS(
     'background-color',
-    await cssVarColor(page, '--sc-canvas'),
+    await cssVarColor(page, '--background'),
   );
   await expect(page.locator('pre .hljs-keyword').first()).toHaveText('def');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveCSS('color', 'rgb(248, 166, 200)');
@@ -9595,7 +9591,7 @@ test('shared appearance and chat controls adapt across desktop and phone', async
   await page.getByRole('menuitem', { name: 'Use light theme' }).click();
   await expect(page.locator('body')).toHaveCSS(
     'background-color',
-    await cssVarColor(page, '--sc-canvas'),
+    await cssVarColor(page, '--background'),
   );
   await accountMenu.click();
   await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
@@ -9614,12 +9610,12 @@ test('shared appearance and chat controls adapt across desktop and phone', async
   await page.getByRole('menuitem', { name: 'Use dark theme' }).click();
   await expect(page.locator('body')).toHaveCSS(
     'background-color',
-    await cssVarColor(page, '--sc-canvas'),
+    await cssVarColor(page, '--background'),
   );
   await page.reload();
   await expect(page.locator('body')).toHaveCSS(
     'background-color',
-    await cssVarColor(page, '--sc-canvas'),
+    await cssVarColor(page, '--background'),
   );
 
   await page.setViewportSize({ width: 393, height: 852 });

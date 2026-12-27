@@ -220,7 +220,6 @@
   --sc-tone-danger-soft: color-mix(in srgb, var(--sc-data-5) 14%, transparent);
   --sc-tone-pink-soft: color-mix(in srgb, var(--sc-data-6) 14%, transparent);
   --sc-link: var(--accent-soft-foreground);
-  --sc-phone-track: var(--fill);
   --sc-bubble: var(--default);
   --sc-bubble-text: var(--foreground);
   --sc-phone-menu-border: var(--border);

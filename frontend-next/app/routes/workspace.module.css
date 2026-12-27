@@ -1149,6 +1149,10 @@ html[data-show-grid='true'] .main {
   .navScroll > * {
     flex: none;
   }
+  .phoneDirectory .newChat {
+    min-height: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+  }
   .phoneDirectory .navLink {
     height: auto;
     min-height: var(--sc-control-touch);

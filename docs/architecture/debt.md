@@ -28,12 +28,17 @@
 生产前端的样式规模单独记录。这个数字包括应用源目录内拆分出的 CSS，
 适合复核清理范围。视觉验收仍以界面和交互测试为准。
 
-| 应用样式范围 | 清理前 | 本次复核 |
-|---|---:|---:|
-| `frontend-next/app` 中的 CSS 总行数 | 22,533 | 20,550 |
-| `theme.css` | 953 | 527 |
-| `chat.module.css` | 7,762 | 5,770 |
-| `workspace.module.css` | 2,517 | 2,159 |
+| 应用样式范围 | 清理前 | 2026-12-22 复核 | 2026-12-27 复核 |
+|---|---:|---:|---:|
+| `frontend-next/app` 中的 CSS 总行数 | 22,533 | 20,550 | 20,269 |
+| `theme.css` | 953 | 527 | 464 |
+| `chat.module.css` | 7,762 | 5,770 | 5,648 |
+| `workspace.module.css` | 2,517 | 2,159 | 2,160 |
+
+2026-12-27 起另有结构性变化,行数无法体现:`--sc-*` 对 HeroUI 角色的纯别名层
+(--sc-text/--sc-dimmed/--sc-panel/--sc-canvas 等 33 个定义、约 800 处引用)已移除,
+特性 CSS 直接消费 HeroUI 令牌;自定义深蓝 accent 覆写已删除,回到 HeroUI 原生
+accent;Mantine 时代死按钮变量与死 `data-variant`/`data-color` 选择器已清理。
 
 从仓库根目录运行 `rg --files -0 frontend-next/app -g '*.css' | xargs -0 cat | wc -l`
 复核总量。聊天菜单、图表内容和工作区搜索已按使用方拆分。长篇转录及工作区布局
