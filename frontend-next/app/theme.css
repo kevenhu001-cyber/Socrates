@@ -1,103 +1,4 @@
-/* Bundled reading and document faces. UI controls inherit the system stack. */
-@font-face {
-  font-family: 'OpenAI Sans';
-  src: url('../../assets/font/openai-sans-regular.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 400;
-  font-style: normal;
-  unicode-range:
-    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
-}
-
-@font-face {
-  font-family: 'OpenAI Sans';
-  src: url('../../assets/font/openai-sans-regular-italic.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 400;
-  font-style: italic;
-  unicode-range:
-    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
-}
-
-@font-face {
-  font-family: 'OpenAI Sans';
-  src: url('../../assets/font/openai-sans-medium.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 500;
-  font-style: normal;
-  unicode-range:
-    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
-}
-
-@font-face {
-  font-family: 'OpenAI Sans';
-  src: url('../../assets/font/openai-sans-medium-italic.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 500;
-  font-style: italic;
-  unicode-range:
-    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
-}
-
-@font-face {
-  font-family: 'OpenAI Sans';
-  src: url('../../assets/font/openai-sans-semibold.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 600;
-  font-style: normal;
-  unicode-range:
-    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
-}
-
-@font-face {
-  font-family: 'OpenAI Sans';
-  src: url('../../assets/font/openai-sans-semibold-italic.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 600;
-  font-style: italic;
-  unicode-range:
-    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
-}
-
-@font-face {
-  font-family: 'OpenAI Sans';
-  src: url('../../assets/font/openai-sans-bold.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 700;
-  font-style: normal;
-  unicode-range:
-    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
-}
-
-@font-face {
-  font-family: 'OpenAI Sans';
-  src: url('../../assets/font/openai-sans-bold-italic.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 700;
-  font-style: italic;
-  unicode-range:
-    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
-}
-
-/* OpenAI Sans SC Variable (wght 300-700) carries the GB2312 ideograph set,
-   CJK punctuation and the app's localized copy, subset like the Noto face
-   below. It registers as its own family, not under 'OpenAI Sans': the static
-   Latin faces win the weight match for CJK codepoints and the renderer then
-   falls through to the next family instead of retrying the SC face, so a
-   shared family name would leave Chinese on the system fallback. Noto Sans
-   SC stays as the deep fallback for characters outside the subset. */
-@font-face {
-  font-family: 'OpenAI Sans SC';
-  src: url('../../assets/font/openai-sans-sc-cjk.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 300 700;
-  font-style: normal;
-  unicode-range:
-    U+00AC, U+00B1, U+00B7, U+00D7, U+00F7, U+0391-03A1, U+03A3-03A9, U+03B1-03C1, U+03C3-03C9,
-    U+2014, U+2018-2019, U+201C-201D, U+2026, U+2103, U+2160-2169, U+2190-2193, U+2200, U+2202-2203,
-    U+2207-2209, U+220F, U+2211, U+221A, U+221E, U+2227-222B, U+2234-2235, U+2248, U+2260,
-    U+2264-2265, U+2282-2283, U+2286-2287, U+2460-2469, U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
-}
+/* Document fonts and a bundled fallback for Chinese on systems without one. */
 
 @font-face {
   font-family: 'Inter';
@@ -141,26 +42,19 @@
   --sc-font-cjk:
     'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Noto Sans SC',
     SimHei;
-  /* Reference stack: system sans first (SF on Apple platforms), with the
-     CJK faces kept behind the Latin fallbacks for Chinese coverage. */
   --sc-font-ui:
-    -apple-system-body, ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica,
-    Arial, 'Noto Sans SC', var(--sc-font-cjk), 'Apple Color Emoji', 'Segoe UI Emoji',
-    'Segoe UI Symbol', sans-serif;
+    var(--font-sans), var(--sc-font-cjk);
   --sc-font-mono:
-    ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Noto Sans SC', var(--sc-font-cjk),
-    'Liberation Mono', monospace;
+    var(--font-mono), var(--sc-font-cjk);
   --sc-font-display: var(--sc-font-ui);
-  /* Type ladder: UI font-size rungs; --sc-fs-body is reading prose (16px,
-     reading text). --sc-fs-composer is the 17px editor text. */
+  /* Type and line length for the reading and editing surfaces. */
   --sc-fs-2xs: 0.6875rem; /* 11px */
   --sc-fs-xs: 0.75rem; /* 12 */
   --sc-fs-sm: 0.8125rem; /* 13 */
   --sc-fs-md: 0.875rem; /* 14 */
   --sc-fs-ui: 0.9375rem; /* 15 */
   --sc-fs-base: 1rem; /* 16 */
-  --sc-fs-body: 1rem; /* 16, transcript prose */
-  --sc-fs-composer: 1.0625rem; /* 17, composer editor */
+  --sc-fs-body: 1rem;
   --sc-fs-lg: 1.125rem; /* 18 */
   --sc-fs-xl: 1.25rem; /* 20 */
   --sc-fs-2xl: 1.5rem; /* 24 */
@@ -180,19 +74,19 @@
   --sc-weight-bold: 600;
   --sc-weight-strong: 700;
   /* Spacing ladder: rem rungs for gaps, padding and margin. */
-  --sc-sp-0-5: 0.125rem;
-  --sc-sp-1: 0.25rem;
-  --sc-sp-1-5: 0.375rem;
-  --sc-sp-2: 0.5rem;
-  --sc-sp-2-5: 0.625rem;
-  --sc-sp-3: 0.75rem;
-  --sc-sp-3-5: 0.875rem;
-  --sc-sp-4: 1rem;
-  --sc-sp-5: 1.25rem;
-  --sc-sp-6: 1.5rem;
-  --sc-sp-8: 2rem;
-  --sc-sp-10: 2.5rem;
-  --sc-sp-12: 3rem;
+  --sc-sp-0-5: calc(var(--spacing) * 0.5);
+  --sc-sp-1: calc(var(--spacing) * 1);
+  --sc-sp-1-5: calc(var(--spacing) * 1.5);
+  --sc-sp-2: calc(var(--spacing) * 2);
+  --sc-sp-2-5: calc(var(--spacing) * 2.5);
+  --sc-sp-3: calc(var(--spacing) * 3);
+  --sc-sp-3-5: calc(var(--spacing) * 3.5);
+  --sc-sp-4: calc(var(--spacing) * 4);
+  --sc-sp-5: calc(var(--spacing) * 5);
+  --sc-sp-6: calc(var(--spacing) * 6);
+  --sc-sp-8: calc(var(--spacing) * 8);
+  --sc-sp-10: calc(var(--spacing) * 10);
+  --sc-sp-12: calc(var(--spacing) * 12);
 
   --sc-content-width: 48rem;
   --sc-workbench-width: 27.5rem;
@@ -207,34 +101,24 @@
   --sc-control-touch: 44px;
   --sc-rail-collapsed: 52px;
   --sc-chat-bar-height: 52px;
-  --sc-radius-compact: 6px;
+  --sc-radius-compact: var(--radius-md);
   --sc-radius-circle: 50%;
   --sc-radius-row: var(--radius);
   --sc-radius-control: var(--field-radius);
-  --sc-radius-panel: calc(var(--radius) * 1.5);
-  --sc-radius-menu: calc(var(--radius) * 2.5);
-  --sc-radius-dialog: calc(var(--radius) * 2.5);
-  --sc-radius-composer: 28px;
-  --sc-radius-chat-field: 26px;
-  --sc-radius-figure: 20px;
-  /* The conversation user bubble is 22px with 10/16 padding;
-     the inline code pill uses a 6px corner and code fences 24px corners. */
-  --sc-radius-bubble: 22px;
-  --sc-radius-code-block: 20px;
-  /* Generated and inline transcript images use a 16px corner. */
-  --sc-radius-image: 16px;
-  --sc-radius-inline-code: 6px;
+  --sc-radius-panel: var(--radius-xl);
+  --sc-radius-menu: var(--radius-xl);
+  --sc-radius-dialog: var(--radius-xl);
+  --sc-radius-composer: var(--radius-xl);
+  --sc-radius-figure: var(--radius-xl);
+  --sc-radius-bubble: var(--radius-2xl);
+  --sc-radius-code-block: var(--radius-2xl);
+  --sc-radius-image: var(--radius-2xl);
+  --sc-radius-inline-code: var(--radius-md);
   --sc-radius-pill: 999px;
-  /* Phone menu rows use a 14px corner (desktop compact rows use the
-     10px --sc-radius-control). Consumer: chat.module.css mobile tools list. */
-  --sc-radius-menu-item: 14px;
-  /* The thinking-effort slider thumb stays white in both schemes, matching
-     the blue/gray track with a light floating thumb. Consumer:
-     chat.module.css effortThumb. */
-  --sc-slider-thumb: #ffffff;
+  --sc-slider-thumb: var(--field-background);
   /* Motion baseline. Duration tiers carry every one-shot transition;
      named roles below alias a tier so a consumer states its intent, not a
-     number. `lib/theme.ts` mirrors the tiers for Mantine and JS timers.
+     number. `lib/theme.ts` mirrors the tiers for JS timers.
        micro 100  press feedback
        fast  150  hover/color, chevrons, small reveals, exits
        base  200  content entering, overlays, menus, toasts
@@ -245,13 +129,12 @@
   --sc-duration-fast: 150ms;
   --sc-duration-base: 200ms;
   --sc-duration-large: 300ms;
-  --sc-duration-editor: 300ms;
   --sc-duration-slow: 420ms;
   /* Easing baseline: enter decelerates, exit accelerates, move does both;
      emphasized overshoots nothing but settles late for travelling chrome. */
-  --sc-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --sc-ease-in: cubic-bezier(0.4, 0, 1, 1);
-  --sc-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --sc-ease-out: var(--ease-out);
+  --sc-ease-in: var(--ease-in);
+  --sc-ease-in-out: var(--ease-in-out);
   --sc-ease-emphasized: cubic-bezier(0.2, 0.72, 0.3, 1);
   --sc-ease-editor: cubic-bezier(0.23, 1, 0.32, 1);
   /* Symmetric easing for continuous busy feedback; entrances keep ease-out. */
@@ -280,7 +163,6 @@
   --sc-motion-page: var(--sc-duration-large);
   --sc-motion-reveal: var(--sc-duration-slow);
   --sc-motion-source-stagger: 35ms;
-  --sc-motion-activity-delay: 240ms;
   --sc-motion-shimmer: 1.45s;
   --sc-motion-activity-pulse: 1.6s;
   --sc-ease-slider: var(--sc-ease-emphasized);
@@ -298,8 +180,6 @@
   --sc-z-boot: 190;
   --sc-z-overlays: 300;
   --sc-z-lightbox: 320;
-  --sc-z-toast: 400;
-  --sc-z-tooltip: 500;
 
   /* Fixed media and document ink are independent of app color scheme. */
   --sc-paper: #fff;
@@ -320,20 +200,18 @@
   /* Near-white tile behind dark non-mono connector/provider marks. */
   --sc-mark-tile: #f4f4f5;
   /* Subtle slide-thumbnail elevation in the library studio. */
-  --sc-shadow-thumbnail: 0 1px 3px rgb(0 0 0 / 0.4%), 0 8px 36px rgb(0 0 0 / 3.1%);
+  --sc-shadow-thumbnail: var(--surface-shadow);
   --sc-media-remove: rgb(0 0 0 / 64%);
   --sc-media-remove-backdrop: rgb(0 0 0 / 42%);
   --sc-media-download: rgb(0 0 0 / 55%);
   --sc-media-download-hover: rgb(0 0 0 / 75%);
-  --sc-shadow-menu-compact: 0 8px 24px rgb(0 0 0 / 14%);
+  --sc-shadow-menu-compact: var(--overlay-shadow);
   /* Compact tools card: light ring/ambient
      pair, dark inset highlight with deeper cast shadow. */
-  --sc-shadow-menu-card: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 62%);
-  --sc-shadow-phone-menu: 0 8px 32px rgb(0 0 0 / 12%);
-  --sc-shadow-picker: 0 10px 26px rgb(0 0 0 / 18%);
-  --sc-shadow-compact-control: 0 1px 4px rgb(0 0 0 / 18%);
+  --sc-shadow-picker: var(--overlay-shadow);
+  --sc-shadow-compact-control: var(--surface-shadow);
   /* Fine raised-control edge: task checkboxes and floating block-action pills. */
-  --sc-shadow-xs: 0 1px 2px -1px rgb(0 0 0 / 8%);
+  --sc-shadow-xs: var(--surface-shadow);
   /* Fullscreen presenter stage in the slide editor: a fixed media surface that
      never flips with the app's appearance, like the other paper/media roles.
      Consumers: library/studio SlidesEditor presenter chrome only. */
@@ -355,15 +233,17 @@
   --sc-file-pdf-ink: var(--sc-data-5);
 }
 
+@layer theme {
+  /* HeroUI's default accent with its default text measures 3.58:1 in axe. */
+  :root[data-theme] {
+    --accent: var(--color-blue-600);
+  }
+}
+
 /* Product surfaces share HeroUI semantic colors. */
 :root[data-theme] {
   --sc-canvas: var(--background);
-  /* Keep navigation one step below controls, with a quiet edge against the stage. */
   --sc-sidebar: var(--surface);
-  /* Keep hover quieter than the current destination. */
-  --sc-sidebar-hover: color-mix(in oklab, var(--foreground) 5%, transparent);
-  --sc-sidebar-fill: color-mix(in oklab, var(--foreground) 5%, transparent);
-  --sc-soft: var(--surface-tertiary);
   --sc-group: var(--sc-soft);
   --sc-panel: var(--surface);
   --sc-float: var(--overlay);
@@ -371,138 +251,56 @@
   --sc-dialog: var(--overlay);
   --sc-composer-bg: var(--surface);
   --sc-action: var(--accent);
-  --sc-action-hover: var(--accent-hover);
-  --sc-action-text: var(--accent-foreground);
-  --sc-composer-line: var(--border);
-  /* Send and stop inherit the primary monochrome button palette. */
-  --sc-composer-border: var(--sc-line);
-  --sc-send-disabled-bg: color-mix(in oklab, var(--foreground) 10%, transparent);
-  --sc-send-disabled-ink: var(--sc-faint);
-  /* Directive/project chips are text, so they use the text-level link
-     family rather than the deeper control fill. */
-  --sc-composer-token: var(--sc-link);
-  --sc-composer-icon: var(--sc-text);
   --sc-code: var(--surface-secondary);
   --sc-text: var(--foreground);
   --sc-dimmed: var(--muted);
-  --sc-faint: var(--muted);
-  --sc-placeholder: var(--muted);
   --sc-line: var(--border);
-  --sc-line-soft: var(--separator);
   --sc-line-strong: var(--focus);
   --sc-active: var(--default-hover);
-  --sc-hover: var(--default);
-  /* Skeleton placeholders sit one plane off the canvas and the shimmer sweeps
-     toward the next raised plane; dark mode overrides both steps because the
-     soft well sinks below the raised canvas there. */
-  --sc-skeleton-base: var(--sc-soft);
-  --sc-skeleton-hi: var(--sc-panel);
-  /* Focus border in both themes: the bright step of the action blue family,
-     kept lighter than the fill so rings hold 3:1 even on raised dark surfaces. */
   --sc-focus: var(--focus);
-  --sc-link: var(--accent-soft-foreground);
-  --sc-brand-fill: var(--accent);
-  --sc-on-action: var(--accent-foreground);
-  --sc-brand-text: var(--foreground);
-  --sc-accent: var(--sc-action);
   --sc-shadow-float: var(--overlay-shadow);
-  --sc-shadow-dialog: var(--shadow-400);
-  /* The phone header menu disc: 44px round control lifting 4px over
-     the canvas with a tight 5% shadow in both schemes. Consumer:
-     workspace.module.css mobile header chrome. */
-  --sc-shadow-chrome-disc: 0 4px 16px rgb(0 0 0 / 5%);
-  --sc-mask: rgb(0 0 0 / 44%);
-
-  /* Phone chrome roles (47.999em and under): the dark stage behind the
-     floating sheet, the sheet itself, inset control wells, raised cards and
-     the navigation drawer. */
   --sc-phone-chat: var(--sc-canvas);
   --sc-phone-backdrop: var(--sc-sidebar);
   --sc-phone-sheet: var(--sc-panel);
   --sc-phone-control: var(--sc-group);
   --sc-phone-card: var(--sc-float);
-  /* Wells that sit on the backdrop stage (tabbed header buttons) default to
-     the control tone; light mode overrides them brighter than the stage. */
   --sc-phone-well: var(--sc-phone-control);
   --sc-phone-drawer: var(--sc-panel);
-  --sc-phone-drawer-base: #fff;
-  --sc-phone-drawer-ink: #0d0d0d;
-  --sc-phone-track: color-mix(in oklab, var(--foreground) 6%, transparent);
-  --sc-phone-segment-thumb: var(--surface);
-  --sc-mode-shadow: 0 1px 6px rgb(0 0 0 / 5%);
-  /* Capability glyphs in the phone tools sheet are tinted; utility rows stay monochrome. Image, research and
-     canvas rows draw multicolor glyphs instead, so their hues live in the
-     icon artwork itself. */
-  --sc-phone-tint-image: #77c9f7;
-  --sc-phone-tint-research: #4b9af9;
-  --sc-phone-tint-write: #e564a8;
-  --sc-phone-tint-site: #77c9f7;
-  --sc-phone-tint-study: #f0c14e;
-  --sc-phone-tint-analyze: #58c9a2;
-  --sc-phone-tint-explore: #4b9af9;
-
-  --sc-rail: var(--sc-sidebar);
-  --sc-sidebar-line: var(--sc-line);
-  --sc-sidebar-muted: var(--sc-dimmed);
   --sc-nav-text: var(--sc-text);
-  --sc-nav-hover: var(--sc-hover);
+  --sc-nav-hover: var(--fill-hover);
   --sc-nav-active: var(--sc-active);
   --sc-nav-active-text: var(--sc-text);
-  --sc-composer-icon: #8f8f8f;
-  --sc-bubble-text: var(--sc-text);
-  --sc-brand: var(--sc-text);
-  --sc-brand-hover: var(--accent-hover);
-  --sc-pill: var(--sc-panel);
   --sc-pill-shadow: 0 0 1px var(--sc-line-strong);
-
-  /* Data palette: the one categorical order for charts, figure series,
-     widget dots and tool glyph tints. Each step clears 3:1 as a graphic on
-     the panel in its scheme. Series 1 is the chart primary. */
   --sc-data-1: var(--sc-chart-primary);
-  /* Tone roles pair a text-safe ink with a tinted ground made from the
-     matching data step; ink on its own ground clears AA (4.5:1). */
   --sc-tone-info-soft: color-mix(in srgb, var(--sc-data-1) 14%, transparent);
   --sc-tone-success-soft: color-mix(in srgb, var(--sc-data-2) 14%, transparent);
   --sc-tone-purple-soft: color-mix(in srgb, var(--sc-data-3) 14%, transparent);
   --sc-tone-warning-soft: color-mix(in srgb, var(--sc-data-4) 14%, transparent);
   --sc-tone-danger-soft: color-mix(in srgb, var(--sc-data-5) 14%, transparent);
   --sc-tone-pink-soft: color-mix(in srgb, var(--sc-data-6) 14%, transparent);
-  /* Saturated discs that carry --sc-on-saturated text keep one step in both
-     schemes (white measures 4.7:1 on green, 6.2:1 on red). */
-  --sc-tone-success-solid: var(--green-600);
-  --sc-tone-danger-solid: var(--red-600);
-  /* Whiteboard sticky notes: scheme-aware tints of the data palette, with
-     --sc-text as ink. Consumers: viz/Whiteboard.tsx + chat.module.css. */
-  --sc-note-1: color-mix(in srgb, var(--sc-data-4) 22%, var(--sc-panel));
-  --sc-note-2: color-mix(in srgb, var(--sc-data-1) 20%, var(--sc-panel));
-  --sc-note-3: color-mix(in srgb, var(--sc-data-2) 20%, var(--sc-panel));
-  --sc-note-4: color-mix(in srgb, var(--sc-data-3) 20%, var(--sc-panel));
+  --sc-soft: var(--surface-secondary);
+  --sc-link: var(--accent-soft-foreground);
+  --sc-phone-track: var(--fill);
+  --sc-bubble: var(--accent-soft);
+  --sc-bubble-text: var(--foreground);
+  --sc-phone-menu-border: var(--border);
+  --sc-chart-line: var(--border);
+  --sc-chart-grid: var(--separator);
+  --sc-avatar: var(--default);
+  --sc-avatar-text: var(--default-foreground);
+  --sc-data-neutral: var(--default);
+  --sc-shadow-composer: var(--surface-shadow);
+  --sc-skeleton-base: var(--default);
+  --sc-tool-menu-border: var(--border);
+  --sc-model-card-bg: var(--overlay);
+  --sc-model-card-shadow: var(--overlay-shadow);
+  --sc-desktop-field: var(--sc-composer-bg);
 }
 
+/* Chart series and syntax highlighting use scheme-specific colors for data and code. */
+
 :root[data-theme='light'] {
-  /* Light tokens: the brand navy user bubble carries over from dark (one
-     product voice across schemes), 10% ink edges, white composer with a
-     layered shadow, monochrome send disc and muted placeholder. */
-  --sc-bubble: #e8f3fe;
-  --sc-bubble-text: #0c274a;
-  --sc-phone-bubble: var(--sc-bubble);
-  --sc-sidebar-line: rgb(0 0 0 / 6%);
-  --sc-code-surface: #f3f3f3;
-  --sc-code-border: rgb(0 0 0 / 5%);
-  --sc-code-header-ink: #5d5d5d;
-  --sc-inline-code-bg: color-mix(in srgb, var(--sc-code-block-bg) 60%, var(--sc-text) 6%);
-  --sc-quote-bar: rgb(0 0 0 / 15%);
-  --sc-table-rule: #0000000d;
-  --sc-message-action-ink: #8f8f8f;
-  --sc-md-link: #0169cc;
-  --sc-task-checkbox-checked: #ededed;
-  --sc-phone-menu-border: rgb(0 0 0 / 10%);
-  --sc-composer-border: transparent;
-  --sc-phone-muted: #8f8f8f;
-  --sc-phone-editor-edge: rgb(0 0 0 / 10%);
   --sc-chart-primary: #1874cc;
-  --sc-chart-line: rgb(0 0 0 / 12%);
-  --sc-chart-grid: rgb(0 0 0 / 5%);
   --sc-code-comment: #4f4f4f;
   --sc-code-keyword: #ab4f7a;
   --sc-code-literal: #ac4f23;
@@ -511,77 +309,23 @@
   --sc-code-attribute: #b8802b;
   --sc-code-name: #1f4e94;
   --sc-code-error: #ba2623;
-  /* Phone chrome in light: the stage behind the white sheet needs a real
-     gray step (white-on-white reads flat), cards/indicators on the sheet
-     take the soft gray, and header wells pop white like raised buttons —
-     the same "lighter control on darker stage" order dark mode uses. */
-  --sc-phone-backdrop: var(--surface-secondary);
-  --sc-phone-card: var(--sc-soft);
-  --sc-phone-well: var(--white);
-  --sc-code: #f3f3f3;
-  /* Neutral soft-secondary avatar: monochrome like the rest of the surface
-     ladder, with no decorative hue. */
-  --sc-avatar: var(--surface-secondary);
-  --sc-avatar-text: var(--black);
-  /* Success ink for a confirmed outcome: the SDK green steps, not the Mantine
-     teal the older badges carry. Measured 4.6:1 on the light canvas.
-     Consumers: library/studio deck status; new confirmations use this role. */
-  --sc-text-success: var(--green-600);
-  /* Failure ink, same rule: Mantine's `c="red"` resolves to red-6 (3.2:1 on the
-     light canvas), so status text uses this role instead. 6.0:1 light. */
-  --sc-text-danger: var(--red-600);
-  --sc-data-2: var(--green-500);
-  --sc-data-3: var(--purple-500);
-  --sc-data-4: var(--orange-500);
-  --sc-data-5: var(--red-500);
-  --sc-data-6: var(--pink-500);
-  --sc-data-neutral: var(--default);
-  --sc-tone-info: var(--blue-600);
-  --sc-tone-success: var(--green-700);
-  --sc-tone-purple: var(--purple-600);
-  --sc-tone-warning: var(--orange-700);
-  --sc-tone-danger: var(--red-600);
-  --sc-tone-pink: var(--pink-700);
-  /* Layered paper shadows: a tight contact edge plus a wide ambient bloom,
-     instead of a single tight shadow step. */
-  --shadow-200: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
-  --shadow-400: 0 18px 48px rgb(0 0 0 / 12%);
-  --sc-shadow-composer:
-    0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2%);
-  /* Light chrome roles. Generic ghost hover matches the reference wash. */
-  --sc-hover: color-mix(in oklab, var(--foreground) 5%, transparent);
-  --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 80%, transparent);
-  --sc-side-section: var(--sc-faint);
-  --sc-composer-icon-muted: var(--sc-faint);
-  --sc-tool-menu-border: rgb(0 0 0 / 10%);
-  --sc-code-block-bg: #0000000d;
-  --sc-tool-menu-shadow: 0 4px 8px -2px rgb(0 0 0 / 10%);
-  --sc-model-card-bg: #ffffff;
-  --sc-model-card-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 8%), 0 8px 16px -4px rgb(0 0 0 / 8%);
-  --sc-home-suggestion-hover: rgb(0 0 0 / 4%);
-  --sc-menu-row-hover: rgb(0 0 0 / 5%);
+  --sc-text-success: var(--color-green-600);
+  --sc-text-danger: var(--color-red-600);
+  --sc-data-2: var(--color-green-500);
+  --sc-data-3: var(--color-purple-500);
+  --sc-data-4: var(--color-orange-500);
+  --sc-data-5: var(--color-red-500);
+  --sc-data-6: var(--color-pink-500);
+  --sc-tone-info: var(--color-blue-600);
+  --sc-tone-success: var(--color-green-700);
+  --sc-tone-purple: var(--color-purple-600);
+  --sc-tone-warning: var(--color-orange-700);
+  --sc-tone-danger: var(--color-red-600);
+  --sc-tone-pink: var(--color-pink-700);
 }
 
 :root[data-theme='dark'] {
-  /* Dark tokens: blue author bubble, 15% white edges, raised composer with
-     an inset highlight, monochrome send disc and muted placeholder. */
-  --sc-bubble: #173e76;
-  --sc-bubble-text: #f6fafe;
-  --sc-sidebar-line: rgb(255 255 255 / 8%);
-  --sc-code-surface: #303030;
-  --sc-code-border: rgb(255 255 255 / 5%);
-  --sc-code-header-ink: #cdcdcd;
-  --sc-inline-code-bg: color-mix(in srgb, var(--sc-code-block-bg) 60%, var(--sc-text) 6%);
-  --sc-quote-bar: rgb(255 255 255 / 20%);
-  --sc-table-rule: #ffffff0d;
-  --sc-message-action-ink: #afafaf;
-  --sc-md-link: #339cff;
-  --sc-task-checkbox-checked: #303030;
-  --sc-phone-menu-border: rgb(255 255 255 / 15%);
-  --sc-composer-border: transparent;
   --sc-chart-primary: #60b5ff;
-  --sc-chart-line: rgb(255 255 255 / 16%);
-  --sc-chart-grid: rgb(255 255 255 / 7%);
   --sc-code-comment: #b9b9b9;
   --sc-code-keyword: #f8a6c8;
   --sc-code-literal: #f1a275;
@@ -590,188 +334,19 @@
   --sc-code-attribute: #f9dc78;
   --sc-code-name: #63a8f8;
   --sc-code-error: #ff8583;
-  --sc-code: #0a0a0a;
-  --sc-group: #212121;
-  --sc-avatar: var(--border);
-  --sc-avatar-text: var(--black);
-  /* Dark tertiary ink already measures 6:1 on the canvas; only the green
-     needs its own step (7.5:1 on the raised panel). */
-  --sc-text-success: var(--green-300);
-  --sc-text-danger: var(--red-300);
-  --sc-data-2: var(--green-400);
-  --sc-data-3: var(--purple-300);
-  --sc-data-4: var(--orange-400);
-  --sc-data-5: var(--red-400);
-  --sc-data-6: var(--pink-400);
-  --sc-data-neutral: var(--default);
-  --sc-tone-info: var(--blue-200);
-  --sc-tone-success: var(--green-300);
-  --sc-tone-purple: var(--purple-200);
-  --sc-tone-warning: var(--orange-300);
-  --sc-tone-danger: var(--red-300);
-  --sc-tone-pink: var(--pink-300);
-  --shadow-200: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
-  --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
-  --sc-shadow-composer:
-    inset 0 1px 0 rgb(255 255 255 / 8%), inset 0 0 0 1px rgb(255 255 255 / 7%),
-    0 8px 24px rgb(0 0 0 / 18%);
-  --sc-shadow-menu-card:
-    0 8px 16px rgb(0 0 0 / 32%), inset 0 0 1px rgb(255 255 255 / 20%), 0 0 1px rgb(0 0 0 / 62%);
-  /* The soft step (#131313) sinks below the raised #191919 canvas, so skeleton
-     rows borrow the content plane and sweep toward the overlay plane. */
-  --sc-skeleton-base: var(--sc-panel);
-  --sc-skeleton-hi: var(--sc-float);
-  /* Dark chrome roles. Generic ghost hover matches the reference wash. */
-  --sc-hover: color-mix(in oklab, var(--foreground) 10%, transparent);
-  --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 80%, transparent);
-  --sc-side-section: #afafaf;
-  --sc-composer-icon-muted: var(--sc-faint);
-  --sc-tool-menu-border: rgb(255 255 255 / 15%);
-  --sc-code-block-bg: #ffffff1a;
-  --sc-tool-menu-shadow: 0 4px 8px -2px rgb(0 0 0 / 10%);
-  --sc-model-card-bg: color-mix(in srgb, #303030 90%, transparent);
-  --sc-model-card-shadow:
-    inset 0 0 0 0.5px rgb(255 255 255 / 15%), 0 8px 16px -4px rgb(0 0 0 / 12%);
-  --sc-home-suggestion-hover: rgb(255 255 255 / 5%);
-  --sc-menu-row-hover: rgb(255 255 255 / 10%);
-}
-
-/* The navigation rail and composer sit one surface above the reading stage. */
-:root[data-theme='dark'] {
-  --sc-sidebar: var(--surface);
-  /* Keep row highlights quieter than a selected switch. White alpha adapts
-     to both the black drawer and the raised desktop/settings rails. */
-  --sc-sidebar-hover: color-mix(in oklab, var(--foreground) 5%, transparent);
-  --sc-sidebar-fill: color-mix(in oklab, var(--foreground) 10%, transparent);
-  --sc-edit-surface: #303030;
-  --sc-desktop-track: #1b1b1b;
-  --sc-desktop-ink: #ededed;
-  --sc-desktop-subtle: var(--muted);
-  --sc-dark-inset-surface: #212121;
-  /* Phone stage and shared Chat/Tutor switch. */
-  --sc-voice-confirm: var(--sc-action);
-  --sc-composer-icon: #afafaf;
-  --sc-phone-chat: var(--background);
-  --sc-phone-editor: #212121;
-  --sc-phone-editor-edge: transparent;
-  --sc-phone-menu: #2a2a29;
-  --sc-phone-text: #ededed;
-  --sc-phone-muted: #afafaf;
-  --sc-phone-dimmed: #afafaf;
-  --sc-phone-bubble: var(--sc-bubble);
-  --sc-phone-track: var(--surface);
-  --sc-phone-segment-thumb: var(--default);
-  --sc-mode-shadow: var(--surface-shadow);
-  /* Plugins directory tabs ride the canvas as quiet #272727 pills. */
-  --sc-phone-tab-thumb: #272727;
-  --sc-phone-selected: #383838;
-  --sc-phone-backdrop: var(--background);
-  /* Sheet depth comes from the raised cards and control wells rather than a
-     separate black stage. */
-  --sc-phone-sheet: var(--sc-canvas);
-  --sc-phone-control: #303030;
-  --sc-pill: var(--sc-phone-control);
-  --sc-phone-card: #212121;
-  --sc-phone-drawer: #212121;
-  --sc-phone-drawer-base: #000000;
-  --sc-phone-drawer-ink: #ededed;
-  /* The composer fill sits one step above the conversation canvas. */
-  --sc-composer-bg: var(--sc-panel);
-}
-
-/* Only large floating menus use diffusion. Keep the fallback opaque. */
-@supports (backdrop-filter: blur(1px)) {
-  @media (min-width: 48em) and (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-    :root[data-theme] {
-      --sc-tool-menu-bg: color-mix(in srgb, var(--sc-float) 89%, transparent);
-      --sc-tool-menu-filter: blur(24px) saturate(135%);
-    }
-  }
-}
-
-/* Reader-selected canvas colors take precedence over the default stage. */
-:root[data-theme='dark']:not([data-custom-canvas='true']) {
-  --sc-desktop-chat: var(--background);
-  --sc-desktop-field: var(--surface);
-  --sc-desktop-chat-ink: var(--foreground);
-  /* Desktop conversation replica roles: quiet charcoal pill field, blue
-     author bubble, raised document card over a darker action tray. */
-  --sc-desktop-bubble: #173e76;
-  --sc-desktop-bubble-ink: #f6fafe;
-  --sc-desktop-doc: #303030;
-  --sc-desktop-doc-tray: #1a1a1a;
-  --sc-desktop-doc-edge: rgb(255 255 255 / 14%);
-  --sc-desktop-highlight: #6fa3f2;
-  --sc-desktop-accent: #2c68c6;
-  --sc-desktop-muted: #9a9a9a;
-  --sc-desktop-faint: #808080;
-  /* Compact tools menu: fill alone lifts it off the canvas, no heavy outline. */
-  --sc-desktop-menu: #303030;
-  --sc-desktop-edge: #383838;
-}
-
-/* Product color primitives. These scales predate the HeroUI migration and
-   still carry the data, syntax and status roles; define them here so every
-   token that references a step resolves to a concrete color. */
-:root {
-  --green-25: #edfaf2;
-  --green-50: #d9f4e4;
-  --green-75: #b8ebcc;
-  --green-100: #8cdfad;
-  --green-200: #66d492;
-  --green-300: #40c977;
-  --green-400: #04b84c;
-  --green-500: #00a240;
-  --green-600: #008635;
-  --green-700: #00692a;
-  --red-25: #fff0f0;
-  --red-50: #ffd9d9;
-  --red-75: #ffc6c5;
-  --red-100: #ffa4a2;
-  --red-200: #ff8583;
-  --red-300: #ff6764;
-  --red-400: #fa423e;
-  --red-500: #e02e2a;
-  --red-600: #ba2623;
-  --red-700: #911e1b;
-  --pink-100: #ffbada;
-  --pink-200: #ffa3ce;
-  --pink-300: #ff8cc1;
-  --pink-400: #ff66ad;
-  --pink-500: #e04c91;
-  --pink-600: #ba437a;
-  --pink-700: #963c67;
-  --orange-100: #ffb790;
-  --orange-200: #ff9e6c;
-  --orange-300: #ff8549;
-  --orange-400: #fb6a22;
-  --orange-500: #e25507;
-  --orange-600: #b9480d;
-  --orange-700: #923b0f;
-  --yellow-300: #ffd240;
-  --yellow-400: #ffc300;
-  --yellow-500: #e0ac00;
-  --yellow-600: #ba8e00;
-  --yellow-700: #916f00;
-  --purple-100: #ceb0fb;
-  --purple-200: #be95fa;
-  --purple-300: #ad7bf9;
-  --purple-400: #924ff7;
-  --purple-500: #8046d9;
-  --purple-600: #6b3ab4;
-  --blue-100: #99ceff;
-  --blue-200: #66b5ff;
-  --blue-300: #339cff;
-  --blue-400: #0285ff;
-  --blue-500: #0169cc;
-  --blue-600: #004f99;
-  --blue-700: #003f7a;
-}
-
-/* HeroUI owns the control palette in both schemes. Keep the reading stage
-   black by default; custom canvas preferences can still override it. */
-:root[data-theme='dark'] {
-  --background: #000;
+  --sc-text-success: var(--color-green-300);
+  --sc-text-danger: var(--color-red-300);
+  --sc-data-2: var(--color-green-400);
+  --sc-data-3: var(--color-purple-300);
+  --sc-data-4: var(--color-orange-400);
+  --sc-data-5: var(--color-red-400);
+  --sc-data-6: var(--color-pink-400);
+  --sc-tone-info: var(--color-blue-200);
+  --sc-tone-success: var(--color-green-300);
+  --sc-tone-purple: var(--color-purple-200);
+  --sc-tone-warning: var(--color-orange-300);
+  --sc-tone-danger: var(--color-red-300);
+  --sc-tone-pink: var(--color-pink-300);
 }
 
 @media (min-width: 48em) {
@@ -796,7 +371,6 @@
     --sc-duration-fast: 0ms;
     --sc-duration-base: 0ms;
     --sc-duration-large: 0ms;
-    --sc-duration-editor: 0ms;
     --sc-duration-slow: 0ms;
     --sc-motion-shimmer: 0ms;
     --sc-enter-rise: 0px;

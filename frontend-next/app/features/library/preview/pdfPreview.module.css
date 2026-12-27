@@ -86,7 +86,7 @@
   width: 94%;
   margin-block-end: 0.7rem;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-line-soft);
+  background: var(--separator);
 }
 .skeleton i:first-child {
   width: 48%;

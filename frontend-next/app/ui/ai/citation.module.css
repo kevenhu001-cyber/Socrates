@@ -88,7 +88,7 @@ button[data-slot='citation-trigger'] {
   list-style: none;
 }
 .sources li + li {
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
 }
 .sources a {
   display: grid;

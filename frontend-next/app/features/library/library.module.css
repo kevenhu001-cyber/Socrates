@@ -260,7 +260,7 @@
   color: var(--sc-text);
 }
 .mosaic > span {
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: 2cqw;
   background: var(--sc-panel);
 }
@@ -366,7 +366,7 @@
   align-items: center;
   min-height: 56px;
   padding: var(--sc-sp-2) var(--sc-sp-4);
-  border-block-end: 1px solid var(--sc-line-soft);
+  border-block-end: 1px solid var(--separator);
 }
 .placeholder > span {
   display: grid;
@@ -382,7 +382,7 @@
 .skeleton[data-view='grid'] .placeholder {
   flex-direction: column;
   align-items: stretch;
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-panel);
 }
 .skeleton[data-view='grid'] .placeholderMark {
@@ -414,7 +414,7 @@
 .entries[data-view='list']
   tr:not([data-selected]):is(:focus-within, :has(button[aria-expanded='true']))
   > td {
-  background-color: var(--sc-hover);
+  background-color: var(--fill-hover);
 }
 .entries[data-view='list'] tr[data-selected] > td,
 .entries[data-view='grid'] tr[data-selected] {
@@ -609,7 +609,7 @@
   .tab:hover,
   .templateOption:hover,
   .entries[data-view='list'] tr:not([data-selected]):hover > td {
-    background-color: var(--sc-hover);
+    background-color: var(--fill-hover);
     color: var(--sc-text);
   }
   .templates button:hover .art {
@@ -774,7 +774,7 @@
   }
   .firstUseDoc > svg {
     flex: 0 0 auto;
-    color: var(--sc-faint);
+    color: var(--muted);
   }
   .firstUseDocCopy {
     display: flex;

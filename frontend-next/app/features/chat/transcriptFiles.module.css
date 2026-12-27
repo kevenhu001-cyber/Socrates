@@ -18,7 +18,7 @@
 .files[data-grouped] {
   gap: 0;
   overflow: hidden;
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-panel);
   background: var(--sc-panel);
 }
@@ -29,7 +29,7 @@
   background: transparent;
 }
 .files[data-grouped] .tile + .tile {
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
 }
 .files[data-grouped] .tile .open {
   border-radius: 0;
@@ -100,7 +100,7 @@
 }
 .tile .download:is(:hover, :focus-visible),
 .tile .open[download]:is(:hover, :focus-visible) .downloadGlyph {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
   color: var(--sc-text);
 }
 

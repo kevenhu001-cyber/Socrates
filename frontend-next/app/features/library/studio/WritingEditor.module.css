@@ -42,7 +42,7 @@
   flex-wrap: wrap;
   gap: var(--sc-sp-1-5);
   min-height: 44px;
-  border-top: 1px solid var(--sc-line-soft);
+  border-top: 1px solid var(--separator);
   padding-block-start: var(--sc-sp-2);
 }
 .toolbar > span {
@@ -55,7 +55,7 @@
   min-width: 9rem;
   min-height: 2rem;
   padding: var(--sc-sp-1) var(--sc-sp-2-5, var(--sc-sp-2));
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: 999px;
   font: inherit;
   font-size: var(--sc-fs-sm);

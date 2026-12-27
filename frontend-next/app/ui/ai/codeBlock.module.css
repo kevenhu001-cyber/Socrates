@@ -11,7 +11,7 @@
   margin: 0;
   overflow: auto;
   padding: var(--sc-sp-2) var(--sc-sp-4) var(--sc-sp-3);
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-block-start: 0;
   border-end-start-radius: var(--sc-radius-figure);
   border-end-end-radius: var(--sc-radius-figure);

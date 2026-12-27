@@ -16,14 +16,14 @@
 
 .form {
   display: grid;
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
 }
 
 .section {
   display: grid;
   gap: var(--sc-sp-3-5);
   padding-block: var(--sc-sp-5);
-  border-block-end: 1px solid var(--sc-line-soft);
+  border-block-end: 1px solid var(--separator);
 }
 
 .sectionTitle {
@@ -71,7 +71,7 @@
   margin-block: 12px;
   padding: 10px 12px;
   border-radius: var(--sc-radius-control);
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 
 /* Wide screens split the two sections into columns so the setup form uses
@@ -107,7 +107,6 @@
   font-weight: var(--sc-weight-medium);
   line-height: 1.45;
 }
-
 
 .modelHint {
   grid-column: 1 / -1;

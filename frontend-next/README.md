@@ -48,8 +48,7 @@ Use HeroUI for controls, drawers and dialogs. Feature styles belong beside their
 desktop composers put the model and thinking-level entry inside the message box, while Chat/Tutor lives in navigation. On phones the composer is intentionally two rows: the input row plus a quiet control row that keeps attachment, the model entry and dictation visible at low weight. On phones the attachment
 menu carries capture, project, plugin and template entries.
 Incognito is available in the upper-right corner. Search lives in the navigation drawer.
-The palette, wordmark and visual controls belong to Socrates.
-The favicon and logo use the existing repository assets.
+The interface uses HeroUI's semantic palette and control states. The favicon, logo and wordmark use the existing Socrates assets.
 
 ## UI conventions
 

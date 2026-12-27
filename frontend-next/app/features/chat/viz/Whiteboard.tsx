@@ -4,7 +4,7 @@ import { Button } from '../../../ui/Button';
 import { Textarea } from '../../../ui/Fields';
 import { useId, useRef, useState } from 'react';
 import { useLanguage } from '../../../lib/language';
-import styles from '../chat.module.css';
+import figureStyles from '../figureContent.module.css';
 import type { VizSpec } from './spec';
 
 type Point = { x: number; y: number };
@@ -90,7 +90,7 @@ function Board({ spec }: { spec: VizSpec }) {
   return (
     <section aria-label={name}>
       <div
-        className={['flex items-center flex-wrap', styles.whiteboardToolbar]
+        className={['flex items-center flex-wrap', figureStyles.whiteboardToolbar]
           .filter(Boolean)
           .join(' ')}
         style={{ gap: 6 }}
@@ -126,10 +126,10 @@ function Board({ spec }: { spec: VizSpec }) {
           {t({ en: 'Undo stroke', zh: '撤销笔画' })}
         </HeroButton>
       </div>
-      <div className={styles.whiteboardViewport}>
+      <div className={figureStyles.whiteboardViewport}>
         <div
           ref={board}
-          className={styles.whiteboardCanvas}
+          className={figureStyles.whiteboardCanvas}
           data-drawing={draw || undefined}
           style={{ minHeight: height }}
           onPointerDown={(event) => {
@@ -170,7 +170,7 @@ function Board({ spec }: { spec: VizSpec }) {
           }}
         >
           <svg
-            className={styles.whiteboardInk}
+            className={figureStyles.whiteboardInk}
             aria-hidden
             viewBox={'0 0 ' + BOARD_WIDTH + ' ' + height}
             preserveAspectRatio="none"
@@ -184,7 +184,7 @@ function Board({ spec }: { spec: VizSpec }) {
             const label = t({ en: 'Note', zh: '便签' }) + ' ' + (index + 1);
             return (
               <div
-                className={styles.whiteboardSticky}
+                className={figureStyles.whiteboardSticky}
                 key={note.id}
                 style={{
                   left: note.x * 100 + '%',
@@ -198,7 +198,7 @@ function Board({ spec }: { spec: VizSpec }) {
                 >
                   <HeroButton
                     variant="ghost"
-                    className={styles.whiteboardHandle}
+                    className={figureStyles.whiteboardHandle}
                     aria-label={t({ en: 'Move', zh: '移动' }) + ' ' + label}
                     onPointerDown={(event) => {
                       if (!event.isPrimary || event.button !== 0) return;

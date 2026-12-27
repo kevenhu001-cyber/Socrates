@@ -19,7 +19,7 @@
   align-items: flex-end;
   gap: var(--sc-sp-2);
   padding: var(--sc-sp-1-5) 0.4rem var(--sc-sp-1-5) var(--sc-sp-2);
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-pill);
   background: var(--sc-group);
 }
@@ -62,7 +62,7 @@
   font-size: var(--sc-fs-xs);
 }
 .aiScope:is(:hover, [aria-expanded='true']) {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
   color: var(--sc-text);
 }
 .aiSend.aiSend {
@@ -142,11 +142,11 @@
 }
 .addCommentButton {
   margin-inline-start: var(--sc-sp-0-5);
-  border-inline-start: 1px solid var(--sc-line-soft);
+  border-inline-start: 1px solid var(--separator);
 }
 :is(.addCommentButton, .zoomControl):is(:hover, [aria-expanded='true']),
 .smallPill > [data-selected] {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 .themeDot {
   border: 1px solid var(--sc-line);
@@ -328,13 +328,13 @@
   inline-size: calc(100% - 1.5rem);
   min-height: 3rem;
   margin: var(--sc-sp-2) var(--sc-sp-3) var(--sc-sp-1);
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-panel);
 }
 .thumb:hover,
 .add:hover,
 .footer button:last-child:hover {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 .stage {
   flex: 1;
@@ -360,7 +360,7 @@
   flex: 0 0 min(20rem, 31cqw);
   min-inline-size: 0;
   margin-block: var(--sc-sp-2);
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   overflow: auto;
   border-radius: var(--sc-radius-menu);
 }

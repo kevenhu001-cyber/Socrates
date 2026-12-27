@@ -16,7 +16,7 @@
   min-height: 54px;
   padding: var(--sc-sp-1-5) max(var(--sc-sp-3), env(safe-area-inset-right)) var(--sc-sp-1-5)
     max(var(--sc-sp-3), env(safe-area-inset-left));
-  border-block-end: 1px solid var(--sc-line-soft);
+  border-block-end: 1px solid var(--separator);
 }
 .back {
   display: grid;
@@ -28,7 +28,7 @@
   color: var(--sc-text);
 }
 .back:hover {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 .fileTitle {
   display: inline-flex;
@@ -131,7 +131,7 @@
   padding-inline: var(--sc-sp-2);
   border-radius: var(--sc-radius-pill);
   cursor: text;
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   background: color-mix(in srgb, var(--sc-text) 12%, var(--sc-canvas));
 }
 .deckTitle > svg {
@@ -152,7 +152,7 @@
   text-overflow: ellipsis;
 }
 .deckTitle:hover {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 .deckStatus {
   color: var(--sc-dimmed);

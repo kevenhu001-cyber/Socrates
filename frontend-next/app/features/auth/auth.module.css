@@ -108,7 +108,7 @@
   display: flex;
   align-items: center;
   gap: var(--sc-sp-3);
-  color: var(--sc-faint);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
 }
 
@@ -116,7 +116,7 @@
 .divider::after {
   flex: 1;
   block-size: 1px;
-  background: var(--sc-line-soft);
+  background: var(--separator);
   content: '';
 }
 
@@ -178,7 +178,7 @@
 .agreement {
   max-inline-size: 34ch;
   margin: var(--sc-sp-4) auto 0;
-  color: var(--sc-faint);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
 }
 

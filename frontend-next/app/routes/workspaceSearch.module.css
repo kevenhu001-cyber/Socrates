@@ -1,0 +1,155 @@
+/* Workspace search layout and results. */
+
+.paletteIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.paletteText {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--sc-fs-md);
+  line-height: 20px;
+}
+
+.paletteEmpty {
+  display: block;
+  margin: 0;
+  padding: 10px 24px;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+}
+.paletteEmptyHint {
+  display: block;
+  margin-block-start: 4px;
+  color: var(--muted);
+  font-size: var(--sc-fs-xs);
+}
+
+/* Remote matches open with a small section label and a two-line row:
+   conversation title over the server snippet, with the hit marked. */
+.paletteSection {
+  margin: 0;
+  padding: 8px 24px;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-regular);
+  line-height: 20px;
+}
+
+.paletteHit {
+  align-items: flex-start;
+}
+.paletteHit .paletteText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.paletteHit .paletteText > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.paletteHit small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+}
+.paletteHit mark {
+  padding: 0 1px;
+  border-radius: var(--sc-radius-compact);
+  background: var(--sc-nav-active);
+  color: inherit;
+}
+.paletteSheet {
+  --sc-palette-height: min(28.75rem, calc(100dvh - 2.5rem));
+  display: flex;
+  flex-direction: column;
+  height: var(--sc-palette-height);
+  overflow: hidden;
+  translate: 0 calc((var(--sc-palette-height) - 100dvh) / 18);
+}
+
+.paletteBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+
+.paletteHeader {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0;
+  height: 65px;
+  padding: 0 16px 0 24px;
+  border-block-end: 1px solid transparent;
+}
+.paletteField {
+  flex: 1;
+  min-width: 0;
+}
+.paletteResults {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block-end: 12px;
+  scrollbar-width: thin;
+}
+
+.paletteInput {
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: var(--sc-fs-base);
+  line-height: var(--sc-leading-normal);
+}
+.paletteInput::placeholder {
+  color: var(--sc-dimmed);
+  opacity: 1;
+}
+.paletteClose svg {
+  width: 20px;
+  height: 20px;
+}
+
+@media (max-width: 47.999em) {
+  .paletteSheet {
+    height: 100dvh;
+    max-height: none;
+    margin-block-start: 0;
+    translate: none;
+    border: 0 !important;
+  }
+  .paletteHeader {
+    padding: 0 12px 0 24px;
+  }
+  .paletteField {
+    margin-inline-end: -4px;
+  }
+  .paletteClose {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+  }
+}
+
+@media (max-width: 47.999em) {
+  .paletteClose {
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+  }
+  .paletteSheet {
+    margin-block-start: 0;
+  }
+}

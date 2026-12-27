@@ -7,6 +7,7 @@ import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { dispatchPrompt } from '../runtime';
 import styles from '../../chat.module.css';
+import figureStyles from '../../figureContent.module.css';
 import type { DemonstrationParameter } from '@socrates/core/demonstration';
 import { useLanguage } from '../../../../lib/language';
 import { FigureCard, FigureFailure, FigureStatus } from '../../viz/FigureCard';
@@ -696,7 +697,7 @@ function SimulationCard({
       return (
         <div
           key={index}
-          className={styles.simulationViewSlot}
+          className={figureStyles.simulationViewSlot}
           data-view={view.kind}
           data-stage={pairedScene ? 'scene' : pairedField ? 'field' : undefined}
           hidden={compactedAway}
@@ -937,7 +938,7 @@ function SimulationCard({
                       </div>
                     )}
                     {!hasControlsView ? (
-                      <div className={styles.simulationViewSlot} hidden={pinned}>
+                      <div className={figureStyles.simulationViewSlot} hidden={pinned}>
                         {parameterBlock()}
                       </div>
                     ) : null}

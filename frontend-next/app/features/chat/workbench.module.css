@@ -7,7 +7,7 @@
   overflow: hidden;
   background: var(--sc-panel);
   color: var(--sc-text);
-  border-inline-start: 1px solid var(--sc-line-soft);
+  border-inline-start: 1px solid var(--separator);
   font-size: var(--sc-fs-base);
   container-type: inline-size;
 }
@@ -37,7 +37,7 @@
 }
 .panel > .bar {
   min-height: calc(var(--sc-control) + var(--sc-sp-3));
-  border-bottom: 1px solid var(--sc-line-soft);
+  border-bottom: 1px solid var(--separator);
   padding: var(--sc-sp-1-5) var(--sc-sp-3) var(--sc-sp-1-5) var(--sc-sp-2-5);
 }
 .tabs {
@@ -89,7 +89,7 @@
   color: var(--sc-dimmed);
 }
 .tab:hover {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 .tab[data-active] {
   background: var(--sc-active);
@@ -166,7 +166,7 @@
   white-space: nowrap;
 }
 .manage:hover {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
   color: var(--sc-text);
 }
 .list {
@@ -197,7 +197,7 @@
   color: var(--sc-text);
 }
 .hit:hover {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 .action[aria-pressed='true'] {
   background: var(--sc-active);

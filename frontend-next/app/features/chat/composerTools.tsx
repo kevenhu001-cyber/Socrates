@@ -15,6 +15,7 @@ import { CONNECTORS_QUERY_KEY, fetchConnectors } from '../plugins/api';
 import { dedupeConnectors, hasChatActions, isConnected } from '../plugins/utils';
 import { ConnectorIcon, type ComposeConnector } from './ComposerConnectors';
 import styles from './chat.module.css';
+import menuStyles from './composerMenus.module.css';
 
 /* ── Prompt templates (GET/POST/DELETE /api/v2/prompts) ──────────────────
    The slash menu is the composer-native surface: typing `/name` at the
@@ -149,7 +150,7 @@ export function useSlashTemplates(
     onManage();
   };
   const menu = open && (
-    <div ref={scrollRef} className={styles.slashMenu}>
+    <div ref={scrollRef} className={menuStyles.slashMenu}>
       <div id={menuId} role="listbox" aria-label={t({ en: 'Prompt templates', zh: '提示词模板' })}>
         {shown.map((entry, i) => (
           <button

@@ -1,18 +1,21 @@
-import type { ComponentProps } from 'react';
+import { Skeleton as HeroSkeleton } from '@heroui/react/skeleton';
 import clsx from 'clsx';
-
-// shadcn/ui Skeleton: a calm placeholder shaped like the content it replaces.
-// Reveal timing, the group fade and the reduced-motion guards stay owned by
-// app/styles.css. Sweeping shimmer is intentionally not part of the system.
-// https://ui.shadcn.com/docs/components/base/skeleton
+import type { ComponentProps } from 'react';
 
 /** The skeleton classes, for an element that cannot be a Skeleton itself. */
-export const SKELETON_LINE = 'scSkeletonLine';
+export const SKELETON_LINE = 'skeleton skeleton--none scSkeletonLine';
 export const SKELETON_GROUP = 'scSkeletonGroup';
 
 /** One placeholder line. Size it with the owning feature's class. */
 export function Skeleton({ className, ...props }: ComponentProps<'span'>) {
-  return <span data-slot="skeleton" {...props} className={clsx(SKELETON_LINE, className)} />;
+  return (
+    <HeroSkeleton
+      {...props}
+      render={(attributes) => <span {...attributes} />}
+      data-slot="skeleton"
+      className={clsx('scSkeletonLine', className)}
+    />
+  );
 }
 
 /** A group fades in as one, so a fast response never flashes single lines. */

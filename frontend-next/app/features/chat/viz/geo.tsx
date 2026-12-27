@@ -7,6 +7,7 @@ import { installVisualizationMath } from './typesetMath';
 import { useLanguage } from '../../../lib/language';
 import type { VizSpec } from './spec';
 import styles from '../chat.module.css';
+import figureStyles from '../figureContent.module.css';
 
 function arrayOf(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
@@ -371,7 +372,7 @@ function Construction({ spec }: { spec: VizSpec }) {
           spec.title ||
           t({ en: 'Geometric construction', zh: '几何构造' })
         }
-        className={styles.geoSvg}
+        className={figureStyles.geoSvg}
         onPointerMove={(event) => {
           const active = drag.current;
           if (!active || event.pointerId !== active.pointer) return;
@@ -401,7 +402,7 @@ function Construction({ spec }: { spec: VizSpec }) {
         {scene.circles.map((circle, index) => (
           <circle
             key={`circle-${index}`}
-            className={styles.geoShape}
+            className={figureStyles.geoShape}
             cx={sx(circle.center.x)}
             cy={sy(circle.center.y)}
             r={circle.radius * scale}
@@ -412,7 +413,7 @@ function Construction({ spec }: { spec: VizSpec }) {
           return (
             <line
               key={`line-${index}`}
-              className={styles.geoStroke}
+              className={figureStyles.geoStroke}
               x1={sx(p.x)}
               y1={sy(p.y)}
               x2={sx(q.x)}
@@ -427,7 +428,7 @@ function Construction({ spec }: { spec: VizSpec }) {
           return (
             <line
               key={`ray-${index}`}
-              className={styles.geoStroke}
+              className={figureStyles.geoStroke}
               x1={sx(a.x)}
               y1={sy(a.y)}
               x2={sx(a.x + dx * reach)}
@@ -438,7 +439,7 @@ function Construction({ spec }: { spec: VizSpec }) {
         {scene.segments.map(([a, b], index) => (
           <line
             key={`seg-${index}`}
-            className={styles.geoStroke}
+            className={figureStyles.geoStroke}
             x1={sx(a.x)}
             y1={sy(a.y)}
             x2={sx(b.x)}
@@ -448,7 +449,7 @@ function Construction({ spec }: { spec: VizSpec }) {
         {scene.vectors.map(([a, b], index) => (
           <line
             key={`vec-${index}`}
-            className={styles.geoVector}
+            className={figureStyles.geoVector}
             x1={sx(a.x)}
             y1={sy(a.y)}
             x2={sx(b.x)}
@@ -459,7 +460,7 @@ function Construction({ spec }: { spec: VizSpec }) {
         {scene.curves.map((curve, index) => (
           <path
             key={`curve-${index}`}
-            className={styles.geoCurve}
+            className={figureStyles.geoCurve}
             data-geo-curve
             d={curve
               .map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`)
@@ -468,13 +469,13 @@ function Construction({ spec }: { spec: VizSpec }) {
         ))}
         {[...scene.points.values()].map((point) => (
           <g key={point.label}>
-            <circle className={styles.geoPoint} cx={sx(point.x)} cy={sy(point.y)} r={4} />
-            <text className={styles.geoLabel} x={sx(point.x) + 7} y={sy(point.y) - 7}>
+            <circle className={figureStyles.geoPoint} cx={sx(point.x)} cy={sy(point.y)} r={4} />
+            <text className={figureStyles.geoLabel} x={sx(point.x) + 7} y={sy(point.y) - 7}>
               {point.label}
             </text>
             {scene.free.has(point.label) && (
               <circle
-                className={styles.geoPointHandle}
+                className={figureStyles.geoPointHandle}
                 cx={sx(point.x)}
                 cy={sy(point.y)}
                 r={14}
@@ -500,7 +501,7 @@ function Construction({ spec }: { spec: VizSpec }) {
             markerUnits="userSpaceOnUse"
             orient="auto"
           >
-            <path d="M0,0 L10,5 L0,10 z" className={styles.geoArrowHead} />
+            <path d="M0,0 L10,5 L0,10 z" className={figureStyles.geoArrowHead} />
           </marker>
         </defs>
       </svg>

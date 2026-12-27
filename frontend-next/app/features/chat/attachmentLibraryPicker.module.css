@@ -19,10 +19,10 @@
   cursor: pointer;
 }
 .file:not(:disabled):is(:hover, :focus-visible) {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 .file:focus-visible {
-  outline: 2px solid var(--sc-faint);
+  outline: 2px solid var(--muted);
   outline-offset: -2px;
 }
 .file > svg {

@@ -164,7 +164,7 @@ button.object:active {
   gap: 2px;
   max-inline-size: calc(100% - 8px);
   padding: 3px;
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-menu);
   background: var(--sc-float);
   color: var(--sc-text);
@@ -197,14 +197,14 @@ button.object:active {
 .format {
   min-inline-size: 0;
   padding-inline-end: 3px;
-  border-inline-end: 1px solid var(--sc-line-soft);
+  border-inline-end: 1px solid var(--separator);
 }
 
 .askAi {
   flex: none;
   white-space: nowrap;
   --color-text-secondary-soft: var(--sc-text);
-  --color-background-secondary-soft: var(--sc-hover);
+  --color-background-secondary-soft: var(--fill-hover);
   --color-background-secondary-soft-hover: var(--sc-active);
 }
 
@@ -249,7 +249,7 @@ button.object:active {
 .fontOption:is(:hover, :focus-visible),
 .alignGroup button:hover,
 .swatches button:hover {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 
 .fontOption[aria-pressed='true'],
@@ -270,7 +270,7 @@ button.object:active {
   min-height: var(--sc-control-small);
   border: 0;
   border-radius: var(--sc-radius-control);
-  background: var(--sc-hover);
+  background: var(--fill-hover);
   color: var(--sc-text);
   font: inherit;
 }
@@ -293,7 +293,7 @@ button.object:active {
   min-inline-size: 0;
   padding: 4px;
   background: var(--sc-float);
-  border-color: var(--sc-line-soft);
+  border-color: var(--separator);
   border-radius: var(--sc-radius-menu);
   box-shadow: var(--sc-shadow-picker);
   color: var(--sc-text);
@@ -349,7 +349,7 @@ button.object:active {
 }
 .fontPicker + .extraFormat {
   margin-block-start: 3px;
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
 }
 
 .extraFormat {

@@ -4,7 +4,7 @@
   --doc-surface: var(--sc-panel);
   --doc-ink: var(--sc-text);
   --doc-muted: var(--sc-dimmed);
-  --doc-edge: var(--sc-line-soft);
+  --doc-edge: var(--separator);
   --doc-tray: var(--sc-soft);
   --doc-chip: var(--sc-text);
   --doc-action: var(--sc-dimmed);
@@ -17,24 +17,13 @@
   color: var(--doc-ink);
 }
 
-:global([data-theme='dark']) .result {
-  --doc-surface: var(--sc-desktop-doc, #303030);
-  --doc-ink: #eaeaea;
-  --doc-muted: #b7b7b7;
-  --doc-edge: var(--sc-desktop-doc-edge, rgb(255 255 255 / 14%));
-  --doc-tray: var(--sc-desktop-doc-tray, #1a1a1a);
-  --doc-chip: #d7d7d7;
-  --doc-action: #d0d0d0;
-  --doc-highlight: var(--sc-desktop-highlight, #6fa3f2);
-}
-
 .document {
   position: relative;
   z-index: 1;
   min-width: 0;
   padding: 15px 20px 15px;
   border: 1px solid var(--doc-edge);
-  border-radius: 20px;
+  border-radius: var(--radius-2xl);
   background: var(--doc-surface);
 }
 
@@ -212,7 +201,7 @@
 }
 
 :global([data-theme='dark']) .expandedBody .keyPhrase {
-  color: var(--sc-desktop-highlight, #6fa3f2);
+  color: var(--accent-soft-foreground);
 }
 
 .expandedFooter {
@@ -222,7 +211,7 @@
   justify-content: flex-end;
   gap: var(--sc-sp-2);
   padding-block-start: var(--sc-sp-3);
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {

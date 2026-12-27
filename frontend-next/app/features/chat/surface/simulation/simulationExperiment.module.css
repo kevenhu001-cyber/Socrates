@@ -182,7 +182,7 @@
 
 .heatMissing {
   background:
-    repeating-linear-gradient(45deg, var(--sc-line-soft) 0 4px, transparent 4px 8px), var(--sc-soft);
+    repeating-linear-gradient(45deg, var(--separator) 0 4px, transparent 4px 8px), var(--sc-soft);
 }
 
 .heatReadout {

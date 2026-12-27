@@ -4,7 +4,7 @@ import { TextInput } from '../../../ui/Fields';
 import { useEffect, useMemo, useState } from 'react';
 import type { EChartsType } from 'echarts';
 import { useLanguage } from '../../../lib/language';
-import styles from '../chat.module.css';
+import figureStyles from '../figureContent.module.css';
 import { colorFor, type FunctionPlot } from './options';
 import { chartPalette } from './themeColors';
 
@@ -139,14 +139,14 @@ export function FunctionReadout({
         <span
           key={index}
           aria-hidden
-          className={styles.chartProbeDot}
+          className={figureStyles.chartProbeDot}
           style={{ left: dot.left, top: dot.top, background: dot.color }}
         />
       ))}
-      <div className={styles.functionReadout}>
+      <div className={figureStyles.functionReadout}>
         <TextInput
-          className={styles.functionReadoutInput}
-          leftSection={<span className={styles.functionReadoutEquals}>x =</span>}
+          className={figureStyles.functionReadoutInput}
+          leftSection={<span className={figureStyles.functionReadoutEquals}>x =</span>}
           aria-label={t({ en: 'Evaluate at x', zh: '输入 x 求值' })}
           value={raw}
           inputMode="decimal"
@@ -168,7 +168,7 @@ export function FunctionReadout({
             }
           }}
         />
-        <div className={styles.functionReadoutValues} aria-live="polite">
+        <div className={figureStyles.functionReadoutValues} aria-live="polite">
           {trimmed === '' && (
             <Typography.Paragraph size="xs" color="muted">
               {t({ en: 'Or tap the plot', zh: '也可点按曲线图' })}
@@ -181,18 +181,18 @@ export function FunctionReadout({
           )}
           {valid &&
             rows.map((row, index) => (
-              <span key={`${index}-${row.name}`} className={styles.functionReadoutItem}>
+              <span key={`${index}-${row.name}`} className={figureStyles.functionReadoutItem}>
                 <span
                   aria-hidden
-                  className={styles.functionReadoutDot}
+                  className={figureStyles.functionReadoutDot}
                   style={{ background: row.color }}
                 />
-                <span className={styles.functionReadoutName}>{row.name}</span>
+                <span className={figureStyles.functionReadoutName}>{row.name}</span>
                 <span
                   className={
                     row.state === 'value'
-                      ? styles.functionReadoutValue
-                      : styles.functionReadoutMuted
+                      ? figureStyles.functionReadoutValue
+                      : figureStyles.functionReadoutMuted
                   }
                 >
                   {row.text}

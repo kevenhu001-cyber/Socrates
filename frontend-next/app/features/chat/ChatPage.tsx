@@ -17,7 +17,7 @@ import {
 import { Drawer } from '../../ui/Drawer';
 import { Menu } from '../../ui/Menu';
 import { Alert } from '../../ui/Alert';
-import { Button, Button as SdkButton } from '../../ui/Button';
+import { Button } from '../../ui/Button';
 import { Radio } from '../../ui/ChoiceControls';
 import { Textarea } from '../../ui/Fields';
 import { Modal } from '../../ui/Modal';
@@ -142,6 +142,7 @@ import {
   CanvasScribbleColorIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
+import menuStyles from './composerMenus.module.css';
 import composerUi from './composerUi.module.css';
 
 function hasVisibleModal() {
@@ -1887,7 +1888,7 @@ function ConversationComposer({
             <div ref={lineProbe} aria-hidden className={styles.lineProbe} />
           </div>
           {multilineDraft && (
-            <SdkButton
+            <Button
               type="button"
               color="secondary"
               variant="ghost"
@@ -1911,7 +1912,7 @@ function ConversationComposer({
               }}
             >
               {expandedComposer ? <CollapseArrowsIcon size={20} /> : <ExpandArrowsIcon size={20} />}
-            </SdkButton>
+            </Button>
           )}
           <div className={styles.composerModel}>
             <ComposerModelControls
@@ -1961,7 +1962,7 @@ function ConversationComposer({
               condition={(state) => state.thread.isRunning || Boolean(state.composer.submission)}
             >
               <ComposerPrimitive.Cancel asChild>
-                <SdkButton
+                <Button
                   color="primary"
                   size="lg"
                   uniform
@@ -1985,20 +1986,20 @@ function ConversationComposer({
                   }
                 >
                   <StopIcon size={14} data-no-autosize />
-                </SdkButton>
+                </Button>
               </ComposerPrimitive.Cancel>
             </AuiIf>
             <AuiIf condition={(state) => !state.thread.isRunning && !state.composer.submission}>
               {draft.trim() || attachmentCount > 0 || rejectedAttachments ? (
                 <ComposerPrimitive.Send asChild disabled={rejectedAttachments}>
-                  <SdkButton
+                  <Button
                     size="lg"
                     uniform
                     className={styles.sendButton}
                     aria-label={t({ en: 'Send message', zh: '发送消息' })}
                   >
                     <ComposerSendIcon size={20} data-no-autosize />
-                  </SdkButton>
+                  </Button>
                 </ComposerPrimitive.Send>
               ) : (
                 <HeroButton
@@ -2319,14 +2320,14 @@ function AttachmentMenu({
     trailing?: ReactNode,
     tint?: string,
   ) => (
-    <span className={styles.menuRow}>
-      <span className={styles.menuIcon} aria-hidden="true" data-tint={tint}>
+    <span className={menuStyles.menuRow}>
+      <span className={menuStyles.menuIcon} aria-hidden="true" data-tint={tint}>
         {icon}
       </span>
-      <span className={styles.menuRowTitle} title={hint}>
+      <span className={menuStyles.menuRowTitle} title={hint}>
         {label}
       </span>
-      {hint && <span className={styles.menuRowHint}>{hint}</span>}
+      {hint && <span className={menuStyles.menuRowHint}>{hint}</span>}
       {trailing}
     </span>
   );
@@ -2503,8 +2504,8 @@ function AttachmentMenu({
         onOpen={measureMenuAnchor}
         width={placement?.width}
         classNames={{
-          dropdown: styles.toolsPopover,
-          itemIndicator: styles.menuChecked,
+          dropdown: menuStyles.toolsPopover,
+          itemIndicator: menuStyles.menuChecked,
         }}
       >
         <Menu.Target>
@@ -2527,14 +2528,14 @@ function AttachmentMenu({
           data-overflow={menuOverflow || undefined}
           onScroll={syncMenuOverflow}
           aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
-          menuClassName={`${styles.composerMenu} ${styles.toolsMenu} ${
-            mobile ? styles.mobileToolsList : styles.desktopToolsList
+          menuClassName={`${menuStyles.composerMenu} ${menuStyles.toolsMenu} ${
+            mobile ? menuStyles.mobileToolsList : menuStyles.desktopToolsList
           }`}
         >
           {mobile ? (
             /* Keep the full row tappable around the compact glyph and label. */
             <>
-              <Menu.Label className={styles.menuGroupLabel}>
+              <Menu.Label className={menuStyles.menuGroupLabel}>
                 {t({ en: 'Add to chat', zh: '添加到对话' })}
               </Menu.Label>
               <Menu.Item disabled={incognito} onClick={() => images.current?.click()}>
@@ -2547,7 +2548,7 @@ function AttachmentMenu({
                 {menuRow(<CameraIcon size={20} />, t({ en: 'Camera', zh: '相机' }))}
               </Menu.Item>
               {libraryItem}
-              <Menu.Label className={styles.menuGroupLabel}>
+              <Menu.Label className={menuStyles.menuGroupLabel}>
                 {t({ en: 'Modes', zh: '回答模式' })}
               </Menu.Label>
               {preset('image')}
@@ -2557,7 +2558,7 @@ function AttachmentMenu({
               {preset('study')}
               {preset('analyze')}
               {preset('explore')}
-              <Menu.Label className={styles.menuGroupLabel}>
+              <Menu.Label className={menuStyles.menuGroupLabel}>
                 {t({ en: 'Tools', zh: '工具' })}
               </Menu.Label>
               {workProjectItem}
@@ -2570,7 +2571,7 @@ function AttachmentMenu({
           ) : (
             /* Show inline hints as space allows. */
             <>
-              <Menu.Label className={styles.menuGroupLabel}>
+              <Menu.Label className={menuStyles.menuGroupLabel}>
                 {t({ en: 'Add to chat', zh: '添加到对话' })}
               </Menu.Label>
               <Menu.Item disabled={incognito} onClick={openFilePicker}>
@@ -2584,7 +2585,7 @@ function AttachmentMenu({
                 )}
               </Menu.Item>
               {libraryItem}
-              <Menu.Label className={styles.menuGroupLabel}>
+              <Menu.Label className={menuStyles.menuGroupLabel}>
                 {t({ en: 'Modes', zh: '回答模式' })}
               </Menu.Label>
               {preset('image')}
@@ -2594,7 +2595,7 @@ function AttachmentMenu({
               {preset('study')}
               {preset('analyze')}
               {preset('explore')}
-              <Menu.Label className={styles.menuGroupLabel}>
+              <Menu.Label className={menuStyles.menuGroupLabel}>
                 {t({ en: 'Tools', zh: '工具' })}
               </Menu.Label>
               {workProjectItem}

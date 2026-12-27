@@ -25,6 +25,7 @@ import type { EChartsType } from 'echarts';
 import { normalizeVisualizationSpec } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
 import styles from '../chat.module.css';
+import figureStyles from '../figureContent.module.css';
 import { truncateLabel } from './labels';
 import { mermaidText } from './mermaidText';
 import { chartDurations, normalizeFunction, optionForChart } from './options';
@@ -444,7 +445,7 @@ export function ChartStage({
       {keyboard &&
         (selectionReadout ? (
           announcement ? (
-            <div className={styles.chartSelectionReadout} aria-live="polite">
+            <div className={figureStyles.chartSelectionReadout} aria-live="polite">
               {announcement}
             </div>
           ) : null

@@ -123,41 +123,31 @@ html[data-show-grid='true'] .main {
 }
 
 .rail {
-  /* Contrast against the rail itself, not the much darker chat canvas. */
-  --sc-nav-hover: var(--sc-sidebar-hover, color-mix(in srgb, var(--sc-text) 4%, transparent));
-  --sc-nav-active: var(--sc-sidebar-fill, color-mix(in srgb, var(--sc-text) 8%, transparent));
+  --sc-nav-hover: var(--fill-hover);
+  --sc-nav-active: var(--accent-soft);
+  --sc-nav-active-text: var(--accent-soft-foreground);
   background: var(--sc-sidebar);
   inset-block: 0;
   height: 100dvh;
   border: 0;
   border-inline-end: 0;
   /* 1px separator painted inside the box so rows keep the full rail width. */
-  box-shadow: inset -1px 0 0 var(--sc-sidebar-line);
+  box-shadow: inset -1px 0 0 var(--sc-line);
   /* Match the AppShell content offset when the rail changes width. */
   transition: width var(--sc-motion-standard) var(--sc-ease-panel, ease-out);
 }
 
+.navLink[aria-current='page'], .navLink[data-active] {
+  color: var(--sc-nav-active-text);
+}
+
 /* A single opaque phone drawer. Only the navigation and history scroll;
    thumb actions stay visible and clear of the system home indicator. */
-.drawer.drawer {
-  --sc-nav-text: var(--sc-phone-drawer-ink);
-  --sc-nav-active-text: var(--sc-nav-text);
-  --sc-sidebar-muted: var(--sc-nav-text);
-  --sc-nav-hover: var(--sc-hover);
-  --sc-nav-active: var(--sc-sidebar-fill, var(--sc-active));
+.drawer {
   display: flex;
   height: 100dvh;
   max-height: 100dvh;
-  border-start-start-radius: 0;
-  border-start-end-radius: 0;
-  border-end-start-radius: 0;
-  border-end-end-radius: 0;
-  box-shadow: none;
   overflow: hidden;
-}
-
-.drawerOverlay.drawerOverlay {
-  --overlay-bg: var(--sc-mask);
 }
 
 .drawerBody.drawerBody {
@@ -193,7 +183,7 @@ html[data-show-grid='true'] .main {
   gap: 2px;
   flex: none;
   margin-inline-start: auto;
-  color: var(--sc-faint);
+  color: var(--muted);
 }
 
 .brand {
@@ -409,7 +399,7 @@ html[data-show-grid='true'] .main {
   border: 0;
   border-radius: var(--sc-radius-pill);
   background: transparent;
-  color: var(--sc-sidebar-muted);
+  color: var(--sc-dimmed);
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -420,20 +410,13 @@ html[data-show-grid='true'] .main {
   background: var(--sc-nav-hover);
   color: var(--sc-nav-text);
 }
-.sidebarEmpty {
-  margin: 0;
-  padding: var(--sc-sp-1) var(--sc-sp-2-5) var(--sc-sp-2);
-  color: var(--sc-sidebar-muted);
-  font-size: var(--sc-fs-md);
-  line-height: var(--sc-leading-snug);
-}
 .showMore {
   align-self: flex-start;
   padding: var(--sc-sp-1) var(--sc-sp-2-5);
   border: 0;
   border-radius: var(--sc-radius-control);
   background: transparent;
-  color: var(--sc-sidebar-muted);
+  color: var(--sc-dimmed);
   font: inherit;
   font-size: var(--sc-fs-md);
   cursor: pointer;
@@ -495,7 +478,7 @@ html[data-show-grid='true'] .main {
   background-image: linear-gradient(
     90deg,
     transparent 0%,
-    var(--sc-skeleton-hi, var(--sc-float)) 50%,
+    var(--default-hover) 50%,
     transparent 100%
   );
   transform: translateX(-100%);
@@ -562,7 +545,7 @@ html[data-show-grid='true'] .main {
   border: 0;
   border-radius: var(--sc-radius-row);
   background: transparent;
-  color: var(--sc-side-section);
+  color: var(--muted);
   font: inherit;
   font-size: var(--sc-fs-md);
   line-height: 1.25rem;
@@ -593,7 +576,7 @@ html[data-show-grid='true'] .main {
   min-height: var(--sc-control-small);
   padding-inline: 36px 10px;
   border-radius: var(--sc-radius-row);
-  color: var(--sc-sidebar-muted);
+  color: var(--sc-dimmed);
   text-decoration: none;
   font-size: var(--sc-fs-md);
   line-height: 1.25rem;
@@ -611,7 +594,7 @@ html[data-show-grid='true'] .main {
   font-weight: var(--sc-weight-regular);
 }
 .projectGroup .projectToggle {
-  color: var(--sc-faint);
+  color: var(--muted);
 }
 .projectGroup .recentLink > svg {
   flex: none;
@@ -717,7 +700,7 @@ html[data-show-grid='true'] .main {
 }
 
 .recentAction {
-  --color-text-secondary-ghost: var(--sc-sidebar-muted);
+  --color-text-secondary-ghost: var(--sc-dimmed);
   --button-ring-offset: -1px;
   flex: none;
   width: var(--sc-control-small);
@@ -784,7 +767,7 @@ html[data-show-grid='true'] .main {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--sc-sidebar-muted);
+  color: var(--sc-dimmed);
   font-size: var(--sc-fs-xs);
   line-height: var(--sc-leading-snug);
   text-transform: capitalize;
@@ -817,28 +800,17 @@ html[data-show-grid='true'] .main {
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-xs);
 }
-.accountTier {
-  flex: none;
-  padding: 1px 6px;
-  border-radius: var(--sc-radius-pill);
-  background: var(--sc-line-soft);
-  color: var(--sc-sidebar-muted);
-  font-size: var(--sc-fs-2xs);
-  line-height: 1.2;
-  text-transform: capitalize;
-}
 
 .accountChevron {
   display: none;
   flex: none;
-  color: var(--sc-sidebar-muted);
+  color: var(--sc-dimmed);
   transition: transform var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 .accountTrigger[aria-expanded='true'] .accountChevron {
   transform: rotate(180deg);
 }
-
 
 /* Pin the glyphs to the left edge as the shell width interpolates. Keep
    the toggle anchored to the moving edge rather than jumping to center. */
@@ -962,170 +934,10 @@ html[data-show-grid='true'] .main {
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
-.paletteIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-}
-.paletteText {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--sc-fs-md);
-  line-height: 20px;
-}
-
-.paletteEmpty {
-  display: block;
-  margin: 0;
-  padding: 10px 24px;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-md);
-}
-.paletteEmptyHint {
-  display: block;
-  margin-block-start: 4px;
-  color: var(--sc-faint);
-  font-size: var(--sc-fs-xs);
-}
-
-/* Remote matches open with a small section label and a two-line row:
-   conversation title over the server snippet, with the hit marked. */
-.paletteSection {
-  margin: 0;
-  padding: 8px 24px;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-regular);
-  line-height: 20px;
-}
-
-.paletteHit {
-  align-items: flex-start;
-}
-.paletteHit .paletteText {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.paletteHit .paletteText > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.paletteHit small {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-sm);
-}
-.paletteHit mark {
-  padding: 0 1px;
-  border-radius: var(--sc-radius-compact);
-  background: var(--sc-nav-active);
-  color: inherit;
-}
-
 /* A pinned conversation keeps its glyph before the title. */
 .pinMark {
   flex: none;
   color: var(--sc-dimmed);
-}
-
-/* The search palette is a plain sheet near the top with a borderless field,
-   so the modal drops its header and the input loses its chrome. */
-.paletteSheet.paletteSheet {
-  --sc-palette-height: min(28.75rem, calc(100dvh - 2.5rem));
-  display: flex;
-  flex-direction: column;
-  height: var(--sc-palette-height);
-  overflow: hidden;
-  translate: 0 calc((var(--sc-palette-height) - 100dvh) / 18);
-  border-color: var(--sc-phone-menu-border);
-  border-radius: 16px;
-  background: var(--sc-palette-bg);
-  box-shadow: 0 16px 32px -8px rgb(0 0 0 / 19%);
-}
-
-:global(html[data-theme='dark']) .paletteSheet {
-  --sc-palette-bg: var(--sc-group);
-}
-:global(html[data-theme='light']) .paletteSheet {
-  --sc-palette-bg: #ffffff;
-}
-
-.paletteBody {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  padding: 0;
-}
-
-.paletteHeader {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0;
-  height: 65px;
-  padding: 0 16px 0 24px;
-  border-block-end: 1px solid transparent;
-}
-.paletteField {
-  flex: 1;
-  min-width: 0;
-}
-.paletteResults {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-block-end: 12px;
-  scrollbar-width: thin;
-}
-
-.paletteInput {
-  height: 24px;
-  min-height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  font-size: var(--sc-fs-base);
-  line-height: var(--sc-leading-normal);
-}
-.paletteInput::placeholder {
-  color: var(--sc-dimmed);
-  opacity: 1;
-}
-.paletteClose svg {
-  width: 20px;
-  height: 20px;
-}
-
-@media (max-width: 47.999em) {
-  .paletteSheet.paletteSheet {
-    height: 100dvh;
-    max-height: none;
-    margin-block-start: 0;
-    translate: none;
-    border: 0 !important;
-    border-radius: 0;
-    box-shadow: none !important;
-  }
-  .paletteHeader {
-    padding: 0 12px 0 24px;
-  }
-  .paletteField {
-    margin-inline-end: -4px;
-  }
-  .paletteClose {
-    width: var(--sc-control-touch);
-    height: var(--sc-control-touch);
-  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1231,11 +1043,6 @@ html[data-show-grid='true'] .main {
 }
 
 @media (max-width: 47.999em) {
-  :global([data-theme='dark']) .drawer.drawer {
-    --sc-nav-hover: var(--sc-hover);
-    --sc-sidebar-muted: var(--sc-phone-dimmed);
-    --sc-side-text-muted: #e3e3e3;
-  }
   .main[data-shell-header] {
     padding-block-start: calc(var(--sc-topbar-height, 56px) + env(safe-area-inset-top));
   }
@@ -1296,12 +1103,12 @@ html[data-show-grid='true'] .main {
     flex: none;
     width: 16px;
     height: 16px;
-    color: var(--sc-side-text-muted);
+    color: var(--muted);
   }
   .drawer .navHeaderActions {
     gap: 8px;
     margin-block-start: -3.5px;
-    color: var(--sc-faint);
+    color: var(--muted);
   }
   .drawer .navHeaderActions .chromeButton {
     width: var(--sc-control-touch);
@@ -1334,7 +1141,7 @@ html[data-show-grid='true'] .main {
     padding: 6px 8px 6px 10px;
     gap: 8px;
     border-radius: 8px;
-    color: var(--sc-side-text-muted);
+    color: var(--muted);
     font-size: 14px;
     line-height: 20px;
     font-weight: 400;
@@ -1352,9 +1159,6 @@ html[data-show-grid='true'] .main {
   .recents {
     gap: 0;
   }
-  .recents .sidebarEmpty {
-    padding-inline: var(--sc-sp-3);
-  }
   .drawerHeading {
     display: flex;
     align-items: center;
@@ -1368,7 +1172,7 @@ html[data-show-grid='true'] .main {
     padding: 2px 4px;
     border-radius: var(--sc-radius-compact);
     text-decoration: none;
-    color: var(--sc-side-section);
+    color: var(--muted);
     font-weight: var(--sc-weight-medium);
     font-size: 14px;
     line-height: 18px;
@@ -1398,7 +1202,7 @@ html[data-show-grid='true'] .main {
     font-size: var(--sc-fs-ui);
   }
   .drawer .projectChat:not([aria-current]):not(.projectToggle) {
-    color: var(--sc-side-text-muted);
+    color: var(--muted);
   }
   .drawerHeading a.sectionLabel {
     cursor: pointer;
@@ -1477,7 +1281,7 @@ html[data-show-grid='true'] .main {
     border-radius: 8px;
     font-size: 14px;
     line-height: 20px;
-    color: var(--sc-side-text-muted);
+    color: var(--muted);
   }
   /* Rows are clean text with a quiet overflow action that stays reachable
      for keyboard, touch, and press-and-hold. */
@@ -1558,13 +1362,6 @@ html[data-show-grid='true'] .main {
   .drawer .accountTrigger:is(:active, :focus-visible, [aria-expanded='true']) {
     color: var(--sc-text);
     background: var(--sc-nav-active);
-  }
-  .paletteClose {
-    min-width: var(--sc-control-touch);
-    min-height: var(--sc-control-touch);
-  }
-  .paletteSheet {
-    margin-block-start: 0;
   }
   .paletteResult {
     min-height: 48px;
@@ -1697,22 +1494,22 @@ html[data-show-grid='true'] .main {
     border: 0;
     background: transparent;
     box-shadow: none;
-    color: var(--sc-faint);
+    color: var(--muted);
     pointer-events: auto;
   }
   .shell[data-quiet-chrome][data-phone-chat] .header[data-chat-header] .chromeButton,
   .shell[data-quiet-chrome][data-phone-chat] .headerSlot > button {
-    background: var(--sc-phone-editor, var(--sc-phone-control));
-    color: var(--sc-faint);
+    background: var(--sc-composer-bg);
+    color: var(--muted);
   }
   .shell .header[data-chat-header] .chromeButton:is(:hover, :focus-visible, :active) {
-    background: var(--sc-hover);
+    background: var(--fill-hover);
   }
   .shell[data-quiet-chrome][data-phone-chat]
     .header[data-chat-header]
     .chromeButton:is(:hover, :focus-visible, :active),
   .shell[data-quiet-chrome][data-phone-chat] .headerSlot > button:is(:hover, :focus-visible, :active) {
-    background: var(--sc-phone-selected, var(--sc-hover));
+    background: var(--default);
   }
   .shell[data-phone-chat] .header:has([data-thread-actions]) .chromeButton svg {
     width: 24px;
@@ -1735,7 +1532,7 @@ html[data-show-grid='true'] .main {
     height: 20px;
   }
   .shell[data-phone-chat] .headerSlot > button[aria-pressed='true'] {
-    color: var(--sc-accent);
+    color: var(--sc-action);
   }
   .shell[data-tabbed] .header .chromeButton:active {
     background: color-mix(in srgb, var(--sc-phone-well), var(--sc-text) 16%);
@@ -1786,7 +1583,7 @@ html[data-show-grid='true'] .main {
 }
 
 .railHistoryFlyout {
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-menu);
   background: var(--sc-float);
   box-shadow: var(--sc-shadow-picker, var(--shadow-200));
@@ -1813,7 +1610,7 @@ html[data-show-grid='true'] .main {
 .shortcutChord {
   flex: none;
   padding: 2px var(--sc-sp-2);
-  border: 1px solid var(--sc-composer-line);
+  border: 1px solid var(--border);
   border-radius: var(--sc-radius-control);
   background: var(--sc-active);
   color: var(--sc-text);
@@ -1884,84 +1681,16 @@ html[data-show-grid='true'] .main {
 }
 
 @media (min-width: 48em) {
-  .rail {
-    --sc-nav-hover: var(--sc-sidebar-hover, color-mix(in srgb, var(--sc-text) 6%, transparent));
-    --sc-nav-active: var(--sc-sidebar-fill, color-mix(in srgb, var(--sc-text) 6%, transparent));
-    /* Desktop rows keep the same control geometry in the wider sidebar. */
-    --sc-side-row: 36px;
-    --sc-side-gap: 0px;
-    --sc-side-edge: 6px;
-    --sc-side-edge-end: 7px;
-    --sc-side-pad: 10px;
-    --sc-side-icon: 20px;
-    --sc-side-font: var(--sc-fs-md);
-    --sc-side-radius: var(--sc-radius-control);
-    background: var(--sc-sidebar);
-  }
   .rail .nav {
     --sc-rail-edge: var(--sc-side-edge);
-  }
-  .rail .nav:not([data-collapsed]) {
-    --sc-nav-text: var(--sc-text);
-  }
-  .rail .brand {
-    font-size: var(--sc-fs-2xl);
-    letter-spacing: -0.035em;
-  }
-  .rail .navHeader {
-    height: var(--sc-chat-bar-height);
-    padding-inline: 16px 6px;
-  }
-  .rail .navHeaderActions {
-    gap: 2px;
-  }
-  .rail .navHeaderActions .chromeButton {
-    width: var(--sc-control-touch);
-    height: var(--sc-control-touch);
-    border-radius: var(--sc-radius-circle);
-  }
-  .rail .navHeaderActions .chromeButton::before,
-  .rail .navHeaderActions .chromeButton::after {
-    inset: 6px;
-    border-radius: var(--sc-radius-circle);
   }
   .rail .navHeaderActions svg {
     width: 20px;
     height: 20px;
   }
-  .rail .navRows {
-    padding: 0 var(--sc-side-edge-end) 0 var(--sc-side-edge);
-    gap: var(--sc-side-gap);
-  }
-  .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
-    gap: 6px;
-    height: var(--sc-side-row);
-    min-height: var(--sc-side-row);
-    padding-inline: var(--sc-side-pad);
-    border-radius: var(--sc-side-radius);
-    font-size: var(--sc-side-font);
-    line-height: 1.43;
-    letter-spacing: -0.01em;
-  }
-  .rail .recentLink {
-    min-height: var(--sc-side-row);
-    padding-inline-start: var(--sc-side-pad);
-    border-radius: var(--sc-side-radius);
-    color: var(--sc-nav-text);
-    font-size: var(--sc-side-font);
-    letter-spacing: -0.01em;
-  }
   .rail .recentLink > svg {
     width: var(--sc-side-icon);
     height: var(--sc-side-icon);
-  }
-  .rail .projectChat {
-    min-height: var(--sc-side-row);
-    padding-inline: var(--sc-side-indent) var(--sc-side-pad);
-    border-radius: var(--sc-side-radius);
-    color: var(--sc-side-text-muted);
-    font-size: var(--sc-side-font);
-    letter-spacing: normal;
   }
   .rail .navRows svg {
     width: var(--sc-side-icon);
@@ -1973,40 +1702,16 @@ html[data-show-grid='true'] .main {
   .rail .projectGroup {
     gap: var(--sc-side-gap);
   }
-  .rail .drawerHeading {
-    min-height: 32px;
-  }
-  .rail .drawerHeading .sectionLabel {
-    padding-inline: var(--sc-side-pad);
-  }
-  .rail .sectionLabel {
-    height: auto;
-    font-size: var(--sc-fs-md);
-    font-weight: var(--sc-weight-medium);
-  }
-  .rail .navFooter {
-    min-height: 60px;
-    padding: 6px 10px;
-  }
-  .rail .accountTrigger {
-    min-height: 48px;
-    padding-inline: 8px 6px;
-    gap: 8px;
-    font-size: var(--sc-fs-md);
-  }
   .rail .accountChevron {
     width: 14px;
     height: 14px;
   }
 }
-
-/* Desktop navigation uses a single alignment across commands, history and account. */
 @media (min-width: 48em) {
   .rail {
     --sc-side-row: var(--sc-control);
     --sc-side-font: var(--sc-fs-md);
     --sc-side-indent: calc(var(--sc-side-pad) + var(--sc-side-icon) + var(--sc-sp-2));
-    --sc-side-text-muted: color-mix(in srgb, var(--sc-text) 80%, transparent);
     --sc-side-gap: var(--sc-sp-1);
     --sc-side-edge: var(--sc-sp-2-5);
     --sc-side-edge-end: var(--sc-side-edge);
@@ -2014,12 +1719,14 @@ html[data-show-grid='true'] .main {
     --sc-side-icon: 18px;
     --sc-side-radius: var(--sc-radius-control);
     --sc-recent-action: var(--sc-control-small);
-    --sc-nav-active: color-mix(in srgb, var(--sc-text) 9%, transparent);
-    background: color-mix(in oklab, var(--sc-sidebar) 80%, var(--sc-canvas));
-    color: var(--sc-desktop-chat-ink, var(--sc-text));
+    color: var(--foreground);
+    background: var(--sc-sidebar);
+    --sc-nav-hover: var(--fill-hover);
+    --sc-nav-active: var(--accent-soft);
+    --sc-nav-active-text: var(--accent-soft-foreground);
   }
   .rail .nav:not([data-collapsed]) {
-    --sc-nav-text: var(--sc-desktop-chat-ink, var(--sc-text));
+    --sc-nav-text: var(--foreground);
   }
   .rail .navHeader {
     height: 64px;
@@ -2033,7 +1740,7 @@ html[data-show-grid='true'] .main {
     min-height: 32px;
     padding: 0;
     border-radius: var(--sc-radius-row);
-    color: var(--sc-desktop-chat-ink, var(--sc-text));
+    color: var(--foreground);
     font-size: var(--sc-fs-lg);
     line-height: var(--sc-leading-tight);
     font-weight: var(--sc-weight-bold);
@@ -2043,14 +1750,9 @@ html[data-show-grid='true'] .main {
     gap: var(--sc-sp-1);
   }
   .rail .navHeaderActions .chromeButton {
-    --ai-color: var(--sc-side-section);
+    --ai-color: var(--muted);
     width: var(--sc-control);
     height: var(--sc-control);
-    border-radius: var(--sc-radius-circle);
-  }
-  .rail .navHeaderActions .chromeButton::before,
-  .rail .navHeaderActions .chromeButton::after {
-    inset: 0;
     border-radius: var(--sc-radius-circle);
   }
   .rail .nav:not([data-collapsed]) .navRows {
@@ -2064,20 +1766,20 @@ html[data-show-grid='true'] .main {
     padding-block: var(--sc-sp-1-5);
     padding-inline: var(--sc-side-pad);
     border-radius: var(--sc-side-radius);
-    color: var(--sc-side-text-muted);
     font-size: var(--sc-side-font);
     line-height: 20px;
     font-weight: var(--sc-weight-regular);
     letter-spacing: normal;
+    color: var(--foreground);
   }
   .rail .nav:not([data-collapsed]) .navRows .newChat {
     height: calc(var(--sc-control) + var(--sc-sp-1));
     margin-block-end: var(--sc-sp-1-5);
-    border: 1px solid var(--sc-line);
     border-radius: var(--sc-radius-control);
-    background-color: var(--sc-panel);
-    color: var(--sc-nav-text);
     font-weight: var(--sc-weight-medium);
+    border: 0;
+    background-color: var(--accent-soft);
+    color: var(--accent-soft-foreground);
   }
   .rail
     .nav:not([data-collapsed])
@@ -2086,7 +1788,8 @@ html[data-show-grid='true'] .main {
     color: var(--sc-nav-text);
   }
   .rail .nav:not([data-collapsed]) .navRows .newChat:is([aria-current='page'], :hover) {
-    background-color: var(--sc-nav-active);
+    background-color: var(--accent-soft-hover);
+    color: var(--accent-soft-foreground);
   }
   .rail .nav:not([data-collapsed]) [data-workspace-more] > .navDisclosure {
     width: 14px;
@@ -2156,11 +1859,11 @@ html[data-show-grid='true'] .main {
     padding-inline-start: var(--sc-side-pad);
     padding-inline-end: calc(var(--action-gutter) + 4px);
     border-radius: var(--sc-side-radius);
-    color: var(--sc-side-text-muted);
     font-size: var(--sc-side-font);
     line-height: 20px;
     font-weight: var(--sc-weight-regular);
     letter-spacing: normal;
+    color: var(--muted);
   }
   .rail .recentRow .recentAction {
     --button-size: var(--sc-recent-action);
@@ -2193,7 +1896,7 @@ html[data-show-grid='true'] .main {
     font-weight: var(--sc-weight-medium);
   }
   .rail .projectGroup .projectToggle {
-    color: var(--sc-faint);
+    color: var(--muted);
   }
   .rail .projectGroup .projectToggle:is(:hover, :focus-visible) {
     color: var(--sc-nav-text);
@@ -2221,7 +1924,7 @@ html[data-show-grid='true'] .main {
     gap: 8px;
   }
   .rail .nav:not([data-collapsed]) .navFooter {
-    border-block-start: 1px solid var(--sc-sidebar-line);
+    border-block-start: 1px solid var(--sc-line);
   }
   .rail .accountTrigger {
     color: var(--sc-dimmed);
@@ -2252,6 +1955,10 @@ html[data-show-grid='true'] .main {
 @media (min-width: 48em) and (pointer: coarse) {
   .rail {
     --sc-recent-action: var(--sc-control-touch);
+    background: var(--sc-sidebar);
+    --sc-nav-hover: var(--fill-hover);
+    --sc-nav-active: var(--accent-soft);
+    --sc-nav-active-text: var(--accent-soft-foreground);
   }
   .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat),
   .rail .nav[data-collapsed] :is(.navLink, .newChat),
@@ -2305,10 +2012,6 @@ html[data-show-grid='true'] .main {
     gap: 0;
   }
 }
-
-/* Signed-in phone reference chrome: a 48px header on the lifted #0e0e0e
-   canvas, bare 44px edge targets (4px inset), and the chat/work segmented
-   control centred on a 36px pill track. */
 @media (max-width: 47.999em) {
   .shell[data-phone-chat] {
     --sc-topbar-height: 52px;
@@ -2322,7 +2025,7 @@ html[data-show-grid='true'] .main {
     background: transparent;
     border: 0;
     box-shadow: none;
-    color: var(--sc-faint);
+    color: var(--muted);
   }
   .shell[data-phone-chat] .header[data-chat-header] .chromeButton {
     width: var(--sc-control-touch);
@@ -2425,12 +2128,9 @@ html[data-show-grid='true'] .main {
     opacity: 1;
   }
 }
-
-/* Desktop navigation menus share Mantine's surface, animated placement,
-   padding, and focus behavior. Align text, glyphs and radio indicators. */
 @media (min-width: 48em) {
   .sidebarMenu.sidebarMenu {
-    --sc-nav-hover: var(--sc-hover);
+    --sc-nav-hover: var(--fill-hover);
     --sc-nav-active: var(--sc-active);
   }
   .sidebarMenuRow {
@@ -2449,64 +2149,6 @@ html[data-show-grid='true'] .main {
   }
   .accountMenuChevron {
     display: none;
-  }
-}
-
-/* Phone chrome discs: 44px touch targets keep their hit area while the
-   painted circle sits inset to 36px, matching other circular icons. */
-@media (max-width: 47.999em) {
-  .shell .header[data-chat-header] .chromeButton {
-    background: transparent;
-  }
-  .shell .header[data-chat-header] .chromeButton:is(:hover, :focus-visible, :active) {
-    background: radial-gradient(circle, var(--sc-hover) 0 18px, transparent 18.5px);
-  }
-  .shell[data-quiet-chrome][data-phone-chat] .header[data-chat-header] .chromeButton {
-    background: transparent;
-  }
-  .shell[data-quiet-chrome][data-phone-chat]
-    .header[data-chat-header]
-    .chromeButton:is(:hover, :focus-visible, :active) {
-    background: radial-gradient(
-      circle,
-      var(--sc-phone-selected, var(--sc-hover)) 0 18px,
-      transparent 18.5px
-    );
-  }
-  .shell .header[data-chat-header] .chromeButton::before,
-  .shell .header[data-chat-header] .chromeButton::after,
-  .shell .header[data-chat-header] .headerSlot > button::before,
-  .shell .header[data-chat-header] .headerSlot > button::after {
-    inset: 4px;
-    pointer-events: none;
-  }
-  .shell .header[data-chat-header] .headerSlot > button {
-    background: transparent;
-  }
-  .shell[data-quiet-chrome][data-phone-chat] .header[data-chat-header] .headerSlot > button {
-    background: transparent;
-  }
-  .shell .header[data-chat-header] .headerSlot > button:is(:hover, :focus-visible, :active) {
-    background: radial-gradient(circle, var(--sc-hover) 0 18px, transparent 18.5px);
-  }
-  .shell[data-quiet-chrome][data-phone-chat]
-    .header[data-chat-header]
-    .headerSlot
-    > button:is(:hover, :focus-visible, :active) {
-    background: radial-gradient(
-      circle,
-      var(--sc-phone-selected, var(--sc-hover)) 0 18px,
-      transparent 18.5px
-    );
-  }
-}
-
-
-/* Account menu spans the phone drawer's inner measure; touch menu rows keep
-   a 44px target without stretching desktop density. */
-@media (max-width: 47.999em) {
-  .accountMenu {
-    width: 244px !important;
   }
 }
 

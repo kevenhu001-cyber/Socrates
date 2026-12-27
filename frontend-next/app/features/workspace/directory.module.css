@@ -133,20 +133,6 @@
     color: var(--sc-text);
   }
 }
-.rowMark {
-  display: grid;
-  place-items: center;
-  flex: 0 0 2.5rem;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-soft);
-}
-.filterCount {
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
-  font-variant-numeric: tabular-nums;
-}
 .segmented {
   inline-size: fit-content;
   min-inline-size: 0;
@@ -160,7 +146,7 @@
 }
 .starterGroup {
   overflow: hidden;
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-panel);
   background: var(--sc-panel);
 }
@@ -175,7 +161,7 @@
   cursor: pointer;
 }
 .starter + .starter {
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
 }
 .starterIcon {
   display: inline-flex;
@@ -197,7 +183,7 @@
 }
 @media (hover: hover) {
   .starter:hover {
-    background: var(--sc-hover);
+    background: var(--fill-hover);
   }
   .row:has(.interactive:hover) {
     background: var(--sc-soft);

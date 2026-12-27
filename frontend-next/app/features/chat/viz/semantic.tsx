@@ -6,7 +6,7 @@ import type { VizSpec } from './spec';
 import { installVisualizationMath } from './typesetMath';
 import { truncateLabel } from './labels';
 import { VIZ_FONT_FAMILY } from './options';
-import styles from '../chat.module.css';
+import figureStyles from '../figureContent.module.css';
 
 /**
  * Bespoke SVG layouts for the semantic templates (timeline, process,
@@ -108,7 +108,7 @@ function SvgFrame({
   children: ReactNode;
 }) {
   return (
-    <div className={styles.semanticDiagram} role="img" aria-label={label || undefined}>
+    <div className={figureStyles.semanticDiagram} role="img" aria-label={label || undefined}>
       <svg
         viewBox={`0 0 ${width} ${height}`}
         preserveAspectRatio="xMidYMid meet"
@@ -141,7 +141,7 @@ function Timeline({
       <SvgFrame label={label} width={layoutWidth} height={height}>
         {items.length > 1 && (
           <path
-            className={styles.semanticEdge}
+            className={figureStyles.semanticEdge}
             d={`M${railX} ${top} V${top + (items.length - 1) * rowH}`}
           />
         )}
@@ -149,15 +149,15 @@ function Timeline({
           const y = top + index * rowH;
           const value = displayValue(item);
           return (
-            <g key={index} className={styles.semanticNode}>
+            <g key={index} className={figureStyles.semanticNode}>
               <title>{[value, item.label, item.detail].filter(Boolean).join(' — ')}</title>
-              <circle className={styles.semanticMarker} cx={railX} cy={y} r={6} />
+              <circle className={figureStyles.semanticMarker} cx={railX} cy={y} r={6} />
               <text dominantBaseline="middle" textAnchor="start" x={textX} y={y}>
                 {truncateLabel(item.label, chars)}
               </text>
               {value && (
                 <text
-                  className={styles.semanticNodeDetail}
+                  className={figureStyles.semanticNodeDetail}
                   dominantBaseline="middle"
                   textAnchor="start"
                   x={textX}
@@ -181,7 +181,7 @@ function Timeline({
   const gap = items.length > 1 ? (right - left) / (items.length - 1) : 0;
   return (
     <SvgFrame label={label} width={width} height={height}>
-      <path className={styles.semanticEdge} d={`M${left} ${axisY} H${right}`} />
+      <path className={figureStyles.semanticEdge} d={`M${left} ${axisY} H${right}`} />
       {items.map((item, index) => {
         const x = items.length === 1 ? width / 2 : left + index * gap;
         const top = index % 2 === 0;
@@ -189,15 +189,15 @@ function Timeline({
         const textY = top ? 36 : 176;
         const value = displayValue(item);
         return (
-          <g key={index} className={styles.semanticNode}>
+          <g key={index} className={figureStyles.semanticNode}>
             <title>{[value, item.label, item.detail].filter(Boolean).join(' — ')}</title>
-            <circle className={styles.semanticMarker} cx={x} cy={markerY} r={7} />
-            <path className={styles.semanticEdge} d={`M${x} ${markerY} V${axisY}`} />
+            <circle className={figureStyles.semanticMarker} cx={x} cy={markerY} r={7} />
+            <path className={figureStyles.semanticEdge} d={`M${x} ${markerY} V${axisY}`} />
             <text textAnchor="middle" x={x} y={textY}>
               {truncateLabel(item.label, items.length > 6 ? 14 : 22)}
             </text>
             {value && (
-              <text className={styles.semanticNodeDetail} textAnchor="middle" x={x} y={textY + 18}>
+              <text className={figureStyles.semanticNodeDetail} textAnchor="middle" x={x} y={textY + 18}>
                 {truncateLabel(value, 18)}
               </text>
             )}
@@ -263,7 +263,7 @@ function Process({
         return (
           <path
             key={index}
-            className={styles.semanticEdge}
+            className={figureStyles.semanticEdge}
             d={path}
             markerEnd={`url(#${markerId})`}
           />
@@ -272,17 +272,17 @@ function Process({
       {items.map((item, index) => {
         const point = positions[index];
         return (
-          <g key={index} className={styles.semanticNode}>
+          <g key={index} className={figureStyles.semanticNode}>
             <title>{[item.label, item.detail].filter(Boolean).join(' — ')}</title>
             <rect x={point.x - halfW} y={point.y - 26} width={nodeW} height={52} rx={12} />
             <circle
-              className={styles.semanticMarker}
+              className={figureStyles.semanticMarker}
               cx={point.x - halfW + 16}
               cy={point.y - 11}
               r={10}
             />
             <text
-              className={styles.semanticStepNumber}
+              className={figureStyles.semanticStepNumber}
               x={point.x - halfW + 16}
               y={point.y - 7}
               textAnchor="middle"
@@ -294,7 +294,7 @@ function Process({
             </text>
             {item.detail && (
               <text
-                className={styles.semanticNodeDetail}
+                className={figureStyles.semanticNodeDetail}
                 textAnchor="middle"
                 x={point.x}
                 y={point.y + 16}
@@ -331,7 +331,7 @@ function Comparison({
         const y = Math.floor(index / columns) * cellH + 4;
         const value = displayValue(item);
         return (
-          <g key={index} className={styles.semanticNode}>
+          <g key={index} className={figureStyles.semanticNode}>
             <title>{[item.label, value, item.detail].filter(Boolean).join(' — ')}</title>
             <rect x={x} y={y} width={cellW - 16} height={118} rx={12} />
             <text textAnchor="middle" x={x + (cellW - 16) / 2} y={y + 28}>
@@ -339,7 +339,7 @@ function Comparison({
             </text>
             {value && (
               <text
-                className={styles.semanticValue}
+                className={figureStyles.semanticValue}
                 textAnchor="middle"
                 x={x + (cellW - 16) / 2}
                 y={y + 62}
@@ -349,7 +349,7 @@ function Comparison({
             )}
             {item.detail && (
               <text
-                className={styles.semanticNodeDetail}
+                className={figureStyles.semanticNodeDetail}
                 textAnchor="middle"
                 x={x + (cellW - 16) / 2}
                 y={y + 92}
@@ -420,7 +420,7 @@ function NumberLine({
   });
   return (
     <SvgFrame label={label} width={width} height={height}>
-      <path className={styles.semanticEdge} d={`M${left} ${axisY} H${right}`} />
+      <path className={figureStyles.semanticEdge} d={`M${left} ${axisY} H${right}`} />
       {entries.map((entry, index) => {
         const point = layout.get(entry.item);
         if (!point) return null;
@@ -428,19 +428,19 @@ function NumberLine({
         const labelY = [32, 62, 148, 178][point.lane];
         const lineY = top ? labelY + 26 : labelY - 12;
         return (
-          <g key={index} className={styles.semanticNode}>
+          <g key={index} className={figureStyles.semanticNode}>
             <title>{`${entry.item.label}: ${formattedNumber(entry.value)}`}</title>
             <path
               d={`M${point.pointX} ${axisY - 8} V${axisY + 8}`}
               stroke="currentColor"
               strokeWidth={2}
             />
-            <circle className={styles.semanticMarker} cx={point.pointX} cy={axisY} r={5} />
+            <circle className={figureStyles.semanticMarker} cx={point.pointX} cy={axisY} r={5} />
             <text textAnchor="middle" x={point.labelX} y={labelY}>
               {truncateLabel(entry.item.label, narrow ? 8 : 14)}
             </text>
             <text
-              className={styles.semanticNodeDetail}
+              className={figureStyles.semanticNodeDetail}
               textAnchor="middle"
               x={point.labelX}
               y={top ? labelY + 18 : labelY + 17}
@@ -448,7 +448,7 @@ function NumberLine({
               {formattedNumber(entry.value)}
             </text>
             <path
-              className={styles.semanticEdge}
+              className={figureStyles.semanticEdge}
               d={`M${point.pointX} ${top ? axisY - 8 : axisY + 8} L${point.labelX} ${lineY}`}
             />
           </g>

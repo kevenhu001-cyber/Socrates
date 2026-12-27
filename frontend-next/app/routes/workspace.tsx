@@ -124,6 +124,7 @@ import {
   XmarkIcon,
 } from '../ui/icons';
 import styles from './workspace.module.css';
+import searchStyles from './workspaceSearch.module.css';
 
 const libraryNavigation = {
   path: '/library',
@@ -340,7 +341,6 @@ function WorkspaceNavigationShell({
       data-workspace-drawer
       aria-label={navLabel}
       classNames={{
-        overlay: styles.drawerOverlay,
         content: styles.drawer,
         body: styles.drawerBody,
       }}
@@ -1298,10 +1298,10 @@ function SearchPalette({
       group: 'page' as const,
       content: (
         <>
-          <span className={styles.paletteIcon}>
+          <span className={searchStyles.paletteIcon}>
             <Icon size={20} />
           </span>
-          <span className={styles.paletteText}>{t(title)}</span>
+          <span className={searchStyles.paletteText}>{t(title)}</span>
         </>
       ),
     })),
@@ -1311,10 +1311,10 @@ function SearchPalette({
       group: 'chat' as const,
       content: (
         <>
-          <span className={styles.paletteIcon}>
+          <span className={searchStyles.paletteIcon}>
             <ChatIcon size={20} />
           </span>
-          <span className={`${styles.paletteText} ${styles.recentTitle}`}>
+          <span className={`${searchStyles.paletteText} ${styles.recentTitle}`}>
             {row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}
           </span>
         </>
@@ -1327,10 +1327,10 @@ function SearchPalette({
       remote: true,
       content: (
         <>
-          <span className={styles.paletteIcon}>
+          <span className={searchStyles.paletteIcon}>
             <ChatIcon size={20} />
           </span>
-          <span className={styles.paletteText}>
+          <span className={searchStyles.paletteText}>
             {hit.kind === 'session' || titles.has(hit.sessionId) ? (
               <span>{titles.get(hit.sessionId) || hit.title || hit.topic}</span>
             ) : null}
@@ -1400,20 +1400,20 @@ function SearchPalette({
       withCloseButton={false}
       title={t({ en: 'Search', zh: '搜索' })}
       classNames={{
-        content: styles.paletteSheet,
-        body: styles.paletteBody,
+        content: searchStyles.paletteSheet,
+        body: searchStyles.paletteBody,
         header: styles.srOnly,
       }}
     >
-      <div className={styles.paletteHeader}>
+      <div className={searchStyles.paletteHeader}>
         <TextInput
           value={query}
           onChange={(event) => {
             setQuery(event.currentTarget.value);
             setActiveKey(null);
           }}
-          className={styles.paletteField}
-          classNames={{ input: styles.paletteInput }}
+          className={searchStyles.paletteField}
+          classNames={{ input: searchStyles.paletteInput }}
           variant="unstyled"
           placeholder={t({ en: 'Search…', zh: '搜索…' })}
           data-autofocus
@@ -1430,13 +1430,13 @@ function SearchPalette({
           size="lg"
           isIconOnly
           aria-label={t({ en: 'Close search', zh: '关闭搜索' })}
-          className={styles.paletteClose}
+          className={searchStyles.paletteClose}
           onPress={onClose}
         >
           <XmarkIcon />
         </HeroButton>
       </div>
-      <div ref={resultsRef} className={styles.paletteResults}>
+      <div ref={resultsRef} className={searchStyles.paletteResults}>
         <div
           className="flex flex-col"
           style={{ gap: 0 }}
@@ -1447,7 +1447,7 @@ function SearchPalette({
           {options.map((option, index) => (
             <Fragment key={option.key}>
               {option.group !== options[index - 1]?.group && (
-                <p className={styles.paletteSection} aria-hidden="true">
+                <p className={searchStyles.paletteSection} aria-hidden="true">
                   {option.group === 'page' && t({ en: 'Pages', zh: '页面' })}
                   {option.group === 'chat' && t({ en: 'Recent chats', zh: '最近对话' })}
                   {option.group === 'hit' && t({ en: 'In messages', zh: '消息内容' })}
@@ -1461,7 +1461,7 @@ function SearchPalette({
                 aria-selected={index === activeIndex}
                 className={
                   option.remote
-                    ? `${styles.paletteResult} ${styles.paletteHit}`
+                    ? `${styles.paletteResult} ${searchStyles.paletteHit}`
                     : styles.paletteResult
                 }
                 onPointerEnter={() => prefetch(option.href)}
@@ -1475,7 +1475,7 @@ function SearchPalette({
           ))}
         </div>
         {searching && !hits.length && (
-          <output className={styles.paletteEmpty}>
+          <output className={searchStyles.paletteEmpty}>
             {t({ en: 'Searching…', zh: '正在搜索…' })}
           </output>
         )}
@@ -1489,14 +1489,14 @@ function SearchPalette({
           !hits.length &&
           !searching &&
           !searchFailed && (
-            <output className={styles.paletteEmpty}>
+            <output className={searchStyles.paletteEmpty}>
               {needle
                 ? t({
                     en: `No matches for “${query.trim()}”`,
                     zh: `没有「${query.trim()}」的匹配项`,
                   })
                 : t({ en: 'No matches', zh: '没有匹配项' })}
-              <small className={styles.paletteEmptyHint}>
+              <small className={searchStyles.paletteEmptyHint}>
                 {t({
                   en: 'Search covers pages, chat titles and message text.',
                   zh: '搜索范围包括页面、对话标题和消息内容。',

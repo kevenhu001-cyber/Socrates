@@ -14,7 +14,7 @@
   width: 3rem;
   height: 3rem;
   margin-bottom: var(--sc-sp-4);
-  color: light-dark(var(--green-500), var(--green-400));
+  color: light-dark(var(--color-green-500), var(--color-green-400));
 }
 
 .page textarea {
@@ -36,7 +36,7 @@
 }
 
 .page textarea::placeholder {
-  color: var(--sc-faint);
+  color: var(--muted);
 }
 .page .title,
 .page .subtitle,

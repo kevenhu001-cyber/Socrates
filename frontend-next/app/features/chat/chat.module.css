@@ -20,9 +20,6 @@
   min-height: var(--chat-overlap);
   padding: 8px 12px;
 }
-.composerIconButton svg {
-  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
-}
 .threadActions {
   grid-column: 3;
   min-width: 0;
@@ -54,7 +51,7 @@
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .threadTitleButton:is(:hover, :focus-visible, [aria-expanded='true']) {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 .threadTitleText {
   min-width: 0;
@@ -128,7 +125,7 @@
   margin-inline-start: auto;
   padding-inline: 2px;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-pill);
+  background: var(--sc-panel);
   box-shadow: var(--sc-pill-shadow);
 }
 @media (max-width: 23em) {
@@ -144,7 +141,7 @@
   }
 }
 .mobileThreadTrail button {
-  color: var(--sc-phone-text, var(--sc-dimmed));
+  color: var(--foreground);
 }
 
 .threadTitle {
@@ -265,13 +262,6 @@
   color: var(--sc-text);
   text-wrap: balance;
 }
-.homeGreetingLine {
-  display: block;
-}
-.homeGreetingInvitation {
-  margin-block-start: 6px;
-  color: var(--sc-dimmed);
-}
 
 .homeModeSwitch {
   width: 186px;
@@ -291,35 +281,34 @@
   min-width: 0;
 }
 
+/* One field owns the outline, editor and action layout in both schemes. */
+
 .composer {
+  --composer-actions: auto minmax(0, 1fr) auto auto auto;
+  position: relative;
   display: grid;
-  grid-template-areas:
-    'input input input input input'
-    'add model context options send';
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-columns: var(--composer-actions);
+  grid-template-areas: 'input input input input input' 'add model context options send';
   align-items: center;
-  gap: 12px 4px;
+  gap: var(--sc-sp-2) var(--sc-sp-1);
   width: 100%;
-  min-height: 96px;
-  padding: 15px 4px 9px;
-  border: 1px solid var(--sc-composer-border, transparent);
-  border-radius: var(--sc-radius-chat-field);
-  background: var(--sc-composer-bg, var(--sc-panel));
-  box-shadow: var(--sc-shadow-composer, none);
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    box-shadow var(--sc-motion-fast) var(--sc-ease-out);
+  min-width: 0;
+  padding: var(--sc-sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-3xl);
+  background: var(--sc-composer-bg);
+  box-shadow: var(--surface-shadow);
 }
 
-.composer:focus-within {
-  background-color: color-mix(in srgb, var(--sc-composer-bg, var(--sc-panel)) 96%, var(--sc-text));
-}
-
-.composer:has([data-align='block-start']) {
+.composer:has(.attachmentList:not(:empty)) {
   grid-template-areas:
     'files files files files files'
     'input input input input input'
     'add model context options send';
+}
+
+.composer:focus-within {
+  border-color: var(--focus);
 }
 
 .composer[data-morphing] {
@@ -327,9 +316,171 @@
 }
 
 .composer[data-dragging] {
-  border-color: var(--sc-link);
-  outline: 2px dashed var(--sc-link);
+  outline: 2px dashed var(--focus);
   outline-offset: 2px;
+}
+
+.input {
+  grid-area: input;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 38px;
+  padding: var(--sc-sp-2) var(--sc-sp-2) 0;
+  cursor: text;
+}
+
+.input textarea {
+  display: block;
+  width: 100%;
+  min-height: 1.625rem;
+  max-height: clamp(2rem, calc(var(--sc-chat-screen, 100dvh) * 0.4), 13rem);
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  resize: none;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--sc-fs-base);
+  line-height: 1.625rem;
+  text-indent: var(--composer-directive-indent, 0px);
+  white-space: pre-wrap;
+}
+
+.input textarea::placeholder {
+  color: var(--field-placeholder);
+}
+
+.input textarea:focus-visible {
+  outline: none;
+}
+
+.addControl {
+  grid-area: add;
+}
+
+.sendControl {
+  grid-area: send;
+}
+
+.composer :is(.addControl, .sendControl, .composerOptions, .composerModel, .composerContext) {
+  min-width: 0;
+  min-height: 0;
+  align-self: center;
+}
+
+.composer .composerContext:empty {
+  display: none;
+}
+
+@media (max-width: 47.999em) {
+  .composer .composerModel {
+    justify-content: flex-end;
+    margin-inline-start: 0;
+  }
+}
+
+.composer :is(.composerIconButton, .dictationButton) {
+  color: var(--muted);
+}
+
+.composer .composerIconButton[aria-expanded='true'] {
+  background-color: var(--default);
+  color: var(--foreground);
+}
+
+.composer .composerIconButton:is(:active, [data-pressed='true']) {
+  transform: none;
+}
+
+.composer :is(.composerIconButton, .dictationButton, .sendButton) {
+  inline-size: var(--sc-control);
+  min-inline-size: var(--sc-control);
+  block-size: var(--sc-control);
+  min-block-size: var(--sc-control);
+}
+
+.composer .sendButton:disabled {
+  background-color: var(--default);
+  color: var(--muted);
+}
+
+.composer[data-draft]:not([data-voice]) [data-dictation-trigger] {
+  display: none;
+}
+
+.composer[data-can-expand] .input {
+  padding-inline-start: var(--sc-sp-2-5);
+  padding-inline-end: var(--sc-sp-10);
+  max-height: 13rem;
+  overflow-y: auto;
+}
+
+.composer[data-can-expand] .input textarea {
+  max-height: none;
+  overflow-y: visible;
+}
+
+.composer[data-expanded]:not([data-voice]) {
+  height: min(48rem, calc(100dvh - 7.25rem));
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: stretch;
+}
+
+.composer[data-expanded]:has(.attachmentList:not(:empty)) {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.composer[data-expanded] .input {
+  align-content: start;
+  align-self: stretch;
+  max-height: none;
+}
+
+@media (min-width: 48em) {
+  .composer:not([data-layout='stacked'], [data-voice]) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-areas: 'add input context model options send';
+  }
+
+  .composer:not([data-layout='stacked'], [data-voice]):has(.attachmentList:not(:empty)) {
+    grid-template-areas:
+      'files files files files files files'
+      'add input context model options send';
+  }
+
+  .composer:not([data-layout='stacked']) .input {
+    align-self: center;
+    min-height: 0;
+    padding-block: 0;
+  }
+
+  .composer[data-expanded]:not([data-voice]) {
+    height: min(48rem, calc(100dvh - 11.25rem));
+  }
+}
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .composer :is(.composerIconButton, .dictationButton, .sendButton, .composerExpand) {
+    inline-size: var(--sc-control-touch);
+    min-inline-size: var(--sc-control-touch);
+    block-size: var(--sc-control-touch);
+    min-block-size: var(--sc-control-touch);
+  }
+}
+
+@media (forced-colors: active) {
+  .composer {
+    border-color: ButtonBorder;
+  }
+
+  .composer:focus-within {
+    outline: 2px solid Highlight;
+  }
 }
 
 .attachmentList {
@@ -346,20 +497,6 @@
 
 .attachmentList:empty {
   display: none;
-}
-
-.input {
-  cursor: text;
-  grid-area: input;
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  min-width: 0;
-  min-height: 26px;
-  padding-inline: 12px;
-  align-self: start;
-  overflow: hidden;
 }
 
 /* Hidden mirror of the textarea used to count wrapped lines at the inline
@@ -399,7 +536,7 @@
   max-width: min(80%, 24rem);
   min-width: 0;
   min-height: 26px;
-  color: var(--sc-composer-token);
+  color: var(--sc-link);
   font-size: var(--sc-fs-base);
   letter-spacing: 0.02em;
   line-height: 1.625rem;
@@ -436,8 +573,8 @@
   overflow: hidden;
   border: 0;
   border-radius: var(--sc-radius-pill);
-  background: color-mix(in srgb, var(--sc-composer-token) 13%, transparent);
-  color: var(--sc-composer-token);
+  background: color-mix(in srgb, var(--sc-link) 13%, transparent);
+  color: var(--sc-link);
   font: inherit;
   font-size: var(--sc-fs-base);
   font-weight: var(--sc-weight-regular);
@@ -448,7 +585,7 @@
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .directivePrefix:hover {
-  background: color-mix(in srgb, var(--sc-composer-token) 20%, transparent);
+  background: color-mix(in srgb, var(--sc-link) 20%, transparent);
 }
 .directivePrefix > svg {
   flex: none;
@@ -483,427 +620,19 @@
     outline: 1px solid ButtonText;
   }
 }
-
-.input textarea {
-  display: block;
-  width: 100%;
-  min-height: 26px;
-  padding: 0;
-  border: none;
-  resize: none;
-  background: transparent;
-  font: inherit;
-  font-size: var(--sc-fs-base);
-  line-height: 1.625rem;
-  color: var(--foreground);
-  overflow-wrap: anywhere;
-  text-indent: var(--composer-directive-indent, 0px);
-  white-space: pre-wrap;
-}
-
-.input textarea::placeholder {
-  color: var(--sc-dimmed);
-}
-.input textarea:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-/* Text entry shows focus through the caret, like every other input in the
-   app: the composer keeps its resting border and shadow while the reader
-   types. Forced colors below restore an explicit focus outline. */
-@media (forced-colors: active) {
-  .composer {
-    border-color: ButtonBorder;
-  }
-  .composer:has(textarea:focus) {
-    border-color: ButtonBorder;
-    outline: 1px solid Highlight;
-  }
-}
-
-.addControl,
-.sendControl {
-  display: grid;
-  place-items: center;
-  min-height: 32px;
-}
-
-.addControl {
-  grid-area: add;
-}
-.sendControl {
-  grid-area: send;
-  margin-inline-start: 8px;
-}
-/* Attachment and dictation share the same quiet command treatments. */
-.composerIconButton,
-.dictationButton {
-  --button-ring-color: var(--sc-focus);
-  --button-fg: var(--sc-composer-icon-muted);
-  --button-bg-hover: var(--sc-hover);
-  --button-bg-pressed: var(--sc-active);
-}
-/* Once a draft exists, the trailing pair gives priority to Send and the
-   microphone leaves the composer. Voice input can still start from an
-   empty draft. */
-.composer[data-draft]:not([data-voice]) [data-dictation-trigger] {
-  display: none;
-}
-.composerIconButton[aria-expanded='true']::before {
-  background: var(--sc-active);
-  opacity: 1;
-}
-
-.composerIconButton[aria-expanded='true'] svg {
-  transform: rotate(45deg);
-}
-
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .composerIconButton svg {
-    transition: transform var(--sc-motion-fast) var(--sc-ease-out);
-  }
-}
-
-/* The popover is only the positioning layer for the tools card: the inner
-   menu carries the surface, padding and scroll so the menu itself aligns
-   with the composer field. */
-.toolsPopover {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.composerMenu {
-  max-width: calc(100vw - 14px);
-  /* The anchor measurement writes the room left between the trigger and the
-     viewport edge; the fallback covers the first pre-measure frame. */
-  max-height: min(var(--tool-menu-available, 76dvh), 40rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  padding: var(--sc-sp-1-5);
-  border-radius: var(--sc-radius-menu);
-  --chat-glass-base: var(--sc-composer-bg);
-}
-.composerMenu.composerMenu {
-  background-color: var(--sc-tool-menu-bg, var(--chat-glass-base));
-  border-color: var(--sc-tool-menu-border, var(--sc-line));
-  box-shadow: var(--sc-tool-menu-shadow, var(--sc-shadow-menu-card));
-}
-.composerMenu[data-placement^='top'] {
-  --tool-menu-nudge: 4px;
-}
-.composerMenu :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio']) {
-  min-height: var(--sc-control-touch);
-  padding: 6px 10px;
-  border-radius: var(--sc-radius-control);
-  font-size: var(--sc-fs-md);
-  line-height: var(--sc-leading-snug);
-}
-.composerMenu [aria-checked='true'] {
-  background-color: var(--sc-active);
-}
-.composerMenu .menuChecked {
-  order: 1;
-  margin-inline: var(--sc-sp-2) 0;
-}
-.menuRow {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  gap: var(--sc-sp-2);
-  min-width: 0;
-}
-/* Group labels segment the tools menu by semantics — attach, modes, tools —
-   so a flat seventeen-row scan becomes three short ones. Scoped through the
-   list wrappers so Mantine's own label styles never win the tie. */
-.desktopToolsList .menuGroupLabel,
-.mobileToolsList .menuGroupLabel {
-  margin: 0;
-  padding: 8px 10px 2px;
-  color: var(--sc-phone-muted, var(--sc-dimmed));
-  font-size: var(--sc-fs-xs);
-  font-weight: var(--sc-weight-bold);
-  letter-spacing: 0.02em;
-  line-height: 1.4;
-}
-.desktopToolsList .menuGroupLabel:first-child,
-.mobileToolsList .menuGroupLabel:first-child {
-  padding-top: 2px;
-}
-.menuIcon {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 20px;
-  height: 20px;
-  color: inherit;
-}
-.menuIcon svg {
-  width: 20px;
-  height: 20px;
-}
-.menuRowHint {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--sc-phone-muted, var(--sc-dimmed));
-  font-size: var(--sc-fs-md);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.menuRowTitle {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: var(--sc-weight-regular);
-}
-/* The menu's selected row is a plain gray fill. Keyboard focus remains
-   visible through that fill; it does not need a second boxed outline. */
-.toolsMenu
-  :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):is(
-    :focus,
-    :focus-visible
-  ) {
-  outline: none;
-  box-shadow: none;
-}
-/* Two-line rows: title over a dimmed description, so each
-   item expands downward instead of squeezing the hint beside the title. */
-.menuColumn {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  line-height: 1.35;
-}
-.menuColumnTitle {
-  font-weight: var(--sc-weight-medium);
-}
-.menuColumnSub {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
-}
-.modelMenuTrail {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
-}
-/* Model, effort and speed use the same row geometry. */
-.modelSettingsPanel:is(.modelSettingsPanel) {
-  --picker-row: var(--sc-control);
-  --picker-ink: var(--sc-desktop-ink, var(--sc-text));
-  --picker-muted: var(--sc-desktop-subtle, var(--sc-dimmed));
-  display: flex;
-  flex-direction: column;
-  max-inline-size: calc(100vw - 2 * var(--sc-view-gutter));
-  padding: 5px;
-  border-radius: var(--sc-radius-menu);
-  color: var(--picker-ink);
-  font-size: var(--sc-fs-md);
-}
-.modelSettingsPanel > :not(.modelChoices) {
-  flex: none;
-}
 .modelPickerHeading {
   padding: 4px 9px 6px;
   color: var(--picker-muted);
   font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-regular);
 }
-.modelSettingsPanel,
-.modelChoices {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-}
-.modelSettingsPanel::-webkit-scrollbar,
-.modelChoices::-webkit-scrollbar {
-  display: none;
-}
-.modelChoices {
-  min-block-size: var(--picker-row);
-  max-block-size: min(17rem, 40dvh);
-}
-.modelSearch input[type='search'] {
-  --menu-search-padding: 0px;
-  height: var(--picker-row);
-  margin-block: 0 4px;
-  border: none;
-  border-radius: var(--sc-radius-control);
-  background: var(--sc-hover);
-  color: var(--picker-ink);
-  font-size: inherit;
-}
-.modelSettingsPanel :is(.modelOption, .pickerStep, .modelManageRow) {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-block-size: var(--picker-row);
-  padding: 6px 9px;
-  border-radius: var(--sc-radius-control);
-  font-size: inherit;
-  line-height: var(--sc-leading-snug);
-  text-align: start;
-  color: var(--picker-ink);
-}
-.modelSettingsPanel :is(.pickerStep, .modelOption, .modelManageRow):is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--sc-text) 9%, transparent);
-}
-.modelIdentity,
-.pickerStep,
-.modelSettingsPanel .modelManageRow {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.modelIdentity {
-  flex: 1;
-  min-width: 0;
-}
-.modelIdentity .menuColumn,
-.pickerStep > span {
-  flex: 1;
-  min-width: 0;
-}
-.modelIdentity > :not(.menuColumn),
-.pickerStep > :is(svg, img) {
-  flex: none;
-}
-.modelIdentity [role='img'] {
-  display: inline-flex;
-  color: var(--picker-muted);
-}
-.modelIdentity .menuColumnTitle,
-.pickerStep > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: var(--sc-weight-regular);
-}
-.modelSettingsPanel .modelManageRow,
-.modelOption .menuColumnSub {
-  color: var(--picker-muted);
-}
 .pickerModelRow {
   color: var(--picker-ink);
   font-weight: var(--sc-weight-medium);
 }
-.pickerModelName {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (max-width: 47.999em), (pointer: coarse) {
-  .modelSettingsPanel:is(.modelSettingsPanel) {
-    --picker-row: var(--sc-control-touch);
-    font-size: var(--sc-fs-base);
-  }
-  .modelSearch input[type='search'] {
-    font-size: var(--sc-fs-base);
-  }
-}
-
-.learningMenu:is(.learningMenu) {
-  padding: 4px;
-  background: var(--sc-desktop-menu, var(--sc-float));
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-menu);
-  box-shadow: var(--sc-shadow-picker);
-}
-.learningMenu {
-  max-block-size: var(--tool-menu-available, calc(100dvh - 2rem));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-}
-.learningMenu [role='menuitem'] {
-  min-height: 48px;
-  padding: 6px 8px;
-  border-radius: var(--sc-radius-row);
-  font-size: var(--sc-fs-md);
-}
-.learningMenu [role='menuitem'][aria-current='true'] {
-  background: var(--sc-soft);
-}
-.learningMenu [role='menuitem'][data-hovered] {
-  background: var(--sc-hover);
-}
-:global([data-theme='dark']) .learningMenu [role='menuitem'][aria-current='true'] {
-  background: color-mix(in srgb, var(--sc-desktop-menu, var(--sc-float)) 90%, white);
-}
-@media (pointer: coarse) {
-  .learningMenu [role='menuitem'] {
-    min-height: 56px;
-  }
-}
-.learningModeRow {
-  display: flex;
-  align-items: center;
-  gap: var(--sc-sp-2-5);
-  min-width: 0;
-}
-.learningModeText {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  line-height: 1.3;
-}
-.learningModeTitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.learningModeSub {
-  overflow: hidden;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
-  font-weight: var(--sc-weight-regular);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.learningMenu [aria-current='true'] .learningModeSub {
-  color: color-mix(in srgb, var(--sc-text) 72%, var(--sc-dimmed));
-}
-.learningMoreIcon {
-  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
-}
-.learningMoreIcon[data-open] {
-  transform: rotate(180deg);
-}
-.learningModeIcon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  inline-size: 20px;
-  block-size: 20px;
-  color: var(--sc-dimmed);
-}
-.learningMenu [aria-current='true'] .learningModeIcon {
-  color: var(--sc-text);
-}
 .menuKbd {
   flex: none;
   margin-inline-start: auto;
-}
-.toolsMenu .menuChecked {
-  color: inherit;
-}
-.toolsMenu .menuChecked svg {
-  width: var(--sc-sp-4);
-  height: var(--sc-sp-4);
 }
 .shareActions button {
   min-height: var(--sc-control-small);
@@ -924,22 +653,6 @@
 .openShare svg {
   flex: none;
   color: var(--sc-dimmed);
-}
-
-@media (max-width: 47.999em) {
-  .composerMenu {
-    max-width: calc(100vw - 26px);
-    max-height: min(26rem, var(--tool-menu-available, 58dvh));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    padding: 7px;
-    border-radius: var(--sc-radius-dialog);
-  }
-  .composerMenu :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio']) {
-    min-height: var(--sc-control-touch);
-    font-size: var(--sc-fs-ui);
-  }
 }
 
 .composerModel {
@@ -1013,11 +726,11 @@
 }
 .voiceBar .voiceBarButton {
   color: var(--sc-text);
-  box-shadow: inset 0 0 0 1px var(--sc-desktop-edge, var(--sc-composer-line));
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 .voiceBar .voiceBarConfirm {
-  color: var(--sc-action-text);
-  background: var(--sc-voice-confirm, var(--sc-action));
+  color: var(--accent-foreground);
+  background: var(--accent);
 }
 .voiceBar .voiceBarConfirm::before {
   background: transparent;
@@ -1049,7 +762,7 @@
   min-height: 52px;
   padding: 7px;
   border-radius: var(--sc-radius-composer);
-  background: var(--sc-dark-inset-surface, var(--sc-composer-bg));
+  background: var(--surface-secondary);
   border-color: transparent;
 }
 .composeArea:has(.composer[data-voice]) .starter,
@@ -1062,14 +775,13 @@
   min-height: 36px;
 }
 
-
 /* Borderless transparent pills, matching the shipped composer rail. */
 .composerChip {
   /* Explicit padding, not --button-pl/pr: Mantine's size sets those vars
      inline, which silently won and left the chip with 0px inline padding —
      short labels like 分析 touched both edges. */
   padding-inline: var(--sc-sp-3);
-  --button-color: var(--sc-composer-icon);
+  --button-color: var(--muted);
   min-width: 0;
   min-height: 36px;
   border: 0;
@@ -1086,53 +798,11 @@
 }
 /* Smooth mount/unmount for mode-dependent chips: the slot collapses its
    width instead of popping out, so the composer row reflows gradually. */
-.chipSlot {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  overflow: hidden;
-  max-width: 11rem;
-  opacity: 1;
-  transition:
-    max-width var(--sc-motion-standard) var(--sc-ease-out),
-    opacity var(--sc-motion-fast) var(--sc-ease-out);
-}
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .chipSlot:not([data-hidden], [data-mode-entrance]) {
-    animation: chip-slot-in var(--sc-motion-standard) var(--sc-ease-out);
-  }
-}
 @keyframes chip-slot-in {
   from {
     max-width: 0;
     opacity: 0;
   }
-}
-.chipSlot[data-hidden] {
-  max-width: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .chipSlot {
-    transition: none;
-  }
-}
-
-.composerChip.learningChip {
-  max-width: 10rem;
-  /* Mantine writes --button-color itself for color="gray", so set the
-     inherited text color directly instead of the variable. */
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-sm);
-  font-weight: var(--sc-weight-regular);
-  /* Compact chip on roomier layouts; the phone block below restores the
-     shared touch rung and row type size. */
-  min-height: 32px;
-  padding-inline: var(--sc-sp-2);
-}
-.learningChip:is(:hover, :active, :focus-visible, [aria-expanded='true']) {
-  background: color-mix(in srgb, var(--sc-composer-bg) 92%, var(--sc-text));
 }
 
 /* The composer shows effort. Its popover exposes the full model name. */
@@ -1147,7 +817,7 @@
   border: 1px solid transparent;
   border-radius: var(--sc-radius-pill);
   background: transparent;
-  color: var(--sc-composer-icon-muted);
+  color: var(--muted);
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-regular);
   line-height: var(--sc-leading-snug);
@@ -1171,13 +841,13 @@
 .composerModelName {
   min-width: 0;
   overflow: hidden;
-  color: var(--sc-composer-icon-muted);
+  color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .composerModelMode {
   flex: none;
-  color: var(--sc-phone-muted, var(--sc-dimmed));
+  color: var(--muted);
   font-weight: var(--sc-weight-regular);
 }
 .composerModelChevron {
@@ -1189,36 +859,7 @@
   transform: rotate(180deg);
 }
 .composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) .composerModelText {
-  background: var(--sc-hover);
-}
-.modelSettingsPanel:is(.modelSettingsPanel) {
-  border-radius: var(--sc-radius-dialog);
-  box-shadow: var(--sc-shadow-picker);
-}
-.modelSettingsPanel .modelChoices {
-  flex: none;
-  max-block-size: none;
-  overflow: visible;
-}
-.effortValuePill {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sc-sp-2);
-  min-height: var(--sc-control);
-  padding-inline: var(--sc-sp-2);
-  border-radius: var(--sc-radius-row);
-  color: var(--sc-text);
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-medium);
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
-}
-.effortValuePill:is(:hover, :focus-visible) {
-  background: var(--sc-hover);
-}
-.effortValuePill > svg {
-  flex: none;
-  color: var(--sc-dimmed);
+  background: var(--fill-hover);
 }
 .effortValueLabel {
   overflow: hidden;
@@ -1232,14 +873,6 @@
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-sm);
 }
-/* Four equal touch zones. The native thumb is one zone wide, so both
-   endpoints and both inner stops land on the centers of their labels. */
-.effortSlider {
-  container-type: inline-size;
-  position: relative;
-  min-height: var(--sc-control-touch);
-  padding-block: 28px var(--sc-sp-1);
-}
 .effortTrack {
   position: absolute;
   top: 12px;
@@ -1248,31 +881,10 @@
   border-radius: var(--sc-radius-pill);
   background: var(--sc-line-strong);
 }
-.effortFill {
-  position: absolute;
-  inset: 0;
-  transform-origin: left;
-  transform: scaleX(var(--effort-ratio));
-  border-radius: inherit;
-  background: var(--sc-action);
-}
-.effortThumb {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  transform: translateX(calc(75cqi * var(--effort-ratio)));
-  width: 16px;
-  height: 16px;
-  translate: -50% -50%;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-circle);
-  background: var(--sc-slider-thumb);
-  box-shadow: var(--sc-shadow-compact-control);
-}
 .effortLabels {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  color: var(--sc-faint);
+  color: var(--muted);
   font-size: var(--sc-fs-xs);
   text-align: center;
 }
@@ -1280,80 +892,13 @@
   color: var(--sc-text);
   font-weight: var(--sc-weight-medium);
 }
-.effortInput {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  appearance: none;
-  background: transparent;
-  opacity: 0;
-  cursor: pointer;
-}
-.effortInput::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 25cqi;
-  height: var(--sc-control-touch);
-}
-.effortInput::-moz-range-thumb {
-  width: 25cqi;
-  height: var(--sc-control-touch);
-  border: 0;
-}
-.effortSlider:has(.effortInput:focus-visible) .effortThumb {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
-}
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .effortSlider:not(:active) :is(.effortThumb, .effortFill) {
-    transition: transform var(--sc-motion-fast) var(--sc-ease-out);
-  }
-}
 @media (forced-colors: active) {
   .effortTrack {
     background: GrayText;
   }
-  .effortThumb {
-    background: Highlight;
-  }
   .effortLabels [data-active] {
     text-decoration: underline;
   }
-}
-.modelSettingsLabel {
-  padding: var(--sc-sp-2) 9px var(--sc-sp-1);
-  font-size: var(--sc-fs-sm);
-  font-weight: var(--sc-weight-medium);
-  color: var(--picker-muted);
-}
-.pickerStep > .effortBars {
-  flex: none;
-  display: flex;
-  align-items: end;
-  justify-content: space-around;
-  width: 17px;
-  height: 14px;
-}
-.effortBars i {
-  width: 2px;
-  height: 100%;
-  background: currentColor;
-  border-radius: var(--sc-radius-pill);
-}
-.effortBars i:first-child {
-  height: 30%;
-}
-.effortBars i:nth-child(2) {
-  height: 65%;
-}
-.effortBars[data-level='low'] i + i,
-.effortBars[data-level='medium'] i:last-child {
-  opacity: 0.22;
-}
-.pickerStep > svg:last-child,
-.modelIdentity > svg:last-child {
-  color: var(--picker-muted);
 }
 
 .sendButton {
@@ -1410,7 +955,7 @@
   cursor: default;
 }
 .attachmentCard button.attachmentBody:hover {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 .attachmentNote {
   overflow: hidden;
@@ -1536,7 +1081,7 @@
 }
 
 .findBar:focus-within {
-  border-color: var(--sc-faint);
+  border-color: var(--muted);
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
@@ -1571,7 +1116,7 @@
 }
 
 .findInput::placeholder {
-  color: var(--sc-faint);
+  color: var(--muted);
 }
 
 .findCount {
@@ -1626,8 +1171,8 @@
   padding: var(--sc-sp-2-5) var(--sc-sp-4);
   line-height: var(--sc-leading-normal);
   border-radius: var(--sc-radius-bubble);
-  background: var(--sc-bubble, var(--sc-soft));
-  color: var(--sc-bubble-text, inherit);
+  background: var(--accent-soft);
+  color: var(--foreground);
   font-size: var(--sc-fs-base);
   white-space: pre-wrap;
 }
@@ -1657,7 +1202,7 @@
   text-align: center;
   font-size: var(--sc-fs-md);
   line-height: 20px;
-  color: var(--sc-faint);
+  color: var(--muted);
 }
 .dayDivider time {
   display: block;
@@ -1785,7 +1330,7 @@
 /* Assistant prose links use the reference inline-mention treatment: accent
    medium-weight text at rest, with a fine dashed underline only on hover. */
 .markdown a:not(.citationLink) {
-  color: var(--sc-md-link);
+  color: var(--accent-soft-foreground);
   font-weight: var(--sc-weight-medium);
   text-decoration-line: none;
 }
@@ -1824,7 +1369,7 @@
 }
 .markdown :where(kbd, samp) {
   padding: 0.1em 0.38em;
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-compact);
   background: var(--sc-soft);
   font-family: var(--sc-font-mono);
@@ -1938,7 +1483,7 @@
   cursor: default;
 }
 .taskCheckbox[data-state='checked'] {
-  background: var(--sc-task-checkbox-checked);
+  background: var(--default);
 }
 .taskCheckboxInput {
   position: absolute;
@@ -1970,7 +1515,7 @@
   inset-inline-start: 0;
   width: 4px;
   border-radius: 2px;
-  background: var(--sc-quote-bar, var(--sc-line-strong));
+  background: var(--border);
 }
 .markdown blockquote > p {
   margin-block: 0;
@@ -2092,8 +1637,7 @@
   )[data-scrolling]::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--sc-text) 16%, transparent);
 }
-.markdown pre,
-.expandedCode {
+.markdown pre {
   margin: 0;
   padding: var(--sc-sp-3-5) var(--sc-sp-4);
   border-radius: var(--sc-radius-panel);
@@ -2108,7 +1652,7 @@
   padding: 1px 6px;
   border: 0;
   border-radius: var(--sc-radius-inline-code);
-  background: var(--sc-inline-code-bg, var(--sc-soft));
+  background: var(--fill);
   color: inherit;
   font-family: var(--sc-font-mono);
   font-size: 0.92em;
@@ -2147,7 +1691,7 @@
   align-items: center;
   gap: var(--sc-sp-1);
   width: fit-content;
-  color: var(--sc-faint);
+  color: var(--muted);
   pointer-events: none;
   user-select: none;
 }
@@ -2186,14 +1730,14 @@
 .tableAction {
   min-width: var(--sc-control);
   min-height: var(--sc-control);
-  color: var(--sc-message-action-ink);
+  color: var(--muted);
 }
 .tableAction svg {
   width: 20px;
   height: 20px;
 }
 .tableAction:hover {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
   color: var(--sc-text);
 }
 .tableAction[data-copy-status='copied'] {
@@ -2305,7 +1849,7 @@
   padding-block: var(--sc-sp-2-5);
 }
 .markdown tbody tr:not(:last-child) td {
-  border-block-end: 1px solid var(--sc-table-rule, var(--sc-line-soft));
+  border-block-end: 1px solid var(--separator);
 }
 .markdown tbody tr:last-child td {
   border-block-end: 0;
@@ -2351,7 +1895,7 @@
   min-width: 0;
   padding: 12px;
   border-radius: var(--sc-radius-bubble);
-  background: var(--sc-edit-surface, var(--sc-soft));
+  background: var(--surface-secondary);
   color: var(--sc-text);
   --color-background-primary-solid: var(--sc-text);
   --color-text-primary-solid: var(--sc-canvas);
@@ -2461,10 +2005,10 @@
 }
 .sourcesPopover.sourcesPopover {
   padding: var(--sc-sp-1-5);
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-dialog);
   background: var(--sc-float);
-  box-shadow: var(--sc-shadow-dialog);
+  box-shadow: var(--overlay-shadow);
 }
 .sourcesPopoverTitle {
   padding: var(--sc-sp-1-5) var(--sc-sp-2) var(--sc-sp-2);
@@ -2507,7 +2051,7 @@
 }
 .sourceLink > svg {
   flex: none;
-  color: var(--sc-faint);
+  color: var(--muted);
 }
 .sourceLink {
   display: flex;
@@ -2653,7 +2197,7 @@
   flex-wrap: wrap;
   gap: 0;
   padding-block: 0;
-  color: var(--sc-message-action-ink, var(--sc-dimmed));
+  color: var(--muted);
   font-size: var(--sc-fs-base);
   line-height: 1.5;
   opacity: 1;
@@ -2671,7 +2215,7 @@
 }
 /* Keep glyphs quiet and aligned to the prose edge, not a toolbar panel. */
 .message[data-author='assistant'] .bottom {
-  --turn-action-ink: var(--sc-message-action-ink, var(--sc-dimmed));
+  --turn-action-ink: var(--muted);
   position: relative;
   margin-inline-start: calc(-1 * var(--sc-sp-1-5));
   margin-block-start: var(--sc-sp-3);
@@ -2702,12 +2246,6 @@
   font-size: var(--sc-fs-ui);
   line-height: var(--sc-leading-snug);
 }
-.ratingGroup {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 0;
-}
 .bottom button {
   --button-size: var(--turn-action-size);
   min-width: var(--turn-action-size);
@@ -2716,7 +2254,7 @@
   font-size: var(--sc-fs-base);
   line-height: 1.5;
   --button-fg: var(--turn-action-ink, var(--sc-dimmed));
-  --button-bg-hover: var(--sc-hover);
+  --button-bg-hover: var(--fill-hover);
   --button-bg-pressed: var(--sc-active);
 }
 .bottom button[aria-expanded='true'],
@@ -2748,7 +2286,7 @@
   border: 0;
   border-radius: var(--sc-radius-pill);
   background: transparent;
-  color: var(--sc-message-action-ink, var(--sc-dimmed));
+  color: var(--muted);
   font: inherit;
   font-size: var(--sc-fs-sm);
   font-variant-numeric: tabular-nums;
@@ -2765,7 +2303,7 @@
 }
 .bottom .responseSourcesTrigger:is(:hover, [aria-expanded='true']) {
   color: var(--sc-text);
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 .versionGroup {
   display: inline-flex;
@@ -2791,7 +2329,7 @@
 }
 
 .message[data-author='user'] .bottom {
-  --turn-action-ink: var(--sc-message-action-ink, var(--sc-dimmed));
+  --turn-action-ink: var(--muted);
   justify-content: end;
   padding-block: 0;
   margin-block-start: var(--sc-sp-1);
@@ -2825,40 +2363,19 @@
   bottom: 0;
   margin-block-start: auto;
   padding-block: var(--sc-sp-2) max(26px, env(safe-area-inset-bottom));
-  --chat-glass-base: var(--sc-canvas);
-  --chat-glass-strength: 92%;
-  --chat-glass-filter: blur(8px);
-  background-color: var(--chat-glass-base);
+  background-color: var(--sc-canvas);
 }
 
 @media (min-width: 48em) {
-  :global([data-theme='dark']:not([data-custom-canvas])) .thread {
-    --sc-composer-bg: var(--sc-desktop-field);
-  }
   .thread {
-    --chat-ink: var(--sc-desktop-chat-ink, var(--sc-text));
-    background: var(--sc-desktop-chat, var(--sc-canvas));
+    --chat-ink: var(--foreground);
+    background: var(--sc-canvas);
   }
   .footer {
-    --chat-glass-base: var(--sc-desktop-chat, var(--sc-canvas));
     padding-block-end: max(var(--sc-sp-6), env(safe-area-inset-bottom));
   }
   .threadHeader {
     padding-inline: var(--sc-sp-4);
-  }
-  .footer:not([data-empty]) .composer :is(.composerIconButton, .dictationButton, .sendButton) {
-    --button-size: var(--sc-control);
-    width: var(--sc-control);
-    height: var(--sc-control);
-    min-width: var(--sc-control);
-  }
-  .footer:not([data-empty]) .composer .composerIconButton svg {
-    width: 22px;
-    height: 22px;
-  }
-  .footer:not([data-empty]) .composer .dictationButton svg {
-    width: 21px;
-    height: 21px;
   }
   .assistantMessage .markdown:has(+ [data-activity-id]) {
     margin-block-end: var(--sc-sp-3);
@@ -2890,150 +2407,6 @@
   .homeTitle {
     color: var(--chat-ink);
   }
-  /* The editor sits immediately after the attachment button. Model controls
-     stay on the trailing edge in both new and existing conversations. */
-  @container compose (min-width: 26rem) {
-    .composer {
-      --composer-height: 52px;
-      /* 3px block padding + 44px hit target + 1px border = 52px; the 32px visual
-         disc sits 6px inside the hit target, matching the composer's 7/10 field
-         padding at the optical edge. */
-      --composer-pad: 3px;
-      --composer-action: var(--sc-control-touch);
-      --composer-gap: var(--sc-sp-1);
-      grid-template-areas: 'add input context model options send';
-      grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
-      align-items: center;
-      gap: 0 var(--composer-gap);
-      min-height: var(--composer-height);
-      padding: var(--composer-pad);
-    }
-    .composer:has([data-align='block-start']) {
-      grid-template-areas:
-        'files files files files files files'
-        'add input context model options send';
-    }
-    .composer .input {
-      align-self: center;
-      min-height: 0;
-      padding-inline: 0;
-    }
-    .composer .input textarea {
-      min-height: 0;
-      font-size: var(--sc-fs-base);
-      line-height: var(--sc-leading-prose);
-    }
-    .composer .composerModel {
-      align-self: center;
-      min-height: 0;
-      margin-inline-start: 0;
-    }
-    .composer :is(.addControl, .sendControl, .composerOptions, .composerContext) {
-      align-self: center;
-      min-height: 0;
-    }
-    .composer .composerOptions {
-      gap: 0;
-    }
-    .composer .composerContext:empty {
-      display: none;
-    }
-    .composer :is(.composerIconButton, .dictationButton, .sendButton) {
-      --button-size: var(--composer-action);
-      width: var(--composer-action);
-      height: var(--composer-action);
-      min-width: var(--composer-action);
-    }
-    .composer .composerIconButton svg {
-      width: 24px;
-      height: 24px;
-    }
-    .composer .dictationButton svg {
-      width: 23px;
-      height: 23px;
-    }
-    .composer .sendButton svg {
-      width: 22px;
-      height: 22px;
-    }
-    /* 44px hit target, 32px visible disc. */
-    .composer :is(.composerIconButton, .dictationButton, .sendButton)::before,
-    .composer :is(.composerIconButton, .dictationButton, .sendButton)::after {
-      inset: 6px;
-      border-radius: var(--sc-radius-circle);
-    }
-    /* Multiline drafts expand the desktop capsule into the same stacked shape
-       the phone composer uses: the editor takes the full width and the
-       controls drop to their own row instead of squeezing wrapped text
-       between the buttons. Metrics mirror the mobile stacked layout. */
-    .composer:not([data-voice])[data-layout='stacked'] {
-      min-height: 96px;
-      grid-template-areas:
-        'input input input input input input'
-        'add model context context options send';
-      grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
-    }
-    .composer:not([data-voice])[data-layout='stacked']:has([data-align='block-start']) {
-      grid-template-areas:
-        'files files files files files files'
-        'input input input input input input'
-        'add model context context options send';
-    }
-    .composer:not([data-voice])[data-layout='stacked'] .input {
-      align-self: stretch;
-      align-items: start;
-      padding: 10px var(--sc-sp-2) 8px;
-    }
-  }
-  .composer .input textarea {
-    font-size: var(--sc-fs-base);
-    line-height: var(--sc-leading-prose);
-    color: var(--chat-ink);
-  }
-  .composer .input textarea::placeholder {
-    color: var(--sc-placeholder);
-  }
-  .addControl,
-  .sendControl,
-  .composerOptions,
-  .composerModel,
-  .composerContext {
-    min-height: var(--sc-control-small);
-  }
-  .composer :is(.composerIconButton, .dictationButton, .sendButton) {
-    --button-size: var(--sc-control);
-    width: var(--sc-control);
-    height: var(--sc-control);
-    min-width: var(--sc-control);
-  }
-  .composer :is(.composerIconButton, .dictationButton) {
-    --color-text-secondary-ghost: var(--chat-ink);
-  }
-  .composer .composerIconButton svg {
-    width: 22px;
-    height: 22px;
-  }
-  .composer .dictationButton svg {
-    width: 21px;
-    height: 21px;
-  }
-  .composer .sendButton:not([data-generating]) svg {
-    width: 20px;
-    height: 20px;
-  }
-  .effortButton {
-    height: 32px;
-    min-width: 0;
-    background: transparent;
-    transition:
-      background-color var(--sc-motion-fast) var(--sc-ease-out),
-      color var(--sc-motion-fast) var(--sc-ease-out);
-  }
-}
-@media (pointer: coarse) {
-  .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control-touch);
-  }
 }
 
 .footer[data-empty] {
@@ -3046,63 +2419,10 @@
    measure on both the empty home and a live conversation. It overlays the
    footer's bottom padding so the composer stays anchored to the reference
    24px baseline instead of being pushed up by the footnote. */
-.disclaimer {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 4px;
-  margin: 0;
-  padding-inline: var(--sc-sp-4);
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
-  line-height: 1.5;
-  text-align: center;
-  text-wrap: balance;
-  pointer-events: none;
-}
-
-@media (forced-colors: none) {
-  .footer:not([data-empty])::before {
-    content: '';
-    position: absolute;
-    inset: -0.75rem 0 auto;
-    height: 0.75rem;
-    background: linear-gradient(transparent, var(--chat-glass-tint, var(--chat-glass-base)));
-    pointer-events: none;
-  }
-}
-
-.footer[data-empty] .composer .composerIconButton:not([data-generating]) svg {
-  width: 24px;
-  height: 24px;
-}
-.footer[data-empty] .composer .dictationButton:not([data-generating]) svg {
-  width: 23px;
-  height: 23px;
-}
-.footer[data-empty] .composer .sendButton:not([data-generating]) svg {
-  width: 22px;
-  height: 22px;
-}
-
-@media (max-width: 47.999em) {
-  .composer {
-    min-height: 84px;
-    /* Control insets: the outer 44px targets centre ~25px inside the card
-       edge — 3px side padding — and the trailing pair sits flush right, so
-       column gaps collapse; the flexible model column absorbs the slack. */
-    padding: 9px 3px 7px;
-    gap: 4px 0;
-  }
-  .composer :is(.composerIconButton, .dictationButton, .sendButton) {
-    margin-block: -4px;
-  }
-}
-
-/* Blur only small chrome surfaces that actually overlap the transcript. */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and
   (background-color: color-mix(in srgb, black, transparent)) {
   @media (forced-colors: none) {
-    :is(.composerMenu:not(.toolsMenu), .findBar, .footer:not([data-empty])) {
+    .findBar {
       --chat-glass-tint: color-mix(
         in srgb,
         var(--chat-glass-base) var(--chat-glass-strength, 88%),
@@ -3116,7 +2436,7 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  :is(.composerMenu, .findBar, .footer:not([data-empty])) {
+  .findBar {
     --chat-glass-strength: 100%;
     --chat-glass-filter: none;
   }
@@ -3205,16 +2525,6 @@
   .thread .footer:not([data-empty]) {
     padding-block-end: max(var(--sc-sp-3), env(safe-area-inset-bottom));
   }
-  .footer:not([data-empty]) .composer .input textarea {
-    font-size: var(--sc-fs-base);
-  }
-  .footer:not([data-empty]) .composer .sendButton[data-generating] svg {
-    width: 16px;
-    height: 16px;
-  }
-  .footer:not([data-empty]) .composer .sendButton[data-generating]::before {
-    inset: var(--sc-sp-1-5);
-  }
   .thread .assistantMessage .markdown:has(+ [data-activity-id]) {
     margin-block-end: var(--sc-sp-1);
   }
@@ -3224,18 +2534,8 @@
   .thread .message[data-author='user'] .bottom > time {
     display: none;
   }
-  :global([data-theme='dark']) .thread {
-    --sc-text: var(--sc-phone-text);
-    --sc-bubble: var(--sc-phone-bubble);
-  }
-  :global([data-theme='dark']) .thread .footer .composer:not([data-voice]) {
-    --sc-composer-bg: var(--sc-phone-editor);
-  }
   .thread {
     --chat-overlap: calc(var(--sc-chat-bar-height) + env(safe-area-inset-top));
-    --sc-canvas: var(--sc-phone-chat);
-    --sc-composer-bg: var(--sc-phone-editor, var(--sc-float));
-    --sc-placeholder: var(--sc-phone-muted, var(--sc-dimmed));
   }
   .transcript {
     width: min(calc(100% - 32px), var(--sc-content-width));
@@ -3245,8 +2545,6 @@
   }
   .footer {
     padding-block-end: max(var(--sc-sp-4), env(safe-area-inset-bottom));
-    --chat-glass-strength: 100%;
-    --chat-glass-filter: none;
   }
   .thread .figureCard {
     border-radius: var(--sc-radius-menu);
@@ -3273,77 +2571,8 @@
     overflow-wrap: anywhere;
     font-family: inherit;
   }
-  .composerMenu.toolsMenu {
-    max-width: calc(100vw - 26px);
-    max-height: min(var(--tool-menu-available, 60dvh), 27rem);
-    --sc-tool-menu-bg: var(--sc-float);
-    --sc-tool-menu-border: var(--sc-phone-menu-border, var(--sc-line));
-    --sc-menu-row-hover: var(--sc-phone-selected, var(--sc-hover));
-    --chat-glass-base: var(--sc-float);
-    --chat-glass-strength: 100%;
-    --chat-glass-filter: none;
-    padding: var(--sc-sp-1-5);
-    border-radius: var(--sc-radius-dialog);
-    color: var(--sc-text);
-  }
-  /* The phone menu spans the field. Hints yield to commands on narrow screens. */
-  .toolsMenu .mobileToolsList,
-  .toolsMenu .desktopToolsList {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    min-width: 0;
-  }
-  .toolsMenu
-    .mobileToolsList
-    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control-touch);
-    padding: var(--sc-sp-1) var(--sc-sp-2-5);
-    border-radius: var(--sc-radius-menu-item);
-    font-size: var(--sc-fs-ui);
-    line-height: var(--sc-leading-normal);
-    color: var(--sc-text);
-  }
-  .toolsMenu .mobileToolsList .menuRow {
-    gap: var(--sc-sp-3);
-  }
-  /* Rows carry a bare 20px glyph — no filled well. Capability rows
-     keep tinted tool icons; utility rows stay monochrome. The
-     image, research and canvas rows swap in multicolor artwork whose hues
-     are baked into the glyph, so no tint applies to them. */
-  .toolsMenu .mobileToolsList .menuIcon {
-    width: 20px;
-    height: 20px;
-    color: var(--sc-text);
-  }
-  .toolsMenu .mobileToolsList .menuIcon[data-tint='write'] {
-    color: var(--sc-phone-tint-write);
-  }
-  .toolsMenu .mobileToolsList .menuIcon[data-tint='site'] {
-    color: var(--sc-phone-tint-site);
-  }
-  .toolsMenu .mobileToolsList .menuIcon[data-tint='study'] {
-    color: var(--sc-phone-tint-study);
-  }
-  .toolsMenu .mobileToolsList .menuIcon[data-tint='analyze'] {
-    color: var(--sc-phone-tint-analyze);
-  }
-  .toolsMenu .mobileToolsList .menuIcon[data-tint='explore'] {
-    color: var(--sc-phone-tint-explore);
-  }
-  .toolsMenu .mobileToolsList .menuIcon svg {
-    width: 20px;
-    height: 20px;
-  }
-  .toolsMenu .mobileToolsList .menuRowTitle {
-    flex: 0 1 auto;
-    font-weight: var(--sc-weight-regular);
-  }
-  .toolsMenu [aria-checked='true']:not(:hover, :focus-visible, [data-hovered]) {
-    background: var(--sc-phone-selected, var(--sc-active));
-  }
   .composerIconButton[aria-expanded='true']::before {
-    background: var(--sc-phone-selected, var(--sc-active));
+    background: var(--default);
   }
   .guestHome {
     padding-block: var(--sc-sp-4);
@@ -3359,14 +2588,8 @@
   .virtualRow:not([data-index='0']) .message[data-author='user'] {
     margin-block-start: var(--sc-sp-10);
   }
-  :global([data-theme='dark']) .footer:not([data-empty]) {
-    --sc-composer-bg: var(--sc-phone-editor);
-  }
   .userMessage {
     font-size: var(--sc-fs-base);
-  }
-  .composer {
-    border-color: var(--sc-phone-editor-edge, var(--sc-composer-border));
   }
   .assistantMessage .markdown:not([data-rich-text]) {
     font-size: var(--sc-fs-base);
@@ -3376,9 +2599,6 @@
   }
   .waiting {
     min-height: var(--sc-control-touch);
-  }
-  .composer:has(.attachmentList:not(:empty)) {
-    row-gap: var(--sc-sp-2);
   }
   .attachmentList {
     padding: 8px 8px 3px;
@@ -3396,43 +2616,12 @@
     min-height: 26px;
     padding-block: 0;
   }
-  .composer .input textarea {
-    padding: 0;
-    max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * 0.4), 216px);
-    overflow-x: hidden;
-    overflow-y: auto;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-  }
-  .addControl,
-  .sendControl,
-  .composerOptions,
-  .composerModel,
-  .composerContext {
-    min-height: 32px;
-  }
-  .addControl button,
-  .sendControl .sendButton,
-  .composerOptions .sendButton,
-  .dictationButton {
-    --button-size: var(--sc-control-touch);
-    width: var(--sc-control-touch);
-    height: var(--sc-control-touch);
-    min-width: var(--sc-control-touch);
-    margin-block: -6px;
-    flex-shrink: 0;
-  }
   .composerChip {
     min-height: var(--sc-control-touch);
     font-size: var(--sc-fs-md);
   }
   /* One rung and one type size across the phone control row: the compact
      desktop learning chip joins the same 44px/14px standard. */
-  .composerChip.learningChip {
-    min-height: var(--sc-control-touch);
-    padding-inline: var(--sc-sp-3);
-    font-size: var(--sc-fs-md);
-  }
   .composerContext > button {
     max-width: 100%;
   }
@@ -3449,87 +2638,6 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
-  /* Keep every chip at natural width: overflow belongs to the strip's
-     scroll, not to squished siblings clipped to a sliver. */
-  .composerContext > * {
-    flex: none;
-    margin-block: -6px;
-  }
-  .composerOptions {
-    align-self: end;
-    /* Rows park composer actions in adjacent 44px targets. */
-    gap: 0;
-    flex-wrap: nowrap;
-    overflow: visible;
-  }
-  /* Give the glyphs the same optical weight without moving their 44px targets. */
-  /* The SDK paints its surface and focus ring on separate pseudo-elements.
-     Inset them inside the 44px hit area instead of shrinking the button. */
-  :is(.composerIconButton, .dictationButton, .sendButton)::before,
-  :is(.composerIconButton, .dictationButton, .sendButton)::after {
-    inset: 4px;
-    pointer-events: none;
-  }
-  .composer .composerIconButton,
-  .composer .dictationButton {
-    --button-icon-size: 24px;
-    color: var(--sc-composer-icon);
-  }
-  /* The attachment glyph is bare at rest; the SDK's ghost
-     well appears only on hover, focus or press. */
-  .addControl .composerIconButton::before {
-    opacity: 0;
-    transform: none;
-  }
-  .addControl .composerIconButton:is(:hover, :focus-visible, :active)::before {
-    opacity: 1;
-    transform: none;
-    background: var(--sc-hover);
-  }
-  /* Composer glyphs use consistent optical ink extents inside the 44px
-     touch targets: a ~15px plus, a 13×17px microphone and a small arrow;
-     their SVG canvases are larger because the paths do not fill the viewBox. */
-  .composer .composerIconButton svg {
-    width: 22px;
-    height: 22px;
-  }
-  .composer .dictationButton svg {
-    width: 19px;
-    height: 19px;
-  }
-  .composer .sendButton svg {
-    width: 18px;
-    height: 18px;
-  }
-  .footer[data-empty] .composer .composerIconButton:not([data-generating]) svg {
-    width: 22px;
-    height: 22px;
-  }
-  .footer[data-empty] .composer .dictationButton:not([data-generating]) svg {
-    width: 19px;
-    height: 19px;
-  }
-  .footer[data-empty] .composer .sendButton:not([data-generating]) svg {
-    width: 18px;
-    height: 18px;
-  }
-  .addControl,
-  .sendControl {
-    align-self: end;
-  }
-  .addControl {
-    grid-auto-flow: column;
-  }
-  .mobileSettingsTrigger {
-    min-width: 0;
-    max-width: min(12rem, 42vw);
-    min-height: var(--sc-control-touch);
-    margin-block: -6px;
-    justify-content: center;
-    color: var(--sc-composer-icon);
-    font-size: var(--sc-fs-base);
-    font-weight: var(--sc-weight-medium);
-  }
   .mobileSettingsTrigger > span {
     min-width: 0;
     color: inherit;
@@ -3540,21 +2648,8 @@
     background: transparent;
   }
   .mobileSettingsTrigger .composerModelMode {
-    color: var(--sc-composer-icon);
+    color: var(--muted);
     font-weight: var(--sc-weight-medium);
-  }
-  .mobileSettingsTrigger:is(:focus-visible, [aria-expanded='true']) > span {
-    background: var(--sc-phone-selected, var(--sc-phone-control));
-    color: inherit;
-  }
-  /* The effort chip rides the right edge of the flexible model column,
-     directly beside the trailing voice and send controls. */
-  .composer {
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
-  }
-  .composerModel {
-    justify-content: flex-end;
-    margin-inline-start: 0;
   }
   .footer[data-empty] {
     padding-block: 0 max(var(--sc-sp-6), env(safe-area-inset-bottom));
@@ -3590,7 +2685,7 @@
   gap: var(--sc-sp-2);
   margin-block: 1.25em 0;
   padding: var(--sc-sp-1) var(--sc-sp-2-5) var(--sc-sp-1) var(--sc-sp-4);
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-block-end: 0;
   border-radius: var(--sc-radius-figure) var(--sc-radius-figure) 0 0;
   background: var(--sc-code);
@@ -3647,11 +2742,9 @@
   }
 }
 .codeHeader .codeAction[data-compact]:hover {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
-/* The transcript code card: one 24px-radius washed canvas with a 1px 5%
-   edge, a 49px bordered header segment carrying a 14/20 language label, and
-   36px actions; the source body is 12/20. */
+/* The header and code body share one surface and border. */
 .markdown .codeHeader {
   position: relative;
   display: flex;
@@ -3659,11 +2752,10 @@
   height: 49px;
   margin-block: var(--sc-sp-5) 0;
   padding: 0 6px 0 var(--sc-sp-4);
-  border: 1px solid var(--sc-code-border, var(--sc-line-soft));
+  border: 1px solid var(--separator);
   border-block-end: 0;
   border-radius: var(--sc-radius-code-block) var(--sc-radius-code-block) 0 0;
-  background-color: var(--sc-canvas);
-  background-image: linear-gradient(var(--sc-code-block-bg), var(--sc-code-block-bg));
+  background-color: var(--surface);
   color: var(--sc-text);
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
@@ -3694,11 +2786,8 @@
   cursor: default;
   opacity: 0.4;
 }
-:global([data-theme='dark']) .markdown .codeHeader .codeRunAction[data-compact] {
-  border-color: rgb(255 255 255 / 15%);
-}
 .markdown .codeHeader .codeAction[data-compact]:hover {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 .markdown .codeHeader .codeRunAction[data-compact]:hover {
   background: transparent;
@@ -3716,14 +2805,13 @@
   white-space: pre;
   margin-block-start: 0;
   padding: 0 var(--sc-sp-4) var(--sc-sp-3);
-  border: 1px solid var(--sc-code-border, var(--sc-line-soft));
+  border: 1px solid var(--separator);
   border-block-start: 0;
   border-start-start-radius: 0;
   border-start-end-radius: 0;
   border-end-start-radius: var(--sc-radius-code-block);
   border-end-end-radius: var(--sc-radius-code-block);
-  background-color: var(--sc-canvas);
-  background-image: linear-gradient(var(--sc-code-block-bg), var(--sc-code-block-bg));
+  background-color: var(--surface);
   font-size: var(--sc-fs-xs);
   line-height: 20px;
 }
@@ -3738,21 +2826,9 @@
 .markdown .codeHeader + pre:not(:last-child) {
   margin-block-end: var(--sc-sp-5);
 }
-.markdown .codeHeader[data-wrap] + pre,
-.expandedCode[data-wrap] {
+.markdown .codeHeader[data-wrap] + pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.expandedCode {
-  max-height: 70dvh;
-  overflow: auto;
-  white-space: pre;
-}
-
-@media (min-width: 48em) {
-  :global([data-theme='dark']) :is(.markdown, .expandedCode) {
-    --sc-code: var(--sc-group);
-  }
 }
 
 .mermaidHost {
@@ -3778,7 +2854,7 @@
   container: figure / inline-size;
   min-width: 0;
   margin-block: 0;
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-canvas);
 }
@@ -3822,7 +2898,7 @@
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-md);
   padding-block: var(--sc-sp-2-5) var(--sc-sp-3-5);
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
   line-height: var(--sc-leading-normal);
 }
 /* A figure inside a surface is part of the widget composition, never a
@@ -3873,7 +2949,7 @@
     color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .vizTab:hover {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 .vizBody {
   position: relative;
@@ -3944,7 +3020,7 @@
   padding: var(--sc-sp-4);
   overflow-x: auto;
   border-radius: var(--sc-radius-code-block);
-  background: var(--sc-code-block-bg);
+  background: var(--surface-secondary);
   color: var(--sc-text);
   font-family: var(--sc-font-mono);
   font-size: var(--sc-fs-xs);
@@ -3957,7 +3033,7 @@
   inline-size: 100%;
   margin-block: var(--sc-sp-3);
   overflow: hidden;
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-code-block);
   background: var(--sc-canvas);
   color: var(--sc-text);
@@ -4000,7 +3076,7 @@
   margin: 0;
   padding: var(--sc-sp-3) var(--sc-sp-5) var(--sc-sp-4);
   overflow-wrap: anywhere;
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
   color: var(--sc-text);
   font-family: var(--sc-font-mono);
   font-size: var(--sc-fs-xs);
@@ -4035,10 +3111,7 @@
   .vizDiagram [data-mermaid],
   .vizBody[data-state='ready'] .vizFrame,
   .surfaceChartStage:not([data-render-pending]),
-  .figureData,
-  .semanticDiagram,
-  .geoSvg,
-  .whiteboardViewport {
+  .figureData {
     animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out);
   }
   .vizPendingDot {
@@ -4067,7 +3140,7 @@
   padding: 6px 8px 6px 12px;
   border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-panel);
-  background: var(--sc-rail);
+  background: var(--sc-sidebar);
   font-size: var(--sc-fs-sm);
   animation: global(sc-enter) var(--sc-motion-fast) var(--sc-ease-out);
 }
@@ -4171,7 +3244,7 @@
 }
 .surfaceProvenance {
   padding-inline: var(--sc-sp-2);
-  color: var(--sc-faint);
+  color: var(--muted);
   font-size: var(--sc-fs-sm);
   line-height: 1;
   white-space: nowrap;
@@ -4208,7 +3281,7 @@
 }
 .surfaceIconAction:is(:hover, :focus-visible) {
   color: var(--sc-text);
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 /* Neutral secondary actions keep the figure surface. Semantic actions
    and disabled controls retain the colors supplied by their renderer. */
@@ -4218,7 +3291,7 @@
 }
 .surfaceReset.surfaceReset:disabled {
   background: transparent;
-  color: var(--sc-faint);
+  color: var(--muted);
   opacity: 1;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
@@ -4252,7 +3325,7 @@
 
 .surfaceExpanded {
   padding: var(--sc-figure-gutter);
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
@@ -4320,7 +3393,7 @@
   max-block-size: min(60vh, 32rem);
   overflow: auto;
   border-radius: var(--sc-radius-panel);
-  background: var(--sc-code-surface, var(--sc-code));
+  background: var(--surface);
   color: var(--sc-text);
   font-family: var(--sc-font-mono, monospace);
   font-size: var(--sc-fs-sm);
@@ -4462,7 +3535,7 @@
   width: 6px;
   height: 6px;
   border-radius: var(--sc-radius-circle);
-  background: var(--sc-faint);
+  background: var(--muted);
 }
 
 .surfaceCallout[data-tone='info'] .surfaceCalloutTitle::before {
@@ -4697,7 +3770,7 @@ button.surfaceEntityAction {
 }
 @media (hover: hover) {
   .surfaceTable tbody tr:hover {
-    background: var(--sc-hover);
+    background: var(--fill-hover);
   }
 }
 .surfaceTable tbody tr:last-child td {
@@ -4874,15 +3947,6 @@ button.surfaceEntityAction {
 
 /* Edge tick labels are centred on the track end and would clip outside the
    card; the inner span pulls the text back inside without moving the tick. */
-.sliderMarkStart {
-  display: inline-block;
-  transform: translateX(50%);
-}
-
-.sliderMarkEnd {
-  display: inline-block;
-  transform: translateX(-50%);
-}
 
 .surfaceSteps {
   margin: 0;
@@ -4996,7 +4060,7 @@ button.surfaceEntityAction {
   block-size: 0.42rem;
   border-inline-end: 1px solid currentColor;
   border-block-end: 1px solid currentColor;
-  color: var(--sc-faint);
+  color: var(--muted);
   transform: rotate(-45deg);
   transition: transform var(--sc-motion-fast) var(--sc-ease-out);
 }
@@ -5133,7 +4197,7 @@ button.surfaceEntityAction {
   grid-template-columns: fit-content(40%) minmax(0, 1fr);
   gap: var(--sc-sp-2) var(--sc-sp-4);
   padding-block-start: var(--sc-sp-3);
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
   margin: 0;
 }
 
@@ -5315,7 +4379,7 @@ button.surfaceEntityAction {
   min-width: 0;
   margin-block: var(--sc-sp-3);
   padding: var(--sc-sp-5);
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
@@ -5417,7 +4481,7 @@ button.surfaceEntityAction {
       [data-mark='idle'],
       [role='radio']:not([data-selected])
     ):hover {
-    --choice-fill: var(--sc-hover);
+    --choice-fill: var(--fill-hover);
   }
 }
 
@@ -5480,17 +4544,17 @@ button.surfaceEntityAction {
 .surfaceLearnOption[data-mark='selected'] .surfaceLearnLetter {
   border-color: transparent;
   background: var(--sc-action);
-  color: var(--sc-action-text);
+  color: var(--accent-foreground);
 }
 .surfaceLearnOption[data-mark='correct'] .surfaceLearnLetter,
 .surfaceLearnOption[data-mark='missed'] .surfaceLearnLetter {
   border-color: transparent;
-  background: var(--sc-tone-success-solid);
+  background: var(--color-green-600);
   color: var(--sc-on-saturated);
 }
 .surfaceLearnOption[data-mark='incorrect'] .surfaceLearnLetter {
   border-color: transparent;
-  background: var(--sc-tone-danger-solid);
+  background: var(--color-red-600);
   color: var(--sc-on-saturated);
 }
 
@@ -5669,99 +4733,6 @@ button.surfaceEntityAction {
   min-width: 0;
 }
 
-/* Slim evaluate-at-x strip under function charts: hairline-separated from the
-   plot, values in tabular figures, and a stacked layout on phones. */
-.functionReadout {
-  display: flex;
-  align-items: center;
-  gap: var(--sc-sp-2) var(--sc-sp-3);
-  flex-wrap: wrap;
-  border-top: 1px solid var(--sc-line-soft);
-  margin-top: var(--sc-sp-1);
-  padding-top: var(--sc-sp-2);
-  min-width: 0;
-}
-.functionReadoutInput {
-  flex: 0 1 9rem;
-  min-width: 6.5rem;
-  input {
-    min-height: var(--sc-control-touch);
-    border-color: transparent;
-    background: var(--sc-soft);
-    /* 16px minimum on touch: a smaller size triggers iOS focus zoom. */
-    font-size: var(--sc-fs-base);
-    font-variant-numeric: tabular-nums;
-  }
-}
-.functionReadoutEquals {
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
-  padding-inline-start: var(--sc-sp-1);
-}
-.functionReadoutValues {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  gap: var(--sc-sp-1) var(--sc-sp-3);
-  align-items: baseline;
-  min-width: 0;
-}
-.functionReadoutItem {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--sc-sp-1-5);
-  min-width: 0;
-}
-.functionReadoutDot {
-  width: 0.5em;
-  height: 0.5em;
-  border-radius: var(--sc-radius-circle);
-  align-self: center;
-  flex: 0 0 auto;
-}
-.functionReadoutName {
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
-  overflow-wrap: anywhere;
-}
-.functionReadoutValue {
-  font-size: var(--sc-fs-sm);
-  font-variant-numeric: tabular-nums;
-  color: var(--sc-text);
-}
-.functionReadoutMuted {
-  font-size: var(--sc-fs-xs);
-  color: var(--sc-dimmed);
-}
-
-/* Exact-x markers drawn as siblings over the chart, never inside the
-   ECharts DOM. */
-.chartProbeDot {
-  position: absolute;
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: var(--sc-radius-circle);
-  border: 2px solid var(--sc-canvas);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* Keyboard point inspection readout for simulation charts. */
-.chartSelectionReadout {
-  font-size: var(--sc-fs-xs);
-  color: var(--sc-dimmed);
-  font-variant-numeric: tabular-nums;
-  padding-top: var(--sc-sp-1);
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 47.999em) {
-  .functionReadoutInput {
-    flex: 1 1 8rem;
-  }
-}
-
 .chartStageStatus {
   position: absolute;
   inset: 0;
@@ -5828,14 +4799,14 @@ button.surfaceEntityAction {
 }
 
 .surfaceGeometryShape {
-  fill: color-mix(in srgb, var(--sc-brand-fill) 10%, transparent);
-  stroke: var(--sc-brand-fill);
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
+  stroke: var(--accent);
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
 
 .surfaceGeometryDot {
-  fill: var(--sc-brand-fill);
+  fill: var(--accent);
 }
 
 .surfaceGeometryLabel {
@@ -5856,132 +4827,16 @@ button.surfaceEntityAction {
   touch-action: none;
 }
 
-@media (max-width: 47.999em) {
-  .surfaceTab {
-    min-height: 40px;
-  }
-}
-
 .surfaceSemantic {
   width: 100%;
 }
 
-.semanticDiagram {
-  width: 100%;
-  color: var(--sc-dimmed);
-}
-
-.semanticDiagram svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-.semanticEdge {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-}
-
-.semanticMarker {
-  fill: var(--sc-brand-fill);
-}
-
-.semanticNode rect {
-  fill: var(--sc-soft);
-  stroke: var(--sc-line);
-  stroke-width: 1.4;
-}
-
-.semanticNode text {
-  fill: var(--foreground);
-  font-size: var(--sc-fs-sm);
-  font-weight: var(--sc-weight-bold);
-}
-
-.semanticNode .semanticNodeDetail {
-  fill: var(--sc-dimmed);
-  font-size: var(--sc-fs-2xs);
-  font-weight: var(--sc-weight-regular);
-}
-
-.semanticNode .semanticStepNumber {
-  fill: var(--sc-on-action);
-  font-size: var(--sc-fs-2xs);
-  font-weight: var(--sc-weight-medium);
-}
-
-.semanticNode .semanticValue {
-  font-size: var(--sc-fs-base);
-  font-weight: var(--sc-weight-strong);
-}
-
-.geoSvg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.geoStroke,
-.geoVector,
-.geoCurve {
-  fill: none;
-  stroke: var(--sc-brand-fill);
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.geoCurve {
-  stroke: var(--sc-dimmed);
-}
-
 .geoPolygon {
-  fill: color-mix(in srgb, var(--sc-brand-fill) 12%, transparent);
-  stroke: var(--sc-brand-fill);
+  fill: color-mix(in srgb, var(--accent) 12%, transparent);
+  stroke: var(--accent);
   stroke-width: 1.75;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
-}
-
-.geoShape {
-  fill: none;
-  stroke: var(--sc-brand-fill);
-  stroke-width: 1.75;
-  vector-effect: non-scaling-stroke;
-}
-
-.geoArrowHead {
-  fill: var(--sc-brand-fill);
-}
-
-.geoPoint {
-  fill: var(--sc-brand-fill);
-}
-
-.geoLabel {
-  fill: var(--foreground);
-  stroke: var(--sc-panel);
-  stroke-width: 3;
-  paint-order: stroke;
-  font-size: var(--sc-fs-lg);
-}
-
-.slashMenu {
-  position: absolute;
-  z-index: 2;
-  inset: auto auto calc(100% + 6px) 0;
-  width: min(100%, 24rem);
-  max-height: min(16rem, calc(var(--sc-chat-screen, 100dvh) * 0.4));
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 6px;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-menu);
-  background: var(--sc-float);
-  box-shadow: var(--sc-shadow-float);
-  animation: global(sc-enter) var(--sc-motion-overlay) var(--sc-ease-out) both;
 }
 
 .slashItem {
@@ -6121,122 +4976,6 @@ button.surfaceEntityAction {
 .markdown[data-rich-text] > :last-child {
   margin-block-end: 0;
 }
-.pendingFigure {
-  display: grid;
-  gap: var(--sc-sp-3-5);
-  padding-block: var(--sc-sp-4);
-  position: relative;
-  overflow: hidden;
-  pointer-events: none;
-}
-.pendingFigure i {
-  display: block;
-  position: relative;
-  overflow: hidden;
-  height: 0.8rem;
-  width: 65%;
-  border-radius: var(--sc-radius-compact);
-  background: var(--sc-soft);
-}
-.pendingFigure i:first-child {
-  width: 34%;
-  height: 1rem;
-}
-.pendingFigure i:nth-child(2) {
-  width: 82%;
-}
-.pendingFigure i:nth-child(4) {
-  width: 50%;
-}
-.pendingFigure i[data-figure] {
-  width: 100%;
-  height: clamp(9rem, 36vw, 21rem);
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-figure);
-  background: transparent;
-}
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .pendingFigure i[data-figure]::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(100deg, transparent 35%, var(--sc-hover) 50%, transparent 65%);
-    animation: pending-sweep var(--sc-motion-shimmer) linear infinite;
-  }
-}
-@keyframes pending-sweep {
-  from {
-    translate: -100% 0;
-  }
-  to {
-    translate: 100% 0;
-  }
-}
-
-/* While an exercise streams, reserve the study object it will become rather
-   than a loose stack of prose lines: metadata, prompt, then three option rows. */
-.pendingFigure[data-exercise] {
-  margin-block: var(--sc-sp-3);
-  padding: var(--sc-sp-5);
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-panel);
-}
-.pendingFigure[data-exercise] i {
-  background: var(--sc-soft);
-}
-.pendingFigure[data-exercise] i[data-meta] {
-  width: 4.5rem;
-  height: 0.7rem;
-}
-.pendingFigure[data-exercise] i[data-question] {
-  width: min(72%, 24rem);
-  height: 1.1rem;
-}
-.pendingFigure[data-exercise] i[data-choice] {
-  width: 100%;
-  height: 2.75rem;
-  border-radius: var(--sc-radius-panel);
-  box-shadow: inset 0 0 0 1px var(--sc-line-soft);
-}
-@media (max-width: 47.999em) {
-  .pendingFigure[data-exercise] {
-    padding: var(--sc-sp-4);
-    border-radius: var(--sc-radius-menu);
-  }
-}
-.simulationViewSlot {
-  display: contents;
-}
-.simulationViewSlot[hidden] {
-  display: none;
-}
-.simulationViewSlot[data-stage]:not([hidden]) {
-  display: block;
-  min-width: 0;
-  background: var(--sc-media-matte);
-  --sc-text: var(--sc-media-viewer-ink);
-  --sc-dimmed: var(--sc-media-viewer-muted);
-  color: var(--sc-text);
-  padding-inline: var(--sc-sp-4);
-}
-.simulationViewSlot[data-stage='scene'] {
-  padding-block-start: var(--sc-sp-3);
-  text-align: center;
-  border-radius: var(--sc-radius-figure) var(--sc-radius-figure) 0 0;
-}
-.simulationViewSlot[data-stage='field'] {
-  margin-block-start: calc(-1 * var(--sc-sp-3));
-  padding-block-end: var(--sc-sp-4);
-  border-radius: 0 0 var(--sc-radius-figure) var(--sc-radius-figure);
-}
-.simulationViewSlot[data-view='controls'] + .simulationViewSlot[data-view='plot']:not([hidden]) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  border-block-start: 1px solid var(--sc-line-soft);
-  padding-block-start: var(--sc-sp-4);
-  gap: var(--sc-sp-2);
-}
 
 .simulationField {
   display: grid;
@@ -6340,82 +5079,8 @@ button.surfaceEntityAction {
   padding-inline-end: var(--sc-sp-1);
 }
 .figureData > :last-child {
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
   padding-block-start: var(--sc-sp-1-5);
-}
-
-.geoPointHandle {
-  cursor: grab;
-  touch-action: none;
-}
-
-.geoPointHandle:active {
-  cursor: grabbing;
-}
-
-.whiteboardToolbar {
-  margin-block-end: var(--sc-sp-2);
-}
-
-.whiteboardViewport {
-  overflow: auto;
-  max-height: 35rem;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-panel);
-}
-
-.whiteboardCanvas {
-  position: relative;
-  min-width: 420px;
-  background-color: var(--sc-panel);
-  background-image: radial-gradient(var(--sc-line-strong) 1px, transparent 1px);
-  background-size: 14px 14px;
-}
-
-.whiteboardCanvas[data-drawing] {
-  cursor: crosshair;
-  touch-action: none;
-}
-
-.whiteboardInk {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  fill: none;
-  stroke: var(--sc-text);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.whiteboardSticky {
-  position: absolute;
-  width: 26%;
-  min-width: 0;
-  padding: var(--sc-sp-1-5) var(--sc-sp-2);
-  color: var(--sc-text);
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-row);
-  box-shadow: var(--sc-shadow-compact-control);
-}
-
-.whiteboardSticky textarea {
-  color: inherit;
-  padding: 0;
-  resize: none;
-}
-
-.whiteboardHandle {
-  color: inherit;
-  font-size: var(--sc-fs-xs);
-  cursor: grab;
-  touch-action: none;
-}
-
-.whiteboardHandle:active {
-  cursor: grabbing;
 }
 
 .openUiLayout,
@@ -6534,20 +5199,12 @@ button.surfaceEntityAction {
 
 .openUiMapPin[aria-pressed='true'] {
   color: var(--white);
-  background: var(--sc-brand-fill);
+  background: var(--accent);
 }
 
 .surface[data-openui] :global(.iui-svg) {
   display: block;
   max-width: 100%;
-}
-
-.sendButton,
-.sendButton::before,
-.sendButton::after {
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
@@ -6627,7 +5284,7 @@ button.surfaceEntityAction {
   gap: var(--sc-sp-2);
   flex: none;
   padding: var(--sc-sp-2) var(--sc-sp-3);
-  border-bottom: 1px solid var(--sc-line-soft);
+  border-bottom: 1px solid var(--separator);
 }
 .canvasBody {
   flex: 1;
@@ -6755,9 +5412,6 @@ button.surfaceEntityAction {
   .sendControl {
     view-transition-name: chat-send;
   }
-  .chipSlot {
-    view-transition-name: chat-learning;
-  }
 }
 
 .starter {
@@ -6781,26 +5435,15 @@ button.surfaceEntityAction {
   flex: none;
   color: var(--sc-link);
 }
-.starterLabel {
-  flex: none;
-  color: var(--sc-link);
-  font-size: var(--sc-fs-xs);
-  font-weight: var(--sc-weight-medium);
-}
 .starterText {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.starterHint {
-  flex: none;
-  color: var(--sc-faint);
-  font-size: var(--sc-fs-xs);
-}
 .starter:is(:hover, :focus-visible) {
   color: var(--sc-text);
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 .followups {
   display: flex;
@@ -6830,7 +5473,7 @@ button.surfaceEntityAction {
 }
 .followup:is(:hover, :focus-visible) {
   color: var(--sc-text);
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 @media (max-width: 47.999em) {
   .followup {
@@ -6857,9 +5500,6 @@ button.surfaceEntityAction {
   }
   .starterText {
     white-space: normal;
-  }
-  .starterHint {
-    display: none;
   }
 }
 
@@ -6905,78 +5545,11 @@ button.surfaceEntityAction {
 .composer
   .composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true'])
   .composerModelText {
-  background: var(--sc-hover);
-}
-
-/* Tools menu: compact desktop command surface / phone-width sheet. */
-.composerMenu.toolsMenu {
-  container: tools / inline-size;
-  max-height: min(var(--tool-menu-available, 23.625rem), 23.625rem);
-  padding: 8px;
-  border-radius: var(--sc-radius-menu);
-  box-shadow: none;
-}
-.composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-  min-height: var(--sc-control);
-  padding: 6px 8px;
-  border-radius: var(--sc-radius-panel);
-  font-size: var(--sc-fs-md);
-  line-height: 1.4286;
-  font-weight: var(--sc-weight-regular);
-}
-.composerMenu.toolsMenu .menuRow {
-  gap: var(--sc-sp-3);
-}
-.composerMenu.toolsMenu .menuRowTitle {
-  flex: 0 0 auto;
-  max-width: 80%;
-  font-weight: var(--sc-weight-regular);
-}
-.composerMenu.toolsMenu .menuRowHint {
-  flex: 1 1 auto;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-regular);
-  line-height: 1.4286;
-}
-.composerMenu.toolsMenu
-  :is(
-    [role='menuitem'],
-    [role='menuitemradio'],
-    [role='menuitemcheckbox']
-  )[aria-checked='true']:not(:hover, :focus-visible, [data-hovered]) {
-  background: var(--sc-menu-row-hover);
-}
-
-@media (max-width: 47.999em) {
-  .composerMenu.toolsMenu {
-    border-radius: var(--sc-radius-dialog);
-  }
+  background: var(--fill-hover);
 }
 
 /* Compact menus stay quiet at rest, but the active row must expose its
    context to pointer and keyboard users alike. */
-@container tools (max-width: 29rem) {
-  .toolsMenu .menuRowHint {
-    display: none;
-  }
-  .composerMenu.toolsMenu .menuRowTitle {
-    flex: 0 1 auto;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-
-/* Align the picker with its trigger and keep it clear of multiline drafts. */
-.modelSettingsPanel:is(.modelSettingsPanel) {
-  border: 0;
-  padding: 4px;
-  border-radius: var(--sc-radius-menu);
-  box-shadow: var(--sc-model-card-shadow);
-}
-.modelSettingsPanel[data-view='effort'] {
-  padding: var(--sc-sp-2);
-}
 @media (min-width: 48em) {
   /* Conversation header: 52px bar, 36px title/share controls. */
   .threadHeader {
@@ -7023,82 +5596,6 @@ button.surfaceEntityAction {
   }
   .homeTitle {
     min-height: 42px;
-  }
-
-  /* One-row desktop composer: 8px inset, 36px controls, 8px rhythm. */
-  .composer {
-    --composer-action: var(--sc-control);
-    min-height: var(--sc-chat-bar-height);
-    padding: 8px;
-    gap: 0;
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
-  }
-  .composer:has([data-align='block-start']) {
-    grid-template-areas:
-      'files files files files files files'
-      'add input context model options send';
-  }
-  .composer .input {
-    align-self: center;
-    min-height: 0;
-    margin-inline: 8px;
-    padding-inline: 0;
-  }
-  .composer .input textarea {
-    min-height: 0;
-    font-size: var(--sc-fs-base);
-    line-height: var(--sc-leading-prose);
-  }
-  .composer .composerModel {
-    align-self: center;
-    min-height: 0;
-    margin-inline-end: 8px;
-  }
-  .composer .composerOptions {
-    align-self: center;
-    gap: 8px;
-    min-height: 0;
-  }
-  .composer :is(.addControl, .sendControl, .composerContext) {
-    align-self: center;
-    min-height: 0;
-  }
-  .composer .composerContext:not(:empty) {
-    margin-inline-end: 8px;
-  }
-  .composer :is(.composerIconButton, .dictationButton, .sendButton) {
-    --button-size: var(--sc-control);
-    width: var(--sc-control);
-    height: var(--sc-control);
-    min-width: var(--sc-control);
-    margin-block: 0;
-  }
-  /* The older docked-field rule shrinks controls to 32px; the composer keeps the
-     same 36px buttons once a conversation is docked at the bottom. */
-  .footer:not([data-empty]) .composer :is(.composerIconButton, .dictationButton, .sendButton) {
-    --button-size: var(--sc-control);
-    width: var(--sc-control);
-    height: var(--sc-control);
-    min-width: var(--sc-control);
-    margin-block: 0;
-  }
-  .composer :is(.composerIconButton, .dictationButton, .sendButton)::before,
-  .composer :is(.composerIconButton, .dictationButton, .sendButton)::after {
-    inset: 0;
-    border-radius: var(--sc-radius-circle);
-  }
-  .composer :is(.composerIconButton, .dictationButton) {
-    --color-text-secondary-ghost: var(--sc-composer-icon-muted);
-    color: var(--sc-composer-icon-muted);
-  }
-  .composer .composerIconButton svg,
-  .composer .dictationButton svg,
-  .composer .sendButton svg {
-    width: 20px;
-    height: 20px;
-  }
-  .composer:has(.attachmentList:not(:empty)) {
-    row-gap: 8px;
   }
 }
 
@@ -7152,129 +5649,6 @@ button.surfaceEntityAction {
     margin-inline: auto;
     padding-block-end: max(var(--sc-sp-6), env(safe-area-inset-bottom));
   }
-  :global([data-theme='dark']) .thread .footer .composer:not([data-voice]) {
-    --sc-composer-bg: var(--sc-desktop-field);
-  }
-  .composer:not([data-voice]),
-  .composer:not([data-voice])[data-layout='stacked'] {
-    min-height: 104px;
-    padding: 0 8px 8px;
-    gap: 0;
-    grid-template-rows: minmax(52px, auto) var(--sc-control-touch);
-    grid-template-areas:
-      'input input input input input'
-      'add model context options send';
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
-    border: 0;
-    border-radius: var(--sc-radius-composer);
-    background: var(--sc-composer-bg, var(--sc-panel));
-    box-shadow: var(--sc-shadow-composer, none);
-  }
-  .composer:not([data-voice]):has([data-align='block-start']),
-  .composer:not([data-voice])[data-layout='stacked']:has([data-align='block-start']) {
-    grid-template-areas:
-      'files files files files files'
-      'input input input input input'
-      'add model context options send';
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
-  }
-  .composer:not([data-voice]) .input,
-  .composer:not([data-voice])[data-layout='stacked'] .input {
-    align-self: start;
-    align-items: start;
-    min-height: 52px;
-    margin-inline: -8px;
-    padding: 12px 14px 14px 15px;
-  }
-  .composer:not([data-voice]) .input textarea {
-    font-size: var(--sc-fs-base);
-    line-height: 1.625rem;
-  }
-  .footer[data-empty] .composer:not([data-draft]) .input textarea {
-    text-align: start;
-  }
-  .composer:not([data-voice])
-    :is(.addControl, .sendControl, .composerOptions, .composerModel, .composerContext) {
-    align-self: end;
-    min-height: 32px;
-  }
-  .composer:not([data-voice]) .composerOptions {
-    align-self: end;
-    gap: 0;
-    flex-wrap: nowrap;
-    overflow: visible;
-  }
-  .composer:not([data-voice]) .composerModel {
-    justify-content: flex-end;
-    margin-inline-start: 0;
-  }
-  .composer:not([data-voice])
-    :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut) {
-    margin-block: 0;
-  }
-  .composer .composerIconButton,
-  .composer .dictationButton {
-    --button-icon-size: 24px;
-    color: var(--sc-composer-icon);
-  }
-  .composer .mobileSettingsTrigger {
-    min-width: 0;
-    max-width: min(100%, 12rem, 42vw);
-    min-height: var(--sc-control-touch);
-    margin-block: 0;
-    justify-content: center;
-    color: var(--sc-phone-muted, var(--sc-dimmed));
-    font-size: var(--sc-fs-md);
-    font-weight: var(--sc-weight-medium);
-  }
-  .composer .mobileSettingsTrigger .composerModelText {
-    min-height: 36px;
-    padding-inline: 12px;
-    background: transparent;
-  }
-  .composer .mobileSettingsTrigger .composerModelThinking {
-    display: none;
-  }
-  .composer .mobileSettingsTrigger .composerModelMode {
-    color: inherit;
-    font-weight: var(--sc-weight-medium);
-  }
-  .composer .mobileSettingsTrigger .composerModelChevron {
-    color: inherit;
-  }
-  .composer
-    .mobileSettingsTrigger:is(:focus-visible, [aria-expanded='true'])
-    > .composerModelText {
-    background: var(--sc-phone-selected, var(--sc-phone-control));
-    color: var(--sc-text);
-  }
-  /* The attachment glyph is bare at rest; the ghost well appears only on
-     hover, focus or press. */
-  .addControl .composerIconButton::before {
-    opacity: 0;
-    transform: none;
-  }
-  .addControl .composerIconButton:is(:hover, :focus-visible, :active)::before {
-    opacity: 1;
-    transform: none;
-    background: var(--sc-hover);
-  }
-  .thread .footer[data-empty] .composer :is(.composerIconButton, .dictationButton) {
-    --color-text-secondary-ghost: var(--sc-composer-icon);
-    color: var(--sc-composer-icon);
-  }
-  .thread .footer[data-empty] .composer .composerIconButton:not([data-generating]) svg {
-    width: 20px;
-    height: 20px;
-  }
-  .thread .footer[data-empty] .composer .dictationButton:not([data-generating]) svg {
-    width: 20px;
-    height: 20px;
-  }
-  .thread .footer[data-empty] .composer .sendButton:not([data-generating]) svg {
-    width: 20px;
-    height: 20px;
-  }
 
   /* Phone conversation header: new chat 36px at x=8,
      sidebar 36px at x=52, title control 36px from x=104 (15/20 medium),
@@ -7288,7 +5662,7 @@ button.surfaceEntityAction {
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
     margin: 0;
-    color: var(--sc-phone-muted, var(--sc-dimmed));
+    color: var(--muted);
   }
   .threadNewChat svg {
     width: 16px;
@@ -7336,293 +5710,8 @@ button.surfaceEntityAction {
   }
 }
 
-/* Every phone composer control uses the reference glyph extents inside its
-   44px hit area. Restate after the shared icon rule so state-scoped legacy
-   rules cannot win. */
-@media (max-width: 47.999em) {
-  .thread .footer .composer .composerIconButton:not([data-generating]) svg {
-    width: 20px;
-    height: 20px;
-  }
-  .thread .footer .composer .dictationButton:not([data-generating]) svg {
-    width: 20px;
-    height: 20px;
-  }
-  .thread .footer .composer .sendButton:not([data-generating]) svg {
-    width: 20px;
-    height: 20px;
-  }
-  .thread .footer .composer .voiceShortcut svg {
-    width: 19px;
-    height: 19px;
-  }
-}
-
 /* Phone/coarse-pointer controls keep their 44px implementation target even
    where a later desktop rule states a 36px visual rung. */
-@media (max-width: 47.999em), (pointer: coarse) {
-  .modelSettingsPanel[data-view='effort'] .effortValuePill {
-    min-height: var(--sc-control-touch);
-  }
-  .composerMenu.toolsMenu
-    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control-touch);
-    border-radius: 12px;
-  }
-}
-
-/* ── Desktop dark conversation: pill field, blue author bubble ───────── */
-@media (min-width: 48em) {
-  :global([data-theme='dark']) .threadHeader {
-    padding-inline: 16px 8px;
-  }
-  :global([data-theme='dark']) .threadHeader .threadActions {
-    margin-inline-end: 0;
-  }
-  /* Keep tools discoverable without making every action a filled button. */
-  .threadHeader .threadActions > button:not([aria-pressed='true']) {
-    color: var(--sc-dimmed);
-  }
-  :global([data-theme='dark']) .threadTitleButton {
-    gap: 6px;
-    padding: 0 12px;
-    border-radius: var(--sc-radius-row);
-  }
-  :global([data-theme='dark']) .transcript {
-    padding-block: var(--sc-sp-8) var(--sc-sp-4);
-  }
-  :global([data-theme='dark']) .message[data-author='user'] {
-    max-width: min(70%, 42rem);
-  }
-  :global([data-theme='dark'])
-    .message[data-author='user']:has(> .dayDivider) {
-    max-width: none;
-  }
-  :global([data-theme='dark']) .userMessage {
-    padding: 10px 16px;
-    border-radius: 22px;
-    background: var(--sc-desktop-bubble, #173e76);
-    color: var(--sc-desktop-bubble-ink, #f6fafe);
-    font-size: var(--sc-fs-base);
-    line-height: 1.5;
-  }
-  :global([data-theme='dark']) .message[data-author='user'] .userMessage {
-    background: var(--sc-desktop-bubble, #173e76);
-    color: var(--sc-desktop-bubble-ink, #f6fafe);
-  }
-
-  /* Docked composer */
-  :global([data-theme='dark']) .footer:not([data-empty]) {
-    padding-block-end: 24px;
-  }
-  :global([data-theme='dark']) .thread .composer:not([data-voice]) {
-    min-height: var(--sc-chat-bar-height);
-    padding: 8px;
-    gap: 0;
-    border-radius: var(--sc-radius-chat-field);
-    background: var(--sc-composer-bg);
-    box-shadow: var(--sc-shadow-composer);
-  }
-  :global([data-theme='dark'])
-    .thread
-    .composer:not([data-voice]):is(:hover, :focus-within) {
-    background: color-mix(in srgb, var(--sc-composer-bg) 97%, var(--sc-text));
-  }
-  :global([data-theme='dark']) .composer .input {
-    align-self: center;
-    min-height: 0;
-    margin-inline: 8px 0;
-    padding-inline: 0;
-  }
-  :global([data-theme='dark']) .composer .input textarea {
-    min-height: 0;
-    padding: 0;
-    color: var(--chat-ink);
-    font-size: var(--sc-fs-base);
-    line-height: var(--sc-leading-prose);
-  }
-  :global([data-theme='dark']) .composer .input textarea::placeholder {
-    color: var(--sc-placeholder);
-    opacity: 1;
-  }
-  :global([data-theme='dark']) .composer .lineProbe {
-    font-size: var(--sc-fs-base);
-  }
-  :global([data-theme='dark'])
-    .composer
-    :is(.composerIconButton, .dictationButton) {
-    --color-text-secondary-ghost: var(--sc-composer-icon-muted);
-    --ai-color: var(--sc-composer-icon-muted);
-    color: var(--sc-composer-icon-muted);
-  }
-  :global([data-theme='dark']) .composer .composerIconButton svg {
-    width: 20px;
-    height: 20px;
-  }
-  :global([data-theme='dark']) .composer .dictationButton svg {
-    width: 20px;
-    height: 20px;
-  }
-  .composer .composerModel {
-    align-self: center;
-    min-height: 0;
-    margin-inline-end: 0;
-  }
-  .composer .composerModelTrigger {
-    min-width: 0;
-    min-height: var(--sc-control);
-    padding: 0 12px 0 14px;
-    border-radius: var(--sc-radius-pill);
-    color: var(--sc-composer-icon-muted);
-    font-size: var(--sc-fs-base);
-    line-height: var(--sc-leading-prose);
-    font-weight: var(--sc-weight-regular);
-  }
-  .composer .composerModelText {
-    min-height: 0;
-    padding-inline: 0;
-    gap: var(--sc-sp-1);
-    border-radius: inherit;
-  }
-  .composer .composerModelChevron {
-    display: block;
-    width: 16px;
-    height: 16px;
-  }
-  .composer
-    .composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true'])
-    .composerModelText {
-    background: var(--sc-hover);
-  }
-  :global([data-theme='dark']) .composer .composerOptions {
-    align-self: center;
-    gap: 0;
-    min-height: 0;
-    margin-inline-end: 0;
-  }
-}
-
-/* Desktop multiline field: a rounded card that grows downward with the
-   wrapped draft while the controls stay on the bottom row. */
-@media (min-width: 48em) {
-  .thread .composer:not([data-voice])[data-layout='stacked'] {
-    min-height: 96px;
-    padding: 15px 8px 8px;
-    row-gap: 16px;
-    border-radius: var(--sc-radius-chat-field);
-    align-items: center;
-    grid-template-areas:
-      'input input input input input input'
-      'add context context model options send';
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
-  }
-  .thread .composer:not([data-voice])[data-layout='stacked']:has([data-align='block-start']) {
-    grid-template-areas:
-      'files files files files files files'
-      'input input input input input input'
-      'add context context model options send';
-  }
-  .composer:not([data-voice])[data-layout='stacked'] .input {
-    align-self: start;
-    margin-inline: 6px 0;
-    padding: 0;
-  }
-}
-
-/* The desktop tools panel aligns descriptions across the composer width. */
-@media (min-width: 48em) {
-  .composerMenu.toolsMenu {
-    --tools-row-ink: var(--foreground);
-    --tools-row-icon: var(--sc-dimmed);
-    --tools-row-title: var(--foreground);
-    --tools-row-hint: var(--sc-dimmed);
-    --tools-row-hover: var(--sc-menu-row-hover);
-    --tools-row-checked: var(--sc-active);
-    --tools-scroll: var(--scrollbar-thumb);
-    backdrop-filter: var(--sc-tool-menu-filter, none);
-    max-height: min(var(--tool-menu-available, 25rem), 25rem);
-    border: 1px solid var(--sc-tool-menu-border, var(--sc-line));
-    border-radius: var(--sc-radius-menu);
-    box-shadow: var(--overlay-shadow), 0 12px 36px rgb(0 0 0 / 12%);
-    padding: var(--sc-sp-2);
-    scrollbar-width: thin;
-    scrollbar-color: var(--tools-scroll) transparent;
-  }
-  .composerMenu.toolsMenu [data-slot='label']:has(.menuRow) {
-    flex: 1;
-    min-width: 0;
-  }
-  @container tools (min-width: 32rem) {
-    .composerMenu.toolsMenu .menuRowTitle:has(+ .menuRowHint) {
-      flex-basis: clamp(10rem, 28cqi, 14rem);
-    }
-  }
-  .composerMenu.toolsMenu::-webkit-scrollbar {
-    width: 8px;
-  }
-  .composerMenu.toolsMenu::-webkit-scrollbar-thumb {
-    border-radius: 999px;
-    background: var(--tools-scroll);
-  }
-  .composerMenu.toolsMenu > [data-autofocus] {
-    position: absolute;
-    inline-size: 0;
-    block-size: 0;
-    overflow: hidden;
-  }
-  .composerMenu.toolsMenu .desktopToolsList {
-    display: grid;
-    gap: 0;
-    min-width: 0;
-  }
-  .composerMenu.toolsMenu
-    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: 36px;
-    padding: 6px 8px;
-    border-radius: 12px;
-    color: var(--tools-row-ink);
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 400;
-    transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
-  }
-  .composerMenu.toolsMenu .menuRow {
-    gap: 12px;
-    min-height: 20px;
-  }
-  .composerMenu.toolsMenu .menuIcon {
-    width: 20px;
-    height: 20px;
-    color: var(--tools-row-icon);
-  }
-  .composerMenu.toolsMenu .menuRowTitle {
-    flex: 0 0 auto;
-    max-width: 80%;
-    color: var(--tools-row-title);
-    font-weight: 400;
-  }
-  .composerMenu.toolsMenu .menuRowHint {
-    flex: 0 1 auto;
-    color: var(--tools-row-hint);
-    font-size: var(--sc-fs-sm);
-    line-height: 20px;
-    font-weight: 400;
-  }
-  .composerMenu.toolsMenu
-    :is(
-      [role='menuitem'],
-      [role='menuitemradio'],
-      [role='menuitemcheckbox']
-    )[aria-checked='true']:not(:hover, :focus-visible, [data-hovered]) {
-    background: var(--tools-row-checked);
-  }
-  .composerMenu.toolsMenu .menuGroupLabel {
-    padding: 9px 10px 3px;
-    color: var(--tools-row-hint);
-    font-size: 12px;
-    line-height: 16px;
-  }
-}
 
 /* Multiline composer expansion: the writing surface becomes a tall focus card
    while the action row remains anchored to its lower edge. The state reuses the
@@ -7641,7 +5730,7 @@ button.surfaceEntityAction {
   min-width: 32px;
   min-height: 32px;
   padding: 0;
-  color: var(--sc-composer-icon-muted);
+  color: var(--muted);
 }
 
 .composerExpand::after {
@@ -7656,72 +5745,11 @@ button.surfaceEntityAction {
   height: 20px;
 }
 
-.composer[data-voice] .composerExpand {
-  display: none;
-}
-
-@media (min-width: 48em) {
-  .composer[data-can-expand] .input {
-    margin-inline-start: 10px !important;
-    padding-inline-end: 50px !important;
-  }
-
-  .composer[data-expanded] {
-    height: min(768px, calc(100dvh - 180px));
-    min-height: 0;
-    align-items: stretch;
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
-
-  .composer[data-expanded]:has([data-align='block-start']) {
-    grid-template-rows: auto minmax(0, 1fr) auto;
-  }
-}
-
 @media (max-width: 47.999em) {
-  .composer[data-can-expand] .input {
-    padding: 15px 18px 16px !important;
-  }
-
-  .composer[data-expanded] {
-    height: min(768px, calc(100dvh - 116px));
-    min-height: 0;
-    align-items: stretch;
-    grid-template-rows: minmax(0, 1fr) var(--sc-control-touch);
-    padding-block-end: 8px;
-  }
-
-  .composer[data-expanded]:has([data-align='block-start']) {
-    grid-template-rows: auto minmax(0, 1fr) var(--sc-control-touch);
-  }
 
   .thread .footer[data-expanded-composer] {
     padding-block-end: max(18px, env(safe-area-inset-bottom));
   }
-}
-
-.composer[data-layout='stacked'][data-can-expand] .input {
-  overflow-y: auto;
-}
-
-.composer[data-layout='stacked'][data-can-expand]:not([data-expanded]) .input {
-  max-height: 208px;
-}
-
-.composer[data-layout='stacked'][data-expanded] .input {
-  align-self: stretch;
-  align-items: start;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.composer[data-layout='stacked'][data-expanded] .input textarea {
-  max-height: none;
-  overflow: visible;
-}
-
-.composer[data-expanded] :is(.addControl, .sendControl, .composerOptions, .composerModel, .composerContext) {
-  align-self: end;
 }
 
 @media (min-width: 48em) {
@@ -7733,26 +5761,6 @@ button.surfaceEntityAction {
   .viewport[data-empty][data-expanded-composer] .home {
     display: none;
   }
-}
-
-@media (max-width: 47.999em), (pointer: coarse) {
-  .thread .footer .composer .sendButton::before,
-  .thread .footer .composer .sendButton::after {
-    inset: calc((var(--sc-control-touch) - var(--sc-control)) / 2);
-  }
-}
-
-.composer .composerIconButton,
-.composer .dictationButton {
-  --color-text-secondary-ghost: var(--sc-dimmed);
-  --ai-color: var(--sc-dimmed);
-  color: var(--sc-dimmed);
-}
-
-.composer .composerIconButton[aria-expanded='true'],
-.composer :is(.composerIconButton, .dictationButton):is(:hover, :focus-visible) {
-  --color-text-secondary-ghost: var(--sc-text);
-  color: var(--sc-text);
 }
 
 .composer .composerModelTrigger[data-selected-model] .composerModelName {

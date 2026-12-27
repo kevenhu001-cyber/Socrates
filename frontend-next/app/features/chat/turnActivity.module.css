@@ -46,7 +46,7 @@
 
 @media (hover: hover) {
   .outline:hover {
-    background: var(--sc-hover);
+    background: var(--fill-hover);
     color: var(--sc-text);
   }
 }
@@ -57,7 +57,7 @@
   min-inline-size: var(--sc-sp-4);
   font-size: var(--sc-fs-sm);
   font-variant-numeric: tabular-nums;
-  color: var(--sc-faint);
+  color: var(--muted);
 }
 .sites {
   display: inline-flex;
@@ -124,7 +124,7 @@
   overflow-wrap: anywhere;
 }
 .targetDetail {
-  color: var(--sc-faint);
+  color: var(--muted);
   font-size: var(--sc-fs-base);
   line-height: var(--sc-leading-normal);
   overflow-wrap: anywhere;
@@ -172,7 +172,7 @@
   color: var(--sc-dimmed);
 }
 .runTrace .runTrigger:is(:hover, :focus-visible) {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
   color: var(--sc-text);
 }
 .runTrace .runTrigger:focus-visible {
@@ -200,7 +200,7 @@
 }
 .runDot {
   flex: none;
-  color: var(--sc-faint);
+  color: var(--muted);
 }
 .runTrace .runTitle {
   color: inherit;

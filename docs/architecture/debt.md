@@ -25,9 +25,19 @@
 历史中，不再是当前验收口径；2026-12-22 的审计与处理见
 [docs/design/2026-12-22-design-debt-reset.md](../design/2026-12-22-design-debt-reset.md)。
 
-仍然真实存在、但不能用字面值计数表达的债务是：`chat.module.css` 与部分
-`workspace.module.css` 的覆盖时代顺序和重复块。后续应按 owning surface 小块拆分或
-合并，并用现有行为测试证明无回归；不要为了“清理”再叠加最后一个覆盖层。
+生产前端的样式规模单独记录。这个数字包括应用源目录内拆分出的 CSS，
+适合复核清理范围。视觉验收仍以界面和交互测试为准。
+
+| 应用样式范围 | 清理前 | 本次复核 |
+|---|---:|---:|
+| `frontend-next/app` 中的 CSS 总行数 | 22,533 | 20,550 |
+| `theme.css` | 953 | 527 |
+| `chat.module.css` | 7,762 | 5,770 |
+| `workspace.module.css` | 2,517 | 2,159 |
+
+从仓库根目录运行 `rg --files -0 frontend-next/app -g '*.css' | xargs -0 cat | wc -l`
+复核总量。聊天菜单、图表内容和工作区搜索已按使用方拆分。长篇转录及工作区布局
+仍有集中在同一模块的规则，后续按功能维护。
 
 ## Legacy Vite tree retirement（当前机器口径）
 

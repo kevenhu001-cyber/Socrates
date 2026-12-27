@@ -14,7 +14,7 @@
   gap: var(--sc-sp-1);
   padding: var(--sc-sp-2) var(--sc-sp-3-5);
   background: var(--sc-panel);
-  border-bottom: 1px solid var(--sc-line-soft);
+  border-bottom: 1px solid var(--separator);
 }
 .ribbon {
   flex-wrap: wrap;
@@ -29,13 +29,13 @@
   width: var(--sc-control-small);
   height: var(--sc-control-small);
   padding: var(--sc-sp-1);
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-row);
   background: transparent;
   cursor: pointer;
 }
 .status {
-  border-block: 1px solid var(--sc-line-soft) 0;
+  border-block: 1px solid var(--separator) 0;
   justify-content: space-between;
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-xs);
@@ -92,7 +92,7 @@
 }
 .preview {
   background: var(--sc-panel);
-  border-inline-start: 1px solid var(--sc-line-soft);
+  border-inline-start: 1px solid var(--separator);
 }
 .preview:only-child {
   max-width: 54rem;
@@ -137,7 +137,7 @@
 }
 .editor pre {
   white-space: pre-wrap;
-  background: var(--sc-hover);
+  background: var(--fill-hover);
   padding: 1em;
   border-radius: var(--sc-radius-control);
 }
@@ -158,7 +158,7 @@
     flex-direction: column;
   }
   .preview {
-    border-block-start: 1px solid var(--sc-line-soft);
+    border-block-start: 1px solid var(--separator);
   }
   .source {
     font-size: var(--sc-fs-base);

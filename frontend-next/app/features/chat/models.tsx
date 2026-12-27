@@ -26,6 +26,7 @@ import {
   ThinkingIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
+import menuStyles from './composerMenus.module.css';
 import composerUi from './composerUi.module.css';
 import { api, apiData } from '../../lib/api';
 import { consumeBootstrap } from '../../lib/bootstrap';
@@ -169,7 +170,7 @@ function ModelChoices({
       {searchable && (
         <TextInput
           type="search"
-          className={styles.modelSearch}
+          className={menuStyles.modelSearch}
           value={query}
           aria-label={searchLabel}
           placeholder={searchLabel}
@@ -178,7 +179,7 @@ function ModelChoices({
         />
       )}
       <div
-        className={styles.modelChoices}
+        className={menuStyles.modelChoices}
         role="group"
         aria-label={t({ en: 'Model selection', zh: '模型选择' })}
       >
@@ -198,16 +199,16 @@ function ModelChoices({
               variant="ghost"
               type="button"
               key={item.id}
-              className={styles.modelOption}
+              className={menuStyles.modelOption}
               data-picker-choice
               data-autofocus={active || undefined}
               aria-pressed={active}
               onClick={() => onSelect(item.id)}
             >
-              <span className={styles.modelIdentity} title={detail ? name + ' · ' + detail : name}>
-                <span className={styles.menuColumn}>
-                  <span className={styles.menuColumnTitle}>{name}</span>
-                  {showDetail && <span className={styles.menuColumnSub}>{detail}</span>}
+              <span className={menuStyles.modelIdentity} title={detail ? name + ' · ' + detail : name}>
+                <span className={menuStyles.menuColumn}>
+                  <span className={menuStyles.menuColumnTitle}>{name}</span>
+                  {showDetail && <span className={menuStyles.menuColumnSub}>{detail}</span>}
                 </span>
                 {item.isMultimodal && (
                   <span role="img" title={visionLabel} aria-label={visionLabel}>
@@ -414,6 +415,14 @@ export function ChatModeSwitch({
     changeMode(next, 'inline');
     onSelect?.();
   }
+  function handleModeKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const next = mode === 'chat' ? 'tutor' : 'chat';
+    event.preventDefault();
+    event.stopPropagation();
+    selectMode(next);
+    event.currentTarget.querySelector<HTMLButtonElement>(`[data-chat-mode-option="${next}"]`)?.focus();
+  }
   return (
     <ToggleButtonGroup
       size="md"
@@ -423,30 +432,17 @@ export function ChatModeSwitch({
       selectionMode="single"
       disallowEmptySelection
       selectedKeys={[mode]}
+      render={(attributes) => <div {...attributes} onKeyDownCapture={handleModeKey} />}
       onSelectionChange={(keys) => {
         const next = keys.values().next().value;
         if (next === 'chat' || next === 'tutor') selectMode(next);
       }}
       aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
     >
-      <ToggleButton
-        id="chat"
-        data-chat-mode-option="chat"
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-            selectMode(mode === 'chat' ? 'tutor' : 'chat');
-        }}
-      >
+      <ToggleButton id="chat" data-chat-mode-option="chat">
         {t({ en: 'Chat', zh: '聊天' })}
       </ToggleButton>
-      <ToggleButton
-        id="tutor"
-        data-chat-mode-option="tutor"
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-            selectMode(mode === 'chat' ? 'tutor' : 'chat');
-        }}
-      >
+      <ToggleButton id="tutor" data-chat-mode-option="tutor">
         {t({ en: 'Tutor', zh: '辅导' })}
       </ToggleButton>
     </ToggleButtonGroup>
@@ -627,7 +623,7 @@ function ModelPicker({
         ref={panel}
         aria-label={view === 'model' ? modelLabel : effortLabel}
         onKeyDownCapture={handlePanelKey}
-        className={`${styles.modelSettingsPanel} ${composerUi.picker}`}
+        className={`${menuStyles.modelSettingsPanel} ${composerUi.picker}`}
         data-slot="model-selector"
         data-composer-popup
         data-view={view}
@@ -655,12 +651,12 @@ function ModelPicker({
               <HeroButton
                 variant="ghost"
                 type="button"
-                className={`${styles.modelManageRow} ${styles.pickerModelRow}`}
+                className={`${menuStyles.modelManageRow} ${styles.pickerModelRow}`}
                 data-picker-choice
                 onClick={() => show('effort')}
               >
                 <span>{effortLabel}</span>
-                <span className={styles.modelMenuTrail}>
+                <span className={menuStyles.modelMenuTrail}>
                   {effort}
                   <ChevronRightIcon size={13} aria-hidden />
                 </span>
@@ -668,7 +664,7 @@ function ModelPicker({
             )}
             <HeroLink
               href="/settings/models"
-              className={styles.modelManageRow}
+              className={menuStyles.modelManageRow}
               onClick={() => toggle(false)}
             >
               <GearIcon size={16} aria-hidden />
@@ -680,7 +676,7 @@ function ModelPicker({
             <HeroButton
               variant="ghost"
               type="button"
-              className={styles.effortValuePill}
+              className={menuStyles.effortValuePill}
               render={(attributes) => <button {...attributes} title={triggerTitle} />}
               aria-label={`${modelLabel}: ${modelTitle}`}
               data-picker-choice
@@ -691,7 +687,7 @@ function ModelPicker({
             </HeroButton>
             <div className={styles.effortHeading}>{effortLabel}</div>
             <div
-              className={styles.effortSlider}
+              className={menuStyles.effortSlider}
               style={
                 {
                   '--effort-ratio': activeEffortIndex / (effortOptions.length - 1),
@@ -699,8 +695,8 @@ function ModelPicker({
               }
             >
               <div className={styles.effortTrack} aria-hidden="true">
-                <span className={styles.effortFill} />
-                <span className={styles.effortThumb} />
+                <span className={menuStyles.effortFill} />
+                <span className={menuStyles.effortThumb} />
               </div>
               <div className={styles.effortLabels} aria-hidden="true">
                 {effortOptions.map((option) => (
@@ -711,7 +707,7 @@ function ModelPicker({
               </div>
               <input
                 type="range"
-                className={styles.effortInput}
+                className={menuStyles.effortInput}
                 min={0}
                 max={effortOptions.length - 1}
                 step={1}

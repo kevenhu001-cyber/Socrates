@@ -12,7 +12,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(16rem, 0.55fr);
   min-width: 0;
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
@@ -86,7 +86,7 @@
   max-width: 15rem;
   min-width: 8rem;
   padding: var(--sc-sp-3) var(--sc-sp-5);
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-pill);
   background: var(--sc-panel);
   box-shadow: var(--sc-shadow-compact-control);
@@ -118,7 +118,7 @@
   min-width: 0;
   min-height: var(--sc-control);
   padding: var(--sc-sp-2) var(--sc-sp-3);
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-pill);
   background: var(--sc-panel);
   color: var(--sc-text);
@@ -140,7 +140,7 @@
 }
 
 .branch[data-related] {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 
 .branch[aria-current='true'] {
@@ -190,7 +190,7 @@
   gap: var(--sc-sp-3);
   min-width: 0;
   padding: var(--sc-sp-5);
-  border-inline-start: 1px solid var(--sc-line-soft);
+  border-inline-start: 1px solid var(--separator);
 }
 
 .detailHead {
@@ -240,7 +240,7 @@
   gap: var(--sc-sp-1) var(--sc-sp-2);
   margin: 0;
   padding-block-start: var(--sc-sp-2);
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-snug);
@@ -258,7 +258,7 @@
   gap: var(--sc-sp-1);
   min-width: 0;
   padding-block-start: var(--sc-sp-2);
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
 }
 
 .relation {
@@ -283,7 +283,7 @@
 }
 
 .relationButton:is(:hover, :focus-visible):not(:disabled) {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 
 .relationButton:disabled {
@@ -337,7 +337,7 @@
 }
 
 .detailLink:hover {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
   color: var(--sc-text);
 }
 
@@ -362,7 +362,7 @@
   }
   .detail {
     border-inline-start: 0;
-    border-block-start: 1px solid var(--sc-line-soft);
+    border-block-start: 1px solid var(--separator);
   }
 }
 

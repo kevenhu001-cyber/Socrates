@@ -21,35 +21,11 @@
 
 .scSkeletonLine {
   display: block;
-  position: relative;
-  overflow: hidden;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-skeleton-base);
 }
-.scSkeletonLine::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--sc-skeleton-hi) 50%,
-    transparent 100%
-  );
-  transform: translateX(-100%);
-}
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .scSkeletonLine::after {
-    animation: sc-skeleton-shimmer 3s linear infinite;
-  }
-}
-@keyframes sc-skeleton-shimmer {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(100%);
+    animation: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
@@ -167,10 +143,9 @@ html {
 /* Keyboard focus is a product requirement, not visual noise. Keep one
    consistent shape-following outline; component-local treatments may refine
    offset or color but must not remove the affordance. */
-:where(:focus-visible) {
+:where(:focus-visible:not([data-rac])) {
   outline: 2px solid var(--sc-focus);
   outline-offset: 2px;
-  box-shadow: none;
 }
 
 /* Text entry shows focus through the caret and the field's own focus border;
@@ -552,64 +527,12 @@ samp {
   font-weight: var(--sc-weight-medium);
 }
 
-/* Chat chrome is a short gradient sheet: the top stays opaque enough for
-   legibility while answer text can pass underneath the blurred lower edge. */
-html [data-chat-header] {
+[data-chat-header] {
   background: var(--sc-canvas);
 }
 
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and
-  (background: color-mix(in srgb, red, transparent)) {
-  @media (forced-colors: none) {
-    html [data-chat-header] {
-      background: linear-gradient(
-        to bottom,
-        color-mix(in srgb, var(--sc-canvas) 89%, transparent),
-        color-mix(in srgb, var(--sc-canvas) 70%, transparent)
-      );
-      -webkit-backdrop-filter: blur(14px) saturate(120%);
-      backdrop-filter: blur(14px) saturate(120%);
-    }
-  }
-}
-
-/* Fade the blur itself beyond the desktop toolbar without masking its controls. */
-@supports (mask-image: linear-gradient(black, transparent)) {
-  @media (min-width: 48em) and (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
-    html [data-chat-header] {
-      background: transparent;
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
-    html [data-chat-header]::before {
-      content: '';
-      position: absolute;
-      inset: 0 0 -20px;
-      z-index: -1;
-      pointer-events: none;
-      background: color-mix(in srgb, var(--sc-canvas) 90%, transparent);
-      -webkit-backdrop-filter: blur(9px);
-      backdrop-filter: blur(9px);
-      /* Alpha-only fade, not a structural color: the transparent stops use black
-        mixed to the same opacities as the former hex-alpha shorthand. */
-      mask-image: linear-gradient(
-        to bottom,
-        black,
-        color-mix(in srgb, black 93.333%, transparent) 40%,
-        color-mix(in srgb, black 66.667%, transparent) 60%,
-        color-mix(in srgb, black 20%, transparent) 84%,
-        transparent
-      );
-    }
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  html [data-chat-header] {
-    background: var(--sc-canvas);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
+[data-slot='dropdown-popover'][data-exiting='true'] {
+  pointer-events: none;
 }
 
 /* OpenUI's development launcher otherwise covers the phone send button. */

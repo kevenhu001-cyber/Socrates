@@ -253,7 +253,7 @@
   font-weight: var(--sc-weight-medium);
 }
 .mark:not(:has(img)) {
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   background: var(--sc-canvas);
 }
 .mark img {
@@ -318,7 +318,7 @@
   display: grid;
   gap: var(--sc-sp-2-5);
   padding-block-start: var(--sc-sp-4);
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
 }
 .detailSection > p {
   margin: 0;
@@ -341,7 +341,7 @@
   --prompt-button-hover: color-mix(in srgb, var(--sc-float) 92%, var(--sc-text));
   --prompt-button-text: var(--sc-text);
   background: var(--prompt-cool);
-  box-shadow: inset 0 0 0 1px var(--sc-line-soft);
+  box-shadow: inset 0 0 0 1px var(--separator);
 }
 .promptList::before {
   content: '';
@@ -394,7 +394,7 @@
   border-radius: var(--sc-radius-figure);
   background: var(--prompt-button);
   color: var(--prompt-button-text);
-  box-shadow: var(--sc-shadow-compact-control), inset 0 0 0 1px var(--sc-line-soft);
+  box-shadow: var(--sc-shadow-compact-control), inset 0 0 0 1px var(--separator);
   font-size: var(--sc-fs-ui);
   line-height: 1.45;
   text-align: start;
@@ -405,7 +405,7 @@
 }
 .tool {
   padding-block: var(--sc-sp-3-5);
-  border-top: 1px solid var(--sc-line-soft);
+  border-top: 1px solid var(--separator);
 }
 .tool strong {
   font-size: var(--sc-fs-ui);

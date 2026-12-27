@@ -2,7 +2,7 @@
 .queue[data-slot='queue'] {
   display: block;
   padding: 3px 5px;
-  border-color: var(--sc-line-soft);
+  border-color: var(--separator);
   border-radius: var(--sc-radius-menu);
   background: var(--sc-composer-bg, var(--sc-panel));
 }
@@ -40,7 +40,7 @@
 }
 .queueTrigger:hover,
 .queueTrigger[aria-expanded='true'] {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 
 .queueChevron {
@@ -55,7 +55,7 @@
 }
 
 .queueDetails {
-  border-top: 1px solid var(--sc-line-soft);
+  border-top: 1px solid var(--separator);
   margin-block-start: 3px;
   padding: 4px;
 }
@@ -75,7 +75,7 @@
 }
 
 .queueItem + .queueItem {
-  border-top: 1px solid var(--sc-line-soft);
+  border-top: 1px solid var(--separator);
 }
 .queueItem button {
   flex: none;
@@ -121,8 +121,8 @@
   inset-inline-start: 3px;
   inline-size: calc(50% - 3px);
   border-radius: inherit;
-  background: var(--sc-phone-segment-thumb);
-  box-shadow: var(--sc-mode-shadow);
+  background: var(--segment);
+  box-shadow: var(--surface-shadow);
 }
 .modeSwitch:has([data-chat-mode-option='tutor'][aria-checked='true'])::before {
   translate: 100% 0;
@@ -132,8 +132,8 @@
 }
 .modeSwitch [role='radio'] {
   --toggle-button-bg: transparent;
-  --toggle-button-bg-hover: var(--sc-sidebar-hover);
-  --toggle-button-bg-pressed: var(--sc-sidebar-fill);
+  --toggle-button-bg-hover: var(--fill-hover);
+  --toggle-button-bg-pressed: var(--fill);
   --toggle-button-fg: var(--sc-dimmed);
   --toggle-button-bg-selected: transparent;
   --toggle-button-bg-selected-hover: transparent;
@@ -204,7 +204,7 @@
 
 .pickerDivider {
   margin: 3px 5px;
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
 }
 
 .pickerValue {

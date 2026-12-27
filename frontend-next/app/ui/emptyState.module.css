@@ -33,7 +33,7 @@
   width: 3rem;
   height: 3rem;
   margin-block-end: var(--sc-sp-1);
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
   color: var(--sc-dimmed);

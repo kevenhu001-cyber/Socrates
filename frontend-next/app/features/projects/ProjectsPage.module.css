@@ -111,7 +111,7 @@
 .tableHeader {
   min-height: 40px;
   padding-block: 8px;
-  border-block-end: 1px solid var(--sc-line-soft);
+  border-block-end: 1px solid var(--separator);
   color: var(--sc-dimmed);
   font-size: 12px;
   line-height: 18px;
@@ -187,7 +187,7 @@
 
 .projectRow:hover::before,
 .projectRow:focus-within::before {
-  background: var(--sc-hover);
+  background: var(--fill-hover);
 }
 
 .rowMain,
@@ -252,7 +252,7 @@
   justify-content: flex-end;
   gap: 4px;
   min-width: 0;
-  color: var(--sc-faint);
+  color: var(--muted);
 }
 
 .rowActions button:hover,
@@ -263,7 +263,7 @@
 }
 
 .rowActions button {
-  --button-color: var(--sc-faint);
+  --button-color: var(--muted);
   width: 32px;
   height: 32px;
   min-width: 32px;

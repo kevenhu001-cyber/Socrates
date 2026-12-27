@@ -308,7 +308,7 @@ function formatNumericTick(value: number): string {
    theme.css so chart labels use the same OpenAI Sans, platform-CJK and Noto
    faces as the UI. */
 export const VIZ_FONT_FAMILY =
-  '"OpenAI Sans","OpenAI Sans SC",ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC","Noto Sans SC",SimHei,sans-serif';
+  'ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC","Noto Sans SC",SimHei,sans-serif';
 
 function legendOptions(
   series: readonly unknown[],

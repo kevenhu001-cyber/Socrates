@@ -1,11 +1,11 @@
 import { useLanguage } from '../../lib/language';
-import styles from './chat.module.css';
+import figureStyles from './figureContent.module.css';
 
 export function PendingFigure({ exercise = false }: { exercise?: boolean }) {
   const t = useLanguage();
   return (
     <div
-      className={styles.pendingFigure}
+      className={figureStyles.pendingFigure}
       data-exercise={exercise || undefined}
       role="status"
       aria-busy="true"

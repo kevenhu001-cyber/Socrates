@@ -58,7 +58,11 @@ for (const theme of ['light', 'dark'] as const) {
           await search.fill('notes');
           await expect(search).toHaveValue('notes');
           await expect(page.getByRole('status', { name: 'Loading files' })).toBeVisible();
-          await page.getByRole('button', { name: 'Clear search' }).click();
+          await page
+            .getByRole('group')
+            .filter({ has: search })
+            .getByRole('button', { name: 'Clear search', exact: true })
+            .click();
           await expect(search).toHaveValue('');
         }
         await expect
@@ -83,8 +87,13 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
-test('study controls keep the selected scope and language accessible', async ({ page }, testInfo) => {
-  for (const [theme, width] of [['light', 390], ['dark', 1440]] as const) {
+test('study controls keep the selected scope and language accessible', async ({
+  page,
+}, testInfo) => {
+  for (const [theme, width] of [
+    ['light', 390],
+    ['dark', 1440],
+  ] as const) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(
       `/iframe.html?id=socrates-component-catalog--study-controls&viewMode=story&globals=theme:${theme}`,
@@ -99,7 +108,12 @@ test('study controls keep the selected scope and language accessible', async ({ 
     await page.getByRole('button', { name: 'Reset options' }).click();
     await expect(page.getByRole('radio', { name: 'This topic · 3' })).toBeChecked();
     await expect(page.getByRole('button', { name: /Language/ })).toContainText('中文');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.screenshot({ path: testInfo.outputPath(`controls-${theme}.png`), animations: 'disabled' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    await page.screenshot({
+      path: testInfo.outputPath(`controls-${theme}.png`),
+      animations: 'disabled',
+    });
   }
 });

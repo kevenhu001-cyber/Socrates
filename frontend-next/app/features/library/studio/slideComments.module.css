@@ -5,7 +5,7 @@
   min-inline-size: 0;
   max-block-size: 100%;
   max-inline-size: 100%;
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--separator);
   border-radius: var(--sc-radius-panel);
   background: var(--sc-panel);
   color: var(--sc-text);
@@ -25,7 +25,7 @@
   justify-content: space-between;
   min-block-size: var(--sc-control-touch);
   padding: var(--sc-sp-1) var(--sc-sp-2) var(--sc-sp-1) var(--sc-sp-3-5);
-  border-block-end: 1px solid var(--sc-line-soft);
+  border-block-end: 1px solid var(--separator);
 }
 .header h3,
 .review h4 {
@@ -61,7 +61,7 @@
 }
 .direct {
   padding-block-end: var(--sc-sp-3);
-  border-block-end: 1px solid var(--sc-line-soft);
+  border-block-end: 1px solid var(--separator);
 }
 .direct > p:first-child {
   margin: 0;
@@ -132,7 +132,7 @@ button.chip {
 @media (hover: hover) {
   button.chip:hover {
     color: var(--sc-text);
-    background: var(--sc-hover);
+    background: var(--fill-hover);
   }
 }
 .comments {
@@ -144,7 +144,7 @@ button.chip {
 }
 .comment {
   padding-block-start: var(--sc-sp-2-5);
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
 }
 .comment[data-resolved] p {
   color: var(--sc-dimmed);
@@ -224,7 +224,7 @@ button.chip {
 .footer {
   flex: none;
   padding: var(--sc-sp-2-5) var(--sc-sp-3-5);
-  border-block-start: 1px solid var(--sc-line-soft);
+  border-block-start: 1px solid var(--separator);
   overflow-wrap: anywhere;
 }
 @media (pointer: coarse) {
