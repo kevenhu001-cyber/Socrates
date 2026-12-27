@@ -109,10 +109,8 @@
   --sc-user-bubble: #ececec;
   --sc-user-bubble-ink: #111111;
   /* Composer: hairline ring plus a soft ambient lift on white. */
-  --sc-composer-ring: 0 0 0 1px rgb(0 0 0 / 7%);
-  --sc-composer-lift:
-    0 2px 8px rgb(0 0 0 / 4%),
-    0 4px 80px 8px rgb(0 0 0 / 2.4%);
+  --sc-composer-ring: 0 0 0 1px rgb(0 0 0 / 4%);
+  --sc-composer-lift: 0 1px 2px rgb(0 0 0 / 3%);
   --sc-chart-primary: #1874cc;
   --sc-data-2: var(--color-green-500);
   --sc-data-3: var(--color-purple-500);
@@ -139,11 +137,11 @@
 }
 
 :root[data-theme='dark'] {
-  --sc-user-bubble: #2b2b2b;
-  --sc-user-bubble-ink: #f2f2f2;
+  --sc-user-bubble: #242424;
+  --sc-user-bubble-ink: var(--foreground);
   /* Composer: a single inset hairline catches the top light on black. */
-  --sc-composer-ring: inset 0 0 0 1px rgb(255 255 255 / 9%);
-  --sc-composer-lift: 0 0 0 rgb(0 0 0 / 0%);
+  --sc-composer-ring: 0 0 0 1px rgb(255 255 255 / 7%);
+  --sc-composer-lift: 0 1px 2px rgb(0 0 0 / 32%);
   --sc-chart-primary: #60b5ff;
   --sc-data-2: var(--color-green-400);
   --sc-data-3: var(--color-purple-300);

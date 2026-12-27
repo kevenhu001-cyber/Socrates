@@ -1441,8 +1441,6 @@ html[data-show-grid='true'] .main {
   }
   .shell:is([data-phone-chat], [data-quiet-chrome]) {
     --sc-topbar-height: 52px;
-    --surface: var(--background);
-    --surface: var(--background);
     --surface-secondary: transparent;
   }
   .shell[data-quiet-chrome] .main {

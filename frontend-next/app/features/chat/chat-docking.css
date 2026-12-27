@@ -183,7 +183,7 @@
     width: min(calc(100% - 32px), var(--sc-content-width));
   }
   .footer {
-    width: min(calc(100% - 24px), var(--sc-content-width));
+    width: min(calc(100% - 32px), var(--sc-content-width));
   }
   .footer {
     padding-block-end: max(1rem, env(safe-area-inset-bottom));
@@ -254,15 +254,9 @@
     clip-path: circle(50%);
   }
   .composer .input {
-    align-self: center;
-    align-content: center;
-    min-height: 42px;
+    align-self: start;
+    min-height: 26px;
     padding-block: 0;
-  }
-  /* The phone composer keeps the writing row and one quiet action row;
-     model selection lives outside the compact field rather than crowding it. */
-  .composer .composerModel {
-    display: none;
   }
   .composerChip {
     min-height: var(--sc-control-touch);
@@ -300,7 +294,7 @@
     font-weight: 500;
   }
   .footer[data-empty] {
-    padding-block: 0 max(1rem, env(safe-area-inset-bottom));
+    padding-block: 0 max(1.5rem, env(safe-area-inset-bottom));
   }
 }
 

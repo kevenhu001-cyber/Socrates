@@ -1098,8 +1098,8 @@ export const DEFAULT_CHART_DURATIONS: ChartDurations = { enter: 200, update: 100
 /* HeroUI leaves transitions off under reduced motion; charts follow. */
 export function chartDurations(): ChartDurations {
   if (
-    typeof document === 'undefined' ||
-    document.documentElement.matches('(prefers-reduced-motion: reduce), (forced-colors: active)')
+    typeof window === 'undefined' ||
+    window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches
   )
     return { enter: 0, update: 0 };
   return DEFAULT_CHART_DURATIONS;

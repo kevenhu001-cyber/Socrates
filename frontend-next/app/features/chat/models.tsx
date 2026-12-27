@@ -483,6 +483,7 @@ function ModelPicker({
   const initialView: PickerView = composer ? 'effort' : 'model';
   const [view, setView] = useState<PickerView>(initialView);
   const [opened, setOpened] = useState(false);
+  const openedAt = useRef(0);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState({ mainAxis: 6, crossAxis: 0 });
@@ -496,6 +497,11 @@ function ModelPicker({
   const modelTitle = model ? modelName(model) : t({ en: 'Choose a model', zh: '选择模型' });
 
   function toggle(next: boolean) {
+    if (next) openedAt.current = performance.now();
+    // Playwright and pointer activation can scroll a sticky composer trigger's
+    // layout position into view before the first frame. React Aria treats that
+    // automatic scroll as dismissal, so ignore only an instantaneous close.
+    if (!next && composer && performance.now() - openedAt.current < 100) return;
     if (next) {
       setView(initialView);
       // Clear the entire field, including a multiline draft above the trigger.

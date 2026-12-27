@@ -138,8 +138,7 @@
   margin-inline-start: auto;
   padding: 0.625rem 1rem;
   line-height: 1.5;
-  /* Matches the 22px bubble radius of the conversational reference. */
-  border-radius: 22px;
+  border-radius: var(--radius-2xl);
   background: var(--sc-user-bubble);
   color: var(--sc-user-bubble-ink);
   font-size: 1rem;

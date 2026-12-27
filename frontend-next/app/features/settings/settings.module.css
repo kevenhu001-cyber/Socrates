@@ -410,7 +410,7 @@
   inset-inline: 0;
   inset-block-end: 0;
   height: 1px;
-  background: var(--separator);
+  background: var(--border);
   pointer-events: none;
 }
 .preferenceCopy {

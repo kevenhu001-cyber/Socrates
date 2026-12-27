@@ -118,7 +118,7 @@
     --muted: #a0a0a0;
     --default: #242424;
     --default-foreground: #f0f0f0;
-    --field-background: #171717;
+    --field-background: var(--surface);
     --field-foreground: var(--foreground);
     --field-placeholder: #878787;
     --accent: #f2f2f2;

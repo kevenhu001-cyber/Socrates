@@ -1,4 +1,3 @@
-import { Button as HeroButton } from '@heroui/react/button';
 import { Popover as HeroPopover } from '@heroui/react/popover';
 import { OverlayTriggerStateContext } from 'react-aria-components/Dialog';
 import { PopoverContext as RACPopoverContext } from 'react-aria-components/Popover';
@@ -17,8 +16,6 @@ import {
   type Ref,
   type RefObject,
 } from 'react';
-import { Button } from '@heroui/react/button';
-import { IconButton } from './IconButton';
 import { overlayPlacement } from './Menu';
 
 const Context = createContext<
@@ -170,7 +167,7 @@ function Content({
       ref={setOverlayElement}
       shouldCloseOnInteractOutside={(target) => {
         if (triggerRef?.current?.contains(target)) return false;
-        return shouldCloseOnInteractOutside?.(target) ?? true;
+        return shouldCloseOnInteractOutside?.(target) ?? false;
       }}
     >
       <section
@@ -210,8 +207,6 @@ function Target({ children }: { children: ReactElement }) {
     },
     [childRef, triggerRef],
   );
-  const isButtonLike = children.type === Button || children.type === HeroButton || children.type === IconButton;
-  if (isButtonLike) return children;
   return cloneElement(children, { ref: mergedRef } as Partial<typeof children.props>);
 }
 

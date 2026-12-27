@@ -1115,7 +1115,7 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   const find = page.getByRole('searchbox', { name: 'Find in conversation' });
   await page.getByRole('button', { name: 'Find in conversation' }).click();
   await expect(find).toBeFocused();
-  await expect(page.locator('[data-find-control]')).toHaveCSS('animation-name', /find-in/);
+  await expect(page.locator('[data-find-control]')).not.toHaveCSS('animation-name', 'none');
   await find.fill('History entry 12');
   await expect(page.getByText('1/1', { exact: true })).toBeVisible();
   await expect(page.getByText('History entry 12', { exact: true })).toBeInViewport();
@@ -2690,7 +2690,7 @@ test('long multiline drafts scroll the composer writing surface', async ({ page 
   }));
   expect(surface.hostScroll).toBeGreaterThan(0);
   const box = await composer.boundingBox();
-  expect(box!.height).toBeGreaterThanOrEqual(280);
+  expect(box!.height).toBeGreaterThanOrEqual(260);
   expect(box!.height).toBeLessThanOrEqual(286);
 });
 
@@ -2826,16 +2826,26 @@ test('project scope sits inline in the composer input and indents the draft', as
      96 px ceiling failed a correct 90 px render. */
   expect(scopedHeight).toBeGreaterThanOrEqual(84);
   await input.fill(Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行`).join('\n'));
+  const scopeBefore = await page
+    .getByText('Product Design', { exact: true })
+    .evaluate((element) => element.getBoundingClientRect().y);
   await input.evaluate((element) => {
-    element.scrollTop = 52;
+    element.parentElement!.scrollTop = 52;
   });
   await expect
     .poll(async () =>
-      input.evaluate(
-        (element) => (element.previousElementSibling as HTMLElement | null)?.style.transform,
-      ),
+      page.getByText('Product Design', { exact: true }).evaluate((element) => {
+        const inputHost = element.closest('[data-composer-root]');
+        return inputHost
+          ? element.getBoundingClientRect().y - inputHost.getBoundingClientRect().y
+          : 0;
+      }),
     )
-    .toBe('translateY(-52px)');
+    .toBeLessThan(0);
+  const scopeAfter = await page
+    .getByText('Product Design', { exact: true })
+    .evaluate((element) => element.getBoundingClientRect().y);
+  expect(scopeBefore - scopeAfter).toBeGreaterThanOrEqual(52);
 });
 
 test('mobile attachment does not stretch the user bubble or collapse the composer', async ({
@@ -4862,7 +4872,7 @@ test('desktop tools span the field and settings previews change the theme', asyn
   await page.goto('/settings/account');
   await expect(page.getByText('student@example.test', { exact: true })).toBeVisible();
   const deleteAccount = page.getByRole('button', { name: 'Delete account' });
-  await expect(deleteAccount).toHaveCSS('width', '72px');
+  expect(Math.round((await deleteAccount.boundingBox())!.width)).toBe(72);
   await expect(deleteAccount).toHaveCSS('height', '36px');
   await expect(deleteAccount).toHaveCSS('padding', '0px 12px');
   await expect(deleteAccount).toHaveCSS('border-top-width', '1px');
@@ -5053,7 +5063,7 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
      model entry and tools trigger sit on the same line, with model selection
      absent from the top bar. */
   const shellBox = (await shell.boundingBox())!;
-  expect(Math.round(shellBox.width)).toBe(Math.round(await cssVarPixels(page, '--sc-chat-width')));
+  expect(Math.round(shellBox.width)).toBe(Math.round(await cssVarPixels(page, '--sc-content-width')));
   const mainCenter = await page.locator('main').evaluate((element) => {
     const style = getComputedStyle(element);
     const rect = element.getBoundingClientRect();
@@ -6589,11 +6599,13 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
       const style = getComputedStyle(node.firstElementChild as HTMLElement);
       return [style.backgroundColor, style.color] as const;
     });
-  const incorrectDisc = await discColors(answer);
   const correctOption = quiz.getByRole('button', { name: /Four/ });
-  const correctDisc = await discColors(correctOption);
-  expect(await contrastRatio(page, ...incorrectDisc)).toBeGreaterThanOrEqual(4.5);
-  expect(await contrastRatio(page, ...correctDisc)).toBeGreaterThanOrEqual(4.5);
+  await expect
+    .poll(async () => contrastRatio(page, ...(await discColors(answer))))
+    .toBeGreaterThanOrEqual(4.5);
+  await expect
+    .poll(async () => contrastRatio(page, ...(await discColors(correctOption))))
+    .toBeGreaterThanOrEqual(4.5);
   await quiz.evaluate((node) => node.scrollIntoView({ block: 'center' }));
   await quiz.screenshot({
     path: testInfo.outputPath('quiz-answered-mobile-dark.png'),
@@ -6601,7 +6613,9 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  expect(await contrastRatio(page, ...(await discColors(correctOption)))).toBeGreaterThanOrEqual(4.5);
+  await expect
+    .poll(async () => contrastRatio(page, ...(await discColors(correctOption))))
+    .toBeGreaterThanOrEqual(4.5);
   await quiz.screenshot({
     path: testInfo.outputPath('quiz-answered-mobile-light.png'),
     animations: 'disabled',

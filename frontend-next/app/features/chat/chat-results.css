@@ -1800,12 +1800,12 @@ button.surfaceEntityAction {
 .surfaceLearnOption[data-mark='correct'] .surfaceLearnLetter,
 .surfaceLearnOption[data-mark='missed'] .surfaceLearnLetter {
   border-color: transparent;
-  background: var(--color-green-600);
+  background: var(--color-green-700);
   color: var(--sc-on-saturated);
 }
 .surfaceLearnOption[data-mark='incorrect'] .surfaceLearnLetter {
   border-color: transparent;
-  background: var(--color-red-600);
+  background: var(--color-red-700);
   color: var(--sc-on-saturated);
 }
 
