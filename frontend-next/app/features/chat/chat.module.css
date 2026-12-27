@@ -728,16 +728,6 @@
   color: var(--foreground);
   box-shadow: inset 0 0 0 1px var(--border);
 }
-.voiceBar .voiceBarConfirm {
-  color: var(--accent-foreground);
-  background: var(--accent);
-}
-.voiceBar .voiceBarConfirm::before {
-  background: transparent;
-}
-.voiceBar .voiceBarConfirm:hover {
-  filter: brightness(1.1);
-}
 .voiceBar button svg {
   width: 20px;
   height: 20px;
@@ -781,7 +771,6 @@
      inline, which silently won and left the chip with 0px inline padding —
      short labels like 分析 touched both edges. */
   padding-inline: var(--sc-sp-3);
-  --button-color: var(--muted);
   min-width: 0;
   min-height: 36px;
   border: 0;
@@ -791,8 +780,6 @@
 }
 
 .contextChip {
-  --button-color: var(--sc-link);
-  --button-hover-color: var(--sc-link);
   max-width: 10rem;
   flex: 0 0 auto;
 }
@@ -901,13 +888,6 @@
   }
 }
 
-.sendButton {
-  --button-ring-color: var(--focus);
-  --button-bg: var(--accent);
-  --button-bg-hover: var(--accent-hover);
-  --button-bg-pressed: var(--accent-hover);
-  --button-fg: var(--accent-foreground);
-}
 .sendControl .sendButton {
   width: 36px;
   height: 36px;
@@ -2247,7 +2227,6 @@
   line-height: var(--sc-leading-snug);
 }
 .bottom button {
-  --button-size: var(--turn-action-size);
   min-width: var(--turn-action-size);
   min-height: var(--turn-action-size);
   border-radius: var(--sc-radius-circle);
@@ -3778,8 +3757,6 @@ button.surfaceEntityAction {
 }
 
 .comparison {
-  --comparison-quiet-fill: var(--surface-secondary);
-  --comparison-primary-fill: var(--surface-tertiary);
   display: grid;
   gap: var(--sc-sp-3);
 }
@@ -3788,77 +3765,8 @@ button.surfaceEntityAction {
   min-inline-size: 0;
 }
 
-.comparison
-  :is(button[data-variant], .surfaceMetricLabel, .surfaceMetricValue, .surfaceControlLabel) {
+.comparison :is(.surfaceMetricLabel, .surfaceMetricValue, .surfaceControlLabel) {
   font-size: var(--sc-fs-base);
-}
-
-.comparison button[data-variant] {
-  block-size: var(--sc-control-small);
-  min-inline-size: var(--sc-control-small);
-  padding-inline: var(--sc-sp-2-5);
-}
-
-@media (max-width: 47.999em) {
-  .comparison {
-    --comparison-quiet-fill: var(--surface-tertiary);
-    --comparison-primary-fill: var(--white);
-  }
-}
-
-@media (pointer: coarse), (max-width: 47.999em) {
-  .comparison button[data-variant] {
-    min-block-size: var(--sc-control-touch);
-    min-inline-size: var(--sc-control-touch);
-  }
-
-  /* Paint a small pill inside the full touch target, including its focus ring. */
-  .comparison button[data-variant]::before,
-  .comparison button[data-variant]::after {
-    inset-block: calc((var(--sc-control-touch) - var(--sc-control-small)) / 2);
-  }
-}
-
-/* Separate actions by their fills. The SDK retains its keyboard-only ring. */
-.comparison button[data-variant='solid']:not([data-disabled]) {
-  --button-text-color: var(--foreground);
-  --button-background-color: var(--comparison-quiet-fill);
-  --button-background-color-hover: color-mix(
-    in srgb,
-    var(--button-background-color) 88%,
-    var(--foreground)
-  );
-  --button-background-color-active: color-mix(
-    in srgb,
-    var(--button-background-color) 78%,
-    var(--foreground)
-  );
-}
-
-.comparison button[data-color='primary'][data-variant='solid']:not([data-disabled]) {
-  --button-background-color: var(--comparison-primary-fill);
-}
-
-:global([data-theme='dark'])
-  .comparison
-  button[data-variant='solid']:not([data-disabled]) {
-  --button-background-color: var(--default);
-  --button-background-color-hover: color-mix(
-    in srgb,
-    var(--button-background-color) 92%,
-    var(--foreground)
-  );
-  --button-background-color-active: color-mix(
-    in srgb,
-    var(--button-background-color) 82%,
-    var(--white)
-  );
-}
-
-:global([data-theme='dark'])
-  .comparison
-  button[data-color='primary'][data-variant='solid']:not([data-disabled]) {
-  --button-background-color: color-mix(in srgb, var(--default-hover), var(--surface-tertiary) 38%);
 }
 
 .comparison .surfaceMetricRow {

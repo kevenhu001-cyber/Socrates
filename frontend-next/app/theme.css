@@ -196,13 +196,6 @@
   --sc-file-pdf-ink: var(--sc-data-5);
 }
 
-@layer theme {
-  /* HeroUI's default accent with its default text measures 3.58:1 in axe. */
-  :root[data-theme] {
-    --accent: var(--color-blue-600);
-  }
-}
-
 /* Product surfaces share HeroUI semantic colors. */
 :root[data-theme] {
   --sc-composer-bg: var(--surface);

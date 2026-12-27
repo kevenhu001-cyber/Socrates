@@ -427,7 +427,7 @@ export function ChatModeSwitch({
     <ToggleButtonGroup
       size="md"
       fullWidth
-      className={`${composerUi.modeSwitch} ${className}`}
+      className={className}
       data-chat-mode-switch
       selectionMode="single"
       disallowEmptySelection

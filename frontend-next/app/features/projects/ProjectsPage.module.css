@@ -259,11 +259,9 @@
 .rowActions button:focus-visible,
 .rowActions button[aria-expanded='true'] {
   color: var(--foreground);
-  --button-color: var(--foreground);
 }
 
 .rowActions button {
-  --button-color: var(--muted);
   width: 32px;
   height: 32px;
   min-width: 32px;
