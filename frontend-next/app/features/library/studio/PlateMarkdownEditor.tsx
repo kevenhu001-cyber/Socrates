@@ -5,7 +5,7 @@ import { ListPlugin } from '@platejs/list-classic/react';
 import { MarkdownPlugin, deserializeMd, serializeMd } from '@platejs/markdown';
 import { TablePlugin } from '@platejs/table/react';
 
-import { Button } from '../../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { KEYS, type Value } from 'platejs';
 import {
   Plate,
@@ -158,15 +158,19 @@ export default function PlateMarkdownEditor({
           <Button
             key={label}
             size="sm"
-            color="secondary"
             variant="ghost"
             aria-label={label}
-            title={label}
-            onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               editor.tf.focus();
               run();
             }}
+            render={(attributes) => (
+              <button
+                {...attributes}
+                title={label}
+                onMouseDown={(event) => event.preventDefault()}
+              />
+            )}
           >
             {short}
           </Button>

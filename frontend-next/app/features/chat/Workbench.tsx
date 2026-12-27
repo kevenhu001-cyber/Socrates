@@ -4,7 +4,8 @@ import { Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
 
 import { Drawer } from '../../ui/Drawer';
-import { Button, ButtonLink } from '../../ui/Button';
+import { Button } from '@heroui/react/button';
+import { ButtonLink } from '../../ui/Button';
 
 import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
@@ -146,16 +147,16 @@ export default function Workbench(props: Props) {
                       variant="ghost"
                       size="sm"
                       className={styles.tabSelect}
-                      title={label}
                       aria-pressed={active === index}
                       onPress={() => select(index)}
+                      render={(attributes) => <button {...attributes} title={label} />}
                     >
                       <TabIcon size={14} aria-hidden />
                       <span>{label}</span>
                     </Button>
                     <IconButton
                       compact
-                      aria-label={t({ en: 'Close tab', zh: '关闭标签页' }) + ' ' + label}
+                      label={t({ en: 'Close tab', zh: '关闭标签页' }) + ' ' + label}
                       onClick={() => remove(index)}
                     >
                       <XmarkIcon size={14} />
@@ -166,8 +167,8 @@ export default function Workbench(props: Props) {
             </div>
             <IconButton
               compact
-              aria-label={labels.home}
-              title={labels.home}
+              label={labels.home}
+              tooltip={labels.home}
               onClick={() => {
                 select(tabs.length);
                 setTabs([...tabs, blank(next.current++)]);
@@ -181,15 +182,13 @@ export default function Workbench(props: Props) {
         {!mobile && (
           <IconButton
             compact
-            aria-label={
-              expanded ? t({ en: 'Restore', zh: '还原' }) : t({ en: 'Expand', zh: '展开' })
-            }
+            label={expanded ? t({ en: 'Restore', zh: '还原' }) : t({ en: 'Expand', zh: '展开' })}
             onClick={() => expand(!expanded)}
           >
             {expanded ? <SidebarIcon size={17} /> : <ExpandIcon size={17} />}
           </IconButton>
         )}
-        <IconButton compact title={close} aria-label={close} onClick={props.close}>
+        <IconButton compact tooltip={close} label={close} onClick={props.close}>
           <XmarkIcon size={mobile ? 18 : 15} />
         </IconButton>
       </header>
@@ -197,16 +196,16 @@ export default function Workbench(props: Props) {
         <div className={styles.bar}>
           <IconButton
             compact
-            aria-label={t({ en: 'Back', zh: '后退' })}
-            disabled={!tab.index}
+            label={t({ en: 'Back', zh: '后退' })}
+            isDisabled={!tab.index}
             onClick={() => update({ index: tab.index - 1 })}
           >
             <ChevronLeftIcon size={18} />
           </IconButton>
           <IconButton
             compact
-            aria-label={t({ en: 'Forward', zh: '前进' })}
-            disabled={tab.index === tab.history.length - 1}
+            label={t({ en: 'Forward', zh: '前进' })}
+            isDisabled={tab.index === tab.history.length - 1}
             onClick={() => update({ index: tab.index + 1 })}
           >
             <ChevronRightIcon size={18} />
@@ -216,12 +215,12 @@ export default function Workbench(props: Props) {
             <IconButton
               compact
               style={{ marginInlineStart: 'auto' }}
-              title={download}
-              aria-label={download}
-              disabled={
+              tooltip={download}
+              label={download}
+              isDisabled={
                 !studioEditor && page.entry.source === 'artifact' && page.entry.sourceText == null
               }
-              loading={exportEntry.isPending && exportEntry.variables?.key === page.entry.key}
+              isPending={exportEntry.isPending && exportEntry.variables?.key === page.entry.key}
               onClick={() => exportEntry.mutate(page.entry)}
             >
               <DownloadIcon size={17} />
@@ -238,8 +237,7 @@ export default function Workbench(props: Props) {
             to={studioEditor}
             target="_blank"
             rel="noopener noreferrer"
-            variant="soft"
-            color="secondary"
+            variant="tertiary"
             style={mobile ? { minBlockSize: 'var(--sc-control-touch)' } : undefined}
           >
             {t({ en: 'Edit in new tab', zh: '在新标签页编辑' })}
@@ -249,12 +247,12 @@ export default function Workbench(props: Props) {
           <>
             {page.entry.source === 'file' && !incognito && (
               <Button
-                mb="md"
-                variant="light"
+                variant="tertiary"
                 onClick={() => {
                   props.attach(page.entry);
                   returnToChat();
                 }}
+                style={{ marginBlockEnd: '1rem' }}
               >
                 {t({ en: 'Attach to chat', zh: '添加到对话' })}
               </Button>
@@ -444,12 +442,12 @@ function Directory({
                     variant="ghost"
                     key={id}
                     className={styles.action}
-                    title={name}
                     aria-pressed={active}
                     onPress={() => {
                       toggle({ id, name });
                       returnToChat();
                     }}
+                    render={(attributes) => <button {...attributes} title={name} />}
                   >
                     <ConnectorIcon id={service || id} />
                     <span>{name}</span>
@@ -547,7 +545,7 @@ function Directory({
             <div className={styles.bar}>
               <IconButton
                 compact
-                aria-label={t({ en: 'Reload', zh: '刷新' })}
+                label={t({ en: 'Reload', zh: '刷新' })}
                 onClick={() => void web.refetch()}
               >
                 <ReloadIcon size={17} />

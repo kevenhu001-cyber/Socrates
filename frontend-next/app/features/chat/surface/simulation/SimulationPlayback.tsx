@@ -43,10 +43,10 @@ export default function SimulationPlayback({
   return (
     <div
       className={['flex flex-col', styles.timeline].filter(Boolean).join(' ')}
-      style={{ gap: 'var(--sc-sp-2)' }}
+      style={{ gap: '0.5rem' }}
       data-compact={compact || undefined}
     >
-      <div className="flex items-center" style={{ gap: 'var(--sc-sp-2)', flexWrap: 'wrap' }}>
+      <div className="flex items-center" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
         <HeroButton
           size="sm"
           type="button"

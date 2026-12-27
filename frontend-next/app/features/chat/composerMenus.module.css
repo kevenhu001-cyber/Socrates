@@ -1,7 +1,7 @@
 /* Menus, model selection and prompt suggestions in the composer. */
 
 .toolsPopover {
-  max-inline-size: calc(100vw - 2 * var(--sc-sp-2));
+  max-inline-size: calc(100vw - 2 * 0.5rem);
 }
 .composerMenu {
   max-width: calc(100vw - 14px);
@@ -17,13 +17,13 @@
 }
 .composerMenu .menuChecked {
   order: 1;
-  margin-inline: var(--sc-sp-2) 0;
+  margin-inline: 0.5rem 0;
 }
 .menuRow {
   display: flex;
   align-items: center;
   flex: 1;
-  gap: var(--sc-sp-2);
+  gap: 0.5rem;
   min-width: 0;
 }
 .desktopToolsList .menuGroupLabel,
@@ -31,8 +31,8 @@
   margin: 0;
   padding: 8px 10px 2px;
   color: var(--muted);
-  font-size: var(--sc-fs-xs);
-  font-weight: var(--sc-weight-bold);
+  font-size: 0.75rem;
+  font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1.4;
 }
@@ -57,7 +57,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--muted);
-  font-size: var(--sc-fs-md);
+  font-size: 0.875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -67,7 +67,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: var(--sc-weight-regular);
+  font-weight: 400;
 }
 /* Two-line rows: title over a dimmed description, so each
    item expands downward instead of squeezing the hint beside the title. */
@@ -79,7 +79,7 @@
   line-height: 1.35;
 }
 .menuColumnTitle {
-  font-weight: var(--sc-weight-medium);
+  font-weight: 500;
 }
 .menuColumnSub {
   min-width: 0;
@@ -87,26 +87,26 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
-  font-size: var(--sc-fs-xs);
+  font-size: 0.75rem;
 }
 .modelMenuTrail {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   color: var(--muted);
-  font-size: var(--sc-fs-xs);
+  font-size: 0.75rem;
 }
 /* Model, effort and speed use the same row geometry. */
 .modelSettingsPanel {
-  --picker-row: var(--sc-control);
+  --picker-row: 2.25rem;
   --picker-ink: var(--foreground);
   --picker-muted: var(--muted);
   display: flex;
   flex-direction: column;
   max-inline-size: calc(100vw - 2 * var(--sc-view-gutter));
-  padding: var(--sc-sp-1);
+  padding: 0.25rem;
   color: var(--picker-ink);
-  font-size: var(--sc-fs-md);
+  font-size: 0.875rem;
 }
 .modelSettingsPanel > :not(.modelChoices) {
   flex: none;
@@ -143,7 +143,7 @@
   padding: 6px 9px;
   border-radius: var(--field-radius);
   font-size: inherit;
-  line-height: var(--sc-leading-snug);
+  line-height: 1.375;
   text-align: start;
   color: var(--picker-ink);
 }
@@ -175,7 +175,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: var(--sc-weight-regular);
+  font-weight: 400;
 }
 .modelSettingsPanel .modelManageRow,
 .modelOption .menuColumnSub {
@@ -184,18 +184,18 @@
 @media (max-width: 47.999em), (pointer: coarse) {
   .modelSettingsPanel {
     --picker-row: var(--sc-control-touch);
-    font-size: var(--sc-fs-base);
+    font-size: 1rem;
   }
   .modelSearch input[type='search'] {
-    font-size: var(--sc-fs-base);
+    font-size: 1rem;
   }
 }
 .toolsMenu .menuChecked {
   color: inherit;
 }
 .toolsMenu .menuChecked svg {
-  width: var(--sc-sp-4);
-  height: var(--sc-sp-4);
+  width: 1rem;
+  height: 1rem;
 }
 
 @media (max-width: 47.999em) {
@@ -219,14 +219,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sc-sp-2);
-  min-height: var(--sc-control);
-  padding-inline: var(--sc-sp-2);
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding-inline: 0.5rem;
   border-radius: var(--radius);
   color: var(--foreground);
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-medium);
-  transition: background-color var(--sc-motion-fast) var(--ease-out);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 150ms var(--ease-out);
 }
 .effortValuePill:is(:hover, :focus-visible) {
   background: var(--fill-hover);
@@ -241,7 +241,7 @@
   container-type: inline-size;
   position: relative;
   min-height: var(--sc-control-touch);
-  padding-block: 28px var(--sc-sp-1);
+  padding-block: 28px 0.25rem;
 }
 .effortFill {
   position: absolute;
@@ -260,8 +260,8 @@
   height: 16px;
   translate: -50% -50%;
   border: 1px solid var(--border);
-  border-radius: var(--sc-radius-circle);
-  background: var(--sc-slider-thumb);
+  border-radius: 50%;
+  background: var(--foreground);
   box-shadow: var(--surface-shadow);
 }
 .effortInput {
@@ -291,7 +291,7 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .effortSlider:not(:active) :is(.effortThumb, .effortFill) {
-    transition: transform var(--sc-motion-fast) var(--ease-out);
+    transition: transform 150ms var(--ease-out);
   }
 }
 @media (forced-colors: active) {
@@ -327,7 +327,7 @@
     min-height: var(--sc-control-touch);
   }
   .toolsMenu .mobileToolsList .menuRow {
-    gap: var(--sc-sp-3);
+    gap: 0.75rem;
   }
   .toolsMenu .mobileToolsList .menuIcon {
     width: 20px;
@@ -340,7 +340,7 @@
   }
   .toolsMenu .mobileToolsList .menuRowTitle {
     flex: 0 1 auto;
-    font-weight: var(--sc-weight-regular);
+    font-weight: 400;
   }
 }
 
@@ -357,7 +357,7 @@
   border-radius: var(--radius-xl);
   background: var(--overlay);
   box-shadow: var(--overlay-shadow);
-  animation: global(sc-enter) var(--sc-motion-overlay) var(--ease-out) both;
+  animation: global(sc-enter) 200ms var(--ease-out) both;
 }
 
 /* Tools menu: compact desktop command surface / phone-width sheet. */
@@ -366,18 +366,18 @@
   max-height: min(var(--tool-menu-available, 23.625rem), 23.625rem);
 }
 .composerMenu.toolsMenu .menuRow {
-  gap: var(--sc-sp-3);
+  gap: 0.75rem;
 }
 .composerMenu.toolsMenu .menuRowTitle {
   flex: 0 0 auto;
   max-width: 80%;
-  font-weight: var(--sc-weight-regular);
+  font-weight: 400;
 }
 .composerMenu.toolsMenu .menuRowHint {
   flex: 1 1 auto;
   color: var(--muted);
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-regular);
+  font-size: 0.875rem;
+  font-weight: 400;
   line-height: 1.4286;
 }
 @container tools (max-width: 29rem) {
@@ -392,7 +392,7 @@
 }
 
 .modelSettingsPanel[data-view='effort'] {
-  padding: var(--sc-sp-2);
+  padding: 0.5rem;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .modelSettingsPanel[data-view='effort'] .effortValuePill {

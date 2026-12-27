@@ -1,8 +1,8 @@
 .indexHeader {
   display: flex;
   align-items: center;
-  gap: var(--sc-sp-3);
-  min-height: var(--sc-control);
+  gap: 0.75rem;
+  min-height: 2.25rem;
   padding-block-end: 13px;
 }
 
@@ -23,16 +23,16 @@
   min-height: 36px;
   margin: 0;
   color: var(--foreground);
-  font-size: var(--sc-fs-2xl);
-  font-weight: var(--sc-weight-medium);
+  font-size: 1.5rem;
+  font-weight: 500;
   line-height: 1.2;
   letter-spacing: -0.01em;
 }
 
 .subtitle {
   color: var(--muted);
-  font-size: var(--sc-fs-ui);
-  line-height: var(--sc-leading-normal);
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 .headerActions {
@@ -59,9 +59,9 @@
   min-width: 92.5px;
   padding-inline: 8px 12px;
   border: 1px solid rgb(255 255 255 / 15%);
-  font-weight: var(--sc-weight-regular);
+  font-weight: 400;
   line-height: 18px;
-  --button-gap: var(--sc-sp-1);
+  --button-gap: 0.25rem;
   --color-background-primary-solid: #ededed;
   --color-background-primary-solid-hover: rgb(255 255 255 / 80%);
   --color-background-primary-solid-active: rgb(255 255 255 / 80%);
@@ -92,7 +92,7 @@
   min-height: 36px;
   color: var(--foreground);
   font-size: 18px;
-  font-weight: var(--sc-weight-medium);
+  font-weight: 500;
   line-height: 28px;
 }
 
@@ -143,7 +143,7 @@
 
 .sortButton svg {
   flex: none;
-  transition: transform var(--sc-motion-fast) var(--ease-out);
+  transition: transform 150ms var(--ease-out);
 }
 
 .sortButton[data-direction='ascending'] svg {
@@ -182,7 +182,7 @@
   background: transparent;
   content: '';
   pointer-events: none;
-  transition: background-color var(--sc-motion-fast) var(--ease-out);
+  transition: background-color 150ms var(--ease-out);
 }
 
 .projectRow:hover::before,
@@ -267,9 +267,9 @@
   min-width: 32px;
   min-height: 32px;
   transition:
-    opacity var(--sc-motion-fast) var(--ease-out),
-    background-color var(--sc-motion-fast) var(--ease-out),
-    color var(--sc-motion-fast) var(--ease-out);
+    opacity 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
 }
 
 /* Row utilities appear with the row's interaction context rather than
@@ -288,8 +288,8 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--sc-sp-4);
-  padding-block-start: var(--sc-sp-2);
+  gap: 1rem;
+  padding-block-start: 0.5rem;
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
@@ -320,7 +320,7 @@
   }
 
   .title {
-    font-size: var(--sc-fs-lg);
+    font-size: 1.125rem;
     line-height: 28px;
   }
 

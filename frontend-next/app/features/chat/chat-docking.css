@@ -1,0 +1,319 @@
+.footer {
+  flex: none;
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  margin-block-start: auto;
+  padding-block: 0.5rem max(26px, env(safe-area-inset-bottom));
+  background-color: var(--background);
+}
+
+@media (min-width: 48em) {
+  .thread {
+    --chat-ink: var(--foreground);
+    background: var(--background);
+  }
+  .footer {
+    padding-block-end: max(1.5rem, env(safe-area-inset-bottom));
+  }
+  .threadHeader {
+    padding-inline: 1rem;
+  }
+  .assistantMessage .markdown:has(+ [data-activity-id]) {
+    margin-block-end: 0.75rem;
+  }
+  .assistantMessage [data-activity-id] + .markdown {
+    margin-block-start: 0.75rem;
+  }
+  .threadActions button {
+    --sc-icon-target: var(--sc-control-touch);
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    color: var(--chat-ink);
+  }
+  .threadActions button[aria-pressed='false'] {
+    color: var(--muted);
+  }
+  .threadActions svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Place the invitation and empty field above the center of the workspace. */
+  .viewport[data-empty] {
+    gap: 2rem;
+    padding-block: 0.75rem calc(7rem + env(safe-area-inset-bottom));
+  }
+  .homeTitle {
+    color: var(--chat-ink);
+  }
+}
+
+.footer[data-empty] {
+  position: relative;
+  margin-block-start: 0;
+  padding-block: 0;
+}
+
+/* Product disclaimer sits beneath the composer, centered in the same reading
+   measure on both the empty home and a live conversation. It overlays the
+   footer's bottom padding so the composer stays anchored to the reference
+   24px baseline instead of being pushed up by the footnote. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and
+  (background-color: color-mix(in srgb, black, transparent)) {
+  @media (forced-colors: none) {
+    .findBar {
+      --chat-glass-tint: color-mix(
+        in srgb,
+        var(--chat-glass-base) var(--chat-glass-strength, 88%),
+        transparent
+      );
+      background-color: var(--chat-glass-tint);
+      -webkit-backdrop-filter: var(--chat-glass-filter, blur(14px) saturate(115%));
+      backdrop-filter: var(--chat-glass-filter, blur(14px) saturate(115%));
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .findBar {
+    --chat-glass-strength: 100%;
+    --chat-glass-filter: none;
+  }
+}
+
+.scrollToBottom {
+  position: absolute;
+  inset-block-start: -1rem;
+  inset-inline-end: 50%;
+  translate: 50% 0;
+  transform: translateY(-100%);
+  z-index: calc(var(--sc-z-header) + var(--sc-z-sticky));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 0 solid currentColor;
+  border-radius: 9999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  cursor: pointer;
+  transition: opacity 150ms var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .scrollToBottom {
+    transition: none;
+  }
+}
+
+.scrollToBottomChip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 2px 4px -1px rgb(0 0 0 / 8%);
+  pointer-events: none;
+  transition: background-color 150ms var(--ease-out);
+}
+.scrollToBottom:not(:disabled):is(:hover, :focus-visible) .scrollToBottomChip {
+  background: var(--overlay);
+}
+.scrollToBottom:not(:disabled):active .scrollToBottomChip {
+  background: var(--default-hover);
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .scrollToBottom {
+    inset-block-start: calc(-1 * 0.625rem);
+    inline-size: var(--sc-control-touch);
+    block-size: var(--sc-control-touch);
+  }
+}
+.scrollToBottom:disabled {
+  visibility: visible;
+  opacity: 0;
+  pointer-events: none;
+  cursor: default;
+}
+
+.virtualTranscript {
+  position: relative;
+  width: 100%;
+}
+.virtualRow {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 47.999em) {
+  .threadHeader {
+    display: none;
+  }
+  .thread .footer:not([data-empty]) {
+    padding-block-end: max(0.75rem, env(safe-area-inset-bottom));
+  }
+  .thread .assistantMessage .markdown:has(+ [data-activity-id]) {
+    margin-block-end: 0.25rem;
+  }
+  .thread .assistantMessage [data-activity-id] + .markdown {
+    margin-block-start: 0.25rem;
+  }
+  .thread .message[data-author='user'] .bottom > time {
+    display: none;
+  }
+  .thread {
+    --chat-overlap: calc(var(--sc-chat-bar-height) + env(safe-area-inset-top));
+  }
+  .transcript {
+    width: min(calc(100% - 32px), var(--sc-content-width));
+  }
+  .footer {
+    width: min(calc(100% - 32px), var(--sc-content-width));
+  }
+  .footer {
+    padding-block-end: max(1rem, env(safe-area-inset-bottom));
+  }
+  .thread .figureCard {
+    border-radius: var(--radius-xl);
+  }
+  .viewport {
+    scrollbar-gutter: auto;
+    scrollbar-width: none;
+  }
+  .viewport[data-empty] {
+    justify-content: flex-end;
+    gap: 0;
+    padding: 0;
+  }
+  .home {
+    flex: 1 0 auto;
+    padding-block: 0.5rem clamp(3rem, 25dvh, 13rem);
+  }
+  .homeGreeting {
+    --greeting-size: 1.5rem;
+    max-width: 100%;
+  }
+  .homeTitle {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font-family: inherit;
+  }
+  .composerIconButton[aria-expanded='true']::before {
+    background: var(--default);
+  }
+  .guestHome {
+    padding-block: 1rem;
+  }
+  .transcript {
+    padding-block-start: 2rem;
+  }
+  .transcript > .message ~ .message[data-author='assistant'],
+  .virtualRow:not([data-index='0']) .message[data-author='assistant'] {
+    margin-block-start: 1rem;
+  }
+  .transcript > .message ~ .message[data-author='user'],
+  .virtualRow:not([data-index='0']) .message[data-author='user'] {
+    margin-block-start: 2.5rem;
+  }
+  .userMessage {
+    font-size: 1rem;
+  }
+  .assistantMessage .markdown:not([data-rich-text]) {
+    font-size: 1rem;
+  }
+  .message[data-author='user'] .bottom {
+    padding-block: 0;
+  }
+  .waiting {
+    min-height: var(--sc-control-touch);
+  }
+  .attachmentList {
+    padding: 8px 8px 3px;
+    scrollbar-width: none;
+  }
+  .attachmentCard .attachmentRemove {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    top: -8px;
+    inset-inline-end: -8px;
+    clip-path: circle(50%);
+  }
+  .composer .input {
+    align-self: start;
+    min-height: 26px;
+    padding-block: 0;
+  }
+  .composerChip {
+    min-height: var(--sc-control-touch);
+    font-size: 0.875rem;
+  }
+  /* One rung and one type size across the phone control row: the compact
+     desktop learning chip joins the same 44px/14px standard. */
+  .composerContext > button {
+    max-width: 100%;
+  }
+  /* Give the mode label room to shrink without pushing its clear action outside the chip. */
+  @container compose (max-width: 21rem) {
+    .composerContext > button {
+      padding-inline: 0.5rem;
+    }
+  }
+  /* Chips absorb overflow through their own ellipsis and horizontal scroll;
+     their 44px touch rows collapse to the same 32px visual rung. */
+  .composerContext {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mobileSettingsTrigger > span {
+    min-width: 0;
+    color: inherit;
+  }
+  .mobileSettingsTrigger .composerModelText {
+    min-height: 36px;
+    padding-inline: 12px;
+    background: transparent;
+  }
+  .mobileSettingsTrigger .composerModelMode {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .footer[data-empty] {
+    padding-block: 0 max(1.5rem, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .queueBanner {
+    animation: none;
+  }
+  .bottom,
+  .composer,
+  .mobileSettingsTrigger,
+  .actions,
+  .sendButton,
+  .codeAction,
+  .vizTab,
+  .sourceLink,
+  .surfaceAccordionItem > summary::after {
+    transition: none;
+  }
+  .message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after {
+    transition: none;
+  }
+}

@@ -1,7 +1,7 @@
 import { Button as HeroButton } from '@heroui/react/button';
 
 import { Alert } from '../../../ui/Alert';
-import { Button } from '../../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { Input } from '../../../ui/Fields';
 
 import { useQueryClient } from '@tanstack/react-query';
@@ -318,14 +318,13 @@ function PdfReader({
       >
         <div className={styles.group}>
           <Button
-            color="secondary"
             variant="ghost"
             size="lg"
-            uniform
-            title={previous}
+            isIconOnly
             aria-label={previous}
-            disabled={page <= 1}
+            isDisabled={page <= 1}
             onClick={() => setPage(page - 1)}
+            render={(attributes) => <button {...attributes} title={previous} />}
           >
             <ChevronLeftIcon size={18} />
           </Button>
@@ -376,28 +375,26 @@ function PdfReader({
             </span>
           )}
           <Button
-            color="secondary"
             variant="ghost"
             size="lg"
-            uniform
-            title={next}
+            isIconOnly
             aria-label={next}
-            disabled={page >= pages}
+            isDisabled={page >= pages}
             onClick={() => setPage(page + 1)}
+            render={(attributes) => <button {...attributes} title={next} />}
           >
             <ChevronRightIcon size={18} />
           </Button>
         </div>
         <div className={styles.group}>
           <Button
-            color="secondary"
             variant="ghost"
             size="lg"
-            uniform
-            title={zoomOut}
+            isIconOnly
             aria-label={zoomOut}
-            disabled={!pages || !zoomIndex}
+            isDisabled={!pages || !zoomIndex}
             onClick={() => setZoomIndex(zoomIndex - 1)}
+            render={(attributes) => <button {...attributes} title={zoomOut} />}
           >
             <MinusIcon size={18} />
           </Button>
@@ -405,14 +402,13 @@ function PdfReader({
             {Math.round(100 * zoom)}%
           </span>
           <Button
-            color="secondary"
             variant="ghost"
             size="lg"
-            uniform
-            title={zoomIn}
+            isIconOnly
             aria-label={zoomIn}
-            disabled={!pages || zoomIndex === zoomSteps.length - 1}
+            isDisabled={!pages || zoomIndex === zoomSteps.length - 1}
             onClick={() => setZoomIndex(zoomIndex + 1)}
+            render={(attributes) => <button {...attributes} title={zoomIn} />}
           >
             <PlusIcon size={18} />
           </Button>

@@ -5,7 +5,7 @@ import { settingFields } from './settingFields';
 import styles from './settings.module.css';
 import { useState } from 'react';
 
-import { Button } from '../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { Alert } from '../../ui/Alert';
 import { Input, Textarea } from '../../ui/Fields';
 import { Switch } from '../../ui/ChoiceControls';
@@ -125,11 +125,12 @@ export function MemorySettingsSection() {
           </div>
           <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
             <Button
-              variant={value.trim() ? 'filled' : 'subtle'}
-              loading={addMemory.isPending}
-              disabled={!value.trim()}
+              variant={value.trim() ? 'primary' : 'ghost'}
+              isPending={addMemory.isPending}
+              isDisabled={!value.trim()}
               onClick={submit}
             >
+              {addMemory.isPending ? <HeroSpinner size="sm" color="current" /> : null}
               {t({ en: 'Add memory', zh: '添加记忆' })}
             </Button>
           </div>
@@ -213,12 +214,12 @@ export function MemorySettingsSection() {
                     <ActionHint label={t({ en: 'Delete memory', zh: '删除记忆' })}>
                       <IconButton
                         compact
-                        color="red"
+                        variant="danger-soft"
                         className={styles.quietDanger}
-                        aria-label={t({ en: 'Delete memory', zh: '删除记忆' })}
+                        label={t({ en: 'Delete memory', zh: '删除记忆' })}
                         aria-describedby={`memory-${memory.id}`}
-                        loading={deleteMemory.isPending && deleteMemory.variables === memory.id}
-                        disabled={busy}
+                        isPending={deleteMemory.isPending && deleteMemory.variables === memory.id}
+                        isDisabled={busy}
                         onClick={() => {
                           setActionError(null);
                           deleteMemory.mutate(memory.id, {

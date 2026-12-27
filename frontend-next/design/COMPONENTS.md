@@ -5,7 +5,7 @@ real owners; it does not require reimplementing an upstream control.
 
 | Need | Existing owner / preferred API |
 | --- | --- |
-| Text command, download link | HeroUI Button and the shared React Router link in `app/ui/Button.tsx` |
+| Text command, download link | Import HeroUI Button directly. Use `ButtonLink` in `app/ui/Button.tsx` for navigation or downloads styled with HeroUI's `buttonVariants`. |
 | Icon command | `app/ui/IconButton.tsx` + `app/ui/icons.tsx` (named role) |
 | Action hint | HeroUI Tooltip through `app/ui/ActionHint.tsx`. Keep an accessible name on the trigger. |
 | Loading / busy indicator | `app/ui/Spinner.tsx` — pass a localized `label`; omit it only beside visible status text |

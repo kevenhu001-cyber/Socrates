@@ -86,24 +86,13 @@ const dataBootstrap = `(() => {
         if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
         var r = parseInt(h.substr(0, 2), 16) / 255, g = parseInt(h.substr(2, 2), 16) / 255, b = parseInt(h.substr(4, 2), 16) / 255;
         var L = ((Math.max(r, g, b) + Math.min(r, g, b)) / 2) * 100;
-        var page, raised, surface, control;
-        if (!dark) {
-          page = L;
-          if (L >= 95) { raised = 96; surface = 88; control = 76; }
-          else { raised = Math.min(L + 4, 97); surface = Math.max(L - 6, 3); control = Math.max(L - 14, 0); }
-        } else {
-          page = L;
-          if (L <= 5) { raised = 8; surface = 14; control = 22; }
-          else { raised = Math.min(L + 3.5, 95); surface = Math.max(L - 2.7, 0); control = Math.max(L - 6.7, 0); }
-        }
+        var page = dark ? Math.min(L, 10) : Math.max(L, 90);
         var gy = function (v) { return 'hsl(0 0% ' + Math.round(v) + '%)'; };
         var vars = {
-          '--background': gy(page), '--surface': gy(raised), '--overlay': gy(raised),
-          '--sc-composer-bg': gy(control), '--surface-secondary': gy(surface),
-          '--sc-phone-chat': gy(page),
-          '--sc-phone-sheet': gy(raised), '--sc-phone-control': gy(surface),
-          '--sc-phone-card': gy(raised), '--sc-phone-drawer': gy(surface),
-          '--sc-phone-backdrop': gy(surface),
+          '--background': gy(page),
+          '--surface': gy(dark ? page + 9 : page + 3),
+          '--surface-secondary': gy(dark ? page + 13.7 : page - 1.8),
+          '--overlay': gy(dark ? page + 9 : page + 3),
         };
         for (var k in vars) document.documentElement.style.setProperty(k, vars[k]);
         document.documentElement.dataset.customCanvas = 'true';

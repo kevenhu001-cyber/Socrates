@@ -175,10 +175,10 @@ function ConnectorRow({
       </HeroButton>
       <IconButton
         className={styles.rowAction}
-        loading={connecting || refreshing}
+        isPending={connecting || refreshing}
         onClick={action.activate}
-        aria-label={action.label}
-        title={action.label}
+        label={action.label}
+        tooltip={action.label}
       >
         <action.Icon />
       </IconButton>

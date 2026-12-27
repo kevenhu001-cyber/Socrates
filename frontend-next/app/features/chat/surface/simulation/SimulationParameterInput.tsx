@@ -43,7 +43,7 @@ export default function SimulationParameterInput({
   return (
     <div
       className={['flex', styles.inputGroup].filter(Boolean).join(' ')}
-      style={{ gap: 'var(--sc-sp-1)', alignItems: 'baseline', flexWrap: 'wrap' }}
+      style={{ gap: '0.25rem', alignItems: 'baseline', flexWrap: 'wrap' }}
     >
       <TextInput
         className={styles.numberInput}

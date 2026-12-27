@@ -290,8 +290,8 @@ export default function SentImageLightbox({
               ref={closeButton}
               data-autofocus
               className={styles.circle}
-              title={close}
-              aria-label={close}
+              tooltip={close}
+              label={close}
               onClick={onClose}
             >
               <XmarkIcon size={19} />
@@ -303,8 +303,8 @@ export default function SentImageLightbox({
           {index > 0 && (
             <IconButton
               className={`${styles.circle} ${styles.previous}`}
-              title={previous}
-              aria-label={previous}
+              tooltip={previous}
+              label={previous}
               onClick={() => select(index - 1)}
             >
               <ChevronLeftIcon size={22} />
@@ -313,8 +313,8 @@ export default function SentImageLightbox({
           {index < images.length - 1 && (
             <IconButton
               className={`${styles.circle} ${styles.next}`}
-              title={next}
-              aria-label={next}
+              tooltip={next}
+              label={next}
               onClick={() => select(index + 1)}
             >
               <ChevronRightIcon size={22} />

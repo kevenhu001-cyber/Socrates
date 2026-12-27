@@ -383,9 +383,9 @@ export function FindInConversation({
       <div className={styles.findActions}>
         <IconButton
           compact
-          disabled={!matchCount || historyStatus === 'loading'}
-          aria-label={t({ en: 'Previous match', zh: '上一处' })}
-          title={t({ en: 'Previous match', zh: '上一处' })}
+          isDisabled={!matchCount || historyStatus === 'loading'}
+          label={t({ en: 'Previous match', zh: '上一处' })}
+          tooltip={t({ en: 'Previous match', zh: '上一处' })}
           onKeyDown={handleKeyDown}
           onClick={() => moveMatch(-1)}
         >
@@ -393,9 +393,9 @@ export function FindInConversation({
         </IconButton>
         <IconButton
           compact
-          disabled={!matchCount || historyStatus === 'loading'}
-          aria-label={t({ en: 'Next match', zh: '下一处' })}
-          title={t({ en: 'Next match', zh: '下一处' })}
+          isDisabled={!matchCount || historyStatus === 'loading'}
+          label={t({ en: 'Next match', zh: '下一处' })}
+          tooltip={t({ en: 'Next match', zh: '下一处' })}
           onKeyDown={handleKeyDown}
           onClick={() => moveMatch(1)}
         >
@@ -403,8 +403,8 @@ export function FindInConversation({
         </IconButton>
         <IconButton
           compact
-          aria-label={t({ en: 'Close find', zh: '关闭查找' })}
-          title={t({ en: 'Close find', zh: '关闭查找' })}
+          label={t({ en: 'Close find', zh: '关闭查找' })}
+          tooltip={t({ en: 'Close find', zh: '关闭查找' })}
           onKeyDown={handleKeyDown}
           onClick={onClose}
         >

@@ -24,7 +24,7 @@
   align-items: center;
   min-width: 0;
   min-height: 18rem;
-  padding: var(--sc-sp-6) var(--sc-sp-5);
+  padding: 1.5rem 1.25rem;
   overflow: hidden;
   border-start-start-radius: var(--radius-xl);
   border-end-start-radius: var(--radius-xl);
@@ -42,7 +42,7 @@
 
 .connectors path {
   fill: none;
-  stroke: var(--sc-line-strong);
+  stroke: var(--focus);
   stroke-width: 1.5px;
   stroke-linecap: round;
   opacity: 0.7;
@@ -59,35 +59,35 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: var(--sc-sp-3);
+  gap: 0.75rem;
 }
 
 .leftSide {
   align-items: flex-start;
-  padding-inline-end: var(--sc-sp-5);
+  padding-inline-end: 1.25rem;
 }
 
 .rightSide {
   align-items: flex-end;
-  padding-inline-start: var(--sc-sp-5);
+  padding-inline-start: 1.25rem;
 }
 
 .center {
   display: flex;
   justify-content: center;
-  padding-inline: var(--sc-sp-2);
+  padding-inline: 0.5rem;
 }
 
 .topicNode {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--sc-sp-0-5);
+  gap: 0.125rem;
   max-width: 15rem;
   min-width: 8rem;
-  padding: var(--sc-sp-3) var(--sc-sp-5);
+  padding: 0.75rem 1.25rem;
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-pill);
+  border-radius: 999px;
   background: var(--surface);
   box-shadow: var(--surface-shadow);
   text-align: center;
@@ -96,16 +96,16 @@
 .topicTitle {
   min-width: 0;
   color: var(--foreground);
-  font-size: var(--sc-fs-base);
-  font-weight: var(--sc-weight-medium);
-  line-height: var(--sc-leading-snug);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.375;
   overflow-wrap: anywhere;
 }
 
 .topicMeta {
   color: var(--muted);
-  font-size: var(--sc-fs-xs);
-  line-height: var(--sc-leading-snug);
+  font-size: 0.75rem;
+  line-height: 1.375;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -113,30 +113,30 @@
 .branch {
   display: inline-flex;
   align-items: center;
-  gap: var(--sc-sp-2);
+  gap: 0.5rem;
   max-width: 100%;
   min-width: 0;
-  min-height: var(--sc-control);
-  padding: var(--sc-sp-2) var(--sc-sp-3);
+  min-height: 2.25rem;
+  padding: 0.5rem 0.75rem;
   border: 1px solid var(--separator);
-  border-radius: var(--sc-radius-pill);
+  border-radius: 999px;
   background: var(--surface);
   color: var(--foreground);
   font: inherit;
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-regular);
-  line-height: var(--sc-leading-snug);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.375;
   text-align: start;
   cursor: pointer;
   transition:
-    background-color var(--sc-motion-fast) var(--ease-out),
-    border-color var(--sc-motion-fast) var(--ease-out),
-    box-shadow var(--sc-motion-fast) var(--ease-out),
-    color var(--sc-motion-fast) var(--ease-out);
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    color 150ms var(--ease-out);
 }
 
 .branch:hover {
-  border-color: var(--sc-line-strong);
+  border-color: var(--focus);
 }
 
 .branch[data-related] {
@@ -144,9 +144,9 @@
 }
 
 .branch[aria-current='true'] {
-  border-color: var(--sc-data-1);
+  border-color: var(--sc-chart-primary);
   box-shadow: var(--surface-shadow);
-  font-weight: var(--sc-weight-medium);
+  font-weight: 500;
 }
 
 .branch:focus-visible,
@@ -170,8 +170,8 @@
   flex: none;
   width: 8px;
   height: 8px;
-  border-radius: var(--sc-radius-circle);
-  background: var(--sc-line-strong);
+  border-radius: 50%;
+  background: var(--focus);
 }
 
 .statusDot[data-status='internalized'] {
@@ -187,9 +187,9 @@
 .detail {
   display: flex;
   flex-direction: column;
-  gap: var(--sc-sp-3);
+  gap: 0.75rem;
   min-width: 0;
-  padding: var(--sc-sp-5);
+  padding: 1.25rem;
   border-inline-start: 1px solid var(--separator);
 }
 
@@ -197,7 +197,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sc-sp-1-5) var(--sc-sp-2);
+  gap: 0.375rem 0.5rem;
   min-width: 0;
 }
 
@@ -205,23 +205,23 @@
   min-width: 0;
   margin: 0;
   color: var(--foreground);
-  font-size: var(--sc-fs-lg);
-  font-weight: var(--sc-weight-medium);
-  line-height: var(--sc-leading-snug);
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.375;
   overflow-wrap: anywhere;
 }
 
 .detailMeta {
   color: var(--muted);
-  font-size: var(--sc-fs-xs);
-  line-height: var(--sc-leading-snug);
+  font-size: 0.75rem;
+  line-height: 1.375;
   font-variant-numeric: tabular-nums;
 }
 
 .detailBody {
   color: var(--foreground);
-  font-size: var(--sc-fs-md);
-  line-height: var(--sc-leading-prose);
+  font-size: 0.875rem;
+  line-height: 1.625;
   overflow-wrap: anywhere;
 }
 
@@ -230,34 +230,34 @@
 }
 
 .detailBody :where(p + p) {
-  margin-block-start: var(--sc-sp-2);
+  margin-block-start: 0.5rem;
 }
 
 .detailNote,
 .detailEvidence {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sc-sp-1) var(--sc-sp-2);
+  gap: 0.25rem 0.5rem;
   margin: 0;
-  padding-block-start: var(--sc-sp-2);
+  padding-block-start: 0.5rem;
   border-block-start: 1px solid var(--separator);
   color: var(--muted);
-  font-size: var(--sc-fs-sm);
-  line-height: var(--sc-leading-snug);
+  font-size: 0.875rem;
+  line-height: 1.375;
   overflow-wrap: anywhere;
 }
 
 .detailNote strong,
 .detailEvidence strong {
   color: var(--foreground);
-  font-weight: var(--sc-weight-medium);
+  font-weight: 500;
 }
 
 .relations {
   display: grid;
-  gap: var(--sc-sp-1);
+  gap: 0.25rem;
   min-width: 0;
-  padding-block-start: var(--sc-sp-2);
+  padding-block-start: 0.5rem;
   border-block-start: 1px solid var(--separator);
 }
 
@@ -271,7 +271,7 @@
   gap: 2px;
   width: 100%;
   min-width: 0;
-  padding: var(--sc-sp-1-5) var(--sc-sp-2);
+  padding: 0.375rem 0.5rem;
   border: 0;
   border-radius: var(--radius);
   background: transparent;
@@ -279,7 +279,7 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
-  transition: background-color var(--sc-motion-fast) var(--ease-out);
+  transition: background-color 150ms var(--ease-out);
 }
 
 .relationButton:is(:hover, :focus-visible):not(:disabled) {
@@ -292,48 +292,48 @@
 
 .relationHead {
   color: var(--foreground);
-  font-size: var(--sc-fs-sm);
-  font-weight: var(--sc-weight-medium);
-  line-height: var(--sc-leading-snug);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.375;
 }
 
 .relationKind {
   color: var(--muted);
-  font-weight: var(--sc-weight-regular);
+  font-weight: 400;
 }
 
 .relationWhy {
   color: var(--muted);
-  font-size: var(--sc-fs-xs);
-  line-height: var(--sc-leading-snug);
+  font-size: 0.75rem;
+  line-height: 1.375;
 }
 
 .detailActions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sc-sp-2);
+  gap: 0.5rem;
   margin-block-start: auto;
-  padding-block-start: var(--sc-sp-2);
+  padding-block-start: 0.5rem;
 }
 
 .detailAction {
-  min-height: var(--sc-control);
+  min-height: 2.25rem;
   border-radius: var(--field-radius);
 }
 .detailLink {
   display: inline-flex;
   align-items: center;
-  gap: var(--sc-sp-1);
-  min-height: var(--sc-control-small);
-  padding-inline: var(--sc-sp-2);
+  gap: 0.25rem;
+  min-height: 2rem;
+  padding-inline: 0.5rem;
   border-radius: var(--radius);
   color: var(--muted);
-  font-size: var(--sc-fs-md);
+  font-size: 0.875rem;
   text-decoration: none;
   transition:
-    background-color var(--sc-motion-fast) var(--ease-out),
-    color var(--sc-motion-fast) var(--ease-out);
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
 }
 
 .detailLink:hover {
@@ -369,8 +369,8 @@
 @media (max-width: 47.999em) {
   .map {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--sc-sp-2);
-    padding: var(--sc-sp-4);
+    gap: 0.5rem;
+    padding: 1rem;
     overflow: visible;
   }
 
@@ -381,7 +381,7 @@
   .center {
     order: -1;
     padding-inline: 0;
-    padding-block-end: var(--sc-sp-2);
+    padding-block-end: 0.5rem;
   }
 
   .side {
@@ -397,7 +397,7 @@
   .branch {
     width: 100%;
     min-height: var(--sc-control-touch);
-    padding-inline: var(--sc-sp-3);
+    padding-inline: 0.75rem;
   }
 
   .branchName {
@@ -405,18 +405,18 @@
   }
 
   .detail {
-    padding: var(--sc-sp-4);
+    padding: 1rem;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .connectors path {
     stroke-dasharray: 1;
-    animation: mindmap-line var(--sc-motion-reveal) var(--ease-out) backwards;
+    animation: mindmap-line 420ms var(--ease-out) backwards;
   }
 
   .detail {
-    animation: global(sc-fade-in) var(--sc-motion-fast) var(--ease-out);
+    animation: global(sc-fade-in) 150ms var(--ease-out);
   }
 }
 

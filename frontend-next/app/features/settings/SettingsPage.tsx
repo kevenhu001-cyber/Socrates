@@ -1,6 +1,7 @@
 import { settingFields } from './settingFields';
 
 import { ButtonLink } from '../../ui/Button';
+import { Avatar } from '@heroui/react/avatar';
 import { SearchField } from '@heroui/react/search-field';
 
 import { useMediaQuery } from '@mantine/hooks';
@@ -28,6 +29,7 @@ import { ModelsSettingsSection } from './ModelsSettingsSection';
 import { NotificationSettingsSection } from './NotificationSettingsSection';
 import { PermissionsSettingsSection } from './PermissionsSettingsSection';
 import { PersonalizationSettingsSection } from './PersonalizationSettingsSection';
+import { useAccountQuery } from './settings.queries';
 import { isSettingsSection, type SettingsSectionId } from './settings.types';
 import styles from './settings.module.css';
 
@@ -148,6 +150,7 @@ const sections = groups.flatMap((group) => group.sections);
 
 export default function SettingsPage() {
   const t = useLanguage();
+  const { data: account } = useAccountQuery();
   const navigate = useNavigate();
   const location = useLocation();
   const { section } = useParams<{ section?: string }>();
@@ -200,8 +203,14 @@ export default function SettingsPage() {
   }
   const { View } = detail;
   const closeLabel = t({ en: 'Close settings', zh: '关闭设置' });
-  const detailTitle =
-    active === 'general' && !mobile ? t({ en: 'General', zh: '外观' }) : t(detail.label);
+  const detailTitle = t(detail.label);
+  const accountName = account?.user.displayName?.trim();
+  const accountInitials = accountName
+    ?.split(/\s+/)
+    .slice(0, 2)
+    .map((word) => [...word][0])
+    .join('')
+    .toLocaleUpperCase();
   const pageTitle = (
     <h1 id="settings-heading" ref={heading} tabIndex={-1}>
       {index ? title : detailTitle}
@@ -259,7 +268,6 @@ export default function SettingsPage() {
             as={Link}
             to={index ? returnTo : '/settings'}
             state={location.state}
-            color="secondary"
             variant="ghost"
             size="md"
             className={styles.back}
@@ -322,6 +330,15 @@ export default function SettingsPage() {
             <SearchField.ClearButton aria-label={clearLabel} />
           </SearchField.Group>
         </SearchField>
+        {!mobile && !needle && accountName && (
+          <Link className={styles.profileLink} to="/settings/account" state={resultState()}>
+            <Avatar size="sm" aria-hidden>
+              <Avatar.Fallback>{accountInitials}</Avatar.Fallback>
+            </Avatar>
+            <span className={styles.profileName}>{accountName}</span>
+            <ChevronRightIcon size={14} aria-hidden />
+          </Link>
+        )}
         {groups.map(({ label, sections: items }) => {
           const visible = results.filter((result) => items.some((item) => item.id === result.id));
           if (!visible.length) return null;

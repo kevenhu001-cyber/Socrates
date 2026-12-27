@@ -7,7 +7,14 @@ import { Card } from '@heroui/react/card';
 import { Badge } from '../../ui/Status';
 import { Menu } from '../../ui/Menu';
 import { IconButton } from '../../ui/IconButton';
-import { ChevronDownIcon, EllipsisIcon, PauseIcon, PencilIcon, PlayIcon, TrashIcon } from '../../ui/icons';
+import {
+  ChevronDownIcon,
+  EllipsisIcon,
+  PauseIcon,
+  PencilIcon,
+  PlayIcon,
+  TrashIcon,
+} from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { formatDateTime, isTaskActive, taskStatusColor } from './tasks.utils';
 import type { ScheduledTask } from './tasks.types';
@@ -83,9 +90,12 @@ export function TaskRow({
 
   return (
     <Card className={directory.row}>
-      <div className="flex gap-4" style={{ alignItems: "flex-start", justifyContent: "space-between", flexWrap: "nowrap" }}>
-        <div className="flex flex-col" style={{ gap: 4, ...({ flex: 1, minWidth: 0 }) }}>
-          <div className="flex items-center flex-wrap" style={{ gap: "0.5rem" }}>
+      <div
+        className="flex gap-4"
+        style={{ alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'nowrap' }}
+      >
+        <div className="flex flex-col" style={{ gap: 4, ...{ flex: 1, minWidth: 0 } }}>
+          <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
             <Typography.Paragraph size="sm" style={{ fontWeight: 600 }}>
               {task.title}
             </Typography.Paragraph>
@@ -100,14 +110,31 @@ export function TaskRow({
           </div>
           {task.prompt ? (
             <div>
-              <Typography.Paragraph size="sm" color="muted" style={{ display: "-webkit-box", overflow: "hidden", WebkitBoxOrient: "vertical", WebkitLineClamp: promptExpanded ? undefined : 2 }} id={promptId}>
+              <Typography.Paragraph
+                size="sm"
+                color="muted"
+                style={{
+                  display: '-webkit-box',
+                  overflow: 'hidden',
+                  WebkitBoxOrient: 'vertical',
+                  WebkitLineClamp: promptExpanded ? undefined : 2,
+                }}
+                id={promptId}
+              >
                 {task.prompt}
               </Typography.Paragraph>
               {longPrompt ? (
-                <HeroButton variant="ghost" type="button" className={directory.inlineDisclosure}
-                  aria-expanded={promptExpanded} aria-controls={promptId}
-                  onPress={() => setPromptExpanded((expanded) => !expanded)}>
-                  {promptExpanded ? t({ en: 'Show less', zh: '收起' }) : t({ en: 'Show more', zh: '展开全文' })}
+                <HeroButton
+                  variant="ghost"
+                  type="button"
+                  className={directory.inlineDisclosure}
+                  aria-expanded={promptExpanded}
+                  aria-controls={promptId}
+                  onPress={() => setPromptExpanded((expanded) => !expanded)}
+                >
+                  {promptExpanded
+                    ? t({ en: 'Show less', zh: '收起' })
+                    : t({ en: 'Show more', zh: '展开全文' })}
                   <ChevronDownIcon size={13} aria-hidden />
                 </HeroButton>
               ) : null}
@@ -117,19 +144,20 @@ export function TaskRow({
             {details.join(' · ')}
           </Typography.Paragraph>
         </div>
-        <div className="flex items-center" style={{ gap: 4, flexWrap: "nowrap" }}>
-            <IconButton
-              title={t({ en: 'Run now', zh: '立即运行' })}
-              aria-label={t({ en: 'Run now', zh: '立即运行' })}
-              loading={running}
-              onClick={() => onRun(task)}
-            >
-              <PlayIcon size={16} />
-            </IconButton>
+        <div className="flex items-center" style={{ gap: 4, flexWrap: 'nowrap' }}>
+          <IconButton
+            tooltip={t({ en: 'Run now', zh: '立即运行' })}
+            label={t({ en: 'Run now', zh: '立即运行' })}
+            isPending={running}
+            onClick={() => onRun(task)}
+          >
+            <PlayIcon size={16} />
+          </IconButton>
           <Menu position="bottom-end">
             <Menu.Target>
               <IconButton
-                aria-label={t({ en: `More actions for ${task.title}`, zh: `${task.title}的更多操作` })}>
+                label={t({ en: `More actions for ${task.title}`, zh: `${task.title}的更多操作` })}
+              >
                 <EllipsisIcon size={18} />
               </IconButton>
             </Menu.Target>
@@ -137,12 +165,21 @@ export function TaskRow({
               <Menu.Item leftSection={<PencilIcon size={16} />} onClick={() => onEdit(task)}>
                 {t({ en: 'Edit task', zh: '编辑任务' })}
               </Menu.Item>
-              <Menu.Item leftSection={active ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
-                disabled={toggling} onClick={() => onToggle(task, active)}>
-                {active ? t({ en: 'Pause task', zh: '暂停任务' }) : t({ en: 'Resume task', zh: '恢复任务' })}
+              <Menu.Item
+                leftSection={active ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
+                disabled={toggling}
+                onClick={() => onToggle(task, active)}
+              >
+                {active
+                  ? t({ en: 'Pause task', zh: '暂停任务' })
+                  : t({ en: 'Resume task', zh: '恢复任务' })}
               </Menu.Item>
               <Menu.Divider />
-              <Menu.Item color="red" leftSection={<TrashIcon size={16} />} onClick={() => onDelete(task)}>
+              <Menu.Item
+                color="red"
+                leftSection={<TrashIcon size={16} />}
+                onClick={() => onDelete(task)}
+              >
                 {t({ en: 'Delete task', zh: '删除任务' })}
               </Menu.Item>
             </Menu.Dropdown>

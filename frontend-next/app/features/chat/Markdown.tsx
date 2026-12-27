@@ -379,8 +379,8 @@ function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>
           <IconButton
             compact
             className={styles.tableAction}
-            aria-label={copyLabel}
-            title={copyLabel}
+            label={copyLabel}
+            tooltip={copyLabel}
             data-copy-status={status}
             onClick={copyTable}
           >
@@ -389,8 +389,8 @@ function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>
           <IconButton
             compact
             className={styles.tableAction}
-            aria-label={expandLabel}
-            title={expandLabel}
+            label={expandLabel}
+            tooltip={expandLabel}
             aria-expanded={expanded}
             aria-haspopup="dialog"
             onClick={() => setExpanded(true)}

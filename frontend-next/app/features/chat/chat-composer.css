@@ -1,0 +1,723 @@
+/* One field owns the outline, editor and action layout in both schemes. */
+
+.composer {
+  --composer-actions: auto minmax(0, 1fr) auto auto auto;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--composer-actions);
+  grid-template-areas: 'input input input input input' 'add model context options send';
+  align-items: center;
+  gap: 0.5rem 0.25rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-3xl);
+  background: var(--field-background);
+}
+
+.composer:has(.attachmentList:not(:empty)) {
+  grid-template-areas:
+    'files files files files files'
+    'input input input input input'
+    'add model context options send';
+}
+
+.composer:focus-within {
+  border-color: var(--focus);
+}
+
+.composer[data-morphing] {
+  overflow: hidden;
+}
+
+.composer[data-dragging] {
+  outline: 2px dashed var(--focus);
+  outline-offset: 2px;
+}
+
+.input {
+  grid-area: input;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 38px;
+  padding: 0.5rem 0.5rem 0;
+  cursor: text;
+}
+
+.input textarea {
+  display: block;
+  width: 100%;
+  min-height: 1.625rem;
+  max-height: clamp(2rem, calc(var(--sc-chat-screen, 100dvh) * 0.4), 13rem);
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  resize: none;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.625rem;
+  text-indent: var(--composer-directive-indent, 0px);
+  white-space: pre-wrap;
+}
+
+.input textarea::placeholder {
+  color: var(--field-placeholder);
+}
+
+.input textarea:focus-visible {
+  outline: none;
+}
+
+.addControl {
+  grid-area: add;
+}
+
+.sendControl {
+  grid-area: send;
+}
+
+.composer :is(.addControl, .sendControl, .composerOptions, .composerModel, .composerContext) {
+  min-width: 0;
+  min-height: 0;
+  align-self: center;
+}
+
+.composer .composerContext:empty {
+  display: none;
+}
+
+@media (max-width: 47.999em) {
+  .composer .composerModel {
+    justify-content: flex-end;
+    margin-inline-start: 0;
+  }
+}
+
+.composer :is(.composerIconButton, .dictationButton) {
+  color: var(--muted);
+}
+
+.composer .composerIconButton[aria-expanded='true'] {
+  background-color: var(--default);
+  color: var(--foreground);
+}
+
+.composer .composerIconButton:is(:active, [data-pressed='true']) {
+  transform: none;
+}
+
+.composer :is(.composerIconButton, .dictationButton, .sendButton) {
+  inline-size: 2.25rem;
+  min-inline-size: 2.25rem;
+  block-size: 2.25rem;
+  min-block-size: 2.25rem;
+}
+
+.composer .sendButton:disabled {
+  background-color: var(--default);
+  color: var(--muted);
+}
+
+.composer[data-draft]:not([data-voice]) [data-dictation-trigger] {
+  display: none;
+}
+
+.composer[data-can-expand] .input {
+  padding-inline-start: 0.625rem;
+  padding-inline-end: 2.5rem;
+  max-height: 13rem;
+  overflow-y: auto;
+}
+
+.composer[data-can-expand] .input textarea {
+  max-height: none;
+  overflow-y: visible;
+}
+
+.composer[data-expanded]:not([data-voice]) {
+  height: min(48rem, calc(100dvh - 7.25rem));
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: stretch;
+}
+
+.composer[data-expanded]:has(.attachmentList:not(:empty)) {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.composer[data-expanded] .input {
+  align-content: start;
+  align-self: stretch;
+  max-height: none;
+}
+
+@media (min-width: 48em) {
+  .composer:not([data-layout='stacked'], [data-voice]) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-areas: 'add input context model options send';
+    padding-block: calc(0.5rem - 1px);
+  }
+
+  .composer:not([data-layout='stacked'], [data-voice]):has(.attachmentList:not(:empty)) {
+    grid-template-areas:
+      'files files files files files files'
+      'add input context model options send';
+  }
+
+  .composer:not([data-layout='stacked']) .input {
+    align-self: center;
+    min-height: 0;
+    padding-block: 0;
+  }
+
+  .composer[data-expanded]:not([data-voice]) {
+    height: min(48rem, calc(100dvh - 11.25rem));
+  }
+}
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .composer :is(.composerIconButton, .dictationButton, .sendButton, .composerExpand) {
+    inline-size: var(--sc-control-touch);
+    min-inline-size: var(--sc-control-touch);
+    block-size: var(--sc-control-touch);
+    min-block-size: var(--sc-control-touch);
+  }
+}
+
+@media (forced-colors: active) {
+  .composer {
+    border-color: ButtonBorder;
+  }
+
+  .composer:focus-within {
+    outline: 2px solid Highlight;
+  }
+}
+
+.attachmentList {
+  grid-area: files;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 4px 7px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+
+.attachmentList:empty {
+  display: none;
+}
+
+/* Hidden mirror of the textarea used to count wrapped lines at the inline
+   width while the composer sits in either layout. Width, line-height and
+   first-line indent are written from React; the font inherits the composer
+   chain like the textarea does. */
+.lineProbe {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 1rem;
+}
+
+.input > textarea {
+  grid-area: 1 / 1;
+}
+
+/* Project scope and capability modes are inline metadata at the start of the
+   draft. The textarea's first-line indent is measured from this strip so the
+   draft continues after it like ordinary text. */
+.inlineContext {
+  grid-area: 1 / 1;
+  z-index: 1;
+  align-self: start;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(80%, 24rem);
+  min-width: 0;
+  min-height: 26px;
+  color: var(--link);
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  line-height: 1.625rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.projectPrefix {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.projectPrefix svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.projectPrefix > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.directivePrefix {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 26px;
+  padding: 0 5px 0 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--link) 13%, transparent);
+  color: var(--link);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.625rem;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 150ms var(--ease-out);
+}
+.directivePrefix:hover {
+  background: color-mix(in srgb, var(--link) 20%, transparent);
+}
+.directivePrefix > svg {
+  flex: none;
+  opacity: 0.75;
+}
+.directivePrefixLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.directivePrefix::after {
+  content: '';
+  position: absolute;
+  inset: -9px -4px;
+}
+.directivePrefix:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .directivePrefix {
+    color: LinkText;
+  }
+  .directivePrefix:focus-visible {
+    outline-color: LinkText;
+  }
+  .projectPrefix {
+    color: ButtonText;
+  }
+  .composerModelTrigger:focus-visible .composerModelText {
+    outline: 1px solid ButtonText;
+  }
+}
+.modelPickerHeading {
+  padding: 4px 9px 6px;
+  color: var(--picker-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.pickerModelRow {
+  color: var(--picker-ink);
+  font-weight: 500;
+}
+.menuKbd {
+  flex: none;
+  margin-inline-start: auto;
+}
+.shareActions button {
+  min-height: 2rem;
+}
+.shareLinkRow {
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+}
+.shareLinkRow .openShare {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.25rem;
+  color: var(--foreground);
+  font-size: 0.875rem;
+}
+.openShare svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.composerModel {
+  grid-area: model;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 32px;
+  margin-inline-start: 0.25rem;
+}
+
+.composerOptions {
+  grid-area: options;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  align-self: center;
+  min-width: 0;
+  min-height: 32px;
+  gap: 4px;
+  overflow: visible;
+}
+
+.composerContext {
+  grid-area: context;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  align-self: center;
+  min-width: 0;
+  min-height: 32px;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.composerContext:empty {
+  display: none;
+}
+
+.voiceBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.voiceCanvas {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 32px;
+  margin-inline: 4px;
+  color: var(--foreground);
+  opacity: 0.5;
+  /* Mask gradients use only their alpha channel; color-mix keeps the partial
+     stops out of the structural color palette. */
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in srgb, black 55%, transparent) 5%,
+    black 60%,
+    black 96%,
+    transparent
+  );
+}
+.voiceBar :is(.voiceBarButton, .voiceBarConfirm) {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
+}
+.voiceBar .voiceBarButton {
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.voiceBar button svg {
+  width: 20px;
+  height: 20px;
+}
+.voiceReview {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.voiceBarPending {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+/* Keep the draft mounted while the recording occupies the entire field. */
+.thread .footer .composer[data-voice] {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 7px;
+  border-radius: var(--radius-xl);
+  background: var(--surface-secondary);
+  border-color: transparent;
+}
+.composeArea:has(.composer[data-voice]) .starter,
+.composer[data-voice] > :not(.composerOptions),
+.composer[data-voice] .composerOptions > :not(.voiceBar) {
+  display: none;
+}
+.composer[data-voice] .composerOptions {
+  width: 100%;
+  min-height: 36px;
+}
+
+/* Borderless transparent pills, matching the shipped composer rail. */
+.composerChip {
+  /* Explicit inline padding: button base styles otherwise leave short labels
+     like 分析 touching both edges. */
+  padding-inline: 0.75rem;
+  min-width: 0;
+  min-height: 36px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.contextChip {
+  max-width: 10rem;
+  flex: 0 0 auto;
+}
+/* Smooth mount/unmount for mode-dependent chips: the slot collapses its
+   width instead of popping out, so the composer row reflows gradually. */
+@keyframes chip-slot-in {
+  from {
+    max-width: 0;
+    opacity: 0;
+  }
+}
+
+/* The composer shows effort. Its popover exposes the full model name. */
+.composerModelTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.375;
+  white-space: nowrap;
+}
+.composerModelText {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  min-height: 36px;
+  padding-inline: 0.875rem 0.75rem;
+  border-radius: inherit;
+  background: transparent;
+  transition: background-color 150ms var(--ease-out);
+}
+.composerModelThinking {
+  flex: none;
+  color: inherit;
+}
+.composerModelName {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.composerModelMode {
+  flex: none;
+  color: var(--muted);
+  font-weight: 400;
+}
+.composerModelChevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform 150ms var(--ease-out);
+}
+.composerModelTrigger[aria-expanded='true'] .composerModelChevron {
+  transform: rotate(180deg);
+}
+.composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) .composerModelText {
+  background: var(--fill-hover);
+}
+.effortValueLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.effortHeading {
+  border-top: 1px solid var(--border);
+  margin-top: 0.25rem;
+  padding: 0.75rem 0.5rem 0.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.effortTrack {
+  position: absolute;
+  top: 12px;
+  inset-inline: 12.5%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--focus);
+}
+.effortLabels {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.effortLabels [data-active] {
+  color: var(--foreground);
+  font-weight: 500;
+}
+@media (forced-colors: active) {
+  .effortTrack {
+    background: GrayText;
+  }
+  .effortLabels [data-active] {
+    text-decoration: underline;
+  }
+}
+
+.configureModel {
+  display: block;
+  text-align: center;
+  margin-top: 0.5rem;
+}
+
+.attachmentCard {
+  position: relative;
+  display: flex;
+  flex: none;
+  width: min(100%, 14rem);
+  min-height: 64px;
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--surface) 96%, var(--foreground));
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--foreground);
+}
+
+.attachmentCard :is(button, .attachmentBody) {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.attachmentCard .attachmentBody {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem 2.25rem 0.5rem 0.625rem;
+  text-align: start;
+}
+
+.attachmentCard span.attachmentBody {
+  cursor: default;
+}
+.attachmentCard button.attachmentBody:hover {
+  background: var(--fill-hover);
+}
+.attachmentNote {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.375;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.attachmentCard[data-state='failed'] {
+  width: min(100%, 16rem);
+  box-shadow: inset 0 0 0 1px var(--danger-soft-foreground);
+}
+.attachmentCard[data-state='failed'] .attachmentNote {
+  color: var(--danger-soft-foreground);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.attachmentCard[data-attachment-image] {
+  width: 64px;
+  height: 64px;
+}
+.attachmentCard .attachmentThumb {
+  width: 100%;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.attachmentThumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.attachmentOverlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: var(--sc-media-remove-backdrop);
+  border-radius: inherit;
+}
+
+.attachmentCard .attachmentRemove {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.attachmentRemove svg {
+  box-sizing: content-box;
+  border-radius: 999px;
+  padding: 3px;
+  transition: background-color 150ms var(--ease-out);
+}
+.attachmentRemove:is(:focus-visible, :hover) svg {
+  background: var(--default-hover);
+  color: var(--foreground);
+}
+.attachmentCard[data-attachment-image] .attachmentRemove svg {
+  color: white;
+  background: var(--sc-media-remove);
+}
+.attachmentCard[data-attachment-image] .attachmentRemove:hover svg {
+  background: var(--sc-media-matte);
+}

@@ -8,12 +8,12 @@
   background: var(--surface);
   color: var(--foreground);
   border-inline-start: 1px solid var(--separator);
-  font-size: var(--sc-fs-base);
+  font-size: 1rem;
   container-type: inline-size;
 }
 @media (min-width: 48em) {
   .panel {
-    font-size: var(--sc-fs-body);
+    font-size: 1rem;
   }
   .panel[data-expanded] {
     position: fixed;
@@ -36,13 +36,13 @@
   gap: 6px;
 }
 .panel > .bar {
-  min-height: calc(var(--sc-control) + var(--sc-sp-3));
+  min-height: calc(2.25rem + 0.75rem);
   border-bottom: 1px solid var(--separator);
-  padding: var(--sc-sp-1-5) var(--sc-sp-3) var(--sc-sp-1-5) var(--sc-sp-2-5);
+  padding: 0.375rem 0.75rem 0.375rem 0.625rem;
 }
 .tabs {
   flex: 0 1 auto;
-  gap: var(--sc-sp-1);
+  gap: 0.25rem;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -54,17 +54,17 @@
   flex: 1 1 0;
   max-width: 15rem;
   min-width: 0;
-  min-height: calc(var(--sc-control) - var(--sc-sp-0-5));
-  gap: var(--sc-sp-0-5);
+  min-height: calc(2.25rem - 0.125rem);
+  gap: 0.125rem;
   border-radius: var(--field-radius);
-  padding-inline: var(--sc-sp-2-5) var(--sc-sp-1);
+  padding-inline: 0.625rem 0.25rem;
   transition:
-    background-color var(--sc-motion-fast) var(--ease-out),
-    color var(--sc-motion-fast) var(--ease-out);
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
 }
 .tab > button:last-child {
   opacity: 0;
-  transition: opacity var(--sc-motion-fast) var(--ease-out);
+  transition: opacity 150ms var(--ease-out);
 }
 .tab:is(:hover, :focus-within, [data-active]) > button:last-child {
   opacity: 1;
@@ -98,37 +98,37 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: var(--sc-sp-4);
+  padding: 1rem;
   overflow-wrap: anywhere;
 }
 .directory,
 .home {
   display: flex;
   flex-direction: column;
-  gap: var(--sc-sp-4);
+  gap: 1rem;
   min-width: 0;
 }
 .home {
   width: 100%;
   max-width: 34rem;
   margin-inline: auto;
-  gap: var(--sc-sp-6);
-  padding-block-start: clamp(var(--sc-sp-10), 15vh, calc(var(--sc-sp-12) * 2.25));
+  gap: 1.5rem;
+  padding-block-start: clamp(2.5rem, 15vh, calc(3rem * 2.25));
 }
 .search {
   display: flex;
   align-items: center;
-  gap: var(--sc-sp-2);
+  gap: 0.5rem;
 }
 .notice {
   margin: 0;
-  padding-inline: var(--sc-sp-2-5);
-  color: var(--sc-text-danger);
+  padding-inline: 0.625rem;
+  color: var(--danger);
 }
 .section {
   display: flex;
   flex-direction: column;
-  gap: var(--sc-sp-2);
+  gap: 0.5rem;
   min-width: 0;
 }
 .sectionHead {
@@ -136,32 +136,32 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--sc-sp-1) var(--sc-sp-2);
+  gap: 0.25rem 0.5rem;
   min-width: 0;
-  min-height: var(--sc-control-small);
-  padding-inline: var(--sc-sp-1);
+  min-height: 2rem;
+  padding-inline: 0.25rem;
 }
 .heading {
   display: flex;
   align-items: center;
-  min-height: var(--sc-control-small);
+  min-height: 2rem;
   margin: 0;
   padding-inline: 0;
   color: var(--muted);
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-medium);
-  line-height: var(--sc-leading-normal);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
 }
 .manage {
   display: inline-flex;
   align-items: center;
   flex: none;
-  min-height: var(--sc-control-small);
-  padding-inline: var(--sc-sp-2-5);
+  min-height: 2rem;
+  padding-inline: 0.625rem;
   border-radius: var(--radius);
   color: var(--muted);
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-medium);
+  font-size: 0.875rem;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -172,7 +172,7 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--sc-sp-0-5);
+  gap: 0.125rem;
   min-width: 0;
 }
 .action {
@@ -204,9 +204,9 @@
 }
 .hit {
   display: grid;
-  gap: var(--sc-sp-1);
+  gap: 0.25rem;
   width: 100%;
-  padding: var(--sc-sp-2-5);
+  padding: 0.625rem;
   border: 0;
   border-radius: var(--field-radius);
   background: transparent;
@@ -217,7 +217,7 @@
   overflow-wrap: anywhere;
 }
 .hit strong {
-  font-weight: var(--sc-weight-medium);
+  font-weight: 500;
 }
 .hit small,
 .directory a {
@@ -228,7 +228,7 @@
 }
 .directory article {
   white-space: pre-wrap;
-  line-height: var(--sc-leading-prose);
+  line-height: 1.625;
 }
 /* Connector marks adapt to both colour schemes: near-black glyphs invert on
    dark; every other mark sits on a light tile so saturated-dark logos stay
@@ -248,7 +248,7 @@
 }
 @container (max-width: 390px) {
   .body {
-    padding: var(--sc-sp-3);
+    padding: 0.75rem;
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
@@ -260,7 +260,7 @@
     min-height: var(--sc-control-touch);
   }
   .search input {
-    font-size: var(--sc-fs-base);
+    font-size: 1rem;
   }
 }
 @media (forced-colors: active) {
@@ -275,9 +275,9 @@
   .manage,
   .hit {
     transition:
-      background-color var(--sc-motion-fast) var(--ease-out),
-      color var(--sc-motion-fast) var(--ease-out),
-      border-color var(--sc-motion-fast) var(--ease-out);
+      background-color 150ms var(--ease-out),
+      color 150ms var(--ease-out),
+      border-color 150ms var(--ease-out);
   }
 }
 @media (hover: none), (pointer: coarse) {
@@ -321,10 +321,10 @@
   transform: translate(-50%, -50%);
   width: 18px;
   height: 18px;
-  border-radius: var(--sc-radius-circle);
+  border-radius: 50%;
   border: 2px solid var(--sc-on-saturated);
-  background: var(--sc-data-1);
-  box-shadow: 0 0 0 6px var(--sc-tone-info-soft);
+  background: var(--sc-chart-primary);
+  box-shadow: 0 0 0 6px var(--accent-soft);
   pointer-events: none;
 }
 

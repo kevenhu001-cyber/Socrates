@@ -1,4 +1,4 @@
-import { Button } from '../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { toast } from '../../ui/toast';
 import {
   useEffect,
@@ -942,14 +942,13 @@ export function DictationButton({
         <Button
           type="button"
           variant="ghost"
-          color="secondary"
           size="md"
-          uniform
+          isIconOnly
           className={styles.dictationButton}
           data-dictation-trigger
           aria-label={label}
-          title={label}
           onClick={() => void start()}
+          render={(attributes) => <button {...attributes} title={label} />}
         >
           <ComposerMicIcon />
         </Button>
@@ -977,13 +976,14 @@ export function DictationButton({
       <Button
         type="button"
         variant="ghost"
-        color="secondary"
         size="md"
-        uniform
+        isIconOnly
         className={styles.voiceBarButton}
         aria-label={t({ en: 'Cancel voice input', zh: '取消语音输入' })}
-        title={t({ en: 'Cancel voice input', zh: '取消语音输入' })}
         onClick={cancel}
+        render={(attributes) => (
+          <button {...attributes} title={t({ en: 'Cancel voice input', zh: '取消语音输入' })} />
+        )}
       >
         <XmarkIcon />
       </Button>
@@ -1006,26 +1006,24 @@ export function DictationButton({
           <Button
             type="button"
             variant="ghost"
-            color="secondary"
             size="md"
-            uniform
+            isIconOnly
             className={styles.voiceBarButton}
             aria-label={stopLabel}
-            title={stopLabel}
             onClick={stop}
+            render={(attributes) => <button {...attributes} title={stopLabel} />}
           >
             {review ? <CheckIcon /> : <StopIcon />}
           </Button>
           {onSend && (
             <Button
               type="button"
-              color="primary"
               size="md"
-              uniform
+              isIconOnly
               className={styles.voiceBarConfirm}
               aria-label={sendLabel}
-              title={sendLabel}
               onClick={send}
+              render={(attributes) => <button {...attributes} title={sendLabel} />}
             >
               <ArrowUpIcon />
             </Button>

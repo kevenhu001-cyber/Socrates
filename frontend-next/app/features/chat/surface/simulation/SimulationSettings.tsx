@@ -51,7 +51,7 @@ export default function SimulationSettings({
       <summary>{t({ en: 'Simulation settings', zh: '仿真设置' })}</summary>
       <div
         className={['flex flex-col', panel.surfaceAccordionBody].filter(Boolean).join(' ')}
-        style={{ gap: 'var(--sc-sp-3)' }}
+        style={{ gap: '0.75rem' }}
       >
         {solverControls && (
           <SolverEditor controls={solverControls} solver={solver} onApply={onSolver} />

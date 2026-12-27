@@ -11,7 +11,7 @@
 .paletteText {
   flex: 1;
   min-width: 0;
-  font-size: var(--sc-fs-md);
+  font-size: 0.875rem;
   line-height: 20px;
 }
 
@@ -20,13 +20,13 @@
   margin: 0;
   padding: 10px 24px;
   color: var(--muted);
-  font-size: var(--sc-fs-md);
+  font-size: 0.875rem;
 }
 .paletteEmptyHint {
   display: block;
   margin-block-start: 4px;
   color: var(--muted);
-  font-size: var(--sc-fs-xs);
+  font-size: 0.75rem;
 }
 
 /* Remote matches open with a small section label and a two-line row:
@@ -35,8 +35,8 @@
   margin: 0;
   padding: 8px 24px;
   color: var(--muted);
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-regular);
+  font-size: 0.875rem;
+  font-weight: 400;
   line-height: 20px;
 }
 
@@ -59,12 +59,12 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
   color: var(--muted);
-  font-size: var(--sc-fs-sm);
+  font-size: 0.875rem;
 }
 .paletteHit mark {
   padding: 0 1px;
   border-radius: var(--radius-md);
-  background: var(--sc-nav-active);
+  background: var(--default-hover);
   color: inherit;
 }
 .paletteSheet {
@@ -112,8 +112,8 @@
   padding: 0;
   border: 0;
   border-radius: 0;
-  font-size: var(--sc-fs-base);
-  line-height: var(--sc-leading-normal);
+  font-size: 1rem;
+  line-height: 1.5;
 }
 .paletteInput::placeholder {
   color: var(--muted);

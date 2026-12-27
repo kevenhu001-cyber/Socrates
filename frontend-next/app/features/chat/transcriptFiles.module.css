@@ -1,16 +1,16 @@
 .files {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sc-sp-2-5);
+  gap: 0.625rem;
   width: min(100%, 30rem);
-  margin-block: var(--sc-sp-3-5) var(--sc-sp-1-5);
+  margin-block: 0.875rem 0.375rem;
   min-width: 0;
 }
 
 .files[data-user] {
   width: 22rem;
   max-width: 100%;
-  margin-block: 0 var(--sc-sp-2);
+  margin-block: 0 0.5rem;
   margin-inline-start: auto;
 }
 /* Several generated files share one quiet panel instead of stacking a tower
@@ -40,7 +40,7 @@
   align-items: center;
   position: relative;
   width: min(100%, 30rem);
-  transition: background-color var(--sc-motion-fast) var(--ease-out);
+  transition: background-color 150ms var(--ease-out);
 }
 
 .tile :is(.open, .download) {
@@ -55,7 +55,7 @@
 .tile .open {
   width: 100%;
   text-align: start;
-  padding-inline-end: var(--sc-sp-1);
+  padding-inline-end: 0.25rem;
   background: transparent;
 }
 /* Keep identifying chapter/version text visible without growing an unbounded card. */
@@ -63,7 +63,7 @@
 .tile .open strong[title] {
   display: -webkit-box;
   overflow: hidden;
-  font: var(--sc-weight-medium) var(--sc-fs-md) / var(--sc-leading-snug) var(--sc-font-ui);
+  font: 500 0.875rem / 1.375 var(--font-sans);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   white-space: normal;
@@ -77,7 +77,7 @@
 }
 .filename {
   overflow-wrap: anywhere;
-  font-size: var(--sc-fs-ui);
+  font-size: 1rem;
   color: var(--muted);
 }
 
@@ -86,14 +86,14 @@
   display: grid;
   place-items: center;
   flex: none;
-  margin-inline-end: var(--sc-sp-2);
-  inline-size: var(--sc-control);
-  block-size: var(--sc-control);
-  border-radius: var(--sc-radius-pill);
+  margin-inline-end: 0.5rem;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: 999px;
   color: var(--muted);
   transition:
-    opacity var(--sc-motion-fast) var(--ease-out),
-    background-color var(--sc-motion-fast);
+    opacity 150ms var(--ease-out),
+    background-color 150ms;
 }
 .files:not([data-user]) .tile:not([data-attachment-image]) :is(.download, .downloadGlyph) {
   color: var(--foreground);

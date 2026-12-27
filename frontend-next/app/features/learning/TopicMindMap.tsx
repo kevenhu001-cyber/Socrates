@@ -1,6 +1,6 @@
 import { Button as HeroButton } from '@heroui/react/button';
 
-import { Button } from '../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useLanguage } from '../../lib/language';
@@ -342,10 +342,13 @@ export function TopicMindMap({
               {selected.evidenceMessageId && selected.sessionId && (
                 <Button
                   className={styles.detailAction}
-                  size="compact-sm"
-                  variant="subtle"
+                  size="sm"
+                  variant="ghost"
                   aria-haspopup="dialog"
-                  onClick={(event) => onEvidence(selected, event.currentTarget)}
+                  onClick={(event) => {
+                    if (event.currentTarget instanceof HTMLButtonElement)
+                      onEvidence(selected, event.currentTarget);
+                  }}
                 >
                   {t({ en: 'View this explanation', zh: '查看这次解释' })}
                 </Button>

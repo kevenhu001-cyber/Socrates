@@ -1,4 +1,4 @@
-import { Button } from '../../../ui/Button';
+import { Button } from '@heroui/react/button';
 import {
   createContext,
   useContext,
@@ -64,13 +64,13 @@ export function ExpandableSurface({
             {objectActions}
             {expandable && (
               <Button
-                variant="subtle"
-                size="compact-xs"
+                variant="ghost"
+                size="sm"
                 className={styles.surfaceIconAction}
                 aria-label={expandLabel}
-                title={expandLabel}
                 aria-expanded={expanded}
                 onClick={() => setExpanded((value) => !value)}
+                render={(attributes) => <button {...attributes} title={expandLabel} />}
               >
                 {expanded ? <CollapseIcon size={16} /> : <ExpandIcon size={16} />}
               </Button>

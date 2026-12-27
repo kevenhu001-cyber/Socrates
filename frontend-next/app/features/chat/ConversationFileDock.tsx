@@ -32,7 +32,7 @@ export function ConversationOutputsMenu({
   return (
     <Menu position="bottom-end" width={272} offset={8}>
       <Menu.Target>
-        <IconButton ref={trigger} aria-label={label} title={label}>
+        <IconButton ref={trigger} label={label} tooltip={label}>
           <LibraryIcon size={20} />
         </IconButton>
       </Menu.Target>
@@ -118,8 +118,8 @@ export function ConversationFileDock({
           {canOpenOriginal(file.entry) && (
             <IconButton
               compact
-              aria-label={original}
-              title={original}
+              label={original}
+              tooltip={original}
               onClick={() =>
                 window.open(inlineFileUrl(file.entry.id), '_blank', 'noopener,noreferrer')
               }
@@ -129,13 +129,13 @@ export function ConversationFileDock({
           )}
           <IconButton
             compact
-            aria-label={download}
-            title={download}
+            label={download}
+            tooltip={download}
             onClick={() => downloadLibraryEntry(file.entry)}
           >
             <DownloadIcon size={17} />
           </IconButton>
-          <IconButton compact aria-label={close} title={close} onClick={onClose}>
+          <IconButton compact label={close} tooltip={close} onClick={onClose}>
             <XmarkIcon size={17} />
           </IconButton>
         </div>

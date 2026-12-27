@@ -1,10 +1,12 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Typography } from '@heroui/react/typography';
 import { settingFields } from './settingFields';
 import { useState } from 'react';
 
 import { PasswordInput } from '../../ui/Fields';
 import { Alert } from '../../ui/Alert';
-import { Button, ButtonLink } from '../../ui/Button';
+import { Button } from '@heroui/react/button';
+import { ButtonLink } from '../../ui/Button';
 
 import { DownloadIcon, LibraryIcon, PluginsIcon } from '../../ui/icons';
 import { Link } from 'react-router';
@@ -119,11 +121,11 @@ export function DataSettingsSection() {
                   >
                     <Button
                       type="submit"
-                      color={password ? 'primary' : 'secondary'}
-                      variant={password ? 'solid' : 'ghost'}
-                      loading={pending}
-                      disabled={!password}
+                      variant={password ? 'primary' : 'ghost'}
+                      isPending={pending}
+                      isDisabled={!password}
                     >
+                      {pending ? <HeroSpinner size="sm" color="current" /> : null}
                       <DownloadIcon size={16} />
                       {t({ en: 'Download export', zh: '下载导出文件' })}
                     </Button>
@@ -148,11 +150,11 @@ export function DataSettingsSection() {
 
       <SettingsSection title={t(settingFields.filesAndConnections.label)}>
         <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
-          <ButtonLink as={Link} to="/library" color="secondary" variant="ghost">
+          <ButtonLink as={Link} to="/library" variant="ghost">
             <LibraryIcon size={18} />
             {t({ en: 'Open Library', zh: '打开资料库' })}
           </ButtonLink>
-          <ButtonLink as={Link} to="/plugins" color="secondary" variant="ghost">
+          <ButtonLink as={Link} to="/plugins" variant="ghost">
             <PluginsIcon size={18} />
             {t({ en: 'Manage connections', zh: '管理连接' })}
           </ButtonLink>

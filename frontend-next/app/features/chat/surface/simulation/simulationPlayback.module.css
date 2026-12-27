@@ -1,5 +1,5 @@
 .timeline:not([data-compact]) {
-  padding-block: var(--sc-sp-2);
+  padding-block: 0.5rem;
   border-block-end: 1px solid var(--border);
 }
 

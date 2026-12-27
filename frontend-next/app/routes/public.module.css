@@ -7,7 +7,7 @@
   min-block-size: var(--sc-topbar-height);
   align-items: center;
   justify-content: space-between;
-  gap: var(--sc-sp-4);
+  gap: 1rem;
   padding-inline: var(--sc-view-gutter);
 }
 
@@ -16,9 +16,9 @@
   align-items: center;
   gap: 0.4375rem;
   color: var(--foreground);
-  font-size: var(--sc-fs-body);
-  font-family: var(--sc-font-display);
-  font-weight: var(--sc-weight-bold);
+  font-size: 1rem;
+  font-family: var(--font-sans);
+  font-weight: 600;
   letter-spacing: -0.025em;
   text-decoration: none;
 }
@@ -26,7 +26,7 @@
 .readingHeader {
   max-inline-size: var(--sc-content-width);
   margin-inline: auto;
-  padding-block: clamp(var(--sc-sp-6), 5vw, var(--sc-sp-12)) var(--sc-sp-6);
+  padding-block: clamp(1.5rem, 5vw, 3rem) 1.5rem;
   padding-inline: var(--sc-view-gutter);
   text-align: center;
 }
@@ -37,7 +37,7 @@
 
 .reader {
   min-inline-size: 0;
-  padding-block-end: max(var(--sc-sp-8), env(safe-area-inset-bottom));
+  padding-block-end: max(2rem, env(safe-area-inset-bottom));
 }
 
 .state {
@@ -54,7 +54,7 @@
 .artifactBody {
   max-inline-size: var(--sc-content-width);
   margin-inline: auto;
-  padding-block-end: var(--sc-sp-8);
+  padding-block-end: 2rem;
   padding-inline: var(--sc-view-gutter);
 }
 
@@ -71,7 +71,7 @@
   max-block-size: 70dvh;
   margin: 0;
   overflow: auto;
-  padding: var(--sc-sp-4);
+  padding: 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   background: var(--surface-secondary);

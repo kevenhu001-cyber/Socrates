@@ -1,0 +1,121 @@
+@keyframes sc-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Only mode changes use this choreography. Theme changes retain the root fade. */
+html[data-chat-motion]::view-transition {
+  pointer-events: none;
+}
+html[data-chat-motion]::view-transition-group(*) {
+  animation-duration: var(--sc-motion-standard);
+  animation-timing-function: var(--sc-ease-slider);
+}
+html[data-chat-motion]::view-transition-old(*),
+html[data-chat-motion]::view-transition-new(*) {
+  animation-duration: var(--sc-motion-standard);
+  animation-timing-function: var(--ease-out);
+}
+html[data-chat-motion]::view-transition-old(chat-history),
+html[data-chat-motion]::view-transition-new(chat-history),
+html[data-chat-motion]::view-transition-old(chat-input),
+html[data-chat-motion]::view-transition-new(chat-input) {
+  object-fit: none;
+  object-position: top left;
+}
+html[data-chat-motion]::view-transition-old(chat-greeting),
+html[data-chat-motion]::view-transition-old(chat-learning),
+html[data-chat-motion]::view-transition-old(chat-directory) {
+  animation: mode-leave var(--sc-motion-fast) var(--ease-out) both;
+}
+html[data-chat-motion]::view-transition-new(chat-greeting),
+html[data-chat-motion]::view-transition-new(chat-learning),
+html[data-chat-motion]::view-transition-new(chat-directory) {
+  animation: mode-enter var(--sc-motion-slider) var(--ease-out) var(--sc-motion-source-stagger)
+    both;
+}
+@keyframes mode-enter {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes mode-leave {
+  to {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+/* Route changes animate the main stage while the surrounding shell stays
+   still. Theme switches fade the whole surface, and chat-mode switches let
+   the named elements inside the stage own the motion. */
+[data-route-stage] {
+  view-transition-name: route-stage;
+}
+html:not([data-chat-motion])::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+/* Composite the new page over an opaque old frame. Independent fades or
+   scaling both snapshots dim the canvas and blur type halfway through. */
+::view-transition-group(route-stage) {
+  animation: none;
+}
+/* The old stage clears first, then the new one arrives and settles upward. */
+::view-transition-old(route-stage) {
+  animation: sc-view-fade-out var(--sc-duration-micro) var(--ease-in) both;
+}
+::view-transition-new(route-stage) {
+  animation: sc-view-rise-in var(--sc-motion-page) var(--ease-out) var(--sc-duration-micro) both;
+}
+/* Settings brings its own rail, so its stage only fades. */
+html:has([data-settings-stage])::view-transition-new(route-stage) {
+  animation-name: sc-view-fade-in;
+}
+html[data-theme-motion]::view-transition-old(route-stage) {
+  animation: none;
+}
+/* Keep stationary chrome out of the crossfade, including menu mode changes. */
+html:not([data-theme-motion])::view-transition-old(root),
+html[data-chat-motion]::view-transition-old(route-stage) {
+  display: none;
+}
+html:not([data-theme-motion])::view-transition-group(root) {
+  animation: none;
+}
+html[data-chat-motion]::view-transition-old(route-stage),
+html[data-chat-motion]::view-transition-new(route-stage) {
+  animation: none;
+}
+html[data-theme-motion]::view-transition-new(root),
+html[data-theme-motion]::view-transition-new(route-stage) {
+  animation: sc-view-fade-in var(--sc-motion-overlay) var(--ease-out) both;
+}
+@keyframes sc-view-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sc-view-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sc-view-rise-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--sc-enter-rise-lg);
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  html::view-transition-group(*),
+  html::view-transition-old(*),
+  html::view-transition-new(*) {
+    animation: none;
+  }
+  html::view-transition-old(*) {

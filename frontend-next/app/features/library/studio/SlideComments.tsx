@@ -507,7 +507,7 @@ export function SlideComments({
         <IconButton
           compact
           type="button"
-          aria-label={
+          label={
             direct
               ? t({ en: 'Close AI edits', zh: '关闭 AI 修改' })
               : t({ en: 'Close comments', zh: '关闭批注' })
@@ -688,12 +688,12 @@ export function SlideComments({
                       <IconButton
                         compact
                         type="button"
-                        title={
+                        tooltip={
                           comment.resolved
                             ? t({ en: 'Reopen', zh: '重新打开' })
                             : t({ en: 'Resolve', zh: '标为已解决' })
                         }
-                        aria-label={
+                        label={
                           comment.resolved
                             ? t({ en: 'Reopen comment', zh: '重新打开批注' })
                             : t({ en: 'Resolve comment', zh: '标为已解决' })
@@ -705,8 +705,8 @@ export function SlideComments({
                       <IconButton
                         compact
                         type="button"
-                        title={t({ en: 'Delete', zh: '删除' })}
-                        aria-label={t({ en: 'Delete comment', zh: '删除批注' })}
+                        tooltip={t({ en: 'Delete', zh: '删除' })}
+                        label={t({ en: 'Delete comment', zh: '删除批注' })}
                         onClick={() => updateComment(comment.id, 'delete')}
                       >
                         <TrashIcon size={15} />

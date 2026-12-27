@@ -5,7 +5,7 @@ import { Typography } from '@heroui/react/typography';
 import { DirectoryEmpty, DirectorySearch } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 
-import { Button } from '../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { Textarea, TextInput } from '../../ui/Fields';
 import { Alert } from '../../ui/Alert';
 import { Checkbox } from '../../ui/ChoiceControls';
@@ -183,11 +183,7 @@ function TemplateShelf({
     <section className={styles.shelf}>
       <div className={styles.shelfHeading}>
         <h2>{t({ en: 'Start from a template', zh: '从模板开始' })}</h2>
-        <IconButton
-          compact
-          aria-label={t({ en: 'Hide templates', zh: '收起模板' })}
-          onClick={onHide}
-        >
+        <IconButton compact label={t({ en: 'Hide templates', zh: '收起模板' })} onClick={onHide}>
           <XmarkIcon size={15} />
         </IconButton>
       </div>
@@ -274,13 +270,8 @@ function LibraryFirstUse({
           </span>
           <FilePicker multiple onChange={onFiles}>
             {(props) => (
-              <Button
-                {...props}
-                className={styles.firstUseUpload}
-                color="primary"
-                size="lg"
-                loading={pending}
-              >
+              <Button {...props} className={styles.firstUseUpload} size="lg" isPending={pending}>
+                {pending ? <HeroSpinner size="sm" color="current" /> : null}
                 {t({ en: 'Upload files', zh: '上传文件' })}
               </Button>
             )}
@@ -359,7 +350,7 @@ function EntryMenu({
         <IconButton
           ref={trigger}
           compact
-          aria-label={`${entry.name}: ${t({ en: 'Item actions', zh: '条目操作' })}`}
+          label={`${entry.name}: ${t({ en: 'Item actions', zh: '条目操作' })}`}
         >
           <EllipsisIcon size={18} />
         </IconButton>
@@ -861,7 +852,7 @@ function LibraryScreen() {
           {searchCollapsed ? (
             <IconButton
               ref={searchTrigger}
-              aria-label={searchLabel}
+              label={searchLabel}
               onClick={() => setMobileSearchOpen(true)}
             >
               <SearchIcon size={19} />
@@ -884,7 +875,7 @@ function LibraryScreen() {
                 mobile && mobileSearchOpen && !query ? (
                   <IconButton
                     compact
-                    aria-label={t({ en: 'Close search', zh: '关闭搜索' })}
+                    label={t({ en: 'Close search', zh: '关闭搜索' })}
                     onClick={closeMobileSearch}
                   >
                     <XmarkIcon size={16} />
@@ -903,8 +894,8 @@ function LibraryScreen() {
               <>
                 <IconButton
                   {...fileProps}
-                  aria-label={t({ en: 'Upload', zh: '上传' })}
-                  disabled={uploadMutation.isPending}
+                  label={t({ en: 'Upload', zh: '上传' })}
+                  isDisabled={uploadMutation.isPending}
                 >
                   <UploadIcon size={18} />
                 </IconButton>
@@ -1075,7 +1066,7 @@ function LibraryScreen() {
               <Menu position="bottom-end" width={164} offset={6}>
                 <Menu.Target>
                   <IconButton
-                    aria-label={t({ en: 'Filter library', zh: '筛选资料空间' })}
+                    label={t({ en: 'Filter library', zh: '筛选资料空间' })}
                     aria-pressed={filtersActive}
                   >
                     <ListFilterIcon size={20} />
@@ -1133,14 +1124,14 @@ function LibraryScreen() {
                 <>
                   <span className={styles.rule} />
                   <IconButton
-                    aria-label={t({ en: 'Grid', zh: '网格' })}
+                    label={t({ en: 'Grid', zh: '网格' })}
                     aria-pressed={view === 'grid'}
                     onClick={() => setView('grid')}
                   >
                     <MoreAppsIcon size={21} />
                   </IconButton>
                   <IconButton
-                    aria-label={t({ en: 'List', zh: '列表' })}
+                    label={t({ en: 'List', zh: '列表' })}
                     aria-pressed={view === 'list'}
                     onClick={() => setView('list')}
                   >
@@ -1466,11 +1457,15 @@ function LibraryScreen() {
                 {draft.quick && draftHasText && (
                   <Button
                     type="button"
-                    color="secondary"
                     variant="ghost"
-                    disabled={uploadMutation.isPending}
-                    title={t({ en: 'Clear this unsaved draft', zh: '清除这份未保存的草稿' })}
+                    isDisabled={uploadMutation.isPending}
                     onClick={discardFileDraft}
+                    render={(attributes) => (
+                      <button
+                        {...attributes}
+                        title={t({ en: 'Clear this unsaved draft', zh: '清除这份未保存的草稿' })}
+                      />
+                    )}
                   >
                     {t({ en: 'Discard draft', zh: '丢弃草稿' })}
                   </Button>

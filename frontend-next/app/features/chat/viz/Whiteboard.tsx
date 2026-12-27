@@ -1,6 +1,6 @@
 import { Button as HeroButton } from '@heroui/react/button';
 
-import { Button } from '../../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { Textarea } from '../../../ui/Fields';
 import { useId, useRef, useState } from 'react';
 import { useLanguage } from '../../../lib/language';
@@ -110,8 +110,8 @@ function Board({ spec }: { spec: VizSpec }) {
           {t({ en: 'Add note', zh: '添加便签' })}
         </HeroButton>
         <Button
-          size="compact-sm"
-          variant={draw ? 'filled' : 'light'}
+          size="sm"
+          variant={draw ? 'primary' : 'tertiary'}
           aria-pressed={draw}
           onClick={() => setDraw((previous) => !previous)}
         >

@@ -10,9 +10,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sc-sp-3);
+  gap: 0.75rem;
   min-height: var(--sc-topbar-height);
-  padding: max(var(--sc-sp-3), env(safe-area-inset-top)) var(--sc-view-gutter) 0;
+  padding: max(0.75rem, env(safe-area-inset-top)) var(--sc-view-gutter) 0;
 }
 
 .brand {
@@ -21,8 +21,8 @@
   gap: 0.55rem;
   min-height: var(--sc-control-touch);
   color: inherit;
-  font-size: var(--sc-fs-lg);
-  font-weight: var(--sc-weight-bold);
+  font-size: 1.125rem;
+  font-weight: 600;
   text-decoration: none;
 }
 
@@ -30,14 +30,14 @@
   display: grid;
   justify-items: center;
   min-height: 0;
-  padding: clamp(var(--sc-sp-8), 8svh, 6rem) var(--sc-view-gutter) var(--sc-page-bottom);
+  padding: clamp(2rem, 8svh, 6rem) var(--sc-view-gutter) var(--sc-page-bottom);
 }
 
 .authPanel {
   align-self: start;
   width: min(100%, 27rem);
   min-width: 0;
-  padding: clamp(var(--sc-sp-4), 5vw, var(--sc-sp-6));
+  padding: clamp(1rem, 5vw, 1.5rem);
 }
 
 /* Required is already announced by the field. Keep the visual mark out
@@ -49,7 +49,7 @@
 .intro {
   display: grid;
   justify-items: center;
-  gap: var(--sc-sp-2);
+  gap: 0.5rem;
   text-align: center;
 }
 
@@ -57,7 +57,7 @@
   margin: 0;
   font-size: clamp(1.75rem, 5vw, 2rem);
   line-height: 1.18;
-  font-weight: var(--sc-weight-bold);
+  font-weight: 600;
   letter-spacing: -0.018em;
   text-wrap: balance;
 }
@@ -70,15 +70,15 @@
   max-inline-size: 36ch;
   margin: 0;
   color: var(--muted);
-  font-size: var(--sc-fs-ui);
-  line-height: var(--sc-leading-normal);
+  font-size: 1rem;
+  line-height: 1.5;
   text-wrap: pretty;
 }
 
 .oauthList,
 .credentials {
   display: grid;
-  gap: var(--sc-sp-3);
+  gap: 0.75rem;
 }
 
 .providerIcon {
@@ -107,9 +107,9 @@
 .divider {
   display: flex;
   align-items: center;
-  gap: var(--sc-sp-3);
+  gap: 0.75rem;
   color: var(--muted);
-  font-size: var(--sc-fs-sm);
+  font-size: 0.875rem;
 }
 
 .divider::before,
@@ -123,25 +123,25 @@
 .credentials :global([data-turnstile='ready']) {
   display: flex;
   justify-content: center;
-  margin-block-start: calc(-1 * var(--sc-sp-1));
+  margin-block-start: calc(-1 * 0.25rem);
 }
 
 .primaryAction {
-  margin-block-start: var(--sc-sp-1);
+  margin-block-start: 0.25rem;
 }
 
 .codeRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  gap: var(--sc-sp-2-5);
+  gap: 0.625rem;
 }
 
 .authLinks {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--sc-sp-1) var(--sc-sp-4);
+  gap: 0.25rem 1rem;
 }
 
 .textButton {
@@ -149,13 +149,13 @@
   align-items: center;
   justify-content: center;
   min-height: var(--sc-control-touch);
-  padding: 0 var(--sc-sp-1);
+  padding: 0 0.25rem;
   border: 0;
   border-radius: var(--radius);
   background: transparent;
-  color: var(--sc-link);
+  color: var(--link);
   font: inherit;
-  font-size: var(--sc-fs-md);
+  font-size: 0.875rem;
   text-decoration: underline;
   text-underline-offset: 0.16em;
   text-decoration-thickness: 1px;
@@ -170,16 +170,16 @@
 .agreement {
   margin: 0;
   color: var(--muted);
-  font-size: var(--sc-fs-md);
-  line-height: var(--sc-leading-normal);
+  font-size: 0.875rem;
+  line-height: 1.5;
   text-align: center;
 }
 
 .agreement {
   max-inline-size: 34ch;
-  margin: var(--sc-sp-4) auto 0;
+  margin: 1rem auto 0;
   color: var(--muted);
-  font-size: var(--sc-fs-sm);
+  font-size: 0.875rem;
 }
 
 .agreement a {
@@ -195,7 +195,7 @@
 
 @media (max-width: 30em) {
   .main {
-    padding-block-start: clamp(var(--sc-sp-6), 5svh, 4rem);
+    padding-block-start: clamp(1.5rem, 5svh, 4rem);
   }
 
   .codeRow {
@@ -209,6 +209,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .authPanel {
-    animation: global(sc-enter) var(--sc-motion-standard) var(--ease-out) both;
+    animation: global(sc-enter) 200ms var(--ease-out) both;
   }
 }

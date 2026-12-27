@@ -5,7 +5,7 @@ import { settingFields } from './settingFields';
 import styles from './settings.module.css';
 import { useState } from 'react';
 
-import { Button as SdkButton } from '../../ui/Button';
+import { Button as SdkButton } from '@heroui/react/button';
 import { Alert } from '../../ui/Alert';
 import { Input } from '../../ui/Fields';
 import { Modal } from '../../ui/Modal';
@@ -269,7 +269,7 @@ export function ModelsSettingsSection() {
                       <ActionHint label={t({ en: 'Use this provider', zh: '使用此服务商' })}>
                         <IconButton
                           compact
-                          aria-label={t({ en: 'Use this provider', zh: '使用此服务商' })}
+                          label={t({ en: 'Use this provider', zh: '使用此服务商' })}
                           onClick={() => activate(provider)}
                         >
                           <CheckCircleIcon size={16} />
@@ -278,7 +278,7 @@ export function ModelsSettingsSection() {
                       <ActionHint label={t({ en: 'Edit provider', zh: '编辑服务商' })}>
                         <IconButton
                           compact
-                          aria-label={t({ en: 'Edit provider', zh: '编辑服务商' })}
+                          label={t({ en: 'Edit provider', zh: '编辑服务商' })}
                           onClick={() => setEditor({ mode: 'edit', provider })}
                         >
                           <PencilIcon size={16} />
@@ -287,9 +287,9 @@ export function ModelsSettingsSection() {
                       <ActionHint label={t({ en: 'Delete provider', zh: '删除服务商' })}>
                         <IconButton
                           compact
-                          color="red"
+                          variant="danger-soft"
                           className={styles.quietDanger}
-                          aria-label={t({ en: 'Delete provider', zh: '删除服务商' })}
+                          label={t({ en: 'Delete provider', zh: '删除服务商' })}
                           onClick={() => {
                             setActionError(null);
                             setConfirmDelete(provider);
@@ -353,12 +353,12 @@ export function ModelsSettingsSection() {
                   />
                   <SdkButton
                     size="sm"
-                    color={imageDirty ? 'primary' : 'secondary'}
-                    variant={imageDirty ? 'solid' : 'ghost'}
+                    variant={imageDirty ? 'primary' : 'ghost'}
                     type="submit"
-                    loading={saveImage.isPending}
-                    disabled={!imageDirty}
+                    isPending={saveImage.isPending}
+                    isDisabled={!imageDirty}
                   >
+                    {saveImage.isPending ? <HeroSpinner size="sm" color="current" /> : null}
                     <span className={styles.modelSaveLabel}>
                       <span aria-hidden={imageSaved}>{t({ en: 'Save', zh: '保存' })}</span>
                       <span aria-hidden={!imageSaved} className="scTextSuccess">

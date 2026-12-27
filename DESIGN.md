@@ -21,12 +21,17 @@ controls, with the bundled Chinese fallback where needed. Document templates,
 syntax highlighting, chart series and media previews have their own content
 requirements. Keep those values with their owner.
 
-`frontend-next/app/theme.css` owns reading dimensions, appearance preferences,
-and the few genuinely product-specific roles: the composer well, phone frame
-surfaces, prose link ink, data-viz series, and motion choreography. The accent
-is HeroUI's native blue. The initial appearance defaults to dark, and users can
-choose light, dark or system. Their custom reading canvas and text-size options
-continue to apply.
+`frontend-next/app/heroui.css` loads the official component styles and appends
+the bundled Chinese fallback to the system font stack. `app/theme.css` owns
+reading dimensions, viewport geometry, stacking, and the colors needed by
+authored documents, media, syntax highlighting, and charts. HeroUI's blue
+marks committed actions and focus. Navigation selection uses neutral fills.
+Dark is the initial appearance. Light, system, custom reading canvas, and text
+size are available in settings.
+
+The chat module assembles the thread, composer, transcript, docking, results,
+and workbench styles in cascade order. Document preview styles live with the
+library viewer. Use the owning stylesheet when changing a surface.
 
 Feature CSS owns layout and intrinsic content dimensions. Keep responsive rules,
 focus treatment and state variations with the selector they affect. Shared

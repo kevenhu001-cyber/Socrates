@@ -1,3 +1,4 @@
+import './preview/officePreview.css';
 import { Button as HeroButton } from '@heroui/react/button';
 import { useLanguage } from '../../lib/language';
 
@@ -608,8 +609,8 @@ export function PdfCitation({
             </span>
             <IconButton
               className={styles.round}
-              title={t({ en: 'Close preview', zh: '关闭预览' })}
-              aria-label={t({ en: 'Close preview', zh: '关闭预览' })}
+              tooltip={t({ en: 'Close preview', zh: '关闭预览' })}
+              label={t({ en: 'Close preview', zh: '关闭预览' })}
               onClick={close}
             >
               <XmarkIcon size={18} />
@@ -729,9 +730,9 @@ function FullscreenPreviewFrame({
               )
             ) : (
               <IconButton
-                title={download}
-                aria-label={download}
-                disabled={entry.source === 'artifact' && entry.sourceText == null}
+                tooltip={download}
+                label={download}
+                isDisabled={entry.source === 'artifact' && entry.sourceText == null}
                 onClick={() => downloadLibraryEntry(entry)}
               >
                 <DownloadIcon size={19} />
@@ -739,7 +740,7 @@ function FullscreenPreviewFrame({
             )}
           </div>
         )}
-        <IconButton className={styles.round} title={close} aria-label={close} onClick={onClose}>
+        <IconButton className={styles.round} tooltip={close} label={close} onClick={onClose}>
           <XmarkIcon size={18} />
         </IconButton>
       </header>

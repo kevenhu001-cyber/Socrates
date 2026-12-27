@@ -439,13 +439,7 @@ export default function AuthPage() {
                 <>
                   <div className={styles.oauthList}>
                     {providers.data?.github !== false && (
-                      <ButtonLink
-                        href={githubStart}
-                        color="secondary"
-                        variant="outline"
-                        size="xl"
-                        block
-                      >
+                      <ButtonLink href={githubStart} variant="outline" size="lg" fullWidth>
                         <span className={styles.providerIcon} aria-hidden="true">
                           <span className={styles.githubMark} />
                         </span>
@@ -453,13 +447,7 @@ export default function AuthPage() {
                       </ButtonLink>
                     )}
                     {providers.data?.google !== false && (
-                      <ButtonLink
-                        href={googleStart}
-                        color="secondary"
-                        variant="outline"
-                        size="xl"
-                        block
-                      >
+                      <ButtonLink href={googleStart} variant="outline" size="lg" fullWidth>
                         <span className={styles.providerIcon} aria-hidden="true">
                           <GoogleMark />
                         </span>

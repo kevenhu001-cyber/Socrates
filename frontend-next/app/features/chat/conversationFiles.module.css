@@ -11,13 +11,13 @@
 .outputItem:is(.outputItem) {
   min-height: 36px;
   border-radius: var(--radius);
-  font-size: var(--sc-fs-md);
+  font-size: 0.875rem;
 }
 .outputItem[data-hovered] {
   background: var(--fill-hover);
 }
 .fileType {
-  font-size: var(--sc-fs-xs);
+  font-size: 0.75rem;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -36,10 +36,10 @@
 .bar {
   display: flex;
   align-items: center;
-  gap: var(--sc-sp-2);
+  gap: 0.5rem;
   justify-content: space-between;
   min-height: var(--sc-topbar-height);
-  padding-inline: var(--sc-sp-3);
+  padding-inline: 0.75rem;
   border-block-end: 1px solid var(--separator);
 }
 .title {
@@ -47,8 +47,8 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: var(--sc-fs-ui);
-  font-weight: var(--sc-weight-medium);
+  font-size: 1rem;
+  font-weight: 500;
 }
 .controls {
   display: flex;
@@ -60,11 +60,11 @@
   min-width: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: var(--sc-sp-3);
+  padding: 0.75rem;
 }
 .loading {
   height: min(45%, 16rem);
-  padding: var(--sc-sp-4);
+  padding: 1rem;
 }
 
 @media (pointer: coarse) {

@@ -1,7 +1,7 @@
 import { Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
 
-import { Button } from '../../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useContext,
@@ -111,10 +111,7 @@ function Quiz({ card }: { card: LearningUiNode }) {
   const options = card.options ?? [];
   const multi = Boolean(card.multi);
   const answered = state.phase === 'answered';
-  const keepKeyboardFocus = (
-    event: MouseEvent<HTMLButtonElement>,
-    next: 'feedback' | 'choices',
-  ) => {
+  const keepKeyboardFocus = (event: MouseEvent<Element>, next: 'feedback' | 'choices') => {
     if (event.detail === 0 && document.activeElement === event.currentTarget)
       pendingFocus.current = next;
   };
@@ -296,9 +293,8 @@ function Quiz({ card }: { card: LearningUiNode }) {
               </div>
               {state.verdict === 'incorrect' && (
                 <Button
-                  size="compact-xs"
+                  size="sm"
                   variant="outline"
-                  color="gray"
                   className={styles.surfaceLearnAction}
                   onClick={(event) => {
                     keepKeyboardFocus(event, 'choices');

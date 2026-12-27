@@ -206,7 +206,7 @@ function common<T>(items: readonly TextElement[], get: (item: TextElement) => T)
 }
 
 function fontFamily(face?: string) {
-  return face ? JSON.stringify(face) + ', var(--sc-font-ui)' : undefined;
+  return face ? JSON.stringify(face) + ', var(--font-sans)' : undefined;
 }
 
 function QuickFormat({
@@ -260,8 +260,8 @@ function QuickFormat({
       />
       <IconButton
         compact
-        aria-label={boldLabel}
-        title={boldLabel}
+        label={boldLabel}
+        tooltip={boldLabel}
         aria-pressed={bold ?? 'mixed'}
         onClick={() => apply({ bold: bold !== true })}
       >
@@ -269,8 +269,8 @@ function QuickFormat({
       </IconButton>
       <IconButton
         compact
-        aria-label={italicLabel}
-        title={italicLabel}
+        label={italicLabel}
+        tooltip={italicLabel}
         aria-pressed={italic ?? 'mixed'}
         onClick={() => apply({ italic: italic !== true })}
       >
@@ -578,7 +578,7 @@ function TextFormatControls({
           <QuickFormat items={items} apply={apply} />
           <Popover position="bottom" offset={8} width={266}>
             <Popover.Target>
-              <IconButton compact aria-label={stylesLabel} title={stylesLabel}>
+              <IconButton compact label={stylesLabel} tooltip={stylesLabel}>
                 <SlidersIcon size={16} />
               </IconButton>
             </Popover.Target>
@@ -1000,8 +1000,8 @@ function EditorCanvas({
           {onChange && single?.kind === 'image' && (
             <IconButton
               compact
-              aria-label={fitLabel}
-              title={fitLabel}
+              label={fitLabel}
+              tooltip={fitLabel}
               onClick={() =>
                 onChange(
                   elements.map((item) =>
@@ -1030,7 +1030,7 @@ function EditorCanvas({
           {(onChange || onComment) && (
             <Menu position="bottom-end" offset={8} width={204}>
               <Menu.Target>
-                <IconButton compact aria-label={actionsLabel} title={actionsLabel}>
+                <IconButton compact label={actionsLabel} tooltip={actionsLabel}>
                   <EllipsisIcon size={18} />
                 </IconButton>
               </Menu.Target>

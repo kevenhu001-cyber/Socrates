@@ -1,0 +1,1323 @@
+/* The assistant and composer share an edge. Only the author's own text is enclosed. */
+.transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-block: 1rem;
+}
+/* Turn rhythm: 44px from a user turn's action
+   row to the reply, 60px from a reply's action row to the next user turn. */
+.transcript > .message ~ .message[data-author='assistant'],
+.virtualRow:not([data-index='0']) .message[data-author='assistant'] {
+  margin-block-start: calc(2.5rem + 0.25rem);
+}
+.transcript > .message ~ .message[data-author='user'],
+.virtualRow:not([data-index='0']) .message[data-author='user'] {
+  margin-block-start: calc(3rem + 0.75rem);
+}
+.transcript
+  > .message
+  ~ .message[data-author='assistant']:has([data-assistant-parts] > [data-turn-summary]:first-child),
+.virtualRow:not([data-index='0'])
+  .message[data-author='assistant']:has([data-assistant-parts] > [data-turn-summary]:first-child) {
+  margin-block-start: 0;
+}
+.message[data-author='assistant']:has([data-assistant-parts] > [data-turn-summary]:first-child) {
+  padding-block-start: 0;
+}
+
+/* Floating single-row pill in the browser-find mold: it rides the top edge
+   of the transcript without a full-width chrome strip. */
+.findBar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--sc-z-sticky);
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: fit-content;
+  max-width: calc(100% - 1rem);
+  margin-inline-start: auto;
+  margin-block: 0.375rem 0;
+  padding: 0.25rem 0.25rem 0.25rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--overlay-shadow);
+  --chat-glass-base: var(--surface);
+  background-color: var(--chat-glass-base);
+}
+
+.findBar:focus-within {
+  border-color: var(--muted);
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .findBar {
+    animation: find-in 150ms var(--ease-out);
+  }
+}
+
+@keyframes find-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.findIcon {
+  flex: none;
+  color: var(--muted);
+}
+
+.findInput {
+  flex: 1 1 8rem;
+  min-width: 0;
+  width: 11rem;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.findInput::placeholder {
+  color: var(--muted);
+}
+
+.findCount {
+  flex: none;
+  max-width: 9rem;
+  overflow: hidden;
+  color: var(--muted);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.findCount:empty {
+  display: none;
+}
+
+.findActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.findPrevious {
+  transform: rotate(180deg);
+}
+/* Slider thumbs and chart tooltips stay under the sticky composer. */
+.message {
+  min-width: 0;
+  isolation: isolate;
+}
+
+.message[data-author='user'] {
+  align-self: stretch;
+  width: 100%;
+  max-width: none;
+}
+
+.userMessage,
+.assistantMessage {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+}
+
+.userMessage {
+  /* Find highlights sit on the same neutral bubble surface in both color schemes. */
+  --sc-find-ink: var(--foreground);
+  width: fit-content;
+  max-width: min(70%, 42rem);
+  margin-inline-start: auto;
+  padding: 0.625rem 1rem;
+  line-height: 1.5;
+  border-radius: var(--radius-2xl);
+  background: var(--default);
+  color: var(--foreground);
+  font-size: 1rem;
+  white-space: pre-wrap;
+}
+
+/* Ignore Markdown's inter-block whitespace while preserving typed line breaks. */
+.userMessage .markdown {
+  line-height: 1.625;
+  white-space: normal;
+}
+.userMessage .markdown p {
+  white-space: pre-wrap;
+  margin-block: 0;
+}
+.userMessage .markdown p + p {
+  margin-block-start: 1em;
+}
+
+/* Centered day/time divider stamps the first user turn of a group and any
+   change of day. It lives inside the right-aligned fit-content message box,
+   so the message asks for the full transcript row and the bubble returns to
+   the right edge. */
+.dayDivider {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding-block: 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  line-height: 20px;
+  color: var(--muted);
+}
+.dayDivider time {
+  display: block;
+  line-height: 20px;
+}
+.dayDividerLead {
+  font-weight: inherit;
+}
+.message[data-author='user']:has(> .dayDivider) {
+  width: 100%;
+  max-width: none;
+}
+.message[data-author='user']:has(> .dayDivider) .userMessage {
+  width: fit-content;
+  max-width: min(70%, 42rem);
+  margin-inline-start: auto;
+}
+
+.assistantMessage {
+  line-height: 1.625;
+}
+
+.markdown {
+  font-size: inherit;
+  line-break: strict;
+  line-height: 1.625;
+  overflow-wrap: anywhere;
+}
+
+.assistantMessage .markdown:not([data-rich-text]) {
+  font-size: 1rem;
+  line-height: 26px;
+}
+
+/* Tool boundaries split a single answer into multiple Markdown roots. */
+.assistantMessage .markdown:not([data-rich-text]) ~ .markdown:not([data-rich-text]) {
+  margin-block-start: 0.75rem;
+}
+
+/* Prose around legacy scaffold cards reads at the transcript size. */
+.scaffoldProse {
+  font-size: 1rem;
+  line-height: 1.625;
+}
+
+.markdown .citationLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  box-sizing: border-box;
+  max-inline-size: calc(100% - 0.35rem);
+  min-block-size: 20px;
+  margin-inline: 0.125rem;
+  padding-inline: 0.25rem;
+  vertical-align: baseline;
+  border-radius: var(--field-radius);
+  background: var(--surface-secondary);
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.375;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.markdown .citationLink[data-slot='citation-trigger'] {
+  --pill-height: 1.125rem;
+  min-block-size: var(--pill-height);
+  margin-inline: 0.25rem;
+  max-inline-size: min(13rem, calc(100% - 0.5rem));
+  padding: 0;
+  vertical-align: middle;
+  background: transparent;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+}
+.markdown .citationLink [data-citation-pill] {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: var(--pill-height);
+  gap: 0.25rem;
+  padding-inline: 0.375rem;
+  background: var(--surface-secondary);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.markdown .citationLink [data-citation-mark] {
+  inline-size: 12px;
+  block-size: 12px;
+  background: transparent;
+}
+.markdown .citationLink [data-citation-mark] svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+.markdown .citationLink [data-citation-label] {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.markdown .citationLink[data-slot='citation-trigger']:focus-visible {
+  outline: none;
+}
+.markdown .citationLink:focus-visible [data-citation-pill] {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  /* Only the pill participates in line layout. The transparent hit area
+     extends equally above and below it without changing the baseline. */
+  .markdown button.citationLink[data-slot='citation-trigger'] {
+    min-block-size: var(--sc-control-touch);
+    margin-block: calc((var(--pill-height) - var(--sc-control-touch)) / 2);
+  }
+}
+@media (forced-colors: active) {
+  .markdown .citationLink [data-citation-pill] {
+    border: 1px solid LinkText;
+  }
+}
+.markdown .citationLink:is(:hover, :focus-visible) [data-citation-pill] {
+  color: var(--foreground);
+  background: var(--default-hover);
+}
+/* Assistant prose links use the reference inline-mention treatment: accent
+   medium-weight text at rest, with a fine dashed underline only on hover. */
+.markdown a:not(.citationLink) {
+  color: var(--accent-soft-foreground);
+  font-weight: 500;
+  text-decoration-line: none;
+}
+.markdown a:not(.citationLink):hover {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 0.5px;
+  text-underline-offset: 2px;
+}
+.message[data-author='user'] .markdown a:not(.citationLink) {
+  color: inherit;
+}
+.markdown :where(p, ul, ol) {
+  margin: 0;
+}
+.markdown .tableContainer {
+  margin-block-start: 1rem;
+}
+/* Keep earlier lines fixed when a streamed paragraph gains another word. */
+.markdown p {
+  margin-block-end: 0.25rem;
+  text-wrap: wrap;
+}
+.markdown > p:not(:first-child) {
+  margin-block-start: 0.5rem;
+}
+.markdown > p + p:not(:first-child) {
+  margin-block: 1rem;
+}
+.markdown > :is(h1, h2, h3) + p:not(:first-child),
+.markdown > p + :is(ul, ol) {
+  margin-block-start: 0;
+}
+.markdown :where(strong, b) {
+  font-weight: 600;
+}
+.markdown :where(kbd, samp) {
+  padding: 0.1em 0.38em;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  background: var(--surface-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+.markdown mark {
+  padding: 0 0.14em;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--foreground);
+}
+/* Transcript markdown: H2 20/28 at 600, 16/26 body
+   headings below it, lists 26px from the reading edge with no marker dimming. */
+.markdown :where(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1rem 0;
+  color: var(--foreground);
+  font-weight: 600;
+  letter-spacing: normal;
+  scroll-margin-block-start: 2rem;
+  text-wrap: wrap;
+}
+.markdown h1 {
+  margin-block-end: 0.5rem;
+  font-size: 1.5rem;
+  line-height: 2rem;
+}
+.markdown h2 {
+  margin-block-end: 0.25rem;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+}
+.markdown h3 {
+  margin-block-end: 0.25rem;
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+}
+.markdown h4 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+.markdown :where(h5, h6) {
+  margin-block: 0;
+  font-size: 1rem;
+  line-height: 26px;
+}
+.markdown ul {
+  padding-inline-start: 1.625rem;
+}
+.markdown ol {
+  padding-inline-start: max(1.625rem, (var(--markdown-list-digits, 1) + 2) * 1ch);
+  font-weight: 600;
+}
+.markdown ol > li {
+  font-weight: 400;
+}
+.markdown li {
+  padding-inline-start: 0.375rem;
+  margin-inline-start: 0;
+}
+.markdown li + li {
+  margin-top: 0;
+}
+.markdown li > p {
+  margin-block: 0;
+}
+.markdown li > p + p {
+  margin-block-start: 1rem;
+}
+.markdown li > :where(ul, ol) {
+  margin-block: 0;
+}
+.markdown li::marker {
+  color: inherit;
+  font-weight: 600;
+}
+.markdown ul:global(.contains-task-list) {
+  padding-inline-start: 0;
+  list-style: none;
+}
+.markdown li:global(.task-list-item) {
+  --markdown-task-checkbox-margin: 0;
+  padding-inline-start: 0;
+  list-style: none;
+}
+.markdown li:global(.task-list-item):has(> p) {
+  --markdown-task-checkbox-margin: 0.25rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.markdown li:global(.task-list-item) > :first-child {
+  margin-block-start: var(--markdown-task-checkbox-margin);
+}
+.markdown li:global(.task-list-item) > :not(:first-child) {
+  grid-column: 2;
+}
+.taskCheckbox {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: 14px;
+  block-size: 14px;
+  flex-shrink: 0;
+  margin-inline-end: 0.375rem;
+  vertical-align: -2px;
+  border: 1px solid var(--focus);
+  border-radius: 4px;
+  color: var(--foreground);
+  box-shadow: var(--surface-shadow);
+  cursor: default;
+}
+.taskCheckbox[data-state='checked'] {
+  background: var(--default);
+}
+.taskCheckboxInput {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.taskCheckboxIcon {
+  inline-size: 12px;
+  block-size: 12px;
+  fill: currentColor;
+}
+.taskCheckbox[data-state='unchecked'] .taskCheckboxIcon {
+  visibility: hidden;
+}
+.markdown blockquote {
+  position: relative;
+  margin: 0 0 0.5rem;
+  padding: 0.5rem 0 0.5rem 1.5rem;
+  border: 0;
+  color: inherit;
+  line-height: 1.5rem;
+}
+.markdown blockquote::before {
+  content: '';
+  position: absolute;
+  inset-block: 0.5rem;
+  inset-inline-start: 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.markdown blockquote > p {
+  margin-block: 0;
+  line-height: 26px;
+}
+.markdown blockquote > :first-child {
+  margin-block-start: 0;
+}
+.markdown blockquote > :last-child {
+  margin-block-end: 0;
+}
+.markdown hr {
+  clear: both;
+  height: 0;
+  margin-block: 1.75rem;
+  border: 0;
+  border-top: 1px solid var(--focus);
+}
+.markdown hr + * {
+  margin-block-start: 0;
+}
+.markdown > :first-child {
+  margin-block-start: 0;
+}
+.markdown > :last-child {
+  margin-block-end: 0;
+}
+/* Animate a block when it enters, not the characters React appends to it.
+   Only the trailing block animates: re-parsing restructures settled nodes
+   (paragraph -> list, fence closing), and re-running the fade on text the
+   reader already has reads as flicker. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .message[data-author='assistant']
+    .markdown[aria-busy='true']
+    > :where(p, h1, h2, h3, h4, h5, h6, blockquote):last-child,
+  .message[data-author='assistant']
+    .markdown[aria-busy='true']
+    > :where(ol, ul):last-child
+    > li:last-child {
+    animation: stream-block-in 150ms cubic-bezier(0.37, 0.55, 0.86, 0.88);
+  }
+  /* The streaming caret breathes on the activity pulse cadence, so a
+     provider pause still reads as alive instead of stalled. */
+  .message[data-author='assistant']
+    .markdown[aria-busy='true']
+    > :is(p, h1, h2, h3):last-child::after {
+    animation: stream-caret-pulse 1.6s var(--ease-in-out) infinite;
+  }
+}
+@keyframes stream-caret-pulse {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes stream-block-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after {
+  content: '';
+  position: absolute;
+  width: 0.4em;
+  height: 0.4em;
+  margin: 0.55em 0 0 0.3em;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 150ms var(--ease-out);
+}
+.message[data-author='assistant']
+  .markdown[aria-busy='true']
+  > :is(p, h1, h2, h3):last-child::after {
+  opacity: 0.75;
+}
+.markdown :is(pre, .tableScroll, :global(.katex-display)) {
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+/* Horizontal scrollbars on wide markdown blocks stay invisible until the
+   reader actually scrolls — markdownScrollbars.ts toggles [data-scrolling]
+   from capture-phase scroll events and clears it once scrolling stops. The
+   thin gutter stays reserved either way, so the thumb fading in never
+   reflows the block. */
+.markdown :is(pre, .tableScroll, :global(.katex-display)) {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.markdown :is(pre, .tableScroll, :global(.katex-display))[data-scrolling] {
+  scrollbar-color: color-mix(in srgb, var(--foreground) 16%, transparent) transparent;
+}
+/* Safari only learned scrollbar-color in 26.2; everywhere older the
+   pseudo-elements below paint the same hidden-until-scrolled bar. */
+.markdown :is(pre, .tableScroll, :global(.katex-display))::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.markdown
+  :is(pre, .tableScroll, :global(.katex-display))::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: transparent;
+}
+.markdown
+  :is(
+    pre,
+    .tableScroll,
+    :global(.katex-display)
+  )[data-scrolling]::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.markdown pre {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-xl);
+  background: var(--sc-code);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.markdown :not(pre) > code {
+  display: inline;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--fill);
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  box-decoration-break: clone;
+}
+.markdown .tableScroll {
+  scrollbar-gutter: auto;
+}
+.markdown .tableContainer {
+  position: relative;
+  width: 100%;
+  min-width: 100%;
+}
+/* Let the pointer travel from the table into the actions floating one block
+   above it without dropping the hover state. */
+.markdown .tableContainer:hover::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: 1rem;
+}
+.markdown .tableContainer:hover .tableActionsPill {
+  opacity: 1;
+  pointer-events: auto;
+}
+.tableActions {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 100%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: fit-content;
+  color: var(--muted);
+  pointer-events: none;
+  user-select: none;
+}
+.tableActionsPill {
+  --table-action-ring: rgb(0 0 0 / 10%);
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--background);
+  box-shadow:
+    0 0 0 1px var(--table-action-ring),
+    0 1px 2px -1px rgb(0 0 0 / 8%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms var(--ease-out);
+}
+:global([data-theme='dark']) .tableActionsPill {
+  --table-action-ring: rgb(255 255 255 / 15%);
+}
+.tableActionsPill:focus-within,
+.tableActionsPill:has([aria-expanded='true']),
+.tableContainer:focus-within .tableActionsPill {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (forced-colors: active) {
+  .tableActionsPill {
+    border: 1px solid ButtonBorder;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.tableAction {
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  color: var(--muted);
+}
+.tableAction svg {
+  width: 20px;
+  height: 20px;
+}
+.tableAction:hover {
+  background: var(--fill-hover);
+  color: var(--foreground);
+}
+.tableAction[data-copy-status='copied'] {
+  color: var(--foreground);
+}
+.tableInner {
+  flex-shrink: 0;
+  width: fit-content;
+  min-width: 100%;
+}
+.tableScroll {
+  --table-fade-left: 0px;
+  --table-fade-right: 0px;
+  display: flex;
+}
+.tableContainer[data-scrollable] > .tableScroll {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black var(--table-fade-left),
+    black calc(100% - var(--table-fade-right)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black var(--table-fade-left),
+    black calc(100% - var(--table-fade-right)),
+    transparent 100%
+  );
+}
+.tablePreview {
+  max-width: min(70rem, 100%);
+  overflow: hidden;
+  background: var(--overlay);
+}
+.tablePreviewBody {
+  display: flex;
+  min-height: 0;
+  padding: 2rem 0;
+}
+@media (min-width: 40rem) {
+  .tablePreviewBody {
+    padding-inline: 2rem;
+  }
+}
+.tablePreviewScroller {
+  width: 100%;
+  min-width: 0;
+  overflow: auto;
+}
+.markdown table {
+  width: fit-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.625rem;
+}
+.markdown [data-col-size='sm'] {
+  min-width: calc(var(--sc-content-width) * 4 / 24);
+  max-width: calc(var(--sc-content-width) * 6 / 24);
+}
+.markdown [data-col-size='md'] {
+  min-width: calc(var(--sc-content-width) * 6 / 24);
+  max-width: calc(var(--sc-content-width) * 8 / 24);
+}
+.markdown [data-col-size='lg'] {
+  min-width: calc(var(--sc-content-width) * 8 / 24);
+  max-width: calc(var(--sc-content-width) * 12 / 24);
+}
+.markdown [data-col-size='xl'] {
+  min-width: calc(var(--sc-content-width) * 14 / 24);
+  max-width: calc(var(--sc-content-width) * 18 / 24);
+}
+.markdown td[data-numeric] {
+  min-width: calc(3ch + 1.5rem);
+  max-width: none;
+  white-space: nowrap;
+}
+.markdown :is(th, td)[align='left'] {
+  text-align: left;
+}
+.markdown :is(th, td)[align='center'] {
+  text-align: center;
+}
+.markdown :is(th, td)[align='right'] {
+  text-align: right;
+}
+.markdown :where(th, td) {
+  max-width: calc(var(--sc-content-width) * 0.75);
+  padding: 0 1.5rem 0 0;
+  border-block-end: 0;
+  overflow-wrap: break-word;
+  text-align: start;
+  unicode-bidi: plaintext;
+  vertical-align: top;
+  white-space: normal;
+  word-break: normal;
+}
+.markdown th {
+  padding-block: 0.5rem;
+  border-block-end: 1px solid var(--focus);
+  font-weight: 600;
+  line-height: 1rem;
+}
+.markdown td {
+  padding-block: 0.625rem;
+}
+.markdown tbody tr:not(:last-child) td {
+  border-block-end: 1px solid var(--separator);
+}
+.markdown tbody tr:last-child td {
+  border-block-end: 0;
+  padding-block-end: 1.5rem;
+}
+.markdown img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-2xl);
+  vertical-align: middle;
+}
+.markdownImage {
+  display: block;
+  margin-block: 0.75rem;
+  object-fit: contain;
+}
+.markdown :global(.katex) {
+  color: var(--foreground);
+  text-rendering: auto;
+}
+.markdown :global(.katex-display) {
+  display: flow-root;
+  max-width: 100%;
+  margin-block: 0;
+  padding-block: 1rem;
+  overflow: auto hidden;
+  font-size: 1rem;
+  line-height: 1.625;
+}
+.markdown :global(.katex-error) {
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.markdown :global(.katex-display) :global(.tag) {
+  color: var(--muted);
+}
+
+.edit {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border-radius: var(--radius-2xl);
+  background: var(--surface-secondary);
+  color: var(--foreground);
+  --color-background-primary-solid: var(--foreground);
+  --color-text-primary-solid: var(--background);
+}
+
+.editInput {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  max-height: 42dvh;
+  resize: none;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.625;
+}
+
+.edit button {
+  min-height: 36px;
+  padding-inline: 13px;
+  font-size: 0.875rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .edit {
+    animation: greeting-in 150ms var(--ease-out);
+  }
+}
+
+@supports selector(details::details-content) {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    .surfaceAccordionItem::details-content {
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      interpolate-size: allow-keywords;
+      transition:
+        block-size 200ms var(--ease-out),
+        opacity 150ms var(--ease-out),
+        content-visibility 200ms allow-discrete;
+    }
+    .surfaceAccordionItem[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.65;
+  }
+}
+.toolMark {
+  flex: none;
+  border-radius: var(--radius-md);
+  background: var(--sc-paper);
+  object-fit: contain;
+}
+/* Monochrome marks (GitHub, Notion, …) turn white on dark surfaces instead
+   of sitting on a light tile. */
+:global(html[data-theme='dark']) .toolMark[data-mono] {
+  background: transparent;
+  filter: invert(1);
+}
+:global(html[data-theme='dark']) .toolMark:not([data-mono]) {
+  background: var(--sc-mark-tile);
+  padding: 2px;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .sourceList > li {
+    animation: rich-content-in 200ms var(--ease-out) backwards;
+  }
+  .sourceList > li:nth-child(2) {
+    animation-delay: 35ms;
+  }
+  .sourceList > li:nth-child(n + 3) {
+    animation-delay: calc(2 * 35ms);
+  }
+}
+.siteMark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  inline-size: 18px;
+  block-size: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.siteMark img {
+  display: block;
+  width: 12px;
+  height: 12px;
+  object-fit: contain;
+}
+.sourcesPopover.sourcesPopover {
+  padding: 0.375rem;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-xl);
+  background: var(--overlay);
+  box-shadow: var(--overlay-shadow);
+}
+.sourcesPopoverTitle {
+  padding: 0.375rem 0.5rem 0.5rem;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.375;
+}
+.sourcesPopover .sourceScroll {
+  border-radius: var(--radius-xl);
+}
+
+/* Expanded evidence stays a preview inside the answer: enough rows to scan and
+   one partial row to make the internal continuation obvious, never a second
+   page-length bibliography. */
+.sourceScroll {
+  max-height: min(13rem, calc(var(--sc-chat-screen, 100dvh) * 0.36));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--focus) transparent;
+}
+.sourceScroll::-webkit-scrollbar {
+  width: 8px;
+}
+.sourceScroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--focus);
+}
+/* Sources read like a single list, not a second collection of buttons. */
+.sourceList {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.sourceList > li {
+  min-width: 0;
+}
+.sourceLink > svg {
+  flex: none;
+  color: var(--muted);
+}
+.sourceLink {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  min-height: 2rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--field-radius);
+  color: var(--foreground);
+  text-decoration: none;
+  transition: background-color 150ms var(--ease-out);
+}
+.sourceCopy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.sourceTitle,
+.sourceHost {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 1.375;
+}
+.sourceTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.sourceHost {
+  color: var(--muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.earlierButton {
+  align-self: center;
+  margin-inline: auto;
+  margin-block-end: 1rem;
+}
+@media (hover: hover) {
+  .sourceLink:hover {
+    background-color: var(--default-hover);
+    color: var(--foreground);
+  }
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .sourceLink {
+    min-height: var(--sc-control-touch);
+  }
+}
+/* A quiet shape reserves the geometry of a lazily rendered card without
+   drawing skeleton lines or a sweeping highlight. */
+.toolPending {
+  display: block;
+  min-block-size: 24px;
+  min-width: 0;
+  border-radius: var(--radius-xl);
+  background: var(--default);
+}
+.toolPending[data-compact] {
+  min-block-size: 16px;
+}
+.toolPending[data-chart] {
+  min-block-size: clamp(12rem, 42vw, 21rem);
+  border-radius: var(--radius-xl);
+}
+/* Use the same baseline as the first line of answer prose. */
+.waiting {
+  display: flex;
+  align-items: center;
+  min-block-size: 32px;
+  color: var(--muted);
+}
+.waiting > span {
+  color: inherit;
+}
+/* The same line the live activity uses, so the first real step replaces it in place. */
+.waiting {
+  gap: 0.5rem;
+  font-size: 1rem;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .waiting {
+    animation: global(sc-fade-in) 200ms var(--ease-out)
+      var(--sc-loading-delay) both;
+  }
+  .waiting > .waitingText {
+    background: linear-gradient(
+        100deg,
+        var(--muted) 35%,
+        var(--foreground) 50%,
+        var(--muted) 65%
+      )
+      0 0 / 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: waiting-sweep 1.45s linear infinite;
+  }
+}
+@keyframes waiting-sweep {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -80% 0;
+  }
+}
+
+.turnRecovery {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+  margin-block: 0.625rem 0.125rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .turnRetry {
+    min-height: var(--sc-control-touch);
+  }
+}
+
+/* Reserve an action row while generating so its arrival does not shift the scrollport. */
+.bottom {
+  /* Message action row: 32px visual targets with 20px glyphs and no
+     inter-button gap on desktop or phone. */
+  --turn-action-size: 2rem;
+  --turn-action-glyph: 20px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0;
+  padding-block: 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5;
+  opacity: 1;
+  transition: opacity 150ms var(--ease-out);
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .bottom {
+    --turn-action-size: 2rem;
+    --turn-action-glyph: 20px;
+  }
+}
+.bottom button svg {
+  width: var(--turn-action-glyph);
+  height: var(--turn-action-glyph);
+}
+/* Keep glyphs quiet and aligned to the prose edge, not a toolbar panel. */
+.message[data-author='assistant'] .bottom {
+  --turn-action-ink: var(--muted);
+  position: relative;
+  margin-inline-start: calc(-1 * 0.375rem);
+  margin-block-start: 0.75rem;
+  gap: 0;
+  min-block-size: var(--turn-action-size);
+}
+.bottom > output {
+  position: absolute;
+}
+.messageActionMenu.messageActionMenu {
+  max-inline-size: min(18rem, calc(100dvw - 2 * var(--sc-view-gutter)));
+  --sc-action-menu-height: 70dvh;
+}
+.messageActionMenu .threadMenuTitle {
+  padding: 0.25rem 0.625rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.turnMenu.turnMenu:not([data-conversation-menu]) {
+  --sc-action-menu-row: 2.25rem;
+}
+.turnMenu[data-reply-menu] {
+  min-inline-size: min(12.5rem, calc(100dvw - 2 * var(--sc-view-gutter)));
+}
+.turnMenu .replyMenuTime {
+  padding: 0.5rem 0.625rem 0.25rem;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.375;
+}
+.bottom button {
+  min-width: var(--turn-action-size);
+  min-height: var(--turn-action-size);
+  border-radius: 50%;
+  font-size: 1rem;
+  line-height: 1.5;
+  --button-fg: var(--turn-action-ink, var(--muted));
+  --button-bg-hover: var(--fill-hover);
+  --button-bg-pressed: var(--default-hover);
+}
+.bottom button[aria-expanded='true'],
+.bottom button[aria-pressed='true'] {
+  --button-fg: var(--foreground);
+  --button-bg-hover: var(--default-hover);
+}
+/* The overflow trigger sits one ink step below the primary actions,
+   matching the reference action row. */
+.bottom .moreAction {
+  --button-fg: var(--muted);
+}
+.bottom .moreAction svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Evidence belongs to the same lightweight action row as copy and feedback:
+   a compact favicon stack plus a bare count in the row's dimmed ink, never
+   another activity card or the loudest element in the row. */
+.bottom .responseSourcesTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  min-block-size: var(--turn-action-size);
+  margin-inline-start: 0.5rem;
+  padding-inline: 0.375rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.375;
+  cursor: pointer;
+}
+.bottom:has(> button[aria-haspopup='menu'][aria-expanded='true']) .responseSourcesTrigger {
+  visibility: hidden;
+}
+.bottom .responseSourcesTrigger > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bottom .responseSourcesTrigger:is(:hover, [aria-expanded='true']) {
+  color: var(--foreground);
+  background: var(--fill-hover);
+}
+.versionGroup {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.125rem;
+  margin-inline-start: 0.25rem;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.versionGroup > span {
+  min-inline-size: 2.3ch;
+  text-align: center;
+}
+
+.feedbackError {
+  flex: 1 0 100%;
+  padding: 2px 8px;
+  color: var(--danger-soft-foreground);
+  font-size: 0.75rem;
+}
+
+.message[data-author='user'] .bottom {
+  --turn-action-ink: var(--muted);
+  justify-content: end;
+  padding-block: 0;
+  margin-block-start: 0.25rem;
+  margin-inline-end: 0.25rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .message .bottom {
+    opacity: 0;
+  }
+  .message:hover .bottom,
+  .message:focus-within .bottom,
+  .message .bottom[data-speaking],
+  .message .bottom:has([aria-expanded='true']),
+  .message .bottom[data-feedback-error],
+  .transcript > .message:last-child .bottom,
+  .virtualRow[data-last] .message .bottom {
+    opacity: 1;
+  }
+}
+
+.message .bottom[data-pending] {
+  opacity: 0;
+  transition: none;
+}

@@ -1091,24 +1091,18 @@ function annotationMarks(raw: unknown, colors: VizColors, fontFamily: string): C
   return out;
 }
 
+/* Chart stage timing: 200ms on enter, 100ms on incremental updates. */
 export type ChartDurations = { enter: number; update: number };
-
-/* Fallbacks mirror --sc-motion-chart-in / --sc-motion-chart-update; the chart
-   stage passes the live token values so reduced motion and theme changes flow
-   through the same roles as CSS transitions. */
 export const DEFAULT_CHART_DURATIONS: ChartDurations = { enter: 200, update: 100 };
 
+/* HeroUI leaves transitions off under reduced motion; charts follow. */
 export function chartDurations(): ChartDurations {
-  if (typeof document === 'undefined') return DEFAULT_CHART_DURATIONS;
-  const style = getComputedStyle(document.documentElement);
-  const read = (name: string, fallback: number) => {
-    const value = Number.parseFloat(style.getPropertyValue(name));
-    return Number.isFinite(value) ? value : fallback;
-  };
-  return {
-    enter: read('--sc-motion-chart-in', DEFAULT_CHART_DURATIONS.enter),
-    update: read('--sc-motion-chart-update', DEFAULT_CHART_DURATIONS.update),
-  };
+  if (
+    typeof document === 'undefined' ||
+    document.documentElement.matches('(prefers-reduced-motion: reduce), (forced-colors: active)')
+  )
+    return { enter: 0, update: 0 };
+  return DEFAULT_CHART_DURATIONS;
 }
 
 /* ECharts accepts named easing curves only; cubicOut is its closest match to

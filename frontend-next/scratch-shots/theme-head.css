@@ -1,0 +1,197 @@
+/* Product roles that HeroUI does not provide. Colors, spacing, radii, type
+   sizes, shadows and easing come from HeroUI's theme; nothing here renames
+   a HeroUI role. */
+
+@font-face {
+  font-family: 'Noto Sans SC';
+  src: url('../../assets/font/noto-sans-sc-cjk-var.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 100 900;
+  unicode-range:
+    U+00AC, U+00B1, U+00B7, U+00D7, U+00F7, U+0391-03A1, U+03A3-03A9, U+03B1-03C1, U+03C3-03C9,
+    U+2014, U+2018-2019, U+201C-201D, U+2026, U+2103, U+2160-2169, U+2190-2193, U+2200, U+2202, U+2203,
+    U+2207-2209, U+220F, U+2211, U+221A, U+221E, U+2227-222B, U+2234-2235, U+2248, U+2260,
+    U+2264-2265, U+2282-2283, U+2286-2287, U+2460-2469, U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
+}
+
+@font-face {
+  font-family: Newsreader;
+  src: url('../../assets/font/newsreader-latin-400.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 400;
+}
+
+:root {
+  --sc-font-cjk:
+    'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Noto Sans SC',
+    SimHei;
+  /* Reading measure shared by the transcript and composer (set by the
+     reader's width preference) and the shell's fixed dimensions. */
+  --sc-content-width: 48rem;
+  --sc-workbench-width: 27.5rem;
+  --sc-directory-width: 64rem;
+  --sc-directory-top: clamp(1.5rem, 4vh, 2.5rem);
+  --sc-figure-gutter: clamp(0.75rem, 2.4vw, 1.125rem);
+  --sc-code: var(--surface-secondary);
+  /* Status and data tones for charts, file kinds and tags. */
+  --sc-tone-info: var(--color-blue-600);
+  --sc-tone-success: var(--color-green-700);
+  --sc-tone-purple: var(--color-purple-600);
+  --sc-tone-warning: var(--color-orange-700);
+  --sc-tone-danger: var(--color-red-600);
+  --sc-tone-pink: var(--color-pink-700);
+  --sc-tone-purple-soft: color-mix(in oklab, var(--sc-data-3) 14%, transparent);
+  --sc-tone-pink-soft: color-mix(in oklab, var(--sc-data-6) 14%, transparent);
+  --sc-view-gutter: clamp(1rem, 3.2vw, 1.5rem);
+  --sc-page-bottom: max(3rem, env(safe-area-inset-bottom));
+  --sc-topbar-height: 3rem;
+  --sc-rail-collapsed: 3.25rem;
+  --sc-chat-bar-height: 3.25rem;
+  /* Touch floor for hit areas on coarse pointers. */
+  --sc-control-touch: 44px;
+  /* Page-level stacking order. Local stacking inside a component stays 0-9. */
+  --sc-z-sticky: 10;
+  --sc-z-header: 20;
+  --sc-z-expanded: 100;
+  --sc-z-banner: 110;
+  --sc-z-boot: 190;
+  --sc-z-overlays: 300;
+  --sc-z-lightbox: 320;
+  /* Entrance travel for content that rises into place. */
+  --sc-enter-rise: 4px;
+  --sc-enter-rise-lg: 8px;
+  --sc-enter-scale: 0.985;
+
+  /* Fixed media and document ink are independent of the app color scheme. */
+  --sc-paper: #fff;
+  --sc-paper-ink: #212121;
+  --sc-paper-edge: rgb(33 33 33 / 12%);
+  --sc-paper-grid: rgb(33 33 33 / 16%);
+  --sc-media-matte: #000;
+  --sc-media-viewer-ink: #f5f5f5;
+  --sc-media-viewer-layer: #292929;
+  --sc-media-viewer-hover: #404040;
+  --sc-media-viewer-edge: #454545;
+  --sc-media-viewer-muted: #d0d0d0;
+  --sc-media-viewer-backdrop: rgb(41 41 41 / 90%);
+  --sc-media-viewer-scrollbar: rgb(255 255 255 / 24%);
+  --sc-media-remove: rgb(0 0 0 / 64%);
+  --sc-media-remove-backdrop: rgb(0 0 0 / 42%);
+  --sc-media-download: rgb(0 0 0 / 55%);
+  --sc-media-download-hover: rgb(0 0 0 / 75%);
+  --sc-on-saturated: #fff;
+  --sc-mark-tile: #f4f4f5;
+  /* Fullscreen presenter stage in the slide editor. */
+  --sc-presenter-stage: #111;
+  --sc-presenter-ink: #ffffff;
+  --sc-presenter-control: #252525;
+  --sc-presenter-muted: #999999;
+  --sc-presenter-line: rgb(255 255 255 / 13.3%);
+  --sc-presenter-line-strong: rgb(255 255 255 / 60%);
+}
+
+@media (min-width: 48em) {
+  :root {
+    --sc-rail-width: 16rem;
+  }
+}
+
+@media (max-width: 47.999em) {
+  :root {
+    --sc-topbar-height: 3.25rem;
+  }
+}
+
+/* Data-viz series and syntax highlighting use scheme-specific colors. */
+:root[data-theme='light'] {
+  --sc-chart-primary: #1874cc;
+  --sc-data-2: var(--color-green-500);
+  --sc-data-3: var(--color-purple-500);
+  --sc-data-4: var(--color-orange-500);
+  --sc-data-5: var(--color-red-500);
+  --sc-data-6: var(--color-pink-500);
+  --sc-file-video-ink: #7d43cf;
+  --sc-file-presentation-ink: #b94923;
+  --sc-file-spreadsheet-ink: #147d51;
+  --sc-tone-info: var(--color-blue-200);
+  --sc-tone-success: var(--color-green-300);
+  --sc-tone-purple: var(--color-purple-200);
+  --sc-tone-warning: var(--color-orange-300);
+  --sc-tone-danger: var(--color-red-300);
+  --sc-tone-pink: var(--color-pink-300);
+  --sc-code-comment: #4f4f4f;
+  --sc-code-keyword: #ab4f7a;
+  --sc-code-literal: #ac4f23;
+  --sc-code-string: #3a843f;
+  --sc-code-variable: #643cae;
+  --sc-code-attribute: #b8802b;
+  --sc-code-name: #1f4e94;
+  --sc-code-error: #ba2623;
+}
+
+:root[data-theme='dark'] {
+  --sc-chart-primary: #60b5ff;
+  --sc-data-2: var(--color-green-400);
+  --sc-data-3: var(--color-purple-300);
+  --sc-data-4: var(--color-orange-400);
+  --sc-data-5: var(--color-red-400);
+  --sc-data-6: var(--color-pink-400);
+  --sc-file-video-ink: #ad74ff;
+  --sc-file-presentation-ink: #ef9269;
+  --sc-file-spreadsheet-ink: #5fd5a7;
+  --sc-code-comment: #b9b9b9;
+  --sc-code-keyword: #f8a6c8;
+  --sc-code-literal: #f1a275;
+  --sc-code-string: #83d197;
+  --sc-code-variable: #b897f4;
+  --sc-code-attribute: #f9dc78;
+  --sc-code-name: #63a8f8;
+  --sc-code-error: #ff8583;
+}
+
+/* File kinds borrow a data step so a file reads the same in the composer,
+   the transcript and the library. */
+:root {
+  --sc-file-audio-ink: var(--sc-file-video-ink);
+  --sc-file-image-ink: var(--sc-data-6);
+  --sc-file-code-ink: var(--sc-data-3);
+  --sc-file-document-ink: var(--sc-chart-primary);
+  --sc-file-pdf-ink: var(--sc-data-5);
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  :root {
+    --sc-enter-rise: 0px;
+    --sc-enter-rise-lg: 0px;
+    --sc-enter-scale: 1;
+  }
+}
+
+/* Shared one-shot keyframes. CSS modules reference them as
+   `animation-name: global(sc-enter)`. */
+@keyframes sc-enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--sc-enter-rise);
+  }
+}
+@keyframes sc-enter-lg {
+  from {
+    opacity: 0;
+    translate: 0 var(--sc-enter-rise-lg);
+    scale: var(--sc-enter-scale);
+  }
+}
+@keyframes sc-exit-lg {
+  to {
+    opacity: 0;
+    translate: 0 var(--sc-enter-rise-lg);
+    scale: var(--sc-enter-scale);
+  }
+}
+@keyframes sc-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+

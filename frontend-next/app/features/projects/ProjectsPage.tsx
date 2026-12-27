@@ -155,7 +155,7 @@ function ProjectMenu({
   return (
     <Menu position="bottom-end">
       <Menu.Target>
-        <IconButton aria-label={`${name}: ${t({ en: 'Project actions', zh: '项目操作' })}`}>
+        <IconButton label={`${name}: ${t({ en: 'Project actions', zh: '项目操作' })}`}>
           <EllipsisIcon size={18} />
         </IconButton>
       </Menu.Target>
@@ -229,11 +229,11 @@ function ProjectCard({
           />
           <IconButton
             className={projectStyles.startChatButton}
-            aria-label={t({
+            label={t({
               en: `Start new chat in ${project.name}`,
               zh: `在“${project.name}”中开始新对话`,
             })}
-            disabled={startingChat}
+            isDisabled={startingChat}
             onClick={(event) => {
               event.stopPropagation();
               onStartChat(project);

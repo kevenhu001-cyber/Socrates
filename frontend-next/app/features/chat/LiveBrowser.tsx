@@ -237,8 +237,8 @@ export default function LiveBrowser({
           <IconButton
             compact
             type="button"
-            disabled={ai}
-            aria-label={t({ en: 'Back', zh: '后退' })}
+            isDisabled={ai}
+            label={t({ en: 'Back', zh: '后退' })}
             onClick={() => send({ op: 'back' })}
           >
             <ChevronLeftIcon />
@@ -248,8 +248,8 @@ export default function LiveBrowser({
           <IconButton
             compact
             type="button"
-            disabled={ai}
-            aria-label={t({ en: 'Forward', zh: '前进' })}
+            isDisabled={ai}
+            label={t({ en: 'Forward', zh: '前进' })}
             onClick={() => send({ op: 'forward' })}
           >
             <ChevronRightIcon />
@@ -259,8 +259,8 @@ export default function LiveBrowser({
           <IconButton
             compact
             type="button"
-            disabled={ai}
-            aria-label={t({ en: 'Reload', zh: '刷新' })}
+            isDisabled={ai}
+            label={t({ en: 'Reload', zh: '刷新' })}
             onClick={() => send({ op: 'reload' })}
           >
             <ReloadIcon />

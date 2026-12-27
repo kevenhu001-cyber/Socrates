@@ -68,14 +68,14 @@ export function chartPalette(dark: boolean): VizColors {
   return {
     text: readThemeColor('--sc-text', pick(FALLBACK.text, dark)),
     muted: readThemeColor('--sc-dimmed', pick(FALLBACK.muted, dark)),
-    line: readThemeColor('--sc-chart-line', pick(FALLBACK.line, dark)),
-    grid: readThemeColor('--sc-chart-grid', pick(FALLBACK.grid, dark)),
+    line: readThemeColor('--border', pick(FALLBACK.line, dark)),
+    grid: readThemeColor('--separator', pick(FALLBACK.grid, dark)),
     surface: readThemeColor('--sc-panel', panelFallback(dark)),
-    primary: readThemeColor('--sc-data-1', pick(FALLBACK.primary, dark)),
+    primary: readThemeColor('--sc-chart-primary', pick(FALLBACK.primary, dark)),
     secondary: readThemeColor('--sc-data-2', pick(FALLBACK.secondary, dark)),
     comparison: readThemeColor('--sc-data-3', pick(FALLBACK.comparison, dark)),
     highlight: readThemeColor('--sc-data-4', pick(FALLBACK.highlight, dark)),
-    baseline: readThemeColor('--sc-data-neutral', pick(FALLBACK.neutral, dark)),
+    baseline: readThemeColor('--default', pick(FALLBACK.neutral, dark)),
     success: readThemeColor('--sc-data-2', pick(FALLBACK.secondary, dark)),
     danger: readThemeColor('--sc-data-5', pick(FALLBACK.danger, dark)),
   };
@@ -91,7 +91,7 @@ export function frameColors(dark: boolean): VizFrameColors {
     grid: palette.grid,
     accent: readThemeColor('--sc-chart-primary', pick(FALLBACK.primary, dark)),
     accentSoft: `color-mix(in srgb, ${palette.primary} 14%, transparent)`,
-    link: readThemeColor('--sc-link', pick(FALLBACK.link, dark)),
+    link: readThemeColor('--link', pick(FALLBACK.link, dark)),
     danger: palette.danger,
     gutter: readThemeColor('--sc-figure-gutter', 'clamp(0.75rem, 2.4vw, 1.125rem)'),
   };

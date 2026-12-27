@@ -21,7 +21,7 @@ const SimulationField = lazy(() => import('./SimulationField'));
 const SCENE_COLORS: Record<string, string> = {
   ink: 'var(--foreground)',
   muted: 'var(--muted)',
-  blue: 'var(--sc-data-1)',
+  blue: 'var(--sc-chart-primary)',
   orange: 'var(--sc-data-4)',
   red: 'var(--sc-data-5)',
   green: 'var(--sc-data-2)',

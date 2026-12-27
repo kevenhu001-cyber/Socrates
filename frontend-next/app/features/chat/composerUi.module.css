@@ -4,7 +4,7 @@
   padding: 3px 5px;
   border-color: var(--separator);
   border-radius: var(--radius-xl);
-  background: var(--sc-composer-bg, var(--surface));
+  background: var(--surface);
 }
 
 .queueHead,
@@ -18,7 +18,7 @@
 .queueTrigger {
   flex: 1;
   min-width: 0;
-  min-height: var(--sc-control-small);
+  min-height: 2rem;
   padding-inline: 8px;
   border: 0;
   border-radius: var(--field-radius);
@@ -44,7 +44,7 @@
 }
 
 .queueChevron {
-  transition: transform var(--sc-motion-fast) var(--ease-out);
+  transition: transform 150ms var(--ease-out);
 }
 .queueTrigger[aria-expanded='true'] .queueChevron {
   transform: rotate(180deg);
@@ -71,7 +71,7 @@
 
 .queueItem {
   padding-inline-start: 6px;
-  min-height: var(--sc-control-small);
+  min-height: 2rem;
 }
 
 .queueItem + .queueItem {
@@ -143,4 +143,3 @@
     transition: none;
   }
 }
-

@@ -1,5 +1,5 @@
 import { Card } from '@heroui/react/card';
-import { Button } from '../app/ui/Button';
+import { Button } from '@heroui/react/button';
 import { Select } from '../app/ui/Select';
 import { SegmentedControl } from '../app/ui/ChoiceControls';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -53,19 +53,19 @@ export const Actions: Story = {
       <HeroButton>Continue</HeroButton>
       <HeroButton variant="secondary">Cancel</HeroButton>
       <HeroButton isDisabled>Unavailable</HeroButton>
-      <IconButton aria-label="Copy">
+      <IconButton label="Copy">
         <CopyIcon />
       </IconButton>
-      <IconButton aria-label="Search" compact>
+      <IconButton label="Search" compact>
         <SearchIcon />
       </IconButton>
-      <IconButton aria-label="Open navigation">
+      <IconButton label="Open navigation">
         <PanelIcon size={24} />
       </IconButton>
-      <IconButton aria-label="Incognito chat">
+      <IconButton label="Incognito chat">
         <IncognitoIcon />
       </IconButton>
-      <IconButton aria-label="Dictate">
+      <IconButton label="Dictate">
         <ComposerMicIcon />
       </IconButton>
     </div>
@@ -126,11 +126,11 @@ export const ActionHints: Story = {
   render: () => (
     <div className="flex items-center flex-wrap gap-4">
       <ActionHint label="Search conversations" side="bottom">
-        <IconButton aria-label="Search conversations">
+        <IconButton label="Search conversations">
           <SearchIcon />
         </IconButton>
       </ActionHint>
-      <IconButton aria-label="Copy text" title="Copy text">
+      <IconButton label="Copy text" tooltip="Copy text">
         <CopyIcon />
       </IconButton>
     </div>
@@ -253,7 +253,7 @@ export const LiveSessionPictureInPicture: Story = {
         overflowY: 'auto',
         border: '1px solid var(--sc-line)',
         borderRadius: 'var(--sc-radius-dialog)',
-        padding: 'var(--sc-sp-3)',
+        padding: '0.75rem',
       }}
     >
       <p style={{ height: '17rem', margin: 0, color: 'var(--sc-dimmed)' }}>

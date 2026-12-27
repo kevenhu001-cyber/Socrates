@@ -4,7 +4,7 @@ import { Typography } from '@heroui/react/typography';
 
 import { NumberInput } from '../../ui/NumberInput';
 import { Alert } from '../../ui/Alert';
-import { Button } from '../../ui/Button';
+import { ButtonLink } from '../../ui/Button';
 import { Checkbox } from '../../ui/ChoiceControls';
 import { PasswordInput, TextInput } from '../../ui/Fields';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -287,9 +287,9 @@ export default function AdminPage() {
               zh: '请在服务器上设置 ADMIN_PASSWORD 后再启用此控制台。',
             })}
           </Typography.Paragraph>
-          <Button component={Link} to="/" variant="light">
+          <ButtonLink as={Link} to="/" variant="tertiary">
             {t({ en: 'Back to Socrates', zh: '返回 Socrates' })}
-          </Button>
+          </ButtonLink>
         </div>
       </div>
     );

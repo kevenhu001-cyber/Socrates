@@ -37,9 +37,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--sc-fs-md);
+  font-size: 0.875rem;
 }
 .details {
   color: var(--muted);
-  font-size: var(--sc-fs-xs);
+  font-size: 0.75rem;
 }

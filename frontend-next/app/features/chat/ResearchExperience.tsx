@@ -5,7 +5,7 @@ import { useAui } from '@assistant-ui/react';
 
 import { Alert } from '../../ui/Alert';
 import { Textarea } from '../../ui/Fields';
-import { Button } from '../../ui/Button';
+import { Button } from '@heroui/react/button';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ResearchJob as Job, ResearchJobEvent, ResearchSourceLink } from '@socrates/contracts';
@@ -323,16 +323,18 @@ function ResearchCard({
               ref={stop}
               className={styles.stop}
               size="md"
-              color="secondary"
               variant="ghost"
               aria-label={t({ en: 'Stop research', zh: '停止调研' })}
               aria-disabled={action.isPending}
-              inert={false}
-              loading={action.isPending && action.variables === 'cancel'}
+              isPending={action.isPending && action.variables === 'cancel'}
               onClick={() => {
                 if (!action.isPending) action.mutate('cancel');
               }}
+              render={(attributes) => <button {...attributes} inert={false} />}
             >
+              {action.isPending && action.variables === 'cancel' ? (
+                <HeroSpinner size="sm" color="current" />
+              ) : null}
               {t({ en: 'Stop', zh: '停止' })}
             </Button>
           )}

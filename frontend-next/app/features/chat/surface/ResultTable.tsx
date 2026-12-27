@@ -1,6 +1,6 @@
 import { Table } from '@heroui/react/table';
 
-import { Button } from '../../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useLanguage } from '../../../lib/language';
 import { ChevronDownIcon } from '../../../ui/icons';
@@ -84,7 +84,6 @@ export function ResultTable<T>({
       </Table>
       {preview && (
         <Button
-          color="secondary"
           variant="ghost"
           size="md"
           className={styles.resultDisclosure}

@@ -3,7 +3,7 @@ import { Link as HeroLink } from '@heroui/react/link';
 import { Select as HeroSelectField } from '../../../../ui/Select';
 import { Typography } from '@heroui/react/typography';
 
-import { Button } from '../../../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useStateField, type ComponentRenderProps } from '@openuidev/react-lang';
 import { lazy, Suspense, useEffect, useId, useState } from 'react';
@@ -290,8 +290,8 @@ export function MapView({ props, statementId }: ComponentRenderProps) {
         {visible.map((place) => (
           <Button
             key={place.id}
-            size="compact-sm"
-            variant={selected === place.label ? 'filled' : 'light'}
+            size="sm"
+            variant={selected === place.label ? 'primary' : 'tertiary'}
             aria-pressed={selected === place.label}
             onClick={() => select(place)}
           >

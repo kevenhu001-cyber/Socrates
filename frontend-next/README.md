@@ -1,9 +1,8 @@
 # Socrates Web SPA
 
 > **Status: production frontend.** `deploy.sh` builds this React Router application.
-> The legacy Vite SPA (`frontend/`, local-only and git-ignored) is the reference
-> baseline, not the shipped app; its design tokens, CSS owners, and architecture
-> guards do not apply here.
+> The current visual contract is [DESIGN.md](../DESIGN.md). HeroUI v3 supplies
+> the production component library and theme.
 
 Run this application from `frontend-next/` with Node 22.12 or newer and an existing Socrates API
 on port 3037. Set `API_PORT` when that API uses a different local port.

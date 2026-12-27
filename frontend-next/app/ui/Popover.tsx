@@ -17,7 +17,7 @@ import {
   type Ref,
   type RefObject,
 } from 'react';
-import { Button } from './Button';
+import { Button } from '@heroui/react/button';
 import { IconButton } from './IconButton';
 import { overlayPlacement } from './Menu';
 

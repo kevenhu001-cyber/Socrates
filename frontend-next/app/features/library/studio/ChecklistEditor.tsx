@@ -69,7 +69,7 @@ function Actions({
   return (
     <Menu position="bottom-end">
       <Menu.Target>
-        <IconButton compact aria-label={label} title={label} className={styles.action}>
+        <IconButton compact label={label} tooltip={label} className={styles.action}>
           <EllipsisIcon size={18} />
         </IconButton>
       </Menu.Target>
@@ -202,8 +202,8 @@ export default function ChecklistEditor({
             <IconButton
               compact
               className={styles.action}
-              title={addTask}
-              aria-label={addTask + ': ' + name}
+              tooltip={addTask}
+              label={addTask + ': ' + name}
               onClick={() => insert(items.length)}
             >
               <PlusIcon size={18} />

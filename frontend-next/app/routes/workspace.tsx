@@ -8,7 +8,8 @@ import { Menu } from '../ui/Menu';
 import { Popover } from '../ui/Popover';
 import { Alert } from '../ui/Alert';
 import { TextInput, Input as SdkInput } from '../ui/Fields';
-import { Button as SdkButton, ButtonLink } from '../ui/Button';
+import { Button as SdkButton } from '@heroui/react/button';
+import { ButtonLink } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import {
   useClipboard,
@@ -284,7 +285,6 @@ function MobileHeaderContent({
       <ButtonLink
         as={Link}
         to="/"
-        color="secondary"
         variant="ghost"
         size="md"
         className={styles.chromeButton}
@@ -296,7 +296,7 @@ function MobileHeaderContent({
   }
   if (pending) return null;
   return (
-    <ButtonLink as={Link} to={signIn} color="primary" size="md" className={styles.mobileSignIn}>
+    <ButtonLink as={Link} to={signIn} size="md" className={styles.mobileSignIn}>
       {t({ en: 'Sign in', zh: '登录' })}
     </ButtonLink>
   );
@@ -651,7 +651,7 @@ export default function Workspace() {
             <IconButton
               className={styles.chromeButton}
               onClick={open}
-              aria-label={t({ en: 'Open navigation', zh: '打开导航' })}
+              label={t({ en: 'Open navigation', zh: '打开导航' })}
               aria-expanded={drawerOpened}
               aria-haspopup="dialog"
             >
@@ -988,15 +988,14 @@ function Navigation({
         {!collapsed && (
           <ActionHint label={searchHint} side="bottom">
             <SdkButton
-              color="secondary"
               variant="ghost"
-              uniform
+              isIconOnly
               size="md"
               className={styles.chromeButton}
               onClick={onOpenSearch}
               aria-label={search}
               aria-keyshortcuts="Control+K Meta+K"
-              title={searchHint}
+              render={(attributes) => <button {...attributes} title={searchHint} />}
             >
               <SearchIcon size={20} />
             </SdkButton>
@@ -1004,9 +1003,8 @@ function Navigation({
         )}
         <ActionHint label={collapseHint} side="bottom">
           <SdkButton
-            color="secondary"
             variant="ghost"
-            uniform
+            isIconOnly
             size="md"
             className={styles.chromeButton}
             data-rail-toggle
@@ -1014,7 +1012,7 @@ function Navigation({
             aria-label={collapseLabel}
             aria-keyshortcuts="Control+\\ Meta+\\"
             aria-expanded={mobile ? undefined : !collapsed}
-            title={collapseHint}
+            render={(attributes) => <button {...attributes} title={collapseHint} />}
           >
             {collapsed ? (
               <span className={styles.railToggleIcons} aria-hidden>
@@ -1601,13 +1599,17 @@ function ConversationListOptions({
       <Menu position="bottom-start">
         <Menu.Target>
           <SdkButton
-            color="secondary"
             variant="ghost"
-            uniform
+            isIconOnly
             size="md"
             className={mobile ? styles.drawerAction : styles.chromeButton}
             aria-label={t({ en: 'Conversation list options', zh: '对话列表选项' })}
-            title={t({ en: 'Conversation list options', zh: '对话列表选项' })}
+            render={(attributes) => (
+              <button
+                {...attributes}
+                title={t({ en: 'Conversation list options', zh: '对话列表选项' })}
+              />
+            )}
           >
             {mobile ? <SlidersIcon size={20} /> : <EllipsisIcon size={18} />}
           </SdkButton>
@@ -1695,7 +1697,7 @@ function ConversationListOptions({
                 </HeroButton>
                 <IconButton
                   compact
-                  aria-label={t({
+                  label={t({
                     en: `Delete ${row.title || row.topic || 'conversation'} forever`,
                     zh: `永久删除 ${row.title || row.topic || '对话'}`,
                   })}
@@ -2453,13 +2455,12 @@ function RecentLink({
           <SdkButton
             className={styles.recentAction}
             variant="ghost"
-            color="secondary"
             size="sm"
-            uniform
+            isIconOnly
             aria-label={t({ en: 'Conversation actions', zh: '对话操作' })}
-            aria-description={baseTitle}
             aria-expanded={menuOpened}
             aria-haspopup="menu"
+            render={(attributes) => <button {...attributes} aria-description={baseTitle} />}
           >
             <EllipsisIcon size={16} />
           </SdkButton>

@@ -416,9 +416,9 @@ export function PermissionsSettingsSection() {
                           <ActionHint label={t({ en: 'Revoke key', zh: '撤销密钥' })}>
                             <IconButton
                               compact
-                              color="red"
+                              variant="danger-soft"
                               className={styles.quietDanger}
-                              aria-label={t({ en: 'Revoke key', zh: '撤销密钥' })}
+                              label={t({ en: 'Revoke key', zh: '撤销密钥' })}
                               onClick={() => {
                                 revokeKey.reset();
                                 setRevokeTarget(key);

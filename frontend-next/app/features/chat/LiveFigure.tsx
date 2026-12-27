@@ -90,7 +90,7 @@ function Drawing({
       root.style.setProperty('--viz-ink', theme.color);
       root.style.setProperty('--drawing-paper', theme.getPropertyValue('--sc-canvas'));
       root.style.setProperty('--viz-muted', theme.getPropertyValue('--sc-dimmed'));
-      root.style.setProperty('--viz-line', theme.getPropertyValue('--sc-chart-line'));
+      root.style.setProperty('--viz-line', theme.getPropertyValue('--border'));
       root.style.setProperty('--viz-accent', theme.getPropertyValue('--sc-chart-primary'));
     }
     root.style.backgroundColor = 'transparent';

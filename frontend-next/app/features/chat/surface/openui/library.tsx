@@ -3,7 +3,7 @@ import { Separator } from '@heroui/react/separator';
 import { Typography } from '@heroui/react/typography';
 
 import { NumberInput } from '../../../../ui/NumberInput';
-import { Button } from '../../../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { Checkbox, Radio, SegmentedControl } from '../../../../ui/ChoiceControls';
 import { TextInput } from '../../../../ui/Fields';
 
@@ -195,24 +195,26 @@ function ButtonView({ props }: ComponentRenderProps) {
   const Icon = openUiIcons[str(props.icon).toLowerCase()];
   return (
     <Button
-      size={props.size === 'md' ? 'compact-md' : props.size === 'lg' ? 'compact-lg' : 'compact-sm'}
+      size={props.size === 'md' ? 'md' : props.size === 'lg' ? 'md' : 'sm'}
       variant={
-        kind === 'ghost'
-          ? 'subtle'
-          : kind === 'outline'
-            ? 'outline'
-            : kind === 'solid'
-              ? 'filled'
-              : 'light'
+        (props.color === 'danger' ? 'red' : props.color === 'success' ? 'teal' : undefined) ===
+        'red'
+          ? 'danger'
+          : kind === 'ghost'
+            ? 'ghost'
+            : kind === 'outline'
+              ? 'outline'
+              : kind === 'primary'
+                ? 'primary'
+                : 'tertiary'
       }
       data-tone={props.color === 'danger' || props.color === 'success' ? props.color : undefined}
-      color={props.color === 'danger' ? 'red' : props.color === 'success' ? 'teal' : undefined}
-      leftSection={Icon ? <Icon size={16} aria-hidden /> : undefined}
       fullWidth={props.block === true}
       style={{ alignSelf: props.block === true ? undefined : 'flex-start' }}
-      disabled={!props.action || props.disabled === true}
+      isDisabled={!props.action || props.disabled === true}
       onClick={() => void trigger(label, undefined, props.action as Parameters<typeof trigger>[2])}
     >
+      {Icon ? <Icon size={16} aria-hidden /> : undefined}
       <MathLabel value={label} />
     </Button>
   );

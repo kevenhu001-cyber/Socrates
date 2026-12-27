@@ -20,7 +20,7 @@ import {
 } from 'react';
 import { Pressable } from 'react-aria-components/Modal';
 import { Link } from 'react-router';
-import { Button } from './Button';
+import { Button } from '@heroui/react/button';
 import { IconButton } from './IconButton';
 
 type MenuState = {

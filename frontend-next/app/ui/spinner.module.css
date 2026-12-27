@@ -7,7 +7,7 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .spinner[data-delayed] {
-    animation: global(sc-fade-in) var(--sc-motion-loading-in) var(--ease-out)
+    animation: global(sc-fade-in) 150ms var(--ease-out)
       var(--sc-loading-delay) backwards;
   }
 }

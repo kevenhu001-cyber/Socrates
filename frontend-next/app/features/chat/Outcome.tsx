@@ -45,7 +45,7 @@ export function MarkdownDownload({ title, body }: { title: string; body: string 
     });
   }
   return (
-    <IconButton aria-label={label} title={label} disabled={!body.trim()} onClick={download}>
+    <IconButton label={label} tooltip={label} isDisabled={!body.trim()} onClick={download}>
       <DownloadIcon size={18} />
     </IconButton>
   );

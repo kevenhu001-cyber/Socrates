@@ -1,22 +1,22 @@
-/* The interface uses HeroUI's system font stack. Two bundled fonts remain:
-   a Chinese fallback for systems without one, and the serif the library's
-   template cover illustrations are typeset in. */
+/* Product roles that HeroUI does not provide. Colors, spacing, radii, type
+   sizes, shadows and easing come from HeroUI's theme; nothing here renames
+   a HeroUI role. */
 
 @font-face {
   font-family: 'Noto Sans SC';
-  src: url('../../assets/font/noto-sans-sc-cjk-var.woff2') format('woff2');
+  src: url('../../site/media/fonts/noto-sans-sc-cjk-var.woff2') format('woff2');
   font-display: swap;
   font-weight: 100 900;
   unicode-range:
     U+00AC, U+00B1, U+00B7, U+00D7, U+00F7, U+0391-03A1, U+03A3-03A9, U+03B1-03C1, U+03C3-03C9,
-    U+2014, U+2018-2019, U+201C-201D, U+2026, U+2103, U+2160-2169, U+2190-2193, U+2200, U+2202-2203,
+    U+2014, U+2018-2019, U+201C-201D, U+2026, U+2103, U+2160-2169, U+2190-2193, U+2200, U+2202, U+2203,
     U+2207-2209, U+220F, U+2211, U+221A, U+221E, U+2227-222B, U+2234-2235, U+2248, U+2260,
     U+2264-2265, U+2282-2283, U+2286-2287, U+2460-2469, U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
 }
 
 @font-face {
   font-family: Newsreader;
-  src: url('../../assets/font/newsreader-latin-400.woff2') format('woff2');
+  src: url('../../site/media/fonts/newsreader-latin-400.woff2') format('woff2');
   font-display: swap;
   font-weight: 400;
 }
@@ -25,122 +25,31 @@
   --sc-font-cjk:
     'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Noto Sans SC',
     SimHei;
-  --sc-font-ui:
-    var(--font-sans), var(--sc-font-cjk);
-  --sc-font-mono:
-    var(--font-mono), var(--sc-font-cjk);
-  --sc-font-display: var(--sc-font-ui);
-  /* Type and line length for the reading and editing surfaces. */
-  --sc-fs-2xs: 0.6875rem; /* 11px */
-  --sc-fs-xs: 0.75rem; /* 12 */
-  --sc-fs-sm: 0.8125rem; /* 13 */
-  --sc-fs-md: 0.875rem; /* 14 */
-  --sc-fs-ui: 0.9375rem; /* 15 */
-  --sc-fs-base: 1rem; /* 16 */
-  --sc-fs-body: 1rem;
-  --sc-fs-lg: 1.125rem; /* 18 */
-  --sc-fs-xl: 1.25rem; /* 20 */
-  --sc-fs-2xl: 1.5rem; /* 24 */
-  --sc-fs-3xl: 1.625rem; /* 26, display: page titles and a widget's key metric */
-  /* Line-height roles: compact controls, UI text, reading and prose. */
-  --sc-leading-tight: 1.25;
-  --sc-leading-snug: 1.4;
-  --sc-leading-normal: 1.5;
-  --sc-leading-prose: 1.625;
-  /* Fixed line boxes for transcript markdown: 20px H2 at 28px and
-     14px table rows at 26px. */
-  --sc-leading-heading: 28px;
-  --sc-leading-table: 26px;
-  /* Weight roles: regular text, medium emphasis, bold labels, strong display. */
-  --sc-weight-regular: 400;
-  --sc-weight-medium: 500;
-  --sc-weight-bold: 600;
-  --sc-weight-strong: 700;
-  /* Spacing ladder: rem rungs for gaps, padding and margin. */
-  --sc-sp-0-5: calc(var(--spacing) * 0.5);
-  --sc-sp-1: calc(var(--spacing) * 1);
-  --sc-sp-1-5: calc(var(--spacing) * 1.5);
-  --sc-sp-2: calc(var(--spacing) * 2);
-  --sc-sp-2-5: calc(var(--spacing) * 2.5);
-  --sc-sp-3: calc(var(--spacing) * 3);
-  --sc-sp-3-5: calc(var(--spacing) * 3.5);
-  --sc-sp-4: calc(var(--spacing) * 4);
-  --sc-sp-5: calc(var(--spacing) * 5);
-  --sc-sp-6: calc(var(--spacing) * 6);
-  --sc-sp-8: calc(var(--spacing) * 8);
-  --sc-sp-10: calc(var(--spacing) * 10);
-  --sc-sp-12: calc(var(--spacing) * 12);
-
+  /* Reading measure shared by the transcript and composer (set by the
+     reader's width preference) and the shell's fixed dimensions. */
   --sc-content-width: 48rem;
   --sc-workbench-width: 27.5rem;
   --sc-directory-width: 64rem;
-  --sc-directory-top: clamp(var(--sc-sp-6), 4vh, var(--sc-sp-10));
-  --sc-view-gutter: clamp(1rem, 3.2vw, 1.5rem);
+  --sc-directory-top: clamp(1.5rem, 4vh, 2.5rem);
   --sc-figure-gutter: clamp(0.75rem, 2.4vw, 1.125rem);
+  --sc-code: var(--surface-secondary);
+  /* Status and data tones for charts, file kinds and tags. */
+  --sc-tone-info: var(--color-blue-600);
+  --sc-tone-success: var(--color-green-700);
+  --sc-tone-purple: var(--color-purple-600);
+  --sc-tone-warning: var(--color-orange-700);
+  --sc-tone-danger: var(--color-red-600);
+  --sc-tone-pink: var(--color-pink-700);
+  --sc-tone-purple-soft: color-mix(in oklab, var(--sc-data-3) 14%, transparent);
+  --sc-tone-pink-soft: color-mix(in oklab, var(--sc-data-6) 14%, transparent);
+  --sc-view-gutter: clamp(1rem, 3.2vw, 1.5rem);
   --sc-page-bottom: max(3rem, env(safe-area-inset-bottom));
-  --sc-topbar-height: 61px;
-  --sc-control-small: 32px;
-  --sc-control: 36px;
+  --sc-topbar-height: 3rem;
+  --sc-rail-collapsed: 3.25rem;
+  --sc-chat-bar-height: 3.25rem;
+  /* Touch floor for hit areas on coarse pointers. */
   --sc-control-touch: 44px;
-  --sc-rail-collapsed: 52px;
-  --sc-chat-bar-height: 52px;
-  --sc-radius-circle: 50%;
-  --sc-radius-pill: 999px;
-  --sc-slider-thumb: var(--field-background);
-  /* Motion baseline. Duration tiers carry every one-shot transition;
-     named roles below alias a tier so a consumer states its intent, not a
-     number. `lib/theme.ts` mirrors the tiers for JS timers.
-       micro 100  press feedback
-       fast  150  hover/color, chevrons, small reveals, exits
-       base  200  content entering, overlays, menus, toasts
-       large 300  route stage, drawers, panels that travel
-       slow  420  the docked composer and page-level reveals
-     Loop cadences (shimmer, sweep, pulse, orbit) are periods, not tiers. */
-  --sc-duration-micro: 100ms;
-  --sc-duration-fast: 150ms;
-  --sc-duration-base: 200ms;
-  --sc-duration-large: 300ms;
-  --sc-duration-slow: 420ms;
-  /* Easing baseline: enter decelerates, exit accelerates, move does both;
-     emphasized overshoots nothing but settles late for travelling chrome. */
-  --sc-ease-emphasized: cubic-bezier(0.2, 0.72, 0.3, 1);
-  --sc-ease-editor: cubic-bezier(0.23, 1, 0.32, 1);
-  /* Symmetric easing for continuous busy feedback; entrances keep ease-out. */
-  --sc-ease-pulse: cubic-bezier(0.42, 0, 0.58, 1);
-  /* Entrance travel: content rises from below by one of two distances and
-     may settle from a barely smaller scale. Larger moves read as layout. */
-  --sc-enter-rise: 4px;
-  --sc-enter-rise-lg: 8px;
-  --sc-enter-scale: 0.985;
-  --sc-press-scale: 0.96;
-
-  --sc-motion-press: var(--sc-duration-micro);
-  --sc-motion-fast: var(--sc-duration-fast);
-  --sc-motion-quick: var(--sc-duration-fast);
-  --sc-motion-loading-in: var(--sc-duration-fast);
-  --sc-motion-consent-out: var(--sc-duration-fast);
-  --sc-motion-standard: var(--sc-duration-base);
-  --sc-motion-overlay: var(--sc-duration-base);
-  --sc-motion-content-in: var(--sc-duration-base);
-  /* Chart runtime aliases: 200ms on update, 100ms for incremental updates.
-     Read by viz/themeColors.ts before building ECharts options. */
-  --sc-motion-chart-in: var(--sc-motion-standard);
-  --sc-motion-chart-update: var(--sc-duration-micro);
-  --sc-motion-drawer: var(--sc-duration-large);
-  --sc-motion-slider: var(--sc-duration-base);
-  --sc-motion-page: var(--sc-duration-large);
-  --sc-motion-reveal: var(--sc-duration-slow);
-  --sc-motion-source-stagger: 35ms;
-  --sc-motion-shimmer: 1.45s;
-  --sc-motion-activity-pulse: 1.6s;
-  --sc-ease-slider: var(--sc-ease-emphasized);
-  --sc-ease-panel: var(--ease-out);
-  --sc-ease-dock: var(--ease-in-out);
-
-  /* Layer baseline for page-level stacking. Local stacking inside a
-     component stays 0-9; anything that floats over the page uses a layer.
-     Mantine overlays sit at their own 200-300 band between chrome and
-     floating feedback. */
+  /* Page-level stacking order. Local stacking inside a component stays 0-9. */
   --sc-z-sticky: 10;
   --sc-z-header: 20;
   --sc-z-expanded: 100;
@@ -148,16 +57,17 @@
   --sc-z-boot: 190;
   --sc-z-overlays: 300;
   --sc-z-lightbox: 320;
+  /* Entrance travel for content that rises into place. */
+  --sc-enter-rise: 4px;
+  --sc-enter-rise-lg: 8px;
+  --sc-enter-scale: 0.985;
 
-  /* Fixed media and document ink are independent of app color scheme. */
+  /* Fixed media and document ink are independent of the app color scheme. */
   --sc-paper: #fff;
   --sc-paper-ink: #212121;
   --sc-paper-edge: rgb(33 33 33 / 12%);
   --sc-paper-grid: rgb(33 33 33 / 16%);
   --sc-media-matte: #000;
-  --sc-on-saturated: #fff;
-  /* Fixed media viewer (sent-image lightbox) roles; they never flip with the
-     appearance, like the document paper roles above. */
   --sc-media-viewer-ink: #f5f5f5;
   --sc-media-viewer-layer: #292929;
   --sc-media-viewer-hover: #404040;
@@ -165,78 +75,50 @@
   --sc-media-viewer-muted: #d0d0d0;
   --sc-media-viewer-backdrop: rgb(41 41 41 / 90%);
   --sc-media-viewer-scrollbar: rgb(255 255 255 / 24%);
-  /* Near-white tile behind dark non-mono connector/provider marks. */
-  --sc-mark-tile: #f4f4f5;
-  /* Subtle slide-thumbnail elevation in the library studio. */
   --sc-media-remove: rgb(0 0 0 / 64%);
   --sc-media-remove-backdrop: rgb(0 0 0 / 42%);
   --sc-media-download: rgb(0 0 0 / 55%);
   --sc-media-download-hover: rgb(0 0 0 / 75%);
-  /* Compact tools card: light ring/ambient
-     pair, dark inset highlight with deeper cast shadow. */
-  /* Fine raised-control edge: task checkboxes and floating block-action pills. */
-  /* Fullscreen presenter stage in the slide editor: a fixed media surface that
-     never flips with the app's appearance, like the other paper/media roles.
-     Consumers: library/studio SlidesEditor presenter chrome only. */
+  --sc-on-saturated: #fff;
+  --sc-mark-tile: #f4f4f5;
+  /* Fullscreen presenter stage in the slide editor. */
   --sc-presenter-stage: #111;
   --sc-presenter-ink: #ffffff;
   --sc-presenter-control: #252525;
   --sc-presenter-muted: #999999;
   --sc-presenter-line: rgb(255 255 255 / 13.3%);
   --sc-presenter-line-strong: rgb(255 255 255 / 60%);
-  --sc-file-video-ink: light-dark(#7d43cf, #ad74ff);
-  --sc-file-presentation-ink: light-dark(#b94923, #ef9269);
-  --sc-file-spreadsheet-ink: light-dark(#147d51, #5fd5a7);
-  /* The remaining file kinds borrow a data step so a file reads the same in
-     the composer, the transcript and the library. */
-  --sc-file-audio-ink: var(--sc-file-video-ink);
-  --sc-file-image-ink: var(--sc-data-6);
-  --sc-file-code-ink: var(--sc-data-3);
-  --sc-file-document-ink: var(--sc-data-1);
-  --sc-file-pdf-ink: var(--sc-data-5);
 }
 
-/* Product surfaces share HeroUI semantic colors. */
-:root[data-theme] {
-  --sc-composer-bg: var(--surface);
-  --sc-code: var(--surface-secondary);
-  --sc-line-strong: var(--focus);
-  --sc-phone-chat: var(--background);
-  --sc-phone-backdrop: var(--surface);
-  --sc-phone-sheet: var(--surface);
-  --sc-phone-control: var(--surface-secondary);
-  --sc-phone-card: var(--overlay);
-  --sc-phone-well: var(--sc-phone-control);
-  --sc-phone-drawer: var(--surface);
-  --sc-nav-text: var(--foreground);
-  --sc-nav-active: var(--default-hover);
-  --sc-nav-active-text: var(--foreground);
-  --sc-pill-shadow: 0 0 1px var(--sc-line-strong);
-  --sc-data-1: var(--sc-chart-primary);
-  --sc-tone-info-soft: color-mix(in srgb, var(--sc-data-1) 14%, transparent);
-  --sc-tone-success-soft: color-mix(in srgb, var(--sc-data-2) 14%, transparent);
-  --sc-tone-purple-soft: color-mix(in srgb, var(--sc-data-3) 14%, transparent);
-  --sc-tone-warning-soft: color-mix(in srgb, var(--sc-data-4) 14%, transparent);
-  --sc-tone-danger-soft: color-mix(in srgb, var(--sc-data-5) 14%, transparent);
-  --sc-tone-pink-soft: color-mix(in srgb, var(--sc-data-6) 14%, transparent);
-  --sc-link: var(--accent-soft-foreground);
-  --sc-bubble: var(--default);
-  --sc-bubble-text: var(--foreground);
-  --sc-phone-menu-border: var(--border);
-  --sc-chart-line: var(--border);
-  --sc-chart-grid: var(--separator);
-  --sc-avatar: var(--default);
-  --sc-avatar-text: var(--default-foreground);
-  --sc-data-neutral: var(--default);
-  --sc-skeleton-base: var(--default);
-  --sc-model-card-bg: var(--overlay);
-  --sc-model-card-shadow: var(--overlay-shadow);
+@media (min-width: 48em) {
+  :root {
+    --sc-rail-width: 16rem;
+  }
 }
 
-/* Chart series and syntax highlighting use scheme-specific colors for data and code. */
+@media (max-width: 47.999em) {
+  :root {
+    --sc-topbar-height: 3.25rem;
+  }
+}
 
+/* Data-viz series and syntax highlighting use scheme-specific colors. */
 :root[data-theme='light'] {
   --sc-chart-primary: #1874cc;
+  --sc-data-2: var(--color-green-500);
+  --sc-data-3: var(--color-purple-500);
+  --sc-data-4: var(--color-orange-500);
+  --sc-data-5: var(--color-red-500);
+  --sc-data-6: var(--color-pink-500);
+  --sc-file-video-ink: #7d43cf;
+  --sc-file-presentation-ink: #b94923;
+  --sc-file-spreadsheet-ink: #147d51;
+  --sc-tone-info: var(--color-blue-200);
+  --sc-tone-success: var(--color-green-300);
+  --sc-tone-purple: var(--color-purple-200);
+  --sc-tone-warning: var(--color-orange-300);
+  --sc-tone-danger: var(--color-red-300);
+  --sc-tone-pink: var(--color-pink-300);
   --sc-code-comment: #4f4f4f;
   --sc-code-keyword: #ab4f7a;
   --sc-code-literal: #ac4f23;
@@ -245,23 +127,18 @@
   --sc-code-attribute: #b8802b;
   --sc-code-name: #1f4e94;
   --sc-code-error: #ba2623;
-  --sc-text-success: var(--color-green-600);
-  --sc-text-danger: var(--color-red-600);
-  --sc-data-2: var(--color-green-500);
-  --sc-data-3: var(--color-purple-500);
-  --sc-data-4: var(--color-orange-500);
-  --sc-data-5: var(--color-red-500);
-  --sc-data-6: var(--color-pink-500);
-  --sc-tone-info: var(--color-blue-600);
-  --sc-tone-success: var(--color-green-700);
-  --sc-tone-purple: var(--color-purple-600);
-  --sc-tone-warning: var(--color-orange-700);
-  --sc-tone-danger: var(--color-red-600);
-  --sc-tone-pink: var(--color-pink-700);
 }
 
 :root[data-theme='dark'] {
   --sc-chart-primary: #60b5ff;
+  --sc-data-2: var(--color-green-400);
+  --sc-data-3: var(--color-purple-300);
+  --sc-data-4: var(--color-orange-400);
+  --sc-data-5: var(--color-red-400);
+  --sc-data-6: var(--color-pink-400);
+  --sc-file-video-ink: #ad74ff;
+  --sc-file-presentation-ink: #ef9269;
+  --sc-file-spreadsheet-ink: #5fd5a7;
   --sc-code-comment: #b9b9b9;
   --sc-code-keyword: #f8a6c8;
   --sc-code-literal: #f1a275;
@@ -270,45 +147,20 @@
   --sc-code-attribute: #f9dc78;
   --sc-code-name: #63a8f8;
   --sc-code-error: #ff8583;
-  --sc-text-success: var(--color-green-300);
-  --sc-text-danger: var(--color-red-300);
-  --sc-data-2: var(--color-green-400);
-  --sc-data-3: var(--color-purple-300);
-  --sc-data-4: var(--color-orange-400);
-  --sc-data-5: var(--color-red-400);
-  --sc-data-6: var(--color-pink-400);
-  --sc-tone-info: var(--color-blue-200);
-  --sc-tone-success: var(--color-green-300);
-  --sc-tone-purple: var(--color-purple-200);
-  --sc-tone-warning: var(--color-orange-300);
-  --sc-tone-danger: var(--color-red-300);
-  --sc-tone-pink: var(--color-pink-300);
 }
 
-@media (min-width: 48em) {
-  :root {
-    --sc-rail-width: 260px;
-    --sc-chat-width: 768px;
-  }
+/* File kinds borrow a data step so a file reads the same in the composer,
+   the transcript and the library. */
+:root {
+  --sc-file-audio-ink: var(--sc-file-video-ink);
+  --sc-file-image-ink: var(--sc-data-6);
+  --sc-file-code-ink: var(--sc-data-3);
+  --sc-file-document-ink: var(--sc-chart-primary);
+  --sc-file-pdf-ink: var(--sc-data-5);
 }
 
-@media (max-width: 47.999em) {
-  :root {
-    /* The mobile chrome is a compact 52px header matching the reference. */
-    --sc-topbar-height: 52px;
-  }
-}
-
-/* Zeroing the tiers silences every aliased role at once; travel distances
-   collapse too so a guarded keyframe that still runs cannot move content. */
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   :root {
-    --sc-duration-micro: 0ms;
-    --sc-duration-fast: 0ms;
-    --sc-duration-base: 0ms;
-    --sc-duration-large: 0ms;
-    --sc-duration-slow: 0ms;
-    --sc-motion-shimmer: 0ms;
     --sc-enter-rise: 0px;
     --sc-enter-rise-lg: 0px;
     --sc-enter-scale: 1;
@@ -316,7 +168,7 @@
 }
 
 /* Shared one-shot keyframes. CSS modules reference them as
-   `animation-name: global(sc-enter)` so every surface rises the same way. */
+   `animation-name: global(sc-enter)`. */
 @keyframes sc-enter {
   from {
     opacity: 0;
@@ -343,17 +195,23 @@
   }
 }
 
+@keyframes sc-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Only mode changes use this choreography. Theme changes retain the root fade. */
 html[data-chat-motion]::view-transition {
   pointer-events: none;
 }
 html[data-chat-motion]::view-transition-group(*) {
-  animation-duration: var(--sc-motion-standard);
-  animation-timing-function: var(--sc-ease-slider);
+  animation-duration: 200ms;
+  animation-timing-function: var(--ease-out-fluid);
 }
 html[data-chat-motion]::view-transition-old(*),
 html[data-chat-motion]::view-transition-new(*) {
-  animation-duration: var(--sc-motion-standard);
+  animation-duration: 200ms;
   animation-timing-function: var(--ease-out);
 }
 html[data-chat-motion]::view-transition-old(chat-history),
@@ -366,12 +224,12 @@ html[data-chat-motion]::view-transition-new(chat-input) {
 html[data-chat-motion]::view-transition-old(chat-greeting),
 html[data-chat-motion]::view-transition-old(chat-learning),
 html[data-chat-motion]::view-transition-old(chat-directory) {
-  animation: mode-leave var(--sc-motion-fast) var(--ease-out) both;
+  animation: mode-leave 150ms var(--ease-out) both;
 }
 html[data-chat-motion]::view-transition-new(chat-greeting),
 html[data-chat-motion]::view-transition-new(chat-learning),
 html[data-chat-motion]::view-transition-new(chat-directory) {
-  animation: mode-enter var(--sc-motion-slider) var(--ease-out) var(--sc-motion-source-stagger)
+  animation: mode-enter 200ms var(--ease-out) 35ms
     both;
 }
 @keyframes mode-enter {
@@ -407,10 +265,10 @@ html:not([data-chat-motion])::view-transition {
 }
 /* The old stage clears first, then the new one arrives and settles upward. */
 ::view-transition-old(route-stage) {
-  animation: sc-view-fade-out var(--sc-duration-micro) var(--ease-in) both;
+  animation: sc-view-fade-out 100ms var(--ease-in) both;
 }
 ::view-transition-new(route-stage) {
-  animation: sc-view-rise-in var(--sc-motion-page) var(--ease-out) var(--sc-duration-micro) both;
+  animation: sc-view-rise-in 300ms var(--ease-out) 100ms both;
 }
 /* Settings brings its own rail, so its stage only fades. */
 html:has([data-settings-stage])::view-transition-new(route-stage) {
@@ -433,7 +291,7 @@ html[data-chat-motion]::view-transition-new(route-stage) {
 }
 html[data-theme-motion]::view-transition-new(root),
 html[data-theme-motion]::view-transition-new(route-stage) {
-  animation: sc-view-fade-in var(--sc-motion-overlay) var(--ease-out) both;
+  animation: sc-view-fade-in 200ms var(--ease-out) both;
 }
 @keyframes sc-view-fade-in {
   from {

@@ -114,7 +114,7 @@ export function ProjectFormModal({
           leftSection={
             <IconButton
               compact
-              aria-label={t({ en: 'Change project color', zh: '更改项目颜色' })}
+              label={t({ en: 'Change project color', zh: '更改项目颜色' })}
               onClick={() => {
                 if (moreRef.current) moreRef.current.open = true;
                 requestAnimationFrame(() => colorInputRef.current?.focus());

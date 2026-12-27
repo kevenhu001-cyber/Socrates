@@ -1,6 +1,6 @@
 import { Typography } from '@heroui/react/typography';
 
-import { Button } from '../ui/Button';
+import { ButtonLink } from '../ui/Button';
 import { Link } from 'react-router';
 import { useLanguage } from '../lib/language';
 import styles from './public.module.css';
@@ -13,9 +13,9 @@ export default function NotFound() {
         <Typography.Heading level={1}>
           {t({ en: 'Page not found', zh: '页面不存在' })}
         </Typography.Heading>
-        <Button component={Link} to="/" variant="light" size="sm">
+        <ButtonLink as={Link} to="/" variant="tertiary" size="sm">
           {t({ en: 'Back to Socrates', zh: '返回 Socrates' })}
-        </Button>
+        </ButtonLink>
       </div>
     </div>
   );

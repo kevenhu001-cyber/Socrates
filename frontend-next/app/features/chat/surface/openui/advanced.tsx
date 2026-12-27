@@ -3,22 +3,13 @@ import { Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
 import { Table } from '@heroui/react/table';
 import { Progress } from '../../../../ui/Status';
-import { Button } from '../../../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { Textarea, TextInput } from '../../../../ui/Fields';
 import { ArcTabs, TabView } from '../arc/ArcTabs';
 import { ResultTable } from '../ResultTable';
 import { useStateField, type ComponentRenderProps } from '@openuidev/react-lang';
 import { calculatorStep, initialCalculatorState } from '@socrates/core/calculator';
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useId,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-} from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
 import { useLanguage } from '../../../../lib/language';
 import { normalizeIntelligentUiImageUrl } from '@socrates/core/intelligentUi';
 import { FigureStatus } from '../../viz/FigureCard';
@@ -130,7 +121,7 @@ export function CalculatorView({ props }: ComponentRenderProps) {
           <Button
             key={key}
             size="sm"
-            variant={key === '=' ? 'filled' : 'light'}
+            variant={key === '=' ? 'primary' : 'tertiary'}
             aria-label={key === 'Backspace' ? t({ en: 'Backspace', zh: '退格' }) : undefined}
             onClick={() => dispatch(key)}
           >

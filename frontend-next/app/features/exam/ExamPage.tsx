@@ -3,7 +3,7 @@ import { Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
 import { DirectoryEmpty, DirectoryHeader } from '../workspace/DirectoryFrame';
 
-import { ButtonLink, Button } from '../../ui/Button';
+import { ButtonLink } from '../../ui/Button';
 import { Alert } from '../../ui/Alert';
 import { Checkbox } from '../../ui/ChoiceControls';
 import { Select } from '../../ui/Select';
@@ -67,12 +67,12 @@ export default function ExamPage() {
   if (!account.data)
     return (
       <div className="flex items-center justify-center" style={{ padding: '2rem' }}>
-        <Button
-          component={Link}
+        <ButtonLink
+          as={Link}
           to={`/sign-in?next=${encodeURIComponent(examId ? `/exam/${examId}` : '/exam')}`}
         >
           {t({ en: 'Sign in to open exams', zh: '登录后访问考试' })}
-        </Button>
+        </ButtonLink>
       </div>
     );
   return examId ? (
@@ -172,7 +172,7 @@ function SavedExam({ id, userId }: { id: string; userId: string }) {
               zh: '考试可能已删除，或链接已失效。',
             })}
             action={
-              <ButtonLink as={Link} to="/exam" color="secondary" variant="soft" size="lg">
+              <ButtonLink as={Link} to="/exam" variant="tertiary" size="lg">
                 {t({ en: 'Back to exams', zh: '返回考试' })}
               </ButtonLink>
             }

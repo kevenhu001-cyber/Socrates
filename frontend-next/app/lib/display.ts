@@ -173,27 +173,19 @@ const COLUMN_WIDTH: Record<ContentWidth, string> = {
   wide: '60rem',
 };
 
-/* Custom canvas colors follow the legacy contract: only the *lightness* of
-   the pick survives — hue and saturation are forced to 0 so a custom
-   background can never tint the UI — and the surface tokens are re-derived
-   as neutral grayscale steps around it. An empty string means "theme
-   default". The derivation is mirrored by a compact copy inside the head
-   bootstrap script in root.tsx; keep the two in sync. */
+/* A custom canvas sets only the lightness of the pick — hue and saturation
+   are dropped so a custom background can never tint the UI — and re-derives
+   HeroUI's surface steps as neutral grays around it. An empty string means
+   "theme default". The derivation is mirrored by a compact copy inside the
+   head bootstrap script in root.tsx; keep the two in sync. */
 const CUSTOM_CANVAS_VARS = [
   '--background',
   '--surface',
   '--surface-secondary',
   '--overlay',
-  '--sc-composer-bg',
-  '--sc-phone-chat',
-  '--sc-phone-sheet',
-  '--sc-phone-control',
-  '--sc-phone-card',
-  '--sc-phone-drawer',
-  '--sc-phone-backdrop',
 ] as const;
 
-function hexLightness(hex: string): number | null {
+function hexLightness(hex: string) {
   let h = hex.trim().replace(/^#/, '');
   if (h.length === 3) h = [...h].map((c) => c + c).join('');
   if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
@@ -207,45 +199,20 @@ function gray(l: number) {
   return `hsl(0 0% ${Math.round(l)}%)`;
 }
 
-export function customCanvasVars(hex: string, dark: boolean): Record<string, string> | null {
+export function customCanvasVars(
+  hex: string,
+  dark: boolean,
+): Partial<Record<(typeof CUSTOM_CANVAS_VARS)[number], string>> | null {
   const l = hexLightness(hex);
   if (l == null) return null;
-  let page: number, raised: number, surface: number, control: number;
-  if (!dark) {
-    page = l;
-    if (l >= 95) {
-      raised = 96;
-      surface = 88;
-      control = 76;
-    } else {
-      raised = Math.min(l + 4, 97);
-      surface = Math.max(l - 6, 3);
-      control = Math.max(l - 14, 0);
-    }
-  } else {
-    page = l;
-    if (l <= 5) {
-      raised = 8;
-      surface = 14;
-      control = 22;
-    } else {
-      raised = Math.min(l + 3.5, 95);
-      surface = Math.max(l - 2.7, 0);
-      control = Math.max(l - 6.7, 0);
-    }
-  }
+  const page = dark ? Math.min(l, 10) : Math.max(l, 90);
+  const raised = dark ? page + 9 : page + 3;
+  const surface = dark ? page + 13.7 : page - 1.8;
   return {
     '--background': gray(page),
     '--surface': gray(raised),
-    '--overlay': gray(raised),
-    '--sc-composer-bg': gray(control),
     '--surface-secondary': gray(surface),
-    '--sc-phone-chat': gray(page),
-    '--sc-phone-sheet': gray(raised),
-    '--sc-phone-control': gray(surface),
-    '--sc-phone-card': gray(raised),
-    '--sc-phone-drawer': gray(surface),
-    '--sc-phone-backdrop': gray(surface),
+    '--overlay': gray(raised),
   };
 }
 

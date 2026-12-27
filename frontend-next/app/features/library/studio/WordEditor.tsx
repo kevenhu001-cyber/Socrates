@@ -5,7 +5,7 @@ import { TextAlign } from '@tiptap/extension-text-align';
 import { TextStyleKit } from '@tiptap/extension-text-style';
 import { TableKit } from '@tiptap/extension-table';
 
-import { Button } from '../../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../../lib/language';
 import { UndoIcon, ReloadIcon } from '../../../ui/icons';
@@ -52,13 +52,13 @@ export default function WordEditor({
     <Button
       key={label}
       size="sm"
-      color="secondary"
-      variant={active ? 'soft' : 'ghost'}
+      variant={active ? 'tertiary' : 'ghost'}
       aria-label={label}
-      title={label}
       aria-pressed={active}
-      onMouseDown={(e) => e.preventDefault()}
       onClick={action}
+      render={(attributes) => (
+        <button {...attributes} title={label} onMouseDown={(e) => e.preventDefault()} />
+      )}
     >
       {icon ?? label}
     </Button>

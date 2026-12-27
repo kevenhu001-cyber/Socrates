@@ -4,7 +4,7 @@ import { Button as HeroButton } from '@heroui/react/button';
 
 import { Menu } from '../../ui/Menu';
 import { Alert } from '../../ui/Alert';
-import { Button } from '../../ui/Button';
+import { ButtonLink } from '../../ui/Button';
 import { useMediaQuery } from '@mantine/hooks';
 import { Modal } from '../../ui/Modal';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -431,9 +431,9 @@ export default function LearningPage() {
             zh: '错题与知识笔记会保存在你的账户中。',
           })}
           action={
-            <Button component={Link} to={`/sign-in?next=${encodeURIComponent('/learning')}`}>
+            <ButtonLink as={Link} to={`/sign-in?next=${encodeURIComponent('/learning')}`}>
               {t({ en: 'Sign in', zh: '登录' })}
-            </Button>
+            </ButtonLink>
           }
         />
       </div>
@@ -625,9 +625,9 @@ export default function LearningPage() {
                         })}
                       </span>
                     </div>
-                    <Button component={Link} to="/" variant="light" size="compact-sm">
+                    <ButtonLink as={Link} to="/" variant="tertiary" size="sm">
                       {t({ en: 'Start in chat', zh: '去对话开始' })}
-                    </Button>
+                    </ButtonLink>
                   </div>
                 )}
               </section>
@@ -818,7 +818,7 @@ export default function LearningPage() {
                                 <IconButton
                                   compact
                                   className={styles.rowIcon}
-                                  aria-label={
+                                  label={
                                     item.isFavorite
                                       ? t({ en: 'Remove from favorites', zh: '取消收藏' })
                                       : t({ en: 'Add to favorites', zh: '加入收藏' })
@@ -842,7 +842,7 @@ export default function LearningPage() {
                                     <IconButton
                                       compact
                                       className={styles.rowIcon}
-                                      aria-label={t({
+                                      label={t({
                                         en: 'More exercise actions',
                                         zh: '更多习题操作',
                                       })}
@@ -979,13 +979,13 @@ export default function LearningPage() {
             <p>
               {t({ en: 'This explanation is no longer available.', zh: '这段原解释已不可用。' })}
             </p>
-            <Button
-              component={Link}
+            <ButtonLink
+              as={Link}
               to={`/chat/${encodeURIComponent(explanation.sessionId!)}`}
-              variant="subtle"
+              variant="ghost"
             >
               {t({ en: 'Open conversation', zh: '打开对话' })}
-            </Button>
+            </ButtonLink>
           </div>
         ) : null}
       </Modal>

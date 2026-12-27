@@ -11,8 +11,8 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--sc-sp-1);
-  padding: var(--sc-sp-2) var(--sc-sp-3-5);
+  gap: 0.25rem;
+  padding: 0.5rem 0.875rem;
   background: var(--surface);
   border-bottom: 1px solid var(--separator);
 }
@@ -26,9 +26,9 @@
   max-width: 9rem;
 }
 .ribbon input[type='color'] {
-  width: var(--sc-control-small);
-  height: var(--sc-control-small);
-  padding: var(--sc-sp-1);
+  width: 2rem;
+  height: 2rem;
+  padding: 0.25rem;
   border: 1px solid var(--separator);
   border-radius: var(--radius);
   background: transparent;
@@ -38,13 +38,13 @@
   border-block: 1px solid var(--separator) 0;
   justify-content: space-between;
   color: var(--muted);
-  font-size: var(--sc-fs-xs);
-  padding-block: var(--sc-sp-1) max(var(--sc-sp-1), env(safe-area-inset-bottom));
+  font-size: 0.75rem;
+  padding-block: 0.25rem max(0.25rem, env(safe-area-inset-bottom));
 }
 .desk {
   flex: 1;
   overflow: auto;
-  padding: var(--sc-sp-8);
+  padding: 2rem;
   background: color-mix(in srgb, var(--foreground) 6%, var(--background));
 }
 .paper {
@@ -77,7 +77,7 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: clamp(var(--sc-sp-4), 4cqw, 4rem);
+  padding: clamp(1rem, 4cqw, 4rem);
   color: inherit;
   background: var(--background);
   line-height: 1.75;
@@ -86,8 +86,8 @@
 .source {
   border: none;
   resize: none;
-  font-family: var(--sc-font-mono, monospace);
-  font-size: var(--sc-fs-ui);
+  font-family: var(--font-mono, monospace);
+  font-size: 1rem;
   tab-size: 2;
 }
 .preview {
@@ -101,7 +101,7 @@
 .editor :is(.preview, .paper) :is(h1, h2, h3) {
   line-height: 1.3;
   margin-block: 1em 0.5em;
-  font-weight: var(--sc-weight-bold);
+  font-weight: 600;
 }
 .editor :is(.preview, .paper) h1 {
   font-size: 2em;
@@ -145,13 +145,13 @@
   .ribbon {
     flex-wrap: nowrap;
     overflow-x: auto;
-    padding-inline: var(--sc-sp-2);
+    padding-inline: 0.5rem;
   }
   .desk {
-    padding: var(--sc-sp-2-5);
+    padding: 0.625rem;
   }
   .paper :global(.tiptap) {
-    padding: var(--sc-sp-6) var(--sc-sp-4);
+    padding: 1.5rem 1rem;
     min-height: 80dvh;
   }
   .panes {
@@ -161,7 +161,7 @@
     border-block-start: 1px solid var(--separator);
   }
   .source {
-    font-size: var(--sc-fs-base);
+    font-size: 1rem;
   }
 }
 
@@ -176,6 +176,6 @@
   text-decoration: underline;
 }
 .plateNotice {
-  margin: var(--sc-sp-4);
+  margin: 1rem;
   color: var(--muted);
 }

@@ -118,12 +118,12 @@ export default function WritingCard({ text }: { text: string }) {
           </span>
           <div className={styles.docActions}>
             <IconButton
-              aria-label={
+              label={
                 status === 'copied'
                   ? t({ en: 'Copied', zh: '已复制' })
                   : t({ en: 'Copy document', zh: '复制文稿' })
               }
-              title={
+              tooltip={
                 status === 'copied'
                   ? t({ en: 'Copied', zh: '已复制' })
                   : t({ en: 'Copy document', zh: '复制文稿' })
@@ -133,8 +133,8 @@ export default function WritingCard({ text }: { text: string }) {
               {status === 'copied' ? <CheckIcon size={18} /> : <CopyIcon size={18} />}
             </IconButton>
             <IconButton
-              aria-label={t({ en: 'Expand document', zh: '展开文稿' })}
-              title={t({ en: 'Expand document', zh: '展开文稿' })}
+              label={t({ en: 'Expand document', zh: '展开文稿' })}
+              tooltip={t({ en: 'Expand document', zh: '展开文稿' })}
               onClick={() => setExpanded(true)}
             >
               <ExpandIcon size={18} />

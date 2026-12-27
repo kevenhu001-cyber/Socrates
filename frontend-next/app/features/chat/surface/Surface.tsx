@@ -4,7 +4,7 @@ import { Typography } from '@heroui/react/typography';
 import { ProgramContext, ProgramState } from './programState';
 import { Table } from '@heroui/react/table';
 import { Progress } from '../../../ui/Status';
-import { Button } from '../../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { Switch } from '../../../ui/ChoiceControls';
 
 import {
@@ -1174,8 +1174,8 @@ function ChoiceNode({ node, context }: NodeProps) {
           return (
             <Button
               key={`${node.id}-${index}`}
-              size="compact-sm"
-              variant={selected ? 'filled' : 'light'}
+              size="sm"
+              variant={selected ? 'primary' : 'tertiary'}
               aria-pressed={selected}
               onClick={() => bind && setBoundValue(context, bind, optionValue)}
             >
@@ -1233,8 +1233,8 @@ function ButtonNode({ node, context }: NodeProps) {
   if (context.readOnly && (action.type === 'prompt' || action.type === 'follow_up')) return null;
   return (
     <Button
-      size="compact-sm"
-      variant={node.primary === true ? 'filled' : 'light'}
+      size="sm"
+      variant={node.primary === true ? 'primary' : 'tertiary'}
       onClick={() => executeAction(action, context)}
     >
       <RichText inline text={label} />
@@ -1493,12 +1493,12 @@ function Surface({
         provenance={t({ en: 'Interactive result', zh: '交互结果' })}
         objectActions={
           <Button
-            variant="subtle"
-            size="compact-xs"
+            variant="ghost"
+            size="sm"
             className={styles.surfaceIconAction}
             aria-label={definitionLabel}
-            title={definitionLabel}
             onClick={() => setDefining(true)}
+            render={(attributes) => <button {...attributes} title={definitionLabel} />}
           >
             <CodeIcon size={16} />
           </Button>

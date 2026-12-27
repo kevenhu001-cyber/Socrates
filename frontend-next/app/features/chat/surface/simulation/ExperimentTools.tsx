@@ -4,7 +4,7 @@ import { FilePicker } from '../../../../ui/BrowserActions';
 import { Typography } from '@heroui/react/typography';
 
 import { TextInput } from '../../../../ui/Fields';
-import { Button } from '../../../../ui/Button';
+import { Button } from '@heroui/react/button';
 
 import type { DemonstrationParameter } from '@socrates/core/demonstration';
 import { useQueryClient } from '@tanstack/react-query';
@@ -343,14 +343,7 @@ export default function ExperimentTools({
           </HeroButton>
           <FilePicker onChange={read} accept=".json,application/json">
             {(props) => (
-              <Button
-                {...props}
-                type="button"
-                size="sm"
-                variant="ghost"
-                color="secondary"
-                disabled={Boolean(busy)}
-              >
+              <Button {...props} type="button" size="sm" variant="ghost" isDisabled={Boolean(busy)}>
                 {t({ en: 'Restore experiment', zh: '恢复实验' })}
               </Button>
             )}

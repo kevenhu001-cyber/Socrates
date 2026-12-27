@@ -33,7 +33,7 @@ import { Drawer } from '../../ui/Drawer';
 import { Menu } from '../../ui/Menu';
 import { Popover } from '../../ui/Popover';
 
-import { Button, type ButtonProps } from '../../ui/Button';
+import { Button, type ButtonRootProps as ButtonProps } from '@heroui/react/button';
 import { ActionHint } from '../../ui/ActionHint';
 import { api } from '../../lib/api';
 import { useMediaQuery } from '@mantine/hooks';
@@ -133,11 +133,9 @@ import { MATH_HINT, preloadKatexPlugins } from '../../lib/mathHint';
 import styles from './chat.module.css';
 
 const turnAction = {
-  color: 'secondary',
   variant: 'ghost',
   size: 'sm',
-  iconSize: 'sm',
-  uniform: true,
+  isIconOnly: true,
 } as const;
 
 function TurnActionButton({
@@ -147,7 +145,7 @@ function TurnActionButton({
   return (
     <ActionHint
       label={label}
-      disabled={props.disabled || props.loading || props['aria-expanded'] === true}
+      disabled={props.isDisabled || props.isPending || props['aria-expanded'] === true}
     >
       <Button {...turnAction} {...props} aria-label={label} />
     </ActionHint>
@@ -1508,7 +1506,6 @@ function MessageActions({
         <TurnActionButton
           aria-label={feedback}
           aria-pressed={rating.accepted !== 'none'}
-          selected={rating.accepted !== 'none'}
         >
           {rating.accepted === 'down' ? (
             <ThumbsDownIcon size={18} data-no-autosize />
@@ -1596,7 +1593,9 @@ function MessageActions({
           <TurnActionButton
             aria-label={edit}
             data-edit-trigger
-            onClickCapture={() => rememberEdit(false)}
+            render={(attributes) => (
+              <button {...attributes} onClickCapture={() => rememberEdit(false)} />
+            )}
           >
             <PencilIcon size={18} data-no-autosize />
           </TurnActionButton>
@@ -1667,15 +1666,20 @@ function EditMessage() {
       />
       <div className="flex items-center flex-wrap" style={{ gap: 6, justifyContent: 'flex-end' }}>
         <ComposerPrimitive.Cancel asChild>
-          <Button onClickCapture={restoreOnCancel} color="secondary" variant="soft" size="lg">
+          <Button
+            variant="tertiary"
+            size="lg"
+            render={(attributes) => <button {...attributes} onClickCapture={restoreOnCancel} />}
+          >
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
         </ComposerPrimitive.Cancel>
         <ComposerPrimitive.Send asChild>
           <Button
-            color="primary"
             size="lg"
-            title={t({ en: 'Send in new branch', zh: '发送到新分支' })}
+            render={(attributes) => (
+              <button {...attributes} title={t({ en: 'Send in new branch', zh: '发送到新分支' })} />
+            )}
           >
             {t({ en: 'Send', zh: '发送' })}
           </Button>

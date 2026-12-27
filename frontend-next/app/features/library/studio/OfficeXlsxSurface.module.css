@@ -8,19 +8,19 @@
 }
 
 .state {
-  margin: var(--sc-sp-4);
+  margin: 1rem;
 }
 
 .notice {
-  margin: var(--sc-sp-2) var(--sc-sp-3) 0;
+  margin: 0.5rem 0.75rem 0;
 }
 
 .tools {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sc-sp-2);
-  padding: var(--sc-sp-2) var(--sc-sp-3);
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
   flex-wrap: wrap;
 }
 
@@ -31,14 +31,14 @@
 
 .structure {
   display: flex;
-  gap: var(--sc-sp-2);
+  gap: 0.5rem;
 }
 
 .gridScroll {
   flex: 1;
   overflow: auto;
   min-block-size: 0;
-  padding: 0 var(--sc-sp-3) var(--sc-sp-3);
+  padding: 0 0.75rem 0.75rem;
 }
 
 .grid {
@@ -53,11 +53,11 @@
   position: sticky;
   background: var(--surface);
   color: var(--muted);
-  font-size: var(--sc-fs-xs);
-  font-weight: var(--sc-weight-medium);
+  font-size: 0.75rem;
+  font-weight: 500;
   text-align: center;
   border: 1px solid var(--separator);
-  padding: var(--sc-sp-1) var(--sc-sp-2);
+  padding: 0.25rem 0.5rem;
   z-index: 1;
 }
 
@@ -82,8 +82,8 @@
 
 .cell {
   border: 1px solid var(--separator);
-  padding: var(--sc-sp-1) var(--sc-sp-2);
-  font-size: var(--sc-fs-sm);
+  padding: 0.25rem 0.5rem;
+  font-size: 0.875rem;
   color: var(--foreground);
   background: var(--background);
   min-inline-size: 7rem;
@@ -106,7 +106,7 @@
 .input {
   inline-size: 100%;
   border: none;
-  padding: var(--sc-sp-1) var(--sc-sp-2);
+  padding: 0.25rem 0.5rem;
   font: inherit;
   color: inherit;
   background: var(--background);
@@ -114,5 +114,5 @@
 }
 
 .moreRows {
-  margin: var(--sc-sp-2) 0;
+  margin: 0.5rem 0;
 }

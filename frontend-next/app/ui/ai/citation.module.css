@@ -1,7 +1,7 @@
 button[data-slot='citation-trigger'] {
   border: 0;
   font: inherit;
-  font-size: var(--sc-fs-xs);
+  font-size: 0.75rem;
   text-align: start;
   cursor: pointer;
 }
@@ -13,10 +13,10 @@ button[data-slot='citation-trigger'] {
   flex: none;
   color: var(--muted);
   background: var(--surface-secondary);
-  border-radius: var(--sc-radius-circle);
+  border-radius: 50%;
   overflow: hidden;
-  font-size: var(--sc-fs-2xs);
-  font-weight: var(--sc-weight-medium);
+  font-size: 0.75rem;
+  font-weight: 500;
   line-height: 1;
 }
 .mark img {
@@ -32,38 +32,38 @@ button[data-slot='citation-trigger'] {
 .sourceHeading {
   display: flex;
   align-items: flex-start;
-  gap: var(--sc-sp-2);
+  gap: 0.5rem;
 }
 .headingCopy {
   display: grid;
-  gap: var(--sc-sp-0-5);
+  gap: 0.125rem;
   min-inline-size: 0;
 }
 .domain {
   color: var(--muted);
-  font-size: var(--sc-fs-xs);
+  font-size: 0.75rem;
 }
 .label {
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-medium);
-  line-height: var(--sc-leading-snug);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.375;
   overflow-wrap: anywhere;
 }
 .snippet {
   margin: 0;
   color: var(--muted);
-  font-size: var(--sc-fs-sm);
-  line-height: var(--sc-leading-normal);
+  font-size: 0.875rem;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .open {
   display: inline-flex;
   justify-self: start;
   align-items: center;
-  gap: var(--sc-sp-1);
+  gap: 0.25rem;
   color: var(--foreground);
-  font-size: var(--sc-fs-sm);
-  font-weight: var(--sc-weight-medium);
+  font-size: 0.875rem;
+  font-weight: 500;
   text-decoration: none;
   text-underline-offset: 0.18em;
 }
@@ -94,9 +94,9 @@ button[data-slot='citation-trigger'] {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--sc-sp-2);
+  gap: 0.5rem;
   min-block-size: var(--sc-control-touch);
-  padding-block: var(--sc-sp-2);
+  padding-block: 0.5rem;
   color: inherit;
   text-decoration: none;
 }

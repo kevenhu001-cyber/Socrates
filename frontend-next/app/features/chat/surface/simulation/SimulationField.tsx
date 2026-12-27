@@ -97,8 +97,18 @@ function SpatialField({
         {frame.faces.map((face) => (
           <polygon key={face.key} points={face.points} fill={face.fill} fillOpacity={0.88} />
         ))}
-        <path d={frame.wire || undefined} stroke="var(--sc-data-1)" strokeWidth={1} fill="none" />
-        <path d={frame.curve || undefined} stroke="var(--sc-data-1)" strokeWidth={2} fill="none" />
+        <path
+          d={frame.wire || undefined}
+          stroke="var(--sc-chart-primary)"
+          strokeWidth={1}
+          fill="none"
+        />
+        <path
+          d={frame.curve || undefined}
+          stroke="var(--sc-chart-primary)"
+          strokeWidth={2}
+          fill="none"
+        />
         <path
           d={frame.arrows || undefined}
           stroke="var(--sc-data-2)"

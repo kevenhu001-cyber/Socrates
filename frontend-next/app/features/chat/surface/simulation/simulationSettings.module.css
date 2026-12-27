@@ -20,13 +20,13 @@
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  gap: var(--sc-sp-2) var(--sc-sp-4);
+  gap: 0.5rem 1rem;
   margin: 0;
 }
 
 .stats dt {
   color: var(--muted);
-  font-size: var(--sc-fs-xs);
+  font-size: 0.75rem;
 }
 
 .stats dd {

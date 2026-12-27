@@ -172,8 +172,8 @@ function Presenter({
       </div>
       <div className={styles.controls}>
         <IconButton
-          aria-label={t({ en: 'Previous slide', zh: '上一页' })}
-          disabled={!index}
+          label={t({ en: 'Previous slide', zh: '上一页' })}
+          isDisabled={!index}
           onClick={() => setIndex(index - 1)}
         >
           <ChevronLeftIcon />
@@ -181,15 +181,11 @@ function Presenter({
         <span aria-live="polite">
           {index + 1} / {total}
         </span>
-        <IconButton
-          aria-label={t({ en: 'Next slide', zh: '下一页' })}
-          disabled={last}
-          onClick={next}
-        >
+        <IconButton label={t({ en: 'Next slide', zh: '下一页' })} isDisabled={last} onClick={next}>
           <ChevronRightIcon />
         </IconButton>
         <IconButton
-          aria-label={t({ en: 'Close presentation', zh: '退出演示' })}
+          label={t({ en: 'Close presentation', zh: '退出演示' })}
           onClick={() => close(index)}
         >
           <XmarkIcon />
@@ -546,17 +542,17 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
           role="group"
           aria-label={t({ en: 'Slide editing controls', zh: '幻灯片编辑工具' })}
         >
-          <IconButton compact title={label} aria-label={label} onClick={() => add()}>
+          <IconButton compact tooltip={label} label={label} onClick={() => add()}>
             <PlusIcon size={18} />
           </IconButton>
-          <IconButton compact title={editText} aria-label={editText} onClick={insertText}>
+          <IconButton compact tooltip={editText} label={editText} onClick={insertText}>
             <TextIcon size={18} />
           </IconButton>
           <IconButton
             compact
-            title={picture}
-            aria-label={picture}
-            loading={reading}
+            tooltip={picture}
+            label={picture}
+            isPending={reading}
             onClick={() => imageInput.current?.click()}
           >
             <ImageIcon size={18} />
@@ -585,7 +581,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
 
           <Menu position="bottom-start" offset={7}>
             <Menu.Target>
-              <IconButton compact aria-label={t({ en: 'Slide actions', zh: '幻灯片操作' })}>
+              <IconButton compact label={t({ en: 'Slide actions', zh: '幻灯片操作' })}>
                 <EllipsisIcon size={17} />
               </IconButton>
             </Menu.Target>
@@ -653,7 +649,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
           <div className={styles.smallPill}>
             <Menu position="bottom-end" offset={8}>
               <Menu.Target>
-                <IconButton compact aria-label={t({ en: 'Theme', zh: '主题' })}>
+                <IconButton compact label={t({ en: 'Theme', zh: '主题' })}>
                   <DisplayIcon size={18} />
                 </IconButton>
               </Menu.Target>
@@ -684,7 +680,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
             </Menu>
             <IconButton
               compact
-              aria-label={commentsLabel}
+              label={commentsLabel}
               aria-expanded={commentsOpen}
               data-selected={commentsOpen || undefined}
               onClick={() => (commentsOpen ? closeComments() : openComments(current.id))}
@@ -747,7 +743,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
           <IconButton
             compact
             className={styles.sorterButton}
-            aria-label={sorterLabel}
+            label={sorterLabel}
             onClick={() => setSorterOpen(true)}
           >
             <MoreAppsIcon size={18} />
@@ -758,11 +754,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
       {error && (
         <div className={styles.error} role="alert">
           {error}
-          <IconButton
-            compact
-            aria-label={t({ en: 'Dismiss', zh: '关闭' })}
-            onClick={() => setError('')}
-          >
+          <IconButton compact label={t({ en: 'Dismiss', zh: '关闭' })} onClick={() => setError('')}>
             <XmarkIcon size={16} />
           </IconButton>
         </div>
@@ -772,7 +764,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
           <IconButton
             compact
             className={styles.showRail}
-            aria-label={t({ en: 'Show thumbnails', zh: '显示缩略图' })}
+            label={t({ en: 'Show thumbnails', zh: '显示缩略图' })}
             onClick={() => collapse(false)}
           >
             <SidebarIcon size={17} />
@@ -784,7 +776,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
               <span className={styles.count}>{count}</span>
               <IconButton
                 compact
-                aria-label={t({ en: 'Hide thumbnails', zh: '隐藏缩略图' })}
+                label={t({ en: 'Hide thumbnails', zh: '隐藏缩略图' })}
                 onClick={() => collapse(true)}
               >
                 <SidebarCollapseIcon size={16} />
@@ -899,8 +891,8 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
           <div className={styles.footer}>
             <IconButton
               compact
-              disabled={!index}
-              aria-label={t({ en: 'Previous slide', zh: '上一页' })}
+              isDisabled={!index}
+              label={t({ en: 'Previous slide', zh: '上一页' })}
               onClick={() => select(slides[index - 1].id)}
             >
               <ChevronLeftIcon size={17} />
@@ -910,8 +902,8 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
             </span>
             <IconButton
               compact
-              disabled={index === slides.length - 1}
-              aria-label={t({ en: 'Next slide', zh: '下一页' })}
+              isDisabled={index === slides.length - 1}
+              label={t({ en: 'Next slide', zh: '下一页' })}
               onClick={() => select(slides[index + 1].id)}
             >
               <ChevronRightIcon size={17} />
@@ -974,7 +966,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
               <IconButton
                 compact
                 type="button"
-                aria-label={t({ en: 'More AI slide tools', zh: '更多 AI 幻灯片工具' })}
+                label={t({ en: 'More AI slide tools', zh: '更多 AI 幻灯片工具' })}
               >
                 <PlusIcon size={18} />
               </IconButton>
@@ -1144,16 +1136,16 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
                 </span>
                 <IconButton
                   compact
-                  disabled={position === 0}
-                  aria-label={t({ en: 'Move slide up', zh: '向前移动幻灯片' })}
+                  isDisabled={position === 0}
+                  label={t({ en: 'Move slide up', zh: '向前移动幻灯片' })}
                   onClick={() => move(position, position - 1)}
                 >
                   <ArrowDownIcon size={15} className={styles.upIcon} />
                 </IconButton>
                 <IconButton
                   compact
-                  disabled={position === slides.length - 1}
-                  aria-label={t({ en: 'Move slide down', zh: '向后移动幻灯片' })}
+                  isDisabled={position === slides.length - 1}
+                  label={t({ en: 'Move slide down', zh: '向后移动幻灯片' })}
                   onClick={() => move(position, position + 1)}
                 >
                   <ArrowDownIcon size={15} />

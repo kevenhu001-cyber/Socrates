@@ -10,8 +10,8 @@
 .officeScope .pptx-editor,
 .officeScope .pptx-editor.dark,
 .officeScope .pptx-editor.dark .pptx-editor {
-  --doc-font-ui: var(--sc-font-ui);
-  --doc-dialog-font-family: var(--sc-font-ui);
+  --doc-font-ui: var(--font-sans);
+  --doc-dialog-font-family: var(--font-sans);
   --doc-surface: var(--surface);
   --doc-card: var(--surface);
   --doc-bg: var(--background);
@@ -32,23 +32,23 @@
   --doc-text-placeholder: var(--muted);
   --doc-border: var(--border);
   --doc-border-light: var(--separator);
-  --doc-border-dark: var(--sc-line-strong);
-  --doc-border-input: var(--sc-line-strong);
+  --doc-border-dark: var(--focus);
+  --doc-border-input: var(--focus);
   --doc-field-shading: transparent;
-  --doc-link: var(--sc-link);
+  --doc-link: var(--link);
   --doc-focus-ring: color-mix(in srgb, var(--accent) 45%, transparent);
   --doc-selection: color-mix(in srgb, var(--accent) 30%, transparent);
   --doc-cell-selection: color-mix(in srgb, var(--accent) 14%, transparent);
   --doc-cell-selection-edge: var(--accent);
   --doc-radius-control: var(--field-radius);
   --doc-radius-surface: var(--radius-xl);
-  --doc-radius-pill: var(--sc-radius-pill);
+  --doc-radius-pill: 999px;
   --doc-dialog-radius: var(--radius-xl);
   --doc-dialog-control-radius: var(--field-radius);
   --doc-shadow: var(--overlay-shadow);
   --doc-shadow-subtle: color-mix(in srgb, var(--foreground) 8%, transparent);
-  --doc-error: var(--sc-text-danger);
-  --doc-error-bg: color-mix(in srgb, var(--sc-text-danger) 10%, transparent);
+  --doc-error: var(--danger);
+  --doc-error-bg: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 
 /* Radix/shadcn triplet tokens used by selects, dialogs and menus inside

@@ -87,8 +87,8 @@ export function CodeBlockHeader({ language, code, label: title }: Readonly<CodeB
     <IconButton
       compact
       className={styles.codeAction}
-      aria-label={wrapLabel}
-      title={wrapLabel}
+      label={wrapLabel}
+      tooltip={wrapLabel}
       aria-pressed={wrap}
       onClick={() => setWrap(!wrap)}
     >
@@ -119,8 +119,8 @@ export function CodeBlockHeader({ language, code, label: title }: Readonly<CodeB
           className={styles.codeAction}
           data-copy-status={status}
           onClick={() => void copy(code)}
-          aria-label={label}
-          title={label}
+          label={label}
+          tooltip={label}
         >
           <CopyStatusIcon size={20} />
         </IconButton>

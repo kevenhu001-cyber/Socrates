@@ -1,6 +1,6 @@
 .frame {
   min-inline-size: 0;
-  margin-block: var(--sc-sp-2);
+  margin-block: 0.5rem;
 }
 .frame > :first-child {
   margin-block: 0;
@@ -10,20 +10,17 @@
   min-inline-size: 0;
   margin: 0;
   overflow: auto;
-  padding: var(--sc-sp-2) var(--sc-sp-4) var(--sc-sp-3);
+  padding: 0.5rem 1rem 0.75rem;
   border: 1px solid var(--separator);
   border-block-start: 0;
   border-end-start-radius: var(--radius-xl);
   border-end-end-radius: var(--radius-xl);
-  background: var(--sc-code);
+  background: var(--surface);
   color: var(--foreground);
-  font-family: var(--sc-font-mono, monospace);
-  font-size: var(--sc-fs-md);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.875rem;
   line-height: 1.55;
   white-space: pre;
-}
-:global([data-theme='dark']) .frame {
-  --sc-code: var(--surface-secondary);
 }
 .syntax :global(:is(.hljs-comment, .hljs-quote)) {
   color: var(--sc-code-comment);

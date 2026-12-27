@@ -1,10 +1,11 @@
+import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Link as HeroLink } from '@heroui/react/link';
 import { Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
 
 import { Avatar } from '@heroui/react/avatar';
 import { Popover } from '../../ui/Popover';
-import { Button } from '../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { TextInput } from '../../ui/Fields';
 import { ToggleButton } from '@heroui/react/toggle-button';
 import { ToggleButtonGroup } from '@heroui/react/toggle-button-group';
@@ -98,11 +99,11 @@ function applyEffortOption(
 /* Elevated picker surface with the dialog radius rather than a compact menu box. */
 const pickerStyles = {
   dropdown: {
-    backgroundColor: 'var(--sc-model-card-bg)',
+    backgroundColor: 'var(--overlay)',
     border: 'none',
     borderColor: 'transparent',
     borderRadius: 'var(--radius-xl)',
-    boxShadow: 'var(--sc-model-card-shadow)',
+    boxShadow: 'var(--overlay-shadow)',
   },
 };
 const PICKER_WIDTH = 280;
@@ -205,7 +206,10 @@ function ModelChoices({
               aria-pressed={active}
               onClick={() => onSelect(item.id)}
             >
-              <span className={menuStyles.modelIdentity} title={detail ? name + ' · ' + detail : name}>
+              <span
+                className={menuStyles.modelIdentity}
+                title={detail ? name + ' · ' + detail : name}
+              >
                 <span className={menuStyles.menuColumn}>
                   <span className={menuStyles.menuColumnTitle}>{name}</span>
                   {showDetail && <span className={menuStyles.menuColumnSub}>{detail}</span>}
@@ -421,7 +425,9 @@ export function ChatModeSwitch({
     event.preventDefault();
     event.stopPropagation();
     selectMode(next);
-    event.currentTarget.querySelector<HTMLButtonElement>(`[data-chat-mode-option="${next}"]`)?.focus();
+    event.currentTarget
+      .querySelector<HTMLButtonElement>(`[data-chat-mode-option="${next}"]`)
+      ?.focus();
   }
   return (
     <ToggleButtonGroup
@@ -607,15 +613,14 @@ function ModelPicker({
             </span>
           </HeroButton>
         ) : (
-          <Button
-            {...triggerProps}
-            variant="light"
-            size="sm"
-            leftSection={model && <ProviderMark providerId={model.providerId} size={17} />}
-            rightSection={<ChevronDownIcon size={14} aria-hidden />}
-            loading={pending && !model}
-          >
+          <Button {...triggerProps} variant="tertiary" size="sm" isPending={pending && !model}>
+            {pending && !model ? (
+              <HeroSpinner size="sm" color="current" />
+            ) : (
+              model && <ProviderMark providerId={model.providerId} size={17} />
+            )}
             {modelTitle}
+            {<ChevronDownIcon size={14} aria-hidden />}
           </Button>
         )}
       </Popover.Target>

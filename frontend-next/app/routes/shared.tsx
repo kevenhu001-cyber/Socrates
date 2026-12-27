@@ -2,7 +2,7 @@ import { Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
 import { AssistantRuntimeProvider, useExternalStoreRuntime } from '@assistant-ui/react';
 
-import { Button } from '../ui/Button';
+import { ButtonLink } from '../ui/Button';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useMemo } from 'react';
 import { Link, useParams } from 'react-router';
@@ -51,9 +51,9 @@ export default function SharedRoute() {
           <BrandMark size={18} />
           <span>Socrates</span>
         </Link>
-        <Button component={Link} to="/" variant="light" size="sm">
+        <ButtonLink as={Link} to="/" variant="tertiary" size="sm">
           {t({ en: 'New chat', zh: '新对话' })}
-        </Button>
+        </ButtonLink>
       </header>
       <main className={styles.reader}>
         {query.isPending ? (

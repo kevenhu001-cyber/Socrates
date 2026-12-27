@@ -2,10 +2,10 @@
   --image-ink: var(--sc-media-viewer-ink);
   --image-layer: var(--sc-media-viewer-layer);
   --image-hover: var(--sc-media-viewer-hover);
-  --image-control: var(--sc-control);
+  --image-control: 2.25rem;
   display: flex;
   flex-direction: column;
-  padding-block-end: calc(var(--sc-sp-3) + env(safe-area-inset-bottom));
+  padding-block-end: calc(0.75rem + env(safe-area-inset-bottom));
   overflow: hidden;
   color: var(--image-ink);
   color-scheme: dark;
@@ -22,15 +22,15 @@
 .actions {
   display: flex;
   align-items: center;
-  gap: var(--sc-sp-1-5);
+  gap: 0.375rem;
 }
 .toolbar {
   position: relative;
   z-index: 2;
   flex: none;
   min-block-size: calc(3.5rem + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) max(var(--sc-sp-2-5), env(safe-area-inset-right)) 0
-    max(var(--sc-sp-2-5), env(safe-area-inset-left));
+  padding: env(safe-area-inset-top) max(0.625rem, env(safe-area-inset-right)) 0
+    max(0.625rem, env(safe-area-inset-left));
 }
 .actions {
   margin-inline-start: auto;
@@ -42,19 +42,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--sc-sp-1-5);
+  gap: 0.375rem;
   min-block-size: var(--image-control);
-  padding: var(--sc-sp-1) var(--sc-sp-3);
+  padding: 0.25rem 0.75rem;
   border: 0;
-  border-radius: var(--sc-radius-pill);
+  border-radius: 999px;
   background: var(--image-layer);
   color: inherit;
   font: inherit;
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-medium);
+  font-size: 0.875rem;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color var(--sc-motion-fast) var(--ease-out);
+  transition: background-color 150ms var(--ease-out);
 }
 .pill svg {
   flex: none;
@@ -102,7 +102,7 @@ button.pill {
   flex: 1;
   min-width: 0;
   min-height: 0;
-  padding: var(--sc-sp-1-5) clamp(var(--sc-sp-4), 6.75vw, 7.5rem) 0;
+  padding: 0.375rem clamp(1rem, 6.75vw, 7.5rem) 0;
 }
 .viewport {
   width: 100%;
@@ -149,16 +149,16 @@ button.pill {
 .status,
 .progress {
   color: var(--sc-media-viewer-muted);
-  font-size: var(--sc-fs-md);
+  font-size: 0.875rem;
   text-align: center;
 }
 .status {
   display: grid;
   min-height: 100%;
-  padding: var(--sc-sp-4);
+  padding: 1rem;
   place-content: center;
   justify-items: center;
-  gap: var(--sc-sp-3-5);
+  gap: 0.875rem;
 }
 .dialog :is(.previous, .next) {
   --image-control: var(--sc-control-touch);
@@ -176,18 +176,18 @@ button.pill {
 .counter {
   flex: none;
   align-self: center;
-  margin-block-start: var(--sc-sp-2);
-  padding: var(--sc-sp-1) var(--sc-sp-2-5);
-  border-radius: var(--sc-radius-pill);
+  margin-block-start: 0.5rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
   background: var(--image-layer);
-  font-size: var(--sc-fs-xs);
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .image[data-ready] {
-    animation: photo-in var(--sc-motion-standard) var(--ease-out);
+    animation: photo-in 200ms var(--ease-out);
   }
   @keyframes photo-in {
     from {
@@ -201,7 +201,7 @@ button.pill {
     --image-control: var(--sc-control-touch);
   }
   .stage {
-    padding-inline: max(var(--sc-sp-2), env(safe-area-inset-left)) max(var(--sc-sp-2), env(safe-area-inset-right));
+    padding-inline: max(0.5rem, env(safe-area-inset-left)) max(0.5rem, env(safe-area-inset-right));
   }
 }
 @media (forced-colors: active) {

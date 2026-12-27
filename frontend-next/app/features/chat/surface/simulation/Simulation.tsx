@@ -1,7 +1,7 @@
 import { Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
 
-import { Button as Action } from '../../../../ui/Button';
+import { Button as Action } from '@heroui/react/button';
 import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { TranscriptReadOnlyContext } from '../../sessionContext';
@@ -546,15 +546,9 @@ function SimulationCard({
               <Action
                 key={index}
                 type="button"
-                color="secondary"
                 variant="outline"
                 size="sm"
-                disabled={!preset.values || controlsStale}
-                title={
-                  !preset.values
-                    ? t({ en: 'This preset cannot be applied.', zh: '此预设无法应用。' })
-                    : undefined
-                }
+                isDisabled={!preset.values || controlsStale}
                 onClick={() => {
                   if (!preset.values) return;
                   setPlaying(false);
@@ -562,6 +556,16 @@ function SimulationCard({
                   setTime(0);
                   setValues((previous) => ({ ...previous, ...preset.values }));
                 }}
+                render={(attributes) => (
+                  <button
+                    {...attributes}
+                    title={
+                      !preset.values
+                        ? t({ en: 'This preset cannot be applied.', zh: '此预设无法应用。' })
+                        : undefined
+                    }
+                  />
+                )}
               >
                 {preset.label || t({ en: `Preset ${index + 1}`, zh: `预设 ${index + 1}` })}
               </Action>
@@ -650,10 +654,9 @@ function SimulationCard({
               )}
               <Action
                 type="button"
-                color="secondary"
                 variant="ghost"
                 size="md"
-                disabled={!changed}
+                isDisabled={!changed}
                 onClick={(event) => {
                   setValues(defaults.current);
                   if (event.detail === 0)
@@ -732,7 +735,7 @@ function SimulationCard({
     >
       {(pinned) => (
         <FigureCard title={title || ready?.title} label={sessionTitle} caption={ready?.caption}>
-          <div className="flex flex-col" style={{ gap: 'var(--sc-sp-3)' }}>
+          <div className="flex flex-col" style={{ gap: '0.75rem' }}>
             {error ? (
               <FigureFailure
                 actions={

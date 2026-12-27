@@ -1202,8 +1202,8 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
     .locator('[data-slot="message-content"]');
   /* The transcript uses the production reading system: readable prose, a
      neutral user bubble with AA ink, a quiet code card, and bounded tables. */
-  const darkBubble = await cssVarColor(page, '--sc-bubble');
-  const darkBubbleInk = await cssVarColor(page, '--sc-bubble-text');
+  const darkBubble = await cssVarColor(page, '--default');
+  const darkBubbleInk = await cssVarColor(page, '--foreground');
   await expect(userBubble).toHaveCSS('background-color', darkBubble);
   await expect(userBubble).toHaveCSS('color', darkBubbleInk);
   expect(await contrastRatio(page, darkBubble, darkBubbleInk)).toBeGreaterThanOrEqual(4.5);
@@ -1465,11 +1465,11 @@ test('conversation prose and message actions use the production reading system',
   const bubbleBox = await bubble.boundingBox();
   const assistantBox = await assistant.boundingBox();
   expect(Math.round(column!.width)).toBe(768);
-  await expect(transcript).toHaveCSS('padding-top', `${await cssVarPixels(page, '--sc-sp-8')}px`);
+  await expect(transcript).toHaveCSS('padding-top', '32px');
   /* Bubble tokens come from the active scheme and keep AA contrast; geometry
      stays compact and right-aligned inside the reading column. */
-  const bubbleFill = await cssVarColor(page, '--sc-bubble');
-  const bubbleInk = await cssVarColor(page, '--sc-bubble-text');
+  const bubbleFill = await cssVarColor(page, '--default');
+  const bubbleInk = await cssVarColor(page, '--foreground');
   await expect(bubble).toHaveCSS('background-color', bubbleFill);
   await expect(bubble).toHaveCSS('color', bubbleInk);
   expect(await contrastRatio(page, bubbleFill, bubbleInk)).toBeGreaterThanOrEqual(4.5);
@@ -1622,14 +1622,14 @@ test('conversation prose and message actions use the production reading system',
   const rule = assistant.locator('hr');
   await expect(rule).toHaveCSS('margin', '28px 0px');
   await expect(rule).toHaveCSS('border-top-width', '1px');
-  await expect(rule).toHaveCSS('border-top-color', await cssVarColor(page, '--sc-line-strong'));
+  await expect(rule).toHaveCSS('border-top-color', await cssVarColor(page, '--focus'));
   /* Table: 14/26 cells, reference gutters and quiet row rules on the outer edges. */
   const divider = assistant.locator('hr');
   await expect(divider).toHaveCSS('margin-top', '28px');
   await expect(divider).toHaveCSS('margin-bottom', '28px');
   await expect(divider).toHaveCSS(
     'border-top-color',
-    await cssVarColor(page, '--sc-line-strong'),
+    await cssVarColor(page, '--focus'),
   );
   const table = assistant.locator('table');
   await expect(table).toHaveCSS('font-size', '14px');
@@ -1645,7 +1645,7 @@ test('conversation prose and message actions use the production reading system',
   await expect(numericCell).toHaveCSS('text-align', 'right');
   await expect(cells.first()).toHaveCSS(
     'border-bottom-color',
-    await cssVarColor(page, '--sc-line-strong'),
+    await cssVarColor(page, '--focus'),
   );
   await expect(table.locator('th').first()).toHaveCSS('font-weight', '600');
   expect(Math.round((await table.boundingBox())!.height)).toBe(93);
@@ -1726,8 +1726,8 @@ test('conversation prose and message actions use the production reading system',
   /* Light scheme uses the same semantic bubble roles. */
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  const lightBubble = await cssVarColor(page, '--sc-bubble');
-  const lightBubbleInk = await cssVarColor(page, '--sc-bubble-text');
+  const lightBubble = await cssVarColor(page, '--default');
+  const lightBubbleInk = await cssVarColor(page, '--foreground');
   await expect(bubble).toHaveCSS('background-color', lightBubble);
   await expect(bubble).toHaveCSS('color', lightBubbleInk);
   expect(await contrastRatio(page, lightBubble, lightBubbleInk)).toBeGreaterThanOrEqual(4.5);
@@ -1742,7 +1742,7 @@ test('conversation prose and message actions use the production reading system',
   await expect(pre).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
   await expect(cells.first()).toHaveCSS(
     'border-bottom-color',
-    await cssVarColor(page, '--sc-line-strong'),
+    await cssVarColor(page, '--focus'),
   );
   await expect(copyResponse).toHaveCSS('color', await cssVarColor(page, '--muted'));
   await page.screenshot({
@@ -4657,7 +4657,7 @@ test('desktop sidebar keeps titles steady and menus return keyboard focus', asyn
   expect(await title.boundingBox()).toEqual(restingTitle);
   await expect(page.getByRole('menuitem', { name: 'Delete', exact: true })).toHaveCSS(
     'color',
-    await cssVarColor(page, '--sc-text-danger'),
+    await cssVarColor(page, '--danger'),
   );
   await page.screenshot({
     path: testInfo.outputPath('desktop-dark-menu.png'),
@@ -5318,7 +5318,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
   expect(emptyEditorTone.slice(0, 3)).toEqual(
-    await cssVarRgb(page, '--sc-composer-bg'),
+    await cssVarRgb(page, '--surface'),
   );
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
@@ -5479,7 +5479,7 @@ test('mobile light mode separates the composer from the canvas', async ({ page }
     await cssVarColor(page, '--background'),
   );
   const composer = page.locator('[data-composer-root]');
-  await expect(composer).toHaveCSS('background-color', await cssVarColor(page, '--sc-composer-bg'));
+  await expect(composer).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
   // Keep both a contact edge and a soft shadow, without pinning the old halo.
   const shadow = await page.evaluate(() => {
     const probe = document.createElement('span');

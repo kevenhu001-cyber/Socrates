@@ -147,11 +147,7 @@ function UsageSection({ enabled }: { enabled: boolean }) {
         loadingLabel={t({ en: 'Loading plan and usage', zh: '正在加载方案与用量' })}
       >
         {usage.data ? (
-          <div
-            className={['flex flex-col', styles.usageGroup].filter(Boolean).join(' ')}
-            style={{ gap: '1rem' }}
-            data-slot="settings-usage-group"
-          >
+          <div className={styles.usageGroup} data-slot="settings-usage-group">
             <div
               className="flex flex-wrap gap-4"
               style={{ alignItems: 'flex-start', justifyContent: 'space-between' }}
@@ -287,7 +283,7 @@ export function AccountSettingsSection() {
   const isGuest = user.isGuest;
 
   return (
-    <div className="flex flex-col" style={{ gap: '1rem' }}>
+    <div className={styles.accountSettings}>
       <SettingsSection
         title={t(settingFields.details.label)}
         action={

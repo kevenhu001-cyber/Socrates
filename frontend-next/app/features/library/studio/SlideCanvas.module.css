@@ -6,7 +6,7 @@
   display: block;
   background: var(--slide-paper, var(--surface));
   color: var(--slide-ink, var(--foreground));
-  font-family: var(--sc-font-ui);
+  font-family: var(--font-sans);
   text-align: start;
   --selection-ink: var(--accent);
 }
@@ -226,10 +226,10 @@ button.object:active {
   gap: 4px;
   min-inline-size: 0;
   max-inline-size: 7.125rem;
-  min-block-size: var(--sc-control-small);
+  min-block-size: 2rem;
   padding: 0 7px;
   text-align: start;
-  font-weight: var(--sc-weight-medium);
+  font-weight: 500;
 }
 
 .fontTrigger svg,
@@ -267,7 +267,7 @@ button.object:active {
 .fontSize,
 .fontSearch,
 .hexInput {
-  min-height: var(--sc-control-small);
+  min-height: 2rem;
   border: 0;
   border-radius: var(--field-radius);
   background: var(--fill-hover);
@@ -297,7 +297,7 @@ button.object:active {
   border-radius: var(--radius-xl);
   box-shadow: var(--overlay-shadow);
   color: var(--foreground);
-  font: 0.8125rem/1.4 var(--sc-font-ui);
+  font: 0.8125rem/1.4 var(--font-sans);
   overflow: auto;
 }
 
@@ -324,7 +324,7 @@ button.object:active {
   gap: 7px;
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: var(--sc-control-small);
+  min-block-size: 2rem;
   padding: 4px 8px;
   text-align: start;
 }
@@ -359,7 +359,7 @@ button.object:active {
 }
 .formatLabel {
   color: var(--muted);
-  font-size: var(--sc-fs-xs);
+  font-size: 0.75rem;
   padding: 2px 3px;
 }
 .alignGroup,
@@ -371,7 +371,7 @@ button.object:active {
 }
 .alignGroup button,
 .resetColor {
-  min-block-size: var(--sc-control-small);
+  min-block-size: 2rem;
   padding: 0 8px;
 }
 
@@ -386,7 +386,7 @@ button.object:active {
   inline-size: 15px;
   block-size: 15px;
   box-shadow: inset 0 0 0 1px var(--border);
-  border-radius: var(--sc-radius-circle);
+  border-radius: 50%;
 }
 
 .swatch[aria-pressed='true'] span {
@@ -418,7 +418,7 @@ button.object:active {
   .fontSearch,
   .fontSize,
   .hexInput {
-    font-size: var(--sc-fs-base);
+    font-size: 1rem;
   }
   .swatches button.swatch {
     inline-size: 36px;
@@ -433,6 +433,6 @@ button.object:active {
 
 @media (prefers-reduced-motion: no-preference) {
   .actions {
-    animation: global(sc-fade-in) var(--sc-motion-quick) var(--ease-out);
+    animation: global(sc-fade-in) 150ms var(--ease-out);
   }
 }

@@ -1,6 +1,6 @@
 .setup {
   display: grid;
-  gap: var(--sc-sp-4);
+  gap: 1rem;
   width: min(100%, 44rem);
   /* The shared DirectoryHeader sits at the page's left edge; centering the
      form inside the wider page frame would indent it against that title. */
@@ -10,7 +10,7 @@
 .intro {
   margin: 0;
   color: var(--muted);
-  font-size: var(--sc-fs-ui);
+  font-size: 1rem;
   line-height: 1.6;
 }
 
@@ -21,16 +21,16 @@
 
 .section {
   display: grid;
-  gap: var(--sc-sp-3-5);
-  padding-block: var(--sc-sp-5);
+  gap: 0.875rem;
+  padding-block: 1.25rem;
   border-block-end: 1px solid var(--separator);
 }
 
 .sectionTitle {
   margin: 0;
   color: var(--muted);
-  font-size: var(--sc-fs-sm);
-  font-weight: var(--sc-weight-medium);
+  font-size: 0.875rem;
+  font-weight: 500;
   line-height: 1.45;
 }
 
@@ -39,8 +39,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--sc-sp-2-5);
-  padding-block-start: var(--sc-sp-5);
+  gap: 0.625rem;
+  padding-block-start: 1.25rem;
   /* The vendored disabled gray (#5d5d5d on dark) reads at ~3.2:1, hiding the
      primary action until the form is valid. The dimmed token keeps it visibly
      inactive yet legible in both schemes. */
@@ -49,8 +49,8 @@
 
 .progress {
   display: grid;
-  gap: var(--sc-sp-2);
-  padding-block-start: var(--sc-sp-4);
+  gap: 0.5rem;
+  padding-block-start: 1rem;
 }
 
 @media (max-width: 47.999em) {
@@ -82,7 +82,7 @@
   }
   .form {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    column-gap: var(--sc-sp-6);
+    column-gap: 1.5rem;
   }
   .section {
     align-content: start;
@@ -97,14 +97,14 @@
 
 .modelField {
   display: grid;
-  gap: var(--sc-sp-2);
+  gap: 0.5rem;
   justify-items: start;
 }
 
 .modelLabel {
   color: var(--muted);
-  font-size: var(--sc-fs-sm);
-  font-weight: var(--sc-weight-medium);
+  font-size: 0.875rem;
+  font-weight: 500;
   line-height: 1.45;
 }
 

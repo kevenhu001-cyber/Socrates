@@ -2,7 +2,7 @@ import { Separator } from '@heroui/react/separator';
 import { Typography } from '@heroui/react/typography';
 
 import { Badge, Progress } from '../../../ui/Status';
-import { Button } from '../../../ui/Button';
+import { Button } from '@heroui/react/button';
 import { Switch } from '../../../ui/ChoiceControls';
 import { TextInput } from '../../../ui/Fields';
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -251,7 +251,11 @@ export default function Program({ source }: Readonly<{ source: string }>) {
         <Typography.Paragraph>
           {t({ en: 'Interactive view stopped.', zh: '交互界面已停止。' })}
         </Typography.Paragraph>
-        <Button variant="light" w="fit-content" onClick={() => restart((n) => n + 1)}>
+        <Button
+          variant="tertiary"
+          onClick={() => restart((n) => n + 1)}
+          style={{ width: 'fit-content' }}
+        >
           {t({ en: 'Retry', zh: '重试' })}
         </Button>
       </div>
@@ -263,7 +267,12 @@ export default function Program({ source }: Readonly<{ source: string }>) {
     switch (type) {
       case 'button':
         return (
-          <Button variant="light" w="fit-content" key={id} onClick={() => send(null)}>
+          <Button
+            variant="tertiary"
+            key={id}
+            onClick={() => send(null)}
+            style={{ width: 'fit-content' }}
+          >
             {label}
           </Button>
         );

@@ -1,3 +1,4 @@
+import { buttonVariants } from '@heroui/styles';
 import { Kbd } from '@heroui/react/kbd';
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Button as HeroButton } from '@heroui/react/button';
@@ -17,7 +18,8 @@ import {
 import { Drawer } from '../../ui/Drawer';
 import { Menu } from '../../ui/Menu';
 import { Alert } from '../../ui/Alert';
-import { Button } from '../../ui/Button';
+import { Button } from '@heroui/react/button';
+import { ButtonLink } from '../../ui/Button';
 import { Radio } from '../../ui/ChoiceControls';
 import { Textarea } from '../../ui/Fields';
 import { Modal } from '../../ui/Modal';
@@ -145,6 +147,12 @@ import styles from './chat.module.css';
 import menuStyles from './composerMenus.module.css';
 import composerUi from './composerUi.module.css';
 
+const sendButtonClass = buttonVariants({
+  isIconOnly: true,
+  size: 'lg',
+  className: styles.sendButton,
+});
+
 function hasVisibleModal() {
   return Array.from(document.querySelectorAll('[aria-modal="true"]')).some(
     (dialog) => dialog.getClientRects().length > 0,
@@ -211,12 +219,12 @@ export default function ChatPage() {
     return (
       <div className={styles.guestHome}>
         <HomeTitle />
-        <Button
-          component={Link}
+        <ButtonLink
+          as={Link}
           to={`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`}
         >
           {t({ en: 'Sign in to start', zh: '登录以开始' })}
-        </Button>
+        </ButtonLink>
       </div>
     );
   }
@@ -327,8 +335,8 @@ function ThreadHeader({
     <IconButton
       ref={mobile ? undefined : workspaceTriggerRef}
       className={styles.workspaceTrigger}
-      aria-label={workspaceLabel}
-      title={workspaceLabel}
+      label={workspaceLabel}
+      tooltip={workspaceLabel}
       aria-expanded={workspaceOpen}
       onClick={onWorkspace}
     >
@@ -338,8 +346,8 @@ function ThreadHeader({
   const findButton = (
     <IconButton
       ref={setFindButton}
-      aria-label={findLabel}
-      title={findLabel}
+      label={findLabel}
+      tooltip={findLabel}
       aria-expanded={findOpen}
       onClick={onFind}
     >
@@ -356,8 +364,8 @@ function ThreadHeader({
       return createPortal(
         <>
           <IconButton
-            aria-label={incognitoLabel}
-            title={incognitoLabel}
+            label={incognitoLabel}
+            tooltip={incognitoLabel}
             aria-pressed={incognito}
             onClick={() => useIncognito.getState().setIncognito(!incognito)}
           >
@@ -377,8 +385,8 @@ function ThreadHeader({
         <div className={styles.mobileThreadBar} data-thread-actions>
           <IconButton
             className={styles.threadNewChat}
-            aria-label={newChatLabel}
-            title={newChatLabel}
+            label={newChatLabel}
+            tooltip={newChatLabel}
             onClick={() => {
               void navigate('/', { state: { newDraft: true }, viewTransition: true });
             }}
@@ -430,8 +438,8 @@ function ThreadHeader({
             {showShare && (
               <IconButton
                 className={styles.threadShare}
-                aria-label={shareLabel}
-                title={shareLabel}
+                label={shareLabel}
+                tooltip={shareLabel}
                 onClick={showShare}
               >
                 <ShareIcon size={20} />
@@ -452,8 +460,8 @@ function ThreadHeader({
           style={{ gap: 4, flexWrap: 'nowrap' }}
         >
           <IconButton
-            aria-label={incognitoLabel}
-            title={incognitoLabel}
+            label={incognitoLabel}
+            tooltip={incognitoLabel}
             aria-pressed={incognito}
             onClick={() => useIncognito.getState().setIncognito(!incognito)}
           >
@@ -519,8 +527,8 @@ function ThreadHeader({
             {showShare && (
               <IconButton
                 className={styles.threadShare}
-                aria-label={shareLabel}
-                title={shareLabel}
+                label={shareLabel}
+                tooltip={shareLabel}
                 onClick={showShare}
               >
                 <ShareIcon size={20} />
@@ -803,7 +811,7 @@ function ConversationBody({
       {
         duration: motion.dock,
         easing:
-          getComputedStyle(target).getPropertyValue('--sc-ease-dock').trim() ||
+          getComputedStyle(target).getPropertyValue('--ease-in-out').trim() ||
           'cubic-bezier(.4, 0, .2, 1)',
       },
     );
@@ -1074,11 +1082,7 @@ function CanvasPanel({
           <Typography.Paragraph size="sm" style={{ fontWeight: 600 }}>
             {t({ en: 'Canvas', zh: '画布' })}
           </Typography.Paragraph>
-          <IconButton
-            compact
-            onClick={onClose}
-            aria-label={t({ en: 'Close canvas', zh: '关闭画布' })}
-          >
+          <IconButton compact onClick={onClose} label={t({ en: 'Close canvas', zh: '关闭画布' })}>
             <XmarkIcon size={16} />
           </IconButton>
         </header>
@@ -1243,7 +1247,7 @@ function QueueBanner({
           compact
           className={composerUi.queueQuickRemove}
           onClick={() => onRemove(head.id)}
-          aria-label={t({ en: 'Remove next queued message', zh: '移除下一条排队消息' })}
+          label={t({ en: 'Remove next queued message', zh: '移除下一条排队消息' })}
         >
           <XmarkIcon size={14} aria-hidden />
         </IconButton>
@@ -1264,7 +1268,7 @@ function QueueBanner({
               <IconButton
                 compact
                 onClick={() => onRemove(item.id)}
-                aria-label={t({ en: 'Remove queued message', zh: '移除排队消息' })}
+                label={t({ en: 'Remove queued message', zh: '移除排队消息' })}
               >
                 <XmarkIcon size={14} aria-hidden />
               </IconButton>
@@ -1533,7 +1537,7 @@ function ConversationComposer({
       rootEl.dataset.morphing = 'true';
       const animation = rootEl.animate([{ height: `${from}px` }, { height: `${next}px` }], {
         duration: motion.editor,
-        easing: getComputedStyle(rootEl).getPropertyValue('--sc-ease-editor').trim(),
+        easing: getComputedStyle(rootEl).getPropertyValue('--ease-out-quint').trim(),
       });
       composerMorph.current = animation;
       const settle = () => {
@@ -1595,7 +1599,7 @@ function ConversationComposer({
           {
             duration: motion.editor,
             easing:
-              getComputedStyle(rootEl).getPropertyValue('--sc-ease-editor').trim() || 'ease-out',
+              getComputedStyle(rootEl).getPropertyValue('--ease-out-quint').trim() || 'ease-out',
           },
         );
         composerFlipRuns.current.set(part, animation);
@@ -1890,17 +1894,11 @@ function ConversationComposer({
           {multilineDraft && (
             <Button
               type="button"
-              color="secondary"
               variant="ghost"
-              uniform
+              isIconOnly
               className={styles.composerExpand}
               data-composer-expand
               aria-label={
-                expandedComposer
-                  ? t({ en: 'Collapse', zh: '收起' })
-                  : t({ en: 'Expand', zh: '展开' })
-              }
-              title={
                 expandedComposer
                   ? t({ en: 'Collapse', zh: '收起' })
                   : t({ en: 'Expand', zh: '展开' })
@@ -1910,6 +1908,16 @@ function ConversationComposer({
                 setComposerExpanded((current) => !current);
                 root.current?.querySelector('textarea')?.focus({ preventScroll: true });
               }}
+              render={(attributes) => (
+                <button
+                  {...attributes}
+                  title={
+                    expandedComposer
+                      ? t({ en: 'Collapse', zh: '收起' })
+                      : t({ en: 'Expand', zh: '展开' })
+                  }
+                />
+              )}
             >
               {expandedComposer ? <CollapseArrowsIcon size={20} /> : <ExpandArrowsIcon size={20} />}
             </Button>
@@ -1961,57 +1969,37 @@ function ConversationComposer({
             <AuiIf
               condition={(state) => state.thread.isRunning || Boolean(state.composer.submission)}
             >
-              <ComposerPrimitive.Cancel asChild>
-                <Button
-                  color="primary"
-                  size="lg"
-                  uniform
-                  className={styles.sendButton}
-                  data-generating
-                  onClick={(event) => {
-                    const stop = event.currentTarget;
-                    // Give keyboard users their editor back before this control is removed.
-                    if (
-                      !preparingSend &&
-                      event.detail === 0 &&
-                      stop.ownerDocument.activeElement === stop
-                    ) {
-                      root.current?.querySelector('textarea')?.focus({ preventScroll: true });
-                    }
-                  }}
-                  aria-label={
-                    preparingSend
-                      ? t({ en: 'Cancel upload', zh: '取消上传' })
-                      : t({ en: 'Stop generating', zh: '停止生成' })
+              <ComposerPrimitive.Cancel
+                className={sendButtonClass}
+                data-generating
+                onClick={(event) => {
+                  const stop = event.currentTarget;
+                  // Give keyboard users their editor back before this control is removed.
+                  if (
+                    !preparingSend &&
+                    event.detail === 0 &&
+                    stop.ownerDocument.activeElement === stop
+                  ) {
+                    root.current?.querySelector('textarea')?.focus({ preventScroll: true });
                   }
-                >
-                  <StopIcon size={14} data-no-autosize />
-                </Button>
+                }}
+                aria-label={
+                  preparingSend
+                    ? t({ en: 'Cancel upload', zh: '取消上传' })
+                    : t({ en: 'Stop generating', zh: '停止生成' })
+                }
+              >
+                <StopIcon size={14} data-no-autosize />
               </ComposerPrimitive.Cancel>
             </AuiIf>
             <AuiIf condition={(state) => !state.thread.isRunning && !state.composer.submission}>
-              {draft.trim() || attachmentCount > 0 || rejectedAttachments ? (
-                <ComposerPrimitive.Send asChild disabled={rejectedAttachments}>
-                  <Button
-                    size="lg"
-                    uniform
-                    className={styles.sendButton}
-                    aria-label={t({ en: 'Send message', zh: '发送消息' })}
-                  >
-                    <ComposerSendIcon size={20} data-no-autosize />
-                  </Button>
-                </ComposerPrimitive.Send>
-              ) : (
-                <HeroButton
-                  size="lg"
-                  isIconOnly
-                  className={styles.sendButton}
-                  isDisabled
-                  aria-label={t({ en: 'Send message', zh: '发送消息' })}
-                >
-                  <ComposerSendIcon size={20} data-no-autosize />
-                </HeroButton>
-              )}
+              <ComposerPrimitive.Send
+                disabled={rejectedAttachments || (!draft.trim() && attachmentCount === 0)}
+                className={sendButtonClass}
+                aria-label={t({ en: 'Send message', zh: '发送消息' })}
+              >
+                <ComposerSendIcon size={20} data-no-autosize />
+              </ComposerPrimitive.Send>
             </AuiIf>
           </div>
         </ComposerPrimitive.Root>
@@ -2688,7 +2676,7 @@ function ShareConversation({
       aria-label={title}
       size={400}
       padding={24}
-      styles={{ header: { marginBottom: 0, paddingBottom: 'var(--sc-sp-3)' } }}
+      styles={{ header: { marginBottom: 0, paddingBottom: '0.75rem' } }}
       closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
     >
       <div className="flex flex-col" style={{ gap: '1rem' }}>
@@ -2725,7 +2713,7 @@ function ShareConversation({
               </HeroLink>
               <Menu position="bottom-end" width={192}>
                 <Menu.Target>
-                  <IconButton aria-label={t({ en: 'Manage link', zh: '管理链接' })} loading={busy}>
+                  <IconButton label={t({ en: 'Manage link', zh: '管理链接' })} isPending={busy}>
                     <MoreActionsIcon size={20} />
                   </IconButton>
                 </Menu.Target>

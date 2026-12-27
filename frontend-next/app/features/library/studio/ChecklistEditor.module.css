@@ -1,19 +1,19 @@
 .page {
-  --row-height: var(--sc-control-small);
+  --row-height: 2rem;
   box-sizing: border-box;
   width: 100%;
   max-width: calc(46rem + 2 * var(--sc-view-gutter));
   margin-inline: auto;
-  padding: clamp(var(--sc-sp-6), 6vh, var(--sc-sp-12)) var(--sc-view-gutter) var(--sc-page-bottom);
+  padding: clamp(1.5rem, 6vh, 3rem) var(--sc-view-gutter) var(--sc-page-bottom);
   color: var(--foreground);
-  font: 400 1rem/1.5 var(--sc-font-ui);
+  font: 400 1rem/1.5 var(--font-sans);
 }
 
 .notebook {
   display: block;
   width: 3rem;
   height: 3rem;
-  margin-bottom: var(--sc-sp-4);
+  margin-bottom: 1rem;
   color: light-dark(var(--color-green-500), var(--color-green-400));
 }
 
@@ -41,7 +41,7 @@
 .page .title,
 .page .subtitle,
 .heading {
-  font-weight: var(--sc-weight-strong);
+  font-weight: 700;
   line-height: 1.3;
 }
 .page .title {
@@ -50,17 +50,17 @@
   margin-bottom: 1.65rem;
 }
 .page .subtitle {
-  font-size: var(--sc-fs-2xl);
+  font-size: 1.5rem;
   letter-spacing: -0.015em;
-  margin-bottom: var(--sc-sp-3);
+  margin-bottom: 0.75rem;
 }
 .heading {
   align-items: center;
-  font-size: var(--sc-fs-xl);
-  margin-bottom: var(--sc-sp-2);
+  font-size: 1.25rem;
+  margin-bottom: 0.5rem;
 }
 .section + .section {
-  margin-top: var(--sc-sp-6);
+  margin-top: 1.5rem;
 }
 .heading,
 .row,
@@ -78,7 +78,7 @@
 }
 .row textarea {
   padding-block: calc((var(--row-height) - 1.5em) / 2);
-  transition: color var(--sc-motion-fast) var(--ease-out);
+  transition: color 150ms var(--ease-out);
 }
 .row[data-done] textarea:not(:focus) {
   color: var(--muted);
@@ -111,18 +111,18 @@
 }
 .action.action {
   color: var(--muted);
-  border-radius: var(--sc-radius-pill);
+  border-radius: 999px;
 }
 .add.add {
   min-height: var(--row-height);
   color: var(--muted);
 }
 .page > .add {
-  margin-top: var(--sc-sp-4);
+  margin-top: 1rem;
 }
 .confirm {
   justify-content: flex-end;
-  gap: var(--sc-sp-2);
+  gap: 0.5rem;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -138,24 +138,24 @@
   .notebook {
     width: 2.5rem;
     height: 2.5rem;
-    margin-bottom: var(--sc-sp-3);
+    margin-bottom: 0.75rem;
   }
   .page .title {
-    margin-bottom: var(--sc-sp-5);
+    margin-bottom: 1.25rem;
   }
   .page .subtitle {
-    margin-bottom: var(--sc-sp-2);
+    margin-bottom: 0.5rem;
     font-size: 1.375rem;
   }
   .heading {
-    font-size: var(--sc-fs-lg);
+    font-size: 1.125rem;
     margin-bottom: 0;
   }
   .section + .section {
-    margin-top: var(--sc-sp-4);
+    margin-top: 1rem;
   }
   .check {
-    margin-inline-end: var(--sc-sp-3);
+    margin-inline-end: 0.75rem;
   }
   .check [role='checkbox']::before {
     inset-inline: -0.875rem -0.625rem;
