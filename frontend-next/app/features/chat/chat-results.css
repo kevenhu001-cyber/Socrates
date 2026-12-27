@@ -30,12 +30,10 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  color: var(--muted);
 }
 .codeLanguage svg {
   flex: none;
-}
-.codeLanguage {
-  color: var(--muted);
 }
 
 .codeHeader .codeAction[data-compact] {
@@ -623,7 +621,7 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .liveSessionPinned,
   .surfaceExpanded {
-    animation: global(sc-enter) 150ms var(--ease-out);
+    animation: var(--sc-anim-enter) 150ms var(--ease-out);
   }
 }
 
@@ -1244,16 +1242,13 @@
   background: transparent;
   color: inherit;
   font-size: 0.875rem;
+  list-style: none;
   text-align: start;
   cursor: pointer;
 }
 
 .surfaceAccordionItem > summary:hover {
   color: var(--foreground);
-}
-
-.surfaceAccordionItem > summary {
-  list-style: none;
 }
 
 .surfaceAccordionItem > summary::-webkit-details-marker {
@@ -1662,6 +1657,10 @@
 .surfaceLearnOptions {
   display: grid;
   gap: clamp(1.25rem, 5vw, 1.5rem);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
 }
 
 :is(.surfaceLearnOption, .openUiChoiceCard) {
@@ -1822,6 +1821,13 @@
 .surfaceLearnFeedback {
   display: grid;
   gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.surfaceLearnStatus {
+  display: block;
 }
 .surfaceLearnOutcome {
   display: flex;
@@ -2025,11 +2031,13 @@
 
 .surfaceVizPlotly {
   width: 100%;
+  margin: 0;
   min-height: var(--figure-stage-height, clamp(21rem, 65vw, 29rem));
 }
 
 .surfaceVizThree {
   width: 100%;
+  margin: 0;
   height: var(--figure-stage-height, clamp(21rem, 65vw, 29rem));
   border-radius: var(--radius);
   overflow: hidden;

@@ -8,9 +8,12 @@ import {
   use,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   type ComponentProps,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactElement,
   type ReactNode,
   type Ref,
@@ -71,7 +74,7 @@ function Root({
   width,
   closeOnEscape = true,
   styles,
-}: {
+}: Readonly<{
   children: ReactNode;
   opened?: boolean;
   onChange?: (open: boolean) => void;
@@ -81,24 +84,26 @@ function Root({
   width?: string | number;
   closeOnEscape?: boolean;
   styles?: { dropdown?: CSSProperties };
-}) {
+}>) {
   const overlayElement = useRef<HTMLDivElement | null>(null);
+  const value = useMemo(
+    () => ({
+      placement: overlayPlacement(position),
+      offset: typeof offset === 'number' ? offset : offset?.mainAxis,
+      crossOffset: typeof offset === 'number' ? undefined : offset?.crossAxis,
+      style: {
+        width: width === 'target' ? 'var(--trigger-width)' : (width ?? undefined),
+        ...styles?.dropdown,
+      },
+      isKeyboardDismissDisabled: !closeOnEscape,
+      isNonModal: true,
+      opened,
+      overlayElement,
+    }),
+    [position, offset, width, closeOnEscape, styles, opened, overlayElement],
+  );
   return (
-    <Context
-      value={{
-        placement: overlayPlacement(position),
-        offset: typeof offset === 'number' ? offset : offset?.mainAxis,
-        crossOffset: typeof offset === 'number' ? undefined : offset?.crossAxis,
-        style: {
-          width: width === 'target' ? 'var(--trigger-width)' : (width ?? undefined),
-          ...styles?.dropdown,
-        },
-        isKeyboardDismissDisabled: !closeOnEscape,
-        isNonModal: true,
-        opened,
-        overlayElement,
-      }}
-    >
+    <Context value={value}>
       <HeroPopover
         isOpen={opened}
         onOpenChange={(open) => {
@@ -166,19 +171,28 @@ function Content({
         return shouldCloseOnInteractOutside?.(target) ?? true;
       }}
     >
-      <section
+      <dialog
+        open
         ref={focusAutofocus}
-        role="dialog"
+        className="popoverDialog"
         aria-label={label}
         aria-labelledby={label ? undefined : popoverContext?.['aria-labelledby']}
         tabIndex={-1}
-        onKeyDown={onKeyDown}
-        onKeyDownCapture={onKeyDownCapture}
-        onMouseEnter={onMouseEnter}
-        onMouseLeave={onMouseLeave}
+        onKeyDown={(event) =>
+          onKeyDown?.(event as unknown as ReactKeyboardEvent<HTMLDivElement>)
+        }
+        onKeyDownCapture={(event) =>
+          onKeyDownCapture?.(event as unknown as ReactKeyboardEvent<HTMLDivElement>)
+        }
+        onMouseEnter={(event) =>
+          onMouseEnter?.(event as unknown as ReactMouseEvent<HTMLDivElement>)
+        }
+        onMouseLeave={(event) =>
+          onMouseLeave?.(event as unknown as ReactMouseEvent<HTMLDivElement>)
+        }
       >
         {children}
-      </section>
+      </dialog>
     </HeroPopover.Content>
   );
 }

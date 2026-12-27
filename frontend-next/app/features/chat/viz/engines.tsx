@@ -26,6 +26,16 @@ interface PlotlyLike {
    needs newPlot/purge, so the import is narrowed through unknown. */
 import type * as ThreeTypes from 'three';
 
+type DisposableMaterial = { dispose: () => void };
+
+function disposeMaterial(material: DisposableMaterial | DisposableMaterial[]) {
+  if (Array.isArray(material)) {
+    for (const entry of material) entry.dispose();
+    return;
+  }
+  material.dispose();
+}
+
 function recordOf(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -43,7 +53,7 @@ function textOf(value: unknown): string {
 /** `paper_chart`: publication-style Plotly figure. Accepts both the shared
  *  spec shape ({categories, series:[{data,kind,name}], xLabel, yLabel}) and
  *  a native Plotly {data, layout} payload. */
-export function PlotlyChart({ spec }: { spec: VizSpec }) {
+export function PlotlyChart({ spec }: Readonly<{ spec: VizSpec }>) {
   const host = useRef<HTMLDivElement>(null);
   const t = useLanguage();
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -91,15 +101,14 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
           const data = arrayOf(series.data);
           const kind = textOf(series.kind);
           const color = seriesColors[index % seriesColors.length];
+          let mode: { mode?: string } = {};
+          if (kind === 'scatter') mode = { mode: 'markers' };
+          else if (kind !== 'bar') mode = { mode: 'lines+markers' };
           return {
             x: categories.length ? categories : data.map((_, i) => i + 1),
             y: data,
             type: kind === 'bar' ? 'bar' : 'scatter',
-            ...(kind === 'scatter'
-              ? { mode: 'markers' }
-              : kind === 'bar'
-                ? {}
-                : { mode: 'lines+markers' }),
+            ...mode,
             name: textOf(series.name) || `Series ${index + 1}`,
             line: { width: 2.2, color },
             marker: { color },
@@ -116,8 +125,9 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
       const grid = palette.grid;
       const categories = arrayOf(payload.categories).map(textOf);
       const longestCategory = categories.reduce((max, value) => Math.max(max, value.length), 0);
-      const tickangle =
-        categories.length > 10 ? -40 : categories.length > 6 && longestCategory > 18 ? -28 : 0;
+      let tickangle = 0;
+      if (categories.length > 10) tickangle = -40;
+      else if (categories.length > 6 && longestCategory > 18) tickangle = -28;
       const themed = {
         autosize: true,
         margin: { l: 48, r: 16, t: 16, b: tickangle ? 76 : 44 },
@@ -162,10 +172,9 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
 
   return (
     <div className={styles.chartViewport}>
-      <div
+      <figure
         ref={host}
         className={styles.surfaceVizPlotly}
-        role="img"
         data-render-pending={phase !== 'ready' || undefined}
         aria-label={spec.accessibilitySummary || spec.title || undefined}
       />
@@ -200,7 +209,7 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
 
 /** `geometry_3d`: orbitable Three.js scene built from payload objects
  *  ({type:'box'|'sphere'|'cylinder'|'cone', size:[w,h,d], position:[x,y,z]}). */
-export function ThreeScene({ spec }: { spec: VizSpec }) {
+export function ThreeScene({ spec }: Readonly<{ spec: VizSpec }>) {
   const host = useRef<HTMLDivElement>(null);
   const dark = useResolvedAppearance() === 'dark';
 
@@ -308,9 +317,7 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
         scene.traverse((child) => {
           if (child instanceof THREE.Mesh || child instanceof THREE.LineSegments) {
             child.geometry.dispose();
-            const materialRef = child.material;
-            if (Array.isArray(materialRef)) materialRef.forEach((entry) => entry.dispose());
-            else materialRef.dispose();
+            disposeMaterial(child.material);
           }
         });
         renderer.dispose();
@@ -328,10 +335,9 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
   }, [dark, spec]);
 
   return (
-    <div
+    <figure
       ref={host}
       className={styles.surfaceVizThree}
-      role="img"
       aria-label={spec.accessibilitySummary || spec.title || undefined}
     />
   );

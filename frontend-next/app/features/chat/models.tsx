@@ -1,18 +1,17 @@
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Link as HeroLink } from '@heroui/react/link';
-import { Button as HeroButton } from '@heroui/react/button';
+import { Button, Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
 
 import { Avatar } from '@heroui/react/avatar';
 import { Popover } from '../../ui/Popover';
-import { Button } from '@heroui/react/button';
 import { TextInput } from '../../ui/Fields';
 import { ToggleButton } from '@heroui/react/toggle-button';
 import { ToggleButtonGroup } from '@heroui/react/toggle-button-group';
 
 import { useQuery } from '@tanstack/react-query';
 import { ProviderMark } from '../../ui/ProviderMark';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { shouldReduceMotion } from '../../lib/motionPreference';
 import { create } from 'zustand';
@@ -92,7 +91,9 @@ function applyEffortOption(
     return;
   }
   setSpeed('standard');
-  setReasoning(id === 'auto' ? 'auto' : id === 'balanced' ? 'medium' : 'high');
+  if (id === 'auto') setReasoning('auto');
+  else if (id === 'balanced') setReasoning('medium');
+  else setReasoning('high');
 }
 
 /* Elevated picker surface with the dialog radius rather than a compact menu box. */
@@ -117,15 +118,15 @@ function modelName(item: Model) {
 
 type ModelRetry = { retry: () => void; retrying: boolean };
 
-export function ModelLookupNotice({ action }: { action: ModelRetry }) {
+export function ModelLookupNotice({ action }: Readonly<{ action: ModelRetry }>) {
   const t = useLanguage();
   return (
     <>
-      <span className="text-sm text-muted" role="status">
+      <output className="text-sm text-muted">
         {action.retrying
           ? t({ en: 'Loading models…', zh: '正在加载模型…' })
           : t({ en: 'Couldn’t load models.', zh: '无法加载模型。' })}
-      </span>{' '}
+      </output>{' '}
       <HeroButton
         variant="ghost"
         size="sm"
@@ -145,13 +146,13 @@ function ModelChoices({
   pending,
   loadFailure,
   onSelect,
-}: {
+}: Readonly<{
   models: Model[];
   model?: Model;
   pending: boolean;
   loadFailure: ModelRetry | null;
   onSelect: (id: string) => void;
-}) {
+}>) {
   const t = useLanguage();
   const [query, setQuery] = useState('');
   const searchable = models.length > 4;
@@ -165,6 +166,9 @@ function ModelChoices({
     : models;
   const searchLabel = t({ en: 'Search models', zh: '搜索模型' });
   const visionLabel = t({ en: 'Supports image input', zh: '支持图片输入' });
+  let emptyMessage = t({ en: 'No configured model is available', zh: '暂无可用模型' });
+  if (needle) emptyMessage = t({ en: 'No matching models', zh: '没有匹配的模型' });
+  else if (pending) emptyMessage = t({ en: 'Loading models…', zh: '正在加载模型…' });
   return (
     <>
       {searchable && (
@@ -178,9 +182,8 @@ function ModelChoices({
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
       )}
-      <div
+      <fieldset
         className={menuStyles.modelChoices}
-        role="group"
         aria-label={t({ en: 'Model selection', zh: '模型选择' })}
       >
         {visible.map((item) => {
@@ -214,8 +217,9 @@ function ModelChoices({
                   {showDetail && <span className={menuStyles.menuColumnSub}>{detail}</span>}
                 </span>
                 {item.isMultimodal && (
-                  <span role="img" title={visionLabel} aria-label={visionLabel}>
+                  <span title={visionLabel}>
                     <ImageIcon size={15} />
+                    <span className="sr-only">{visionLabel}</span>
                   </span>
                 )}
                 {active && <CheckIcon size={16} aria-hidden />}
@@ -225,14 +229,10 @@ function ModelChoices({
         })}
         {!visible.length && !loadFailure && (
           <Typography.Paragraph size="sm" color="muted" style={{ padding: '0.5rem' }} role="status">
-            {needle
-              ? t({ en: 'No matching models', zh: '没有匹配的模型' })
-              : pending
-                ? t({ en: 'Loading models…', zh: '正在加载模型…' })
-                : t({ en: 'No configured model is available', zh: '暂无可用模型' })}
+            {emptyMessage}
           </Typography.Paragraph>
         )}
-      </div>
+      </fieldset>
       {loadFailure && (
         <div className={styles.configureModel}>
           <ModelLookupNotice action={loadFailure} />
@@ -407,10 +407,10 @@ export function changeMode(next: 'chat' | 'tutor', source: 'menu' | 'inline') {
 export function ChatModeSwitch({
   className,
   onSelect,
-}: {
+}: Readonly<{
   className: string;
   onSelect?: () => void;
-}) {
+}>) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
   function selectMode(next: 'chat' | 'tutor') {
@@ -463,11 +463,11 @@ function ModelPicker({
   entry,
   mobile = false,
   docked = false,
-}: {
+}: Readonly<{
   entry: 'composer' | 'exam';
   mobile?: boolean;
   docked?: boolean;
-}) {
+}>) {
   const t = useLanguage();
   const { model, models, pending, loadFailure } = useModels();
   const selectedModelId = useChatOptions((state) => state.modelId);
@@ -488,7 +488,8 @@ function ModelPicker({
   const activeEffort = effortOptionId(reasoning, speed);
   const activeEffortIndex = effortOptions.findIndex((option) => option.id === activeEffort);
   const selectedEffort = effortOptions[activeEffortIndex]!;
-  const effort = t(selectedEffort.label);  const triggerEffort = activeEffort === 'auto' ? t({ en: 'Think', zh: '思考' }) : effort;
+  const effort = t(selectedEffort.label);
+  const triggerEffort = activeEffort === 'auto' ? t({ en: 'Think', zh: '思考' }) : effort;
   const effortLabel = t({ en: 'Reasoning effort', zh: '思考强度' });
   const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
   const modelTitle = model ? modelName(model) : t({ en: 'Choose a model', zh: '选择模型' });
@@ -582,10 +583,12 @@ function ModelPicker({
     if (!options.length) return;
     event.preventDefault();
     const active = options.indexOf(target as HTMLButtonElement);
-    const next =
-      event.key === 'ArrowDown'
-        ? (active + 1) % options.length
-        : (active > 0 ? active : options.length) - 1;
+    let next: number;
+    if (event.key === 'ArrowDown') {
+      next = (active + 1) % options.length;
+    } else {
+      next = (active > 0 ? active : options.length) - 1;
+    }
     options[next]?.focus();
   }
 
@@ -593,48 +596,34 @@ function ModelPicker({
     ? `${modelLabel}: ${modelTitle} · ${effortLabel}: ${effort}`
     : `${modelLabel}: ${modelTitle}`;
   const triggerTitle = `${modelTitle} · ${effortLabel}: ${effort}`;
-  const triggerProps = {
-    ref: trigger,
-    'aria-label': triggerLabel,
-    onKeyDown: handleTriggerKey,
-  };
+  let position: 'top-start' | 'bottom-start' | 'bottom-end' = 'bottom-end';
+  if (above) position = 'top-start';
+  else if (entry === 'composer') position = 'bottom-start';
   return (
     <Popover
       opened={opened}
       onChange={toggle}
       onDismiss={() => toggle(false)}
-      position={above ? 'top-start' : entry === 'composer' ? 'bottom-start' : 'bottom-end'}
+      position={position}
       width={PICKER_WIDTH}
       offset={offset}
       closeOnEscape={false}
       styles={pickerStyles}
     >
       <Popover.Target>
-        {composer ? (
-          <HeroButton
-            variant="ghost"
-            {...triggerProps}
-            type="button"
-            className={`${styles.composerModelTrigger}${mobile ? ` ${styles.mobileSettingsTrigger}` : ''}`}
-            data-selected-model={(model && model.id === selectedModelId) || undefined}
-            render={(attributes) => <button {...attributes} title={triggerTitle} />}
-          >
-            <span className={styles.composerModelText}>
-              <span className={styles.composerModelName}>{modelTitle}</span>
-              <span className={styles.composerModelMode}>{triggerEffort}</span>
-            </span>
-          </HeroButton>
-        ) : (
-          <Button {...triggerProps} variant="tertiary" size="sm" isPending={pending && !model}>
-            {pending && !model ? (
-              <HeroSpinner size="sm" color="current" />
-            ) : (
-              model && <ProviderMark providerId={model.providerId} size={17} />
-            )}
-            {modelTitle}
-            {<ChevronDownIcon size={14} aria-hidden />}
-          </Button>
-        )}
+        <ModelTrigger
+          composer={composer}
+          mobile={mobile}
+          pending={pending}
+          model={model}
+          modelTitle={modelTitle}
+          triggerEffort={triggerEffort}
+          triggerLabel={triggerLabel}
+          triggerTitle={triggerTitle}
+          selectedModelId={selectedModelId}
+          triggerRef={trigger}
+          onKeyDown={handleTriggerKey}
+        />
       </Popover.Target>
       <Popover.Dropdown
         ref={panel}
@@ -647,94 +636,235 @@ function ModelPicker({
         data-mobile={mobile || undefined}
       >
         {view === 'model' ? (
-          <>
-            {!mobile && (
-              <div className={styles.modelPickerHeading}>
-                {t({ en: 'Select model', zh: '选择模型' })}
-              </div>
-            )}
-            <ModelChoices
-              models={models}
-              model={model}
-              pending={pending}
-              loadFailure={loadFailure}
-              onSelect={(id) => {
-                select(id);
-                if (withEffort) show('effort');
-                else closeToTrigger();
-              }}
-            />
-            {withEffort && (
-              <HeroButton
-                variant="ghost"
-                type="button"
-                className={`${menuStyles.modelManageRow} ${styles.pickerModelRow}`}
-                data-picker-choice
-                onClick={() => show('effort')}
-              >
-                <span>{effortLabel}</span>
-                <span className={menuStyles.modelMenuTrail}>
-                  {effort}
-                  <ChevronRightIcon size={13} aria-hidden />
-                </span>
-              </HeroButton>
-            )}
-            <HeroLink
-              href="/settings/models"
-              className={menuStyles.modelManageRow}
-              onClick={() => toggle(false)}
-            >
-              <GearIcon size={16} aria-hidden />
-              {t({ en: 'Manage models', zh: '管理模型' })}
-            </HeroLink>
-          </>
+          <ModelViewPanel
+            mobile={mobile}
+            models={models}
+            model={model}
+            pending={pending}
+            loadFailure={loadFailure}
+            withEffort={withEffort}
+            effortLabel={effortLabel}
+            effort={effort}
+            onSelect={(id) => {
+              select(id);
+              if (withEffort) show('effort');
+              else closeToTrigger();
+            }}
+            onShowEffort={() => show('effort')}
+            onClose={() => toggle(false)}
+          />
         ) : (
-          <>
-            <HeroButton
-              variant="ghost"
-              type="button"
-              className={menuStyles.effortValuePill}
-              render={(attributes) => <button {...attributes} title={triggerTitle} />}
-              aria-label={`${modelLabel}: ${modelTitle}`}
-              data-picker-choice
-              onClick={() => show('model')}
-            >
-              <span className={styles.effortValueLabel}>{modelTitle}</span>
-              <ChevronRightIcon size={12} aria-hidden />
-            </HeroButton>
-            <div className={styles.effortHeading}>
-              <span>{effortLabel}</span>
-              <span className={styles.effortHint}>{t(selectedEffort.hint)}</span>
-            </div>
-            <ToggleButtonGroup
-              className={menuStyles.effortGroup}
-              size="sm"
-              fullWidth
-              selectionMode="single"
-              disallowEmptySelection
-              selectedKeys={[activeEffort]}
-              aria-label={effortLabel}
-              render={(attributes) => <div {...attributes} onKeyDownCapture={handleEffortKey} />}
-              onSelectionChange={(keys) => {
-                const next = keys.values().next().value;
-                if (next) applyEffortOption(next as EffortOptionId, setReasoning, setSpeed);
-              }}
-            >
-              {effortOptions.map((option) => (
-                <ToggleButton
-                  key={option.id}
-                  id={option.id}
-                  data-effort-option={option.id}
-                  data-autofocus={option.id === activeEffort || undefined}
-                >
-                  {t(option.label)}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-          </>
+          <EffortViewPanel
+            modelLabel={modelLabel}
+            modelTitle={modelTitle}
+            effortLabel={effortLabel}
+            activeEffort={activeEffort}
+            selectedEffort={selectedEffort}
+            triggerTitle={triggerTitle}
+            onShowModel={() => show('model')}
+            onEffortSelect={(next) => applyEffortOption(next, setReasoning, setSpeed)}
+            onKeyDownCapture={handleEffortKey}
+          />
         )}
       </Popover.Dropdown>
     </Popover>
+  );
+}
+
+function ModelTrigger({
+  composer,
+  mobile,
+  pending,
+  model,
+  modelTitle,
+  triggerEffort,
+  triggerLabel,
+  triggerTitle,
+  selectedModelId,
+  triggerRef,
+  onKeyDown,
+}: Readonly<{
+  composer: boolean;
+  mobile: boolean;
+  pending: boolean;
+  model?: Model;
+  modelTitle: string;
+  triggerEffort: string;
+  triggerLabel: string;
+  triggerTitle: string;
+  selectedModelId: string | null;
+  triggerRef: RefObject<HTMLButtonElement | null>;
+  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
+}>) {
+  const triggerProps = {
+    ref: triggerRef,
+    'aria-label': triggerLabel,
+    onKeyDown,
+  };
+  if (composer) {
+    const className = mobile
+      ? `${styles.composerModelTrigger} ${styles.mobileSettingsTrigger}`
+      : styles.composerModelTrigger;
+    return (
+      <HeroButton
+        variant="ghost"
+        {...triggerProps}
+        type="button"
+        className={className}
+        data-selected-model={model?.id === selectedModelId || undefined}
+        render={(attributes) => <button {...attributes} title={triggerTitle} />}
+      >
+        <span className={styles.composerModelText}>
+          <span className={styles.composerModelName}>{modelTitle}</span>
+          <span className={styles.composerModelMode}>{triggerEffort}</span>
+        </span>
+      </HeroButton>
+    );
+  }
+  return (
+    <Button {...triggerProps} variant="tertiary" size="sm" isPending={pending && !model}>
+      {pending && !model ? (
+        <HeroSpinner size="sm" color="current" />
+      ) : (
+        model && <ProviderMark providerId={model.providerId} size={17} />
+      )}
+      {modelTitle}
+      {<ChevronDownIcon size={14} aria-hidden />}
+    </Button>
+  );
+}
+
+function ModelViewPanel({
+  mobile,
+  models,
+  model,
+  pending,
+  loadFailure,
+  withEffort,
+  effortLabel,
+  effort,
+  onSelect,
+  onShowEffort,
+  onClose,
+}: Readonly<{
+  mobile: boolean;
+  models: Model[];
+  model?: Model;
+  pending: boolean;
+  loadFailure: ModelRetry | null;
+  withEffort: boolean;
+  effortLabel: string;
+  effort: string;
+  onSelect: (id: string) => void;
+  onShowEffort: () => void;
+  onClose: () => void;
+}>) {
+  const t = useLanguage();
+  return (
+    <>
+      {!mobile && (
+        <div className={styles.modelPickerHeading}>{t({ en: 'Select model', zh: '选择模型' })}</div>
+      )}
+      <ModelChoices
+        models={models}
+        model={model}
+        pending={pending}
+        loadFailure={loadFailure}
+        onSelect={onSelect}
+      />
+      {withEffort && (
+        <HeroButton
+          variant="ghost"
+          type="button"
+          className={`${menuStyles.modelManageRow} ${styles.pickerModelRow}`}
+          data-picker-choice
+          onClick={onShowEffort}
+        >
+          <span>{effortLabel}</span>
+          <span className={menuStyles.modelMenuTrail}>
+            {effort}
+            <ChevronRightIcon size={13} aria-hidden />
+          </span>
+        </HeroButton>
+      )}
+      <HeroLink
+        href="/settings/models"
+        className={menuStyles.modelManageRow}
+        onClick={onClose}
+      >
+        <GearIcon size={16} aria-hidden />
+        {t({ en: 'Manage models', zh: '管理模型' })}
+      </HeroLink>
+    </>
+  );
+}
+
+function EffortViewPanel({
+  modelLabel,
+  modelTitle,
+  effortLabel,
+  activeEffort,
+  selectedEffort,
+  triggerTitle,
+  onShowModel,
+  onEffortSelect,
+  onKeyDownCapture,
+}: Readonly<{
+  modelLabel: string;
+  modelTitle: string;
+  effortLabel: string;
+  activeEffort: EffortOptionId;
+  selectedEffort: (typeof effortOptions)[number];
+  triggerTitle: string;
+  onShowModel: () => void;
+  onEffortSelect: (id: EffortOptionId) => void;
+  onKeyDownCapture: (event: KeyboardEvent<HTMLDivElement>) => void;
+}>) {
+  const t = useLanguage();
+  return (
+    <>
+      <HeroButton
+        variant="ghost"
+        type="button"
+        className={menuStyles.effortValuePill}
+        render={(attributes) => <button {...attributes} title={triggerTitle} />}
+        aria-label={`${modelLabel}: ${modelTitle}`}
+        data-picker-choice
+        onClick={onShowModel}
+      >
+        <span className={styles.effortValueLabel}>{modelTitle}</span>
+        <ChevronRightIcon size={12} aria-hidden />
+      </HeroButton>
+      <div className={styles.effortHeading}>
+        <span>{effortLabel}</span>
+        <span className={styles.effortHint}>{t(selectedEffort.hint)}</span>
+      </div>
+      <ToggleButtonGroup
+        className={menuStyles.effortGroup}
+        size="sm"
+        fullWidth
+        selectionMode="single"
+        disallowEmptySelection
+        selectedKeys={[activeEffort]}
+        aria-label={effortLabel}
+        render={(attributes) => <div {...attributes} onKeyDownCapture={onKeyDownCapture} />}
+        onSelectionChange={(keys) => {
+          const next = keys.values().next().value;
+          if (next) onEffortSelect(next as EffortOptionId);
+        }}
+      >
+        {effortOptions.map((option) => (
+          <ToggleButton
+            key={option.id}
+            id={option.id}
+            data-effort-option={option.id}
+            data-autofocus={option.id === activeEffort || undefined}
+          >
+            {t(option.label)}
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
+    </>
   );
 }
 
@@ -745,14 +875,17 @@ export function ModelSelector() {
 export function ComposerModelControls({
   mobile = false,
   docked = false,
-}: {
+}: Readonly<{
   mobile?: boolean;
   docked?: boolean;
-}) {
+}>) {
   return <ModelPicker entry="composer" mobile={mobile} docked={docked} />;
 }
 
-export function ProfileAvatar({ name, size = 'sm' }: { name: string; size?: number | 'sm' }) {
+export function ProfileAvatar({
+  name,
+  size = 'sm',
+}: Readonly<{ name: string; size?: number | 'sm' }>) {
   return (
     <Avatar
       size="sm"

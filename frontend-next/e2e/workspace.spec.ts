@@ -5447,7 +5447,17 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expect(overflows).toBe(false);
   /* Let the route cross-fade settle before changing the viewport; a resize
      during an active View Transition aborts it with a browser error. */
-  await page.waitForTimeout(350);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.getAnimations().filter((animation) => {
+            const pseudo = (animation.effect as KeyframeEffect | null)?.pseudoElement;
+            return typeof pseudo === 'string' && pseudo.includes('view-transition');
+          }).length,
+      ),
+    )
+    .toBe(0);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
@@ -7575,12 +7585,19 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   });
   await expect(unpin).toBeVisible();
   const pinnedTime = await demoTime.getAttribute('aria-valuenow');
-  await page.waitForTimeout(250);
-  expect(await demoTime.getAttribute('aria-valuenow')).not.toBe(pinnedTime);
+  await expect
+    .poll(async () => demoTime.getAttribute('aria-valuenow'))
+    .not.toBe(pinnedTime);
   await pinnedSession.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect(pinnedSession).toBeVisible();
+  await expect(pinnedSession.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   const manuallyPausedTime = await demoTime.getAttribute('aria-valuenow');
-  await page.waitForTimeout(250);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
   expect(await demoTime.getAttribute('aria-valuenow')).toBe(manuallyPausedTime);
   await pinnedSession.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(pinnedSession).toBeVisible();
@@ -7672,9 +7689,16 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   await page.setViewportSize({ width: 390, height: 390 });
   await expect(pinnedSession).toHaveCount(0);
   await expect(crowdedDraft).toBeFocused();
+  await expect(physicsCard.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await expect(demoCard.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   const suspendedPhysicsTime = await timeSlider.getAttribute('aria-valuenow');
   const suspendedDemoTime = await demoTime.getAttribute('aria-valuenow');
-  await page.waitForTimeout(300);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
   expect(await timeSlider.getAttribute('aria-valuenow')).toBe(suspendedPhysicsTime);
   expect(await demoTime.getAttribute('aria-valuenow')).toBe(suspendedDemoTime);
   await crowdedDraft.fill('');
@@ -10156,7 +10180,9 @@ test('saved exams distinguish load failures from broken links', async ({ page })
   expect(errors).toEqual([]);
 });
 
-test('workbench previews files, offers connected apps and reads pages', async ({ page }) => {
+test('workbench previews files, offers connected apps and reads pages', async ({
+  page,
+}, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { errors } = await fixture(page);
   await page.route('**/api/v2/project-connectors', (route) =>
@@ -10251,7 +10277,7 @@ test('workbench previews files, offers connected apps and reads pages', async ({
   await page.goto('/');
   await page.getByRole('button', { name: 'Open workspace' }).click();
   const panel = page.locator('aside[aria-label="Files, web and plugins"]');
-  await expect(panel.getByText('Start', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('tab', { name: 'Files', exact: true })).toBeVisible();
   const search = panel.getByRole('searchbox', { name: 'Search files or enter URL' });
   await expect(search).toBeVisible();
 
@@ -10266,6 +10292,11 @@ test('workbench previews files, offers connected apps and reads pages', async ({
   expect(decodeURIComponent(figmaSource ?? '')).toContain('#0acf83');
   await expect(githubTile.locator('img')).toHaveAttribute('data-mono', 'true');
 
+  await page.screenshot({
+    path: testInfo.outputPath('workbench-desktop.png'),
+    animations: 'disabled',
+  });
+
   // File search and the in-panel preview.
   await search.fill('notes');
   const row = panel.getByRole('button', { name: 'notes.txt' });
@@ -10273,8 +10304,19 @@ test('workbench previews files, offers connected apps and reads pages', async ({
   await row.click();
   await expect(panel.getByText('Derivative rules summary')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Attach to chat' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Expand workspace' }).click();
+  await expect(panel.getByRole('button', { name: 'Restore workspace' })).toBeVisible();
+  await expect(panel.getByText('Derivative rules summary')).toBeVisible();
+  await panel.getByRole('button', { name: 'Restore workspace' }).click();
+
+  await panel.getByRole('button', { name: 'New workspace tab' }).click();
+  await expect(search).toHaveValue('');
+  await panel.getByRole('tab', { name: 'Files' }).press('ArrowLeft');
+  await expect(panel.getByRole('tab', { name: 'notes.txt' })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.getByText('Derivative rules summary')).toBeVisible();
   await panel.getByRole('button', { name: 'Back', exact: true }).click();
 
+  await expect(search).toHaveValue('notes');
   await search.fill('page');
   await panel.getByRole('button', { name: 'page.html' }).click();
   await expect(
@@ -10299,6 +10341,139 @@ test('workbench previews files, offers connected apps and reads pages', async ({
   await panel.getByRole('button', { name: 'Back', exact: true }).click();
   await githubTile.click();
   await expect(page.getByRole('button', { name: 'Remove GitHub from next message' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('workbench browser scrolls, clicks and attaches a marked snapshot', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (input !== '/api/v2/browser' || typeof init?.body !== 'string' || JSON.parse(init.body).op !== 'stream')
+        return original(input, init);
+      const canvas = document.createElement('canvas');
+      canvas.width = 960;
+      canvas.height = 640;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#f4f6fb';
+      ctx.fillRect(0, 0, 960, 640);
+      ctx.fillStyle = '#1b2441';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.fillText('Product overview', 60, 118);
+      ctx.font = '24px sans-serif';
+      ctx.fillText('Review the product information and choose a plan.', 60, 175);
+      ctx.fillStyle = '#2854ac';
+      ctx.fillRect(60, 228, 235, 68);
+      ctx.fillStyle = 'white';
+      ctx.fillText('View plans', 110, 272);
+      const image = canvas.toDataURL('image/jpeg').split(',')[1];
+      return Promise.resolve(new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(JSON.stringify({
+            url: 'https://example.com/overview',
+            image,
+          }) + '\n'));
+          init.signal?.addEventListener('abort', () => controller.close(), { once: true });
+        },
+      })));
+    };
+  });
+  const commands: { op: string; url?: string; x?: number; y?: number; delta?: number }[] = [];
+  await page.route('**/api/v2/browser', (route) => {
+    const command = route.request().postDataJSON();
+    commands.push(command);
+    return route.fulfill({
+      json: command.op === 'start' ? { id: 'workbench-browser', revision: 1 } : { ok: true },
+    });
+  });
+  let sentImage = false;
+  await page.route(/\/api\/v2\/files$/, (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const payload = route.request().postDataBuffer();
+    sentImage = !!payload?.includes('filename="workspace-annotation.jpg"') &&
+      payload.includes(Buffer.from([0xff, 0xd8, 0xff]));
+    return route.fulfill({ json: {
+      id: 'snapshot', name: 'workspace-annotation.jpg', kind: 'image', mimeType: 'image/jpeg',
+      size: payload?.byteLength ?? 0,
+    } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open workspace' }).click();
+  const panel = page.getByRole('complementary', { name: 'Files, web and plugins' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await panel.getByRole('tab', { name: 'Browser' }).click();
+  const address = panel.getByRole('textbox', { name: 'Public HTTPS address' });
+  await address.fill('http://example.com');
+  await address.press('Enter');
+  await expect(panel.getByRole('alert')).toContainText('valid public HTTPS');
+  expect(commands).toHaveLength(0);
+  await address.fill('example.com');
+  await address.press('Enter');
+
+  const screen = panel.getByRole('application', { name: 'Browser viewport' });
+  await expect(screen).toBeVisible();
+  await expect(address).toHaveValue('https://example.com/overview');
+  expect(commands).toContainEqual({ op: 'start', url: 'https://example.com/' });
+  await panel.getByRole('tab', { name: 'Files', exact: true }).click();
+  await expect(screen).toBeHidden();
+  await panel.getByRole('tab', { name: 'Browser' }).click();
+  await expect(screen).toBeVisible();
+  expect(commands.filter(({ op }) => op === 'start' || op === 'close')).toHaveLength(1);
+  const { width, height } = (await screen.boundingBox())!;
+  await screen.click({ position: { x: width / 4, y: height / 2 } });
+  await expect.poll(() => commands.find(({ op }) => op === 'pointer')?.x).toBeCloseTo(240, -1);
+  await screen.hover();
+  await page.mouse.wheel(0, 240);
+  await expect.poll(() => commands.find(({ op }) => op === 'scroll')?.delta).toBe(240);
+  await page.screenshot({ path: testInfo.outputPath('workbench-browser.png'), animations: 'disabled' });
+
+  await panel.getByRole('button', { name: 'Browser tools' }).click();
+  const scrollDown = page.getByRole('button', { name: 'Scroll down', exact: true });
+  await scrollDown.click();
+  await expect.poll(() => commands.some(({ op, delta }) => op === 'scroll' && delta === 440)).toBe(true);
+  await scrollDown.press('Escape');
+
+  const markPage = panel.getByRole('button', { name: 'Annotate page' });
+  await markPage.click();
+  const annotation = panel.getByRole('region', { name: 'Annotate preview' });
+  await annotation.getByRole('button', { name: 'Cancel annotation' }).press('Escape');
+  await expect(annotation).toBeHidden();
+  await expect(markPage).toBeFocused();
+  await markPage.click();
+  await expect(annotation).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
+  const canvas = annotation.getByLabel('Annotation canvas');
+  await canvas.press('ArrowRight');
+  await canvas.press('Enter');
+  await annotation.getByRole('button', { name: 'Undo mark' }).click();
+  await expect(annotation.getByRole('button', { name: 'Add to draft' })).toBeDisabled();
+  const draw = annotation.getByRole('radio', { name: 'Draw' });
+  await draw.click();
+  await expect(draw).toBeChecked();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.19, box.y + box.height * 0.32);
+  await page.mouse.down();
+  for (let angle = 0; angle <= 360; angle += 15) {
+    const radians = angle * Math.PI / 180;
+    await page.mouse.move(
+      box.x + box.width * (0.19 + 0.15 * Math.sin(radians)),
+      box.y + box.height * (0.42 - 0.10 * Math.cos(radians)),
+    );
+  }
+  await page.mouse.up();
+  await annotation.getByRole('textbox', { name: 'Note (optional)' }).fill('Explain the marked action');
+  await page.screenshot({ path: testInfo.outputPath('workbench-annotation.png'), animations: 'disabled' });
+  await annotation.getByRole('button', { name: 'Add to draft' }).click();
+  await expect(annotation).toBeHidden();
+  const draft = page.getByRole('textbox', { name: 'Ask anything' });
+  await expect(draft).toHaveValue(/https:\/\/example\.com\/overview[\s\S]*Explain the marked action/);
+  await expect.poll(() => sentImage).toBe(true);
+  expect(commands.filter(({ op }) => op === 'pointer')).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 

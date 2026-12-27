@@ -94,15 +94,29 @@ function keyStatus(key: AgentKeyRow): 'active' | 'expired' | 'revoked' {
   return 'active';
 }
 
+type Translate = (text: { en: string; zh: string }) => string;
+
+function statusTone(status: 'active' | 'expired' | 'revoked'): 'success' | 'warning' | 'danger' {
+  if (status === 'active') return 'success';
+  if (status === 'expired') return 'warning';
+  return 'danger';
+}
+
+function statusLabel(status: 'active' | 'expired' | 'revoked', t: Translate): string {
+  if (status === 'active') return t({ en: 'Active', zh: '有效' });
+  if (status === 'expired') return t({ en: 'Expired', zh: '已过期' });
+  return t({ en: 'Revoked', zh: '已撤销' });
+}
+
 function MintAgentKeyModal({
   opened,
   onClose,
   onCreated,
-}: {
+}: Readonly<{
   opened: boolean;
   onClose: () => void;
   onCreated: (key: AgentKeyCreateResponse) => void;
-}) {
+}>) {
   const t = useLanguage();
   const createKey = useCreateAgentKeyMutation();
   const [label, setLabel] = useState('');
@@ -249,10 +263,10 @@ function MintAgentKeyModal({
 function AgentKeyCredentialModal({
   created,
   onClose,
-}: {
+}: Readonly<{
   created: AgentKeyCreateResponse | null;
   onClose: () => void;
-}) {
+}>) {
   const t = useLanguage();
   return (
     <Modal
@@ -270,7 +284,7 @@ function AgentKeyCredentialModal({
         </Alert>
         <Typography.Code
           className="block whitespace-pre-wrap"
-          style={{ ...{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'all' } }}
+          style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'all' }}
         >
           {created?.credential ?? ''}
         </Typography.Code>
@@ -369,29 +383,13 @@ export function PermissionsSettingsSection() {
                         }}
                         key={key.id}
                       >
-                        <div
-                          className="flex flex-col"
-                          style={{ gap: 4, ...{ flex: 1, minWidth: 0 } }}
-                        >
+                        <div className="flex flex-col" style={{ gap: 4, flex: 1, minWidth: 0 }}>
                           <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
                             <Typography.Paragraph style={{ fontWeight: 500 }}>
                               {key.label}
                             </Typography.Paragraph>
-                            <span
-                              className={styles.statusTag}
-                              data-tone={
-                                status === 'active'
-                                  ? 'success'
-                                  : status === 'expired'
-                                    ? 'warning'
-                                    : 'danger'
-                              }
-                            >
-                              {status === 'active'
-                                ? t({ en: 'Active', zh: '有效' })
-                                : status === 'expired'
-                                  ? t({ en: 'Expired', zh: '已过期' })
-                                  : t({ en: 'Revoked', zh: '已撤销' })}
+                            <span className={styles.statusTag} data-tone={statusTone(status)}>
+                              {statusLabel(status, t)}
                             </span>
                           </div>
                           <Typography.Paragraph size="xs" color="muted">

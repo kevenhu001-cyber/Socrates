@@ -104,9 +104,8 @@ export function ComposerAttachmentCard({
     </>
   );
   return (
-    <div
+    <li
       className={styles.attachmentCard}
-      role="listitem"
       data-slot="attachment"
       data-state={state}
       data-removable={Boolean(onRemove) || undefined}
@@ -188,6 +187,6 @@ export function ComposerAttachmentCard({
             </Suspense>
           )
         ))}
-    </div>
+    </li>
   );
 }

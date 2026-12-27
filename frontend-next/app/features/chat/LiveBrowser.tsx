@@ -1,17 +1,44 @@
-import { Spinner as HeroSpinner } from '@heroui/react/spinner';
-import { Button as HeroButton } from '@heroui/react/button';
+import { Button } from '@heroui/react/button';
+import { Disclosure } from '@heroui/react/disclosure';
+import { Popover } from '@heroui/react/popover';
+import { Toolbar } from '@heroui/react/toolbar';
 import { Typography } from '@heroui/react/typography';
-
-import { Textarea, TextInput } from '../../ui/Fields';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ApiError } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
+import { Alert } from '../../ui/Alert';
+import { EmptyState } from '../../ui/EmptyState';
+import { Textarea, TextInput } from '../../ui/Fields';
 import { IconButton } from '../../ui/IconButton';
-import { ChevronLeftIcon, ChevronRightIcon, ReloadIcon } from '../../ui/icons';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  GlobeIcon,
+  MoreActionsIcon,
+  PencilIcon,
+  ReloadIcon,
+} from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
 import { useModels } from './models';
 import { browserCommand, runBrowserTask, watchBrowser, type Frame } from './browserAgent';
+import type { AnnotationSource } from './PreviewAnnotation';
 import styles from './workbench.module.css';
+
+const viewportWidth = 960;
+const viewportHeight = 640;
+
+function httpsAddress(input: string) {
+  const value = input.trim();
+  if (!value || (/^[a-z][\w+.-]*:\/\//i.test(value) && !/^https:\/\//i.test(value))) return;
+  try {
+    const url = new URL(/^https:\/\//i.test(value) ? value : 'https://' + value);
+    if (url.hostname && !url.port && !url.username && !url.password) return url.href;
+  } catch {
+    /* empty-catch: intentional — report malformed input through the address field */
+  }
+}
 
 interface Session {
   id: string;
@@ -24,18 +51,23 @@ interface Approval {
 
 export default function LiveBrowser({
   initialUrl,
-  exit,
+  annotate,
+  read,
 }: {
   initialUrl: string;
-  exit: () => void;
+  annotate: (source: AnnotationSource, origin?: Element) => void;
+  read: (url: string) => void;
 }) {
   const t = useLanguage();
   const { model } = useModels();
-  const [address, setAddress] = useState(initialUrl);
+  const [addressDraft, setAddress] = useState<string | null>(null);
+  const [invalidAddress, setInvalidAddress] = useState(false);
   const [session, setSession] = useState<Session>();
   const current = useRef<Session | undefined>(undefined);
   const [frame, setFrame] = useState<Frame>();
+  const requestedUrl = useRef<string>(undefined);
   const [opening, setOpening] = useState(false);
+  const [failure, setFailure] = useState(false);
   const [input, setInput] = useState('');
   const [task, setTask] = useState('');
   const [step, setStep] = useState(0);
@@ -44,7 +76,8 @@ export default function LiveBrowser({
   const [target, setTarget] = useState<{ x: number; y: number; label: string }>();
   const agent = useRef<AbortController | undefined>(undefined);
   const alive = useRef(true);
-  const manual = useRef(Promise.resolve());
+  const manual = useRef(Promise.resolve(true));
+  const screen = useRef<HTMLDivElement>(null);
   const failed = t({
     en: 'Action failed. Check the page and try again.',
     zh: '操作失败，请检查页面后重试。',
@@ -55,6 +88,11 @@ export default function LiveBrowser({
   });
   const takeLabel = t({ en: 'Take control', zh: '立即接管' });
   const ai = step !== 0;
+  const address = addressDraft ?? frame?.url ?? initialUrl;
+  const annotateLabel = t({ en: 'Annotate page', zh: '标注网页' });
+  const back = t({ en: 'Back', zh: '后退' });
+  const forward = t({ en: 'Forward', zh: '前进' });
+  const reload = t({ en: 'Reload', zh: '刷新' });
 
   useEffect(() => {
     alive.current = true;
@@ -70,6 +108,7 @@ export default function LiveBrowser({
     if (!session) return;
     const controller = new AbortController();
     const { id } = session;
+    let latestUrl: string | undefined;
     function end() {
       if (controller.signal.aborted || current.current?.id !== id) return;
       agent.current?.abort();
@@ -80,31 +119,56 @@ export default function LiveBrowser({
       setTarget(undefined);
       setSession(undefined);
       setFrame(undefined);
+      const lastAddress = latestUrl;
+      if (lastAddress) setAddress((value) => value ?? lastAddress);
       setStatus(disconnected);
+      setFailure(true);
       void browserCommand({ op: 'close', id }).catch(() => undefined);
     }
-    void watchBrowser(id, controller.signal, setFrame).then(end, end);
+    void watchBrowser(id, controller.signal, (next) => {
+      latestUrl = next.url;
+      setFrame(next);
+      if (requestedUrl.current === undefined) return;
+      const requested = requestedUrl.current;
+      requestedUrl.current = undefined;
+      setAddress((value) => (value === requested ? null : value));
+    }).then(end, end);
     return () => controller.abort();
   }, [session, disconnected]);
 
   async function open() {
-    const url = /^https?:\/\//i.test(address.trim()) ? address.trim() : 'https://' + address.trim();
-    if (session) return send({ op: 'navigate', url });
+    if (opening || ai) return;
+    const url = httpsAddress(address);
+    if (!url || url.length > 2000) {
+      setInvalidAddress(true);
+      return;
+    }
     setOpening(true);
     setStatus('');
+    if (session) {
+      try {
+        if (await send({ op: 'navigate', url })) setAddress(null);
+      } finally {
+        setOpening(false);
+      }
+      return;
+    }
     try {
       const result = await browserCommand<Session>({ op: 'start', url });
       if (!alive.current)
         return void browserCommand({ op: 'close', id: result.id }).catch(() => undefined);
       current.current = result;
       setSession(result);
+      requestedUrl.current = url;
+      setAddress(url);
     } catch (error) {
       const code = error instanceof ApiError ? error.code : '';
+      setFailure(true);
       setStatus(
         code === 'BROWSER_OFFLINE'
           ? t({
-              en: 'The Chromium worker is not configured.',
-              zh: '服务端尚未配置 Chromium 浏览器节点。',
+              en: 'The remote browser is unavailable. Use the readable page view or try again later.',
+              zh: '远程浏览器暂不可用，可返回阅读网页正文，或稍后重试。',
             })
           : code === 'SESSION_LIMIT'
             ? t({
@@ -112,8 +176,8 @@ export default function LiveBrowser({
                 zh: '会话已达上限，请先关闭其他浏览器会话。',
               })
             : t({
-                en: 'Cannot open the page. Check the HTTPS address and worker.',
-                zh: '无法打开网页，请检查 HTTPS 地址及浏览器节点。',
+                en: 'Could not open the page. Check the public HTTPS address and try again.',
+                zh: '无法打开网页，请检查公开 HTTPS 地址后重试。',
               }),
       );
     } finally {
@@ -122,15 +186,52 @@ export default function LiveBrowser({
   }
 
   function send(command: object) {
-    if (!session || agent.current || ai) return;
+    if (!session || agent.current || ai) return Promise.resolve(false);
     setStatus('');
     manual.current = manual.current
       .then(async () => {
-        if (current.current?.id !== session.id) return;
+        if (current.current?.id !== session.id) return false;
         await browserCommand({ id: session.id, ...command });
+        return true;
       })
-      .catch(() => setStatus(failed));
+      .catch(() => {
+        if (current.current?.id === session.id) {
+          setFailure(true);
+          setStatus(failed);
+        }
+        return false;
+      });
+    return manual.current;
   }
+
+  const scrollPage = useEffectEvent((delta: number) => {
+    if (!ai && !opening) void send({ op: 'scroll', delta });
+  });
+  const canScroll = !!frame && !ai && !opening;
+  useEffect(() => {
+    const element = screen.current;
+    if (!canScroll || !element) return;
+    let timer: number | undefined;
+    let delta = 0;
+    function wheel(event: WheelEvent) {
+      if (event.ctrlKey || event.metaKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      delta +=
+        event.deltaY * (event.deltaMode === 1 ? 18 : event.deltaMode === 2 ? viewportHeight : 1);
+      if (timer !== undefined) return;
+      timer = window.setTimeout(() => {
+        const amount = Math.max(-640, Math.min(640, Math.round(delta)));
+        if (amount) scrollPage(amount);
+        delta = 0;
+        timer = undefined;
+      }, 75);
+    }
+    element.addEventListener('wheel', wheel, { passive: false });
+    return () => {
+      element.removeEventListener('wheel', wheel);
+      window.clearTimeout(timer);
+    };
+  }, [canScroll]);
 
   async function take(message = '') {
     if (!session || !agent.current) return;
@@ -146,9 +247,11 @@ export default function LiveBrowser({
       });
       if (current.current?.id === session.id) {
         current.current.revision = revision;
+        setFailure(false);
         setStatus(message || t({ en: 'You have control.', zh: '已切换至手动操作。' }));
       }
     } catch {
+      setFailure(true);
       setStatus(disconnected);
       void browserCommand({ op: 'close', id: session.id }).catch(() => undefined);
       current.current = undefined;
@@ -160,7 +263,7 @@ export default function LiveBrowser({
   }
 
   async function run() {
-    if (!model || !session || !task.trim() || agent.current) return;
+    if (!model || !session || !task.trim() || agent.current || ai || opening) return;
     const controller = new AbortController();
     agent.current = controller;
     setStep(1);
@@ -201,224 +304,403 @@ export default function LiveBrowser({
   }
 
   const addressLabel = t({ en: 'Public HTTPS address', zh: '公开 HTTPS 网址' });
+  const insertLabel = t({ en: 'Text to type on the page', zh: '要输入到网页的文字' });
+  const scrollUp = t({ en: 'Scroll up', zh: '向上滚动' });
+  const scrollDown = t({ en: 'Scroll down', zh: '向下滚动' });
+  const screenLabel = t({ en: 'Browser viewport', zh: '浏览器画面' });
+  const readUrl = !session && failure && status ? httpsAddress(address) : undefined;
   return (
-    <div
-      className={['flex flex-col', styles.live].filter(Boolean).join(' ')}
-      style={{ gap: '0.75rem' }}
-    >
-      <div
-        className="flex items-center flex-wrap gap-4"
-        style={{ justifyContent: 'space-between' }}
-      >
-        <HeroButton variant="ghost" size="sm" onPress={exit}>
-          {t({ en: 'Exit browser', zh: '退出浏览器' })}
-        </HeroButton>
-        <Typography.Paragraph size="sm" role="status">
-          {ai
-            ? step < 0
-              ? t({ en: 'Stopping…', zh: '正在停止…' })
-              : t({ en: 'AI · Step ' + step, zh: 'AI 操作中 · 第 ' + step + ' 步' })
-            : t({ en: 'Manual control', zh: '手动操作' })}
-        </Typography.Paragraph>
-        {ai && (
-          <HeroButton variant="danger" size="sm" isDisabled={step < 0} onPress={() => void take()}>
-            {takeLabel}
-          </HeroButton>
-        )}
-      </div>
-      <form
-        className={styles.bar}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!ai && !opening) void open();
-        }}
-      >
+    <div className={styles.live}>
+      <div className={styles.browserBar}>
         {session && (
-          <IconButton
-            compact
-            type="button"
-            isDisabled={ai}
-            label={t({ en: 'Back', zh: '后退' })}
-            onClick={() => send({ op: 'back' })}
+          <Toolbar
+            className={styles.browserControls}
+            aria-label={t({ en: 'Browser navigation', zh: '浏览器导航' })}
           >
-            <ChevronLeftIcon />
-          </IconButton>
-        )}
-        {session && (
-          <IconButton
-            compact
-            type="button"
-            isDisabled={ai}
-            label={t({ en: 'Forward', zh: '前进' })}
-            onClick={() => send({ op: 'forward' })}
-          >
-            <ChevronRightIcon />
-          </IconButton>
-        )}
-        {session && (
-          <IconButton
-            compact
-            type="button"
-            isDisabled={ai}
-            label={t({ en: 'Reload', zh: '刷新' })}
-            onClick={() => send({ op: 'reload' })}
-          >
-            <ReloadIcon />
-          </IconButton>
-        )}
-        <TextInput
-          flex={1}
-          miw={0}
-          aria-label={addressLabel}
-          placeholder={addressLabel}
-          disabled={ai || opening}
-          value={address}
-          onChange={(e) => setAddress(e.currentTarget.value)}
-        />
-        <HeroButton size="sm" type="submit" isDisabled={ai || !address.trim()} isPending={opening}>
-          {opening ? <HeroSpinner size="sm" color="current" /> : null}
-          {t({ en: 'Go', zh: '打开' })}
-        </HeroButton>
-      </form>
-      {status && (
-        <Typography.Paragraph size="sm" role="status">
-          {status}
-        </Typography.Paragraph>
-      )}
-      {session && !frame && <Spinner label={t({ en: 'Loading the page', zh: '正在加载页面' })} />}
-      {frame && (
-        <>
-          <Typography.Paragraph size="xs" color="muted" truncate title={frame.url}>
-            {frame.url}
-          </Typography.Paragraph>
-          <div
-            className={styles.screen}
-            tabIndex={0}
-            role="application"
-            aria-label={t({ en: 'Live browser', zh: '实时浏览器' })}
-            onClick={(event) => {
-              if (ai) return void take();
-              const rect = event.currentTarget.getBoundingClientRect();
-              send({
-                op: 'pointer',
-                x: ((event.clientX - rect.left) * 960) / rect.width,
-                y: ((event.clientY - rect.top) * 640) / rect.height,
-              });
-            }}
-            onKeyDown={(event) => {
-              if (
-                ai ||
-                event.ctrlKey ||
-                event.metaKey ||
-                event.altKey ||
-                event.key === 'Tab' ||
-                event.nativeEvent.isComposing
-              )
-                return;
-              if (event.key.length === 1) send({ op: 'type', text: event.key });
-              else if (['Backspace', 'Enter', 'Escape', 'ArrowUp', 'ArrowDown'].includes(event.key))
-                send({ op: 'key', key: event.key });
-              else return;
-              event.preventDefault();
-            }}
-          >
-            <img alt="" draggable={false} src={'data:image/jpeg;base64,' + frame.image} />
-            {target && (
-              <span
-                className={styles.cursor}
-                style={{ left: target.x / 9.6 + '%', top: target.y / 6.4 + '%' }}
-              />
-            )}
-          </div>
-          {target && <Typography.Paragraph size="sm">{target.label}</Typography.Paragraph>}
-          {approval && (
-            <HeroButton
+            <IconButton
+              compact
+              type="button"
+              isDisabled={ai || opening}
+              label={back}
+              tooltip={back}
               onPress={() => {
-                setApproval(undefined);
-                approval.accept();
+                setAddress(null);
+                void send({ op: 'back' });
               }}
             >
-              {t({ en: 'Confirm action', zh: '确认操作' })} {approval.label.slice(0, 24)}
-            </HeroButton>
-          )}
-          {!ai && (
-            <>
-              <form
-                className={styles.bar}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (input) {
-                    send({ op: 'type', text: input });
-                    setInput('');
-                  }
-                }}
+              <ChevronLeftIcon size={18} />
+            </IconButton>
+            <IconButton
+              compact
+              type="button"
+              isDisabled={ai || opening}
+              label={forward}
+              tooltip={forward}
+              onPress={() => {
+                setAddress(null);
+                void send({ op: 'forward' });
+              }}
+            >
+              <ChevronRightIcon size={18} />
+            </IconButton>
+            <IconButton
+              compact
+              type="button"
+              isDisabled={ai || opening}
+              label={reload}
+              tooltip={reload}
+              onPress={() => {
+                setAddress(null);
+                void send({ op: 'reload' });
+              }}
+            >
+              <ReloadIcon size={17} />
+            </IconButton>
+          </Toolbar>
+        )}
+        <form
+          className={styles.addressForm}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void open();
+          }}
+        >
+          <TextInput
+            flex={1}
+            miw={0}
+            variant="secondary"
+            className={styles.address}
+            aria-label={addressLabel}
+            autoFocus
+            aria-invalid={invalidAddress || undefined}
+            invalid={invalidAddress}
+            placeholder="https://example.com"
+            disabled={ai || opening}
+            type="text"
+            inputMode="url"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={2000}
+            value={address}
+            onChange={(event) => {
+              setAddress(event.currentTarget.value);
+              setInvalidAddress(false);
+            }}
+          />
+          <IconButton
+            compact
+            label={t({ en: 'Go', zh: '打开' })}
+            type="submit"
+            isDisabled={ai || !address.trim()}
+            isPending={opening}
+          >
+            <ChevronRightIcon size={17} />
+          </IconButton>
+        </form>
+        {frame && (
+          <div className={styles.browserTools}>
+            <IconButton
+              compact
+              label={annotateLabel}
+              tooltip={annotateLabel}
+              isDisabled={ai || opening}
+              onPress={(event) =>
+                annotate(
+                  {
+                    label: frame.url,
+                    browser: true,
+                    image: 'data:image/jpeg;base64,' + frame.image,
+                  },
+                  event.target,
+                )
+              }
+            >
+              <PencilIcon size={17} />
+            </IconButton>
+            <Popover>
+              <Button
+                variant="ghost"
+                size="sm"
+                isIconOnly
+                aria-label={t({ en: 'Browser tools', zh: '浏览器工具' })}
+                isDisabled={ai || opening}
+                render={(attributes) => (
+                  <button {...attributes} title={t({ en: 'Browser tools', zh: '浏览器工具' })} />
+                )}
               >
-                <TextInput
-                  flex={1}
-                  miw={0}
-                  autoComplete="off"
-                  value={input}
-                  maxLength={2000}
-                  placeholder={t({
-                    en: 'Click a field, then type here',
-                    zh: '先点网页输入框，再在此输入',
-                  })}
-                  onChange={(e) => setInput(e.currentTarget.value)}
-                />
-                <HeroButton variant="secondary" size="sm" type="submit">
-                  {t({ en: 'Insert', zh: '输入' })}
-                </HeroButton>
-              </form>
-              <div className="flex items-center flex-wrap" style={{ gap: 4 }}>
-                {['Tab', 'Enter', 'Backspace', 'Escape', 'ControlOrMeta+a'].map((key) => (
-                  <HeroButton
-                    variant="ghost"
-                    size="sm"
-                    key={key}
-                    onPress={() => send({ op: 'key', key })}
+                <MoreActionsIcon size={17} />
+              </Button>
+              <Popover.Content placement="bottom end" className={styles.toolsPopover}>
+                <Popover.Dialog className={styles.toolsDialog}>
+                  <Popover.Heading>{t({ en: 'Browser tools', zh: '浏览器工具' })}</Popover.Heading>
+                  <Toolbar
+                    className={styles.browserControls}
+                    aria-label={t({ en: 'Page scrolling', zh: '网页滚动' })}
                   >
-                    {key === 'ControlOrMeta+a' ? t({ en: 'Select all', zh: '全选' }) : key}
-                  </HeroButton>
-                ))}
-                {[-440, 440].map((delta) => (
-                  <HeroButton
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onPress={() => void send({ op: 'scroll', delta: -440 })}
+                    >
+                      <ArrowUpIcon size={16} />
+                      {scrollUp}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onPress={() => void send({ op: 'scroll', delta: 440 })}
+                    >
+                      <ArrowDownIcon size={16} />
+                      {scrollDown}
+                    </Button>
+                  </Toolbar>
+                  <Disclosure>
+                    <Disclosure.Heading>
+                      <Button slot="trigger" variant="ghost" size="sm">
+                        {t({ en: 'Type and press keys', zh: '文字输入与按键' })}
+                        <Disclosure.Indicator />
+                      </Button>
+                    </Disclosure.Heading>
+                    <Disclosure.Content>
+                      <Disclosure.Body className={styles.browserOptions}>
+                        <form
+                          className={styles.search}
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            const text = input;
+                            if (text)
+                              void send({ op: 'type', text }).then((sent) => {
+                                if (sent) setInput((value) => (value === text ? '' : value));
+                              });
+                          }}
+                        >
+                          <TextInput
+                            flex={1}
+                            miw={0}
+                            autoComplete="off"
+                            value={input}
+                            maxLength={2000}
+                            aria-label={insertLabel}
+                            placeholder={t({
+                              en: 'Click a field, then type here',
+                              zh: '先点网页输入框，再在此输入',
+                            })}
+                            onChange={(event) => setInput(event.currentTarget.value)}
+                          />
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            type="submit"
+                            isDisabled={!input || opening}
+                          >
+                            {t({ en: 'Insert', zh: '输入' })}
+                          </Button>
+                        </form>
+                        <div className={styles.browserControls}>
+                          {['Tab', 'Enter', 'Backspace', 'Escape', 'ControlOrMeta+a'].map((key) => (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              key={key}
+                              isDisabled={opening}
+                              onPress={() => void send({ op: 'key', key })}
+                            >
+                              {key === 'ControlOrMeta+a'
+                                ? t({ en: 'Select all', zh: '全选' })
+                                : key}
+                            </Button>
+                          ))}
+                        </div>
+                      </Disclosure.Body>
+                    </Disclosure.Content>
+                  </Disclosure>
+                  <Disclosure>
+                    <Disclosure.Heading>
+                      <Button slot="trigger" variant="ghost" size="sm">
+                        {t({ en: 'Browser task', zh: '浏览器任务' })}
+                        <Disclosure.Indicator />
+                      </Button>
+                    </Disclosure.Heading>
+                    <Disclosure.Content>
+                      <Disclosure.Body className={styles.browserOptions}>
+                        <Textarea
+                          label={t({ en: 'Task instructions', zh: '任务说明' })}
+                          maxLength={2000}
+                          rows={2}
+                          value={task}
+                          onChange={(event) => setTask(event.currentTarget.value)}
+                        />
+                        <Button
+                          isDisabled={!model || !task.trim() || opening}
+                          onPress={() => void run()}
+                        >
+                          {t({ en: 'Let AI operate', zh: '交给 AI 操作' })}
+                        </Button>
+                        {!model && (
+                          <Typography.Paragraph size="sm">
+                            {t({ en: 'Select a chat model first.', zh: '请先选择聊天模型。' })}
+                          </Typography.Paragraph>
+                        )}
+                        <Typography.Paragraph size="xs" color="muted">
+                          {t({
+                            en: 'AI receives your task and visible control labels. Review each click. Keep passwords and payment details out of the remote browser.',
+                            zh: 'AI 会收到任务和可见控件的标签，每次点击需你确认。远程浏览器中请勿输入密码或支付信息。',
+                          })}
+                        </Typography.Paragraph>
+                      </Disclosure.Body>
+                    </Disclosure.Content>
+                  </Disclosure>
+                </Popover.Dialog>
+              </Popover.Content>
+            </Popover>
+          </div>
+        )}
+      </div>
+      {invalidAddress && (
+        <Alert color="danger">
+          {t({ en: 'Enter a valid public HTTPS address.', zh: '请输入有效的公开 HTTPS 网址。' })}
+        </Alert>
+      )}
+      {status && (
+        <Alert
+          color={failure ? 'danger' : 'info'}
+          actions={
+            readUrl && (
+              <Button size="sm" variant="secondary" onPress={() => read(readUrl)}>
+                {t({ en: 'Read page', zh: '阅读网页' })}
+              </Button>
+            )
+          }
+        >
+          {status}
+        </Alert>
+      )}
+      {!session && !opening && !status && (
+        <EmptyState
+          size="panel"
+          icon={<GlobeIcon size={24} />}
+          title={t({ en: 'Open a website', zh: '打开网站' })}
+          description={t({
+            en: 'Enter an address to interact with its page in the remote browser.',
+            zh: '输入网址，即可在远程浏览器中操作网页。',
+          })}
+        />
+      )}
+      {(opening || session) && !frame && (
+        <div className={styles.screenPlaceholder}>
+          <Spinner label={t({ en: 'Loading the page', zh: '正在加载页面' })} />
+        </div>
+      )}
+      {frame && (
+        <>
+          <div className={styles.browserStage}>
+            <div
+              ref={screen}
+              className={styles.screen}
+              tabIndex={0}
+              role="application"
+              aria-label={screenLabel}
+              aria-busy={opening || undefined}
+              onClick={(event) => {
+                if (ai || opening) return;
+                const rect = event.currentTarget.getBoundingClientRect();
+                event.currentTarget.focus({ preventScroll: true });
+                void send({
+                  op: 'pointer',
+                  x: Math.max(
+                    0,
+                    Math.min(
+                      viewportWidth - 1,
+                      ((event.clientX - rect.left) * viewportWidth) / rect.width,
+                    ),
+                  ),
+                  y: Math.max(
+                    0,
+                    Math.min(
+                      viewportHeight - 1,
+                      ((event.clientY - rect.top) * viewportHeight) / rect.height,
+                    ),
+                  ),
+                });
+              }}
+              onKeyDown={(event) => {
+                if (
+                  ai ||
+                  opening ||
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.altKey ||
+                  event.nativeEvent.isComposing
+                )
+                  return;
+                if (event.key.length === 1) void send({ op: 'type', text: event.key });
+                else if (
+                  ['Backspace', 'Enter', 'Escape', 'ArrowUp', 'ArrowDown'].includes(event.key)
+                )
+                  void send({ op: 'key', key: event.key });
+                else return;
+                event.preventDefault();
+              }}
+              onPaste={(event) => {
+                const text = event.clipboardData.getData('text').slice(0, 2000);
+                if (!ai && !opening && text) {
+                  event.preventDefault();
+                  void send({ op: 'type', text });
+                }
+              }}
+            >
+              <img
+                alt={t({ en: 'Current remote page', zh: '当前远程网页' })}
+                draggable={false}
+                src={'data:image/jpeg;base64,' + frame.image}
+              />
+              {target && (
+                <span
+                  className={styles.cursor}
+                  style={{
+                    left: target.x / 9.6 + '%',
+                    top: target.y / 6.4 + '%',
+                  }}
+                />
+              )}
+            </div>
+          </div>
+          {ai && (
+            <Alert
+              color="info"
+              title={
+                step < 0
+                  ? t({ en: 'Stopping…', zh: '正在停止…' })
+                  : t({ en: 'AI · Step ' + step, zh: 'AI 操作中 · 第 ' + step + ' 步' })
+              }
+              description={approval?.label ?? target?.label}
+              actions={
+                <div className={styles.browserControls}>
+                  {approval && (
+                    <Button
+                      size="sm"
+                      onPress={() => {
+                        setApproval(undefined);
+                        approval.accept();
+                      }}
+                    >
+                      {t({ en: 'Confirm action', zh: '确认操作' })}
+                    </Button>
+                  )}
+                  <Button
                     variant="secondary"
                     size="sm"
-                    key={delta}
-                    onPress={() => send({ op: 'scroll', delta })}
+                    isDisabled={step < 0}
+                    onPress={() => void take()}
                   >
-                    {delta > 0 ? '↓' : '↑'}
-                  </HeroButton>
-                ))}
-              </div>
-              <Textarea
-                label={t({ en: 'Browser task', zh: '浏览器任务' })}
-                maxLength={2000}
-                value={task}
-                placeholder={t({
-                  en: 'Fill in the name Alex and city London',
-                  zh: '在姓名栏填入张三，城市填入上海',
-                })}
-                onChange={(e) => setTask(e.currentTarget.value)}
-              />
-              <HeroButton isDisabled={!model || !task.trim()} onPress={() => void run()}>
-                {t({ en: 'Let AI operate', zh: '交给 AI 操作' })}
-              </HeroButton>
-              {!model && (
-                <Typography.Paragraph size="sm">
-                  {t({ en: 'Select a chat model first.', zh: '请先选择聊天模型。' })}
-                </Typography.Paragraph>
-              )}
-            </>
+                    {takeLabel}
+                  </Button>
+                </div>
+              }
+            />
           )}
         </>
       )}
-      <Typography.Paragraph size="xs" color="muted">
-        {t({
-          en: 'Temporary remote browser. AI receives your task and visible control labels and options. Review each click. Do not enter secrets or payment details.',
-          zh: '临时远程浏览器。AI 会收到任务及可见控件的标签和选项，每次点击需你确认。请勿输入密码、验证码或支付信息。',
-        })}
-      </Typography.Paragraph>
     </div>
   );
 }

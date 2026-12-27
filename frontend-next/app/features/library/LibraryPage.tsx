@@ -1,5 +1,5 @@
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
-import { Button as HeroButton } from '@heroui/react/button';
+import { Button, Button as HeroButton } from '@heroui/react/button';
 import { ToggleButton } from '@heroui/react/toggle-button';
 import { ToggleButtonGroup } from '@heroui/react/toggle-button-group';
 import { FilePicker } from '../../ui/BrowserActions';
@@ -7,7 +7,6 @@ import { Typography } from '@heroui/react/typography';
 import { DirectoryEmpty, DirectorySearch } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 
-import { Button } from '@heroui/react/button';
 import { Textarea, TextInput } from '../../ui/Fields';
 import { Alert } from '../../ui/Alert';
 import { Checkbox } from '../../ui/ChoiceControls';
@@ -20,8 +19,9 @@ import {
   useMemo,
   useRef,
   useState,
-  type FormEvent,
   type ReactNode,
+  type RefObject,
+  type SubmitEvent,
 } from 'react';
 
 import { Menu } from '../../ui/Menu';
@@ -170,14 +170,14 @@ function TemplateShelf({
   onChoose,
   onBrowse,
   pending,
-}: {
+}: Readonly<{
   t: Translate;
   templates: StudioTemplate[];
   onHide: () => void;
   onChoose: (template: StudioTemplate) => void;
   onBrowse: () => void;
   pending: boolean;
-}) {
+}>) {
   const todo = templates.find((template) => template.id === 'todo')!;
   const portfolio = templates.find((template) => template.id === 'portfolio')!;
   const subtitle = t({ en: 'Document template', zh: '文档模板' });
@@ -235,11 +235,11 @@ function LibraryFirstUse({
   t,
   pending,
   onFiles,
-}: {
+}: Readonly<{
   t: Translate;
   pending: boolean;
   onFiles: (files: File[]) => void;
-}) {
+}>) {
   return (
     <section className={styles.firstUse} aria-labelledby="library-first-use-title">
       <h2 id="library-first-use-title" className={styles.firstUseTitle}>
@@ -274,12 +274,12 @@ function MenuRadioItem({
   checked,
   children,
   ...props
-}: {
+}: Readonly<{
   checked: boolean;
   children: ReactNode;
   rightSection?: ReactNode;
   onClick?: () => void;
-}) {
+}>) {
   return (
     <Menu.RadioItem {...props} checked={checked}>
       {children}
@@ -306,7 +306,7 @@ function EntryMenu({
   onShare,
   onImportCopy,
   onDelete,
-}: {
+}: Readonly<{
   entry: LibraryEntry;
   t: Translate;
   onPreview: (origin?: HTMLElement) => void;
@@ -314,7 +314,7 @@ function EntryMenu({
   onShare?: () => void;
   onImportCopy?: () => void;
   onDelete: () => void;
-}) {
+}>) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <Menu position="bottom-end" offset={8}>
@@ -385,12 +385,12 @@ function FileRowsSkeleton({
   view,
   count = 4,
   append = false,
-}: {
+}: Readonly<{
   label: string;
   view: ViewMode;
   count?: number;
   append?: boolean;
-}) {
+}>) {
   return (
     <SkeletonGroup
       className={styles.skeleton}
@@ -412,7 +412,7 @@ function FileRowsSkeleton({
   );
 }
 
-function EntryIcon({ entry }: { entry: LibraryEntry }) {
+function EntryIcon({ entry }: Readonly<{ entry: LibraryEntry }>) {
   const Icon = libraryEntryIcon(entry);
   const kind = categoryOf(entry);
   const [failed, setFailed] = useState(false);
@@ -434,20 +434,1289 @@ function EntryIcon({ entry }: { entry: LibraryEntry }) {
       </span>
     );
   }
-  const Glyph =
-    kind === 'presentation' ? FilePresentationIcon : kind === 'video' ? VideoIcon : Icon;
+  let Glyph = Icon;
+  if (kind === 'presentation') Glyph = FilePresentationIcon;
+  else if (kind === 'video') Glyph = VideoIcon;
   return <Glyph aria-hidden className={styles.glyph} data-kind={kind} />;
 }
 
 export { ignoreViewOnlySearch as shouldRevalidate } from '../../lib/routeWarmup';
 
 export function clientLoader({ request }: { request: Request }) {
-  return warmRoute(request, (client) => client.prefetchInfiniteQuery(libraryQueryOptions()));
+  return warmRoute(request, (client) =>
+    client.infiniteQuery(libraryQueryOptions()).catch(() => undefined),
+  );
 }
 
 export default function LibraryPage() {
   const account = useAccount();
   return <LibraryScreen key={account.data?.id} />;
+}
+
+function entryDetail(entry: LibraryEntry): string {
+  if (entry.source === 'file') return formatBytes(entry.size);
+  if (entry.version) return `v${entry.version}`;
+  return '';
+}
+
+function hasActiveFilters(tab: Category, dateFilter: LibraryDateFilter): boolean {
+  return tab !== 'all' || dateFilter !== 'any';
+}
+
+function isSearchCollapsed(
+  mobile: boolean | undefined,
+  mobileSearchOpen: boolean,
+  query: string,
+): boolean {
+  return Boolean(mobile) && !mobileSearchOpen && !query;
+}
+
+function shouldShowTemplates(
+  mobile: boolean | undefined,
+  templatesVisible: boolean,
+  query: string,
+  scope: LibrarySource | 'all',
+  filtersActive: boolean,
+): boolean {
+  return Boolean(!mobile && templatesVisible && !query.trim() && scope === 'all' && !filtersActive);
+}
+
+function areAllVisibleSelected(
+  visibleEntries: LibraryEntry[],
+  selection: ReadonlySet<string>,
+): boolean {
+  return visibleEntries.length > 0 && visibleEntries.every((entry) => selection.has(entry.key));
+}
+
+function LibrarySearchControl({
+  t,
+  collapsed,
+  searchTrigger,
+  searchInput,
+  label,
+  mobile,
+  mobileSearchOpen,
+  query,
+  onQueryChange,
+  onOpenSearch,
+  onCloseMobileSearch,
+}: Readonly<{
+  t: Translate;
+  collapsed: boolean;
+  searchTrigger: RefObject<HTMLButtonElement | null>;
+  searchInput: RefObject<HTMLInputElement | null>;
+  label: string;
+  mobile: boolean | undefined;
+  mobileSearchOpen: boolean;
+  query: string;
+  onQueryChange: (value: string) => void;
+  onOpenSearch: () => void;
+  onCloseMobileSearch: () => void;
+}>) {
+  if (collapsed) {
+    return (
+      <IconButton ref={searchTrigger} label={label} onClick={onOpenSearch}>
+        <SearchIcon size={19} />
+      </IconButton>
+    );
+  }
+  let trailing: ReactNode;
+  if (mobile && mobileSearchOpen && !query) {
+    trailing = (
+      <IconButton compact label={t({ en: 'Close search', zh: '关闭搜索' })} onClick={onCloseMobileSearch}>
+        <XmarkIcon size={16} />
+      </IconButton>
+    );
+  }
+  return (
+    <DirectorySearch
+      inputRef={searchInput}
+      className={`${directory.headerSearch} ${styles.search}`}
+      label={label}
+      inputProps={{
+        placeholder: t({ en: 'Search by name', zh: '按名称搜索' }),
+        onKeyDown: (event) => {
+          if (event.key === 'Escape' && mobile && mobileSearchOpen && !query) {
+            event.stopPropagation();
+            onCloseMobileSearch();
+          }
+        },
+      }}
+      trailing={trailing}
+      value={query}
+      onChange={onQueryChange}
+    />
+  );
+}
+
+function LibraryCreateControl({
+  t,
+  createLabel,
+  browseLabel,
+  onFiles,
+  uploadPending,
+  createBusy,
+  createIntent,
+  menuOpen,
+  onMenuOpenChange,
+  quickDraft,
+  onEditQuickDocument,
+  onCreateDocx,
+  onCreateMarkdown,
+  onCreateChecklist,
+  onCreateSlides,
+  onBrowse,
+  templatesVisible,
+  onShowTemplates,
+}: Readonly<{
+  t: Translate;
+  createLabel: string;
+  browseLabel: string;
+  onFiles: (files: File[]) => void;
+  uploadPending: boolean;
+  createBusy: boolean;
+  createIntent: ReturnType<typeof useCreateIntent>;
+  menuOpen: boolean;
+  onMenuOpenChange: (opened: boolean) => void;
+  quickDraft: FileDraft | null;
+  onEditQuickDocument: () => void;
+  onCreateDocx: () => void;
+  onCreateMarkdown: () => void;
+  onCreateChecklist: () => void;
+  onCreateSlides: () => void;
+  onBrowse: () => void;
+  templatesVisible: boolean;
+  onShowTemplates: () => void;
+}>) {
+  return (
+    <FilePicker multiple onChange={onFiles}>
+      {(fileProps) => (
+        <>
+          <IconButton
+            {...fileProps}
+            label={t({ en: 'Upload', zh: '上传' })}
+            isDisabled={uploadPending}
+          >
+            <UploadIcon size={18} />
+          </IconButton>
+          <Menu
+            position="bottom-end"
+            opened={createIntent.requested || menuOpen}
+            onChange={(opened) => {
+              onMenuOpenChange(opened);
+              if (!opened) createIntent.clear();
+            }}
+          >
+            <Menu.Target>
+              <HeroButton
+                variant="secondary"
+                size="lg"
+                className={styles.createButton}
+                aria-label={createLabel}
+                isPending={createBusy}
+              >
+                {createBusy ? <HeroSpinner size="sm" color="current" /> : null}
+                <PlusIcon size={17} />
+                <span className={styles.createLabel}>{createLabel}</span>
+              </HeroButton>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={onCreateDocx}>
+                {t({ en: 'Word document (.docx)', zh: 'Word 文档 (.docx)' })}
+              </Menu.Item>
+              <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={onCreateMarkdown}>
+                {t({ en: 'Markdown note', zh: 'Markdown 笔记' })}
+              </Menu.Item>
+              <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={onEditQuickDocument}>
+                {quickDraft
+                  ? t({ en: 'Resume draft', zh: '继续草稿' })
+                  : t({ en: 'New document', zh: '新建文档' })}
+              </Menu.Item>
+              <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={onCreateChecklist}>
+                {t({ en: 'New checklist', zh: '新建清单' })}
+              </Menu.Item>
+              <Menu.Item
+                leftSection={<FilePresentationIcon size={18} />}
+                onClick={onCreateSlides}
+              >
+                {t({ en: 'PowerPoint (.pptx)', zh: 'PowerPoint (.pptx)' })}
+              </Menu.Item>
+              <Menu.Item leftSection={<MoreAppsIcon size={18} />} onClick={onBrowse}>
+                {browseLabel}
+              </Menu.Item>
+              {!templatesVisible && (
+                <Menu.Item onClick={onShowTemplates}>
+                  {t({ en: 'Show templates', zh: '显示模板' })}
+                </Menu.Item>
+              )}
+            </Menu.Dropdown>
+          </Menu>
+        </>
+      )}
+    </FilePicker>
+  );
+}
+
+function LibraryHeader({
+  t,
+  searchCollapsed,
+  searchTrigger,
+  searchInput,
+  searchLabel,
+  mobile,
+  mobileSearchOpen,
+  query,
+  onQueryChange,
+  onOpenSearch,
+  onCloseMobileSearch,
+  onFiles,
+  uploadPending,
+  createLabel,
+  browseLabel,
+  createBusy,
+  createIntent,
+  createMenuOpen,
+  onMenuOpenChange,
+  quickDraft,
+  onEditQuickDocument,
+  onCreateDocx,
+  onCreateMarkdown,
+  onCreateChecklist,
+  onCreateSlides,
+  onBrowse,
+  templatesVisible,
+  onShowTemplates,
+}: Readonly<{
+  t: Translate;
+  searchCollapsed: boolean;
+  searchTrigger: RefObject<HTMLButtonElement | null>;
+  searchInput: RefObject<HTMLInputElement | null>;
+  searchLabel: string;
+  mobile: boolean | undefined;
+  mobileSearchOpen: boolean;
+  query: string;
+  onQueryChange: (value: string) => void;
+  onOpenSearch: () => void;
+  onCloseMobileSearch: () => void;
+  onFiles: (files: File[]) => void;
+  uploadPending: boolean;
+  createLabel: string;
+  browseLabel: string;
+  createBusy: boolean;
+  createIntent: ReturnType<typeof useCreateIntent>;
+  createMenuOpen: boolean;
+  onMenuOpenChange: (opened: boolean) => void;
+  quickDraft: FileDraft | null;
+  onEditQuickDocument: () => void;
+  onCreateDocx: () => void;
+  onCreateMarkdown: () => void;
+  onCreateChecklist: () => void;
+  onCreateSlides: () => void;
+  onBrowse: () => void;
+  templatesVisible: boolean;
+  onShowTemplates: () => void;
+}>) {
+  return (
+    <header className={`${directory.header} ${styles.header}`}>
+      <h1 className={directory.title}>{t({ en: 'Library', zh: '资料空间' })}</h1>
+      <LibrarySearchControl
+        t={t}
+        collapsed={searchCollapsed}
+        searchTrigger={searchTrigger}
+        searchInput={searchInput}
+        label={searchLabel}
+        mobile={mobile}
+        mobileSearchOpen={mobileSearchOpen}
+        query={query}
+        onQueryChange={onQueryChange}
+        onOpenSearch={onOpenSearch}
+        onCloseMobileSearch={onCloseMobileSearch}
+      />
+      <LibraryCreateControl
+        t={t}
+        createLabel={createLabel}
+        browseLabel={browseLabel}
+        onFiles={onFiles}
+        uploadPending={uploadPending}
+        createBusy={createBusy}
+        createIntent={createIntent}
+        menuOpen={createMenuOpen}
+        onMenuOpenChange={onMenuOpenChange}
+        quickDraft={quickDraft}
+        onEditQuickDocument={onEditQuickDocument}
+        onCreateDocx={onCreateDocx}
+        onCreateMarkdown={onCreateMarkdown}
+        onCreateChecklist={onCreateChecklist}
+        onCreateSlides={onCreateSlides}
+        onBrowse={onBrowse}
+        templatesVisible={templatesVisible}
+        onShowTemplates={onShowTemplates}
+      />
+    </header>
+  );
+}
+
+function LibraryFilterMenu({
+  mobile,
+  view,
+  onViewChange,
+  filtersActive,
+  tab,
+  onTabChange,
+  dateFilter,
+  onDateFilterChange,
+  t,
+}: Readonly<{
+  mobile: boolean | undefined;
+  view: ViewMode;
+  onViewChange: (view: ViewMode) => void;
+  filtersActive: boolean;
+  tab: Category;
+  onTabChange: (tab: Category) => void;
+  dateFilter: LibraryDateFilter;
+  onDateFilterChange: (filter: LibraryDateFilter) => void;
+  t: Translate;
+}>) {
+  return (
+    <Menu position="bottom-end" width={164} offset={6}>
+      <Menu.Target>
+        <IconButton
+          label={t({ en: 'Filter library', zh: '筛选资料空间' })}
+          aria-pressed={filtersActive}
+        >
+          <ListFilterIcon size={20} />
+        </IconButton>
+      </Menu.Target>
+      <Menu.Dropdown className={styles.filters}>
+        <Menu.Label>{t({ en: 'Type', zh: '类型' })}</Menu.Label>
+        {TYPE_FILTERS.filter(
+          (item) => mobile || item.value === 'all' || !TABS.includes(item),
+        ).map((option) => (
+          <MenuRadioItem
+            key={option.value}
+            checked={tab === option.value}
+            rightSection={tab === option.value && <CheckIcon size={16} />}
+            onClick={() => onTabChange(option.value)}
+          >
+            {t(option)}
+          </MenuRadioItem>
+        ))}
+        <Menu.Divider />
+        <Menu.Label>{t({ en: 'Date', zh: '日期' })}</Menu.Label>
+        {DATE_FILTERS.map((option) => (
+          <MenuRadioItem
+            key={option.value}
+            checked={dateFilter === option.value}
+            rightSection={dateFilter === option.value && <CheckIcon size={16} />}
+            onClick={() => onDateFilterChange(option.value)}
+          >
+            {t(option)}
+          </MenuRadioItem>
+        ))}
+        {mobile && (
+          <>
+            <Menu.Divider />
+            <Menu.Label>{t({ en: 'Layout', zh: '布局' })}</Menu.Label>
+            <MenuRadioItem
+              checked={view === 'grid'}
+              rightSection={view === 'grid' && <CheckIcon size={16} />}
+              onClick={() => onViewChange('grid')}
+            >
+              {t({ en: 'Grid', zh: '网格' })}
+            </MenuRadioItem>
+            <MenuRadioItem
+              checked={view === 'list'}
+              rightSection={view === 'list' && <CheckIcon size={16} />}
+              onClick={() => onViewChange('list')}
+            >
+              {t({ en: 'List', zh: '列表' })}
+            </MenuRadioItem>
+          </>
+        )}
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
+
+function LibraryActiveFilters({
+  mobile,
+  tab,
+  dateFilter,
+  onTabChange,
+  onDateFilterChange,
+  t,
+}: Readonly<{
+  mobile: boolean | undefined;
+  tab: Category;
+  dateFilter: LibraryDateFilter;
+  onTabChange: (tab: Category) => void;
+  onDateFilterChange: (filter: LibraryDateFilter) => void;
+  t: Translate;
+}>) {
+  const tabInTabs = TABS.some((item) => item.value === tab);
+  const showTabChip = tab !== 'all' && (mobile || !tabInTabs);
+  const showBar = dateFilter !== 'any' || (mobile && tab !== 'all') || !tabInTabs;
+  if (!showBar) return null;
+  let tabLabel = '';
+  if (showTabChip) {
+    const option = TYPE_FILTERS.find((item) => item.value === tab);
+    if (option) tabLabel = t(option);
+  }
+  let dateLabel = '';
+  if (dateFilter !== 'any') {
+    const option = DATE_FILTERS.find((item) => item.value === dateFilter);
+    if (option) dateLabel = t(option);
+  }
+  return (
+    <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
+      {showTabChip && (
+        <HeroButton variant="secondary" size="sm" onPress={() => onTabChange('all')}>
+          {tabLabel} <XmarkIcon size={14} />
+        </HeroButton>
+      )}
+      {dateFilter !== 'any' && (
+        <HeroButton variant="secondary" size="sm" onPress={() => onDateFilterChange('any')}>
+          {dateLabel} <XmarkIcon size={14} />
+        </HeroButton>
+      )}
+    </div>
+  );
+}
+
+function LibraryToolbar({
+  t,
+  scope,
+  onScopeChange,
+  tab,
+  onTabChange,
+  mobile,
+  view,
+  onViewChange,
+  filtersActive,
+  dateFilter,
+  onDateFilterChange,
+}: Readonly<{
+  t: Translate;
+  scope: LibrarySource | 'all';
+  onScopeChange: (scope: LibrarySource | 'all') => void;
+  tab: Category;
+  onTabChange: (tab: Category) => void;
+  mobile: boolean | undefined;
+  view: ViewMode;
+  onViewChange: (view: ViewMode) => void;
+  filtersActive: boolean;
+  dateFilter: LibraryDateFilter;
+  onDateFilterChange: (filter: LibraryDateFilter) => void;
+}>) {
+  return (
+    <>
+      <div className={styles.toolbar}>
+        <Menu position="bottom-start" width={144} offset={8}>
+          <Menu.Target>
+            <HeroButton variant="ghost" className={styles.scope}>
+              {t(SCOPES.find((item) => item.value === scope)!)}
+              <ChevronDownIcon size={13} />
+            </HeroButton>
+          </Menu.Target>
+          <Menu.Dropdown className={styles.scopeMenu}>
+            {SCOPES.map((item) => (
+              <Menu.Item
+                key={item.value}
+                data-current-scope={scope === item.value || undefined}
+                onClick={() => onScopeChange(item.value)}
+                rightSection={scope === item.value && <CheckIcon size={16} />}
+              >
+                {t(item)}
+              </Menu.Item>
+            ))}
+          </Menu.Dropdown>
+        </Menu>
+        <ToggleButtonGroup
+          selectionMode="single"
+          disallowEmptySelection
+          isDetached
+          selectedKeys={[tab]}
+          onSelectionChange={(keys) => {
+            const next = keys.values().next().value;
+            if (typeof next === 'string') onTabChange(next as Category);
+          }}
+          aria-label={t({ en: 'Library filter', zh: '资料空间筛选' })}
+          className={styles.tabs}
+        >
+          {TABS.map((option) => (
+            <ToggleButton key={option.value} id={option.value}>
+              {t(option)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+        <fieldset
+          className={styles.layout}
+          aria-label={t({ en: 'Library layout', zh: '资料空间布局' })}
+        >
+          <LibraryFilterMenu
+            mobile={mobile}
+            view={view}
+            onViewChange={onViewChange}
+            filtersActive={filtersActive}
+            tab={tab}
+            onTabChange={onTabChange}
+            dateFilter={dateFilter}
+            onDateFilterChange={onDateFilterChange}
+            t={t}
+          />
+          {!mobile && (
+            <>
+              <span className={styles.rule} />
+              <IconButton
+                label={t({ en: 'Grid', zh: '网格' })}
+                aria-pressed={view === 'grid'}
+                onClick={() => onViewChange('grid')}
+              >
+                <MoreAppsIcon size={21} />
+              </IconButton>
+              <IconButton
+                label={t({ en: 'List', zh: '列表' })}
+                aria-pressed={view === 'list'}
+                onClick={() => onViewChange('list')}
+              >
+                <ListIcon size={20} />
+              </IconButton>
+            </>
+          )}
+        </fieldset>
+      </div>
+      <LibraryActiveFilters
+        mobile={mobile}
+        tab={tab}
+        dateFilter={dateFilter}
+        onTabChange={onTabChange}
+        onDateFilterChange={onDateFilterChange}
+        t={t}
+      />
+    </>
+  );
+}
+
+function LibraryEntryRow({
+  entry,
+  t,
+  owner,
+  selected,
+  dataUpdatedAt,
+  isStudioPending,
+  onToggleSelection,
+  onOpen,
+  onRename,
+  onShare,
+  onImportCopy,
+  onDelete,
+}: Readonly<{
+  entry: LibraryEntry;
+  t: Translate;
+  owner: string;
+  selected: boolean;
+  dataUpdatedAt: number;
+  isStudioPending: boolean;
+  onToggleSelection: (key: string) => void;
+  onOpen: (entry: LibraryEntry, origin?: HTMLElement) => void;
+  onRename: (entry: LibraryEntry) => void;
+  onShare: (entry: LibraryEntry) => void;
+  onImportCopy: (entry: LibraryEntry) => void;
+  onDelete: (entry: LibraryEntry) => void;
+}>) {
+  const kind = categoryOf(entry);
+  const typeLabel = TYPE_FILTERS.find((item) => item.value === kind);
+  const type = typeLabel && kind !== 'other' ? t(typeLabel) : entryTypeLabel(entry, t);
+  const date = recency(entry, t, dataUpdatedAt);
+  const detail = entryDetail(entry);
+  const shareable = entry.source === 'artifact' && !isStudioType(entry.kind);
+  const copyable =
+    !isStudioPending &&
+    entry.source === 'file' &&
+    ['pptx', 'docx', 'md', 'markdown'].includes(fileExtension(entry.name));
+  return (
+    <tr data-selected={selected || undefined}>
+      <td>
+        <div className={styles.entry}>
+          <div className={styles.check}>
+            <Checkbox
+              aria-label={t({
+                en: `Select ${entry.name}`,
+                zh: `选择 ${entry.name}`,
+              })}
+              checked={selected}
+              onChange={() => onToggleSelection(entry.key)}
+            />
+          </div>
+          <HeroButton
+            variant="ghost"
+            className={styles.preview}
+            data-library-entry
+            onPress={(event) =>
+              onOpen(entry, event.target instanceof HTMLElement ? event.target : undefined)
+            }
+          >
+            <span className={styles.cover}>
+              <EntryIcon entry={entry} />
+            </span>
+            <span className={styles.copy}>
+              <span className={styles.name} title={entry.name}>
+                {entry.name}
+              </span>
+              <span
+                className={styles.subtitle}
+                title={formatLibraryDate(entry.updatedAt || entry.uploadedAt, t)}
+              >
+                {[type, date].filter(Boolean).join(' · ')}
+                {detail && <span className={styles.compactSize}> · {detail}</span>}
+              </span>
+            </span>
+          </HeroButton>
+        </div>
+      </td>
+      <td className={styles.owner}>
+        <span aria-hidden>{owner[0]}</span>
+        {owner}
+      </td>
+      <td className={styles.size}>{detail}</td>
+      <td className={styles.actions}>
+        <EntryMenu
+          entry={entry}
+          t={t}
+          onPreview={(origin) => onOpen(entry, origin)}
+          onRename={() => onRename(entry)}
+          onShare={shareable ? () => onShare(entry) : undefined}
+          onImportCopy={copyable ? () => onImportCopy(entry) : undefined}
+          onDelete={() => onDelete(entry)}
+        />
+      </td>
+    </tr>
+  );
+}
+
+function LibraryEntriesBody({
+  t,
+  view,
+  searching,
+  pending,
+  isLoadingError,
+  error,
+  onRetry,
+  keyword,
+  entriesCount,
+  visibleEntries,
+  hasNextPage,
+  onClearFilters,
+  dataUpdatedAt,
+  selection,
+  hasSelection,
+  owner,
+  isStudioPending,
+  showTemplates,
+  templateShelf,
+  firstUsePending,
+  onFiles,
+  onToggleSelection,
+  onOpen,
+  onRename,
+  onShare,
+  onImportCopy,
+  onDelete,
+}: Readonly<{
+  t: Translate;
+  view: ViewMode;
+  searching: boolean;
+  pending: boolean;
+  isLoadingError: boolean;
+  error: unknown;
+  onRetry: () => void;
+  keyword: string;
+  entriesCount: number;
+  visibleEntries: LibraryEntry[];
+  hasNextPage: boolean;
+  onClearFilters: () => void;
+  dataUpdatedAt: number;
+  selection: ReadonlySet<string>;
+  hasSelection: boolean;
+  owner: string;
+  isStudioPending: boolean;
+  showTemplates: boolean;
+  templateShelf: ReactNode;
+  firstUsePending: boolean;
+  onFiles: (files: File[]) => void;
+  onToggleSelection: (key: string) => void;
+  onOpen: (entry: LibraryEntry, origin?: HTMLElement) => void;
+  onRename: (entry: LibraryEntry) => void;
+  onShare: (entry: LibraryEntry) => void;
+  onImportCopy: (entry: LibraryEntry) => void;
+  onDelete: (entry: LibraryEntry) => void;
+}>) {
+  if (searching || pending) {
+    return (
+      <FileRowsSkeleton
+        view={view}
+        label={t({ en: 'Loading library items', zh: '正在加载资料' })}
+      />
+    );
+  }
+  if (isLoadingError) {
+    return (
+      <Alert
+        color="red"
+        icon={<AlertIcon size={18} />}
+        title={t({ en: 'Could not load the library', zh: '无法加载资料空间' })}
+      >
+        <div className="flex flex-col" style={{ gap: '0.5rem', alignItems: 'flex-start' }}>
+          <Typography.Paragraph size="sm">{readableError(error, t)}</Typography.Paragraph>
+          <HeroButton variant="secondary" size="sm" onPress={onRetry}>
+            {t({ en: 'Retry', zh: '重试' })}
+          </HeroButton>
+        </div>
+      </Alert>
+    );
+  }
+  if (!keyword && entriesCount === 0) {
+    return (
+      <>
+        <LibraryFirstUse t={t} pending={firstUsePending} onFiles={onFiles} />
+        {showTemplates && templateShelf}
+      </>
+    );
+  }
+  if (visibleEntries.length === 0) {
+    let title: string;
+    let description: string;
+    if (hasNextPage) {
+      title = t({ en: 'No matches on the displayed pages', zh: '已显示的结果中没有匹配项' });
+      description = t({
+        en: 'Load more results or adjust the filters.',
+        zh: '加载更多结果，或调整筛选条件。',
+      });
+    } else {
+      title = t({ en: 'No matching items', zh: '没有匹配的内容' });
+      description = t({
+        en: 'Try a different search or switch back to all items.',
+        zh: '请尝试其他关键词，或切换回全部内容。',
+      });
+    }
+    return (
+      <DirectoryEmpty
+        icon={<SearchIcon size={24} />}
+        title={title}
+        description={description}
+        action={
+          <HeroButton variant="secondary" onPress={onClearFilters}>
+            {t({ en: 'Clear filters', zh: '清除筛选' })}
+          </HeroButton>
+        }
+      />
+    );
+  }
+  return (
+    <table
+      className={styles.entries}
+      data-view={view}
+      data-selecting={hasSelection || undefined}
+      aria-label={t({ en: 'Library items', zh: '资料列表' })}
+    >
+      <tbody>
+        {visibleEntries.map((entry) => (
+          <LibraryEntryRow
+            key={entry.key}
+            entry={entry}
+            t={t}
+            owner={owner}
+            selected={selection.has(entry.key)}
+            dataUpdatedAt={dataUpdatedAt}
+            isStudioPending={isStudioPending}
+            onToggleSelection={onToggleSelection}
+            onOpen={onOpen}
+            onRename={onRename}
+            onShare={onShare}
+            onImportCopy={onImportCopy}
+            onDelete={onDelete}
+          />
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function BrowseTemplatesModal({
+  opened,
+  onClose,
+  browseLabel,
+  templates,
+  structuredTemplates,
+  pending,
+  onStartTemplate,
+  onEditTemplate,
+}: Readonly<{
+  opened: boolean;
+  onClose: () => void;
+  browseLabel: string;
+  templates: Template[];
+  structuredTemplates: StudioTemplate[];
+  pending: boolean;
+  onStartTemplate: (template: StudioTemplate) => void;
+  onEditTemplate: (template: FileDraft) => void;
+}>) {
+  return (
+    <Modal opened={opened} onClose={onClose} centered title={browseLabel}>
+      {structuredTemplates.map((template) => (
+        <HeroButton
+          variant="ghost"
+          isDisabled={pending}
+          key={template.id}
+          className={styles.templateOption}
+          onClick={() => onStartTemplate(template)}
+        >
+          <FileTextIcon size={20} />
+          {template.title}
+          <small>{template.description}</small>
+        </HeroButton>
+      ))}
+      {templates.map((template) => {
+        let Icon = FileSpreadsheetIcon;
+        if (template.ext === 'md') Icon = FileTextIcon;
+        return (
+          <HeroButton
+            variant="ghost"
+            key={template.title}
+            className={styles.templateOption}
+            onClick={() => onEditTemplate(template)}
+          >
+            <Icon size={20} />
+            {template.title}
+            <small>{template.ext.toUpperCase()}</small>
+          </HeroButton>
+        );
+      })}
+    </Modal>
+  );
+}
+
+function FileDraftModal({
+  draft,
+  createLabel,
+  uploadError,
+  uploadPending,
+  onClose,
+  onDiscard,
+  onSubmit,
+  onDraftChange,
+  t,
+}: Readonly<{
+  draft: FileDraft | null;
+  createLabel: string;
+  uploadError: ReactNode;
+  uploadPending: boolean;
+  onClose: () => void;
+  onDiscard: () => void;
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
+  onDraftChange: (draft: FileDraft) => void;
+  t: Translate;
+}>) {
+  const draftHasText = Boolean(draft?.title.trim() || draft?.body.trim());
+  return (
+    <Modal opened={Boolean(draft)} centered title={createLabel} onClose={onClose}>
+      {draft && (
+        <form onSubmit={onSubmit}>
+          <div className="flex flex-col" style={{ gap: '1rem' }}>
+            <TextInput
+              label={t({ en: 'File name', zh: '文件名' })}
+              value={draft.title}
+              rightSection={`.${draft.ext}`}
+              maxLength={245}
+              required
+              data-autofocus
+              onChange={(event) => onDraftChange({ ...draft, title: event.currentTarget.value })}
+            />
+            <Textarea
+              label={draft.ext === 'md' ? 'Markdown' : 'CSV'}
+              autosize
+              minRows={7}
+              maxRows={14}
+              value={draft.body}
+              required
+              onChange={(event) => onDraftChange({ ...draft, body: event.currentTarget.value })}
+            />
+            {uploadError}
+            <div
+              className="flex items-center flex-wrap gap-4"
+              style={{ justifyContent: 'flex-end' }}
+            >
+              {draft.quick && draftHasText && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  isDisabled={uploadPending}
+                  onClick={onDiscard}
+                  render={(attributes) => (
+                    <button
+                      {...attributes}
+                      type="button"
+                      title={t({ en: 'Clear this unsaved draft', zh: '清除这份未保存的草稿' })}
+                    />
+                  )}
+                >
+                  {t({ en: 'Discard draft', zh: '丢弃草稿' })}
+                </Button>
+              )}
+              <HeroButton
+                type="submit"
+                isPending={uploadPending}
+                isDisabled={!draft.title.trim() || !draft.body.trim()}
+              >
+                {uploadPending ? <HeroSpinner size="sm" color="current" /> : null}
+                {t({ en: 'Save to library', zh: '保存到资料空间' })}
+              </HeroButton>
+            </div>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+function RenameEntryModal({
+  opened,
+  value,
+  isError,
+  error,
+  pending,
+  onClose,
+  onSubmit,
+  onValueChange,
+  t,
+}: Readonly<{
+  opened: boolean;
+  value: string;
+  isError: boolean;
+  error: unknown;
+  pending: boolean;
+  onClose: () => void;
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
+  onValueChange: (value: string) => void;
+  t: Translate;
+}>) {
+  return (
+    <Modal opened={opened} onClose={onClose} title={t({ en: 'Rename', zh: '重命名' })} centered>
+      <form onSubmit={onSubmit}>
+        <div className="flex flex-col" style={{ gap: '1rem' }}>
+          {isError ? (
+            <Alert color="red" icon={<AlertIcon size={18} />}>
+              {readableError(error, t)}
+            </Alert>
+          ) : null}
+          <TextInput
+            label={t({ en: 'Name', zh: '名称' })}
+            value={value}
+            maxLength={255}
+            required
+            data-autofocus
+            onChange={(event) => onValueChange(event.currentTarget.value)}
+          />
+          <div
+            className="flex items-center flex-wrap"
+            style={{ gap: '0.75rem', justifyContent: 'flex-end' }}
+          >
+            <HeroButton variant="secondary" type="button" onPress={onClose}>
+              {t({ en: 'Cancel', zh: '取消' })}
+            </HeroButton>
+            <HeroButton type="submit" isPending={pending} isDisabled={!value.trim()}>
+              {pending ? <HeroSpinner size="sm" color="current" /> : null}
+              {t({ en: 'Save name', zh: '保存名称' })}
+            </HeroButton>
+          </div>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function DeleteEntryModal({
+  target,
+  isError,
+  error,
+  pending,
+  onClose,
+  onConfirm,
+  t,
+}: Readonly<{
+  target: LibraryEntry | null;
+  isError: boolean;
+  error: unknown;
+  pending: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  t: Translate;
+}>) {
+  let description: string | null = null;
+  if (target) {
+    description = t({
+      en: `“${target.name}” will be permanently deleted. This cannot be undone.`,
+      zh: `“${target.name}”将被永久删除。此操作无法撤销。`,
+    });
+  }
+  return (
+    <Modal
+      opened={Boolean(target)}
+      onClose={onClose}
+      title={t({ en: 'Delete this item?', zh: '删除此项目？' })}
+      centered
+    >
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
+        <Typography.Paragraph size="sm">{description}</Typography.Paragraph>
+        {isError ? (
+          <Alert color="red" icon={<AlertIcon size={18} />}>
+            {readableError(error, t)}
+          </Alert>
+        ) : null}
+        <div
+          className="flex items-center flex-wrap"
+          style={{ gap: '0.75rem', justifyContent: 'flex-end' }}
+        >
+          <HeroButton variant="secondary" onPress={onClose}>
+            {t({ en: 'Cancel', zh: '取消' })}
+          </HeroButton>
+          <HeroButton variant="danger" isPending={pending} onPress={onConfirm}>
+            {pending ? <HeroSpinner size="sm" color="current" /> : null}
+            {t({ en: 'Delete', zh: '删除' })}
+          </HeroButton>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function BulkDeleteModal({
+  opened,
+  selectedEntries,
+  isError,
+  error,
+  pending,
+  onClose,
+  onConfirm,
+  t,
+}: Readonly<{
+  opened: boolean;
+  selectedEntries: LibraryEntry[];
+  isError: boolean;
+  error: unknown;
+  pending: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  t: Translate;
+}>) {
+  const count = selectedEntries.length;
+  return (
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title={t({ en: 'Delete selected items?', zh: '删除所选项目？' })}
+      centered
+    >
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
+        <Typography.Paragraph size="sm">
+          {t({
+            en: `${count} item${count === 1 ? '' : 's'} will be permanently deleted. This cannot be undone.`,
+            zh: `${count} 个项目将被永久删除。此操作无法撤销。`,
+          })}
+        </Typography.Paragraph>
+        <div className="flex flex-col" style={{ gap: '0.5rem' }}>
+          {selectedEntries.slice(0, 3).map((entry) => (
+            <Typography.Paragraph size="sm" truncate key={entry.key}>
+              {entry.name}
+            </Typography.Paragraph>
+          ))}
+          {count > 3 && (
+            <Typography.Paragraph size="sm" color="muted">
+              {t({ en: `And ${count - 3} more`, zh: `另有 ${count - 3} 项` })}
+            </Typography.Paragraph>
+          )}
+        </div>
+        {isError ? (
+          <Alert color="red" icon={<AlertIcon size={18} />}>
+            {readableError(error, t)}
+          </Alert>
+        ) : null}
+        <div
+          className="flex items-center flex-wrap"
+          style={{ gap: '0.75rem', justifyContent: 'flex-end' }}
+        >
+          <HeroButton variant="secondary" onPress={onClose}>
+            {t({ en: 'Cancel', zh: '取消' })}
+          </HeroButton>
+          <HeroButton
+            variant="danger"
+            isDisabled={!count}
+            isPending={pending}
+            onPress={onConfirm}
+          >
+            {pending ? <HeroSpinner size="sm" color="current" /> : null}
+            {t({ en: 'Delete', zh: '删除' })}
+          </HeroButton>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function LibraryPreviewModal({
+  target,
+  t,
+  onClose,
+}: Readonly<{
+  target: LibraryEntry | null;
+  t: Translate;
+  onClose: () => void;
+}>) {
+  if (!target) return null;
+  return (
+    <Suspense
+      fallback={
+        <output className={styles.previewLoading}>
+          {t({ en: 'Loading preview', zh: '正在加载预览' })}
+        </output>
+      }
+    >
+      <FilePreviewModal opened entry={target} t={t} onClose={onClose} />
+    </Suspense>
+  );
+}
+
+function LibrarySelectionBar({
+  visibleEntries,
+  selection,
+  allVisibleSelected,
+  selected,
+  onToggleSelectAll,
+  onClearSelection,
+  onBulkDelete,
+  t,
+}: Readonly<{
+  visibleEntries: LibraryEntry[];
+  selection: ReadonlySet<string>;
+  allVisibleSelected: boolean;
+  selected: number;
+  onToggleSelectAll: () => void;
+  onClearSelection: () => void;
+  onBulkDelete: () => void;
+  t: Translate;
+}>) {
+  if (selected === 0) return null;
+  return (
+    <div
+      className={styles.selectionBar}
+      role="toolbar"
+      aria-label={t({ en: 'Selection actions', zh: '选择操作' })}
+    >
+      <Checkbox
+        aria-label={t({ en: 'Select all loaded items', zh: '全选已加载项目' })}
+        checked={allVisibleSelected}
+        disabled={!visibleEntries.length}
+        indeterminate={
+          !allVisibleSelected && visibleEntries.some((entry) => selection.has(entry.key))
+        }
+        onChange={onToggleSelectAll}
+      />
+      <span className={styles.selectionCount}>
+        {t({ en: `${selected} selected`, zh: `已选 ${selected} 项` })}
+      </span>
+      <HeroButton variant="ghost" size="sm" onPress={onClearSelection}>
+        {t({ en: 'Clear', zh: '清除' })}
+      </HeroButton>
+      <HeroButton variant="danger-soft" size="sm" onPress={onBulkDelete}>
+        {t({ en: 'Delete', zh: '删除' })}
+      </HeroButton>
+    </div>
+  );
+}
+
+function LibraryRefetchAlert({
+  isError,
+  isFetching,
+  onRetry,
+  t,
+}: Readonly<{
+  isError: boolean;
+  isFetching: boolean;
+  onRetry: () => void;
+  t: Translate;
+}>) {
+  if (!isError) return null;
+  return (
+    <Alert
+      color="red"
+      icon={<AlertIcon size={18} />}
+      role="alert"
+      title={t({ en: 'Could not refresh the library', zh: '无法刷新资料空间' })}
+    >
+      <HeroButton variant="secondary" size="sm" isPending={isFetching} onPress={onRetry}>
+        {isFetching ? <HeroSpinner size="sm" color="current" /> : null}
+        {t({ en: 'Retry refresh', zh: '重试刷新' })}
+      </HeroButton>
+    </Alert>
+  );
+}
+
+function LibraryLoadMore({
+  t,
+  view,
+  searching,
+  hasNextPage,
+  isFetching,
+  isFetchingNextPage,
+  isFetchNextPageError,
+  onFetchNextPage,
+}: Readonly<{
+  t: Translate;
+  view: ViewMode;
+  searching: boolean;
+  hasNextPage: boolean;
+  isFetching: boolean;
+  isFetchingNextPage: boolean;
+  isFetchNextPageError: boolean;
+  onFetchNextPage: () => void;
+}>) {
+  const showButton = !searching && hasNextPage;
+  return (
+    <>
+      {isFetchingNextPage && (
+        <FileRowsSkeleton
+          view={view}
+          count={2}
+          append
+          label={t({ en: 'Loading more items', zh: '正在加载更多资料' })}
+        />
+      )}
+      {isFetchNextPageError && (
+        <Alert color="red" icon={<AlertIcon size={18} />} role="alert">
+          {t({ en: 'Could not load more items.', zh: '无法加载更多内容。' })}
+        </Alert>
+      )}
+      {showButton && (
+        <div
+          className="flex items-center flex-wrap gap-4"
+          style={{ marginTop: '1rem', justifyContent: 'center' }}
+        >
+          <HeroButton variant="secondary" isDisabled={isFetching} onPress={onFetchNextPage}>
+            {isFetchNextPageError
+              ? t({ en: 'Retry loading more', zh: '重试加载更多' })
+              : t({ en: 'Load more', zh: '加载更多' })}
+          </HeroButton>
+        </div>
+      )}
+    </>
+  );
+}
+
+function LibraryShareModal({
+  target,
+  onClose,
+}: Readonly<{ target: LibraryEntry | null; onClose: () => void }>) {
+  return target ? <ArtifactShare entry={target} onClose={onClose} /> : null;
 }
 
 function LibraryScreen() {
@@ -664,10 +1933,15 @@ function LibraryScreen() {
     });
   }, [entries, scope, tab, dateFilter]);
 
-  const filtersActive = tab !== 'all' || dateFilter !== 'any';
-  const searchCollapsed = Boolean(mobile) && !mobileSearchOpen && !query;
-  const showTemplates =
-    !mobile && templatesVisible && !query.trim() && scope === 'all' && !filtersActive;
+  const filtersActive = hasActiveFilters(tab, dateFilter);
+  const searchCollapsed = isSearchCollapsed(mobile, mobileSearchOpen, query);
+  const showTemplates = shouldShowTemplates(
+    mobile,
+    templatesVisible,
+    query,
+    scope,
+    filtersActive,
+  );
   useEffect(() => {
     if (!mobile) setMobileSearchOpen(false);
   }, [mobile]);
@@ -686,8 +1960,7 @@ function LibraryScreen() {
     () => visibleEntries.filter((entry) => selection.has(entry.key)),
     [visibleEntries, selection],
   );
-  const allVisibleSelected =
-    visibleEntries.length > 0 && visibleEntries.every((entry) => selection.has(entry.key));
+  const allVisibleSelected = areAllVisibleSelected(visibleEntries, selection);
 
   function toggleSelection(key: string) {
     setSelection((current) => {
@@ -744,9 +2017,9 @@ function LibraryScreen() {
     uploadMutation.reset();
   }
 
-  function createFile(event: FormEvent<HTMLFormElement>) {
+  function createFile(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft || !draft.title.trim() || !draft.body.trim()) return;
+    if (!draft?.title.trim() || !draft.body.trim()) return;
     const csv = draft.ext === 'csv';
     const filename = draft.title.trim().replace(/\.(md|csv)$/i, '') + '.' + draft.ext;
     const file = new File([csv ? '\uFEFF' + draft.body : draft.body], filename, {
@@ -772,7 +2045,7 @@ function LibraryScreen() {
     setRenameValue('');
   }
 
-  function submitRename(event: FormEvent<HTMLFormElement>) {
+  function submitRename(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!renameTarget) return;
     const name = renameValue.trim();
@@ -816,793 +2089,204 @@ function LibraryScreen() {
     </Alert>
   );
 
+  const createDocx = () =>
+    createOffice.mutate({ kind: 'docx', title: t({ en: 'Untitled document', zh: '未命名文档' }) });
+  const createMarkdown = () =>
+    createProject.mutate({
+      kind: 'writing',
+      title: t({ en: 'Untitled note', zh: '未命名笔记' }),
+      body: '',
+    });
+  const createChecklist = () =>
+    createProject.mutate({
+      kind: 'checklist',
+      title: t({ en: 'Untitled checklist', zh: '未命名清单' }),
+      sections: [
+        { id: crypto.randomUUID(), title: t({ en: 'Today', zh: '今天' }), items: [] },
+      ],
+    });
+  const createSlides = () =>
+    createOffice.mutate({ kind: 'pptx', title: t({ en: 'Untitled slides', zh: '未命名幻灯片' }) });
+
   return (
     <div className={`${directory.page} ${styles.page}`} data-phone-directory>
       <div className="flex flex-col" style={{ gap: 0 }}>
-        <header className={`${directory.header} ${styles.header}`}>
-          <h1 className={directory.title}>{t({ en: 'Library', zh: '资料空间' })}</h1>
-          {searchCollapsed ? (
-            <IconButton
-              ref={searchTrigger}
-              label={searchLabel}
-              onClick={() => setMobileSearchOpen(true)}
-            >
-              <SearchIcon size={19} />
-            </IconButton>
-          ) : (
-            <DirectorySearch
-              inputRef={searchInput}
-              className={`${directory.headerSearch} ${styles.search}`}
-              label={searchLabel}
-              inputProps={{
-                placeholder: t({ en: 'Search by name', zh: '按名称搜索' }),
-                onKeyDown: (event) => {
-                  if (event.key === 'Escape' && mobile && mobileSearchOpen && !query) {
-                    event.stopPropagation();
-                    closeMobileSearch();
-                  }
-                },
-              }}
-              trailing={
-                mobile && mobileSearchOpen && !query ? (
-                  <IconButton
-                    compact
-                    label={t({ en: 'Close search', zh: '关闭搜索' })}
-                    onClick={closeMobileSearch}
-                  >
-                    <XmarkIcon size={16} />
-                  </IconButton>
-                ) : undefined
-              }
-              value={query}
-              onChange={(value) => {
-                setQuery(value);
-                setSelection(new Set());
-              }}
-            />
-          )}
-          <FilePicker multiple onChange={handleFiles}>
-            {(fileProps) => (
-              <>
-                <IconButton
-                  {...fileProps}
-                  label={t({ en: 'Upload', zh: '上传' })}
-                  isDisabled={uploadMutation.isPending}
-                >
-                  <UploadIcon size={18} />
-                </IconButton>
-                <Menu
-                  position="bottom-end"
-                  opened={createIntent.requested || createMenuOpen}
-                  onChange={(opened) => {
-                    setCreateMenuOpen(opened);
-                    if (!opened) createIntent.clear();
-                  }}
-                >
-                  <Menu.Target>
-                    <HeroButton
-                      variant="secondary"
-                      size="lg"
-                      className={styles.createButton}
-                      aria-label={createLabel}
-                      isPending={(uploadMutation.isPending && !draft) || isStudioPending}
-                    >
-                      {(uploadMutation.isPending && !draft) || isStudioPending ? (
-                        <HeroSpinner size="sm" color="current" />
-                      ) : null}
-                      <PlusIcon size={17} />
-                      <span className={styles.createLabel}>{createLabel}</span>
-                    </HeroButton>
-                  </Menu.Target>
-                  <Menu.Dropdown>
-                    <Menu.Item
-                      leftSection={<FileTextIcon size={18} />}
-                      onClick={() =>
-                        createOffice.mutate({
-                          kind: 'docx',
-                          title: t({ en: 'Untitled document', zh: '未命名文档' }),
-                        })
-                      }
-                    >
-                      {t({ en: 'Word document (.docx)', zh: 'Word 文档 (.docx)' })}
-                    </Menu.Item>
-                    <Menu.Item
-                      leftSection={<FileTextIcon size={18} />}
-                      onClick={() =>
-                        createProject.mutate({
-                          kind: 'writing',
-                          title: t({ en: 'Untitled note', zh: '未命名笔记' }),
-                          body: '',
-                        })
-                      }
-                    >
-                      {t({ en: 'Markdown note', zh: 'Markdown 笔记' })}
-                    </Menu.Item>
-                    <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={editQuickDocument}>
-                      {quickDraft
-                        ? t({ en: 'Resume draft', zh: '继续草稿' })
-                        : t({ en: 'New document', zh: '新建文档' })}
-                    </Menu.Item>
-                    <Menu.Item
-                      leftSection={<FileTextIcon size={18} />}
-                      onClick={() =>
-                        createProject.mutate({
-                          kind: 'checklist',
-                          title: t({ en: 'Untitled checklist', zh: '未命名清单' }),
-                          sections: [
-                            {
-                              id: crypto.randomUUID(),
-                              title: t({ en: 'Today', zh: '今天' }),
-                              items: [],
-                            },
-                          ],
-                        })
-                      }
-                    >
-                      {t({ en: 'New checklist', zh: '新建清单' })}
-                    </Menu.Item>
-                    <Menu.Item
-                      leftSection={<FilePresentationIcon size={18} />}
-                      onClick={() =>
-                        createOffice.mutate({
-                          kind: 'pptx',
-                          title: t({ en: 'Untitled slides', zh: '未命名幻灯片' }),
-                        })
-                      }
-                    >
-                      {t({ en: 'PowerPoint (.pptx)', zh: 'PowerPoint (.pptx)' })}
-                    </Menu.Item>
-                    <Menu.Item
-                      leftSection={<MoreAppsIcon size={18} />}
-                      onClick={() => setBrowseOpen(true)}
-                    >
-                      {browseLabel}
-                    </Menu.Item>
-                    {!templatesVisible && (
-                      <Menu.Item
-                        onClick={() => {
-                          setTemplatesVisible(true);
-                        }}
-                      >
-                        {t({ en: 'Show templates', zh: '显示模板' })}
-                      </Menu.Item>
-                    )}
-                  </Menu.Dropdown>
-                </Menu>
-              </>
-            )}
-          </FilePicker>
-        </header>
+        <LibraryHeader
+          t={t}
+          searchCollapsed={searchCollapsed}
+          searchTrigger={searchTrigger}
+          searchInput={searchInput}
+          searchLabel={searchLabel}
+          mobile={mobile}
+          mobileSearchOpen={mobileSearchOpen}
+          query={query}
+          onQueryChange={(value) => {
+            setQuery(value);
+            setSelection(new Set());
+          }}
+          onOpenSearch={() => setMobileSearchOpen(true)}
+          onCloseMobileSearch={closeMobileSearch}
+          onFiles={handleFiles}
+          uploadPending={uploadMutation.isPending}
+          createLabel={createLabel}
+          browseLabel={browseLabel}
+          createBusy={(uploadMutation.isPending && !draft) || isStudioPending}
+          createIntent={createIntent}
+          createMenuOpen={createMenuOpen}
+          onMenuOpenChange={setCreateMenuOpen}
+          quickDraft={quickDraft}
+          onEditQuickDocument={editQuickDocument}
+          onCreateDocx={createDocx}
+          onCreateMarkdown={createMarkdown}
+          onCreateChecklist={createChecklist}
+          onCreateSlides={createSlides}
+          onBrowse={() => setBrowseOpen(true)}
+          templatesVisible={templatesVisible}
+          onShowTemplates={() => setTemplatesVisible(true)}
+        />
         <div className={`${directory.phoneSheet} ${styles.body}`}>
-          {previewTarget && (
-            <Suspense
-              fallback={
-                <div className={styles.previewLoading} role="status" aria-live="polite">
-                  {t({ en: 'Loading preview', zh: '正在加载预览' })}
-                </div>
-              }
-            >
-              <FilePreviewModal opened entry={previewTarget} t={t} onClose={closePreview} />
-            </Suspense>
-          )}
+          <LibraryPreviewModal target={previewTarget} t={t} onClose={closePreview} />
           {studioError}
-          <div className={styles.toolbar}>
-            <Menu position="bottom-start" width={144} offset={8}>
-              <Menu.Target>
-                <HeroButton variant="ghost" className={styles.scope}>
-                  {t(SCOPES.find((item) => item.value === scope)!)}
-                  <ChevronDownIcon size={13} />
-                </HeroButton>
-              </Menu.Target>
-              <Menu.Dropdown className={styles.scopeMenu}>
-                {SCOPES.map((item) => (
-                  <Menu.Item
-                    key={item.value}
-                    data-current-scope={scope === item.value || undefined}
-                    onClick={() => setScope(item.value)}
-                    rightSection={scope === item.value && <CheckIcon size={16} />}
-                  >
-                    {t(item)}
-                  </Menu.Item>
-                ))}
-              </Menu.Dropdown>
-            </Menu>
-            <ToggleButtonGroup
-              selectionMode="single"
-              disallowEmptySelection
-              isDetached
-              selectedKeys={[tab]}
-              onSelectionChange={(keys) => {
-                const next = keys.values().next().value;
-                if (typeof next === 'string') setTab(next as Category);
-              }}
-              aria-label={t({ en: 'Library filter', zh: '资料空间筛选' })}
-              className={styles.tabs}
-            >
-              {TABS.map((option) => (
-                <ToggleButton key={option.value} id={option.value}>
-                  {t(option)}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-            <div
-              className={styles.layout}
-              role="group"
-              aria-label={t({ en: 'Library layout', zh: '资料空间布局' })}
-            >
-              <Menu position="bottom-end" width={164} offset={6}>
-                <Menu.Target>
-                  <IconButton
-                    label={t({ en: 'Filter library', zh: '筛选资料空间' })}
-                    aria-pressed={filtersActive}
-                  >
-                    <ListFilterIcon size={20} />
-                  </IconButton>
-                </Menu.Target>
-                <Menu.Dropdown className={styles.filters}>
-                  <Menu.Label>{t({ en: 'Type', zh: '类型' })}</Menu.Label>
-                  {TYPE_FILTERS.filter(
-                    (item) => mobile || item.value === 'all' || !TABS.includes(item),
-                  ).map((option) => (
-                    <MenuRadioItem
-                      key={option.value}
-                      checked={tab === option.value}
-                      rightSection={tab === option.value && <CheckIcon size={16} />}
-                      onClick={() => setTab(option.value)}
-                    >
-                      {t(option)}
-                    </MenuRadioItem>
-                  ))}
-                  <Menu.Divider />
-                  <Menu.Label>{t({ en: 'Date', zh: '日期' })}</Menu.Label>
-                  {DATE_FILTERS.map((option) => (
-                    <MenuRadioItem
-                      key={option.value}
-                      checked={dateFilter === option.value}
-                      rightSection={dateFilter === option.value && <CheckIcon size={16} />}
-                      onClick={() => setDateFilter(option.value)}
-                    >
-                      {t(option)}
-                    </MenuRadioItem>
-                  ))}
-                  {mobile && (
-                    <>
-                      <Menu.Divider />
-                      <Menu.Label>{t({ en: 'Layout', zh: '布局' })}</Menu.Label>
-                      <MenuRadioItem
-                        checked={view === 'grid'}
-                        rightSection={view === 'grid' && <CheckIcon size={16} />}
-                        onClick={() => setView('grid')}
-                      >
-                        {t({ en: 'Grid', zh: '网格' })}
-                      </MenuRadioItem>
-                      <MenuRadioItem
-                        checked={view === 'list'}
-                        rightSection={view === 'list' && <CheckIcon size={16} />}
-                        onClick={() => setView('list')}
-                      >
-                        {t({ en: 'List', zh: '列表' })}
-                      </MenuRadioItem>
-                    </>
-                  )}
-                </Menu.Dropdown>
-              </Menu>
-              {!mobile && (
-                <>
-                  <span className={styles.rule} />
-                  <IconButton
-                    label={t({ en: 'Grid', zh: '网格' })}
-                    aria-pressed={view === 'grid'}
-                    onClick={() => setView('grid')}
-                  >
-                    <MoreAppsIcon size={21} />
-                  </IconButton>
-                  <IconButton
-                    label={t({ en: 'List', zh: '列表' })}
-                    aria-pressed={view === 'list'}
-                    onClick={() => setView('list')}
-                  >
-                    <ListIcon size={20} />
-                  </IconButton>
-                </>
-              )}
-            </div>
-          </div>
-          {(dateFilter !== 'any' ||
-            (mobile && tab !== 'all') ||
-            !TABS.some((item) => item.value === tab)) && (
-            <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
-              {tab !== 'all' && (mobile || !TABS.some((item) => item.value === tab)) && (
-                <HeroButton variant="secondary" size="sm" onPress={() => setTab('all')}>
-                  {t(TYPE_FILTERS.find((item) => item.value === tab)!)} <XmarkIcon size={14} />
-                </HeroButton>
-              )}
-              {dateFilter !== 'any' && (
-                <HeroButton variant="secondary" size="sm" onPress={() => setDateFilter('any')}>
-                  {t(DATE_FILTERS.find((item) => item.value === dateFilter)!)}{' '}
-                  <XmarkIcon size={14} />
-                </HeroButton>
-              )}
-            </div>
-          )}
+          <LibraryToolbar
+            t={t}
+            scope={scope}
+            onScopeChange={setScope}
+            tab={tab}
+            onTabChange={setTab}
+            mobile={mobile}
+            view={view}
+            onViewChange={setView}
+            filtersActive={filtersActive}
+            dateFilter={dateFilter}
+            onDateFilterChange={setDateFilter}
+          />
           {showTemplates && entries.length > 0 && templateShelf}
-          {selected > 0 && (
-            <div
-              className={styles.selectionBar}
-              role="toolbar"
-              aria-label={t({ en: 'Selection actions', zh: '选择操作' })}
-            >
-              <Checkbox
-                aria-label={t({ en: 'Select all loaded items', zh: '全选已加载项目' })}
-                checked={allVisibleSelected}
-                disabled={!visibleEntries.length}
-                indeterminate={
-                  !allVisibleSelected && visibleEntries.some((entry) => selection.has(entry.key))
-                }
-                onChange={toggleSelectAll}
-              />
-              <span className={styles.selectionCount}>
-                {t({ en: `${selected} selected`, zh: `已选 ${selected} 项` })}
-              </span>
-              <HeroButton variant="ghost" size="sm" onPress={() => setSelection(new Set())}>
-                {t({ en: 'Clear', zh: '清除' })}
-              </HeroButton>
-              <HeroButton variant="danger-soft" size="sm" onPress={() => setBulkDeleteOpen(true)}>
-                {t({ en: 'Delete', zh: '删除' })}
-              </HeroButton>
-            </div>
-          )}
+          <LibrarySelectionBar
+            visibleEntries={visibleEntries}
+            selection={selection}
+            allVisibleSelected={allVisibleSelected}
+            selected={selected}
+            onToggleSelectAll={toggleSelectAll}
+            onClearSelection={() => setSelection(new Set())}
+            onBulkDelete={() => setBulkDeleteOpen(true)}
+            t={t}
+          />
           {!draft && uploadError}
-          {libraryQuery.isRefetchError && (
-            <Alert
-              color="red"
-              icon={<AlertIcon size={18} />}
-              role="alert"
-              title={t({ en: 'Could not refresh the library', zh: '无法刷新资料空间' })}
-            >
-              <HeroButton
-                variant="secondary"
-                size="sm"
-                isPending={libraryQuery.isFetching}
-                onPress={() => void libraryQuery.refetch()}
-              >
-                {libraryQuery.isFetching ? <HeroSpinner size="sm" color="current" /> : null}
-                {t({ en: 'Retry refresh', zh: '重试刷新' })}
-              </HeroButton>
-            </Alert>
-          )}
+          <LibraryRefetchAlert
+            isError={libraryQuery.isRefetchError}
+            isFetching={libraryQuery.isFetching}
+            onRetry={() => void libraryQuery.refetch()}
+            t={t}
+          />
 
-          {searching || libraryQuery.isPending ? (
-            <FileRowsSkeleton
-              view={view}
-              label={t({ en: 'Loading library items', zh: '正在加载资料' })}
-            />
-          ) : libraryQuery.isLoadingError ? (
-            <Alert
-              color="red"
-              icon={<AlertIcon size={18} />}
-              title={t({ en: 'Could not load the library', zh: '无法加载资料空间' })}
-            >
-              <div className="flex flex-col" style={{ gap: '0.5rem', alignItems: 'flex-start' }}>
-                <Typography.Paragraph size="sm">
-                  {readableError(libraryQuery.error, t)}
-                </Typography.Paragraph>
-                <HeroButton
-                  variant="secondary"
-                  size="sm"
-                  onPress={() => void libraryQuery.refetch()}
-                >
-                  {t({ en: 'Retry', zh: '重试' })}
-                </HeroButton>
-              </div>
-            </Alert>
-          ) : !keyword && entries.length === 0 ? (
-            <>
-              <LibraryFirstUse
-                t={t}
-                pending={uploadMutation.isPending && !draft}
-                onFiles={handleFiles}
-              />
-              {showTemplates && templateShelf}
-            </>
-          ) : visibleEntries.length === 0 ? (
-            <DirectoryEmpty
-              icon={<SearchIcon size={24} />}
-              title={
-                libraryQuery.hasNextPage
-                  ? t({ en: 'No matches on the displayed pages', zh: '已显示的结果中没有匹配项' })
-                  : t({ en: 'No matching items', zh: '没有匹配的内容' })
-              }
-              description={
-                libraryQuery.hasNextPage
-                  ? t({
-                      en: 'Load more results or adjust the filters.',
-                      zh: '加载更多结果，或调整筛选条件。',
-                    })
-                  : t({
-                      en: 'Try a different search or switch back to all items.',
-                      zh: '请尝试其他关键词，或切换回全部内容。',
-                    })
-              }
-              action={
-                <HeroButton variant="secondary" onPress={clearFilters}>
-                  {t({ en: 'Clear filters', zh: '清除筛选' })}
-                </HeroButton>
-              }
-            />
-          ) : (
-            <table
-              className={styles.entries}
-              data-view={view}
-              data-selecting={selected > 0 || undefined}
-              aria-label={t({ en: 'Library items', zh: '资料列表' })}
-            >
-              <tbody>
-                {visibleEntries.map((entry) => {
-                  const kind = categoryOf(entry);
-                  const typeLabel = TYPE_FILTERS.find((item) => item.value === kind);
-                  const type =
-                    typeLabel && kind !== 'other' ? t(typeLabel) : entryTypeLabel(entry, t);
-                  const date = recency(entry, t, libraryQuery.dataUpdatedAt);
-                  const detail =
-                    entry.source === 'file'
-                      ? formatBytes(entry.size)
-                      : entry.version
-                        ? `v${entry.version}`
-                        : '';
-                  const checked = selection.has(entry.key);
-                  return (
-                    <tr key={entry.key} data-selected={checked || undefined}>
-                      <td>
-                        <div className={styles.entry}>
-                          <div className={styles.check}>
-                            <Checkbox
-                              aria-label={t({
-                                en: `Select ${entry.name}`,
-                                zh: `选择 ${entry.name}`,
-                              })}
-                              checked={checked}
-                              onChange={() => toggleSelection(entry.key)}
-                            />
-                          </div>
-                          <HeroButton
-                            variant="ghost"
-                            className={styles.preview}
-                            data-library-entry
-                            onPress={(event) =>
-                              openEntry(
-                                entry,
-                                event.target instanceof HTMLElement ? event.target : undefined,
-                              )
-                            }
-                          >
-                            <span className={styles.cover}>
-                              <EntryIcon entry={entry} />
-                            </span>
-                            <span className={styles.copy}>
-                              <span className={styles.name} title={entry.name}>
-                                {entry.name}
-                              </span>
-                              <span
-                                className={styles.subtitle}
-                                title={formatLibraryDate(entry.updatedAt || entry.uploadedAt, t)}
-                              >
-                                {[type, date].filter(Boolean).join(' · ')}
-                                {detail && <span className={styles.compactSize}> · {detail}</span>}
-                              </span>
-                            </span>
-                          </HeroButton>
-                        </div>
-                      </td>
-                      <td className={styles.owner}>
-                        <span aria-hidden>{owner[0]}</span>
-                        {owner}
-                      </td>
-                      <td className={styles.size}>{detail}</td>
-                      <td className={styles.actions}>
-                        <EntryMenu
-                          entry={entry}
-                          t={t}
-                          onPreview={(origin) => openEntry(entry, origin)}
-                          onRename={() => openRename(entry)}
-                          onShare={
-                            entry.source === 'artifact' && !isStudioType(entry.kind)
-                              ? () => setShareTarget(entry)
-                              : undefined
-                          }
-                          onImportCopy={
-                            !isStudioPending &&
-                            entry.source === 'file' &&
-                            ['pptx', 'docx', 'md', 'markdown'].includes(fileExtension(entry.name))
-                              ? () => {
-                                  createProject.reset();
-                                  importCopy.mutate(entry);
-                                }
-                              : undefined
-                          }
-                          onDelete={() => {
-                            deleteMutation.reset();
-                            setDeleteTarget(entry);
-                          }}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-          {libraryQuery.isFetchingNextPage && (
-            <FileRowsSkeleton
-              view={view}
-              count={2}
-              append
-              label={t({ en: 'Loading more items', zh: '正在加载更多资料' })}
-            />
-          )}
-          {libraryQuery.isFetchNextPageError && (
-            <Alert color="red" icon={<AlertIcon size={18} />} role="alert">
-              {t({ en: 'Could not load more items.', zh: '无法加载更多内容。' })}
-            </Alert>
-          )}
-          {!searching && libraryQuery.hasNextPage && (
-            <div
-              className="flex items-center flex-wrap gap-4"
-              style={{ marginTop: '1rem', justifyContent: 'center' }}
-            >
-              <HeroButton
-                variant="secondary"
-                isDisabled={libraryQuery.isFetching}
-                onPress={() => void libraryQuery.fetchNextPage()}
-              >
-                {libraryQuery.isFetchNextPageError
-                  ? t({ en: 'Retry loading more', zh: '重试加载更多' })
-                  : t({ en: 'Load more', zh: '加载更多' })}
-              </HeroButton>
-            </div>
-          )}
+          <LibraryEntriesBody
+            t={t}
+            view={view}
+            searching={searching}
+            pending={libraryQuery.isPending}
+            isLoadingError={libraryQuery.isLoadingError}
+            error={libraryQuery.error}
+            onRetry={() => void libraryQuery.refetch()}
+            keyword={keyword}
+            entriesCount={entries.length}
+            visibleEntries={visibleEntries}
+            hasNextPage={libraryQuery.hasNextPage}
+            onClearFilters={clearFilters}
+            dataUpdatedAt={libraryQuery.dataUpdatedAt}
+            selection={selection}
+            hasSelection={selected > 0}
+            owner={owner}
+            isStudioPending={isStudioPending}
+            showTemplates={showTemplates}
+            templateShelf={templateShelf}
+            firstUsePending={uploadMutation.isPending && !draft}
+            onFiles={handleFiles}
+            onToggleSelection={toggleSelection}
+            onOpen={openEntry}
+            onRename={openRename}
+            onShare={setShareTarget}
+            onImportCopy={(entry) => {
+              createProject.reset();
+              importCopy.mutate(entry);
+            }}
+            onDelete={(entry) => {
+              deleteMutation.reset();
+              setDeleteTarget(entry);
+            }}
+          />
+          <LibraryLoadMore
+            t={t}
+            view={view}
+            searching={searching}
+            hasNextPage={libraryQuery.hasNextPage}
+            isFetching={libraryQuery.isFetching}
+            isFetchingNextPage={libraryQuery.isFetchingNextPage}
+            isFetchNextPageError={libraryQuery.isFetchNextPageError}
+            onFetchNextPage={() => void libraryQuery.fetchNextPage()}
+          />
         </div>
       </div>
 
-      <Modal opened={browseOpen} onClose={() => setBrowseOpen(false)} centered title={browseLabel}>
-        {structuredTemplates.map((template) => (
-          <HeroButton
-            variant="ghost"
-            isDisabled={createProject.isPending}
-            key={template.id}
-            className={styles.templateOption}
-            onClick={() => startTemplate(template)}
-          >
-            <FileTextIcon size={20} />
-            {template.title}
-            <small>{template.description}</small>
-          </HeroButton>
-        ))}
-        {templates.map((template) => {
-          const Icon = template.ext === 'md' ? FileTextIcon : FileSpreadsheetIcon;
-          return (
-            <HeroButton
-              variant="ghost"
-              key={template.title}
-              className={styles.templateOption}
-              onClick={() => editTemplate(template)}
-            >
-              <Icon size={20} />
-              {template.title}
-              <small>{template.ext.toUpperCase()}</small>
-            </HeroButton>
-          );
-        })}
-      </Modal>
-      <Modal opened={Boolean(draft)} centered title={createLabel} onClose={closeFileDraft}>
-        {draft && (
-          <form onSubmit={createFile}>
-            <div className="flex flex-col" style={{ gap: '1rem' }}>
-              <TextInput
-                label={t({ en: 'File name', zh: '文件名' })}
-                value={draft.title}
-                rightSection={`.${draft.ext}`}
-                maxLength={245}
-                required
-                data-autofocus
-                onChange={(event) => setDraft({ ...draft, title: event.currentTarget.value })}
-              />
-              <Textarea
-                label={draft.ext === 'md' ? 'Markdown' : 'CSV'}
-                autosize
-                minRows={7}
-                maxRows={14}
-                value={draft.body}
-                required
-                onChange={(event) => setDraft({ ...draft, body: event.currentTarget.value })}
-              />
-              {uploadError}
-              <div
-                className="flex items-center flex-wrap gap-4"
-                style={{ justifyContent: 'flex-end' }}
-              >
-                {draft.quick && draftHasText && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    isDisabled={uploadMutation.isPending}
-                    onClick={discardFileDraft}
-                    render={(attributes) => (
-                      <button
-                        {...attributes}
-                        title={t({ en: 'Clear this unsaved draft', zh: '清除这份未保存的草稿' })}
-                      />
-                    )}
-                  >
-                    {t({ en: 'Discard draft', zh: '丢弃草稿' })}
-                  </Button>
-                )}
-                <HeroButton
-                  type="submit"
-                  isPending={uploadMutation.isPending}
-                  isDisabled={!draft.title.trim() || !draft.body.trim()}
-                >
-                  {uploadMutation.isPending ? <HeroSpinner size="sm" color="current" /> : null}
-                  {t({ en: 'Save to library', zh: '保存到资料空间' })}
-                </HeroButton>
-              </div>
-            </div>
-          </form>
-        )}
-      </Modal>
-      <Modal
+      <BrowseTemplatesModal
+        opened={browseOpen}
+        onClose={() => setBrowseOpen(false)}
+        browseLabel={browseLabel}
+        templates={templates}
+        structuredTemplates={structuredTemplates}
+        pending={createProject.isPending}
+        onStartTemplate={startTemplate}
+        onEditTemplate={editTemplate}
+      />
+      <FileDraftModal
+        draft={draft}
+        createLabel={createLabel}
+        uploadError={uploadError}
+        uploadPending={uploadMutation.isPending}
+        onClose={closeFileDraft}
+        onDiscard={discardFileDraft}
+        onSubmit={createFile}
+        onDraftChange={setDraft}
+        t={t}
+      />
+      <RenameEntryModal
         opened={Boolean(renameTarget)}
+        value={renameValue}
+        isError={renameMutation.isError}
+        error={renameMutation.error}
+        pending={renameMutation.isPending}
         onClose={closeRename}
-        title={t({ en: 'Rename', zh: '重命名' })}
-        centered
-      >
-        <form onSubmit={submitRename}>
-          <div className="flex flex-col" style={{ gap: '1rem' }}>
-            {renameMutation.isError ? (
-              <Alert color="red" icon={<AlertIcon size={18} />}>
-                {readableError(renameMutation.error, t)}
-              </Alert>
-            ) : null}
-            <TextInput
-              label={t({ en: 'Name', zh: '名称' })}
-              value={renameValue}
-              maxLength={255}
-              required
-              data-autofocus
-              onChange={(event) => setRenameValue(event.currentTarget.value)}
-            />
-            <div
-              className="flex items-center flex-wrap"
-              style={{ gap: '0.75rem', justifyContent: 'flex-end' }}
-            >
-              <HeroButton variant="secondary" type="button" onPress={closeRename}>
-                {t({ en: 'Cancel', zh: '取消' })}
-              </HeroButton>
-              <HeroButton
-                type="submit"
-                isPending={renameMutation.isPending}
-                isDisabled={!renameValue.trim()}
-              >
-                {renameMutation.isPending ? <HeroSpinner size="sm" color="current" /> : null}
-                {t({ en: 'Save name', zh: '保存名称' })}
-              </HeroButton>
-            </div>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal
-        opened={Boolean(deleteTarget)}
+        onSubmit={submitRename}
+        onValueChange={setRenameValue}
+        t={t}
+      />
+      <DeleteEntryModal
+        target={deleteTarget}
+        isError={deleteMutation.isError}
+        error={deleteMutation.error}
+        pending={deleteMutation.isPending}
         onClose={() => {
           deleteMutation.reset();
           setDeleteTarget(null);
         }}
-        title={t({ en: 'Delete this item?', zh: '删除此项目？' })}
-        centered
-      >
-        <div className="flex flex-col" style={{ gap: '1rem' }}>
-          <Typography.Paragraph size="sm">
-            {deleteTarget
-              ? t({
-                  en: `“${deleteTarget.name}” will be permanently deleted. This cannot be undone.`,
-                  zh: `“${deleteTarget.name}”将被永久删除。此操作无法撤销。`,
-                })
-              : null}
-          </Typography.Paragraph>
-          {deleteMutation.isError ? (
-            <Alert color="red" icon={<AlertIcon size={18} />}>
-              {readableError(deleteMutation.error, t)}
-            </Alert>
-          ) : null}
-          <div
-            className="flex items-center flex-wrap"
-            style={{ gap: '0.75rem', justifyContent: 'flex-end' }}
-          >
-            <HeroButton
-              variant="secondary"
-              onPress={() => {
-                deleteMutation.reset();
-                setDeleteTarget(null);
-              }}
-            >
-              {t({ en: 'Cancel', zh: '取消' })}
-            </HeroButton>
-            <HeroButton
-              variant="danger"
-              isPending={deleteMutation.isPending}
-              onPress={() => {
-                if (deleteTarget) deleteMutation.mutate(deleteTarget);
-              }}
-            >
-              {deleteMutation.isPending ? <HeroSpinner size="sm" color="current" /> : null}
-              {t({ en: 'Delete', zh: '删除' })}
-            </HeroButton>
-          </div>
-        </div>
-      </Modal>
-
-      <Modal
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget);
+        }}
+        t={t}
+      />
+      <BulkDeleteModal
         opened={bulkDeleteOpen}
+        selectedEntries={selectedEntries}
+        isError={bulkDeleteMutation.isError}
+        error={bulkDeleteMutation.error}
+        pending={bulkDeleteMutation.isPending}
         onClose={() => {
           bulkDeleteMutation.reset();
           setBulkDeleteOpen(false);
         }}
-        title={t({ en: 'Delete selected items?', zh: '删除所选项目？' })}
-        centered
-      >
-        <div className="flex flex-col" style={{ gap: '1rem' }}>
-          <Typography.Paragraph size="sm">
-            {t({
-              en: `${selectedEntries.length} item${selectedEntries.length === 1 ? '' : 's'} will be permanently deleted. This cannot be undone.`,
-              zh: `${selectedEntries.length} 个项目将被永久删除。此操作无法撤销。`,
-            })}
-          </Typography.Paragraph>
-          <div className="flex flex-col" style={{ gap: '0.5rem' }}>
-            {selectedEntries.slice(0, 3).map((entry) => (
-              <Typography.Paragraph size="sm" truncate key={entry.key}>
-                {entry.name}
-              </Typography.Paragraph>
-            ))}
-            {selected > 3 && (
-              <Typography.Paragraph size="sm" color="muted">
-                {t({ en: `And ${selected - 3} more`, zh: `另有 ${selected - 3} 项` })}
-              </Typography.Paragraph>
-            )}
-          </div>
-          {bulkDeleteMutation.isError ? (
-            <Alert color="red" icon={<AlertIcon size={18} />}>
-              {readableError(bulkDeleteMutation.error, t)}
-            </Alert>
-          ) : null}
-          <div
-            className="flex items-center flex-wrap"
-            style={{ gap: '0.75rem', justifyContent: 'flex-end' }}
-          >
-            <HeroButton
-              variant="secondary"
-              onPress={() => {
-                bulkDeleteMutation.reset();
-                setBulkDeleteOpen(false);
-              }}
-            >
-              {t({ en: 'Cancel', zh: '取消' })}
-            </HeroButton>
-            <HeroButton
-              variant="danger"
-              isDisabled={!selected}
-              isPending={bulkDeleteMutation.isPending}
-              onPress={() => bulkDeleteMutation.mutate(selectedEntries)}
-            >
-              {bulkDeleteMutation.isPending ? <HeroSpinner size="sm" color="current" /> : null}
-              {t({ en: 'Delete', zh: '删除' })}
-            </HeroButton>
-          </div>
-        </div>
-      </Modal>
-
-      {shareTarget ? (
-        <ArtifactShare entry={shareTarget} onClose={() => setShareTarget(null)} />
-      ) : null}
+        onConfirm={() => bulkDeleteMutation.mutate(selectedEntries)}
+        t={t}
+      />
+      <LibraryShareModal target={shareTarget} onClose={() => setShareTarget(null)} />
     </div>
   );
 }

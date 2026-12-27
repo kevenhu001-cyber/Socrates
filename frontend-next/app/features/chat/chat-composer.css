@@ -101,6 +101,10 @@
 
 .composer :is(.composerIconButton, .dictationButton) {
   color: var(--muted);
+  inline-size: 2.25rem;
+  min-inline-size: 2.25rem;
+  block-size: 2.25rem;
+  min-block-size: 2.25rem;
 }
 
 .composer .composerIconButton[aria-expanded='true'] {
@@ -112,12 +116,6 @@
   transform: none;
 }
 
-.composer :is(.composerIconButton, .dictationButton) {
-  inline-size: 2.25rem;
-  min-inline-size: 2.25rem;
-  block-size: 2.25rem;
-  min-block-size: 2.25rem;
-}
 
 .composer .sendButton:disabled {
   /* The reference keeps the accent button and dims it wholesale. */
@@ -210,7 +208,9 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  margin: 0;
   padding: 4px 4px 7px;
+  list-style: none;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   scrollbar-width: thin;

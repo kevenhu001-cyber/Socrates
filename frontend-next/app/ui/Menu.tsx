@@ -12,6 +12,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useMemo,
   useRef,
   useState,
   type ComponentProps,
@@ -50,8 +51,8 @@ type MenuProps = {
   position?: string;
   offset?: number | { mainAxis?: number; crossAxis?: number };
   width?: string | number;
-  classNames?: MenuState['classNames'];
-  styles?: { dropdown?: React.CSSProperties };
+  classNames?: NonNullable<MenuState['classNames']>;
+  styles?: NonNullable<MenuState['styles']>;
 };
 
 function Root({
@@ -66,7 +67,7 @@ function Root({
   width,
   classNames,
   styles,
-}: MenuProps) {
+}: Readonly<MenuProps>) {
   const [localOpen, setLocalOpen] = useState(false);
   const open = opened ?? localOpen;
   const reportedOpen = useRef(false);
@@ -76,19 +77,21 @@ function Root({
     if (open) onOpen?.();
     else onClose?.();
   }, [open, onOpen, onClose]);
+  const value = useMemo(
+    () => ({
+      open,
+      placement: overlayPlacement(position),
+      offset: typeof offset === 'number' ? offset : offset?.mainAxis,
+      crossOffset: typeof offset === 'number' ? undefined : offset?.crossAxis,
+      width,
+      onExit: onExitTransitionEnd,
+      classNames,
+      styles,
+    }),
+    [open, position, offset, width, onExitTransitionEnd, classNames, styles],
+  );
   return (
-    <MenuContext
-      value={{
-        open,
-        placement: overlayPlacement(position),
-        offset: typeof offset === 'number' ? offset : offset?.mainAxis,
-        crossOffset: typeof offset === 'number' ? undefined : offset?.crossAxis,
-        width,
-        onExit: onExitTransitionEnd,
-        classNames,
-        styles,
-      }}
-    >
+    <MenuContext value={value}>
       <Dropdown
         isOpen={open}
         onOpenChange={(next) => {
@@ -116,8 +119,16 @@ type ContentProps = Omit<ComponentProps<'div'>, 'children'> & {
   shouldFlip?: ComponentProps<typeof Dropdown.Popover>['shouldFlip'];
   menuClassName?: string;
 };
-function LabelMarker({ children }: { children: ReactNode; className?: string; role?: string }) {
-  return <>{children}</>;
+function LabelMarker({
+  children,
+  className,
+  role,
+}: Readonly<{ children: ReactNode; className?: string; role?: string }>) {
+  return (
+    <span className={className} role={role}>
+      {children}
+    </span>
+  );
 }
 
 function sectionChildren(children: ReactNode): ReactNode[] {
@@ -326,12 +337,12 @@ function RadioGroup({
   onChange,
   children,
   ...props
-}: {
+}: Readonly<{
   value: string;
   onChange: (value: string) => void;
   children: ReactNode;
   'aria-label'?: string;
-}) {
+}>) {
   return (
     <Dropdown.Section
       {...props}

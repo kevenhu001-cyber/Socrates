@@ -13,7 +13,7 @@ import { apiResponse } from '../../lib/api';
 import { useFullscreenDialog } from '../../lib/useFullscreenDialog';
 import { RichText } from '../../ui/RichText';
 import { IconButton } from '../../ui/IconButton';
-import { DownloadIcon, ExternalLinkIcon, XmarkIcon } from '../../ui/icons';
+import { DownloadIcon, ExternalLinkIcon, PencilIcon, XmarkIcon } from '../../ui/icons';
 import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import { fetchFileContent } from './api';
 import {
@@ -37,6 +37,7 @@ import {
   rawFileUrl,
 } from './utils';
 import chatStyles from '../chat/chat.module.css';
+import type { AnnotationSource } from '../chat/PreviewAnnotation';
 import styles from './preview/viewer.module.css';
 
 const MermaidDiagram = lazy(() => import('../chat/Mermaid'));
@@ -56,6 +57,7 @@ interface FilePreviewModalProps {
   focusReturn?: { current: HTMLElement | null };
   /** Whether static markup is inside a focus-contained dialog rather than inline content. */
   contained?: boolean;
+  onAnnotate?: (source: AnnotationSource, origin?: Element) => void;
 }
 
 type FileProps = {
@@ -64,6 +66,7 @@ type FileProps = {
   generated?: boolean;
   localFile?: File;
   contained?: boolean;
+  onAnnotate?: (source: AnnotationSource, origin?: Element) => void;
 };
 
 function Loading({ t, media = false }: { t: Translate; media?: boolean }) {
@@ -111,6 +114,7 @@ function MediaPreview({
   t,
   kind,
   src,
+  onAnnotate,
 }: FileProps & { kind: 'image' | 'video' | 'audio'; src: string }) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [zoom, setZoom] = useState(false);
@@ -124,69 +128,84 @@ function MediaPreview({
     : t({ en: 'Zoom in', zh: '放大图片' });
   return (
     <div
-      ref={viewport}
-      className={styles.media}
-      data-kind={kind}
-      data-loading={status === 'loading' || undefined}
+      className={kind === 'image' && onAnnotate ? styles.annotatableImage : styles.mediaContents}
     >
-      {kind === 'image' && status === 'loading' && <Loading t={t} media />}
-      {kind === 'image' ? (
-        <button
-          className={styles.picture}
-          type="button"
-          title={action}
-          aria-label={action}
-          data-zoom={zoom || undefined}
-          onClick={(event) => {
-            const rect = event.currentTarget.getBoundingClientRect();
-            const x = event.detail ? (event.clientX - rect.left) / rect.width : 0.5;
-            const y = event.detail ? (event.clientY - rect.top) / rect.height : 0.5;
-            setZoom(!zoom);
-            requestAnimationFrame(() => {
-              const el = viewport.current;
-              if (el)
-                el.scrollTo(
-                  zoom ? 0 : el.scrollWidth * x - el.clientWidth / 2,
-                  zoom ? 0 : el.scrollHeight * y - el.clientHeight / 2,
-                );
-            });
-          }}
+      {kind === 'image' && onAnnotate && status === 'ready' && (
+        <HeroButton
+          className={styles.annotateImage}
+          variant="secondary"
+          size="sm"
+          onPress={(event) => onAnnotate({ label: entry.name, image: src }, event.target)}
         >
-          <img
-            src={src}
-            alt={entry.name}
-            draggable={false}
-            decoding="async"
-            onError={failed}
-            onLoad={({ currentTarget: image }) => {
-              viewport.current?.style.setProperty(
-                '--ratio',
-                String(image.naturalWidth / image.naturalHeight),
-              );
-              loaded();
-            }}
-          />
-        </button>
-      ) : kind === 'video' ? (
-        <video
-          controls
-          playsInline
-          preload="metadata"
-          aria-label={entry.name}
-          src={src}
-          onLoadedMetadata={loaded}
-          onError={failed}
-        />
-      ) : (
-        <audio
-          controls
-          preload="metadata"
-          aria-label={entry.name}
-          src={src}
-          onLoadedMetadata={loaded}
-          onError={failed}
-        />
+          <PencilIcon size={16} aria-hidden />
+          {t({ en: 'Annotate image', zh: '标注图片' })}
+        </HeroButton>
       )}
+      <div
+        ref={viewport}
+        className={styles.media}
+        data-kind={kind}
+        data-loading={status === 'loading' || undefined}
+      >
+        {kind === 'image' && status === 'loading' && <Loading t={t} media />}
+        {kind === 'image' ? (
+          <button
+            className={styles.picture}
+            type="button"
+            title={action}
+            aria-label={action}
+            data-zoom={zoom || undefined}
+            onClick={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              const x = event.detail ? (event.clientX - rect.left) / rect.width : 0.5;
+              const y = event.detail ? (event.clientY - rect.top) / rect.height : 0.5;
+              setZoom(!zoom);
+              requestAnimationFrame(() => {
+                const el = viewport.current;
+                if (el)
+                  el.scrollTo(
+                    zoom ? 0 : el.scrollWidth * x - el.clientWidth / 2,
+                    zoom ? 0 : el.scrollHeight * y - el.clientHeight / 2,
+                  );
+              });
+            }}
+          >
+            <img
+              src={src}
+              alt={entry.name}
+              draggable={false}
+              decoding="async"
+              onError={failed}
+              onLoad={({ currentTarget: image }) => {
+                viewport.current?.style.setProperty(
+                  '--ratio',
+                  String(image.naturalWidth / image.naturalHeight),
+                );
+                loaded();
+              }}
+            />
+          </button>
+        ) : kind === 'video' ? (
+          <video
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={entry.name}
+            src={src}
+            onLoadedMetadata={loaded}
+            onError={failed}
+          />
+        ) : (
+          <audio
+            controls
+            preload="metadata"
+            aria-label={entry.name}
+            src={src}
+            onLoadedMetadata={loaded}
+            onError={failed}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -486,7 +505,7 @@ function TextPreview({
 }
 
 function FileContents(props: FileProps & { localUrl?: string }) {
-  const { entry, generated, t, localFile, localUrl } = props;
+  const { entry, generated, t, localFile, localUrl, onAnnotate } = props;
   if (entry.source === 'artifact' && entry.kind === EXPERIMENT_ARTIFACT_TYPE)
     return <ExperimentPreview {...props} />;
   const kind = generated ? getExecutionPreviewKind(entry) : getPreviewKind(entry);
@@ -498,7 +517,26 @@ function FileContents(props: FileProps & { localUrl?: string }) {
       return src ? <MediaPreview {...props} kind={kind} src={src} /> : <Loading t={t} media />;
     case 'pdf':
       return src ? (
-        <PdfPreview url={src} revision={entry.updatedAt ?? entry.uploadedAt} t={t} />
+        <PdfPreview
+          url={src}
+          revision={entry.updatedAt ?? entry.uploadedAt}
+          t={t}
+          onAnnotate={
+            onAnnotate
+              ? (canvas, page, origin) =>
+                  onAnnotate(
+                    {
+                      label: t({
+                        en: `${entry.name} · page ${page}`,
+                        zh: `${entry.name} · 第 ${page} 页`,
+                      }),
+                      canvas,
+                    },
+                    origin,
+                  )
+              : undefined
+          }
+        />
       ) : (
         <Loading t={t} />
       );
@@ -536,6 +574,7 @@ export function FilePreviewModal({
   localFile,
   focusReturn,
   contained,
+  onAnnotate,
 }: FilePreviewModalProps) {
   const localUrl = useDraftPreviewUrl(opened ? localFile : undefined);
   const includeContained = contained ?? !embedded;
@@ -549,6 +588,7 @@ export function FilePreviewModal({
           localFile={localFile}
           localUrl={localUrl}
           contained={includeContained}
+          onAnnotate={onAnnotate}
         />
       </div>
     ) : null;

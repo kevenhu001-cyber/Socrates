@@ -48,7 +48,7 @@ declare module 'react-aria-components' {
    become neutral grayscale steps). Keep all three in sync; the React effect
    re-applies the authoritative values. Comments stay out of the inline
    string itself: every byte ships in the HTML. */
-const dataBootstrap = `(() => {
+const dataBootstrap = String.raw`(() => {
   if (location.pathname.startsWith('/a/')) return;
   let headers = {};
   try {
@@ -64,7 +64,7 @@ const dataBootstrap = `(() => {
     sessions: get('/api/v2/sessions?limit=40&cursorVersion=2'),
     apiKeys: get('/api/v2/api-keys'),
   };
-  const chatMatch = location.pathname.match(/^\\/chat\\/([^/]+)$/);
+  const chatMatch = location.pathname.match(/^\/chat\/([^/]+)$/);
   if (chatMatch) {
     window.__socratesBootstrapChat = {
       id: decodeURIComponent(chatMatch[1]),
@@ -113,7 +113,7 @@ function useDocumentLanguage() {
   );
 }
 
-export function Layout({ children }: { children: ReactNode }) {
+export function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const language = useDocumentLanguage();
   const [queryClient] = useState(appQueryClient);
 
@@ -194,10 +194,9 @@ function CookieConsent() {
     window.setTimeout(() => setVisible(false), motion.fast);
   };
   return (
-    <div
+    <section
       className="cookieConsent"
       data-leaving={leaving || undefined}
-      role="region"
       aria-labelledby="cookie-consent-title"
     >
       <strong id="cookie-consent-title">
@@ -225,7 +224,7 @@ function CookieConsent() {
           {t({ en: 'Accept all', zh: '全部接受' })}
         </Button>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -249,7 +248,7 @@ export function HydrateFallback() {
       <LoadingMark size={56} label={language === 'zh' ? '正在加载 Socrates' : 'Loading Socrates'} />
       {/* The entry bundle itself may not arrive. A native link works before
         hydration and retains the requested route and query string. */}
-      <a className="bootReload" href="">
+      <a className="bootReload" href="/">
         Reload · <span lang="zh-CN">重新加载</span>
       </a>
     </div>
@@ -259,11 +258,9 @@ export function HydrateFallback() {
 export function ErrorBoundary() {
   const t = useLanguage();
   const error = useRouteError();
-  const detail = isRouteErrorResponse(error)
-    ? `${error.status} ${error.statusText}`.trim()
-    : error instanceof Error
-      ? error.message
-      : '';
+  let detail = '';
+  if (isRouteErrorResponse(error)) detail = `${error.status} ${error.statusText}`.trim();
+  else if (error instanceof Error) detail = error.message;
   return (
     <div
       className="flex items-center justify-center"

@@ -12,6 +12,10 @@ export function Trace({ className, ...props }: ComponentProps<'div'>) {
   return <div data-slot="trace" {...props} className={clsx(styles.trace, className)} />;
 }
 
+export function TraceOutput({ className, ...props }: ComponentProps<'output'>) {
+  return <output data-slot="trace" {...props} className={clsx(styles.trace, className)} />;
+}
+
 /**
  * One line: an icon and a title. It is a span, so it is not a button or a tab
  * stop. Wrap it in a trigger, a link or a dialog trigger to make it act.

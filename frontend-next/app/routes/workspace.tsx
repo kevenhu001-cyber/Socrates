@@ -1,14 +1,13 @@
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
-import { Button as HeroButton } from '@heroui/react/button';
+import { Button as HeroButton, Button as SdkButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
 
-import { useResolvedAppearance } from '../lib/display';
+import { hasLocalColorScheme, useAppearance, useResolvedAppearance } from '../lib/display';
 import { Drawer } from '../ui/Drawer';
 import { Menu } from '../ui/Menu';
 import { Popover } from '../ui/Popover';
 import { Alert } from '../ui/Alert';
 import { TextInput, Input as SdkInput } from '../ui/Fields';
-import { Button as SdkButton } from '@heroui/react/button';
 import { ButtonLink } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import {
@@ -45,7 +44,6 @@ import {
   useLocation,
   useNavigate,
   useNavigationType,
-  useViewTransitionState,
 } from 'react-router';
 import { RouterProvider as AriaRouterProvider } from 'react-aria-components';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
@@ -70,8 +68,8 @@ import { MoveConversation, sidebarProjects } from '../features/workspace/Convers
 import { ApiError, api } from '../lib/api';
 import { platformShortcut } from '../lib/shortcut';
 import { detachPushSubscription, ensureBrowserPush } from '../lib/pushSubscription';
-import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { shouldReduceMotion, useMotionSuppressed } from '../lib/motionPreference';
+
 import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
@@ -159,7 +157,23 @@ const phoneTabs = [
 ];
 const phoneMore = [...navigation, ...secondaryNavigation];
 
+type Translate = ReturnType<typeof useLanguage>;
 type SessionListKey = readonly ['sessions' | 'sessions-archived', string];
+
+function viewTransitionInProgress(): boolean {
+  if (typeof document === 'undefined') return false;
+  try {
+    return document.documentElement.matches(':active-view-transition');
+  } catch {
+    return false;
+  }
+}
+
+function scrollPageKey(pathname: string): string {
+  if (pathname === '/' || pathname.startsWith('/chat/')) return '/chat';
+  if (pathname.startsWith('/learning')) return '/learning';
+  return pathname;
+}
 
 async function optimisticSessionUpdate(
   client: QueryClient,
@@ -252,15 +266,15 @@ function useVisualViewportKeyboard(
          area downward and drag the composer with it; focus growth belongs
          upward, so the bar stays put until the keyboard needs the room. */
       if (visual.scale === 1 && visual.height < document.documentElement.clientHeight * 0.75) {
-        shell.setAttribute('data-keyboard', '');
-      } else shell.removeAttribute('data-keyboard');
+        shell.dataset.keyboard = '';
+      } else delete shell.dataset.keyboard;
     };
     sync();
     visual.addEventListener('resize', sync);
     return () => {
       visual.removeEventListener('resize', sync);
       shell.style.removeProperty('--sc-chat-screen');
-      shell.removeAttribute('data-keyboard');
+      delete shell.dataset.keyboard;
     };
   }, [keyboardAware, shellRef]);
 }
@@ -512,15 +526,10 @@ function useWorkspaceScroll(pathname: string, key: string) {
   const positions = useRef(new Map<string, number>());
   const previous = useRef<string | undefined>(undefined);
   const type = useNavigationType();
-  const transitioning = useViewTransitionState(pathname);
+  const transitioning = viewTransitionInProgress();
   // Chat owns its scrollbox and keeps one composer across home/thread routes.
   // Learning tabs are one page as well: only their panel changes.
-  const page =
-    pathname === '/' || pathname.startsWith('/chat/')
-      ? '/chat'
-      : pathname.startsWith('/learning')
-        ? '/learning'
-        : pathname;
+  const page = scrollPageKey(pathname);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -766,6 +775,7 @@ function Navigation({
   const location = useLocation();
   const reduceMotion = useMotionSuppressed();
   const [historyOpen, setHistoryOpen] = useState(false);
+  const navRef = useRef<HTMLDivElement>(null);
   const historyCloseTimer = useRef<number | undefined>(undefined);
   const historyTriggerRef = useRef<HTMLButtonElement>(null);
   const primaryNavigation = [tutorNavigation, libraryNavigation, pluginNavigation];
@@ -799,6 +809,21 @@ function Navigation({
     onNavigate();
   };
   useEffect(() => () => window.clearTimeout(historyCloseTimer.current), []);
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const handleClick = (event: MouseEvent) => {
+      if (!collapsed || !(event.target instanceof Element)) return;
+      if (
+        event.target.closest('button, a, input, textarea, select, [role="button"], [role="link"]')
+      ) {
+        return;
+      }
+      onToggle();
+    };
+    nav.addEventListener('click', handleClick);
+    return () => nav.removeEventListener('click', handleClick);
+  }, [collapsed, onToggle]);
   // The rail keeps only the glyph, so the row's name moves into a hover tip.
   const rowTip = (label: string, node: ReactElement) => (
     <ActionHint key={label} label={label} side="right" disabled={!collapsed}>
@@ -1061,18 +1086,10 @@ function Navigation({
   }
   return (
     <div
+      ref={navRef}
       className={styles.nav}
       data-workspace-rail
       data-collapsed={collapsed || undefined}
-      onClick={(event) => {
-        if (!collapsed || !(event.target instanceof Element)) return;
-        if (
-          event.target.closest('button, a, input, textarea, select, [role="button"], [role="link"]')
-        ) {
-          return;
-        }
-        onToggle();
-      }}
     >
       {header}
       <div className={styles.navRows}>
@@ -1162,7 +1179,7 @@ function Navigation({
   );
 }
 
-function ActiveStudioDocument({ id }: { id: string }) {
+function ActiveStudioDocument({ id }: Readonly<{ id: string }>) {
   const t = useLanguage();
   const { data } = useQuery({
     queryKey: ['studio', id],
@@ -1783,6 +1800,30 @@ function recentGroup(row: SessionRow, today: number): RecentGroup {
   return 'older';
 }
 
+function groupRecentRows(
+  rows: readonly SessionRow[],
+  byProject: boolean,
+  today: number,
+): Map<string, SessionRow[]> {
+  const groups = new Map<string, SessionRow[]>();
+  for (const row of rows) {
+    const group = byProject && !row.pinned ? row.projectId || 'unsorted' : recentGroup(row, today);
+    const items = groups.get(group);
+    if (items) items.push(row);
+    else groups.set(group, [row]);
+  }
+  return groups;
+}
+
+function recentGroupOrder(byProject: boolean, groups: Map<string, SessionRow[]>): string[] {
+  if (!byProject) return Object.keys(recentLabels);
+  return [
+    'pinned',
+    ...[...groups.keys()].filter((key) => key !== 'pinned' && key !== 'unsorted'),
+    'unsorted',
+  ];
+}
+
 function RecentLoading() {
   const t = useLanguage();
   return (
@@ -1802,6 +1843,7 @@ const projectPreviewLimit = 5;
 
 function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => void }>) {
   const t = useLanguage();
+  const navigate = useNavigate();
   const projects = useQuery(sidebarProjects(user));
   // Folders and Recent share the same paginated history.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -1908,8 +1950,24 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
               className={styles.recentLink}
               to={`/projects/${encodeURIComponent(project.id)}`}
               prefetch="intent"
-              viewTransition
-              onClick={close}
+              onClick={(event) => {
+                if (
+                  event.defaultPrevented ||
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.altKey ||
+                  event.ctrlKey ||
+                  event.shiftKey
+                ) {
+                  close();
+                  return;
+                }
+                event.preventDefault();
+                close();
+                void navigate(`/projects/${encodeURIComponent(project.id)}`, {
+                  viewTransition: true,
+                });
+              }}
               aria-description={
                 chats.length === 0 && sessions.isSuccess
                   ? t({ en: 'No chats yet', zh: '暂无聊天' })
@@ -1970,6 +2028,124 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
   );
 }
 
+function RecentFilters({
+  mobile,
+  filterOpen,
+  filterLabel,
+  query,
+  onQueryChange,
+  allTags,
+  tagFilter,
+  onTagChange,
+  onEscape,
+  t,
+}: Readonly<{
+  mobile: boolean;
+  filterOpen: boolean;
+  filterLabel: string;
+  query: string;
+  onQueryChange: (value: string) => void;
+  allTags: readonly string[];
+  tagFilter: string | null;
+  onTagChange: (tag: string | null) => void;
+  onEscape: () => void;
+  t: Translate;
+}>) {
+  if (mobile || !filterOpen) return null;
+  return (
+    <>
+      <SdkInput
+        type="search"
+        autoFocus
+        value={query}
+        className={styles.recentFilter}
+        aria-label={filterLabel}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && !composingKey(event.nativeEvent)) {
+            event.preventDefault();
+            onEscape();
+          }
+        }}
+        placeholder={filterLabel}
+        onChange={(event) => onQueryChange(event.currentTarget.value)}
+      />
+      {allTags.length > 0 && (
+        <fieldset
+          className="flex items-center flex-wrap"
+          style={{
+            gap: 4,
+            marginBlock: 0,
+            marginInline: 0,
+            marginBlockEnd: 4,
+            padding: 0,
+            border: 0,
+            minInlineSize: 0,
+          }}
+          aria-label={t({ en: 'Filter by tag', zh: '按标签筛选' })}
+        >
+          {allTags.map((tag) => (
+            <HeroButton
+              variant="ghost"
+              size="sm"
+              key={tag}
+              className={styles.filterTag}
+              aria-pressed={tagFilter === tag}
+              onPress={() => onTagChange(tagFilter === tag ? null : tag)}
+            >
+              <span className={styles.recentTitle} title={tag}>
+                {tag}
+              </span>
+            </HeroButton>
+          ))}
+        </fieldset>
+      )}
+    </>
+  );
+}
+
+function RecentFooter({
+  error,
+  hasRows,
+  moreLoaded,
+  hasNextPage,
+  fetchingNextPage,
+  mobile,
+  onRetry,
+  onShowMore,
+  t,
+}: Readonly<{
+  error: boolean;
+  hasRows: boolean;
+  moreLoaded: boolean;
+  hasNextPage: boolean;
+  fetchingNextPage: boolean;
+  mobile: boolean;
+  onRetry: () => void;
+  onShowMore: () => void;
+  t: Translate;
+}>) {
+  if (error && !hasRows) {
+    return (
+      <HeroButton variant="ghost" size="sm" onPress={onRetry}>
+        {t({ en: 'Retry conversations', zh: '重新加载对话' })}
+      </HeroButton>
+    );
+  }
+  if (!moreLoaded && !hasNextPage) return null;
+  return (
+    <HeroButton
+      variant="ghost"
+      size="sm"
+      isPending={fetchingNextPage}
+      className={mobile ? styles.showMore : undefined}
+      onPress={onShowMore}
+    >
+      {fetchingNextPage ? <HeroSpinner size="sm" color="current" /> : null}
+      {t({ en: 'Show more', zh: '显示更多' })}
+    </HeroButton>
+  );
+}
+
 function RecentConversations({
   user,
   close,
@@ -2012,20 +2188,8 @@ function RecentConversations({
     (projects.data?.projects ?? []).map((project) => [project.id, project.name]),
   );
   const today = calendarDay(new Date());
-  const groups = new Map<string, SessionRow[]>();
-  for (const row of visible) {
-    const group = byProject && !row.pinned ? row.projectId || 'unsorted' : recentGroup(row, today);
-    const items = groups.get(group);
-    if (items) items.push(row);
-    else groups.set(group, [row]);
-  }
-  const groupOrder = byProject
-    ? [
-        'pinned',
-        ...[...groups.keys()].filter((key) => key !== 'pinned' && key !== 'unsorted'),
-        'unsorted',
-      ]
-    : Object.keys(recentLabels);
+  const groups = groupRecentRows(visible, byProject, today);
+  const groupOrder = recentGroupOrder(byProject, groups);
   const groupLabel = (key: string) => {
     if (!byProject || key === 'pinned') return t(recentLabels[key as RecentGroup]);
     return key === 'unsorted'
@@ -2081,46 +2245,18 @@ function RecentConversations({
           </div>
         )}
       </div>
-      {!mobile && filterOpen && (
-        <SdkInput
-          type="search"
-          autoFocus
-          value={query}
-          className={styles.recentFilter}
-          aria-label={filterLabel}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && !composingKey(event.nativeEvent)) {
-              event.preventDefault();
-              closeFilter();
-            }
-          }}
-          placeholder={filterLabel}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-        />
-      )}
-      {!mobile && filterOpen && allTags.length > 0 && (
-        <div
-          className="flex items-center flex-wrap"
-          style={{ gap: 4, marginBottom: 4 }}
-          role="group"
-          aria-label={t({ en: 'Filter by tag', zh: '按标签筛选' })}
-        >
-          {allTags.map((tag) => (
-            <HeroButton
-              variant="ghost"
-              size="sm"
-              key={tag}
-              className={styles.filterTag}
-              aria-pressed={tagFilter === tag}
-              onPress={() => setTagFilter(tagFilter === tag ? null : tag)}
-            >
-              <span className={styles.recentTitle} title={tag}>
-                {tag}
-              </span>
-            </HeroButton>
-          ))}
-        </div>
-      )}
+      <RecentFilters
+        mobile={mobile}
+        filterOpen={filterOpen}
+        filterLabel={filterLabel}
+        query={query}
+        onQueryChange={setQuery}
+        allTags={allTags}
+        tagFilter={tagFilter}
+        onTagChange={setTagFilter}
+        onEscape={closeFilter}
+        t={t}
+      />
       {sessions.isPending && <RecentLoading />}
       {byProject && projects.error && (
         <HeroButton variant="ghost" size="sm" onPress={() => void projects.refetch()}>
@@ -2160,27 +2296,20 @@ function RecentConversations({
           {t({ en: 'Your conversations will appear here.', zh: '你的对话会显示在这里。' })}
         </Typography.Paragraph>
       )}
-      {sessions.error && !rows.length ? (
-        <HeroButton variant="ghost" size="sm" onPress={() => void sessions.refetch()}>
-          {t({ en: 'Retry conversations', zh: '重新加载对话' })}
-        </HeroButton>
-      ) : (
-        (moreLoaded || sessions.hasNextPage) && (
-          <HeroButton
-            variant="ghost"
-            size="sm"
-            isPending={sessions.isFetchingNextPage}
-            className={mobile ? styles.showMore : undefined}
-            onPress={() => {
-              if (flatList) setRecentLimit((limit) => limit + 10);
-              if (!moreLoaded) void sessions.fetchNextPage();
-            }}
-          >
-            {sessions.isFetchingNextPage ? <HeroSpinner size="sm" color="current" /> : null}
-            {t({ en: 'Show more', zh: '显示更多' })}
-          </HeroButton>
-        )
-      )}
+      <RecentFooter
+        error={Boolean(sessions.error)}
+        hasRows={rows.length > 0}
+        moreLoaded={moreLoaded}
+        hasNextPage={sessions.hasNextPage}
+        fetchingNextPage={sessions.isFetchingNextPage}
+        mobile={mobile}
+        onRetry={() => void sessions.refetch()}
+        onShowMore={() => {
+          if (flatList) setRecentLimit((limit) => limit + 10);
+          if (!moreLoaded) void sessions.fetchNextPage();
+        }}
+        t={t}
+      />
     </nav>
   );
 }
@@ -2272,7 +2401,7 @@ function RecentLink({
     onSettled: invalidate,
   });
   const undoArchive = () => {
-    (async () => {
+    void (async () => {
       await client.cancelQueries({ queryKey: sessionsKey });
       client.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) =>
         insertRow(old, row),
@@ -2333,7 +2462,7 @@ function RecentLink({
     },
     onError: (error, _input, context) => rollback(error, context?.previous),
     onSuccess: () => {
-      void client.removeQueries({ queryKey: ['conversation', user, row.id] });
+      client.removeQueries({ queryKey: ['conversation', user, row.id] });
     },
     onSettled: invalidate,
   });
@@ -2447,10 +2576,10 @@ function RecentLink({
             variant="ghost"
             size="sm"
             isIconOnly
-            aria-label={t({ en: 'Conversation actions', zh: '对话操作' })}
+            aria-label={`${t({ en: 'Conversation actions', zh: '对话操作' })}: ${baseTitle}`}
             aria-expanded={menuOpened}
             aria-haspopup="menu"
-            render={(attributes) => <button {...attributes} aria-description={baseTitle} />}
+            render={(attributes) => <button {...attributes} />}
           >
             <EllipsisIcon size={16} />
           </SdkButton>
@@ -2616,7 +2745,7 @@ function AccountTriggerContent({
   name: string;
 }>) {
   const words = name.trim().split(/\s+/);
-  const initials = words.length > 1 ? words[0]![0]! + words[words.length - 1]![0]! : name;
+  const initials = words.length > 1 ? words[0]![0]! + words.at(-1)![0]! : name;
   return (
     <>
       {account ? <ProfileAvatar name={initials} size={32} /> : <AccountIcon />}

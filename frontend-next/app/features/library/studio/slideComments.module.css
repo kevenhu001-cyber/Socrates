@@ -95,7 +95,9 @@
 .targets {
   max-block-size: 9rem;
   overflow: auto;
-  padding-block: 0.25rem;
+  margin: 0;
+  padding: 0.25rem 0;
+  border: 0;
 }
 .chip {
   display: inline-flex;
@@ -151,6 +153,7 @@ button.chip {
 }
 .comment p,
 .feedback {
+  display: block;
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

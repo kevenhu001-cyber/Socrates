@@ -209,6 +209,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .authPanel {
-    animation: global(sc-enter) 200ms var(--ease-out) both;
+    animation: var(--sc-anim-enter) 200ms var(--ease-out) both;
   }
 }

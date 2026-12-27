@@ -1,11 +1,10 @@
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
-import { Button as HeroButton } from '@heroui/react/button';
+import { Button, Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
 import { settingFields } from './settingFields';
 import styles from './settings.module.css';
 import { useState } from 'react';
 
-import { Button } from '@heroui/react/button';
 import { Alert } from '../../ui/Alert';
 import { Input, Textarea } from '../../ui/Fields';
 import { Switch } from '../../ui/ChoiceControls';
@@ -167,10 +166,10 @@ export function MemorySettingsSection() {
                     }}
                     key={memory.id}
                   >
-                    <div className="flex flex-col" style={{ gap: 4, ...{ flex: 1, minWidth: 0 } }}>
+                    <div className="flex flex-col" style={{ gap: 4, flex: 1, minWidth: 0 }}>
                       <Typography.Paragraph
                         size="sm"
-                        style={{ ...{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }}
+                        style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
                         id={`memory-${memory.id}`}
                       >
                         {memory.text}

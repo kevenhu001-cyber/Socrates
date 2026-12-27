@@ -356,7 +356,7 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .detail {
-    animation: global(sc-enter) 200ms var(--ease-out) both;
+    animation: var(--sc-anim-enter) 200ms var(--ease-out) both;
   }
   .rowAction.rowAction:not(:disabled) {
     transition:

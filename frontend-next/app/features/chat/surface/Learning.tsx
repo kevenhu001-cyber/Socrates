@@ -1,16 +1,15 @@
 import { Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
 
-import { Button } from '@heroui/react/button';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
   useState,
-  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from 'react';
@@ -74,12 +73,12 @@ function Frame({
   label,
   title,
   children,
-}: {
+}: Readonly<{
   kind: string;
   label: string;
   title?: string;
   children: ReactNode;
-}) {
+}>) {
   return (
     <div className={styles.surfaceLearn} data-learn-kind={kind}>
       <div className={styles.surfaceLearnHead}>
@@ -95,7 +94,7 @@ function Frame({
   );
 }
 
-function Quiz({ card }: { card: LearningUiNode }) {
+function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
   const t = useLanguage();
   const strings = useStrings();
   const sessionId = useContext(SessionIdContext);
@@ -104,8 +103,8 @@ function Quiz({ card }: { card: LearningUiNode }) {
   const [state, dispatch] = useReducer(quizReducer, initialQuizState);
   const [recordState, setRecordState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const savedMistakeId = useRef<string | null>(null);
-  const choices = useRef<HTMLDivElement>(null);
-  const feedback = useRef<HTMLDivElement>(null);
+  const choices = useRef<HTMLFieldSetElement>(null);
+  const feedback = useRef<HTMLFieldSetElement>(null);
   const pendingFocus = useRef<'feedback' | 'choices' | null>(null);
   const key = useMemo(() => parseAnswerKey(card.correct), [card.correct]);
   const options = card.options ?? [];
@@ -173,8 +172,8 @@ function Quiz({ card }: { card: LearningUiNode }) {
      affordance shadcn's questionnaire exposes as ChoiceShortcut. Keys are read
      from the group only, so typing in the composer or an editor never reaches
      a card; modifiers and IME composition are ignored. */
-  const pickByKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (answered || event.nativeEvent.isComposing) return;
+  const pickByKey = (event: globalThis.KeyboardEvent) => {
+    if (answered || event.isComposing) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const typed = event.key.toLowerCase();
     const index = /^[1-9]$/.test(typed) ? Number(typed) - 1 : -1;
@@ -183,7 +182,8 @@ function Quiz({ card }: { card: LearningUiNode }) {
     if (!option) return;
     event.preventDefault();
     pick(option.letter);
-    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-letter]');
+    const buttons = choices.current?.querySelectorAll<HTMLButtonElement>('button[data-letter]');
+    if (!buttons) return;
     for (const button of buttons) {
       if (button.dataset.letter === option.letter) {
         button.focus();
@@ -191,6 +191,17 @@ function Quiz({ card }: { card: LearningUiNode }) {
       }
     }
   };
+  const pickByKeyRef = useRef(pickByKey);
+  useLayoutEffect(() => {
+    pickByKeyRef.current = pickByKey;
+  });
+  useEffect(() => {
+    const node = choices.current;
+    if (!node) return;
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => pickByKeyRef.current(event);
+    node.addEventListener('keydown', handleKeyDown);
+    return () => node.removeEventListener('keydown', handleKeyDown);
+  }, []);
   function tSaveLabel(kind: 'saving' | 'saved' | 'failed' | 'retry') {
     return {
       saving: t({ en: 'Saving to Mistake Book…', zh: '正在保存到错题本…' }),
@@ -211,12 +222,10 @@ function Quiz({ card }: { card: LearningUiNode }) {
           {strings.quizMulti}
         </Typography.Paragraph>
       )}
-      <div
+      <fieldset
         ref={choices}
         className={styles.surfaceLearnOptions}
-        role="group"
         aria-label={t({ en: 'Answer choices', zh: '选项' })}
-        onKeyDown={pickByKey}
       >
         {options.map((option) => {
           const mark = quizOptionMark(option.letter, state, key);
@@ -251,7 +260,7 @@ function Quiz({ card }: { card: LearningUiNode }) {
             </div>
           );
         })}
-      </div>
+      </fieldset>
       {!answered && (key.length > 0 || multi) && (
         <div
           className={['flex items-center flex-wrap', styles.surfaceLearnActions]
@@ -271,16 +280,15 @@ function Quiz({ card }: { card: LearningUiNode }) {
         </div>
       )}
       {answered && (
-        <div
+        <fieldset
           ref={feedback}
           className={styles.surfaceLearnFeedback}
-          role="group"
           aria-label={t({ en: 'Answer feedback', zh: '答题反馈' })}
           tabIndex={-1}
         >
           {(state.verdict === 'correct' || state.verdict === 'incorrect') && (
             <div className={styles.surfaceLearnOutcome}>
-              <div className={styles.surfaceLearnVerdict} role="status">
+              <output className={styles.surfaceLearnVerdict}>
                 <Typography.Paragraph
                   size="sm"
                   className={state.verdict === 'correct' ? 'text-success' : 'text-danger'}
@@ -290,9 +298,9 @@ function Quiz({ card }: { card: LearningUiNode }) {
                 <Typography.Paragraph size="sm">
                   {strings.quizAnswerIs.replace('{answer}', formatAnswerKey(key))}
                 </Typography.Paragraph>
-              </div>
+              </output>
               {state.verdict === 'incorrect' && (
-                <Button
+                <HeroButton
                   size="sm"
                   variant="secondary"
                   className={styles.surfaceLearnAction}
@@ -302,7 +310,7 @@ function Quiz({ card }: { card: LearningUiNode }) {
                   }}
                 >
                   {strings.quizRetry}
-                </Button>
+                </HeroButton>
               )}
             </div>
           )}
@@ -315,17 +323,21 @@ function Quiz({ card }: { card: LearningUiNode }) {
             </div>
           )}
           {recordState === 'saving' && (
-            <Typography.Paragraph size="xs" color="muted" role="status">
-              {tSaveLabel('saving')}
-            </Typography.Paragraph>
+            <output className={styles.surfaceLearnStatus}>
+              <Typography.Paragraph size="xs" color="muted">
+                {tSaveLabel('saving')}
+              </Typography.Paragraph>
+            </output>
           )}
           {recordState === 'saved' && (
-            <Typography.Paragraph size="xs" color="muted" role="status">
-              {tSaveLabel('saved')}
-            </Typography.Paragraph>
+            <output className={styles.surfaceLearnStatus}>
+              <Typography.Paragraph size="xs" color="muted">
+                {tSaveLabel('saved')}
+              </Typography.Paragraph>
+            </output>
           )}
           {recordState === 'failed' && (
-            <div className="flex items-center flex-wrap" style={{ gap: 6 }} role="status">
+            <output className="flex items-center flex-wrap" style={{ gap: 6 }}>
               <Typography.Paragraph size="xs" color="muted">
                 {tSaveLabel('failed')}
               </Typography.Paragraph>
@@ -337,15 +349,15 @@ function Quiz({ card }: { card: LearningUiNode }) {
               >
                 {tSaveLabel('retry')}
               </HeroButton>
-            </div>
+            </output>
           )}
-        </div>
+        </fieldset>
       )}
     </Frame>
   );
 }
 
-function Flashcard({ card }: { card: LearningUiNode }) {
+function Flashcard({ card }: Readonly<{ card: LearningUiNode }>) {
   const strings = useStrings();
   const [turns, setTurns] = useState(0);
   const back = turns % 2 === 1;
@@ -396,7 +408,7 @@ function Flashcard({ card }: { card: LearningUiNode }) {
   );
 }
 
-function Practice({ card }: { card: LearningUiNode }) {
+function Practice({ card }: Readonly<{ card: LearningUiNode }>) {
   const strings = useStrings();
   const hints = hintLevels({ hint: card.hint, hints: card.hints });
   const [shown, setShown] = useState(0);
@@ -409,7 +421,7 @@ function Practice({ card }: { card: LearningUiNode }) {
         </div>
       )}
       {hints.slice(0, shown).map((hint, index) => (
-        <div key={index} className={styles.surfaceLearnNote}>
+        <div key={hint} className={styles.surfaceLearnNote}>
           <Typography.Paragraph size="xs" color="muted">
             {strings.hintLevel.replace('{n}', String(index + 1))}
           </Typography.Paragraph>
@@ -454,7 +466,7 @@ function Practice({ card }: { card: LearningUiNode }) {
   );
 }
 
-function Example({ card }: { card: LearningUiNode }) {
+function Example({ card }: Readonly<{ card: LearningUiNode }>) {
   const strings = useStrings();
   const hints = hintLevels({ hint: card.hint, hints: card.hints });
   const [solutionOpen, setSolutionOpen] = useState(false);
@@ -466,7 +478,7 @@ function Example({ card }: { card: LearningUiNode }) {
         </div>
       )}
       {hints.map((hint, index) => (
-        <div key={index} className={styles.surfaceLearnNote}>
+        <div key={hint} className={styles.surfaceLearnNote}>
           <Typography.Paragraph size="xs" color="muted">
             {strings.hintLevel.replace('{n}', String(index + 1))}
           </Typography.Paragraph>
@@ -497,7 +509,7 @@ function Example({ card }: { card: LearningUiNode }) {
   );
 }
 
-function Proof({ card }: { card: LearningUiNode }) {
+function Proof({ card }: Readonly<{ card: LearningUiNode }>) {
   const strings = useStrings();
   const [open, setOpen] = useState(false);
   return (
@@ -522,25 +534,28 @@ function Proof({ card }: { card: LearningUiNode }) {
   );
 }
 
-function Derivation({ card }: { card: LearningUiNode }) {
+function Derivation({ card }: Readonly<{ card: LearningUiNode }>) {
   const strings = useStrings();
   const body = card.body ?? '';
   /* A body the model already numbered or bulleted carries its own steps; the
      card's badges would number them a second time. */
-  const numbered = /^\s*(?:\d+[.)]|[-*])\s+\S/m.test(body);
+  const numbered = /^[ \t]*(?:\d+[.)]|[-*])[ \t]+\S/m.test(body);
   const steps = numbered ? [] : splitDerivationSteps(body);
   return (
     <Frame kind="derivation" label={strings.label.derivation} title={card.title}>
       {steps.length > 1 ? (
         <ol className={styles.surfaceLearnSteps}>
-          {steps.map((step, index) => (
-            <li key={index}>
-              <span className={styles.surfaceStepIndex}>{index + 1}</span>
-              <div className={styles.surfaceLearnBody}>
-                <RichText text={derivationStepSource(step)} />
-              </div>
-            </li>
-          ))}
+          {steps.map((step, index) => {
+            const source = derivationStepSource(step);
+            return (
+              <li key={source}>
+                <span className={styles.surfaceStepIndex}>{index + 1}</span>
+                <div className={styles.surfaceLearnBody}>
+                  <RichText text={source} />
+                </div>
+              </li>
+            );
+          })}
         </ol>
       ) : (
         <div className={styles.surfaceLearnBody}>
@@ -551,7 +566,7 @@ function Derivation({ card }: { card: LearningUiNode }) {
   );
 }
 
-export function LearningCard({ card }: { card: LearningUiNode }) {
+export function LearningCard({ card }: Readonly<{ card: LearningUiNode }>) {
   const strings = useStrings();
   switch (card.kind) {
     case 'quiz':
@@ -603,7 +618,7 @@ export function LearningCard({ card }: { card: LearningUiNode }) {
   }
 }
 
-export default function Learning({ node }: { node: IntelligentUiNode }) {
+export default function Learning({ node }: Readonly<{ node: IntelligentUiNode }>) {
   const t = useLanguage();
   const card = useMemo(() => {
     const normalized = normalizeLearningUiNode(node);
@@ -623,8 +638,21 @@ export default function Learning({ node }: { node: IntelligentUiNode }) {
  *  parser already normalizes those blocks; map them onto the same
  *  LearningUiNode the native cards use so stored conversations keep their
  *  interactive quizzes instead of dead slot placeholders. */
+function theoremStatement(parsed: {
+  statement: string;
+  proofBody?: string;
+  proofTitle?: string;
+}): string {
+  if (!parsed.proofBody) return parsed.statement;
+  return `${parsed.statement}\n\n**${parsed.proofTitle || 'Proof'}.** ${parsed.proofBody}`;
+}
+
+function scaffoldLearningId(block: ScaffoldBlock, index: number): string {
+  return block.slotId || `scaffold-${index}`;
+}
+
 export function scaffoldToLearningNode(block: ScaffoldBlock, index: number): LearningUiNode | null {
-  const id = block.slotId || `scaffold-${index}`;
+  const id = scaffoldLearningId(block, index);
   const base = { id, type: 'learning' as const };
   switch (block.kind) {
     case 'quiz': {
@@ -634,9 +662,9 @@ export function scaffoldToLearningNode(block: ScaffoldBlock, index: number): Lea
         kind: 'quiz',
         q: parsed.q,
         options: parsed.options,
-        ...(parsed.correct ? { correct: parsed.correct } : {}),
-        ...(parsed.multi ? { multi: true } : {}),
-        ...(parsed.explanation ? { explanation: parsed.explanation } : {}),
+        correct: parsed.correct ?? undefined,
+        multi: parsed.multi,
+        explanation: parsed.explanation,
       };
     }
     case 'practice': {
@@ -646,9 +674,9 @@ export function scaffoldToLearningNode(block: ScaffoldBlock, index: number): Lea
         kind: 'practice',
         title: parsed.title,
         problem: parsed.problem,
-        ...(parsed.hint ? { hint: parsed.hint } : {}),
-        ...(parsed.hints ? { hints: parsed.hints } : {}),
-        ...(parsed.solution ? { solution: parsed.solution } : {}),
+        hint: parsed.hint,
+        hints: parsed.hints,
+        solution: parsed.solution,
       };
     }
     case 'example': {
@@ -659,7 +687,7 @@ export function scaffoldToLearningNode(block: ScaffoldBlock, index: number): Lea
         title: parsed.title,
         problem: parsed.problem,
         solution: parsed.solution,
-        ...(parsed.hints ? { hints: parsed.hints } : {}),
+        hints: parsed.hints,
       };
     }
     case 'definition':
@@ -678,9 +706,7 @@ export function scaffoldToLearningNode(block: ScaffoldBlock, index: number): Lea
         ...base,
         kind: 'theorem',
         title: parsed.title,
-        statement: parsed.proofBody
-          ? `${parsed.statement}\n\n**${parsed.proofTitle || 'Proof'}.** ${parsed.proofBody}`
-          : parsed.statement,
+        statement: theoremStatement(parsed),
       };
     }
     case 'key-point':

@@ -41,13 +41,13 @@ function ConceptBranch({
   related,
   branchRef,
   onSelect,
-}: {
+}: Readonly<{
   node: TopicMindMapNode;
   selected: boolean;
   related: boolean;
   branchRef: (element: HTMLButtonElement | null) => void;
   onSelect: () => void;
-}) {
+}>) {
   const t = useLanguage();
   const label = node.nodeName || t({ en: 'Untitled concept', zh: '未命名知识点' });
   return (
@@ -77,12 +77,12 @@ export function TopicMindMap({
   nodes,
   onPractice,
   onEvidence,
-}: {
+}: Readonly<{
   title: string;
   nodes: TopicMindMapNode[];
   onPractice: (node: TopicMindMapNode) => void;
   onEvidence: (node: TopicMindMapNode, button: HTMLButtonElement) => void;
-}) {
+}>) {
   const t = useLanguage();
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const mapKey = `${title}\u0000${nodes.map((node) => node.nodeName ?? '').join('\u0001')}`;
@@ -93,6 +93,13 @@ export function TopicMindMap({
     nodes.find((node) => (node.nodeName ?? '') === (selectedName ?? '')) ?? nodes[0] ?? null;
   const selectedLabel = selected?.nodeName || t({ en: 'Untitled concept', zh: '未命名知识点' });
   const selectedKey = (selected?.nodeName ?? '').trim().toLocaleLowerCase();
+  const masteryText =
+    selected && selected.confidenceScore > 0
+      ? t({
+          en: `Mastery ${selected.confidenceScore}/5`,
+          zh: `掌握 ${selected.confidenceScore}/5`,
+        })
+      : '';
 
   const relations = useMemo(() => {
     if (!selected) return [];
@@ -109,8 +116,10 @@ export function TopicMindMap({
       )
       .filter((relation) => {
         const relationKey =
-          [relation.source, relation.target].sort().join('⇔').toLocaleLowerCase() +
-          `:${relation.relation.toLocaleLowerCase()}`;
+          [relation.source, relation.target]
+            .sort((left, right) => left.localeCompare(right))
+            .join('⇔')
+            .toLocaleLowerCase() + `:${relation.relation.toLocaleLowerCase()}`;
         if (seen.has(relationKey)) return false;
         seen.add(relationKey);
         return true;
@@ -131,7 +140,7 @@ export function TopicMindMap({
   const left = nodes.filter((_, index) => index % 2 === 0);
   const right = nodes.filter((_, index) => index % 2 === 1);
   const mastered = nodes.filter((node) => node.status === 'internalized').length;
-  const mapRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<HTMLFieldSetElement | null>(null);
   const centerRef = useRef<HTMLDivElement | null>(null);
   const branchRefs = useRef(new Map<string, HTMLButtonElement>());
   const [connectors, setConnectors] = useState<string[]>([]);
@@ -205,10 +214,9 @@ export function TopicMindMap({
   return (
     <div className={styles.root}>
       <div className={styles.board}>
-        <div
+        <fieldset
           ref={mapRef}
           className={styles.map}
-          role="group"
           aria-label={t({
             en: `Mind map for ${title}`,
             zh: `「${title}」主题思维导图`,
@@ -242,7 +250,7 @@ export function TopicMindMap({
               {right.map((node) => renderBranch(node, 'right'))}
             </div>
           )}
-        </div>
+        </fieldset>
 
         {selected && (
           <div
@@ -257,9 +265,7 @@ export function TopicMindMap({
               </h3>
               <span className={styles.detailMeta}>
                 {statusLabel(selected.status, t)}
-                {selected.confidenceScore > 0
-                  ? ` · ${t({ en: `Mastery ${selected.confidenceScore}/5`, zh: `掌握 ${selected.confidenceScore}/5` })}`
-                  : ''}
+                {masteryText ? ` · ${masteryText}` : ''}
               </span>
             </div>
             {(selected.definition || selected.systemNote) && (
@@ -280,9 +286,8 @@ export function TopicMindMap({
               </p>
             )}
             {relations.length > 0 && (
-              <div
+              <ul
                 className={styles.relations}
-                role="list"
                 aria-label={t({ en: 'Concept relationships', zh: '概念关联' })}
               >
                 {relations.map((relation, index) => {
@@ -291,10 +296,9 @@ export function TopicMindMap({
                   const otherKey = sourceKey === selectedKey ? targetKey : sourceKey;
                   const other = nodeByKey.get(otherKey);
                   return (
-                    <div
+                    <li
                       key={`${relation.source}:${relation.target}:${relation.relation}:${index}`}
                       className={styles.relation}
-                      role="listitem"
                     >
                       <button
                         type="button"
@@ -321,10 +325,10 @@ export function TopicMindMap({
                           <RichText inline text={relation.why} />
                         </span>
                       </button>
-                    </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             )}
             <div className={styles.detailActions}>
               <HeroButton

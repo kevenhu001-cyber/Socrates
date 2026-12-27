@@ -1,15 +1,14 @@
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
-import { Button as HeroButton } from '@heroui/react/button';
+import { Button, Button as HeroButton } from '@heroui/react/button';
 import { Link as HeroLink } from '@heroui/react/link';
 import { useAui } from '@assistant-ui/react';
 
 import { Alert } from '../../ui/Alert';
 import { Textarea } from '../../ui/Fields';
-import { Button } from '@heroui/react/button';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ResearchJob as Job, ResearchJobEvent, ResearchSourceLink } from '@socrates/contracts';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api } from '../../lib/api';
 import { useLanguage, type Localized } from '../../lib/language';
 import { ResearchIcon } from '../../ui/icons';
@@ -46,7 +45,7 @@ function updateJobs(current: Jobs | undefined, data: JobResponse): Jobs {
   return { jobs: [data.job, ...(data.previous ? [data.previous] : []), ...remaining] };
 }
 
-export function ResearchReportActions({ text }: { text: string }) {
+export function ResearchReportActions({ text }: Readonly<{ text: string }>) {
   const t = useLanguage();
   const { composer } = useAui();
   const ask = () => {
@@ -88,7 +87,7 @@ function ReportLoading() {
   );
 }
 
-function Report({ job, userId }: { job: Job; userId: string }) {
+function Report({ job, userId }: Readonly<{ job: Job; userId: string }>) {
   const t = useLanguage();
   const result = useQuery({
     queryKey: ['research-result', userId, job.id],
@@ -195,7 +194,7 @@ function useResearchEvents(job: Job, { userId, sessionId }: SessionScope, watch:
   return events;
 }
 
-function InterruptedSources({ job, userId }: { job: Job; userId: string }) {
+function InterruptedSources({ job, userId }: Readonly<{ job: Job; userId: string }>) {
   const t = useLanguage();
   const [open, setOpen] = useState(false);
   const links = useQuery({
@@ -205,45 +204,254 @@ function InterruptedSources({ job, userId }: { job: Job; userId: string }) {
     enabled: open,
     retry: false,
   });
+  let content: ReactNode = null;
+  if (open) {
+    if (links.isPending) {
+      content = (
+        <output className={styles.hint}>
+          {t({ en: 'Loading sources…', zh: '正在加载来源…' })}
+        </output>
+      );
+    } else if (links.isError) {
+      content = (
+        <div className={outcome.actions}>
+          <p className={styles.hint} role="alert">
+            {t({ en: 'Could not load sources.', zh: '无法加载来源。' })}
+          </p>
+          <HeroButton variant="ghost" size="sm" onPress={() => void links.refetch()}>
+            {t({ en: 'Retry loading sources', zh: '重新加载来源' })}
+          </HeroButton>
+        </div>
+      );
+    } else if (links.data.sources.length) {
+      content = (
+        <ul className={styles.sourceLinks}>
+          {links.data.sources.map((source) => (
+            <li key={source.url}>
+              <HeroLink href={source.url} target="_blank" rel="noopener noreferrer">
+                {source.title}
+              </HeroLink>
+              <span className={styles.hint}>
+                {source.status === 'read'
+                  ? t({ en: 'Page read', zh: '已读取页面' })
+                  : t({ en: 'Found', zh: '已找到' })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      );
+    } else {
+      content = (
+        <p className={styles.hint}>
+          {t({ en: 'No source links were saved.', zh: '没有保存来源链接。' })}
+        </p>
+      );
+    }
+  }
   return (
     <div className={styles.sources}>
       <HeroButton variant="ghost" size="sm" aria-expanded={open} onPress={() => setOpen(!open)}>
         {t({ en: 'Sources collected', zh: '已收集的来源' })}
       </HeroButton>
-      {open &&
-        (links.isPending ? (
-          <p className={styles.hint} role="status">
-            {t({ en: 'Loading sources…', zh: '正在加载来源…' })}
-          </p>
-        ) : links.isError ? (
-          <div className={outcome.actions}>
-            <p className={styles.hint} role="alert">
-              {t({ en: 'Could not load sources.', zh: '无法加载来源。' })}
-            </p>
-            <HeroButton variant="ghost" size="sm" onPress={() => void links.refetch()}>
-              {t({ en: 'Retry loading sources', zh: '重新加载来源' })}
-            </HeroButton>
-          </div>
-        ) : links.data.sources.length ? (
-          <ul className={styles.sourceLinks}>
-            {links.data.sources.map((source) => (
-              <li key={source.url}>
-                <HeroLink href={source.url} target="_blank" rel="noopener noreferrer">
-                  {source.title}
-                </HeroLink>
-                <span className={styles.hint}>
-                  {source.status === 'read'
-                    ? t({ en: 'Page read', zh: '已读取页面' })
-                    : t({ en: 'Found', zh: '已找到' })}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className={styles.hint}>
-            {t({ en: 'No source links were saved.', zh: '没有保存来源链接。' })}
-          </p>
+      {content}
+    </div>
+  );
+}
+
+function stageLabel(current: ResearchJobEvent | undefined, job: Job, t: ReturnType<typeof useLanguage>) {
+  if (current?.stage === 'planning' && job.plan.length) {
+    return t({ en: 'Plan ready', zh: '计划已拟定' });
+  }
+  if (current) return t(stageLabels[current.stage]);
+  return t(jobLabels[job.status]);
+}
+
+function jobTraceStatus(job: Job) {
+  if (job.status === 'failed') return 'error';
+  return active(job) ? 'running' : undefined;
+}
+
+function progressText(job: Job, t: ReturnType<typeof useLanguage>) {
+  const parts: string[] = [];
+  if (job.searched > 0) {
+    parts.push(
+      t({
+        en: `${job.searched} ${job.searched === 1 ? 'search' : 'searches'}`,
+        zh: `${job.searched} 次检索`,
+      }),
+    );
+  }
+  if (job.sourceCount > 0) {
+    parts.push(
+      t({
+        en: `${job.sourceCount} ${job.sourceCount === 1 ? 'source' : 'sources'}`,
+        zh: `${job.sourceCount} 个来源`,
+      }),
+    );
+  }
+  return parts.join(' · ');
+}
+
+function showSources(job: Job, latest: boolean, open: boolean, retryable: boolean) {
+  return (latest || open) && retryable && (job.searched > 0 || job.sourceCount > 0);
+}
+
+function showResult(
+  job: Job,
+  latest: boolean,
+  open: boolean,
+  retryable: boolean,
+  hasActionError: boolean,
+) {
+  return (
+    (latest || open) && (job.error || hasActionError || retryable || job.status === 'succeeded')
+  );
+}
+
+function ResearchStopButton({
+  pending,
+  cancelling,
+  onCancel,
+  buttonRef,
+}: Readonly<{
+  pending: boolean;
+  cancelling: boolean;
+  onCancel: () => void;
+  buttonRef: RefObject<HTMLButtonElement | null>;
+}>) {
+  const t = useLanguage();
+  return (
+    <Button
+      ref={buttonRef}
+      className={styles.stop}
+      size="md"
+      variant="ghost"
+      aria-label={t({ en: 'Stop research', zh: '停止调研' })}
+      aria-disabled={pending}
+      isPending={cancelling}
+      onClick={() => {
+        if (!pending) onCancel();
+      }}
+      render={(attributes) => <button {...attributes} inert={false} />}
+    >
+      {cancelling ? <HeroSpinner size="sm" color="current" /> : null}
+      {t({ en: 'Stop', zh: '停止' })}
+    </Button>
+  );
+}
+
+function ResearchPlan({ steps }: Readonly<{ steps: string[] }>) {
+  const t = useLanguage();
+  return (
+    <Trace>
+      <strong className={styles.label}>{t({ en: 'Research plan', zh: '调研计划' })}</strong>
+      <ol className={styles.steps}>
+        {steps.map((step) => (
+          <li key={step}>
+            <TraceLine>{step}</TraceLine>
+          </li>
         ))}
+      </ol>
+    </Trace>
+  );
+}
+
+function EarlierActivity({ events }: Readonly<{ events: ResearchJobEvent[] }>) {
+  const t = useLanguage();
+  return (
+    <Trace>
+      <strong className={styles.label}>{t({ en: 'Earlier activity', zh: '此前活动' })}</strong>
+      <ul className={styles.events}>
+        {events.map((event) => (
+          <li key={event.sequence}>
+            <TraceLine>{t(stageLabels[event.stage] ?? jobLabels[event.status])}</TraceLine>
+          </li>
+        ))}
+      </ul>
+    </Trace>
+  );
+}
+
+function FocusForm({
+  focus,
+  onFocusChange,
+  pending,
+  refining,
+  onRefine,
+}: Readonly<{
+  focus: string;
+  onFocusChange: (focus: string) => void;
+  pending: boolean;
+  refining: boolean;
+  onRefine: () => void;
+}>) {
+  const t = useLanguage();
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (focus.trim() && !pending) onRefine();
+      }}
+    >
+      <Textarea
+        autoFocus
+        disabled={pending}
+        label={t({ en: 'New research focus', zh: '新的调研重点' })}
+        value={focus}
+        onChange={(event) => onFocusChange(event.currentTarget.value)}
+        minRows={2}
+        autosize
+        maxLength={600}
+      />
+      <p className={styles.hint}>
+        {t({
+          en: 'This stops the current job and starts a new one with your instructions.',
+          zh: '应用会停止当前任务，按这个重点重新调研。',
+        })}
+      </p>
+      <HeroButton type="submit" isDisabled={!focus.trim() || pending} isPending={refining}>
+        {refining ? <HeroSpinner size="sm" color="current" /> : null}
+        {t({ en: 'Apply and restart', zh: '应用并重启调研' })}
+      </HeroButton>
+    </form>
+  );
+}
+
+function ResearchResult({
+  job,
+  actionError,
+  retryable,
+  pending,
+  onRetry,
+  userId,
+}: Readonly<{
+  job: Job;
+  actionError?: Error | null;
+  retryable: boolean;
+  pending: boolean;
+  onRetry: () => void;
+  userId: string;
+}>) {
+  const t = useLanguage();
+  return (
+    <div className={styles.result}>
+      {job.error && (
+        <Alert color="red" role="alert">
+          {job.error}
+        </Alert>
+      )}
+      {actionError && (
+        <Alert color="red" role="alert">
+          {actionError.message}
+        </Alert>
+      )}
+      {retryable && (
+        <HeroButton variant="secondary" isPending={pending} onPress={onRetry}>
+          {pending ? <HeroSpinner size="sm" color="current" /> : null}
+          {t({ en: 'Retry research', zh: '重试调研' })}
+        </HeroButton>
+      )}
+      {job.status === 'succeeded' && <Report job={job} userId={userId} />}
     </div>
   );
 }
@@ -252,11 +460,11 @@ function ResearchCard({
   job,
   scope,
   latest = false,
-}: {
+}: Readonly<{
   job: Job;
   scope: SessionScope;
   latest?: boolean;
-}) {
+}>) {
   const t = useLanguage();
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -283,34 +491,20 @@ function ResearchCard({
   });
   const lastEvent = events.at(-1);
   const current = lastEvent && lastEvent.sequence >= job.eventSequence ? lastEvent : undefined;
-  const stage =
-    current?.stage === 'planning' && job.plan.length
-      ? t({ en: 'Plan ready', zh: '计划已拟定' })
-      : t((current && stageLabels[current.stage]) || jobLabels[job.status]);
-  const earlier = open ? events.slice(0, current ? -1 : undefined).reverse() : [];
-  const progress = [
-    job.searched > 0 &&
-      t({
-        en: `${job.searched} ${job.searched === 1 ? 'search' : 'searches'}`,
-        zh: `${job.searched} 次检索`,
-      }),
-    job.sourceCount > 0 &&
-      t({
-        en: `${job.sourceCount} ${job.sourceCount === 1 ? 'source' : 'sources'}`,
-        zh: `${job.sourceCount} 个来源`,
-      }),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const stage = stageLabel(current, job, t);
+  let earlier: ResearchJobEvent[] = [];
+  if (open) {
+    earlier = current ? events.slice(0, -1) : [...events];
+    earlier.reverse();
+  }
+  const progress = progressText(job, t);
   const retryable = job.status === 'failed' || job.status === 'cancelled';
   return (
     <Trace className={styles.job}>
       <TraceCollapsible open={open} onOpenChange={setOpen}>
         <div className={styles.header}>
           <TraceCollapsibleTrigger className={styles.toggle} ref={trigger}>
-            <TraceLine
-              status={job.status === 'failed' ? 'error' : active(job) ? 'running' : undefined}
-            >
+            <TraceLine status={jobTraceStatus(job)}>
               <TraceIcon>
                 <ResearchIcon size={16} />
               </TraceIcon>
@@ -319,24 +513,12 @@ function ResearchCard({
             </TraceLine>
           </TraceCollapsibleTrigger>
           {live && (latest || open) && (
-            <Button
-              ref={stop}
-              className={styles.stop}
-              size="md"
-              variant="ghost"
-              aria-label={t({ en: 'Stop research', zh: '停止调研' })}
-              aria-disabled={action.isPending}
-              isPending={action.isPending && action.variables === 'cancel'}
-              onClick={() => {
-                if (!action.isPending) action.mutate('cancel');
-              }}
-              render={(attributes) => <button {...attributes} inert={false} />}
-            >
-              {action.isPending && action.variables === 'cancel' ? (
-                <HeroSpinner size="sm" color="current" />
-              ) : null}
-              {t({ en: 'Stop', zh: '停止' })}
-            </Button>
+            <ResearchStopButton
+              pending={action.isPending}
+              cancelling={action.isPending && action.variables === 'cancel'}
+              onCancel={() => action.mutate('cancel')}
+              buttonRef={stop}
+            />
           )}
         </div>
         <TraceCollapsibleContent className={styles.detail}>
@@ -348,36 +530,8 @@ function ResearchCard({
               </p>
             )}
             {/* Plan is the proposed sequence; Task is the recorded activity. */}
-            {job.plan.length > 0 && (
-              <Trace>
-                <strong className={styles.label}>
-                  {t({ en: 'Research plan', zh: '调研计划' })}
-                </strong>
-                <ol className={styles.steps}>
-                  {job.plan.map((step, index) => (
-                    <li key={index}>
-                      <TraceLine>{step}</TraceLine>
-                    </li>
-                  ))}
-                </ol>
-              </Trace>
-            )}
-            {earlier.length > 0 && (
-              <Trace>
-                <strong className={styles.label}>
-                  {t({ en: 'Earlier activity', zh: '此前活动' })}
-                </strong>
-                <ul className={styles.events}>
-                  {earlier.map((event) => (
-                    <li key={event.sequence}>
-                      <TraceLine>
-                        {t(stageLabels[event.stage] ?? jobLabels[event.status])}
-                      </TraceLine>
-                    </li>
-                  ))}
-                </ul>
-              </Trace>
-            )}
+            {job.plan.length > 0 && <ResearchPlan steps={job.plan} />}
+            {earlier.length > 0 && <EarlierActivity events={earlier} />}
             {progress && <p className={styles.hint}>{progress}</p>}
             {live && (
               <div className={outcome.actions}>
@@ -392,72 +546,30 @@ function ResearchCard({
               </div>
             )}
             {live && editing && (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (focus.trim() && !action.isPending) action.mutate('refine');
-                }}
-              >
-                <Textarea
-                  autoFocus
-                  disabled={action.isPending}
-                  label={t({ en: 'New research focus', zh: '新的调研重点' })}
-                  value={focus}
-                  onChange={(event) => setFocus(event.currentTarget.value)}
-                  minRows={2}
-                  autosize
-                  maxLength={600}
-                />
-                <p className={styles.hint}>
-                  {t({
-                    en: 'This stops the current job and starts a new one with your instructions.',
-                    zh: '应用会停止当前任务，按这个重点重新调研。',
-                  })}
-                </p>
-                <HeroButton
-                  type="submit"
-                  isDisabled={!focus.trim() || action.isPending}
-                  isPending={action.isPending && action.variables === 'refine'}
-                >
-                  {action.isPending && action.variables === 'refine' ? (
-                    <HeroSpinner size="sm" color="current" />
-                  ) : null}
-                  {t({ en: 'Apply and restart', zh: '应用并重启调研' })}
-                </HeroButton>
-              </form>
+              <FocusForm
+                focus={focus}
+                onFocusChange={setFocus}
+                pending={action.isPending}
+                refining={action.isPending && action.variables === 'refine'}
+                onRefine={() => action.mutate('refine')}
+              />
             )}
           </div>
         </TraceCollapsibleContent>
       </TraceCollapsible>
-      {(latest || open) && retryable && (job.searched > 0 || job.sourceCount > 0) && (
+      {showSources(job, latest, open, retryable) && (
         <InterruptedSources job={job} userId={scope.userId} />
       )}
-      {(latest || open) &&
-        (job.error || action.error || retryable || job.status === 'succeeded') && (
-          <div className={styles.result}>
-            {job.error && (
-              <Alert color="red" role="alert">
-                {job.error}
-              </Alert>
-            )}
-            {action.error && (
-              <Alert color="red" role="alert">
-                {action.error.message}
-              </Alert>
-            )}
-            {retryable && (
-              <HeroButton
-                variant="secondary"
-                isPending={action.isPending}
-                onPress={() => action.mutate('retry')}
-              >
-                {action.isPending ? <HeroSpinner size="sm" color="current" /> : null}
-                {t({ en: 'Retry research', zh: '重试调研' })}
-              </HeroButton>
-            )}
-            {job.status === 'succeeded' && <Report job={job} userId={scope.userId} />}
-          </div>
-        )}
+      {showResult(job, latest, open, retryable, Boolean(action.error)) && (
+        <ResearchResult
+          job={job}
+          actionError={action.error}
+          retryable={retryable}
+          pending={action.isPending}
+          onRetry={() => action.mutate('retry')}
+          userId={scope.userId}
+        />
+      )}
     </Trace>
   );
 }

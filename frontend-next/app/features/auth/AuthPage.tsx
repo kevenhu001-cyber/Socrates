@@ -9,7 +9,7 @@ import { Input } from '../../ui/Fields';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrandMark } from '../../ui/BrandMark';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type RefObject, type SubmitEvent } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { api } from '../../lib/api';
 import { detachPushSubscription } from '../../lib/pushSubscription';
@@ -38,6 +38,31 @@ const GATED_ROUTES = new Set([
   'send-code',
 ]);
 
+function focusTargetFor(
+  mode: AuthMode,
+  hasEmail: boolean,
+  refs: {
+    email: HTMLInputElement | null;
+    password: HTMLInputElement | null;
+    emailCode: HTMLInputElement | null;
+    mfaCode: HTMLInputElement | null;
+  },
+) {
+  switch (mode) {
+    case 'password':
+    case 'register':
+      return hasEmail ? (refs.password ?? refs.email) : refs.email;
+    case 'code':
+      return hasEmail ? (refs.emailCode ?? refs.email) : refs.email;
+    case 'reset':
+      return refs.password;
+    case 'mfa':
+      return refs.mfaCode;
+    default:
+      return refs.email;
+  }
+}
+
 export default function AuthPage() {
   const t = useLanguage();
   const account = useAccount();
@@ -47,7 +72,7 @@ export default function AuthPage() {
   const androidCallback = location.pathname === ANDROID_CALLBACK_PATH;
   const resetToken = parameters.get('reset_token');
   const verifyToken = parameters.get('token');
-  const oauthError = parameters.get('oauth_error') ?? parameters.get('error');
+  const oauthError = parameters.get('oauth_error') ?? parameters.get('error') ?? undefined;
   const target = safeReturnPath(parameters.get('next'));
   const nativeRequest = parseNativeLoginRequest(parameters);
   const nativeLogin = nativeRequest !== null;
@@ -188,20 +213,12 @@ export default function AuthPage() {
     if (verifyToken) return;
     const frame = window.requestAnimationFrame(() => {
       const hasEmail = Boolean(emailInput.current?.value.trim());
-      const target =
-        mode === 'password' || mode === 'register'
-          ? hasEmail
-            ? (passwordInput.current ?? emailInput.current)
-            : emailInput.current
-          : mode === 'code'
-            ? hasEmail
-              ? (emailCodeInput.current ?? emailInput.current)
-              : emailInput.current
-            : mode === 'reset'
-              ? passwordInput.current
-              : mode === 'mfa'
-                ? mfaCodeInput.current
-                : emailInput.current;
+      const target = focusTargetFor(mode, hasEmail, {
+        email: emailInput.current,
+        password: passwordInput.current,
+        emailCode: emailCodeInput.current,
+        mfaCode: mfaCodeInput.current,
+      });
       target?.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
@@ -282,60 +299,15 @@ export default function AuthPage() {
 
   if (account.data && nativeLogin) {
     return (
-      <div className={styles.page}>
-        <header className={styles.header}>
-          <span className={styles.brand}>
-            <BrandMark size={28} />
-            Socrates
-          </span>
-        </header>
-        <main className={styles.main}>
-          <Card className={styles.authPanel} aria-live="polite">
-            <div className={styles.intro}>
-              <h1 className={styles.title}>
-                {t({ en: 'Sign in to Socrates Android', zh: '登录 Socrates Android' })}
-              </h1>
-              <p className={styles.subtitle}>
-                {t({
-                  en: `Use the current web account (${account.data.email}) to sign in to the Android app. Continue only if you just started sign-in from that app.`,
-                  zh: `将使用当前网页账号（${account.data.email}）登录 Android 应用。仅当你刚从该应用发起登录时才继续。`,
-                })}
-              </p>
-            </div>
-            {androidHandoff.error && (
-              <Alert
-                color="danger"
-                description={t({
-                  en: 'Could not return to the Android app. Start sign-in again from Android.',
-                  zh: '无法返回 Android 应用。请从 Android 应用重新发起登录。',
-                })}
-              />
-            )}
-            <HeroButton
-              size="lg"
-              fullWidth
-              isPending={androidHandoff.isPending}
-              onPress={() => androidHandoff.mutate(nativeRequest)}
-            >
-              {androidHandoff.isPending ? <HeroSpinner size="sm" color="current" /> : null}
-              {t({ en: 'Continue in Android', zh: '继续登录 Android' })}
-            </HeroButton>
-            <HeroButton
-              variant="secondary"
-              size="lg"
-              fullWidth
-              isPending={switchNativeAccount.isPending}
-              onPress={() => switchNativeAccount.mutate()}
-            >
-              {switchNativeAccount.isPending ? <HeroSpinner size="sm" color="current" /> : null}
-              {t({ en: 'Use another account', zh: '使用其他账号' })}
-            </HeroButton>
-            {switchNativeAccount.error && (
-              <Alert color="danger" description={switchNativeAccount.error.message} />
-            )}
-          </Card>
-        </main>
-      </div>
+      <NativeHandoffCard
+        email={account.data.email}
+        handoffPending={androidHandoff.isPending}
+        handoffError={androidHandoff.error}
+        onContinue={() => androidHandoff.mutate(nativeRequest)}
+        switching={switchNativeAccount.isPending}
+        switchError={switchNativeAccount.error}
+        onSwitchAccount={() => switchNativeAccount.mutate()}
+      />
     );
   }
 
@@ -348,10 +320,12 @@ export default function AuthPage() {
     setMode(next);
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const data = Object.fromEntries(Array.from(form, ([key, value]) => [key, String(value)]));
+    const data = Object.fromEntries(
+      Array.from(form, ([key, value]) => [key, typeof value === 'string' ? value : value.name]),
+    );
     const routes: Record<AuthMode, string> = {
       password: 'login',
       code: 'login-with-code',
@@ -387,10 +361,7 @@ export default function AuthPage() {
     turnstileRef.current?.reset();
   }
 
-  const showOAuth = mode === 'password' || mode === 'register';
   const errorMessage = action.error?.message ?? oauthError;
-  const emailVisible = mode !== 'reset' && mode !== 'mfa';
-  const passwordVisible = mode === 'password' || mode === 'register' || mode === 'reset';
 
   return (
     <div className={styles.page}>
@@ -407,234 +378,462 @@ export default function AuthPage() {
       <main className={styles.main}>
         <Card className={styles.authPanel} aria-labelledby="auth-title">
           {verifyToken ? (
-            <>
-              <div className={styles.intro}>
-                <h1 className={styles.title} id="auth-title">
-                  {t({ en: 'Email verification', zh: '邮箱验证' })}
-                </h1>
-                <p className={styles.subtitle} role="status">
-                  {verification.isPending
-                    ? t({ en: 'Verifying your email…', zh: '正在验证邮箱…' })
-                    : (verification.error?.message ??
-                      t({ en: 'Email verified.', zh: '邮箱已验证。' }))}
-                </p>
-              </div>
-              <Link className={styles.textButton} to="/sign-in">
-                {t({ en: 'Back to sign in', zh: '返回登录' })}
-              </Link>
-            </>
+            <VerificationPanel
+              pending={verification.isPending}
+              errorMessage={verification.error?.message}
+            />
           ) : (
-            <>
-              <div className={styles.intro}>
-                <h1 className={styles.title} id="auth-title">
-                  {headings[mode]}
-                </h1>
-                {subtitles[mode] && <p className={styles.subtitle}>{subtitles[mode]}</p>}
-              </div>
-
-              {errorMessage && <Alert color="danger" description={errorMessage} />}
-              {notice && <Alert color="info" description={notice} />}
-
-              {showOAuth && (
-                <>
-                  <div className={styles.oauthList}>
-                    {providers.data?.github !== false && (
-                      <ButtonLink href={githubStart} variant="secondary" size="lg" fullWidth>
-                        <span className={styles.providerIcon} aria-hidden="true">
-                          <span className={styles.githubMark} />
-                        </span>
-                        {t({ en: 'Continue with GitHub', zh: '使用 GitHub 登录' })}
-                      </ButtonLink>
-                    )}
-                    {providers.data?.google !== false && (
-                      <ButtonLink href={googleStart} variant="secondary" size="lg" fullWidth>
-                        <span className={styles.providerIcon} aria-hidden="true">
-                          <GoogleMark />
-                        </span>
-                        {t({ en: 'Continue with Google', zh: '使用 Google 登录' })}
-                      </ButtonLink>
-                    )}
-                  </div>
-                  <div className={styles.divider} aria-hidden="true">
-                    <span>{t({ en: 'or', zh: '或' })}</span>
-                  </div>
-                </>
-              )}
-
-              <form onSubmit={submit} className={styles.credentials}>
-                {emailVisible && (
-                  <Input
-                    label={t({ en: 'Email', zh: '邮箱' })}
-                    ref={emailInput}
-                    variant="secondary"
-                    name="email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.currentTarget.value)}
-                  />
-                )}
-                {passwordVisible && (
-                  <Input
-                    label={t({ en: 'Password', zh: '密码' })}
-                    ref={passwordInput}
-                    variant="secondary"
-                    name="password"
-                    type="password"
-                    required
-                    autoComplete={mode === 'password' ? 'current-password' : 'new-password'}
-                  />
-                )}
-                {mode === 'mfa' && (
-                  <Input
-                    label={t({ en: 'Authentication code', zh: '验证码' })}
-                    ref={mfaCodeInput}
-                    variant="secondary"
-                    name="code"
-                    required
-                    inputMode="text"
-                    autoComplete="one-time-code"
-                  />
-                )}
-                {mode === 'code' && (
-                  <div className={styles.codeRow}>
-                    <Input
-                      label={t({ en: 'Email code', zh: '邮箱验证码' })}
-                      ref={emailCodeInput}
-                      variant="secondary"
-                      name="code"
-                      required
-                      inputMode="text"
-                      autoCapitalize="characters"
-                      spellCheck={false}
-                      maxLength={8}
-                      autoComplete="one-time-code"
-                    />
-                    <HeroButton
-                      variant="secondary"
-                      size="lg"
-                      type="button"
-                      isPending={action.isPending}
-                      onPress={sendEmailCode}
-                    >
-                      {action.isPending ? <HeroSpinner size="sm" color="current" /> : null}
-                      {t({ en: 'Send code', zh: '发送验证码' })}
-                    </HeroButton>
-                  </div>
-                )}
-                {mode !== 'mfa' && mode !== 'reset' && <TurnstileWidget ref={turnstileRef} />}
-                <HeroButton
-                  size="lg"
-                  fullWidth
-                  className={styles.primaryAction}
-                  type="submit"
-                  isPending={action.isPending}
-                >
-                  {action.isPending ? <HeroSpinner size="sm" color="current" /> : null}
-                  {submitLabels[mode]}
-                </HeroButton>
-              </form>
-
-              {mode === 'password' && webauthnSupported() && (
-                <HeroButton
-                  variant="ghost"
-                  size="lg"
-                  type="button"
-                  fullWidth
-                  isPending={passkeyBusy}
-                  onPress={() => void passkeyLogin()}
-                >
-                  {passkeyBusy ? <HeroSpinner size="sm" color="current" /> : null}
-                  {t({ en: 'Sign in with a passkey', zh: '使用通行密钥登录' })}
-                </HeroButton>
-              )}
-
-              <div className={styles.authLinks}>
-                {mode === 'password' && (
-                  <>
-                    <HeroButton
-                      variant="ghost"
-                      type="button"
-                      size="sm"
-                      onPress={() => openMode('code')}
-                    >
-                      {headings.code}
-                    </HeroButton>
-                    <HeroButton
-                      variant="ghost"
-                      type="button"
-                      size="sm"
-                      onPress={() => openMode('forgot')}
-                    >
-                      {headings.forgot}
-                    </HeroButton>
-                  </>
-                )}
-                {mode !== 'password' && mode !== 'reset' && mode !== 'mfa' && (
-                  <HeroButton
-                    variant="ghost"
-                    type="button"
-                    size="sm"
-                    onPress={() => openMode('password')}
-                  >
-                    {t({ en: 'Back to password sign-in', zh: '返回密码登录' })}
-                  </HeroButton>
-                )}
-                {mode === 'mfa' && (
-                  <HeroButton
-                    variant="ghost"
-                    type="button"
-                    size="sm"
-                    onPress={() => openMode('password')}
-                  >
-                    {t({ en: 'Start over', zh: '重新开始' })}
-                  </HeroButton>
-                )}
-              </div>
-
-              {mode === 'password' ? (
-                <p className={styles.switchMode}>
-                  {t({ en: "Don't have an account? ", zh: '没有账户？' })}
-                  <HeroButton
-                    variant="ghost"
-                    type="button"
-                    size="sm"
-                    onPress={() => openMode('register')}
-                  >
-                    {t({ en: 'Create one', zh: '创建账户' })}
-                  </HeroButton>
-                </p>
-              ) : mode === 'register' ? (
-                <p className={styles.switchMode}>
-                  {t({ en: 'Already have an account? ', zh: '已有账户？' })}
-                  <HeroButton
-                    variant="ghost"
-                    type="button"
-                    size="sm"
-                    onPress={() => openMode('password')}
-                  >
-                    {t({ en: 'Sign in', zh: '登录' })}
-                  </HeroButton>
-                </p>
-              ) : null}
-
-              <p className={styles.agreement}>
-                {t({ en: 'Read our ', zh: '请阅读 Socrates 的' })}
-                <a href="https://topodrive.top/terms">
-                  {t({ en: 'Terms of service', zh: '服务条款' })}
-                </a>
-                {t({ en: ' and ', zh: '与' })}
-                <a href="https://topodrive.top/privacy">
-                  {t({ en: 'Privacy policy', zh: '隐私政策' })}
-                </a>
-                {t({ en: '.', zh: '。' })}
-              </p>
-            </>
+            <AuthEntry
+              mode={mode}
+              heading={headings[mode]}
+              subtitle={subtitles[mode]}
+              errorMessage={errorMessage}
+              notice={notice}
+              providers={providers.data}
+              githubStart={githubStart}
+              googleStart={googleStart}
+              email={email}
+              onEmailChange={setEmail}
+              emailInput={emailInput}
+              passwordInput={passwordInput}
+              emailCodeInput={emailCodeInput}
+              mfaCodeInput={mfaCodeInput}
+              turnstileRef={turnstileRef}
+              pending={action.isPending}
+              submitLabel={submitLabels[mode]}
+              onSendEmailCode={sendEmailCode}
+              onSubmit={submit}
+              passkeyBusy={passkeyBusy}
+              onPasskeyLogin={passkeyLogin}
+              onOpenMode={openMode}
+            />
           )}
         </Card>
       </main>
     </div>
+  );
+}
+
+function VerificationPanel({
+  pending,
+  errorMessage,
+}: Readonly<{ pending: boolean; errorMessage?: string }>) {
+  const t = useLanguage();
+  return (
+    <>
+      <div className={styles.intro}>
+        <h1 className={styles.title} id="auth-title">
+          {t({ en: 'Email verification', zh: '邮箱验证' })}
+        </h1>
+        <output className={styles.subtitle}>
+          {pending
+            ? t({ en: 'Verifying your email…', zh: '正在验证邮箱…' })
+            : (errorMessage ?? t({ en: 'Email verified.', zh: '邮箱已验证。' }))}
+        </output>
+      </div>
+      <Link className={styles.textButton} to="/sign-in">
+        {t({ en: 'Back to sign in', zh: '返回登录' })}
+      </Link>
+    </>
+  );
+}
+
+function NativeHandoffCard({
+  email,
+  handoffPending,
+  handoffError,
+  onContinue,
+  switching,
+  switchError,
+  onSwitchAccount,
+}: Readonly<{
+  email: string;
+  handoffPending: boolean;
+  handoffError: Error | null;
+  onContinue: () => void;
+  switching: boolean;
+  switchError: Error | null;
+  onSwitchAccount: () => void;
+}>) {
+  const t = useLanguage();
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <span className={styles.brand}>
+          <BrandMark size={28} />
+          Socrates
+        </span>
+      </header>
+      <main className={styles.main}>
+        <Card className={styles.authPanel} aria-live="polite">
+          <div className={styles.intro}>
+            <h1 className={styles.title}>
+              {t({ en: 'Sign in to Socrates Android', zh: '登录 Socrates Android' })}
+            </h1>
+            <p className={styles.subtitle}>
+              {t({
+                en: `Use the current web account (${email}) to sign in to the Android app. Continue only if you just started sign-in from that app.`,
+                zh: `将使用当前网页账号（${email}）登录 Android 应用。仅当你刚从该应用发起登录时才继续。`,
+              })}
+            </p>
+          </div>
+          {handoffError && (
+            <Alert
+              color="danger"
+              description={t({
+                en: 'Could not return to the Android app. Start sign-in again from Android.',
+                zh: '无法返回 Android 应用。请从 Android 应用重新发起登录。',
+              })}
+            />
+          )}
+          <HeroButton size="lg" fullWidth isPending={handoffPending} onPress={onContinue}>
+            {handoffPending ? <HeroSpinner size="sm" color="current" /> : null}
+            {t({ en: 'Continue in Android', zh: '继续登录 Android' })}
+          </HeroButton>
+          <HeroButton
+            variant="secondary"
+            size="lg"
+            fullWidth
+            isPending={switching}
+            onPress={onSwitchAccount}
+          >
+            {switching ? <HeroSpinner size="sm" color="current" /> : null}
+            {t({ en: 'Use another account', zh: '使用其他账号' })}
+          </HeroButton>
+          {switchError && <Alert color="danger" description={switchError.message} />}
+        </Card>
+      </main>
+    </div>
+  );
+}
+
+function OAuthSection({
+  providers,
+  githubStart,
+  googleStart,
+}: Readonly<{
+  providers?: OAuthProviders;
+  githubStart: string;
+  googleStart: string;
+}>) {
+  const t = useLanguage();
+  return (
+    <>
+      <div className={styles.oauthList}>
+        {providers?.github !== false && (
+          <ButtonLink href={githubStart} variant="secondary" size="lg" fullWidth>
+            <span className={styles.providerIcon} aria-hidden="true">
+              <span className={styles.githubMark} />
+            </span>
+            {t({ en: 'Continue with GitHub', zh: '使用 GitHub 登录' })}
+          </ButtonLink>
+        )}
+        {providers?.google !== false && (
+          <ButtonLink href={googleStart} variant="secondary" size="lg" fullWidth>
+            <span className={styles.providerIcon} aria-hidden="true">
+              <GoogleMark />
+            </span>
+            {t({ en: 'Continue with Google', zh: '使用 Google 登录' })}
+          </ButtonLink>
+        )}
+      </div>
+      <div className={styles.divider} aria-hidden="true">
+        <span>{t({ en: 'or', zh: '或' })}</span>
+      </div>
+    </>
+  );
+}
+
+function CredentialsForm({
+  mode,
+  email,
+  onEmailChange,
+  emailInput,
+  passwordInput,
+  emailCodeInput,
+  mfaCodeInput,
+  turnstileRef,
+  pending,
+  submitLabel,
+  onSendEmailCode,
+  onSubmit,
+}: Readonly<{
+  mode: AuthMode;
+  email: string;
+  onEmailChange: (email: string) => void;
+  emailInput: RefObject<HTMLInputElement | null>;
+  passwordInput: RefObject<HTMLInputElement | null>;
+  emailCodeInput: RefObject<HTMLInputElement | null>;
+  mfaCodeInput: RefObject<HTMLInputElement | null>;
+  turnstileRef: RefObject<TurnstileHandle | null>;
+  pending: boolean;
+  submitLabel: string;
+  onSendEmailCode: () => void;
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
+}>) {
+  const t = useLanguage();
+  const emailVisible = mode !== 'reset' && mode !== 'mfa';
+  const passwordVisible = mode === 'password' || mode === 'register' || mode === 'reset';
+  return (
+    <form onSubmit={onSubmit} className={styles.credentials}>
+      {emailVisible && (
+        <Input
+          label={t({ en: 'Email', zh: '邮箱' })}
+          ref={emailInput}
+          variant="secondary"
+          name="email"
+          type="email"
+          required
+          autoComplete="email"
+          value={email}
+          onChange={(event) => onEmailChange(event.currentTarget.value)}
+        />
+      )}
+      {passwordVisible && (
+        <Input
+          label={t({ en: 'Password', zh: '密码' })}
+          ref={passwordInput}
+          variant="secondary"
+          name="password"
+          type="password"
+          required
+          autoComplete={mode === 'password' ? 'current-password' : 'new-password'}
+        />
+      )}
+      {mode === 'mfa' && (
+        <Input
+          label={t({ en: 'Authentication code', zh: '验证码' })}
+          ref={mfaCodeInput}
+          variant="secondary"
+          name="code"
+          required
+          inputMode="text"
+          autoComplete="one-time-code"
+        />
+      )}
+      {mode === 'code' && (
+        <div className={styles.codeRow}>
+          <Input
+            label={t({ en: 'Email code', zh: '邮箱验证码' })}
+            ref={emailCodeInput}
+            variant="secondary"
+            name="code"
+            required
+            inputMode="text"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={8}
+            autoComplete="one-time-code"
+          />
+          <HeroButton
+            variant="secondary"
+            size="lg"
+            type="button"
+            isPending={pending}
+            onPress={onSendEmailCode}
+          >
+            {pending ? <HeroSpinner size="sm" color="current" /> : null}
+            {t({ en: 'Send code', zh: '发送验证码' })}
+          </HeroButton>
+        </div>
+      )}
+      {mode !== 'mfa' && mode !== 'reset' && <TurnstileWidget ref={turnstileRef} />}
+      <HeroButton
+        size="lg"
+        fullWidth
+        className={styles.primaryAction}
+        type="submit"
+        isPending={pending}
+      >
+        {pending ? <HeroSpinner size="sm" color="current" /> : null}
+        {submitLabel}
+      </HeroButton>
+    </form>
+  );
+}
+
+function SwitchMode({
+  mode,
+  onOpenMode,
+}: Readonly<{ mode: AuthMode; onOpenMode: (mode: AuthMode) => void }>) {
+  const t = useLanguage();
+  if (mode === 'password') {
+    return (
+      <p className={styles.switchMode}>
+        {t({ en: "Don't have an account? ", zh: '没有账户？' })}
+        <HeroButton variant="ghost" type="button" size="sm" onPress={() => onOpenMode('register')}>
+          {t({ en: 'Create one', zh: '创建账户' })}
+        </HeroButton>
+      </p>
+    );
+  }
+  if (mode === 'register') {
+    return (
+      <p className={styles.switchMode}>
+        {t({ en: 'Already have an account? ', zh: '已有账户？' })}
+        <HeroButton variant="ghost" type="button" size="sm" onPress={() => onOpenMode('password')}>
+          {t({ en: 'Sign in', zh: '登录' })}
+        </HeroButton>
+      </p>
+    );
+  }
+  return null;
+}
+
+function AuthLinks({
+  mode,
+  headingCode,
+  headingForgot,
+  onOpenMode,
+}: Readonly<{
+  mode: AuthMode;
+  headingCode: string;
+  headingForgot: string;
+  onOpenMode: (mode: AuthMode) => void;
+}>) {
+  const t = useLanguage();
+  return (
+    <>
+      <div className={styles.authLinks}>
+        {mode === 'password' && (
+          <>
+            <HeroButton variant="ghost" type="button" size="sm" onPress={() => onOpenMode('code')}>
+              {headingCode}
+            </HeroButton>
+            <HeroButton variant="ghost" type="button" size="sm" onPress={() => onOpenMode('forgot')}>
+              {headingForgot}
+            </HeroButton>
+          </>
+        )}
+        {mode !== 'password' && mode !== 'reset' && mode !== 'mfa' && (
+          <HeroButton variant="ghost" type="button" size="sm" onPress={() => onOpenMode('password')}>
+            {t({ en: 'Back to password sign-in', zh: '返回密码登录' })}
+          </HeroButton>
+        )}
+        {mode === 'mfa' && (
+          <HeroButton variant="ghost" type="button" size="sm" onPress={() => onOpenMode('password')}>
+            {t({ en: 'Start over', zh: '重新开始' })}
+          </HeroButton>
+        )}
+      </div>
+      <SwitchMode mode={mode} onOpenMode={onOpenMode} />
+    </>
+  );
+}
+
+function AuthEntry({
+  mode,
+  heading,
+  subtitle,
+  errorMessage,
+  notice,
+  providers,
+  githubStart,
+  googleStart,
+  email,
+  onEmailChange,
+  emailInput,
+  passwordInput,
+  emailCodeInput,
+  mfaCodeInput,
+  turnstileRef,
+  pending,
+  submitLabel,
+  onSendEmailCode,
+  onSubmit,
+  passkeyBusy,
+  onPasskeyLogin,
+  onOpenMode,
+}: Readonly<{
+  mode: AuthMode;
+  heading: string;
+  subtitle?: string;
+  errorMessage?: string;
+  notice: string;
+  providers?: OAuthProviders;
+  githubStart: string;
+  googleStart: string;
+  email: string;
+  onEmailChange: (email: string) => void;
+  emailInput: RefObject<HTMLInputElement | null>;
+  passwordInput: RefObject<HTMLInputElement | null>;
+  emailCodeInput: RefObject<HTMLInputElement | null>;
+  mfaCodeInput: RefObject<HTMLInputElement | null>;
+  turnstileRef: RefObject<TurnstileHandle | null>;
+  pending: boolean;
+  submitLabel: string;
+  onSendEmailCode: () => void;
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
+  passkeyBusy: boolean;
+  onPasskeyLogin: () => Promise<void>;
+  onOpenMode: (mode: AuthMode) => void;
+}>) {
+  const t = useLanguage();
+  const showOAuth = mode === 'password' || mode === 'register';
+  return (
+    <>
+      <div className={styles.intro}>
+        <h1 className={styles.title} id="auth-title">
+          {heading}
+        </h1>
+        {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
+      </div>
+
+      {errorMessage && <Alert color="danger" description={errorMessage} />}
+      {notice && <Alert color="info" description={notice} />}
+
+      {showOAuth && (
+        <OAuthSection providers={providers} githubStart={githubStart} googleStart={googleStart} />
+      )}
+
+      <CredentialsForm
+        mode={mode}
+        email={email}
+        onEmailChange={onEmailChange}
+        emailInput={emailInput}
+        passwordInput={passwordInput}
+        emailCodeInput={emailCodeInput}
+        mfaCodeInput={mfaCodeInput}
+        turnstileRef={turnstileRef}
+        pending={pending}
+        submitLabel={submitLabel}
+        onSendEmailCode={onSendEmailCode}
+        onSubmit={onSubmit}
+      />
+
+      {mode === 'password' && webauthnSupported() && (
+        <HeroButton
+          variant="ghost"
+          size="lg"
+          type="button"
+          fullWidth
+          isPending={passkeyBusy}
+          onPress={() => void onPasskeyLogin()}
+        >
+          {passkeyBusy ? <HeroSpinner size="sm" color="current" /> : null}
+          {t({ en: 'Sign in with a passkey', zh: '使用通行密钥登录' })}
+        </HeroButton>
+      )}
+
+      <AuthLinks
+        mode={mode}
+        headingCode={t({ en: 'Sign in with email code', zh: '使用邮箱验证码登录' })}
+        headingForgot={t({ en: 'Recover your password', zh: '找回密码' })}
+        onOpenMode={onOpenMode}
+      />
+
+      <p className={styles.agreement}>
+        {t({ en: 'Read our ', zh: '请阅读 Socrates 的' })}
+        <a href="https://topodrive.top/terms">
+          {t({ en: 'Terms of service', zh: '服务条款' })}
+        </a>
+        {t({ en: ' and ', zh: '与' })}
+        <a href="https://topodrive.top/privacy">
+          {t({ en: 'Privacy policy', zh: '隐私政策' })}
+        </a>
+        {t({ en: '.', zh: '。' })}
+      </p>
+    </>
   );
 }
 

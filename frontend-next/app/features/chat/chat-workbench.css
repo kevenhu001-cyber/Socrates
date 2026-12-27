@@ -9,7 +9,13 @@
   min-height: 0;
 }
 .chatFrame[data-canvas='workspace'] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, min(var(--sc-workbench-width), 40%));
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(47%, var(--sc-workbench-width) + 6rem));
+}
+.chatFrame[data-canvas='workspace-expanded'] {
+  grid-template-columns: minmax(0, 0px) minmax(0, 1fr);
+}
+.chatFrame[data-canvas='workspace-expanded'] .thread {
+  visibility: hidden;
 }
 .chatFrame[data-canvas='draft'] {
   grid-template-columns: minmax(0, 1fr) minmax(0, min(29rem, 48%));
@@ -121,7 +127,7 @@
     animation-play-state: paused;
   }
   .historyStage:has(.historyOverlay[aria-hidden='true']) > .historyContent {
-    animation: global(sc-fade-in) 200ms var(--ease-out);
+    animation: var(--sc-anim-fade-in) 200ms var(--ease-out);
   }
   .message[data-fresh] .markdown :global(.katex),
   .message[data-fresh] .surface {
@@ -278,6 +284,7 @@
     --greeting-size: 1.875rem;
     --greeting-leading: 1.2;
     max-width: 100%;
+    transition: opacity 150ms var(--ease-out);
   }
   .homeTitle {
     max-width: 100%;
@@ -290,10 +297,6 @@
       visibility: hidden;
     }
   }
-  .homeGreeting {
-    transition: opacity 150ms var(--ease-out);
-  }
-
   .thread:has(.composerIconButton[aria-expanded='true']) .homeGreeting {
     opacity: 0;
   }

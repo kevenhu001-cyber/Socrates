@@ -24,7 +24,7 @@ import { formatDate, formatNumber, percent, readErrorMessage } from './settings.
 import styles from './settings.module.css';
 import type { AccountUser } from './settings.types';
 
-function DisplayNameForm({ user }: { user: AccountUser }) {
+function DisplayNameForm({ user }: Readonly<{ user: AccountUser }>) {
   const t = useLanguage();
   const updateProfile = useUpdateProfileMutation();
   const [draft, setDraft] = useState<string | null>(null);
@@ -71,14 +71,6 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
               updateProfile.mutate({ displayName: trimmed }, { onSuccess: finishEditing });
             }
           }}
-          onKeyDown={(event) => {
-            if (
-              event.key === 'Escape' &&
-              !event.nativeEvent.isComposing &&
-              !updateProfile.isPending
-            )
-              finishEditing();
-          }}
         >
           <TextInput
             autoFocus
@@ -89,6 +81,14 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
             maxLength={50}
             disabled={updateProfile.isPending}
             onChange={(event) => setDraft(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (
+                event.key === 'Escape' &&
+                !event.nativeEvent.isComposing &&
+                !updateProfile.isPending
+              )
+                finishEditing();
+            }}
           />
           <HeroButton
             variant="ghost"
@@ -119,15 +119,15 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
         </form>
       )}
       {updateProfile.isSuccess && (
-        <span role="status" className={styles.srOnly}>
+        <output className={styles.srOnly}>
           {t({ en: 'Display name saved.', zh: '显示名称已保存。' })}
-        </span>
+        </output>
       )}
     </PreferenceRow>
   );
 }
 
-function UsageSection({ enabled }: { enabled: boolean }) {
+function UsageSection({ enabled }: Readonly<{ enabled: boolean }>) {
   const t = useLanguage();
   const usage = useAccountUsageQuery(enabled);
   if (!enabled) return null;
@@ -281,6 +281,12 @@ export function AccountSettingsSection() {
   const user = account.data.user;
   const tierLabel = user.tier ? user.tier.charAt(0).toUpperCase() + user.tier.slice(1) : '—';
   const isGuest = user.isGuest;
+  let emailDescription: string | undefined;
+  if (user.email) {
+    emailDescription = user.verifiedAt
+      ? t({ en: 'Verified email address.', zh: '邮箱地址已验证。' })
+      : t({ en: 'Email address not verified.', zh: '邮箱地址尚未验证。' });
+  }
 
   return (
     <div className={styles.accountSettings}>
@@ -310,16 +316,7 @@ export function AccountSettingsSection() {
           ) : (
             <DisplayNameForm key={user.id} user={user} />
           )}
-          <PreferenceRow
-            title={t(settingFields.email.label)}
-            description={
-              user.email
-                ? user.verifiedAt
-                  ? t({ en: 'Verified email address.', zh: '邮箱地址已验证。' })
-                  : t({ en: 'Email address not verified.', zh: '邮箱地址尚未验证。' })
-                : undefined
-            }
-          >
+          <PreferenceRow title={t(settingFields.email.label)} description={emailDescription}>
             <span className={styles.detailValue}>{user.email || '—'}</span>
           </PreferenceRow>
           <PreferenceRow title={t(settingFields.planTier.label)}>
@@ -359,9 +356,9 @@ export function AccountSettingsSection() {
             </PreferenceRow>
           )}
           {passwordNotice && (
-            <p className={styles.status} role="status">
+            <output className={styles.status}>
               {t({ en: 'Password changed.', zh: '密码已更改。' })}
-            </p>
+            </output>
           )}
           <PreferenceRow
             title={t(settingFields.twoFactorAuthentication.label)}

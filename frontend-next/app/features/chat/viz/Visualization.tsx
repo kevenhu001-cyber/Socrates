@@ -125,6 +125,25 @@ function hasChartData(spec: VizSpec) {
   return Array.isArray(payload.series) && payload.series.length > 0;
 }
 
+function ChartAnnouncement({
+  selectionReadout,
+  announcement,
+}: Readonly<{ selectionReadout: boolean; announcement: string }>) {
+  if (!selectionReadout) {
+    return (
+      <span className="sr-only" aria-live="polite">
+        {announcement}
+      </span>
+    );
+  }
+  if (!announcement) return null;
+  return (
+    <div className={figureStyles.chartSelectionReadout} aria-live="polite">
+      {announcement}
+    </div>
+  );
+}
+
 function Chart({
   spec,
   height,
@@ -411,7 +430,7 @@ export function ChartStage({
       const hit: NavSelection = best;
       const prior = selected.current;
       applySelection(
-        prior && prior.series === hit.series && prior.point === hit.point ? null : hit,
+        prior?.series === hit.series && prior?.point === hit.point ? null : hit,
       );
     };
     const zr = chart.getZr();
@@ -443,18 +462,9 @@ export function ChartStage({
           })}
         </span>
       )}
-      {keyboard &&
-        (selectionReadout ? (
-          announcement ? (
-            <div className={figureStyles.chartSelectionReadout} aria-live="polite">
-              {announcement}
-            </div>
-          ) : null
-        ) : (
-          <span className="sr-only" aria-live="polite">
-            {announcement}
-          </span>
-        ))}
+      {keyboard && (
+        <ChartAnnouncement selectionReadout={selectionReadout} announcement={announcement} />
+      )}
       {phase === 'ready' && spec.template === 'function' && chart && functionPlot && (
         <FunctionReadout chart={chart} dark={dark} normalized={functionPlot} />
       )}
@@ -665,9 +675,9 @@ function handleSandboxMessage(
     )
       return;
     const html = labelMathHtml(data.source, 'mathml');
-    frame.current?.contentWindow?.postMessage(
+    frame.current?.contentWindow?.postMessage( // NOSONAR: an opaque sandbox origin has no serialized target origin; this exact contentWindow is the only recipient.
       { type: 'socrates-viz-math-result', id: data.id, html: html ?? '' },
-      '*', // NOSONAR: an opaque sandbox origin has no serialized target origin; this exact contentWindow is the only recipient.
+      '*',
     );
     return;
   }
@@ -998,7 +1008,7 @@ function exportSvgFigure(content: HTMLElement, kind: VisualizationRendererKind, 
     const source = overlay.previousElementSibling;
     if (source?.localName === 'text') {
       (source as SVGTextElement).style.opacity =
-        overlay.getAttribute('data-viz-source-opacity') ?? '';
+        (overlay as SVGElement).dataset.vizSourceOpacity ?? '';
     }
     overlay.remove();
   }

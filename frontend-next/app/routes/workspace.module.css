@@ -1063,6 +1063,7 @@ html[data-show-grid='true'] .main {
 
   .shell[data-quiet-chrome] .header {
     gap: 8px;
+    background: var(--background);
   }
 
   .header[data-chat-header] {
@@ -1225,16 +1226,14 @@ html[data-show-grid='true'] .main {
   }
   .drawer .recentAction {
     opacity: 1;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
   }
   .drawer .drawerHeading .sectionActions {
     gap: 4px;
     margin-inline-end: 6px;
   }
   .drawer .drawerAction {
-    width: var(--sc-control-touch);
-    height: var(--sc-control-touch);
-  }
-  .drawer .recentAction {
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
   }
@@ -1408,10 +1407,6 @@ html[data-show-grid='true'] .main {
   }
   .shell[data-quiet-chrome] .main {
     border-radius: 0;
-  }
-  .shell[data-quiet-chrome] .header {
-    gap: 8px;
-    background: var(--background);
   }
   .shell[data-tabbed]:not([data-flat-chrome]) .header {
     gap: 8px;
@@ -2031,8 +2026,6 @@ html[data-show-grid='true'] .main {
   .rail .nav:not([data-collapsed]) .navRowWithAction > a {
     flex: 1 1 auto;
     min-width: 0;
-  }
-  .rail .nav:not([data-collapsed]) .navRowWithAction > a {
     padding-inline-end: 40px;
   }
   .rail .nav:not([data-collapsed]) .navRowAction {

@@ -1,6 +1,4 @@
-import { Button as HeroButton } from '@heroui/react/button';
-
-import { Button } from '@heroui/react/button';
+import { Button, Button as HeroButton } from '@heroui/react/button';
 import { Textarea } from '../../../ui/Fields';
 import { useId, useRef, useState } from 'react';
 import { useLanguage } from '../../../lib/language';
@@ -40,12 +38,12 @@ function seedNotes(spec: VizSpec, height: number): Note[] {
   }));
 }
 
-export default function Whiteboard({ spec }: { spec: VizSpec }) {
+export default function Whiteboard({ spec }: Readonly<{ spec: VizSpec }>) {
   const signature = JSON.stringify(boardItems(spec));
   return <Board key={signature} spec={spec} />;
 }
 
-function Board({ spec }: { spec: VizSpec }) {
+function Board({ spec }: Readonly<{ spec: VizSpec }>) {
   const t = useLanguage();
   const name = spec.title || t({ en: 'Whiteboard', zh: '白板' });
   const prefix = useId();

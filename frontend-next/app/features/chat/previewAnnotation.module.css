@@ -1,0 +1,122 @@
+.editor {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: var(--sc-chat-bar-height) auto minmax(0, 1fr) auto;
+  background: var(--background);
+}
+
+.header,
+.toolbar {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-block-end: 1px solid var(--border);
+  background: var(--surface);
+}
+.header h2 {
+  flex: none;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.source {
+  min-width: 0;
+  margin-inline-start: 0.375rem;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 1px solid var(--border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.toolbar .tools {
+  gap: 0.25rem;
+  padding: 0;
+  background: transparent;
+}
+.tools button[aria-checked='true'] {
+  font-weight: 600;
+}
+.tools button[aria-checked='true']::after {
+  position: absolute;
+  inset-inline: 0.625rem;
+  inset-block-end: 1px;
+  height: 2px;
+  background: currentColor;
+  content: '';
+}
+.toolbar button,
+.footer button {
+  border-radius: var(--radius-sm);
+}
+.stageViewport {
+  min-width: 0;
+  min-height: 0;
+  margin: 0.75rem;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+.editor[data-browser] .stageViewport {
+  place-items: start center;
+  margin: 0;
+  background: var(--field-background);
+}
+.editor[data-browser] .canvas {
+  box-shadow: none;
+}
+.stage {
+  position: relative;
+  min-width: 0;
+}
+.canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-shadow: 0 0 0 1px var(--border);
+  cursor: crosshair;
+  touch-action: none;
+}
+.cursor {
+  position: absolute;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px black;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.note {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem 0.75rem;
+  border-block-start: 1px solid var(--border);
+  background: var(--surface);
+}
+.note textarea {
+  border-radius: var(--radius-sm);
+}
+.footer {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .toolbar button,
+  .footer button {
+    min-height: var(--sc-control-touch);
+  }
+}
+@media (forced-colors: active) {
+  .canvas {
+    outline: 1px solid CanvasText;
+  }
+  .canvas:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}

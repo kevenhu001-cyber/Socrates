@@ -53,6 +53,93 @@ function artwork(source: string) {
   return svg;
 }
 
+type DrawingRefs = {
+  previous: { current: string };
+  measured: { current: string };
+};
+
+function applySvgBox(svg: SVGSVGElement, element: Element | null, setRatio: (ratio: number) => void) {
+  const box = svg.viewBox.baseVal;
+  if (!box.width || !box.height) return;
+  setRatio(box.width / box.height);
+  // Keep a compact diagram proportional on desktop and fit narrow columns.
+  if (element instanceof HTMLElement)
+    element.style.setProperty('--drawing-measure', Math.max(520, box.width) + 'px');
+}
+
+// Preserve finished layers on append-only snapshots. Never move untrusted
+// nodes from the source string into the parent document.
+function syncDrawing(
+  host: HTMLElement,
+  svg: SVGSVGElement,
+  streaming: boolean,
+  resized: boolean,
+  dark: boolean,
+) {
+  const current = host.querySelector('svg');
+  if (!streaming || resized || !current?.cloneNode(false).isEqualNode(svg.cloneNode(false))) {
+    host.replaceChildren(svg);
+    typesetDrawing(svg, dark);
+    return;
+  }
+  const old = [...current.children];
+  const next = [...svg.children];
+  let index = 0;
+  while (
+    index < old.length &&
+    index < next.length &&
+    old[index].isEqualNode(next[index])
+  ) {
+    index++;
+  }
+  for (const node of old.slice(index)) node.remove();
+  current.append(...next.slice(index));
+  typesetDrawing(current, dark);
+}
+
+function paintDrawing(
+  host: HTMLElement,
+  {
+    source,
+    streaming,
+    size,
+    title,
+    dark,
+    previous,
+    measured,
+    setFailed,
+    setRatio,
+  }: DrawingRefs & {
+    source: string;
+    streaming: boolean;
+    size: string;
+    title: string;
+    dark: boolean;
+    setFailed: (failed: boolean) => void;
+    setRatio: (ratio: number) => void;
+  },
+) {
+  const end = streaming ? source.lastIndexOf('>') + 1 : source.length;
+  const complete = source.slice(0, end);
+  const resized = measured.current !== size;
+  measured.current = size;
+  if (!complete || (streaming && !resized && complete === previous.current && host.firstChild))
+    return;
+  const svg = artwork(complete);
+  if (!svg) {
+    setFailed(!streaming);
+    return;
+  }
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', title);
+  setFailed(false);
+  const element = host.ownerDocument.defaultView?.frameElement;
+  element?.setAttribute('data-painted', '');
+  previous.current = complete;
+  applySvgBox(svg, element ?? null, setRatio);
+  syncDrawing(host, svg, streaming, resized, dark);
+}
+
 function Drawing({
   source,
   title,
@@ -99,45 +186,17 @@ function Drawing({
   useEffect(() => {
     if (!host) return;
     const frame = requestAnimationFrame(() => {
-      const end = streaming ? source.lastIndexOf('>') + 1 : source.length;
-      const complete = source.slice(0, end);
-      const resized = measured.current !== size;
-      measured.current = size;
-      if (!complete || (streaming && !resized && complete === previous.current && host.firstChild))
-        return;
-      const svg = artwork(complete);
-      if (!svg) {
-        setFailed(!streaming);
-        return;
-      }
-      svg.setAttribute('role', 'img');
-      svg.setAttribute('aria-label', title);
-      setFailed(false);
-      const element = host.ownerDocument.defaultView?.frameElement;
-      element?.setAttribute('data-painted', '');
-      previous.current = complete;
-      const box = svg.viewBox.baseVal;
-      if (box.width > 0 && box.height > 0) {
-        setRatio(box.width / box.height);
-        // Keep a compact diagram proportional on desktop and fit narrow columns.
-        if (element instanceof HTMLElement)
-          element.style.setProperty('--drawing-measure', Math.max(520, box.width) + 'px');
-      }
-      // Preserve finished layers on append-only snapshots. Never move
-      // untrusted nodes from the source string into the parent document.
-      const current = host.querySelector('svg');
-      if (streaming && !resized && current?.cloneNode(false).isEqualNode(svg.cloneNode(false))) {
-        const old = [...current.children];
-        const next = [...svg.children];
-        let i = 0;
-        while (i < old.length && i < next.length && old[i].isEqualNode(next[i])) i++;
-        for (const node of old.slice(i)) node.remove();
-        current.append(...next.slice(i));
-        typesetDrawing(current, dark);
-      } else {
-        host.replaceChildren(svg);
-        typesetDrawing(svg, dark);
-      }
+      paintDrawing(host, {
+        source,
+        streaming,
+        size,
+        title,
+        dark,
+        previous,
+        measured,
+        setFailed,
+        setRatio,
+      });
     });
     return () => cancelAnimationFrame(frame);
   }, [host, source, streaming, dark, title, size]);
@@ -181,14 +240,10 @@ export default memo(function LiveFigure({
   const t = useLanguage();
   const name = title || t({ en: 'Diagram', zh: '示意图' });
   if (!/<svg\b[^>]*>/i.test(source) && streaming) return <PendingFigure />;
-  const captionNode =
-    caption && caption !== name ? (
-      typeof caption === 'string' ? (
-        <RichText text={caption} />
-      ) : (
-        caption
-      )
-    ) : undefined;
+  let captionNode: ReactNode;
+  if (caption && caption !== name) {
+    captionNode = typeof caption === 'string' ? <RichText text={caption} /> : caption;
+  }
   return (
     <div className={styles.liveFigure}>
       <FigureCard title={showTitle ? name : undefined} label={name} caption={captionNode}>

@@ -433,6 +433,6 @@ button.object:active {
 
 @media (prefers-reduced-motion: no-preference) {
   .actions {
-    animation: global(sc-fade-in) 150ms var(--ease-out);
+    animation: var(--sc-anim-fade-in) 150ms var(--ease-out);
   }
 }

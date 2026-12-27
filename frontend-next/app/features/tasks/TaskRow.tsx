@@ -63,7 +63,7 @@ export function TaskRow({
   onRun,
   onToggle,
   onDelete,
-}: {
+}: Readonly<{
   task: ScheduledTask;
   running: boolean;
   toggling: boolean;
@@ -71,7 +71,7 @@ export function TaskRow({
   onRun: (task: ScheduledTask) => void;
   onToggle: (task: ScheduledTask, pause: boolean) => void;
   onDelete: (task: ScheduledTask) => void;
-}) {
+}>) {
   const t = useLanguage();
   const active = isTaskActive(task.status);
   const [promptExpanded, setPromptExpanded] = useState(false);
@@ -94,7 +94,7 @@ export function TaskRow({
         className="flex gap-4"
         style={{ alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'nowrap' }}
       >
-        <div className="flex flex-col" style={{ gap: 4, ...{ flex: 1, minWidth: 0 } }}>
+        <div className="flex flex-col" style={{ gap: 4, flex: 1, minWidth: 0 }}>
           <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
             <Typography.Paragraph size="sm" style={{ fontWeight: 600 }}>
               {task.title}

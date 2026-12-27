@@ -78,6 +78,7 @@
 }
 .rail[data-filtered] .tab {
   padding-block: 0.625rem;
+  overflow-wrap: anywhere;
 }
 .tab small {
   display: block;
@@ -824,9 +825,6 @@
   }
 }
 
-.rail[data-filtered] .tab {
-  overflow-wrap: anywhere;
-}
 .panel [data-setting]:focus-visible {
   outline: 2px solid var(--foreground);
   outline-offset: 0.25rem;
@@ -834,7 +832,7 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .panelContent {
-    animation: global(sc-fade-in) 150ms var(--ease-out);
+    animation: var(--sc-anim-fade-in) 150ms var(--ease-out);
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {

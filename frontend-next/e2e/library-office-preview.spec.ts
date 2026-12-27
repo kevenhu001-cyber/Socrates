@@ -221,6 +221,43 @@ test('library renders docx, xlsx and pptx through the office preview engines', a
 });
 
 
+test('workbench marks the current PDF page on a phone and returns to the draft', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const errors = await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
+  await page.route(/\/api\/v2\/files$/, (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    return route.fulfill({
+      json: {
+        id: 'pdf-annotation', name: 'workspace-annotation.jpg', kind: 'image',
+        mimeType: 'image/jpeg', size: 1024,
+      },
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Tools and attachments' }).click();
+  await page.getByRole('menuitem', { name: 'Files, web and plugins' }).click();
+  const workspace = page.getByRole('dialog', { name: 'Files, web and plugins' });
+  await expect(workspace).toBeVisible();
+  expect((await workspace.boundingBox())?.width).toBeCloseTo(390);
+  await workspace.getByRole('button', { name: 'small-print.pdf' }).click();
+  await workspace.getByRole('button', { name: 'Next page' }).click();
+  await expect(workspace.getByRole('button', { name: 'Annotate page' })).toBeEnabled();
+  await workspace.getByRole('button', { name: 'Annotate page' }).click();
+  const annotation = workspace.getByRole('region', { name: 'Annotate preview' });
+  await expect(annotation.getByText('small-print.pdf · page 2')).toBeVisible();
+  await annotation.getByLabel('Annotation canvas').click();
+  await annotation.getByRole('textbox', { name: 'Note (optional)' }).fill('Review this PDF page');
+  await page.screenshot({ path: testInfo.outputPath('workbench-pdf-phone.png'), animations: 'disabled' });
+  await annotation.getByRole('button', { name: 'Add to draft' }).click();
+  await expect(workspace).toBeHidden();
+  await expect(page.getByRole('textbox', { name: 'Ask anything' })).toHaveValue(/small-print\.pdf · page 2[\s\S]*Review this PDF page/);
+  expect(errors).toEqual([]);
+});
+
 test('a shared transcript file preview opens full-screen and returns focus', async ({
   page,
 }, testInfo) => {

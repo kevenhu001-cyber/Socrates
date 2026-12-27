@@ -52,14 +52,31 @@ export function inspectCss(path, source, result = {}) {
   return result;
 }
 
-const retiredScTokenRead =
-  /(?:var\(\s*|getPropertyValue\(\s*['"]|setProperty\(\s*['"])--sc-(?:(?:canvas|panel|line|dimmed|text|action|user-bubble(?:-ink)?|composer-ring|composer-lift|code|find-ink)(?![\w-])|note-|tone-)/g;
+const retiredScTokenRead = /(?:var\(\s*|getPropertyValue\(\s*['"]|setProperty\(\s*['"])--sc-([\w-]+)/g;
+const retiredScTokenNames = new Set([
+  'canvas',
+  'panel',
+  'line',
+  'dimmed',
+  'text',
+  'action',
+  'user-bubble',
+  'user-bubble-ink',
+  'composer-ring',
+  'composer-lift',
+  'code',
+  'find-ink',
+]);
 
 /* Retired pre-HeroUI roles must not come back through runtime fallbacks or
    dynamic template strings; mechanical denial is safer than relying on audit
    memory. Exacting product roles such as --sc-action-menu-height remain free. */
 export function inspectRetiredTokens(path, source, result = {}) {
   for (const match of source.matchAll(retiredScTokenRead)) {
+    const name = match[1];
+    const retired =
+      retiredScTokenNames.has(name) || name.startsWith('note-') || name.startsWith('tone-');
+    if (!retired) continue;
     add(result, 'retired-sc-token', path, match[0].replace(/\s+/g, ' '));
   }
   return result;
@@ -79,12 +96,12 @@ function localClassNames(cssPath, cache = new Map()) {
   ast.walkRules((rule) => {
     /* :global(...) selectors are intentionally not CSS-module exports. */
     const selector = rule.selector.replace(/:global\([^)]*\)/g, '');
-    for (const match of selector.matchAll(/\.([_a-zA-Z][_a-zA-Z0-9]*)/g)) {
+    for (const match of selector.matchAll(/\.([_a-zA-Z]\w*)/g)) {
       names.add(match[1]);
     }
   });
   ast.walkAtRules('import', (rule) => {
-    const specifier = rule.params.match(/['"]([^'"]+)['"]/)?.[1];
+    const specifier = /['"]([^'"]+)['"]/.exec(rule.params)?.[1];
     if (!specifier?.startsWith('.')) return;
     for (const name of localClassNames(resolve(dirname(cssPath), specifier), cache)) {
       names.add(name);
@@ -138,27 +155,33 @@ export function inspectCssModuleReferences(path, source, resolveClasses, result 
   return result;
 }
 
+function styleExpression(node, ast) {
+  if (!ts.isJsxAttribute(node) || node.name.getText(ast) !== 'style') return null;
+  if (!node.initializer || !ts.isJsxExpression(node.initializer)) return null;
+  const expression = node.initializer.expression;
+  if (!expression || !ts.isObjectLiteralExpression(expression)) return null;
+  return expression;
+}
+
+function literalZIndex(property, ast) {
+  const name = property.name.getText(ast).replace(/^['"]|['"]$/g, '');
+  if (name !== 'zIndex') return null;
+  const initializer = property.initializer;
+  if (ts.isStringLiteralLike(initializer) || ts.isNumericLiteral(initializer)) {
+    return initializer.text;
+  }
+  return null;
+}
+
 export function inspectInlineStyles(path, source, result = {}) {
   const kind = path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, kind);
   const visit = (node) => {
-    if (
-      ts.isJsxAttribute(node) &&
-      node.name.getText(ast) === 'style' &&
-      node.initializer &&
-      ts.isJsxExpression(node.initializer) &&
-      node.initializer.expression &&
-      ts.isObjectLiteralExpression(node.initializer.expression)
-    ) {
-      for (const property of node.initializer.expression.properties) {
+    const expression = styleExpression(node, ast);
+    if (expression) {
+      for (const property of expression.properties) {
         if (!ts.isPropertyAssignment(property)) continue;
-        const name = property.name.getText(ast).replace(/^['"]|['"]$/g, '');
-        if (name !== 'zIndex') continue;
-        const value = ts.isStringLiteralLike(property.initializer)
-          ? property.initializer.text
-          : ts.isNumericLiteral(property.initializer)
-            ? property.initializer.text
-            : null;
+        const value = literalZIndex(property, ast);
         if (value !== null && pageLayer.test(value))
           add(result, 'literal-z-index', path, `style zIndex: ${value}`);
       }
@@ -223,7 +246,7 @@ function scan() {
 }
 
 function main() {
-  const failures = Object.keys(scan()).sort();
+  const failures = Object.keys(scan()).sort((a, b) => a.localeCompare(b));
   if (failures.length) {
     for (const key of failures) console.error(JSON.parse(key).join(' | '));
     throw new Error(

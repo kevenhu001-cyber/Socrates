@@ -648,11 +648,11 @@
   .exerciseList,
   .mapStage,
   .answerPanel {
-    animation: global(sc-fade-in) 150ms var(--ease-out);
+    animation: var(--sc-anim-fade-in) 150ms var(--ease-out);
   }
 
   .rowIcon[aria-pressed='true'] svg {
-    animation: global(sc-fade-in) 150ms var(--ease-out);
+    animation: var(--sc-anim-fade-in) 150ms var(--ease-out);
   }
 }
 

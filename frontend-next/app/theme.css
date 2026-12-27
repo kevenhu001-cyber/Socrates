@@ -52,6 +52,9 @@
   --sc-enter-rise: 4px;
   --sc-enter-rise-lg: 8px;
   --sc-enter-scale: 0.985;
+  /* Shared keyframe names referenced from CSS modules (global() breaks lint). */
+  --sc-anim-enter: sc-enter;
+  --sc-anim-fade-in: sc-fade-in;
 
   /* Fixed media and document ink are independent of the app color scheme. */
   --sc-paper: #fff;
@@ -79,6 +82,14 @@
   --sc-presenter-muted: #999999;
   --sc-presenter-line: rgb(255 255 255 / 13.3%);
   --sc-presenter-line-strong: rgb(255 255 255 / 60%);
+
+  /* File kinds borrow a data step so a file reads the same in the composer,
+     the transcript and the library. */
+  --sc-file-audio-ink: var(--sc-file-video-ink);
+  --sc-file-image-ink: var(--sc-data-6);
+  --sc-file-code-ink: var(--sc-data-3);
+  --sc-file-document-ink: var(--sc-chart-primary);
+  --sc-file-pdf-ink: var(--sc-data-5);
 }
 
 @media (min-width: 48em) {
@@ -134,16 +145,6 @@
   --sc-code-error: #ff8583;
 }
 
-/* File kinds borrow a data step so a file reads the same in the composer,
-   the transcript and the library. */
-:root {
-  --sc-file-audio-ink: var(--sc-file-video-ink);
-  --sc-file-image-ink: var(--sc-data-6);
-  --sc-file-code-ink: var(--sc-data-3);
-  --sc-file-document-ink: var(--sc-chart-primary);
-  --sc-file-pdf-ink: var(--sc-data-5);
-}
-
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   :root {
     --sc-enter-rise: 0px;
@@ -153,7 +154,7 @@
 }
 
 /* Shared one-shot keyframes. CSS modules reference them as
-   `animation-name: global(sc-enter)`. */
+   `animation-name: var(--sc-anim-enter)`. */
 @keyframes sc-enter {
   from {
     opacity: 0;

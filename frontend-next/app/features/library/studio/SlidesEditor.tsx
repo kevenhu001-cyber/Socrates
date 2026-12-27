@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import { useLanguage } from '../../../lib/language';
@@ -64,8 +65,114 @@ type Props = {
 };
 type Change = { id: string; before: SlideElement[]; after: SlideElement[] };
 type History = { past: Change[][]; future: Change[][] };
+type AiScopeMode = 'auto' | 'page' | 'deck';
+type Translate = ReturnType<typeof useLanguage>;
 function deckElementId(slide: StudioSlide, index: number, element: SlideElement) {
   return 'p' + (index + 1) + ':' + slide.id + ':' + element.id;
+}
+
+function visibleTargets(
+  mode: AiScopeMode,
+  picked: readonly string[],
+  elements: readonly SlideElement[],
+  deckElements: readonly SlideElement[],
+): string[] {
+  if (mode === 'deck') return deckElements.map((element) => element.id);
+  if (mode === 'auto' && picked.length) return [...picked];
+  return elements.map((element) => element.id);
+}
+
+function canRequestEdit(model: unknown, targets: readonly string[], maxTargets: number): boolean {
+  return Boolean(model && targets.length > 0 && targets.length <= maxTargets);
+}
+
+function scopeLabelText(
+  mode: AiScopeMode,
+  deckScope: string,
+  selectionScope: string,
+  pageScope: string,
+): string {
+  if (mode === 'deck') return deckScope;
+  if (mode === 'auto') return selectionScope;
+  return pageScope;
+}
+
+function scopeHintText({
+  hasModel,
+  loadingModel,
+  targetCount,
+  maxTargets,
+  mode,
+  t,
+}: Readonly<{
+  hasModel: boolean;
+  loadingModel: boolean;
+  targetCount: number;
+  maxTargets: number;
+  mode: AiScopeMode;
+  t: Translate;
+}>): string {
+  if (!hasModel && !loadingModel) {
+    return t({
+      en: 'Configure a model in Settings to ask AI.',
+      zh: '在设置中配置模型后即可使用 AI。',
+    });
+  }
+  if (!targetCount) {
+    return t({ en: 'Add a text box or image first.', zh: '请先添加文本框或图片。' });
+  }
+  if (targetCount > maxTargets) {
+    if (mode === 'deck') {
+      return t({
+        en: 'This deck is too large for one edit. Choose a slide or selection.',
+        zh: '这份文稿对象较多，请按页或框选后修改。',
+      });
+    }
+    return t({ en: 'Select up to 12 objects to edit.', zh: '请框选最多 12 个对象。' });
+  }
+  return '';
+}
+
+function pickedForSlide(
+  selection: { slideId: string; ids: string[] } | undefined,
+  slideId: string,
+  elements: readonly SlideElement[],
+): string[] {
+  if (selection?.slideId !== slideId) return [];
+  return selection.ids.filter((id) => elements.some((element) => element.id === id));
+}
+
+function zoomLabelText(zoom: string, t: Translate): string {
+  return zoom === 'fit' ? t({ en: 'Fit to window', zh: '适应窗口' }) : zoom + '%';
+}
+
+function slideCountLabel(count: number, t: Translate): string {
+  return t({
+    en: count + (count === 1 ? ' slide' : ' slides'),
+    zh: count + ' 张幻灯片',
+  });
+}
+
+function railStep(key: string): number {
+  if (key === 'ArrowDown' || key === 'ArrowRight') return 1;
+  if (key === 'ArrowUp' || key === 'ArrowLeft') return -1;
+  return 0;
+}
+
+function handleRailKeyDown(
+  event: KeyboardEvent<HTMLElement>,
+  container: HTMLDivElement | null,
+  slides: readonly StudioSlide[],
+  select: (id: string) => void,
+) {
+  const step = railStep(event.key);
+  if (!step || !container) return;
+  const position = [...container.children].indexOf(event.target as Element) + step;
+  const target = container.children.item(position);
+  if (!(target instanceof HTMLButtonElement)) return;
+  event.preventDefault();
+  target.focus();
+  select(slides[position].id);
 }
 
 async function slideImage(file: File) {
@@ -105,12 +212,12 @@ function Presenter({
   start,
   withNotes,
   close,
-}: {
+}: Readonly<{
   value: SlidesDocument;
   start: number;
   withNotes: boolean;
   close: (index: number) => void;
-}) {
+}>) {
   const t = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState(start);
@@ -195,17 +302,22 @@ function Presenter({
   );
 }
 
-export default function SlidesEditor({ value, onChange, documentControls, fileControls }: Props) {
+export default function SlidesEditor({
+  value,
+  onChange,
+  documentControls,
+  fileControls,
+}: Readonly<Props>) {
   const t = useLanguage();
   const { slides } = value;
   const [selected, setSelected] = useState(slides[0].id);
-  const [collapsed, collapse] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [sorterOpen, setSorterOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [presenting, setPresenting] = useState<'plain' | 'notes'>();
   const [zoom, setZoom] = useState('fit');
   const [selection, setSelection] = useState<{ slideId: string; ids: string[] }>();
-  const [commentSlide, openComments] = useState<string>();
+  const [commentSlide, setCommentSlide] = useState<string>();
   const [history, setHistory] = useState<History>({ past: [], future: [] });
   const [aiDrafts, setAiDrafts] = useState<Record<string, string>>({});
   const [aiRequest, setAiRequest] = useState<DirectSlideEditRequest>();
@@ -216,6 +328,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
   const rail = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
 
   const imageInput = useRef<HTMLInputElement>(null);
   const aiInput = useRef<HTMLTextAreaElement>(null);
@@ -234,10 +347,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
   const aiDraft = aiDrafts[current.id] ?? '';
   const setAiDraft = (text: string) => setAiDrafts((drafts) => ({ ...drafts, [current.id]: text }));
   const elements = slideElementsFor(current);
-  const picked =
-    selection?.slideId === current.id
-      ? selection.ids.filter((id) => elements.some((element) => element.id === id))
-      : [];
+  const picked = pickedForSlide(selection, current.id, elements);
   const setPicked = (ids: string[]) => setSelection({ slideId: current.id, ids });
   const commentsOpen = commentSlide === current.id;
   const deckElements = useMemo(() => {
@@ -252,45 +362,31 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
     return result;
   }, [aiScopeMode, deckPanel, slides]);
   const maxTargets = aiScopeMode === 'deck' ? maxDeckAiTargets : maxAiTargets;
-  const targets =
-    aiScopeMode === 'deck'
-      ? deckElements.map((element) => element.id)
-      : aiScopeMode === 'auto' && picked.length
-        ? picked
-        : elements.map((element) => element.id);
-  const canRequest = Boolean(model && targets.length > 0 && targets.length <= maxTargets);
+  const targets = visibleTargets(aiScopeMode, picked, elements, deckElements);
+  const canRequest = canRequestEdit(model, targets, maxTargets);
   const pageScope = t({ en: 'Slide ' + (index + 1), zh: '第 ' + (index + 1) + ' 页' });
   const selectionScope = picked.length
     ? t({ en: picked.length + ' selected', zh: '已选 ' + picked.length + ' 项' })
     : pageScope;
   const deckScope = t({ en: 'Whole deck', zh: '整份文稿' });
-  const aiScope =
-    aiScopeMode === 'deck' ? deckScope : aiScopeMode === 'auto' ? selectionScope : pageScope;
-  const scopeHint =
-    !model && !loadingModel
-      ? t({ en: 'Configure a model in Settings to ask AI.', zh: '在设置中配置模型后即可使用 AI。' })
-      : !targets.length
-        ? t({ en: 'Add a text box or image first.', zh: '请先添加文本框或图片。' })
-        : targets.length > maxTargets
-          ? aiScopeMode === 'deck'
-            ? t({
-                en: 'This deck is too large for one edit. Choose a slide or selection.',
-                zh: '这份文稿对象较多，请按页或框选后修改。',
-              })
-            : t({ en: 'Select up to 12 objects to edit.', zh: '请框选最多 12 个对象。' })
-          : '';
+  const aiScope = scopeLabelText(aiScopeMode, deckScope, selectionScope, pageScope);
+  const scopeHint = scopeHintText({
+    hasModel: Boolean(model),
+    loadingModel,
+    targetCount: targets.length,
+    maxTargets,
+    mode: aiScopeMode,
+    t,
+  });
   const label = t({ en: 'Add slide', zh: '新建幻灯片' });
   const picture = t({ en: 'Insert image', zh: '插入图片' });
   const editText = t({ en: 'Insert text box', zh: '插入文本框' });
   const addComment = t({ en: 'Add comment', zh: '添加评论' });
   const commentsLabel = t({ en: 'Comments', zh: '评论' });
   const sorterLabel = t({ en: 'Slide overview', zh: '幻灯片总览' });
-  const zoomLabel = zoom === 'fit' ? t({ en: 'Fit to window', zh: '适应窗口' }) : zoom + '%';
+  const zoomLabel = zoomLabelText(zoom, t);
   const notes = t({ en: 'Speaker notes', zh: '演讲者备注' });
-  const count = t({
-    en: slides.length + (slides.length === 1 ? ' slide' : ' slides'),
-    zh: slides.length + ' 张幻灯片',
-  });
+  const count = slideCountLabel(slides.length, t);
   const layouts = {
     title: t({ en: 'Cover', zh: '封面' }),
     content: t({ en: 'Content', zh: '标题和正文' }),
@@ -303,14 +399,14 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
   }, [index, collapsed, selected]);
 
   function beginComment() {
-    openComments(current.id);
+    setCommentSlide(current.id);
     requestAnimationFrame(() =>
       commentsDock.current?.querySelector('textarea')?.focus({ preventScroll: true }),
     );
   }
 
   function closeComments() {
-    openComments(undefined);
+    setCommentSlide(undefined);
     setAiRequest(undefined);
     setAiBusy(false);
     setDeckPanel(false);
@@ -335,7 +431,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
       scope: aiScopeMode === 'deck' ? 'deck' : 'slide',
     });
     setAiDraft('');
-    openComments(current.id);
+    setCommentSlide(current.id);
   }
 
   function write(deck: SlidesDocument) {
@@ -408,6 +504,28 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
         : { past: [...all.past, target], future: all.future.slice(0, -1) },
     );
   }
+
+  const restoreRef = useRef(restore);
+  useLayoutEffect(() => {
+    restoreRef.current = restore;
+  });
+  useEffect(() => {
+    const node = stage.current;
+    if (!node) return;
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (
+        (!event.ctrlKey && !event.metaKey) ||
+        event.key.toLowerCase() !== 'z' ||
+        (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable || event.target.matches('textarea, input')))
+      )
+        return;
+      event.preventDefault();
+      restoreRef.current(event.shiftKey ? 'redo' : 'undo');
+    };
+    node.addEventListener('keydown', handleKeyDown);
+    return () => node.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   function insertText() {
     const next: SlideElement = {
@@ -537,9 +655,8 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
     >
       <header className={styles.toolbar}>
         <div className={styles.toolDocument}>{documentControls}</div>
-        <div
+        <fieldset
           className={styles.toolCenter}
-          role="group"
           aria-label={t({ en: 'Slide editing controls', zh: '幻灯片编辑工具' })}
         >
           <IconButton compact tooltip={label} label={label} onClick={() => add()}>
@@ -644,7 +761,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
               </Menu.Item>
             </Menu.Dropdown>
           </Menu>
-        </div>
+        </fieldset>
         <div className={styles.toolEnd}>
           <div className={styles.smallPill}>
             <Menu position="bottom-end" offset={8}>
@@ -683,7 +800,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
               label={commentsLabel}
               aria-expanded={commentsOpen}
               data-selected={commentsOpen || undefined}
-              onClick={() => (commentsOpen ? closeComments() : openComments(current.id))}
+              onClick={() => (commentsOpen ? closeComments() : setCommentSlide(current.id))}
             >
               <ChatIcon size={18} />
             </IconButton>
@@ -764,7 +881,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
             compact
             className={styles.showRail}
             label={t({ en: 'Show thumbnails', zh: '显示缩略图' })}
-            onClick={() => collapse(false)}
+            onClick={() => setCollapsed(false)}
           >
             <SidebarIcon size={17} />
           </IconButton>
@@ -776,29 +893,12 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
               <IconButton
                 compact
                 label={t({ en: 'Hide thumbnails', zh: '隐藏缩略图' })}
-                onClick={() => collapse(true)}
+                onClick={() => setCollapsed(true)}
               >
                 <SidebarCollapseIcon size={16} />
               </IconButton>
             </div>
-            <div
-              ref={rail}
-              className={styles.thumbnails}
-              onKeyDown={(e) => {
-                const step = ['ArrowDown', 'ArrowRight'].includes(e.key)
-                  ? 1
-                  : ['ArrowUp', 'ArrowLeft'].includes(e.key)
-                    ? -1
-                    : 0;
-                if (!step) return;
-                const position = [...e.currentTarget.children].indexOf(e.target as Element) + step;
-                const target = e.currentTarget.children.item(position);
-                if (!(target instanceof HTMLButtonElement)) return;
-                e.preventDefault();
-                target.focus();
-                select(slides[position].id);
-              }}
-            >
+            <div ref={rail} className={styles.thumbnails}>
               {slides.map((slide, position) => (
                 <HeroButton
                   variant="ghost"
@@ -816,6 +916,9 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
                     <button
                       {...attributes}
                       draggable
+                      onKeyDown={(event) =>
+                        handleRailKeyDown(event, rail.current, slides, select)
+                      }
                       onDragStart={(event) => {
                         event.dataTransfer.effectAllowed = 'move';
                         event.dataTransfer.setData('application/x-socrates-slide', slide.id);
@@ -854,20 +957,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
             </HeroButton>
           </aside>
         )}
-        <div
-          className={styles.stage}
-          onKeyDown={(event) => {
-            if (
-              (!event.ctrlKey && !event.metaKey) ||
-              event.key.toLowerCase() !== 'z' ||
-              (event.target instanceof HTMLElement &&
-                (event.target.isContentEditable || event.target.matches('textarea, input')))
-            )
-              return;
-            event.preventDefault();
-            restore(event.shiftKey ? 'redo' : 'undo');
-          }}
-        >
+        <div ref={stage} className={styles.stage}>
           <div className={styles.viewport} data-zoom={zoom === 'fit' ? undefined : zoom}>
             <div
               key={current.id}
@@ -999,8 +1089,7 @@ export default function SlidesEditor({ value, onChange, documentControls, fileCo
               if (
                 event.key !== 'Enter' ||
                 event.shiftKey ||
-                event.nativeEvent.isComposing ||
-                event.nativeEvent.keyCode === 229
+                event.nativeEvent.isComposing
               )
                 return;
               event.preventDefault();

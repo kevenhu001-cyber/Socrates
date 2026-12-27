@@ -34,6 +34,15 @@ export function ComposerAttachmentList({
     .map((file) => uploads.progress.get(file.id))
     .filter((item) => item?.state === 'failed');
   const blocked = failures.some((failure) => !failure.retryable);
+  let failureMessage = t({ en: 'Message not sent', zh: '消息未发送' });
+  if (blocked) {
+    failureMessage = t({ en: 'Remove rejected files to send.', zh: '请先移除不支持的附件。' });
+  } else if (queueing) {
+    failureMessage = t({
+      en: 'Retry the upload by queueing this message.',
+      zh: '排队发送可以重试上传。',
+    });
+  }
 
   // A send detaches its files and text from the editable draft. Keep the
   // submitted group visible without mistaking a new draft for part of it.
@@ -47,10 +56,9 @@ export function ComposerAttachmentList({
           {submission.text}
         </div>
       )}
-      <div
+      <ul
         className={styles.attachmentList}
         data-slot="attachment-group"
-        role="list"
         aria-label={t({ en: 'Attachments', zh: '附件' })}
       >
         {[...(submission?.attachments ?? []), ...draft].map((file, index) => {
@@ -74,19 +82,10 @@ export function ComposerAttachmentList({
             />
           );
         })}
-      </div>
+      </ul>
       {failures.length > 0 && (
         <div className={feedback.row}>
-          <span>
-            {blocked
-              ? t({ en: 'Remove rejected files to send.', zh: '请先移除不支持的附件。' })
-              : queueing
-                ? t({
-                    en: 'Retry the upload by queueing this message.',
-                    zh: '排队发送可以重试上传。',
-                  })
-                : t({ en: 'Message not sent', zh: '消息未发送' })}
-          </span>
+          <span>{failureMessage}</span>
           {!blocked && !queueing && (
             <ComposerPrimitive.Send asChild>
               <HeroButton variant="secondary" size="sm" type="button">

@@ -32,7 +32,7 @@ export type ModalProps = {
   'aria-label'?: string;
 };
 
-function ExitObserver({ onExit }: { onExit: () => void }) {
+function ExitObserver({ onExit }: Readonly<{ onExit: () => void }>) {
   const finish = useEffectEvent(onExit);
   useEffect(() => () => finish(), []);
   return null;
@@ -56,21 +56,15 @@ export function Modal({
   padding,
   transitionProps,
   'aria-label': label,
-}: ModalProps) {
+}: Readonly<ModalProps>) {
   const t = useLanguage();
-  const modalSize = fullScreen
-    ? 'full'
-    : size === 'sm' || size === 'md' || size === 'lg'
-      ? size
-      : undefined;
-  const width =
-    size === 'auto'
-      ? 'fit-content'
-      : size === 'xl'
-        ? '64rem'
-        : typeof size === 'number' || (size && !modalSize)
-          ? size
-          : undefined;
+  let modalSize: ComponentProps<typeof HeroModal.Container>['size'];
+  if (fullScreen) modalSize = 'full';
+  else if (size === 'sm' || size === 'md' || size === 'lg') modalSize = size;
+  let width: string | number | undefined;
+  if (size === 'auto') width = 'fit-content';
+  else if (size === 'xl') width = '64rem';
+  else if (typeof size === 'number' || (size && !modalSize)) width = size;
   const animations = transitionProps?.duration === 0 ? { animation: 'none' } : undefined;
   const dialogRef = useRef<HTMLDivElement>(null);
   useEscapeToClose(dialogRef, opened && closeOnEscape, onClose);

@@ -28,12 +28,12 @@ export function ExamSheet({
   onSave,
   saving,
   error,
-}: {
+}: Readonly<{
   exam: ExamData;
   onSave?: (exam: ExamData) => void;
   saving?: boolean;
   error?: string;
-}) {
+}>) {
   const t = useLanguage();
   const [answers, setAnswers] = useState(() => examAnswersOf(exam));
   const submitted = Boolean(exam.submitted);
@@ -71,10 +71,9 @@ export function ExamSheet({
           />
         )}
         {questions.length > 1 && (
-          <div
+          <fieldset
             className="flex items-center flex-wrap"
-            style={{ gap: 4 }}
-            role="group"
+            style={{ gap: 4, margin: 0, padding: 0, border: 0 }}
             aria-label={t({ en: 'Jump to question', zh: '跳转到题目' })}
           >
             {questions.map((question, index) => {
@@ -82,13 +81,14 @@ export function ExamSheet({
                 examAnswerValue(question, answers[question.index]) !== undefined &&
                 String(examAnswerValue(question, answers[question.index]) ?? '') !== '';
               const row = result?.questions[index];
+              let variant: 'danger' | 'tertiary' | 'ghost' = 'ghost';
+              if (row && !row.isCorrect) variant = 'danger';
+              else if (answered || row) variant = 'tertiary';
               return (
                 <HeroButton
                   key={question.index}
                   size="sm"
-                  variant={
-                    row && !row.isCorrect ? 'danger' : answered || row ? 'tertiary' : 'ghost'
-                  }
+                  variant={variant}
                   aria-label={t({ en: `Question ${index + 1}`, zh: `第 ${index + 1} 题` })}
                   onClick={() =>
                     document
@@ -100,7 +100,7 @@ export function ExamSheet({
                 </HeroButton>
               );
             })}
-          </div>
+          </fieldset>
         )}
         {questions.map((question, index) => {
           const row = result?.questions[index];
@@ -193,6 +193,6 @@ export function ExamSheet({
   );
 }
 
-function ExamText({ text, block = false }: { text: string; block?: boolean }) {
+function ExamText({ text, block = false }: Readonly<{ text: string; block?: boolean }>) {
   return <RichText text={text} inline={!block} />;
 }

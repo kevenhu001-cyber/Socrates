@@ -132,11 +132,10 @@
   }
   .transcript {
     width: min(calc(100% - 32px), var(--sc-content-width));
+    padding-block-start: 2rem;
   }
   .footer {
     width: min(calc(100% - 32px), var(--sc-content-width));
-  }
-  .footer {
     padding-block-end: max(1rem, env(safe-area-inset-bottom));
   }
   .thread .figureCard {
@@ -156,9 +155,6 @@
   }
   .guestHome {
     padding-block: 1rem;
-  }
-  .transcript {
-    padding-block-start: 2rem;
   }
   .transcript > .message ~ .message[data-author='assistant'],
   .virtualRow:not([data-index='0']) .message[data-author='assistant'] {

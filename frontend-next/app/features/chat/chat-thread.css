@@ -234,7 +234,7 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .homeTitle:not([data-mode-entrance]) {
-    animation: global(sc-fade-in) 200ms var(--ease-out);
+    animation: var(--sc-anim-fade-in) 200ms var(--ease-out);
   }
 }
 

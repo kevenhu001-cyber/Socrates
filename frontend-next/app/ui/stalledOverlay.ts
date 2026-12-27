@@ -10,7 +10,7 @@ const STALLED_OVERLAY_ATTEMPTS = 3;
 
 /* True only when the overlay was still hidden and is now revealed. */
 export function revealStalledOverlay(node: HTMLElement | null): boolean {
-  if (!node?.style || node.style.getPropertyValue('opacity') !== '0') return false;
+  if (node?.style?.getPropertyValue('opacity') !== '0') return false;
   for (const property of HIDING_PROPERTIES) node.style.removeProperty(property);
   return true;
 }

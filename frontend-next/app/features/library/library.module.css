@@ -57,6 +57,9 @@
 .layout {
   margin-inline-start: auto;
   gap: 3px;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
 }
 .layout button,
 .shelfHeading button {

@@ -13,7 +13,7 @@ import {
 } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import projectStyles from './ProjectsPage.module.css';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Card } from '@heroui/react/card';
@@ -79,7 +79,7 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
 
 export function clientLoader({ request }: { request: Request }) {
   return warmRoute(request, (client) =>
-    client.prefetchQuery({ queryKey: PROJECTS_QUERY_KEY, queryFn: fetchProjects }),
+    client.query({ queryKey: PROJECTS_QUERY_KEY, queryFn: fetchProjects }).catch(() => undefined),
   );
 }
 
@@ -146,12 +146,12 @@ function ProjectMenu({
   t,
   onEdit,
   onDelete,
-}: {
+}: Readonly<{
   name: string;
   t: Translate;
   onEdit: () => void;
   onDelete: () => void;
-}) {
+}>) {
   return (
     <Menu position="bottom-end">
       <Menu.Target>
@@ -179,27 +179,19 @@ function ProjectCard({
   onDelete,
   onStartChat,
   startingChat,
-}: {
+}: Readonly<{
   project: Project;
   t: Translate;
   onEdit: (project: Project) => void;
   onDelete: (project: Project) => void;
   onStartChat: (project: Project) => void;
   startingChat: boolean;
-}) {
-  const navigate = useNavigate();
+}>) {
   const color = safeColor(project.color);
   const detailPath = `/projects/${encodeURIComponent(project.id)}`;
   return (
     <div className={projectStyles.projectRowWrapper} data-project-row>
-      <div
-        className={projectStyles.projectRow}
-        role="presentation"
-        onClick={(event) => {
-          if (event.target instanceof Element && event.target.closest('a,button')) return;
-          navigate(detailPath, { viewTransition: true });
-        }}
-      >
+      <div className={projectStyles.projectRow}>
         <div className={projectStyles.rowMain}>
           <span className={projectStyles.rowLeading} aria-hidden="true">
             <ProjectsIcon size={16} style={{ color: color ?? undefined }} />
@@ -247,7 +239,7 @@ function ProjectCard({
   );
 }
 
-function SessionRow({ session, t }: { session: SessionSummary; t: Translate }) {
+function SessionRow({ session, t }: Readonly<{ session: SessionSummary; t: Translate }>) {
   const title =
     session.title?.trim() || session.topic?.trim() || t({ en: 'Untitled chat', zh: '未命名对话' });
   return (
@@ -268,7 +260,7 @@ function SessionRow({ session, t }: { session: SessionSummary; t: Translate }) {
           >
             <ChatIcon size={18} />
           </Surface>
-          <div className="flex flex-col" style={{ gap: 2, ...{ minWidth: 0 } }}>
+          <div className="flex flex-col" style={{ gap: 2, minWidth: 0 }}>
             <Typography.Paragraph
               style={{
                 fontWeight: 500,
@@ -309,12 +301,12 @@ function ProjectDetail({
   t,
   onEdit,
   onDelete,
-}: {
+}: Readonly<{
   project: Project;
   t: Translate;
   onEdit: () => void;
   onDelete: () => void;
-}) {
+}>) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const sessionsQuery = useQuery({
@@ -333,6 +325,56 @@ function ProjectDetail({
     () => (sessionsQuery.data?.sessions ?? []).filter((entry) => entry.projectId === project.id),
     [sessionsQuery.data, project.id],
   );
+
+  let sessionsBody: ReactNode;
+  if (sessionsQuery.isPending) {
+    sessionsBody = (
+      <DirectoryRowsSkeleton
+        rows={3}
+        label={t({ en: 'Loading project chats', zh: '正在加载项目对话' })}
+      />
+    );
+  } else if (sessionsQuery.isError) {
+    sessionsBody = (
+      <Alert
+        color="red"
+        icon={<AlertIcon size={18} />}
+        title={t({ en: 'Could not load chats', zh: '无法加载对话' })}
+      >
+        <div className="flex flex-col" style={{ gap: '0.5rem', alignItems: 'flex-start' }}>
+          <Typography.Paragraph size="sm">
+            {readableError(sessionsQuery.error, t)}
+          </Typography.Paragraph>
+          <HeroButton
+            variant="secondary"
+            size="sm"
+            onPress={() => void sessionsQuery.refetch()}
+          >
+            {t({ en: 'Retry', zh: '重试' })}
+          </HeroButton>
+        </div>
+      </Alert>
+    );
+  } else if (sessions.length === 0) {
+    sessionsBody = (
+      <DirectoryEmpty
+        icon={<ChatIcon size={24} />}
+        title={t({ en: 'No chats yet', zh: '还没有对话' })}
+        description={t({
+          en: 'Start a conversation and it will stay grouped with this project.',
+          zh: '开始一段对话，它会归入此项目。',
+        })}
+      />
+    );
+  } else {
+    sessionsBody = (
+      <div className="flex flex-col" style={{ gap: 0 }}>
+        {sessions.map((session) => (
+          <SessionRow key={session.id} session={session} t={t} />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col" style={{ gap: '1.25rem' }}>
@@ -384,7 +426,7 @@ function ProjectDetail({
             {t({ en: 'Project instructions', zh: '项目指令' })}
           </Typography.Paragraph>
           {project.systemPrompt ? (
-            <Typography.Paragraph size="sm" style={{ ...{ whiteSpace: 'pre-wrap' } }}>
+            <Typography.Paragraph size="sm" style={{ whiteSpace: 'pre-wrap' }}>
               {project.systemPrompt}
             </Typography.Paragraph>
           ) : (
@@ -412,46 +454,7 @@ function ProjectDetail({
             </Badge>
           ) : null}
         </div>
-        {sessionsQuery.isPending ? (
-          <DirectoryRowsSkeleton
-            rows={3}
-            label={t({ en: 'Loading project chats', zh: '正在加载项目对话' })}
-          />
-        ) : sessionsQuery.isError ? (
-          <Alert
-            color="red"
-            icon={<AlertIcon size={18} />}
-            title={t({ en: 'Could not load chats', zh: '无法加载对话' })}
-          >
-            <div className="flex flex-col" style={{ gap: '0.5rem', alignItems: 'flex-start' }}>
-              <Typography.Paragraph size="sm">
-                {readableError(sessionsQuery.error, t)}
-              </Typography.Paragraph>
-              <HeroButton
-                variant="secondary"
-                size="sm"
-                onPress={() => void sessionsQuery.refetch()}
-              >
-                {t({ en: 'Retry', zh: '重试' })}
-              </HeroButton>
-            </div>
-          </Alert>
-        ) : sessions.length === 0 ? (
-          <DirectoryEmpty
-            icon={<ChatIcon size={24} />}
-            title={t({ en: 'No chats yet', zh: '还没有对话' })}
-            description={t({
-              en: 'Start a conversation and it will stay grouped with this project.',
-              zh: '开始一段对话，它会归入此项目。',
-            })}
-          />
-        ) : (
-          <div className="flex flex-col" style={{ gap: 0 }}>
-            {sessions.map((session) => (
-              <SessionRow key={session.id} session={session} t={t} />
-            ))}
-          </div>
-        )}
+        {sessionsBody}
         {sessionsQuery.isSuccess && sessionsQuery.data?.nextCursor ? (
           <Typography.Paragraph size="xs" color="muted">
             {t({
@@ -465,7 +468,395 @@ function ProjectDetail({
   );
 }
 
-export default function ProjectsPage({ projectId: projectIdProp }: { projectId?: string } = {}) {
+function nextSort(current: ProjectSort, key: ProjectSortKey): ProjectSort {
+  if (current.key === key) {
+    return {
+      key,
+      direction: current.direction === 'descending' ? 'ascending' : 'descending',
+    };
+  }
+  return { key, direction: key === 'name' ? 'ascending' : 'descending' };
+}
+
+function sortAriaLabel(
+  label: string,
+  active: boolean,
+  direction: ProjectSort['direction'],
+  t: Translate,
+): string | undefined {
+  if (!active) return undefined;
+  return `${label} ${direction === 'ascending' ? t({ en: 'Ascending', zh: '升序' }) : t({ en: 'Descending', zh: '降序' })}`;
+}
+
+function ProjectDetailPane({
+  pending,
+  isError,
+  error,
+  onRetry,
+  selectedProject,
+  t,
+  onEdit,
+  onDelete,
+  onBack,
+}: Readonly<{
+  pending: boolean;
+  isError: boolean;
+  error: unknown;
+  onRetry: () => void;
+  selectedProject: Project | null;
+  t: Translate;
+  onEdit: (project: Project) => void;
+  onDelete: (project: Project) => void;
+  onBack: () => void;
+}>) {
+  let body: ReactNode;
+  if (pending) {
+    body = (
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
+        <Skeleton height={28} width={160} />
+        <Skeleton height={120} radius="md" />
+        <Skeleton height={200} radius="md" />
+      </div>
+    );
+  } else if (isError) {
+    body = (
+      <Alert
+        color="red"
+        icon={<AlertIcon size={18} />}
+        title={t({ en: 'Could not load this project', zh: '无法加载此项目' })}
+      >
+        <div className="flex flex-col" style={{ gap: '0.5rem', alignItems: 'flex-start' }}>
+          <Typography.Paragraph size="sm">{readableError(error, t)}</Typography.Paragraph>
+          <HeroButton variant="secondary" size="sm" onPress={onRetry}>
+            {t({ en: 'Retry', zh: '重试' })}
+          </HeroButton>
+        </div>
+      </Alert>
+    );
+  } else if (selectedProject) {
+    body = (
+      <ProjectDetail
+        project={selectedProject}
+        t={t}
+        onEdit={() => onEdit(selectedProject)}
+        onDelete={() => onDelete(selectedProject)}
+      />
+    );
+  } else {
+    body = (
+      <DirectoryEmpty
+        icon={<AlertIcon size={24} />}
+        title={t({ en: 'Project not found', zh: '未找到项目' })}
+        description={t({
+          en: 'It may have been deleted. Open the project directory to pick another one.',
+          zh: '它可能已被删除。请返回项目目录选择其他项目。',
+        })}
+        action={
+          <HeroButton variant="secondary" onPress={onBack}>
+            {<ArrowLeftIcon size={16} />}
+            {t({ en: 'Back to projects', zh: '返回项目' })}
+          </HeroButton>
+        }
+      />
+    );
+  }
+  return body;
+}
+
+function ProjectListBody({
+  pending,
+  isError,
+  error,
+  onRetry,
+  projects,
+  sortedVisibleProjects,
+  query,
+  onClearQuery,
+  onCreate,
+  onCreateWithName,
+  sortButton,
+  t,
+  onEdit,
+  onDelete,
+  onStartChat,
+  startChatPending,
+  startChatProjectId,
+  showMobileEmpty,
+  emptyDescription,
+}: Readonly<{
+  pending: boolean;
+  isError: boolean;
+  error: unknown;
+  onRetry: () => void;
+  projects: Project[];
+  sortedVisibleProjects: Project[];
+  query: string;
+  onClearQuery: () => void;
+  onCreate: () => void;
+  onCreateWithName: (name: string) => void;
+  sortButton: (key: ProjectSortKey, label: string) => ReactNode;
+  t: Translate;
+  onEdit: (project: Project) => void;
+  onDelete: (project: Project) => void;
+  onStartChat: (project: Project) => void;
+  startChatPending: boolean;
+  startChatProjectId: string | undefined;
+  showMobileEmpty: boolean;
+  emptyDescription: ReactNode;
+}>) {
+  let body: ReactNode;
+  if (pending) {
+    body = (
+      <DirectoryRowsSkeleton
+        rows={3}
+        label={t({ en: 'Loading projects', zh: '正在加载项目' })}
+      />
+    );
+  } else if (isError) {
+    body = (
+      <Alert
+        color="red"
+        icon={<AlertIcon size={18} />}
+        title={t({ en: 'Could not load projects', zh: '无法加载项目' })}
+      >
+        <div className="flex flex-col" style={{ gap: '0.5rem', alignItems: 'flex-start' }}>
+          <Typography.Paragraph size="sm">{readableError(error, t)}</Typography.Paragraph>
+          <HeroButton variant="secondary" size="sm" onPress={onRetry}>
+            {t({ en: 'Retry', zh: '重试' })}
+          </HeroButton>
+        </div>
+      </Alert>
+    );
+  } else if (projects.length === 0) {
+    body = (
+      <div className={projectStyles.emptyArea}>
+        {showMobileEmpty && emptyDescription}
+        <HeroButton
+          variant="primary"
+          size="md"
+          className={projectStyles.createButton}
+          onPress={onCreate}
+        >
+          <PlusIcon size={16} />
+          {t({ en: 'New project', zh: '新建项目' })}
+        </HeroButton>
+      </div>
+    );
+  } else if (sortedVisibleProjects.length === 0) {
+    body = (
+      <DirectoryEmpty
+        icon={<SearchIcon size={24} />}
+        title={t({ en: 'No matching projects', zh: '没有匹配的项目' })}
+        description={t({
+          en: 'Try a different search.',
+          zh: '请尝试其他关键词。',
+        })}
+        action={
+          <div
+            className="flex items-center flex-wrap"
+            style={{ gap: '0.5rem', justifyContent: 'center' }}
+          >
+            {query.trim().length <= 80 && (
+              <HeroButton onPress={() => onCreateWithName(query.trim())}>
+                {t({ en: 'Create with this name', zh: '用此名称创建项目' })}
+              </HeroButton>
+            )}
+            <HeroButton variant="ghost" onPress={onClearQuery}>
+              {t({ en: 'Clear search', zh: '清除搜索' })}
+            </HeroButton>
+          </div>
+        }
+      />
+    );
+  } else {
+    body = (
+      <>
+        <div className={projectStyles.tableHeader}>
+          {sortButton('name', t({ en: 'Name', zh: '名称' }))}
+          {sortButton('updated', t({ en: 'Updated', zh: '更新时间' }))}
+          <span />
+        </div>
+        <div className={projectStyles.projectRows}>
+          {sortedVisibleProjects.map((project) => (
+            <ProjectCard
+              key={project.id}
+              project={project}
+              t={t}
+              onEdit={onEdit}
+              onDelete={onDelete}
+              onStartChat={onStartChat}
+              startingChat={startChatPending && startChatProjectId === project.id}
+            />
+          ))}
+        </div>
+      </>
+    );
+  }
+  return <div>{body}</div>;
+}
+
+function ProjectsIndex({
+  mobile,
+  mobileHeaderSlot,
+  mobileIndexHeader,
+  projectsSuccess,
+  projectsCount,
+  emptyDescription,
+  searchControl,
+  createControl,
+  query,
+  startChatError,
+  startChatIsError,
+  t,
+  ...listProps
+}: Readonly<{
+  mobile: boolean;
+  mobileHeaderSlot: HTMLDivElement | null | undefined;
+  mobileIndexHeader: ReactNode;
+  projectsSuccess: boolean;
+  projectsCount: number;
+  emptyDescription: ReactNode;
+  searchControl: ReactNode;
+  createControl: ReactNode;
+  query: string;
+  startChatError: unknown;
+  startChatIsError: boolean;
+  t: Translate;
+  pending: boolean;
+  isError: boolean;
+  error: unknown;
+  onRetry: () => void;
+  projects: Project[];
+  sortedVisibleProjects: Project[];
+  onClearQuery: () => void;
+  onCreate: () => void;
+  onCreateWithName: (name: string) => void;
+  sortButton: (key: ProjectSortKey, label: string) => ReactNode;
+  onEdit: (project: Project) => void;
+  onDelete: (project: Project) => void;
+  onStartChat: (project: Project) => void;
+  startChatPending: boolean;
+  startChatProjectId: string | undefined;
+}>) {
+  const showMobileEmpty = Boolean(mobile && mobileHeaderSlot);
+  return (
+    <>
+      {showMobileEmpty && mobileHeaderSlot
+        ? createPortal(mobileIndexHeader, mobileHeaderSlot)
+        : null}
+      {!showMobileEmpty ? (
+        <header className={projectStyles.indexHeader}>
+          <div className={projectStyles.titleGroup}>
+            <Typography.Heading level={1} className={projectStyles.title}>
+              {t({ en: 'Projects', zh: '项目' })}
+            </Typography.Heading>
+            {projectsSuccess && projectsCount === 0 ? emptyDescription : null}
+          </div>
+          <div className={projectStyles.headerActions}>
+            {searchControl}
+            {createControl}
+          </div>
+        </header>
+      ) : null}
+      {showMobileEmpty && searchControl ? (
+        <div
+          className={projectStyles.mobileSearch}
+          onPointerDown={(event) => {
+            if (event.target !== event.currentTarget) return;
+            event.preventDefault();
+            event.currentTarget.querySelector('input')?.focus();
+          }}
+        >
+          {searchControl}
+        </div>
+      ) : null}
+      {startChatIsError ? (
+        <Alert
+          color="red"
+          icon={<AlertIcon size={18} />}
+          title={t({ en: 'Could not start the project chat', zh: '无法开始项目对话' })}
+          style={{ marginBlockEnd: 16 }}
+        >
+          {readableError(startChatError, t)}
+        </Alert>
+      ) : null}
+      <ProjectListBody
+        {...listProps}
+        query={query}
+        t={t}
+        showMobileEmpty={showMobileEmpty}
+        emptyDescription={emptyDescription}
+      />
+    </>
+  );
+}
+
+function DeleteProjectModal({
+  deleteTarget,
+  pending,
+  isError,
+  error,
+  onClose,
+  onConfirm,
+  t,
+}: Readonly<{
+  deleteTarget: Project | null;
+  pending: boolean;
+  isError: boolean;
+  error: unknown;
+  onClose: () => void;
+  onConfirm: () => void;
+  t: Translate;
+}>) {
+  let description: string | null = null;
+  if (deleteTarget) {
+    description = t({
+      en: `Deleting “${deleteTarget.name}” permanently removes its chats, files, artifacts, and memories. This cannot be undone.`,
+      zh: `删除“${deleteTarget.name}”会永久移除它的对话、文件、产物和记忆。此操作无法撤销。`,
+    });
+  }
+  return (
+    <Modal
+      opened={Boolean(deleteTarget)}
+      onClose={onClose}
+      title={t({ en: 'Delete this project?', zh: '删除此项目？' })}
+      centered
+    >
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
+        <Typography.Paragraph size="sm">{description}</Typography.Paragraph>
+        {isError ? (
+          <Alert color="red" icon={<AlertIcon size={18} />}>
+            {readableError(error, t)}
+          </Alert>
+        ) : null}
+        {pending ? (
+          <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
+            <Spinner size="xs" />
+            <Typography.Paragraph size="sm" color="muted">
+              {t({ en: 'Deleting project…', zh: '正在删除项目…' })}
+            </Typography.Paragraph>
+          </div>
+        ) : null}
+        <div
+          className="flex items-center flex-wrap"
+          style={{ gap: '0.75rem', justifyContent: 'flex-end' }}
+        >
+          <HeroButton variant="secondary" onPress={onClose}>
+            {t({ en: 'Cancel', zh: '取消' })}
+          </HeroButton>
+          <HeroButton variant="danger" isPending={pending} onPress={onConfirm}>
+            {pending ? <HeroSpinner size="sm" color="current" /> : null}
+            {t({ en: 'Delete project', zh: '删除项目' })}
+          </HeroButton>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export default function ProjectsPage({
+  projectId: projectIdProp,
+}: Readonly<{ projectId?: string }> = {}) {
   const params = useParams<{ projectId?: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -475,8 +866,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
   const mobile = useMediaQuery('(max-width: 47.999em)', undefined, {
     getInitialValueInEffect: false,
   });
-  const rawProjectId = projectIdProp ?? params.projectId ?? searchParams.get('projectId') ?? null;
-  const projectId = rawProjectId ? rawProjectId : null;
+  const projectId = projectIdProp ?? params.projectId ?? searchParams.get('projectId') ?? null;
   const createIntent = useCreateIntent();
   const creatingFromSidebar = !projectId && createIntent.requested;
 
@@ -493,7 +883,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
     onSuccess: (_result, id) => {
       void queryClient.invalidateQueries({ queryKey: PROJECTS_QUERY_KEY });
       setDeleteTarget(null);
-      if (projectId === id) navigate('/projects');
+      if (projectId === id) void navigate('/projects');
     },
   });
 
@@ -529,30 +919,17 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
   }, [visibleProjects, sort, t]);
 
   function toggleSort(key: ProjectSortKey) {
-    setSort((current) => ({
-      key,
-      direction:
-        current.key === key
-          ? current.direction === 'descending'
-            ? 'ascending'
-            : 'descending'
-          : key === 'name'
-            ? 'ascending'
-            : 'descending',
-    }));
+    setSort((current) => nextSort(current, key));
   }
 
   function sortButton(key: ProjectSortKey, label: string) {
     const active = sort.key === key;
-    const ariaLabel = active
-      ? `${label} ${sort.direction === 'ascending' ? t({ en: 'Ascending', zh: '升序' }) : t({ en: 'Descending', zh: '降序' })}`
-      : undefined;
     return (
       <HeroButton
         variant="ghost"
         type="button"
         className={`${projectStyles.sortButton} ${key === 'updated' ? projectStyles.updatedSort : ''}`}
-        aria-label={ariaLabel}
+        aria-label={sortAriaLabel(label, active, sort.direction, t)}
         data-active={active || undefined}
         data-direction={active ? sort.direction : undefined}
         onPress={() => toggleSort(key)}
@@ -630,190 +1007,50 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
     >
       <div className="flex flex-col" style={{ gap: projectId ? 'lg' : 0 }}>
         {projectId ? (
-          projectsQuery.isPending ? (
-            <div className="flex flex-col" style={{ gap: '1rem' }}>
-              <Skeleton height={28} width={160} />
-              <Skeleton height={120} radius="md" />
-              <Skeleton height={200} radius="md" />
-            </div>
-          ) : projectsQuery.isError ? (
-            <Alert
-              color="red"
-              icon={<AlertIcon size={18} />}
-              title={t({ en: 'Could not load this project', zh: '无法加载此项目' })}
-            >
-              <div className="flex flex-col" style={{ gap: '0.5rem', alignItems: 'flex-start' }}>
-                <Typography.Paragraph size="sm">
-                  {readableError(projectsQuery.error, t)}
-                </Typography.Paragraph>
-                <HeroButton
-                  variant="secondary"
-                  size="sm"
-                  onPress={() => void projectsQuery.refetch()}
-                >
-                  {t({ en: 'Retry', zh: '重试' })}
-                </HeroButton>
-              </div>
-            </Alert>
-          ) : selectedProject ? (
-            <ProjectDetail
-              project={selectedProject}
-              t={t}
-              onEdit={() => openEdit(selectedProject)}
-              onDelete={() => setDeleteTarget(selectedProject)}
-            />
-          ) : (
-            <DirectoryEmpty
-              icon={<AlertIcon size={24} />}
-              title={t({ en: 'Project not found', zh: '未找到项目' })}
-              description={t({
-                en: 'It may have been deleted. Open the project directory to pick another one.',
-                zh: '它可能已被删除。请返回项目目录选择其他项目。',
-              })}
-              action={
-                <HeroButton variant="secondary" onPress={() => navigate('/projects')}>
-                  {<ArrowLeftIcon size={16} />}
-                  {t({ en: 'Back to projects', zh: '返回项目' })}
-                </HeroButton>
-              }
-            />
-          )
+          <ProjectDetailPane
+            pending={projectsQuery.isPending}
+            isError={projectsQuery.isError}
+            error={projectsQuery.error}
+            onRetry={() => void projectsQuery.refetch()}
+            selectedProject={selectedProject}
+            t={t}
+            onEdit={openEdit}
+            onDelete={setDeleteTarget}
+            onBack={() => void navigate('/projects')}
+          />
         ) : (
-          <>
-            {mobile && mobileHeaderSlot ? createPortal(mobileIndexHeader, mobileHeaderSlot) : null}
-            {!mobile || !mobileHeaderSlot ? (
-              <header className={projectStyles.indexHeader}>
-                <div className={projectStyles.titleGroup}>
-                  <Typography.Heading level={1} className={projectStyles.title}>
-                    {t({ en: 'Projects', zh: '项目' })}
-                  </Typography.Heading>
-                  {projectsQuery.isSuccess && !projects.length && emptyDescription}
-                </div>
-                <div className={projectStyles.headerActions}>
-                  {searchControl}
-                  {createControl}
-                </div>
-              </header>
-            ) : null}
-            {mobile && mobileHeaderSlot && searchControl ? (
-              <div
-                className={projectStyles.mobileSearch}
-                onPointerDown={(event) => {
-                  if (event.target !== event.currentTarget) return;
-                  event.preventDefault();
-                  event.currentTarget.querySelector('input')?.focus();
-                }}
-              >
-                {searchControl}
-              </div>
-            ) : null}
-            {startChatMutation.isError ? (
-              <Alert
-                color="red"
-                icon={<AlertIcon size={18} />}
-                title={t({ en: 'Could not start the project chat', zh: '无法开始项目对话' })}
-                style={{ marginBlockEnd: 16 }}
-              >
-                {readableError(startChatMutation.error, t)}
-              </Alert>
-            ) : null}
-            <div>
-              {projectsQuery.isPending ? (
-                <DirectoryRowsSkeleton
-                  rows={3}
-                  label={t({ en: 'Loading projects', zh: '正在加载项目' })}
-                />
-              ) : projectsQuery.isError ? (
-                <Alert
-                  color="red"
-                  icon={<AlertIcon size={18} />}
-                  title={t({ en: 'Could not load projects', zh: '无法加载项目' })}
-                >
-                  <div
-                    className="flex flex-col"
-                    style={{ gap: '0.5rem', alignItems: 'flex-start' }}
-                  >
-                    <Typography.Paragraph size="sm">
-                      {readableError(projectsQuery.error, t)}
-                    </Typography.Paragraph>
-                    <HeroButton
-                      variant="secondary"
-                      size="sm"
-                      onPress={() => void projectsQuery.refetch()}
-                    >
-                      {t({ en: 'Retry', zh: '重试' })}
-                    </HeroButton>
-                  </div>
-                </Alert>
-              ) : projects.length === 0 ? (
-                <div className={projectStyles.emptyArea}>
-                  {mobile && mobileHeaderSlot && emptyDescription}
-                  <HeroButton
-                    variant="primary"
-                    size="md"
-                    className={projectStyles.createButton}
-                    onPress={openCreate}
-                  >
-                    <PlusIcon size={16} />
-                    {t({ en: 'New project', zh: '新建项目' })}
-                  </HeroButton>
-                </div>
-              ) : sortedVisibleProjects.length === 0 ? (
-                <DirectoryEmpty
-                  icon={<SearchIcon size={24} />}
-                  title={t({ en: 'No matching projects', zh: '没有匹配的项目' })}
-                  description={t({
-                    en: 'Try a different search.',
-                    zh: '请尝试其他关键词。',
-                  })}
-                  action={
-                    <div
-                      className="flex items-center flex-wrap"
-                      style={{ gap: '0.5rem', justifyContent: 'center' }}
-                    >
-                      {query.trim().length <= 80 && (
-                        <HeroButton
-                          onPress={() => {
-                            openCreate();
-                            setInitialName(query.trim());
-                          }}
-                        >
-                          {t({ en: 'Create with this name', zh: '用此名称创建项目' })}
-                        </HeroButton>
-                      )}
-                      <HeroButton variant="ghost" onPress={() => setQuery('')}>
-                        {t({ en: 'Clear search', zh: '清除搜索' })}
-                      </HeroButton>
-                    </div>
-                  }
-                />
-              ) : (
-                <>
-                  <div className={projectStyles.tableHeader}>
-                    {sortButton('name', t({ en: 'Name', zh: '名称' }))}
-                    {sortButton('updated', t({ en: 'Updated', zh: '更新时间' }))}
-                    <span />
-                  </div>
-                  <div className={projectStyles.projectRows}>
-                    {sortedVisibleProjects.map((project) => (
-                      <ProjectCard
-                        key={project.id}
-                        project={project}
-                        t={t}
-                        onEdit={openEdit}
-                        onDelete={setDeleteTarget}
-                        onStartChat={(project) => startChatMutation.mutate(project)}
-                        startingChat={
-                          startChatMutation.isPending &&
-                          startChatMutation.variables?.id === project.id
-                        }
-                      />
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          </>
+          <ProjectsIndex
+            mobile={mobile}
+            mobileHeaderSlot={mobileHeaderSlot}
+            mobileIndexHeader={mobileIndexHeader}
+            projectsSuccess={projectsQuery.isSuccess}
+            projectsCount={projects.length}
+            emptyDescription={emptyDescription}
+            searchControl={searchControl}
+            createControl={createControl}
+            query={query}
+            startChatError={startChatMutation.error}
+            startChatIsError={startChatMutation.isError}
+            t={t}
+            pending={projectsQuery.isPending}
+            isError={projectsQuery.isError}
+            error={projectsQuery.error}
+            onRetry={() => void projectsQuery.refetch()}
+            projects={projects}
+            sortedVisibleProjects={sortedVisibleProjects}
+            onClearQuery={() => setQuery('')}
+            onCreate={openCreate}
+            onCreateWithName={(name) => {
+              openCreate();
+              setInitialName(name);
+            }}
+            sortButton={sortButton}
+            onEdit={openEdit}
+            onDelete={setDeleteTarget}
+            onStartChat={(project) => startChatMutation.mutate(project)}
+            startChatPending={startChatMutation.isPending}
+            startChatProjectId={startChatMutation.variables?.id}
+          />
         )}
       </div>
 
@@ -825,63 +1062,20 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
         onClose={closeForm}
       />
 
-      <Modal
-        opened={Boolean(deleteTarget)}
+      <DeleteProjectModal
+        deleteTarget={deleteTarget}
+        pending={deleteMutation.isPending}
+        isError={deleteMutation.isError}
+        error={deleteMutation.error}
         onClose={() => {
           deleteMutation.reset();
           setDeleteTarget(null);
         }}
-        title={t({ en: 'Delete this project?', zh: '删除此项目？' })}
-        centered
-      >
-        <div className="flex flex-col" style={{ gap: '1rem' }}>
-          <Typography.Paragraph size="sm">
-            {deleteTarget
-              ? t({
-                  en: `Deleting “${deleteTarget.name}” permanently removes its chats, files, artifacts, and memories. This cannot be undone.`,
-                  zh: `删除“${deleteTarget.name}”会永久移除它的对话、文件、产物和记忆。此操作无法撤销。`,
-                })
-              : null}
-          </Typography.Paragraph>
-          {deleteMutation.isError ? (
-            <Alert color="red" icon={<AlertIcon size={18} />}>
-              {readableError(deleteMutation.error, t)}
-            </Alert>
-          ) : null}
-          {deleteMutation.isPending ? (
-            <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
-              <Spinner size="xs" />
-              <Typography.Paragraph size="sm" color="muted">
-                {t({ en: 'Deleting project…', zh: '正在删除项目…' })}
-              </Typography.Paragraph>
-            </div>
-          ) : null}
-          <div
-            className="flex items-center flex-wrap"
-            style={{ gap: '0.75rem', justifyContent: 'flex-end' }}
-          >
-            <HeroButton
-              variant="secondary"
-              onPress={() => {
-                deleteMutation.reset();
-                setDeleteTarget(null);
-              }}
-            >
-              {t({ en: 'Cancel', zh: '取消' })}
-            </HeroButton>
-            <HeroButton
-              variant="danger"
-              isPending={deleteMutation.isPending}
-              onPress={() => {
-                if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
-              }}
-            >
-              {deleteMutation.isPending ? <HeroSpinner size="sm" color="current" /> : null}
-              {t({ en: 'Delete project', zh: '删除项目' })}
-            </HeroButton>
-          </div>
-        </div>
-      </Modal>
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+        }}
+        t={t}
+      />
     </div>
   );
 }

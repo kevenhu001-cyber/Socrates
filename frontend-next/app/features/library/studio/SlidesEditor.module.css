@@ -113,6 +113,11 @@
   display: flex;
   align-items: center;
 }
+.toolCenter {
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
+}
 .toolCenter,
 .smallPill,
 .sorterButton {
@@ -160,8 +165,11 @@
   rotate: 180deg;
 }
 .controls {
+  gap: 0.25rem;
   padding: 0.25rem;
   border-radius: 999px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 .toolbar button,
 .controls button,
@@ -383,16 +391,13 @@
   padding: 0;
   border: 0;
 }
-.footer,
-.controls {
-  gap: 0.25rem;
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-}
 .footer {
+  gap: 0.25rem;
   flex: none;
   margin-top: 0.625rem;
   color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 .footer button:last-child {
   padding: 0 0.75rem;
@@ -476,18 +481,18 @@
   outline: 2px solid var(--sc-presenter-line-strong);
   outline-offset: 2px;
 }
-.controls {
+.presenter .controls {
   align-self: center;
   margin: 0.625rem 0 max(0.625rem, env(safe-area-inset-bottom));
   background: var(--sc-presenter-control);
 }
-.controls button {
+.presenter .controls button {
   color: var(--sc-presenter-ink);
 }
-.controls button:hover {
+.presenter .controls button:hover {
   background: var(--sc-presenter-line);
 }
-.controls button:disabled {
+.presenter .controls button:disabled {
   background: transparent;
   color: var(--sc-presenter-muted);
 }

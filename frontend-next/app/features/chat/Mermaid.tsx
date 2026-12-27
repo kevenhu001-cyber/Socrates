@@ -53,12 +53,14 @@ function hslFor([red, green, blue]: [number, number, number]) {
   const delta = maximum - minimum;
   const saturation =
     lightness > 0.5 ? delta / (2 - maximum - minimum) : delta / (maximum + minimum);
-  const hue =
-    maximum === r
-      ? ((g - b) / delta + (g < b ? 6 : 0)) * 60
-      : maximum === g
-        ? ((b - r) / delta + 2) * 60
-        : ((r - g) / delta + 4) * 60;
+  let hue: number;
+  if (maximum === r) {
+    hue = ((g - b) / delta + (g < b ? 6 : 0)) * 60;
+  } else if (maximum === g) {
+    hue = ((b - r) / delta + 2) * 60;
+  } else {
+    hue = ((r - g) / delta + 4) * 60;
+  }
   return [hue, saturation, lightness] as [number, number, number];
 }
 
@@ -124,7 +126,10 @@ function fitDiagramBounds(diagram: SVGSVGElement) {
 
 /** Renders a ```mermaid fence. Loaded through a lazy chunk, so the mermaid
  * bundle is only fetched when a conversation actually contains a diagram. */
-export default function MermaidDiagram({ code, fill = false }: { code: string; fill?: boolean }) {
+export default function MermaidDiagram({
+  code,
+  fill = false,
+}: Readonly<{ code: string; fill?: boolean }>) {
   const t = useLanguage();
   const scheme = useResolvedAppearance();
   const [svg, setSvg] = useState('');

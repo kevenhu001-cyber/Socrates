@@ -4,7 +4,10 @@ import '../app/heroui.css';
 import '../app/theme.css';
 import '../app/styles.css';
 
-function ThemeFrame({ children, mode }: { children: ReactNode; mode: 'light' | 'dark' }) {
+function ThemeFrame({
+  children,
+  mode,
+}: Readonly<{ children: ReactNode; mode: 'light' | 'dark' }>) {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = mode;
     return () => {

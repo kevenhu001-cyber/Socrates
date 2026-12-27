@@ -1,20 +1,31 @@
-import { Button as HeroButton } from '@heroui/react/button';
+import { Button, Button as HeroButton } from '@heroui/react/button';
 
 import { Alert } from '../../../ui/Alert';
-import { Button } from '@heroui/react/button';
 import { Input } from '../../../ui/Fields';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { accountQuery } from '../../auth/session';
-import { ChevronLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon } from '../../../ui/icons';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  MinusIcon,
+  PencilIcon,
+  PlusIcon,
+} from '../../../ui/icons';
+import { IconButton } from '../../../ui/IconButton';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import type { Translate } from '../types';
 import styles from './pdfPreview.module.css';
 
 const zoomSteps = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 
-type PdfProps = { url: string; revision?: string; t: Translate } & (
+type PdfProps = {
+  url: string;
+  revision?: string;
+  t: Translate;
+  onAnnotate?: (canvas: HTMLCanvasElement, page: number, origin: Element) => void;
+} & (
   | { reference: string; onReturnToAnswer: () => void }
   | { reference?: undefined; onReturnToAnswer?: undefined }
 );
@@ -65,13 +76,342 @@ function centre(frame: HTMLDivElement, canvas: HTMLCanvasElement) {
 }
 
 export function PdfPreview(props: PdfProps) {
-  const [attempt, retry] = useState(0);
+  const [attempt, setAttempt] = useState(0);
   return (
     <PdfReader
       key={`${props.url}:${props.revision}:${attempt}`}
       {...props}
-      onRetry={() => retry(attempt + 1)}
+      onRetry={() => setAttempt(attempt + 1)}
     />
+  );
+}
+
+function ReferencePdfErrorView({
+  error,
+  onRetry,
+  onReturnToAnswer,
+  t,
+}: Readonly<{
+  error: PdfFailure;
+  onRetry: () => void;
+  onReturnToAnswer?: () => void;
+  t: Translate;
+}>) {
+  const unavailable = error === 'source-unavailable';
+  const retryable = error === 'source-temporary';
+  let title: string;
+  if (unavailable) title = t({ en: 'PDF source unavailable', zh: 'PDF 来源不可用' });
+  else if (retryable) {
+    title = t({ en: 'PDF source temporarily unavailable', zh: 'PDF 来源暂时不可用' });
+  } else title = t({ en: 'Couldn’t display the cited page', zh: '无法显示引用的页面' });
+  let description: string | undefined;
+  if (unavailable) {
+    description = t({
+      en: 'The cited PDF isn’t available here.',
+      zh: '此处无法访问引用的 PDF。',
+    });
+  } else if (error === 'password') {
+    description = t({ en: 'This PDF is password-protected.', zh: '此 PDF 受密码保护。' });
+  }
+  const action = retryable ? onRetry : onReturnToAnswer;
+  return (
+    <Alert
+      color={unavailable ? 'primary' : 'danger'}
+      title={title}
+      description={description}
+      actions={
+        <HeroButton variant="secondary" size="lg" onPress={action}>
+          {retryable
+            ? t({ en: 'Retry', zh: '重试' })
+            : t({ en: 'Return to answer', zh: '返回回答' })}
+        </HeroButton>
+      }
+    />
+  );
+}
+
+function PdfErrorView({
+  error,
+  reference,
+  onRetry,
+  onReturnToAnswer,
+  t,
+}: Readonly<{
+  error: PdfFailure;
+  reference?: string;
+  onRetry: () => void;
+  onReturnToAnswer?: () => void;
+  t: Translate;
+}>) {
+  if (reference) {
+    return (
+      <ReferencePdfErrorView
+        error={error}
+        onRetry={onRetry}
+        onReturnToAnswer={onReturnToAnswer}
+        t={t}
+      />
+    );
+  }
+  const isPassword = error === 'password';
+  let description: string;
+  if (isPassword) {
+    description = t({
+      en: 'Open the original in your PDF reader to enter its password.',
+      zh: '请在 PDF 阅读器中打开原文件并输入密码。',
+    });
+  } else {
+    description = t({ en: 'Try again, or open the original file.', zh: '请重试，或打开原文件。' });
+  }
+  return (
+    <Alert
+      color={isPassword ? 'primary' : 'danger'}
+      title={
+        isPassword
+          ? t({ en: 'Password-protected PDF', zh: 'PDF 已加密' })
+          : t({ en: 'Couldn’t display this PDF', zh: '无法显示此 PDF' })
+      }
+      description={description}
+      actions={
+        error === 'load' && (
+          <HeroButton variant="secondary" size="lg" onPress={onRetry}>
+            {t({ en: 'Retry', zh: '重试' })}
+          </HeroButton>
+        )
+      }
+    />
+  );
+}
+
+function PdfToolbar({
+  t,
+  pages,
+  page,
+  setPage,
+  pageDraft,
+  setPageDraft,
+  pageInvalid,
+  setPageInvalid,
+  frame,
+  zoom,
+  zoomIndex,
+  setZoomIndex,
+  pageRangeId,
+  busy,
+  sheet,
+  paintedPage,
+  onAnnotate,
+}: Readonly<{
+  t: Translate;
+  pages: number;
+  page: number;
+  setPage: (page: number) => void;
+  pageDraft: string | null;
+  setPageDraft: (value: string | null) => void;
+  pageInvalid: boolean;
+  setPageInvalid: (invalid: boolean) => void;
+  frame: RefObject<HTMLDivElement | null>;
+  zoom: number;
+  zoomIndex: number;
+  setZoomIndex: (index: number) => void;
+  pageRangeId: string;
+  busy: boolean;
+  sheet: RefObject<HTMLDivElement | null>;
+  paintedPage: number;
+  onAnnotate?: (canvas: HTMLCanvasElement, page: number, origin: Element) => void;
+}>) {
+  const pageLabel = t({ en: 'Go to page', zh: '跳转到页码' });
+  const previous = t({ en: 'Previous page', zh: '上一页' });
+  const next = t({ en: 'Next page', zh: '下一页' });
+  const zoomOut = t({ en: 'Zoom out', zh: '缩小' });
+  const zoomIn = t({ en: 'Zoom in', zh: '放大' });
+  const annotate = t({ en: 'Annotate page', zh: '标注页面' });
+  return (
+    <>
+      <fieldset
+        aria-label={t({ en: 'PDF controls', zh: 'PDF 阅读工具' })}
+        className={styles.toolbar}
+      >
+        <div className={styles.group}>
+          <Button
+            variant="ghost"
+            size="lg"
+            isIconOnly
+            aria-label={previous}
+            isDisabled={page <= 1}
+            onClick={() => setPage(page - 1)}
+            render={(attributes) => <button {...attributes} title={previous} />}
+          >
+            <ChevronLeftIcon size={18} />
+          </Button>
+          {pages > 1 ? (
+            <span className={styles.pageNumber}>
+              <Input
+                aria-label={pageLabel}
+                aria-describedby={pageInvalid ? pageRangeId : undefined}
+                aria-invalid={pageInvalid || undefined}
+                invalid={pageInvalid}
+                title={pageLabel}
+                variant="soft"
+                inputMode="numeric"
+                enterKeyHint="go"
+                autoComplete="off"
+                spellCheck={false}
+                value={pageDraft ?? String(page)}
+                onFocus={(event) => event.currentTarget.select()}
+                onBlur={() => {
+                  setPageDraft(null);
+                  setPageInvalid(false);
+                }}
+                onChange={(event) => {
+                  setPageDraft(event.currentTarget.value);
+                  setPageInvalid(false);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  const destination = Number(pageDraft ?? page);
+                  if (!Number.isInteger(destination) || destination < 1 || destination > pages) {
+                    setPageInvalid(true);
+                    event.currentTarget.select();
+                    return;
+                  }
+                  setPage(destination);
+                  frame.current?.focus({ preventScroll: true });
+                }}
+              />
+              <span className={styles.pageTotal}>/ {pages}</span>
+            </span>
+          ) : (
+            <span className={styles.counter}>{pages ? '1 / 1' : '– / –'}</span>
+          )}
+          {pages > 0 && (
+            <output className={styles.srOnly}>
+              {t({ en: `Page ${page} of ${pages}`, zh: `第 ${page} 页，共 ${pages} 页` })}
+            </output>
+          )}
+          <Button
+            variant="ghost"
+            size="lg"
+            isIconOnly
+            aria-label={next}
+            isDisabled={page >= pages}
+            onClick={() => setPage(page + 1)}
+            render={(attributes) => <button {...attributes} title={next} />}
+          >
+            <ChevronRightIcon size={18} />
+          </Button>
+        </div>
+        <div className={styles.group}>
+          <Button
+            variant="ghost"
+            size="lg"
+            isIconOnly
+            aria-label={zoomOut}
+            isDisabled={!pages || !zoomIndex}
+            onClick={() => setZoomIndex(zoomIndex - 1)}
+            render={(attributes) => <button {...attributes} title={zoomOut} />}
+          >
+            <MinusIcon size={18} />
+          </Button>
+          <span aria-live="polite" className={styles.counter}>
+            {Math.round(100 * zoom)}%
+          </span>
+          <Button
+            variant="ghost"
+            size="lg"
+            isIconOnly
+            aria-label={zoomIn}
+            isDisabled={!pages || zoomIndex === zoomSteps.length - 1}
+            onClick={() => setZoomIndex(zoomIndex + 1)}
+            render={(attributes) => <button {...attributes} title={zoomIn} />}
+          >
+            <PlusIcon size={18} />
+          </Button>
+          {onAnnotate && (
+            <IconButton
+              label={annotate}
+              tooltip={annotate}
+              isDisabled={busy || !pages}
+              onPress={(event) => {
+                const canvas = sheet.current?.querySelector('canvas');
+                if (canvas && paintedPage === page) onAnnotate(canvas, page, event.target);
+              }}
+            >
+              <PencilIcon size={18} />
+            </IconButton>
+          )}
+        </div>
+      </fieldset>
+      {pageInvalid && (
+        <div id={pageRangeId} role="alert" className={styles.pageTotal}>
+          {t({
+            en: `Enter a page number from 1 to ${pages}.`,
+            zh: `请输入 1 到 ${pages} 之间的页码。`,
+          })}
+        </div>
+      )}
+    </>
+  );
+}
+
+function PdfPageFrame({
+  t,
+  busy,
+  frameRef,
+  sheetRef,
+  placeRef,
+  page,
+  accessiblePage,
+}: Readonly<{
+  t: Translate;
+  busy: boolean;
+  frameRef: RefObject<HTMLDivElement | null>;
+  sheetRef: RefObject<HTMLDivElement | null>;
+  placeRef: RefObject<ReadingPlace | null>;
+  page: number;
+  accessiblePage: { page: number; text: string };
+}>) {
+  return (
+    <>
+      {busy && (
+        <output className={styles.srOnly}>
+          {t({ en: 'Loading preview', zh: '正在加载预览' })}
+        </output>
+      )}
+      <div
+        ref={frameRef}
+        onScroll={({ currentTarget }) => {
+          const canvas = sheetRef.current?.querySelector('canvas');
+          if (!busy && canvas && placeRef.current) {
+            placeRef.current = {
+              ...placeRef.current,
+              ...centre(currentTarget, canvas),
+            };
+          }
+        }}
+        className={styles.frame}
+        aria-busy={busy}
+      >
+        {busy && (
+          <div className={styles.skeleton} aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+        )}
+        <div
+          ref={sheetRef}
+          className={styles.sheet}
+          style={{ visibility: busy ? 'hidden' : 'visible' }}
+          aria-hidden="true"
+        />
+        {!busy && accessiblePage.page === page && (
+          <div className={styles.srOnly}>{accessiblePage.text}</div>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -82,6 +422,7 @@ function PdfReader({
   t,
   onRetry,
   onReturnToAnswer,
+  onAnnotate,
 }: PdfProps & { onRetry: () => void }) {
   const client = useQueryClient();
   const place = useRef<ReadingPlace | null>(null);
@@ -243,239 +584,51 @@ function PdfReader({
     };
   }, [doc, page]);
 
-  if (error && reference) {
-    const unavailable = error === 'source-unavailable';
-    const retryable = error === 'source-temporary';
+  if (error) {
     return (
-      <Alert
-        color={unavailable ? 'primary' : 'danger'}
-        title={
-          unavailable
-            ? t({ en: 'PDF source unavailable', zh: 'PDF 来源不可用' })
-            : retryable
-              ? t({ en: 'PDF source temporarily unavailable', zh: 'PDF 来源暂时不可用' })
-              : t({ en: 'Couldn’t display the cited page', zh: '无法显示引用的页面' })
-        }
-        description={
-          unavailable
-            ? t({ en: 'The cited PDF isn’t available here.', zh: '此处无法访问引用的 PDF。' })
-            : error === 'password'
-              ? t({ en: 'This PDF is password-protected.', zh: '此 PDF 受密码保护。' })
-              : undefined
-        }
-        actions={
-          <HeroButton variant="secondary" size="lg" onPress={retryable ? onRetry : onReturnToAnswer}>
-            {retryable
-              ? t({ en: 'Retry', zh: '重试' })
-              : t({ en: 'Return to answer', zh: '返回回答' })}
-          </HeroButton>
-        }
+      <PdfErrorView
+        error={error}
+        reference={reference}
+        onRetry={onRetry}
+        onReturnToAnswer={onReturnToAnswer}
+        t={t}
       />
     );
   }
 
-  if (error)
-    return (
-      <Alert
-        color={error === 'password' ? 'primary' : 'danger'}
-        title={
-          error === 'password'
-            ? t({ en: 'Password-protected PDF', zh: 'PDF 已加密' })
-            : t({ en: 'Couldn’t display this PDF', zh: '无法显示此 PDF' })
-        }
-        description={
-          error === 'password'
-            ? t({
-                en: 'Open the original in your PDF reader to enter its password.',
-                zh: '请在 PDF 阅读器中打开原文件并输入密码。',
-              })
-            : t({ en: 'Try again, or open the original file.', zh: '请重试，或打开原文件。' })
-        }
-        actions={
-          error === 'load' && (
-            <HeroButton variant="secondary" size="lg" onPress={onRetry}>
-              {t({ en: 'Retry', zh: '重试' })}
-            </HeroButton>
-          )
-        }
-      />
-    );
-
   const busy = paintedPage !== page;
-  const pageLabel = t({ en: 'Go to page', zh: '跳转到页码' });
-  const previous = t({ en: 'Previous page', zh: '上一页' });
-  const next = t({ en: 'Next page', zh: '下一页' });
-  const zoomOut = t({ en: 'Zoom out', zh: '缩小' });
-  const zoomIn = t({ en: 'Zoom in', zh: '放大' });
   const pages = doc?.numPages ?? 0;
 
   return (
     <section className={styles.reader}>
-      <div
-        role="group"
-        aria-label={t({ en: 'PDF controls', zh: 'PDF 阅读工具' })}
-        className={styles.toolbar}
-      >
-        <div className={styles.group}>
-          <Button
-            variant="ghost"
-            size="lg"
-            isIconOnly
-            aria-label={previous}
-            isDisabled={page <= 1}
-            onClick={() => setPage(page - 1)}
-            render={(attributes) => <button {...attributes} title={previous} />}
-          >
-            <ChevronLeftIcon size={18} />
-          </Button>
-          {pages > 1 ? (
-            <span className={styles.pageNumber}>
-              <Input
-                aria-label={pageLabel}
-                aria-describedby={pageInvalid ? pageRangeId : undefined}
-                aria-invalid={pageInvalid || undefined}
-                invalid={pageInvalid}
-                title={pageLabel}
-                variant="soft"
-                inputMode="numeric"
-                enterKeyHint="go"
-                autoComplete="off"
-                spellCheck={false}
-                value={pageDraft ?? String(page)}
-                onFocus={(event) => event.currentTarget.select()}
-                onBlur={() => {
-                  setPageDraft(null);
-                  setPageInvalid(false);
-                }}
-                onChange={(event) => {
-                  setPageDraft(event.currentTarget.value);
-                  setPageInvalid(false);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-                  event.preventDefault();
-                  const destination = Number(pageDraft ?? page);
-                  if (!Number.isInteger(destination) || destination < 1 || destination > pages) {
-                    setPageInvalid(true);
-                    event.currentTarget.select();
-                    return;
-                  }
-                  setPage(destination);
-                  frame.current?.focus({ preventScroll: true });
-                }}
-              />
-              <span className={styles.pageTotal}>/ {pages}</span>
-            </span>
-          ) : (
-            <span className={styles.counter}>{pages ? '1 / 1' : '– / –'}</span>
-          )}
-          {pages > 0 && (
-            <span className={styles.srOnly} role="status">
-              {t({ en: `Page ${page} of ${pages}`, zh: `第 ${page} 页，共 ${pages} 页` })}
-            </span>
-          )}
-          <Button
-            variant="ghost"
-            size="lg"
-            isIconOnly
-            aria-label={next}
-            isDisabled={page >= pages}
-            onClick={() => setPage(page + 1)}
-            render={(attributes) => <button {...attributes} title={next} />}
-          >
-            <ChevronRightIcon size={18} />
-          </Button>
-        </div>
-        <div className={styles.group}>
-          <Button
-            variant="ghost"
-            size="lg"
-            isIconOnly
-            aria-label={zoomOut}
-            isDisabled={!pages || !zoomIndex}
-            onClick={() => setZoomIndex(zoomIndex - 1)}
-            render={(attributes) => <button {...attributes} title={zoomOut} />}
-          >
-            <MinusIcon size={18} />
-          </Button>
-          <span aria-live="polite" className={styles.counter}>
-            {Math.round(100 * zoom)}%
-          </span>
-          <Button
-            variant="ghost"
-            size="lg"
-            isIconOnly
-            aria-label={zoomIn}
-            isDisabled={!pages || zoomIndex === zoomSteps.length - 1}
-            onClick={() => setZoomIndex(zoomIndex + 1)}
-            render={(attributes) => <button {...attributes} title={zoomIn} />}
-          >
-            <PlusIcon size={18} />
-          </Button>
-        </div>
-      </div>
-      {pageInvalid && (
-        <div id={pageRangeId} role="alert" className={styles.pageTotal}>
-          {t({
-            en: `Enter a page number from 1 to ${pages}.`,
-            zh: `请输入 1 到 ${pages} 之间的页码。`,
-          })}
-        </div>
-      )}
-      {busy && (
-        <span className={styles.srOnly} role="status">
-          {t({ en: 'Loading preview', zh: '正在加载预览' })}
-        </span>
-      )}
-      <div
-        ref={frame}
-        onScroll={({ currentTarget }) => {
-          const canvas = sheet.current?.querySelector('canvas');
-          if (!busy && canvas && place.current)
-            place.current = { ...place.current, ...centre(currentTarget, canvas) };
-        }}
-        className={styles.frame}
-        role="region"
-        aria-label={t({ en: 'PDF page', zh: 'PDF 页面' })}
-        aria-busy={busy}
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (
-            e.altKey ||
-            e.metaKey ||
-            e.ctrlKey ||
-            e.shiftKey ||
-            e.currentTarget.scrollWidth > e.currentTarget.clientWidth + 1
-          )
-            return;
-          if (e.key === 'ArrowRight' && page < pages) {
-            e.preventDefault();
-            setPage(page + 1);
-          }
-          if (e.key === 'ArrowLeft' && page > 1) {
-            e.preventDefault();
-            setPage(page - 1);
-          }
-        }}
-      >
-        {busy && (
-          <div className={styles.skeleton} aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <i />
-          </div>
-        )}
-        <div
-          ref={sheet}
-          className={styles.sheet}
-          style={{ visibility: busy ? 'hidden' : 'visible' }}
-          aria-hidden="true"
-        />
-        {!busy && accessiblePage.page === page && (
-          <div className={styles.srOnly}>{accessiblePage.text}</div>
-        )}
-      </div>
+      <PdfToolbar
+        t={t}
+        pages={pages}
+        page={page}
+        setPage={setPage}
+        pageDraft={pageDraft}
+        setPageDraft={setPageDraft}
+        pageInvalid={pageInvalid}
+        setPageInvalid={setPageInvalid}
+        frame={frame}
+        zoom={zoom}
+        zoomIndex={zoomIndex}
+        setZoomIndex={setZoomIndex}
+        pageRangeId={pageRangeId}
+        busy={busy}
+        sheet={sheet}
+        paintedPage={paintedPage}
+        onAnnotate={onAnnotate}
+      />
+      <PdfPageFrame
+        t={t}
+        busy={busy}
+        frameRef={frame}
+        sheetRef={sheet}
+        placeRef={place}
+        page={page}
+        accessiblePage={accessiblePage}
+      />
     </section>
   );
 }

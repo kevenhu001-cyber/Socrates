@@ -17,9 +17,130 @@ import { useAccountQuery, usePatchPreferencesMutation } from './settings.queries
 import styles from './settings.module.css';
 
 type BrowserPermission = NotificationPermission | 'unsupported';
+type Translate = (text: { en: string; zh: string }) => string;
 
 function readPermission(): BrowserPermission {
   return typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
+}
+
+function permissionLabel(permission: BrowserPermission, t: Translate): string {
+  if (permission === 'granted') return t({ en: 'Allowed by browser', zh: '浏览器已允许' });
+  if (permission === 'denied') return t({ en: 'Blocked by browser', zh: '浏览器已阻止' });
+  if (permission === 'default') return t({ en: 'Not granted yet', zh: '尚未授权' });
+  return t({ en: 'Unavailable in this browser', zh: '当前浏览器不支持通知' });
+}
+
+function permissionTone(permission: BrowserPermission): 'success' | 'danger' | undefined {
+  if (permission === 'granted') return 'success';
+  if (permission === 'denied') return 'danger';
+  return undefined;
+}
+
+function permissionDescription(permission: BrowserPermission, t: Translate): string {
+  if (permission === 'unsupported') {
+    return t({
+      en: 'Use a browser that supports website notifications to receive them.',
+      zh: '请使用支持站点通知的浏览器接收通知。',
+    });
+  }
+  if (permission === 'denied') {
+    return t({
+      en: 'To change this, manage notifications in the site controls in your address bar or in your device settings.',
+      zh: '如需更改，请在地址栏的网站设置或设备设置中管理通知。',
+    });
+  }
+  if (permission === 'granted') {
+    return t({
+      en: 'This browser allows notifications from this site.',
+      zh: '此浏览器已允许本站发送通知。',
+    });
+  }
+  return t({
+    en: 'Ask the browser for permission to show notifications.',
+    zh: '向浏览器申请显示通知的权限。',
+  });
+}
+
+function BrowserPermissionSection({
+  permission,
+  requesting,
+  requestError,
+  onRequest,
+}: Readonly<{
+  permission: BrowserPermission;
+  requesting: boolean;
+  requestError: string | null;
+  onRequest: () => void;
+}>) {
+  const t = useLanguage();
+  return (
+    <SettingsSection
+      title={t(settingFields.browserPermission.label)}
+      action={
+        <span className={styles.statusTag} data-tone={permissionTone(permission)}>
+          {permissionLabel(permission, t)}
+        </span>
+      }
+    >
+      <div className="flex flex-col" style={{ gap: '1rem' }}>
+        <div className="flex items-center flex-wrap gap-4">
+          {permission === 'denied' ? <NotificationOffIcon /> : <NotificationIcon />}
+          <Typography.Paragraph size="sm" style={{ flex: 1 }}>
+            {permissionDescription(permission, t)}
+          </Typography.Paragraph>
+          {permission === 'default' ? (
+            <HeroButton variant="ghost" isPending={requesting} onPress={onRequest}>
+              {requesting ? <HeroSpinner size="sm" color="current" /> : null}
+              {t(settingFields.allowNotifications.label)}
+            </HeroButton>
+          ) : null}
+        </div>
+        {requestError ? <Alert color="danger" description={requestError} /> : null}
+      </div>
+    </SettingsSection>
+  );
+}
+
+function PushStatusMessages({
+  pushKeyChecked,
+  pushKey,
+  permission,
+  pushState,
+}: Readonly<{
+  pushKeyChecked: boolean;
+  pushKey: string | null;
+  permission: BrowserPermission;
+  pushState: 'idle' | 'working' | 'subscribed' | 'unavailable';
+}>) {
+  const t = useLanguage();
+  return (
+    <>
+      {pushKeyChecked && !pushKey && permission === 'granted' && (
+        <Typography.Paragraph size="xs" color="muted">
+          {t({
+            en: 'Browser permission is granted, but push delivery is not configured on this server yet (no VAPID key), so nothing will be sent.',
+            zh: '浏览器已授权，但服务器尚未配置推送（无 VAPID 密钥），暂不会发送任何通知。',
+          })}
+        </Typography.Paragraph>
+      )}
+      {pushState === 'subscribed' && (
+        <Typography.Paragraph size="xs" className="text-success">
+          {t({
+            en: 'This browser is subscribed to push notifications.',
+            zh: '此浏览器已订阅推送通知。',
+          })}
+        </Typography.Paragraph>
+      )}
+      {pushState === 'unavailable' && pushKey && (
+        <Typography.Paragraph size="xs" color="muted">
+          {t({
+            en: 'Push is unavailable in this browser context (a secure context is required).',
+            zh: '此浏览器上下文不支持推送（需要安全上下文）。',
+          })}
+        </Typography.Paragraph>
+      )}
+    </>
+  );
 }
 
 export function NotificationSettingsSection() {
@@ -117,15 +238,6 @@ export function NotificationSettingsSection() {
     }
   };
 
-  const permissionLabel =
-    permission === 'granted'
-      ? t({ en: 'Allowed by browser', zh: '浏览器已允许' })
-      : permission === 'denied'
-        ? t({ en: 'Blocked by browser', zh: '浏览器已阻止' })
-        : permission === 'default'
-          ? t({ en: 'Not granted yet', zh: '尚未授权' })
-          : t({ en: 'Unavailable in this browser', zh: '当前浏览器不支持通知' });
-
   const notificationsEnabled = Boolean(
     account.data && account.data.user.preferences.notifications !== false,
   );
@@ -153,57 +265,12 @@ export function NotificationSettingsSection() {
 
   return (
     <div className="flex flex-col" style={{ gap: '1rem' }}>
-      <SettingsSection
-        title={t(settingFields.browserPermission.label)}
-        action={
-          <span
-            className={styles.statusTag}
-            data-tone={
-              permission === 'granted' ? 'success' : permission === 'denied' ? 'danger' : undefined
-            }
-          >
-            {permissionLabel}
-          </span>
-        }
-      >
-        <div className="flex flex-col" style={{ gap: '1rem' }}>
-          <div className="flex items-center flex-wrap gap-4">
-            {permission === 'denied' ? <NotificationOffIcon /> : <NotificationIcon />}
-            <Typography.Paragraph size="sm" style={{ ...{ flex: 1 } }}>
-              {permission === 'unsupported'
-                ? t({
-                    en: 'Use a browser that supports website notifications to receive them.',
-                    zh: '请使用支持站点通知的浏览器接收通知。',
-                  })
-                : permission === 'denied'
-                  ? t({
-                      en: 'To change this, manage notifications in the site controls in your address bar or in your device settings.',
-                      zh: '如需更改，请在地址栏的网站设置或设备设置中管理通知。',
-                    })
-                  : permission === 'granted'
-                    ? t({
-                        en: 'This browser allows notifications from this site.',
-                        zh: '此浏览器已允许本站发送通知。',
-                      })
-                    : t({
-                        en: 'Ask the browser for permission to show notifications.',
-                        zh: '向浏览器申请显示通知的权限。',
-                      })}
-            </Typography.Paragraph>
-            {permission === 'default' ? (
-              <HeroButton
-                variant="ghost"
-                isPending={requesting}
-                onPress={() => void requestPermission()}
-              >
-                {requesting ? <HeroSpinner size="sm" color="current" /> : null}
-                {t(settingFields.allowNotifications.label)}
-              </HeroButton>
-            ) : null}
-          </div>
-          {requestError ? <Alert color="danger" description={requestError} /> : null}
-        </div>
-      </SettingsSection>
+      <BrowserPermissionSection
+        permission={permission}
+        requesting={requesting}
+        requestError={requestError}
+        onRequest={() => void requestPermission()}
+      />
 
       <SettingsSection title={t(settingFields.notificationPreference.label)}>
         <QueryBoundary
@@ -231,30 +298,12 @@ export function NotificationSettingsSection() {
                   />
                 </PreferenceRow>
               </div>
-              {pushKeyChecked && !pushKey && permission === 'granted' && (
-                <Typography.Paragraph size="xs" color="muted">
-                  {t({
-                    en: 'Browser permission is granted, but push delivery is not configured on this server yet (no VAPID key), so nothing will be sent.',
-                    zh: '浏览器已授权，但服务器尚未配置推送（无 VAPID 密钥），暂不会发送任何通知。',
-                  })}
-                </Typography.Paragraph>
-              )}
-              {pushState === 'subscribed' && (
-                <Typography.Paragraph size="xs" className="text-success">
-                  {t({
-                    en: 'This browser is subscribed to push notifications.',
-                    zh: '此浏览器已订阅推送通知。',
-                  })}
-                </Typography.Paragraph>
-              )}
-              {pushState === 'unavailable' && pushKey && (
-                <Typography.Paragraph size="xs" color="muted">
-                  {t({
-                    en: 'Push is unavailable in this browser context (a secure context is required).',
-                    zh: '此浏览器上下文不支持推送（需要安全上下文）。',
-                  })}
-                </Typography.Paragraph>
-              )}
+              <PushStatusMessages
+                pushKeyChecked={pushKeyChecked}
+                pushKey={pushKey}
+                permission={permission}
+                pushState={pushState}
+              />
               <MutationStatus
                 {...patchPreferences}
                 onRetry={() => {
