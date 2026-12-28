@@ -77,7 +77,6 @@ import {
 import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import {
   ComposerModelControls,
-  HeaderModelSelector,
   ModelLookupNotice,
   useChatOptions,
   useModels,
@@ -116,6 +115,8 @@ import {
   FileTextIcon,
   ImageIcon,
   IncognitoIcon,
+  TemporaryChatIcon,
+  UpgradeSparkleIcon,
   LinkIcon,
   ListIcon,
   MoreAppsIcon,
@@ -352,7 +353,7 @@ function ThreadHeader({
   const workspaceLabel = workspaceOpen
     ? t({ en: 'Close workspace', zh: '关闭工作区' })
     : t({ en: 'Open workspace', zh: '展开工作区' });
-  const incognitoLabel = t({ en: 'Incognito chat', zh: '隐秘聊天' });
+  const incognitoLabel = t({ en: 'Temporary chat', zh: '临时对话' });
   const workspaceButton = (
     <IconButton
       ref={mobile ? undefined : workspaceTriggerRef}
@@ -383,8 +384,13 @@ function ThreadHeader({
     if (!mobileHeaderSlot) return null;
     if (!modeLocked)
       return createPortal(
-        <>
+        <div className={styles.mobileThreadBar} data-thread-actions style={{ justifyContent: 'flex-end', gap: 8 }}>
+          <Link to="/settings" className={styles.headerUpgrade}>
+            <UpgradeSparkleIcon size={20} />
+            {t({ en: 'Upgrade', zh: '升级' })}
+          </Link>
           <IconButton
+            className={styles.mobileIconButton}
             label={incognitoLabel}
             tooltip={incognitoLabel}
             aria-pressed={incognito}
@@ -395,7 +401,7 @@ function ThreadHeader({
           {/* The tools menu opens the workspace on phones. Keep its close action here. */}
           {workspaceOpen && workspaceButton}
           {outputsButton}
-        </>,
+        </div>,
         mobileHeaderSlot,
       );
     return createPortal(
@@ -404,9 +410,8 @@ function ThreadHeader({
           {title}
         </Typography.Heading>
         <div className={styles.mobileThreadBar} data-thread-actions>
-          <HeaderModelSelector />
           <IconButton
-            className={styles.threadNewChat}
+            className={`${styles.threadNewChat} ${styles.mobileIconButton}`}
             label={newChatLabel}
             tooltip={newChatLabel}
             onClick={() => {
@@ -415,17 +420,18 @@ function ThreadHeader({
               );
             }}
           >
-            <NewChatIcon size={16} />
+            <NewChatIcon size={20} />
           </IconButton>
-          <Menu position="bottom-end" width={244}>
+          <Menu position="bottom-start" width={244}>
             <Menu.Target>
               <button
                 type="button"
                 ref={setFindButton}
                 className={styles.mobileThreadTitleButton}
-                aria-label={t({ en: 'Conversation options', zh: '对话选项' })}
+                aria-label={titleOptionsLabel}
               >
-                <MoreActionsIcon size={20} aria-hidden />
+                <span className={styles.mobileThreadTitleText}>{title}</span>
+                <ChevronDownIcon size={12} aria-hidden />
               </button>
             </Menu.Target>
             <Menu.Dropdown className={styles.messageActionMenu} data-conversation-menu>
@@ -457,7 +463,24 @@ function ThreadHeader({
               )}
             </Menu.Dropdown>
           </Menu>
-          {outputsButton && <span className={styles.mobileThreadTrail}>{outputsButton}</span>}
+          <span className={styles.mobileThreadSpacer} aria-hidden />
+          <Link to="/settings" className={styles.headerUpgrade}>
+            <UpgradeSparkleIcon size={20} />
+            {t({ en: 'Upgrade', zh: '升级' })}
+          </Link>
+          {showShare && (
+            <IconButton
+              className={`${styles.mobileShareButton} ${styles.mobileIconButton}`}
+              label={shareLabel}
+              tooltip={shareLabel}
+              onClick={showShare}
+            >
+              <ShareIcon size={20} />
+            </IconButton>
+          )}
+          {outputFiles.length > 0 && (
+            <span className={styles.mobileThreadTrail}>{outputsButton}</span>
+          )}
         </div>
       </>,
       mobileHeaderSlot,
@@ -468,18 +491,20 @@ function ThreadHeader({
       {!session && (
         <div
           className={['flex items-center', styles.threadActions].filter(Boolean).join(' ')}
-          style={{ gap: 4, flexWrap: 'nowrap' }}
+          style={{ gap: 8, flexWrap: 'nowrap' }}
         >
+          <Link to="/settings" className={styles.headerUpgrade}>
+            <UpgradeSparkleIcon size={20} />
+            {t({ en: 'Upgrade', zh: '升级' })}
+          </Link>
           <IconButton
             label={incognitoLabel}
             tooltip={incognitoLabel}
             aria-pressed={incognito}
             onClick={() => useIncognito.getState().setIncognito(!incognito)}
           >
-            <IncognitoIcon size={20} />
+            <TemporaryChatIcon size={20} />
           </IconButton>
-          {workspaceButton}
-          {outputsButton}
         </div>
       )}
       {session && (
@@ -550,8 +575,12 @@ function ThreadHeader({
           </Typography.Heading>
           <div
             className={['flex items-center', styles.threadActions].filter(Boolean).join(' ')}
-            style={{ gap: 4, flexWrap: 'nowrap' }}
+            style={{ gap: 8, flexWrap: 'nowrap' }}
           >
+            <Link to="/settings" className={styles.headerUpgrade}>
+              <UpgradeSparkleIcon size={20} />
+              {t({ en: 'Upgrade', zh: '升级' })}
+            </Link>
             {workspaceButton}
             {findButton}
             {outputsButton}

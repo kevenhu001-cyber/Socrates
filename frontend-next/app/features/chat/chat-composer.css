@@ -11,22 +11,24 @@
   width: 100%;
   min-width: 0;
   min-height: 52px;
-  padding: calc(0.5rem - 1px);
-  border: 1px solid var(--border);
+  padding: 0.5rem;
+  border: 0;
   border-radius: 26px;
   background: var(--field-background);
-  box-shadow: var(--field-shadow);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 4%),
+    0 2px 8px rgb(0 0 0 / 4%),
+    0 4px 80px 8px rgb(0 0 0 / 2.4%);
 }
 
 [data-theme='dark'] .composer {
-  background: color-mix(in srgb, var(--field-background) 65%, var(--background));
-  box-shadow: none;
+  background: #1b1b1b;
+  box-shadow: inset 0 0 1px rgb(255 255 255 / 20%);
 }
 
 /* Textareas match :focus-visible even when clicked. Keep the keyboard
    outline on the editor's outer surface without moving the controls. */
 .composer:not([data-pointer-focus]):has(textarea:focus-visible) {
-  border-color: var(--focus);
   outline: 1px solid var(--focus);
 }
 
@@ -150,11 +152,10 @@
   min-inline-size: 2.25rem;
   block-size: 2.25rem;
   min-block-size: 2.25rem;
-  border-radius: 999px;
-}
-
-.composer .sendButton:disabled {
-  opacity: 0.35;
+  padding: 2px;
+  border-radius: 9999px;
+  --button-bg: rgb(44 103 197);
+  --button-fg: #fff;
 }
 
 .composer[data-draft]:not([data-voice]) [data-dictation-trigger] {
@@ -209,14 +210,14 @@
 
 @media (max-width: 47.999em), (pointer: coarse) {
   .composer :is(.composerIconButton, .dictationButton, .sendButton, .composerExpand) {
-    inline-size: var(--sc-control-touch);
-    min-inline-size: var(--sc-control-touch);
-    block-size: var(--sc-control-touch);
-    min-block-size: var(--sc-control-touch);
+    inline-size: 2.25rem;
+    min-inline-size: 2.25rem;
+    block-size: 2.25rem;
+    min-block-size: 2.25rem;
   }
   .composer .composerModelTrigger,
   .composerModelTrigger .composerModelText {
-    min-block-size: var(--sc-control-touch);
+    min-block-size: 2.25rem;
   }
 }
 
@@ -565,10 +566,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   min-width: 60px;
   max-width: 100%;
   min-height: 2.25rem;
-  padding: 0;
+  padding: 0 0.75rem 0 0.875rem;
   border: 0;
   border-radius: 9999px;
   background: transparent;
@@ -577,18 +579,23 @@
   font-weight: 400;
   line-height: 1.375;
   white-space: nowrap;
+  opacity: 0.4;
+  transition: opacity 150ms var(--ease-out);
+}
+.composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) {
+  opacity: 1;
+  background: var(--fill-hover);
 }
 .composerModelText {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 4px;
   font-weight: 400;
   min-width: 0;
   min-height: 2.25rem;
-  padding-inline: 0.9375rem 0.75rem;
+  padding-inline: 0;
   border-radius: inherit;
   background: transparent;
-  transition: background-color 150ms var(--ease-out);
 }
 .composerModelName {
   display: none;
@@ -609,13 +616,8 @@
   width: 20px;
   height: 20px;
 }
-.composerModelTrigger[data-selected-model] .composerModelName {
-  display: block;
-  max-inline-size: 12ch;
-  color: inherit;
-}
 .composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) .composerModelText {
-  background: var(--fill-hover);
+  background: transparent;
 }
 .effortValueLabel {
   overflow: hidden;

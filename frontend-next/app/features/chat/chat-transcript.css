@@ -131,7 +131,7 @@
   margin-inline-start: auto;
   padding: 0.625rem 1rem;
   line-height: 1.5;
-  border-radius: var(--radius-2xl);
+  border-radius: 22px;
   /* Reference accent-tinted user bubble (light #e8f3fe, dark #173e76). */
   background: #e8f3fe;
   color: #0c274a;
@@ -1181,9 +1181,12 @@
   border-radius: 50%;
   font-size: 1rem;
   line-height: 1.5;
-  --button-fg: var(--muted);
+  --button-fg: var(--sc-text-tertiary);
   --button-bg-hover: var(--fill-hover);
   --button-bg-pressed: var(--default-hover);
+}
+.bottom .moreAction {
+  --button-fg: var(--muted);
 }
 .bottom button[aria-expanded='true'],
 .bottom button[aria-pressed='true'] {

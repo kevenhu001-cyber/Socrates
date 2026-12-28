@@ -74,7 +74,6 @@ import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
 import { ActionHint } from '../ui/ActionHint';
-import { BrandMark } from '../ui/BrandMark';
 import { LoadingMark } from '../ui/LoadingMark';
 import { Spinner } from '../ui/Spinner';
 import { IconButton } from '../ui/IconButton';
@@ -86,6 +85,7 @@ import {
   ChevronRightIcon,
   ChatIcon,
   CheckIcon,
+  DisclosureChevronIcon,
   EllipsisIcon,
   ExamsIcon,
   FileTextIcon,
@@ -846,8 +846,10 @@ function Navigation({
       aria-keyshortcuts="Control+K Meta+K"
       title={collapsed ? undefined : searchHint}
     >
-      <SearchIcon size={20} />
-      <span>{search}</span>
+      <span className={styles.navRowBody}>
+        <SearchIcon size={20} />
+        <span>{search}</span>
+      </span>
     </button>,
   );
   const directoryRows = (
@@ -863,8 +865,10 @@ function Navigation({
             className={styles.navLink}
             aria-label={t(title)}
           >
-            <Icon size={20} />
-            <span>{t(title)}</span>
+            <span className={styles.navRowBody}>
+              <Icon size={20} />
+              <span>{t(title)}</span>
+            </span>
           </NavLink>,
         );
         if (path !== libraryNavigation.path || collapsed) return link;
@@ -915,8 +919,10 @@ function Navigation({
               ) || undefined
             }
           >
-            <MoreAppsIcon size={20} />
-            <span>{t({ en: 'More', zh: '更多' })}</span>
+            <span className={styles.navRowBody}>
+              <MoreAppsIcon size={20} />
+              <span>{t({ en: 'More', zh: '更多' })}</span>
+            </span>
           </button>
         </Menu.Target>
         <Menu.Dropdown className={styles.sidebarMenu} data-workspace-menu>
@@ -982,8 +988,10 @@ function Navigation({
             className={styles.navLink}
             aria-label={signInLabel}
           >
-            <SignInIcon size={20} />
-            <span>{signInLabel}</span>
+            <span className={styles.navRowBody}>
+              <SignInIcon size={20} />
+              <span>{signInLabel}</span>
+            </span>
           </Link>,
         )}
       <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
@@ -998,7 +1006,6 @@ function Navigation({
         aria-label={mobile ? t({ en: 'Home', zh: '主页' }) : undefined}
         onClick={onNavigate}
       >
-        {!mobile && <BrandMark size={19} />}
         <span>Socrates</span>
       </NavLink>
       <div className={styles.navHeaderActions}>
@@ -1045,8 +1052,10 @@ function Navigation({
         <div className={styles.navScroll}>
           <nav className={styles.phoneDirectory} aria-label={t({ en: 'Sections', zh: '栏目' })}>
             <NavLink to="/" end className={styles.newChat} onClick={onNavigate}>
-              <NewChatIcon />
-              <span>{newChat}</span>
+              <span className={styles.navRowBody}>
+                <NewChatIcon />
+                <span>{newChat}</span>
+              </span>
             </NavLink>
             {primaryNavigation.map(({ path, title, Icon }) => (
               <NavLink
@@ -1056,13 +1065,17 @@ function Navigation({
                 className={styles.navLink}
                 onClick={onNavigate}
               >
-                <Icon />
-                <span>{t(title)}</span>
+                <span className={styles.navRowBody}>
+                  <Icon />
+                  <span>{t(title)}</span>
+                </span>
               </NavLink>
             ))}
             <NavLink to="/more" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
-              <MoreAppsIcon />
-              <span>{more}</span>
+              <span className={styles.navRowBody}>
+                <MoreAppsIcon />
+                <span>{more}</span>
+              </span>
             </NavLink>
           </nav>
           {account && <SidebarProjects user={account.id} close={onNavigate} />}
@@ -1096,8 +1109,10 @@ function Navigation({
             aria-keyshortcuts="Control+Shift+O Meta+Shift+O"
             title={newChatHint}
           >
-            <NewChatIcon size={20} />
-            <span>{newChat}</span>
+            <span className={styles.navRowBody}>
+              <NewChatIcon size={20} />
+              <span>{newChat}</span>
+            </span>
           </NavLink>,
         )}
         {collapsed && searchRow}
@@ -1132,8 +1147,10 @@ function Navigation({
                   }
                 }}
               >
-                <ChatIcon size={20} />
-                <span>{historyLabel}</span>
+                <span className={styles.navRowBody}>
+                  <ChatIcon size={20} />
+                  <span>{historyLabel}</span>
+                </span>
               </button>
             </Popover.Target>
             <Popover.Dropdown
@@ -1166,7 +1183,14 @@ function Navigation({
           <RecentConversations user={account?.id ?? ''} close={onNavigate} mobile={false} />
         )}
       </div>
-      <div className={styles.navFooter}>{accountRows}</div>
+      <div className={styles.navFooter}>
+        {accountRows}
+        {account && !collapsed && (
+          <Link to="/settings" prefetch="intent" className={styles.railUpgrade} onClick={onNavigate}>
+            {t({ en: 'Upgrade', zh: '升级' })}
+          </Link>
+        )}
+      </div>
     </div>
   );
 }
@@ -1843,32 +1867,23 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
   const sessions = useInfiniteQuery({ ...recentSessions(user), enabled: Boolean(user) });
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
   const [byName, setByName] = useState(false);
+  const [closed, setClosed] = useState(false);
   const label = t(projectNavigation.title);
   const items = projects.data?.projects ?? [];
   const ordered = byName ? [...items].sort((a, b) => a.name.localeCompare(b.name)) : items;
   return (
     <nav className={styles.recents} aria-label={label}>
       <div className={`${styles.drawerHeading} ${styles.sectionHead}`}>
-        <NavLink
+        <button
+          type="button"
           className={styles.sectionLabel}
-          to="/projects"
-          prefetch="intent"
-          onClick={close}
-          aria-description={
-            projects.isSuccess && !items.length
-              ? t({ en: 'No projects', zh: '没有项目' })
-              : undefined
-          }
+          aria-expanded={!closed}
+          onClick={() => setClosed((shown) => !shown)}
         >
           {label}
-          <ChevronDownIcon size={12} aria-hidden />
-        </NavLink>
-        <div
-          className={['flex items-center flex-wrap', styles.sectionActions]
-            .filter(Boolean)
-            .join(' ')}
-          style={{ gap: 4 }}
-        >
+          <DisclosureChevronIcon size={12} aria-hidden />
+        </button>
+        <div className={styles.sectionActions}>
           <Menu position="bottom-start">
             <Menu.Target>
               <HeroButton
@@ -1915,6 +1930,8 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
           </Link>
         </div>
       </div>
+      {!closed && (
+      <div className={styles.sectionBody}>
       {projects.isPending && (
         <SkeletonGroup aria-busy="true">
           <Skeleton />
@@ -1928,6 +1945,9 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
         >
           {t({ en: 'Retry projects', zh: '重新加载项目' })}
         </HeroButton>
+      )}
+      {projects.isSuccess && !items.length && (
+        <div className={styles.sectionEmpty}>{t({ en: 'No projects', zh: '没有项目' })}</div>
       )}
       {ordered.map((project) => {
         const chats = rows.filter((row) => row.projectId === project.id);
@@ -2016,6 +2036,8 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
           </div>
         );
       })}
+      </div>
+      )}
     </nav>
   );
 }
@@ -2194,25 +2216,21 @@ function RecentConversations({
   const label = t({ en: 'Chats', zh: '聊天' });
   const flatList = mobile && !byProject;
   const moreLoaded = flatList && visible.length > recentLimit;
+  const [closed, setClosed] = useState(false);
   return (
     <nav className={styles.recents} aria-label={label}>
-      <div
-        className={['flex items-center flex-wrap', `${styles.drawerHeading} ${styles.sectionHead}`]
-          .filter(Boolean)
-          .join(' ')}
-        style={{ gap: '0.5rem', justifyContent: 'space-between' }}
-      >
-        <p className={styles.sectionLabel}>
+      <div className={`${styles.drawerHeading} ${styles.sectionHead}`}>
+        <button
+          type="button"
+          className={styles.sectionLabel}
+          aria-expanded={!closed}
+          onClick={() => setClosed((shown) => !shown)}
+        >
           {byProject ? label : t({ en: 'Recents', zh: '最近' })}
-          <ChevronDownIcon size={12} aria-hidden />
-        </p>
+          <DisclosureChevronIcon size={12} aria-hidden />
+        </button>
         {user && (
-          <div
-            className={['flex items-center flex-wrap', styles.sectionActions]
-              .filter(Boolean)
-              .join(' ')}
-            style={{ gap: mobile ? 0 : 4 }}
-          >
+          <div className={styles.sectionActions}>
             {!mobile && (
               <ActionHint label={filterLabel}>
                 <HeroButton
@@ -2225,7 +2243,7 @@ function RecentConversations({
                   aria-pressed={filterOpen}
                   onPress={filterOpen ? closeFilter : filter.open}
                 >
-                  <FilterIcon size={20} />
+                  <FilterIcon size={16} />
                 </HeroButton>
               </ActionHint>
             )}
@@ -2238,6 +2256,8 @@ function RecentConversations({
           </div>
         )}
       </div>
+      {!closed && (
+      <div className={styles.sectionBody}>
       <RecentFilters
         mobile={mobile}
         filterOpen={filterOpen}
@@ -2303,6 +2323,8 @@ function RecentConversations({
         }}
         t={t}
       />
+      </div>
+      )}
     </nav>
   );
 }
@@ -2574,7 +2596,7 @@ function RecentLink({
             aria-haspopup="menu"
             render={(attributes) => <button {...attributes} aria-description={baseTitle} />}
           >
-            <EllipsisIcon size={16} />
+            <EllipsisIcon size={14} />
           </SdkButton>
         </Menu.Target>
         <Menu.Dropdown className={styles.sidebarMenu} data-workspace-menu>

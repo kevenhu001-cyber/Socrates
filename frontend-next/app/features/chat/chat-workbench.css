@@ -224,9 +224,10 @@
 /* Compact menus stay quiet at rest, but the active row must expose its
    context to pointer and keyboard users alike. */
 @media (min-width: 48em) {
-  /* Conversation header: 52px bar, 36px title/share controls. */
+  /* Conversation header: 52px bar, 36px title/share controls. The reference
+     insets the title one step further than the right-hand icon cluster. */
   .threadHeader {
-    padding: 0.375rem 0.75rem;
+    padding: 0.375rem 0.5rem 0.375rem 1rem;
   }
   .transcript {
     padding-block-start: 2rem;
@@ -241,12 +242,12 @@
   .threadHeader .threadTitle {
     font-size: 0.9375rem;
     line-height: 1.3333;
-    font-weight: 500;
+    font-weight: 510;
   }
   .threadTitleButton {
     min-height: 2.25rem;
-    padding: 0 0.625rem;
-    border-radius: 999px;
+    padding: 0 0.75rem;
+    border-radius: 8px;
   }
   .threadActions button {
     --sc-icon-target: 2.25rem;
@@ -305,7 +306,7 @@
   }
 
   .mobileThreadBar {
-    gap: 0;
+    gap: 8px;
   }
   .threadNewChat {
     flex: none;
