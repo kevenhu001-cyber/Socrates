@@ -30,7 +30,7 @@
     "lint:boundaries": "node scripts/check-service-boundaries.mjs"
   },
   "dependencies": {
-    "@babel/parser": "^7.29.19",
+    "@babel/parser": "^8.1.9",
     "@babel/types": "^7.29.20",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@mozilla/readability": "^0.6.0",
