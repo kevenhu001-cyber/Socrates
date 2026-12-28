@@ -78,23 +78,46 @@ test('answers parse to integer keys and progress reports gaps', () => {
   assert.deepEqual(missingExamAnswers(questions, full), []);
 });
 
-test('grading mirrors the web baseline rules', () => {
+test('only objectively graded questions count toward the percentage', () => {
   const questions = parseExamQuestions(data);
   const grade = gradeExam(questions, { 0: 1, 1: ' paris ', 2: 'It uses chlorophyll.' });
-  assert.equal(grade.correct, 3);
+  assert.equal(grade.correct, 2);
+  assert.equal(grade.graded, 2);
   assert.equal(grade.percent, 100);
-  assert.deepEqual(grade.results, { 0: true, 1: true, 2: true });
+  assert.deepEqual(grade.results, { 0: true, 1: true, 2: null });
   const wrong = gradeExam(questions, { 0: 0, 1: 'London', 2: 'No idea' });
   assert.equal(wrong.correct, 0);
   assert.equal(wrong.percent, 0);
-  assert.deepEqual(wrong.results, { 0: false, 1: false, 2: false });
+  assert.deepEqual(wrong.results, { 0: false, 1: false, 2: null });
 });
 
-test('grading tolerates letter answers and empty short-answer keys', () => {
+test('short answers and invalid keys never award points or produce a false zero', () => {
+  const [choice, fill, short] = parseExamQuestions(data);
+  for (const [answer, response] of [
+    ['惯性', '苹果'],
+    ['光合作用', '不是光合作用'],
+    ['', 'anything'],
+  ]) {
+    const grade = gradeExam([{ ...short, answer }], { 2: response });
+    assert.equal(grade.results[2], null);
+    assert.equal(grade.percent, null);
+  }
+  assert.equal(
+    gradeExam(
+      [
+        { ...choice, answer: '?' },
+        { ...fill, answers: [] },
+      ],
+      {},
+    ).graded,
+    0,
+  );
+});
+
+test('grading tolerates letter answers and case differences', () => {
   const questions = parseExamQuestions(data);
   assert.equal(gradeExam([questions[0]], { 0: 'B' }).correct, 1);
   assert.equal(gradeExam([questions[0]], { 0: 'b' }).correct, 1);
-  assert.equal(gradeExam([{ ...questions[2], answer: '' }], { 2: 'anything' }).correct, 1);
   assert.equal(gradeExam([questions[1]], { 1: 'PARIS' }).correct, 1);
 });
 
@@ -185,13 +208,13 @@ test('results rows carry the host labels and grading verdicts', () => {
   const results = examResults(questions, { 0: 1, 1: 'Paris', 2: 'no idea' }, copy);
   assert.equal(results.correct, 2);
   assert.equal(results.total, 3);
-  assert.equal(results.percent, 67);
+  assert.equal(results.percent, 100);
   assert.equal(results.correctLabel, 'correct');
   assert.equal(results.questions[0].statusLabel, 'Correct');
   assert.equal(results.questions[0].options[1].isSelected, true);
   assert.equal(results.questions[0].options[1].isCorrect, true);
   assert.equal(results.questions[1].expectedAnswer, 'Paris');
-  assert.equal(results.questions[2].statusLabel, 'Incorrect');
+  assert.equal(results.questions[2].statusLabel, 'Needs review');
   assert.equal(results.questions[2].explanationLabel, 'Explanation');
 });
 

@@ -6,6 +6,7 @@ import directory from '../workspace/directory.module.css';
 import {
   examAnswerValue,
   examAnswersOf,
+  examAnsweredIndices,
   examProgress,
   examResults,
   parseExamQuestions,
@@ -18,7 +19,8 @@ import { Badge, Progress } from '../../ui/Status';
 import { Alert } from '../../ui/Alert';
 import { Radio } from '../../ui/ChoiceControls';
 import { Textarea } from '../../ui/Fields';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import styles from './exam.module.css';
 import { RichText } from '../chat/RichText';
 
 import { useLanguage } from '../../lib/language';
@@ -40,7 +42,22 @@ export function ExamSheet({
   const readOnly = !onSave || submitted;
   const questions = parseExamQuestions(exam);
   const progress = examProgress(questions, answers);
+  const answered = new Set(examAnsweredIndices(questions, answers));
   const result = submitted ? examResults(questions, answers, (en, zh) => t({ en, zh })) : null;
+  const summary = useRef<HTMLDivElement>(null);
+  const wasSubmitted = useRef(submitted);
+  useEffect(() => {
+    if (submitted && !wasSubmitted.current) summary.current?.focus();
+    wasSubmitted.current = submitted;
+  }, [submitted]);
+  const pending = result ? result.total - result.graded : 0;
+  const firstReview = result?.questions.findIndex((row) => row.isCorrect === null) ?? -1;
+
+  function jump(index: number) {
+    const target = document.getElementById(`exam-q-${questions[index].index}`);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'start' });
+  }
 
   function put(index: number, answer: ExamAnswerValue | undefined) {
     if (answer !== undefined) setAnswers((current) => ({ ...current, [index]: answer }));
@@ -60,16 +77,36 @@ export function ExamSheet({
             {t({ en: 'There are no questions in this exam.', zh: '这份考试没有题目。' })}
           </Alert>
         )}
-        {result ? (
-          <Badge color="dark" size="lg">
-            {result.correct} / {result.total} {result.correctLabel} · {result.percent}%
-          </Badge>
-        ) : (
-          <Progress
-            value={progress.total ? (progress.answered / progress.total) * 100 : 0}
-            aria-label={t({ en: 'Questions answered', zh: '答题进度' })}
-          />
-        )}
+        {questions.length > 0 &&
+          (result ? (
+            <div className={styles.result} ref={summary} tabIndex={-1}>
+              <div>
+                {result.percent !== null && (
+                  <strong>
+                    {result.correct} / {result.graded} {result.correctLabel} · {result.percent}%
+                  </strong>
+                )}
+                {pending > 0 && (
+                  <p>
+                    {t({
+                      en: `${pending} awaiting review. Not included in the score.`,
+                      zh: `${pending} 题待复核，不计入自动评分。`,
+                    })}
+                  </p>
+                )}
+              </div>
+              {firstReview >= 0 && (
+                <HeroButton variant="secondary" onPress={() => jump(firstReview)}>
+                  {t({ en: 'Review answers', zh: '核对答案' })}
+                </HeroButton>
+              )}
+            </div>
+          ) : (
+            <Progress
+              value={progress.total ? (progress.answered / progress.total) * 100 : 0}
+              aria-label={t({ en: 'Questions answered', zh: '答题进度' })}
+            />
+          ))}
         {questions.length > 1 && (
           <fieldset
             className="flex items-center flex-wrap"
@@ -77,24 +114,19 @@ export function ExamSheet({
             aria-label={t({ en: 'Jump to question', zh: '跳转到题目' })}
           >
             {questions.map((question, index) => {
-              const answered =
-                examAnswerValue(question, answers[question.index]) !== undefined &&
-                String(examAnswerValue(question, answers[question.index]) ?? '') !== '';
               const row = result?.questions[index];
-              let variant: 'danger' | 'tertiary' | 'ghost' = 'ghost';
-              if (row && !row.isCorrect) variant = 'danger';
-              else if (answered || row) variant = 'tertiary';
+              let variant: 'danger' | 'tertiary' | 'ghost' | 'outline' = 'ghost';
+              if (row?.isCorrect === false) variant = 'danger';
+              else if (row?.isCorrect === null) variant = 'outline';
+              else if (answered.has(question.index) || row) variant = 'tertiary';
+              const label = t({ en: `Question ${index + 1}`, zh: `第 ${index + 1} 题` });
               return (
                 <HeroButton
                   key={question.index}
                   size="sm"
                   variant={variant}
-                  aria-label={t({ en: `Question ${index + 1}`, zh: `第 ${index + 1} 题` })}
-                  onClick={() =>
-                    document
-                      .getElementById(`exam-q-${question.index}`)
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                  }
+                  aria-label={row ? `${label}: ${row.statusLabel}` : label}
+                  onPress={() => jump(index)}
                 >
                   {index + 1}
                 </HeroButton>
@@ -107,14 +139,24 @@ export function ExamSheet({
           const answer = answers[question.index];
           const heading = t({ en: `Question ${index + 1}`, zh: `第 ${index + 1} 题` });
           return (
-            <Card className={directory.sheet} key={question.index} id={`exam-q-${question.index}`}>
+            <Card
+              className={`${directory.sheet} ${styles.question}`}
+              key={question.index}
+              id={`exam-q-${question.index}`}
+              tabIndex={-1}
+              aria-label={heading}
+            >
               <div className="flex flex-col" style={{ gap: '0.75rem' }}>
                 <div
                   className="flex items-center flex-wrap gap-4"
                   style={{ justifyContent: 'space-between' }}
                 >
                   <Typography.Heading level={2}>{heading}</Typography.Heading>
-                  {row && <Badge color={row.isCorrect ? 'teal' : 'red'}>{row.statusLabel}</Badge>}
+                  {row && (
+                    <Badge color={row.isCorrect === null ? 'gray' : row.isCorrect ? 'teal' : 'red'}>
+                      {row.statusLabel}
+                    </Badge>
+                  )}
                 </div>
                 <ExamText block text={question.prompt} />
                 {question.type === 'multiple-choice' ? (
@@ -169,7 +211,7 @@ export function ExamSheet({
           );
         })}
         {onSave && !submitted && questions.length > 0 && (
-          <div className="flex items-center flex-wrap gap-4" style={{ justifyContent: 'flex-end' }}>
+          <div className={styles.actions}>
             <HeroButton
               variant="secondary"
               isPending={saving}

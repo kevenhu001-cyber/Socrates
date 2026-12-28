@@ -37,6 +37,17 @@ function exercise(overrides: Partial<TopicExercise> = {}): TopicExercise {
 }
 
 describe('mergeTopicConcepts', () => {
+  it('keeps the exact review source even when the latest assessment is from another chat', () => {
+    const [node] = mergeTopicConcepts([
+      concept({ sessionId: 'review', nodeName: 'derivative', lastReviewedAt: '2026-12-12T00:00:00Z', recallGrade: 3 }),
+      concept({ sessionId: 'earlier', lastReviewedAt: '2026-12-08T00:00:00Z', recallGrade: 1 }),
+      concept({ sessionId: 'assessment', lastAssessedAt: '2026-12-13T00:00:00Z' }),
+    ]);
+    expect(node.sessionId).toBe('assessment');
+    expect(node.reviewSource).toEqual({ sessionId: 'review', name: 'derivative' });
+    expect(node.recallGrade).toBe(3);
+  });
+
   it('merges the same concept across sessions with the freshest assessment', () => {
     const merged = mergeTopicConcepts([
       concept({ sessionId: 's1', status: 'fuzzy', lastAssessedAt: '2026-12-01T00:00:00.000Z' }),

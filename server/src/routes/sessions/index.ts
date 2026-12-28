@@ -8,6 +8,7 @@ import { Router } from 'express';
 import { eq, and, gt, isNull, sql, inArray } from 'drizzle-orm';
 import fs from 'node:fs/promises';
 import { codeInterpreter } from '../../services/codeInterpreter/index.js';
+import { archiveSubmission } from '../../services/examEvidence.js';
 import { getDb } from '../../db/index.js';
 import {
   sessions,
@@ -188,10 +189,20 @@ router.patch('/:id', async (req, res, next) => {
     if (expected !== undefined && (typeof expected !== 'string' || typeof patch.title !== 'string'))
       throw new BadRequest('expectedTitle requires a title update');
     const owned = and(eq(sessions.id, req.params.id), eq(sessions.userId, req.userId!));
-    await db
-      .update(sessions)
-      .set(patch)
-      .where(expected === undefined ? owned : and(owned, eq(sessions.title, expected)));
+    const condition = expected === undefined ? owned : and(owned, eq(sessions.title, expected));
+    if ('examData' in patch || 'kind' in patch) {
+      return res.json(
+        await db.transaction(async (tx) => {
+          const [before] = await tx.select().from(sessions).where(owned).for('update');
+          if (!before) throw new NotFound('Session not found');
+          const [after] = await tx.update(sessions).set(patch).where(condition).returning();
+          if (!after) return before;
+          await archiveSubmission(tx, before, after);
+          return after;
+        }),
+      );
+    }
+    await db.update(sessions).set(patch).where(condition);
     const [updated] = await db.select().from(sessions).where(owned).limit(1);
     if (!updated) throw new NotFound('Session not found');
     return res.json(updated);

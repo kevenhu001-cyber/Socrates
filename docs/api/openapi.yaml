@@ -1848,11 +1848,42 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/KnowledgeNode' } }
                   summary: { type: object, additionalProperties: { type: integer } }
 
+  /api/mistakes/exam/{id}:
+    get:
+      tags: [mistakes]
+      operationId: examEvidence
+      summary: Objective results and remaining retry links for an owned exam
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Empty for historical exams without evidence or inaccessible sessions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [questionIndex, correct, mistakeId, isResolved, questionContent]
+                      properties:
+                        questionIndex: { type: integer, minimum: 0 }
+                        correct: { type: boolean }
+                        mistakeId: { type: string, format: uuid, nullable: true }
+                        isResolved: { type: boolean, nullable: true }
+                        questionContent: { type: string, nullable: true }
+        '400': { description: Invalid exam ID }
+        '401': { description: Authentication required }
+
   /api/mistakes:
     get:
       tags: [mistakes]
       operationId: listMistakes
       parameters:
+        - { in: query, name: openFirst, schema: { type: boolean, default: false } }
         - in: query
           name: resolved
           schema: { type: boolean }
@@ -1872,6 +1903,7 @@ paths:
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/Mistake' } }
                   total: { type: integer }
+                  openTotal: { type: integer, description: Unresolved count across all matching pages. }
     post:
       tags: [mistakes]
       operationId: createMistake
@@ -3749,7 +3781,15 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
     post:
       tags: [archive]
-      summary: EXISTING — create session
+      summary: Create or update a session
+      description: >-
+        Submitting a saved exam records objective attempts. Wrong answers from
+        standalone exams enter the mistake book. Submitted questions and answers
+        cannot be replaced. Replaying an identical submission is safe.
+      responses:
+        '200': { description: Updated session summary }
+        '201': { description: Created session summary }
+        '409': { description: Stale questions or conflicting exam submission }
     delete:
       tags: [archive]
       summary: Bulk delete active non-archived sessions for the user
@@ -5384,6 +5424,42 @@ paths:
                 properties:
                   ok: { type: boolean }
 
+  /api/knowledge-boundary/recall-history:
+    post:
+      tags: [knowledge]
+      operationId: recentConceptRecall
+      summary: Latest five self-ratings for one concept in an owned session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId, name]
+              properties:
+                sessionId: { type: string, format: uuid }
+                name: { type: string, minLength: 1, maxLength: 180 }
+      responses:
+        '200':
+          description: Newest first. Unavailable concepts return an empty list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 5
+                    items:
+                      type: object
+                      required: [grade, reviewedAt]
+                      properties:
+                        grade: { type: integer, minimum: 0, maximum: 5 }
+                        reviewedAt: { type: string, format: date-time }
+        '400': { description: Invalid session ID or concept name }
+        '401': { description: Authentication required }
+
   /api/knowledge-boundary/node:
     patch:
       tags: [knowledge]
@@ -5399,6 +5475,10 @@ paths:
               properties:
                 sessionId: { type: string, format: uuid }
                 nodeIndex: { type: integer, minimum: 0 }
+                expectedName: { type: string, minLength: 1, maxLength: 180 }
+                recallGrade: { type: integer, minimum: 0, maximum: 5, description: Self-rating for scheduling only. Send with recordReview. }
+                attemptId: { type: string, format: uuid, description: Reuse for retries of one self-rating. }
+                previousReview: { type: string, format: date-time, nullable: true, description: Last seen review timestamp or null for first recall. }
                 confidenceScore: { type: integer, minimum: 0, maximum: 5 }
                 userNote: { type: string, maxLength: 20000 }
                 recordReview:
@@ -5419,7 +5499,10 @@ paths:
                   confidenceScore: { type: integer }
                   userNote: { type: string, nullable: true }
                   lastReviewedAt: { type: string, format: date-time, nullable: true }
+                  replayed: { type: boolean, description: True instead of node fields for an already recorded attempt. }
+                  recallGrade: { type: integer, minimum: 0, maximum: 5, nullable: true }
         '400': { description: Invalid node index or session }
+        '409': { description: Stale concept or review, or conflicting attempt ID }
 
 
 components:
@@ -5906,6 +5989,7 @@ components:
     KnowledgeNode:
       type: object
       properties:
+        recallGrade: { type: integer, minimum: 0, maximum: 5, nullable: true }
         nodeName: { type: string, nullable: true }
         status: { type: string, enum: [fuzzy, internalized, blank] }
         sessionId: { type: string, format: uuid }
@@ -5925,7 +6009,7 @@ components:
         questionContent: { type: string }
         userAnswer: { type: string, nullable: true }
         correctAnswer: { type: string, nullable: true }
-        source: { type: string, enum: [quiz, practice, manual] }
+        source: { type: string, enum: [quiz, practice, manual, exam] }
         isResolved: { type: boolean }
         isFavorite: { type: boolean }
         resolvedAt: { type: string, format: date-time, nullable: true }

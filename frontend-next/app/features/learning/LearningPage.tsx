@@ -1,6 +1,7 @@
 import { SegmentedControl } from '../../ui/ChoiceControls';
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Button as HeroButton } from '@heroui/react/button';
+import { reviewUrgencyDays } from '@socrates/core/studyModel';
 
 import { Menu } from '../../ui/Menu';
 import { Alert } from '../../ui/Alert';
@@ -8,7 +9,7 @@ import { ButtonLink } from '../../ui/Button';
 import { useMediaQuery } from '@mantine/hooks';
 import { Modal } from '../../ui/Modal';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, apiLegacy } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
@@ -33,8 +34,9 @@ import {
 import { DirectoryRowsSkeleton, DirectorySegments } from '../workspace/DirectoryFrame';
 import styles from './learning.module.css';
 import { TopicMindMap, type TopicMindMapNode } from './TopicMindMap';
+import { RecallDeck, dueRecall, recallDeck } from './RecallDeck';
 import { findBlindSpots } from './blindSpots';
-import { buildReviewPrompt, mistakeKey, normalizeMistakeList, type Mistake } from './mistakes';
+import { buildReviewPrompt, mistakeKey, normalizeMistakeList, redoMistakeHandoff, type Mistake } from './mistakes';
 import {
   buildLearningTopics,
   mergeTopicConcepts,
@@ -129,8 +131,8 @@ function nextStepText({
   }
   if (hasLearningActivity) {
     return t({
-      en: 'Your reviewed concepts are stable. Use a Feynman challenge to test whether you can explain them simply.',
-      zh: '你已复习的内容比较稳定。可以用费曼挑战检验自己能否把它们简单讲清楚。',
+      en: 'Nothing due right now. Try a Feynman challenge to explain an idea in your own words.',
+      zh: '暂时没有到期的复习任务。可以试试费曼挑战，用自己的话讲清一个概念。',
     });
   }
   return t({
@@ -158,7 +160,7 @@ function learningSummaryText({
     return t({ en: 'No learning records yet', zh: '还没有学习记录' });
   }
   return t({
-    en: `${topicCount} topic${topicCount === 1 ? '' : 's'} · ${mastered}/${total} concepts mastered · ${openMistakeCount} to review`,
+    en: `${topicCount} topic${topicCount === 1 ? '' : 's'} · ${mastered}/${total} concepts mastered · ${openMistakeCount} ${openMistakeCount === 1 ? 'exercise' : 'exercises'} to review`,
     zh: `${topicCount} 个主题 · 已掌握 ${mastered}/${total} 个知识点 · ${openMistakeCount} 道待复习`,
   });
 }
@@ -201,6 +203,7 @@ function topicTitle(selectedTopic: LearningTopic | null, fallbackTopic: string):
 }
 
 function LearningOverview({
+  dueCount,
   nextStepDescription,
   canReview,
   mobile,
@@ -208,6 +211,7 @@ function LearningOverview({
   onStartSuggested,
   t,
 }: Readonly<{
+  dueCount: number;
   nextStepDescription: string;
   canReview: boolean;
   mobile: boolean;
@@ -223,7 +227,7 @@ function LearningOverview({
       <div className={styles.nextStep}>
         <div className={styles.nextStepCopy}>
           <h2 className={styles.overviewTitle}>
-            {t({ en: 'Suggested next step', zh: '建议的下一步' })}
+            {t({ en: 'Today’s study', zh: '今日学习' })}
           </h2>
           <p className={styles.nextStepText}>{nextStepDescription}</p>
         </div>
@@ -233,10 +237,11 @@ function LearningOverview({
               <HeroButton
                 variant="primary"
                 type="button"
-                className={styles.primaryAction}
                 onPress={onStartSuggested}
               >
-                {t({ en: 'Review with AI', zh: '让 AI 带我复习' })}
+                {dueCount
+                  ? t({ en: 'Active recall', zh: '主动回忆' })
+                  : t({ en: 'Review with AI', zh: '让 AI 带我复习' })}
               </HeroButton>
             )}
             {mobile && (
@@ -786,6 +791,7 @@ export default function LearningPage() {
   const tab = useParams().section === 'mistakes' ? 'exercises' : 'map';
   const queryClient = useQueryClient();
   const account = useAccount();
+  const [deck, setDeck] = useState<{ owner: string; cards: ReturnType<typeof recallDeck> } | null>(null);
   const setMode = useChatOptions((state) => state.setMode);
   const [explanation, setExplanation] = useState<TopicMindMapNode | null>(null);
   const explanationButton = useRef<HTMLButtonElement | null>(null);
@@ -823,7 +829,7 @@ export default function LearningPage() {
     enabled: Boolean(account.data),
   });
   const knowledge = useQuery({
-    queryKey: knowledgeKey,
+    queryKey: [...knowledgeKey, account.data?.id],
     queryFn: async ({ signal }) =>
       normalizeKnowledgeList(
         await apiLegacy<Partial<KnowledgeList>>('/api/knowledge-boundary', { signal }),
@@ -869,6 +875,17 @@ export default function LearningPage() {
 
   const mistakeItems = useMemo(() => mistakes.data?.items ?? [], [mistakes.data?.items]);
   const knowledgeItems = useMemo(() => knowledge.data?.items ?? [], [knowledge.data?.items]);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const timer = window.setInterval(tick, 60000);
+    window.addEventListener('focus', tick);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', tick);
+    };
+  }, []);
+  const due = useMemo(() => dueRecall(knowledgeItems, now), [knowledgeItems, now]);
   const mergedKnowledge = useMemo(() => mergeTopicConcepts(knowledgeItems), [knowledgeItems]);
   const sortedKnowledge = useMemo(
     () => [...mergedKnowledge].sort((a, b) => statusBand(a) - statusBand(b)),
@@ -877,9 +894,10 @@ export default function LearningPage() {
   const weakTopics = useMemo(
     () =>
       sortedKnowledge
-        .filter((item) => item.status !== 'internalized' && item.nodeName?.trim())
+        .filter((item) => item.status !== 'internalized' && item.nodeName?.trim() &&
+          (!item.lastReviewedAt || reviewUrgencyDays(item, now) >= 0))
         .sort((a, b) => a.confidenceScore - b.confidenceScore),
-    [sortedKnowledge],
+    [sortedKnowledge, now],
   );
   const openMistakes = useMemo(
     () => mistakeItems.filter((item) => !item.isResolved),
@@ -927,7 +945,11 @@ export default function LearningPage() {
   const hasLearningActivity = hasActivity(topics, mistakeItems);
   const featuredWeak = weakTopics[0] ?? null;
   const featuredWeakName = featuredWeak?.nodeName?.trim() || null;
-  const nextStepDescription = nextStepText({
+  const firstDue = due[0];
+  const nextStepDescription = firstDue ? t({
+    en: `${due.length} ${due.length === 1 ? 'concept' : 'concepts'} due. Start with “${firstDue.nodeName}”.`,
+    zh: `有 ${due.length} 个知识点到期，先回忆「${firstDue.nodeName}」。`,
+  }) : nextStepText({
     featuredWeakName,
     hasOpenMistakes: openMistakes.length > 0,
     hasLearningActivity,
@@ -994,7 +1016,7 @@ export default function LearningPage() {
     );
   };
 
-  const startRecall = () => {
+  const startAiRecall = () => {
     startAi(
       t({
         en: 'Run an active recall check on my weakest concepts. Ask one short question at a time, wait for my answer, then briefly say what it shows and continue. Focus on ideas that are still developing or not assessed yet.',
@@ -1042,19 +1064,11 @@ export default function LearningPage() {
   };
 
   const redoExercise = (item: Mistake) => {
-    startAi(
-      t({
-        en: 'Let me retry a previous mistake. Show the problem and wait for my answer — do not reveal the answer or solution steps before I try.',
-        zh: '请带我重做一道之前的错题。先让我自己尝试，不要提前透露答案或解题步骤。',
-      }),
-      {
-        redoMistakeId: item.id,
-        incognitoPrompt: t({
-          en: `Let me retry this previous mistake:\n\n${item.questionContent}\n\nWait for my answer — do not reveal the answer or solution steps before I try.`,
-          zh: `请带我重做这道之前的错题：\n\n${item.questionContent}\n\n先让我自己尝试，不要提前透露答案或解题步骤。`,
-        }),
-      },
-    );
+    const handoff = redoMistakeHandoff(t, item);
+    startAi(handoff.prompt, {
+      redoMistakeId: handoff.redoMistakeId,
+      incognitoPrompt: handoff.incognitoPrompt,
+    });
   };
 
   const startSuggestedNextStep = () => {
@@ -1095,6 +1109,9 @@ export default function LearningPage() {
 
   const topicLabel = topicTitle(selectedTopic, fallbackTopic);
   const canReview = isReviewable(openMistakes.length, weakTopics.length);
+  const startDeck = () => {
+    if (account.data) setDeck({ owner: account.data.id, cards: recallDeck(knowledgeItems, Date.now()) });
+  };
   const exercises = [
     {
       label: t({ en: 'Feynman challenge', zh: '费曼挑战' }),
@@ -1107,7 +1124,15 @@ export default function LearningPage() {
       onClick: startBlindSpots,
       count: blindSpots.length,
     },
-    { label: t({ en: 'Active recall', zh: '主动回忆' }), Icon: MemoryIcon, onClick: startRecall },
+    firstDue ? {
+      label: t({ en: 'Review with AI', zh: '让 AI 带我复习' }),
+      Icon: MemoryIcon,
+      onClick: canReview ? startSuggestedNextStep : startAiRecall,
+    } : {
+      label: t({ en: 'Active recall', zh: '主动回忆' }),
+      Icon: MemoryIcon,
+      onClick: startDeck,
+    },
     {
       label: t({ en: 'New AI exercises', zh: 'AI 出新题' }),
       Icon: LearningIcon,
@@ -1181,11 +1206,12 @@ export default function LearningPage() {
             <>
               {hasLearningActivity && (
                 <LearningOverview
+                  dueCount={due.length}
                   nextStepDescription={nextStepDescription}
-                  canReview={canReview}
+                  canReview={canReview || due.length > 0}
                   mobile={mobile}
                   exercises={exercises}
-                  onStartSuggested={startSuggestedNextStep}
+                  onStartSuggested={firstDue ? startDeck : startSuggestedNextStep}
                   t={t}
                 />
               )}
@@ -1260,6 +1286,18 @@ export default function LearningPage() {
         </div>
       </div>
 
+      {deck && deck.owner === account.data?.id && (
+        <RecallDeck
+          cards={deck.cards}
+          onPractice={startAiRecall}
+          onClose={() => setDeck(null)}
+          onRefresh={() => {
+            setNow(Date.now());
+            void queryClient.invalidateQueries({ queryKey: knowledgeKey });
+            void queryClient.invalidateQueries({ queryKey: ['learning', 'recall-history'] });
+          }}
+        />
+      )}
       <DeleteMistakeModal
         open={Boolean(deleteTarget)}
         pending={deleteMistake.isPending}

@@ -9485,6 +9485,29 @@ test('long chat fetches earlier pages and mounts a limited number of message row
   expect(errors).toEqual([]);
 });
 
+test('mixed exam excludes subjective answers and jumps to review', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.route('**/api/v2/sessions/mixed-exam?*', (route) =>
+    route.fulfill({ json: { mode: 'chat', examData: {
+      topic: 'Mechanics', submitted: true,
+      questions: [
+        { q: 'What is 2 + 2?', type: 'fill-blank', answers: ['4'] },
+        { q: 'What keeps a body moving?', type: 'short-answer', answer: 'Inertia' },
+      ],
+      answers: { 0: '4', 1: 'Not inertia' },
+    } } }),
+  );
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/exam/mixed-exam');
+  await expect(page.getByText('1 / 1 correct · 100%')).toBeVisible();
+  await expect(page.getByText(/1 awaiting review/)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('exam-review.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: 'Review answers' }).press('Enter');
+  await expect(page.locator('#exam-q-1')).toBeFocused();
+  await expect(page.getByText('Needs review', { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('shared exam restores the submitted answers and grade', async ({ page }) => {
   const { errors } = await fixture(page);
   await page.goto('/a/exam-fixture');
@@ -10988,7 +11011,7 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
   await page.goto('/learning');
   await expect(page.getByRole('heading', { name: 'Learning', exact: true })).toBeVisible();
   await expect(
-    page.getByText('1 topic · 1/3 concepts mastered · 1 to review', { exact: true }),
+    page.getByText('1 topic · 1/3 concepts mastered · 1 exercise to review', { exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('learning-dashboard-desktop.png'),
@@ -11400,6 +11423,69 @@ test('surface walkthrough', async ({ page }, testInfo) => {
       }
     }
   }
+  expect(errors).toEqual([]);
+});
+
+test('active recall ranks due concepts and safely retries a self-rating', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  const base = {
+    sessionId: 'c43db431-8115-4481-ab73-9ba08ff89480', sessionTitle: 'Mechanics',
+    definition: 'Resistance to a change in motion.', status: 'fuzzy', confidenceScore: 5,
+    links: [], questions: 1, verifiedCount: 0,
+  };
+  const items = [
+    { ...base, nodeIndex: 0, nodeName: 'Mass', lastReviewedAt: new Date().toISOString() },
+    { ...base, nodeIndex: 1, nodeName: 'Inertia', lastReviewedAt: null },
+  ];
+  await page.route('**/api/knowledge-boundary**', (route) => route.fulfill({ json: { items } }));
+  const attempts: string[] = [];
+  const historyReads: string[] = [];
+  await page.route('**/api/v2/knowledge-boundary/recall-history', (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.sessionId).toBe(base.sessionId);
+    historyReads.push(body.name);
+    return route.fulfill({ json: { items: [{ grade: 3, reviewedAt: items[1].lastReviewedAt }] } });
+  });
+  await page.route('**/api/v2/knowledge-boundary/node', (route) => {
+    const body = route.request().postDataJSON();
+    expect(body).toMatchObject({ expectedName: 'Inertia', nodeIndex: 1, recallGrade: 3, recordReview: true });
+    expect(body).not.toHaveProperty('confidenceScore');
+    attempts.push(body.attemptId);
+    if (attempts.length === 2) items[1].lastReviewedAt = new Date().toISOString();
+    return route.fulfill({ status: attempts.length === 1 ? 503 : 200, json: {} });
+  });
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await page.goto('/learning');
+  await expect(page.getByText('1 concept due. Start with “Inertia”.')).toBeVisible();
+  await page.getByRole('button', { name: 'Active recall' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Inertia')).toBeVisible();
+  await expect(dialog.getByText(base.definition)).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Show definition' }).press('Enter');
+  await expect(dialog.getByText(base.definition)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('recall-desktop.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expect(dialog.getByRole('button', { name: /Partial/ })).toBeInViewport();
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('recall-phone.png'), animations: 'disabled' });
+  await dialog.getByRole('button', { name: /Partial/ }).click();
+  await dialog.getByRole('button', { name: 'Retry' }).click();
+  await expect(dialog.getByText('Reviewed 1 of 1')).toBeVisible();
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]).toBeTruthy();
+  expect(attempts[0]).toEqual(attempts[1]);
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText(/Nothing due right now/)).toBeVisible();
+  await page.getByRole('button', { name: /Inertia/ }).click();
+  expect(historyReads).toEqual([]);
+  await page.getByRole('button', { name: 'Recall history' }).press('Enter');
+  await expect(page.getByText('3/5', { exact: true })).toBeVisible();
+  expect(historyReads).toEqual(['Inertia']);
+  await page.getByText('3/5', { exact: true }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('history-phone.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: /Mass/ }).click();
+  await expect(page.getByText('3/5', { exact: true })).toBeHidden();
   expect(errors).toEqual([]);
 });
 

@@ -99,7 +99,7 @@
   gap: 0.25rem;
   min-inline-size: 0;
   padding: 0 0.75rem;
-  border: 0;
+  border: 1px solid var(--border);
   border-radius: 999px;
   cursor: default;
   opacity: 0.4;

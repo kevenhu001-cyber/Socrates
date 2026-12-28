@@ -186,6 +186,14 @@ export interface TutorState {
   mistakeFilter?: string | null;
 }
 
+export interface ExamEvidenceItem {
+  questionIndex: number;
+  correct: boolean;
+  mistakeId: string | null;
+  isResolved: boolean | null;
+  questionContent: string | null;
+}
+
 export interface ExamData {
   [key: string]: JsonValue | undefined;
   topic?: string;

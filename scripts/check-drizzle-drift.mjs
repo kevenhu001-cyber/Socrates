@@ -41,7 +41,15 @@
  * Usage:  node scripts/check-drizzle-drift.mjs
  * Exit:   0 = clean, 1 = drift.
  */
-import { readFileSync, readdirSync, existsSync, mkdtempSync, cpSync, rmSync } from 'node:fs';
+import {
+  readFileSync,
+  readdirSync,
+  existsSync,
+  mkdtempSync,
+  cpSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -192,16 +200,24 @@ try {
    * the copy cheap; a full copy of node_modules would dominate CI time. */
   const nm = join(SERVER, 'node_modules');
   if (existsSync(nm)) {
-    execFileSync('ln', ['-s', nm, join(scratch, 'node_modules')]);
+    symlinkSync(
+      nm,
+      join(scratch, 'node_modules'),
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
   }
 
   const before = new Set(readdirSync(join(scratch, 'drizzle')).filter((f) => f.endsWith('.sql')));
-  execFileSync('npx', ['drizzle-kit', 'generate', '--config=drizzle.config.js'], {
-    cwd: scratch,
-    encoding: 'utf8',
-    stdio: 'pipe',
-    timeout: 180_000,
-  });
+  execFileSync(
+    process.execPath,
+    [join(nm, 'drizzle-kit', 'bin.cjs'), 'generate', '--config=drizzle.config.js'],
+    {
+      cwd: scratch,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      timeout: 180_000,
+    },
+  );
   const after = readdirSync(join(scratch, 'drizzle')).filter((f) => f.endsWith('.sql'));
   const emitted = after.filter((f) => !before.has(f));
 

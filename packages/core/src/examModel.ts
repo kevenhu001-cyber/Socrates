@@ -32,8 +32,9 @@ export type ExamAnswers = Record<number, ExamAnswerValue>;
 export interface ExamGrade {
   correct: number;
   total: number;
-  percent: number;
-  results: Record<number, boolean>;
+  graded: number;
+  percent: number | null;
+  results: Record<number, boolean | null>;
 }
 
 function isRecord(value: unknown): value is Record<string, JsonValue> {
@@ -142,40 +143,43 @@ function selectedOptionIndex(
   return null;
 }
 
-/** Mirrors the web baseline's client-side grading rules exactly. */
+/** Null means no defensible automatic verdict, not an incorrect answer. */
 export function gradeExam(questions: ExamQuestion[], answers: ExamAnswers): ExamGrade {
-  const results: Record<number, boolean> = {};
+  const results: ExamGrade['results'] = {};
+  let graded = 0;
   let correct = 0;
   for (const question of questions) {
     const value = answers[question.index];
-    let right = false;
+    let right: boolean | null = null;
     if (question.type === 'multiple-choice') {
+      const valid = question.options.filter((option) => option.letter === question.answer);
       const selected = selectedOptionIndex(question, value);
-      right =
-        selected !== null &&
-        question.options[selected] !== undefined &&
-        question.options[selected].letter === question.answer;
+      if (valid.length === 1)
+        right =
+          selected !== null &&
+          question.options[selected] !== undefined &&
+          question.options[selected].letter === question.answer;
     } else if (question.type === 'fill-blank') {
       const user = String(value ?? '')
         .trim()
         .toLowerCase();
-      right = question.answers.some((accepted) => user === accepted.trim().toLowerCase());
-    } else {
-      const user = String(value ?? '')
-        .trim()
-        .toLowerCase();
-      const keywords = question.answer
-        .trim()
-        .toLowerCase()
-        .split(/[,\s]+/)
-        .filter((keyword) => keyword.length > 3);
-      right = keywords.length === 0 || keywords.some((keyword) => user.includes(keyword));
+      const accepted = question.answers
+        .map((answer) => answer.trim().toLowerCase())
+        .filter(Boolean);
+      if (accepted.length) right = accepted.includes(user);
     }
     results[question.index] = right;
+    if (right !== null) graded += 1;
     if (right) correct += 1;
   }
   const total = questions.length;
-  return { correct, total, percent: total > 0 ? Math.round((correct / total) * 100) : 0, results };
+  return {
+    correct,
+    total,
+    graded,
+    percent: graded ? Math.round((correct / graded) * 100) : null,
+    results,
+  };
 }
 
 /** Fill/short answer as a trimmed string; MCQ as the selected option index. */
@@ -211,7 +215,7 @@ export interface ExamResultQuestion {
   questionText: string;
   answer: string;
   options: ExamResultOption[];
-  isCorrect: boolean;
+  isCorrect: boolean | null;
   statusLabel: string;
   expectedLabel: string;
   expectedAnswer: string;
@@ -222,7 +226,9 @@ export interface ExamResultQuestion {
 export interface ExamResults {
   correct: number;
   total: number;
-  percent: number;
+  graded: number;
+  percent: number | null;
+  reviewLabel: string;
   correctLabel: string;
   questions: ExamResultQuestion[];
 }
@@ -245,7 +251,7 @@ export function examResults(
   const grade = gradeExam(questions, answers);
   const rows: ExamResultQuestion[] = questions.map((question) => {
     const value = answers[question.index];
-    const isCorrect = grade.results[question.index] === true;
+    const isCorrect = grade.results[question.index];
     const selected =
       question.type === 'multiple-choice' ? selectedOptionIndex(question, value) : null;
     return {
@@ -261,11 +267,16 @@ export function examResults(
         isSelected: selected === index,
       })),
       isCorrect,
-      statusLabel: isCorrect ? copy('Correct', '正确') : copy('Incorrect', '错误'),
+      statusLabel:
+        isCorrect === null
+          ? copy('Needs review', '待复核')
+          : isCorrect
+            ? copy('Correct', '正确')
+            : copy('Incorrect', '错误'),
       expectedLabel:
         question.type === 'fill-blank'
           ? copy('Correct answer', '正确答案')
-          : copy('Expected', '期望答案'),
+          : copy('Reference answer', '参考答案'),
       expectedAnswer:
         question.type === 'fill-blank' ? question.answers.join(', ') : question.answer,
       explanationLabel: copy('Explanation', '解释'),
@@ -275,7 +286,9 @@ export function examResults(
   return {
     correct: grade.correct,
     total: rows.length,
-    percent: rows.length > 0 ? Math.round((grade.correct / rows.length) * 100) : 0,
+    graded: grade.graded,
+    reviewLabel: copy('Needs review', '待复核'),
+    percent: grade.percent,
     correctLabel: copy('correct', '正确'),
     questions: rows,
   };

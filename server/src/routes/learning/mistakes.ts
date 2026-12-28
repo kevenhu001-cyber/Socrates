@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { eq, and, desc, count, inArray } from 'drizzle-orm';
+import { eq, and, asc, desc, count, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '../../db/index.js';
-import { mistakes } from '../../db/schema/index.js';
+import { examEvidence, mistakes, sessions } from '../../db/schema/index.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { NotFound, BadRequest } from '../../lib/errors.js';
 import { isUuid } from '../../lib/validate.js';
@@ -50,6 +50,31 @@ const router = Router();
 
 router.use(requireAuth);
 
+router.get('/exam/:id', async (req, res, next) => {
+  try {
+    if (!isUuid(req.params.id)) throw new BadRequest('Invalid exam ID');
+    const items = await getDb()
+      .select({
+        questionIndex: examEvidence.questionIndex,
+        correct: examEvidence.correct,
+        mistakeId: mistakes.id,
+        isResolved: mistakes.isResolved,
+        questionContent: mistakes.questionContent,
+      })
+      .from(examEvidence)
+      .innerJoin(sessions, eq(sessions.id, examEvidence.sessionId))
+      .leftJoin(
+        mistakes,
+        and(eq(mistakes.id, examEvidence.mistakeId), eq(mistakes.userId, req.userId!)),
+      )
+      .where(and(eq(sessions.id, req.params.id), eq(sessions.userId, req.userId!)))
+      .orderBy(asc(examEvidence.questionIndex));
+    return res.set('Cache-Control', 'private, no-store').json({ items });
+  } catch (err) {
+    next(err);
+  }
+});
+
 /* ─── List mistakes for the current user ─── */
 router.get('/', async (req, res, next) => {
   try {
@@ -76,17 +101,27 @@ router.get('/', async (req, res, next) => {
 
     const where = and(...conditions);
 
-    const [totalRow] = await db.select({ total: count() }).from(mistakes).where(where);
+    const [totalRow] = await db
+      .select({
+        total: count(),
+        openTotal: sql<number>`count(*) filter (where not ${mistakes.isResolved})`.mapWith(Number),
+      })
+      .from(mistakes)
+      .where(where);
 
     const items = await db
       .select()
       .from(mistakes)
       .where(where)
-      .orderBy(desc(mistakes.collectedAt))
+      .orderBy(
+        ...(req.query.openFirst === 'true' ? [asc(mistakes.isResolved)] : []),
+        desc(mistakes.collectedAt),
+        desc(mistakes.id),
+      )
       .limit(limit)
       .offset(offset);
 
-    return res.json({ items, total: Number(totalRow?.total ?? 0) });
+    return res.json({ items, total: totalRow.total, openTotal: totalRow.openTotal });
   } catch (err) {
     next(err);
   }

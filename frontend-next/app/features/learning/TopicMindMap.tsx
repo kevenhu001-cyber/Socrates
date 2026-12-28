@@ -1,8 +1,13 @@
 import { Button as HeroButton } from '@heroui/react/button';
+import { Disclosure } from '@heroui/react/disclosure';
+import { useQuery } from '@tanstack/react-query';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useLanguage } from '../../lib/language';
+import { api } from '../../lib/api';
+import { useAccount } from '../auth/session';
+import type { TopicConcept } from './learningTopics';
 import { RichText } from '../chat/RichText';
 import { ChatIcon } from '../../ui/icons';
 import styles from './topicMindMap.module.css';
@@ -21,9 +26,82 @@ export type TopicMindMapNode = {
   lastEvidence: string | null;
   lastAssessedAt?: string | null;
   lastReviewedAt?: string | null;
+  reviewSource?: TopicConcept['reviewSource'];
   verifiedCount?: number;
   links: Array<{ target: string; relation: string; why: string }>;
 };
+
+function RecallHistory({ sessionId, name }: { sessionId: string; name: string }) {
+  const t = useLanguage();
+  const account = useAccount();
+  const [expanded, setExpanded] = useState(false);
+  const history = useQuery({
+    queryKey: ['learning', 'recall-history', account.data?.id, sessionId, name],
+    queryFn: ({ signal }) =>
+      api<{ items: { grade: number; reviewedAt: string }[] }>(
+        '/api/v2/knowledge-boundary/recall-history',
+        {
+          method: 'POST',
+          body: JSON.stringify({ sessionId, name }),
+          signal,
+        },
+      ),
+    enabled: expanded && Boolean(account.data),
+    gcTime: 0,
+    retry: false,
+  });
+  const date = new Intl.DateTimeFormat(t({ en: 'en', zh: 'zh-CN' }), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
+  return (
+    <Disclosure isExpanded={expanded} onExpandedChange={setExpanded}>
+      <Disclosure.Heading>
+        <HeroButton slot="trigger" variant="ghost" size="sm" className={styles.detailAction}>
+          {t({ en: 'Recall history', zh: '复习记录' })}
+          <Disclosure.Indicator />
+        </HeroButton>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body className={styles.history}>
+          {history.isError ? (
+            <div role="alert">
+              {t({ en: 'Could not load history.', zh: '无法加载复习记录。' })}
+              <HeroButton size="sm" variant="ghost" onPress={() => void history.refetch()}>
+                {t({ en: 'Retry', zh: '重试' })}
+              </HeroButton>
+            </div>
+          ) : history.isPending ? (
+            <span role="status">{t({ en: 'Loading history…', zh: '正在加载记录…' })}</span>
+          ) : history.data.items.length ? (
+            <>
+              <p>
+                {t({
+                  en: 'Recent self-ratings from this review session',
+                  zh: '最近复习所在对话的自评记录',
+                })}
+              </p>
+              <ol>
+                {history.data.items.map(({ grade, reviewedAt }) => (
+                  <li key={reviewedAt}>
+                    <time dateTime={reviewedAt}>{date.format(new Date(reviewedAt))}</time>
+                    <strong>{grade}/5</strong>
+                  </li>
+                ))}
+              </ol>
+              <Link className={styles.detailLink} to={`/chat/${encodeURIComponent(sessionId)}`}>
+                {t({ en: 'Open review source', zh: '查看复习来源' })}
+              </Link>
+            </>
+          ) : (
+            <p>{t({ en: 'No saved ratings for this concept.', zh: '这个知识点暂无自评记录。' })}</p>
+          )}
+        </Disclosure.Body>
+      </Disclosure.Content>
+    </Disclosure>
+  );
+}
 
 function statusLabel(status: string, t: ReturnType<typeof useLanguage>): string {
   if (status === 'internalized') return t({ en: 'Mastered', zh: '已掌握' });
@@ -93,11 +171,11 @@ export function TopicMindMap({
     nodes.find((node) => (node.nodeName ?? '') === (selectedName ?? '')) ?? nodes[0] ?? null;
   const selectedLabel = selected?.nodeName || t({ en: 'Untitled concept', zh: '未命名知识点' });
   const selectedKey = (selected?.nodeName ?? '').trim().toLocaleLowerCase();
-  const masteryText =
+  const confidenceText =
     selected && selected.confidenceScore > 0
       ? t({
-          en: `Mastery ${selected.confidenceScore}/5`,
-          zh: `掌握 ${selected.confidenceScore}/5`,
+          en: `Confidence ${selected.confidenceScore}/5`,
+          zh: `信心 ${selected.confidenceScore}/5`,
         })
       : '';
 
@@ -265,7 +343,7 @@ export function TopicMindMap({
               </h3>
               <span className={styles.detailMeta}>
                 {statusLabel(selected.status, t)}
-                {masteryText ? ` · ${masteryText}` : ''}
+                {confidenceText ? ` · ${confidenceText}` : ''}
               </span>
             </div>
             {(selected.definition || selected.systemNote) && (
@@ -284,6 +362,13 @@ export function TopicMindMap({
                 <strong>{t({ en: 'Recent evidence', zh: '近期依据' })}</strong>
                 <RichText inline text={selected.lastEvidence} />
               </p>
+            )}
+            {selected.lastReviewedAt && selected.sessionId && selected.nodeName && (
+              <RecallHistory
+                key={selected.reviewSource?.sessionId ?? selected.sessionId}
+                sessionId={selected.reviewSource?.sessionId ?? selected.sessionId}
+                name={selected.reviewSource?.name ?? selected.nodeName}
+              />
             )}
             {relations.length > 0 && (
               <ul

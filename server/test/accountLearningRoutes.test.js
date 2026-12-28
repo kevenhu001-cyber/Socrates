@@ -1,10 +1,14 @@
 // @ts-check
 import { test } from 'node:test';
+import { randomUUID } from 'node:crypto';
+import { resolveTutorKnowledgeMapContext } from '../src/routes/chat/prepare/context.js';
 import assert from 'node:assert/strict';
 import { eq } from 'drizzle-orm';
 import { appRouteFixture } from './_appRouteFixture.js';
 import {
   sessions,
+  learningConcepts,
+  recallEvidence,
   usageEvents,
   mistakes,
   classroomClasses,
@@ -403,6 +407,102 @@ test('knowledge boundary aggregates and updates only an owned session node', asy
     ).status,
     400,
   );
+});
+
+test('recall is idempotent, session-scoped and never promotes self-ratings to mastery', async () => {
+  const [session] = await f.db
+    .insert(sessions)
+    .values({
+      userId: f.owner.id,
+      mode: 'tutor',
+      kbNodes: [
+        {
+          name: 'Inertia',
+          definition: 'Resistance to change',
+          status: 'fuzzy',
+          links: [{ target: 'Mass', relation: 'related', why: 'measurement' }],
+        },
+      ],
+    })
+    .returning();
+  const body = {
+    sessionId: session.id,
+    nodeIndex: 0,
+    expectedName: 'Inertia',
+    previousReview: null,
+    attemptId: randomUUID(),
+    recordReview: true,
+    recallGrade: 5,
+  };
+  const patch = (overrides = {}) =>
+    f.request('/api/knowledge-boundary/node', {
+      method: 'PATCH',
+      body: { ...body, ...overrides },
+    });
+  assert.equal((await patch({ expectedName: 'Mass' })).status, 409);
+  const first = await patch();
+  assert.equal(first.status, 200);
+  assert.equal(first.body.status, 'fuzzy');
+  assert.equal(first.body.recallGrade, 5);
+  assert.equal(first.body.confidenceScore, 0);
+  assert.equal((await patch()).body.replayed, true);
+  assert.equal((await patch({ attemptId: randomUUID() })).status, 409);
+  assert.equal((await patch({ recallGrade: 1 })).status, 409);
+  const [concept] = await f.db
+    .select()
+    .from(learningConcepts)
+    .where(eq(learningConcepts.sessionId, session.id));
+  assert.deepEqual(concept.links, [{ target: 'Mass', relation: 'related' }]);
+  const evidence = () =>
+    f.db.select().from(recallEvidence).where(eq(recallEvidence.conceptId, concept.id));
+  assert.equal((await evidence()).length, 1);
+  assert.match(
+    (await resolveTutorKnowledgeMapContext(session.id, f.owner.id)) ?? '',
+    /"selfRatingOutOf5":5/,
+  );
+  assert.doesNotMatch(
+    (await resolveTutorKnowledgeMapContext(session.id, f.other.id)) ?? '',
+    /selfRatingOutOf5/,
+  );
+  await f.db.delete(sessions).where(eq(sessions.id, session.id));
+  assert.equal((await evidence()).length, 0);
+});
+
+test('recall history is newest first, bounded, and isolated by owner, source and concept', async () => {
+  const [mine, second, other] = await f.db
+    .insert(sessions)
+    .values([f.owner, f.owner, f.other].map(({ id }) => ({ userId: id, mode: 'tutor' })))
+    .returning();
+  const concepts = await f.db
+    .insert(learningConcepts)
+    .values([mine, second, other].map(({ id }) => ({ sessionId: id, name: 'Mass' })))
+    .returning();
+  await f.db.insert(recallEvidence).values(
+    concepts.flatMap(({ id }) =>
+      Array.from({ length: 6 }, (_, grade) => ({
+        conceptId: id,
+        grade,
+        reviewedAt: new Date(Date.UTC(2026, 1, grade + 1)),
+      })),
+    ),
+  );
+  const read = (sessionId = mine.id, name = 'Mass') =>
+    f.request('/api/knowledge-boundary/recall-history', {
+      method: 'POST',
+      body: { sessionId, name },
+    });
+  const response = await read();
+  assert.equal(response.status, 200);
+  assert.deepEqual(
+    response.body.items,
+    [5, 4, 3, 2, 1].map((grade) => ({
+      grade,
+      reviewedAt: new Date(Date.UTC(2026, 1, grade + 1)).toISOString(),
+    })),
+  );
+  assert.deepEqual((await read(other.id)).body.items, []);
+  assert.deepEqual((await read(mine.id, 'Speed')).body.items, []);
+  assert.equal((await read('invalid')).status, 400);
 });
 
 test('classroom membership controls student and teacher-only dashboard routes', async () => {

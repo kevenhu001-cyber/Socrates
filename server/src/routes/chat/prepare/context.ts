@@ -14,6 +14,7 @@ import { estimateTokens } from '../../../services/core/usageTracker.js';
 import { memoryQuery, rankMemoryTexts } from '../../../services/embeddings/memoryRanker.js';
 import { escapePromptControlText } from '../../../lib/chatPolicy.js';
 import { hasKnowledgeSubstance } from '../../../lib/knowledgeSubstance.js';
+import { recallContext } from '../../../services/learningRecall.js';
 import { MEMORY_CONTEXT_MARKER } from '../../../lib/chatPromptContext.js';
 import type { ProviderMessage } from '../../../lib/providerMessageSchema.js';
 import { applyPolicyBlock, type PolicyBlock } from './prompts.js';
@@ -192,7 +193,15 @@ async function loadCurrentSessionKnowledge(
     const names = new Set(
       source.flatMap((node) => (typeof node.name === 'string' ? [node.name] : [])),
     );
-    const nodes = source.slice(0, 16).flatMap((node) => {
+    const visible = source.slice(0, 16);
+    const ratings = await recallContext(
+      sessionId,
+      userId,
+      visible.flatMap((node) =>
+        typeof node.name === 'string' && node.last_reviewed_at ? [node.name] : [],
+      ),
+    ).catch(() => new Map());
+    const nodes = visible.flatMap((node) => {
       const name = typeof node.name === 'string' ? node.name.trim().slice(0, 180) : '';
       if (!name) return [];
       const links = Array.isArray(node.links)
@@ -217,6 +226,7 @@ async function loadCurrentSessionKnowledge(
       return [
         {
           name: escapePromptControlText(name),
+          selfRecall: ratings.get(name),
           definition: escapePromptControlText(
             typeof node.definition === 'string' ? node.definition.slice(0, 500) : '',
           ),
@@ -317,7 +327,9 @@ async function loadCrossSessionKnowledge(
     for (const row of rows) {
       const nodes = Array.isArray(row.kbNodes) ? row.kbNodes : [];
       if (!nodes.length) continue;
-      const from = String(row.topic || row.title || '').trim().slice(0, 120);
+      const from = String(row.topic || row.title || '')
+        .trim()
+        .slice(0, 120);
       const rowRecency = row.updatedAt ? new Date(row.updatedAt).getTime() : 0;
       for (const node of nodes) {
         if (!node || typeof node !== 'object' || Array.isArray(node)) continue;
@@ -444,7 +456,8 @@ export async function resolveRedoMistakeContext(
         mistakeId: row.id,
         problem: escapePromptControlText(row.questionContent.slice(0, 600)),
       };
-      if (row.userAnswer) entry.previousAnswer = escapePromptControlText(row.userAnswer.slice(0, 300));
+      if (row.userAnswer)
+        entry.previousAnswer = escapePromptControlText(row.userAnswer.slice(0, 300));
       if (row.nodeName) entry.concept = escapePromptControlText(row.nodeName.slice(0, 120));
       return entry;
     });
@@ -470,7 +483,9 @@ ${JSON.stringify({ mistakes: entries })}`;
 const LEARNER_MISTAKES_MAX = 6;
 const LEARNER_MISTAKES_MAX_CHARS = 3600;
 
-export async function resolveLearnerMistakesContext(userId: string | undefined): Promise<string | null> {
+export async function resolveLearnerMistakesContext(
+  userId: string | undefined,
+): Promise<string | null> {
   if (!userId) return null;
   try {
     const db = getDb();
@@ -493,7 +508,8 @@ export async function resolveLearnerMistakesContext(userId: string | undefined):
         problem: escapePromptControlText(row.questionContent.slice(0, 600)),
       };
       if (row.nodeName) entry.concept = escapePromptControlText(row.nodeName.slice(0, 120));
-      if (row.userAnswer) entry.previousAnswer = escapePromptControlText(row.userAnswer.slice(0, 300));
+      if (row.userAnswer)
+        entry.previousAnswer = escapePromptControlText(row.userAnswer.slice(0, 300));
       if (row.correctAnswer)
         entry.referenceAnswer = escapePromptControlText(row.correctAnswer.slice(0, 400));
       return entry;

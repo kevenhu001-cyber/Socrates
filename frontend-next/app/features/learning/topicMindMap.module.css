@@ -315,6 +315,32 @@
   line-height: 1.375;
 }
 
+.history {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.history :is(p, ol) {
+  margin: 0;
+  padding: 0;
+}
+
+.history li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+  border-block-end: 1px solid var(--separator);
+}
+
+.history strong {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
 .detailActions {
   display: flex;
   flex-wrap: wrap;

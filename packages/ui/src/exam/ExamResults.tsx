@@ -50,14 +50,16 @@ export function ExamResults({
           backgroundColor: colors.subtle,
         }}
       >
-        <UiText variant="display">{String(results.correct)}</UiText>
-        <UiText variant="titleSm" tone="tertiary">
-          / {results.total}
-        </UiText>
-        <div style={{ flex: 1 }} />
-        <UiText variant="bodySm" tone="secondary">
-          {results.percent}% {results.correctLabel}
-        </UiText>
+        {results.percent !== null && (
+          <UiText variant="titleSm">
+            {results.correct} / {results.graded} {results.correctLabel} · {results.percent}%
+          </UiText>
+        )}
+        {results.graded < results.total && (
+          <UiText variant="bodySm" tone="secondary">
+            {results.reviewLabel}: {results.total - results.graded}
+          </UiText>
+        )}
       </div>
 
       {results.questions.map((question, index) => (
@@ -78,7 +80,9 @@ export function ExamResults({
             <UiText variant="labelSm" tone="secondary" {...dataAttributes({ examQNum: 1 })}>
               {question.questionLabel} {index + 1}
             </UiText>
-            <VerdictGlyph verdict={question.isCorrect ? 'correct' : 'incorrect'} size={16} />
+            {question.isCorrect !== null && (
+              <VerdictGlyph verdict={question.isCorrect ? 'correct' : 'incorrect'} size={16} />
+            )}
             <UiText variant="labelSm" tone="secondary">
               {question.statusLabel}
             </UiText>

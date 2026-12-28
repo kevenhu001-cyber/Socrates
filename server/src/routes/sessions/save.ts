@@ -16,6 +16,7 @@ import { sanitizePlainText, sanitizeStoredHtml } from '../../lib/sanitize.js';
 import { getSessionLimit } from '../../lib/tiers.js';
 import { isUuid } from '../../lib/validate.js';
 import { indexMessageChunks } from '../../services/embeddings/chunkIndex.js';
+import { archiveSubmission } from '../../services/examEvidence.js';
 import { md5Hex, SessionPayloadSchema, sanitizeSessionPayload } from './payload.js';
 
 /** Create or upsert one session graph. */
@@ -156,9 +157,18 @@ export async function saveSession(
         /* Tier-based session limit — only enforce when creating a NEW
          * session. Updates to existing sessions are always allowed. */
         const [existingSession] = await tx
-          .select({ id: sessions.id, assistantId: sessions.assistantId })
+          .select({
+            id: sessions.id,
+            assistantId: sessions.assistantId,
+            kind: sessions.kind,
+            userId: sessions.userId,
+            projectId: sessions.projectId,
+            topic: sessions.topic,
+            examData: sql<unknown>`case when ${sessions.kind} = 'exam' then ${sessions.examData} end`,
+          })
           .from(sessions)
           .where(eq(sessions.id, sid))
+          .for('update')
           .limit(1);
         if (!existingSession) {
           const tier = req.user?.tier || 'diophantus';
@@ -636,6 +646,7 @@ export async function saveSession(
         }
 
         const [session] = await tx.select().from(sessions).where(eq(sessions.id, sid)).limit(1);
+        if (existingSession?.kind === 'exam') await archiveSubmission(tx, existingSession, session);
         return { session, wasNew: !existingSession, indexedRows, sid };
       })
       .then(async (txResult) => {

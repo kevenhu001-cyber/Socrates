@@ -440,6 +440,9 @@ test('reviewUrgencyDays anchors unreviewed concepts on their last assessment', (
   assert.ok(Math.abs(overdue - 3) < 0.01);
   /* Neither reviewed nor assessed: due now. */
   assert.equal(reviewUrgencyDays({}, now), 0);
+  assert.equal(reviewUrgencyDays({
+    lastReviewedAt: '2026-03-09T00:00:00Z', recallGrade: 1, confidenceScore: 5,
+  }, now), 1);
   /* The explicit review wins over an older assessment. */
   const both = reviewUrgencyDays(
     {

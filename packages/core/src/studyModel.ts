@@ -640,6 +640,7 @@ export function reviewIntervalDays(grade: number | null | undefined): number {
 }
 
 export interface RecallSchedulingInput {
+  recallGrade?: number | null;
   lastReviewedAt?: string | null;
   lastAssessedAt?: string | null;
   confidenceScore?: number;
@@ -661,7 +662,7 @@ export function reviewUrgencyDays(item: RecallSchedulingInput, now = Date.now())
   );
   if (!anchor) return 0;
   const elapsed = (now - anchor) / DAY_MS;
-  return elapsed - reviewIntervalDays(item.confidenceScore);
+  return elapsed - reviewIntervalDays(item.recallGrade ?? item.confidenceScore);
 }
 
 /** Order recall candidates for a deck: most overdue first, then never-seen

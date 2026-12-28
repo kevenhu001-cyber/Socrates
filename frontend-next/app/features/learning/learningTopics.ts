@@ -15,6 +15,8 @@ export type TopicConcept = {
   lastEvidence: string | null;
   lastAssessedAt?: string | null;
   lastReviewedAt?: string | null;
+  recallGrade?: number | null;
+  reviewSource?: { sessionId: string; name: string };
   verifiedCount?: number;
   links: Array<{ target: string; relation: string; why: string }>;
 };
@@ -77,10 +79,8 @@ export function mergeTopicConcepts<T extends TopicConcept>(nodes: readonly T[]):
       seen.add(linkId);
       return true;
     });
-    const fresherReview =
-      timeOf(node.lastReviewedAt) >= timeOf(existing.lastReviewedAt)
-        ? node.lastReviewedAt
-        : existing.lastReviewedAt;
+    // The latest assessment and the latest self-rating can belong to different sessions.
+    const reviewed = timeOf(node.lastReviewedAt) >= timeOf(existing.lastReviewedAt) ? node : existing;
     merged.set(id, {
       ...representative,
       questions: (representative.questions ?? 0) + (secondary.questions ?? 0),
@@ -89,7 +89,11 @@ export function mergeTopicConcepts<T extends TopicConcept>(nodes: readonly T[]):
       systemNote: representative.systemNote ?? secondary.systemNote,
       userNote: representative.userNote ?? secondary.userNote,
       lastEvidence: representative.lastEvidence ?? secondary.lastEvidence,
-      lastReviewedAt: fresherReview ?? null,
+      lastReviewedAt: reviewed.lastReviewedAt ?? null,
+      recallGrade: reviewed.recallGrade,
+      reviewSource: reviewed.reviewSource ?? (reviewed.lastReviewedAt && reviewed.sessionId && reviewed.nodeName
+        ? { sessionId: reviewed.sessionId, name: reviewed.nodeName }
+        : undefined),
       links,
     });
   }

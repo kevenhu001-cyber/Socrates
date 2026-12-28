@@ -12,7 +12,7 @@ export type Mistake = {
   isFavorite: boolean;
   collectedAt: string;
 };
-export type MistakeList = { items: Mistake[]; total: number };
+export type MistakeList = { items: Mistake[]; total: number; openTotal: number };
 
 function countOr(value: unknown, fallback = 0): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback;
@@ -20,10 +20,38 @@ function countOr(value: unknown, fallback = 0): number {
 
 export function normalizeMistakeList(data: Partial<MistakeList> | null | undefined): MistakeList {
   const items = Array.isArray(data?.items) ? data.items : [];
-  return { items, total: countOr(data?.total, items.length) };
+  return {
+    items,
+    total: countOr(data?.total, items.length),
+    openTotal: countOr(data?.openTotal, items.filter((item) => !item.isResolved).length),
+  };
 }
 
 export const mistakeKey = ['learning', 'mistakes'] as const;
+
+/* One redo handoff shared by the exercise list and the exam result sheet so a
+   wrong objective answer starts the same tutor retry from either surface. */
+export function redoMistakeHandoff(t: Translate, item: Pick<Mistake, 'id' | 'questionContent'>) {
+  return {
+    redoMistakeId: item.id,
+    prompt: t({
+      en: 'Let me retry a previous mistake. Show the problem and wait for my answer — do not reveal the answer or solution steps before I try.',
+      zh: '请带我重做一道之前的错题。先让我自己尝试，不要提前透露答案或解题步骤。',
+    }),
+    incognitoPrompt: t({
+      en: `Let me retry this previous mistake:
+
+${item.questionContent}
+
+Wait for my answer — do not reveal the answer or solution steps before I try.`,
+      zh: `请带我重做这道之前的错题：
+
+${item.questionContent}
+
+先让我自己尝试，不要提前透露答案或解题步骤。`,
+    }),
+  };
+}
 
 type Translate = ReturnType<typeof useLanguage>;
 
