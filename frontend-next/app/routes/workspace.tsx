@@ -2556,23 +2556,6 @@ function RecentLink({
           {mobile && row.kind === 'exam' && <ExamsIcon size={16} />}
         </NavLink>
       )}
-      {!renaming && (
-        <HeroButton
-          variant="ghost"
-          size="sm"
-          className={`${styles.recentAction} ${styles.recentPinAction}`}
-          isIconOnly
-          isDisabled={pin.isPending}
-          aria-label={
-            row.pinned
-              ? t({ en: 'Unpin conversation', zh: '取消置顶对话' })
-              : t({ en: 'Pin conversation', zh: '置顶对话' })
-          }
-          onPress={() => pin.mutate()}
-        >
-          {row.pinned ? <UnpinIcon size={14} /> : <PinIcon size={14} />}
-        </HeroButton>
-      )}
       <Menu
         opened={menuOpened}
         onChange={setMenuOpened}

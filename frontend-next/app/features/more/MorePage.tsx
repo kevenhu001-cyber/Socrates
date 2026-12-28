@@ -91,18 +91,31 @@ export default function MorePage() {
         <DirectoryHeader title={t({ en: 'More', zh: '更多' })} />
       </div>
       <nav className={styles.list} aria-label={t({ en: 'More sections', zh: '更多栏目' })}>
-        {items.map((item) => (
-          <Link key={item.path} to={item.path} prefetch="intent" className={styles.row}>
-            <span className={styles.icon}>
-              <item.Glyph size={22} aria-hidden />
-            </span>
-            <span className={styles.text}>
-              <span className={styles.title}>{t(item.title)}</span>
-              <span className={styles.description}>{t(item.description)}</span>
-            </span>
-            <ChevronRightIcon size={16} className={styles.chevron} />
-          </Link>
-        ))}
+        {items.map((item) => {
+          const title = t(item.title);
+          const descriptionId = `more-${item.path.slice(1)}-description`;
+          return (
+            <Link
+              key={item.path}
+              to={item.path}
+              prefetch="intent"
+              className={styles.row}
+              aria-label={title}
+              aria-describedby={descriptionId}
+            >
+              <span className={styles.icon}>
+                <item.Glyph size={22} aria-hidden />
+              </span>
+              <span className={styles.text}>
+                <span className={styles.title}>{title}</span>
+                <span id={descriptionId} className={styles.description}>
+                  {t(item.description)}
+                </span>
+              </span>
+              <ChevronRightIcon size={16} className={styles.chevron} />
+            </Link>
+          );
+        })}
       </nav>
       <div className={styles.searchDock}>
         <HeroButton

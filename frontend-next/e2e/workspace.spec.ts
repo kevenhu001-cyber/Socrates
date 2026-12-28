@@ -67,15 +67,6 @@ async function cssVarColor(page: Page, name: string) {
   }, name);
 }
 
-// HeroUI emits OKLCH. Sample the same sRGB pixels as the rendered surface.
-async function cssVarRgb(page: Page, name: string) {
-  return page.evaluate((color) => {
-    const context = document.createElement('canvas').getContext('2d')!;
-    context.fillStyle = color;
-    context.fillRect(0, 0, 1, 1);
-    return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
-  }, await cssVarColor(page, name));
-}
 
 async function chooseSelect(page: Page, combobox: Locator, label: string) {
   await combobox.click();
@@ -1181,11 +1172,11 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   const create = threadActions.getByRole('button', { name: 'New chat', exact: true });
   await expect(create).toBeVisible();
   await expect(options).toBeVisible();
-  await expect(threadActions.getByRole('button', { name: 'Share this conversation' })).toHaveCount(0);
+  await expect(threadActions.getByRole('button', { name: 'Share this conversation' })).toBeVisible();
   const [createBox, optionsBox] = await Promise.all([create.boundingBox(), options.boundingBox()]);
   expect(createBox!.x + createBox!.width).toBeLessThanOrEqual(optionsBox!.x);
   await options.click();
-  await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toHaveCount(0);
   await expect(page.getByRole('menuitem', { name: 'New chat', exact: true })).toHaveCount(0);
   await expect(page.getByRole('menuitem', { name: 'Find in conversation' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -3435,7 +3426,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Conversation options' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu', { name: 'Conversation options' })).toBeHidden();
   const settings = page.getByRole('button', { name: /Reasoning effort: Auto/ });
@@ -5394,9 +5385,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     sample.fillRect(0, 0, 1, 1);
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
-  expect(emptyEditorTone.slice(0, 3)).toEqual(
-    await cssVarRgb(page, '--surface'),
-  );
+  /* The reference dark dock is one measured step above the true-black canvas. */
+  expect(emptyEditorTone.slice(0, 3)).toEqual([27, 27, 27]);
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
@@ -5460,7 +5450,11 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   const firstRow = menu.getByRole('menuitem').first();
   /* Rows are compact with bare glyphs — no filled icon wells — and the card
-     opens at the composer's full width. */
+     opens at the composer's full width. The anchored popover scales while it
+     enters, so measure the settled row. */
+  await expect
+    .poll(async () => (await firstRow.boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(44);
   expectTouchTarget(await firstRow.boundingBox());
   await expect(firstRow).toHaveCSS('font-size', '14px');
   const iconWell = firstRow.locator('span[aria-hidden="true"]').first();
@@ -5645,7 +5639,7 @@ test('mobile navigation reaches the project and library directories', async ({
   const firstDrawer = await openDrawer();
   await expect(
     firstDrawer.getByRole('button', { name: 'Conversation actions', exact: true }).first(),
-  ).toHaveCSS('opacity', '0');
+  ).toHaveCSS('opacity', '1');
   const heldConversation = firstDrawer.getByRole('link', { name: 'Long conversation', exact: true });
   await heldConversation.evaluate((link) => {
     const row = link.parentElement;

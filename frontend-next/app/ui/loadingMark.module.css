@@ -43,6 +43,7 @@
   0% {
     transform: translateX(-100%) skewX(-18deg);
   }
+  42%,
   100% {
     transform: translateX(100%) skewX(-18deg);
   }
@@ -55,7 +56,7 @@
     opacity: 0.92;
   }
   50% {
-    transform: scale(1.03);
+    transform: scale(1.015);
     opacity: 1;
   }
 }

@@ -402,7 +402,7 @@
   .map {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
-    padding: 1rem;
+    padding: 1rem 0;
     overflow: visible;
   }
 
@@ -413,23 +413,43 @@
   .center {
     order: -1;
     padding-inline: 0;
-    padding-block-end: 0.5rem;
+    padding-block-end: 0.75rem;
+    border-block-end: 1px solid var(--separator);
   }
 
   .side {
     align-items: stretch;
+    gap: 0;
     padding-inline: 0;
   }
 
   .topicNode {
+    align-items: flex-start;
     width: 100%;
+    min-width: 0;
     max-width: none;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    text-align: start;
   }
 
   .branch {
     width: 100%;
     min-height: var(--sc-control-touch);
-    padding-inline: 0.75rem;
+    padding-inline: 0.25rem;
+    border-block-end: 1px solid var(--separator);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .branch[data-related] {
+    background: transparent;
+  }
+
+  .branch[aria-current='true'] {
+    background: var(--fill-hover);
+    color: var(--foreground);
   }
 
   .branchName {
@@ -437,7 +457,7 @@
   }
 
   .detail {
-    padding: 1rem;
+    padding: 1rem 0;
   }
 }
 

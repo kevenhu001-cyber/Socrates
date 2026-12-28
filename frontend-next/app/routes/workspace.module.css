@@ -540,14 +540,15 @@ html[data-show-grid='true'] .main {
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .recentSkeleton span::after {
-    animation: recent-loading-shimmer 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    animation: recent-loading-shimmer 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 }
 @keyframes recent-loading-shimmer {
-  from {
+  0% {
     transform: translateX(-100%);
   }
-  to {
+  42%,
+  100% {
     transform: translateX(100%);
   }
 }
@@ -1088,18 +1089,18 @@ html[data-show-grid='true'] .main {
   }
 
   .header[data-chat-header] .chromeButton {
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     border-radius: 9999px;
   }
 
   .header .chromeButton {
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     border-radius: 50%;
   }
 
@@ -1191,8 +1192,8 @@ html[data-show-grid='true'] .main {
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 36px;
-    min-height: 36px;
+    height: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     padding: 0 6px 0 10px;
   }
   .drawerHeading .sectionLabel {
@@ -1234,18 +1235,13 @@ html[data-show-grid='true'] .main {
   .drawer .sectionHead .drawerAction,
   .drawer .sectionHead .sectionActions .chromeButton {
     position: relative;
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    min-height: 28px;
-    padding: 0;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    padding: 8px;
     border-radius: 9999px;
-  }
-  .drawer .sectionHead .drawerAction::after,
-  .drawer .sectionHead .sectionActions .chromeButton::after {
-    content: '';
-    position: absolute;
-    inset: -8px;
+    background-clip: content-box;
   }
   .drawer .sectionHead .drawerAction svg,
   .drawer .sectionHead .sectionActions .chromeButton svg {
@@ -1280,16 +1276,12 @@ html[data-show-grid='true'] .main {
   }
   .drawer .drawerAction {
     position: relative;
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    min-height: 28px;
-    padding: 0;
-  }
-  .drawer .drawerAction::after {
-    content: '';
-    position: absolute;
-    inset: -8px;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    padding: 8px;
+    background-clip: content-box;
   }
   .drawer .drawerAction svg {
     width: 16px;
@@ -1301,7 +1293,7 @@ html[data-show-grid='true'] .main {
   }
   .recents .recentRow {
     position: relative;
-    min-height: 40px;
+    min-height: var(--sc-control-touch);
     height: auto;
     padding: 8px 8px 8px 10px;
     border-radius: 8px;
@@ -1319,20 +1311,16 @@ html[data-show-grid='true'] .main {
   .drawer .recents .recentRow .recentAction {
     position: absolute;
     inset-block-start: 50%;
-    inset-inline-end: 8px;
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    min-height: 28px;
+    inset-inline-end: 0;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    padding: 8px;
     border-radius: 9999px;
+    background-clip: content-box;
     transform: translateY(-50%);
     margin: 0;
-  }
-  .drawer .recents .recentRow .recentAction::after {
-    inset: -6px -4px;
-  }
-  .drawer .recents .recentRow .recentPinAction {
-    inset-inline-end: 44px;
   }
   .recents .recentRow .recentLink[aria-current] {
     color: var(--foreground);
@@ -1344,7 +1332,7 @@ html[data-show-grid='true'] .main {
     height: 22px;
     min-height: 22px;
     padding: 0;
-    margin-inline-end: 74px;
+    margin-inline-end: 40px;
     border-radius: 0;
     background-color: transparent;
     color: var(--sc-nav-ink);
@@ -1998,9 +1986,6 @@ html[data-show-grid='true'] .main {
     border-radius: 9999px;
     transform: translateY(-50%);
   }
-  .rail .recentRow .recentPinAction {
-    inset-inline-end: 34px;
-  }
   .rail .recentAction::before,
   .rail .recentAction::after {
     inset: 0;
@@ -2127,10 +2112,10 @@ html[data-show-grid='true'] .main {
   }
   .shell .header[data-chat-header][data-thread] > a,
   .shell .header[data-chat-header][data-thread] > button {
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     margin: 0;
     border-radius: 9999px;
   }
@@ -2160,10 +2145,10 @@ html[data-show-grid='true'] .main {
     color: var(--sc-text-tertiary);
   }
   .shell[data-phone-chat] .header[data-chat-header] .chromeButton {
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     border-radius: 9999px;
   }
   .shell[data-phone-chat] .header[data-chat-header] .chromeButton svg {

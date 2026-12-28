@@ -451,11 +451,6 @@ function ThreadHeader({
               <Menu.Item leftSection={<SearchIcon size={16} />} onClick={onFind}>
                 {findLabel}
               </Menu.Item>
-              {showShare && (
-                <Menu.Item leftSection={<ShareIcon size={16} />} onClick={showShare}>
-                  {shareLabel}
-                </Menu.Item>
-              )}
             </Menu.Dropdown>
           </Menu>
           <span className={styles.mobileThreadSpacer} aria-hidden />

@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import styles from './loadingMark.module.css';
 
 /** Startup/route loading mark: the brand silhouette with the reference
- *  diagonal shimmer sweep (2.2s, cubic-bezier(.4, 0, .2, 1)). */
+ *  diagonal shimmer sweep (2.4s, cubic-bezier(.4, 0, .2, 1)). */
 export function LoadingMark({
   size = 56,
   label,

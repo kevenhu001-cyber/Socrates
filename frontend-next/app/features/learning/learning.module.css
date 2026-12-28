@@ -633,7 +633,7 @@
     justify-self: start;
   }
 
-  .stepActions > button {
+  .stepActions > button:first-child {
     flex: 1 1 auto;
   }
 
@@ -646,9 +646,19 @@
   .topicGrid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border-block-start: 1px solid var(--separator);
   }
   .topicCard {
     max-width: none;
+    min-height: var(--sc-control-touch);
+    padding-inline: 0.25rem;
+    border-block-end: 1px solid var(--separator);
+    border-radius: 0;
+    background: transparent;
+  }
+  .topicCard[data-active] {
+    background: var(--fill-hover);
   }
 
   .exerciseRow {

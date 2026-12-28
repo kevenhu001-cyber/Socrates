@@ -84,7 +84,7 @@
   padding-inline: 1rem;
   border: 0;
   border-radius: 999px;
-  background: var(--surface-secondary);
+  background: var(--default);
   color: var(--muted);
   font: inherit;
   font-size: 1rem;
@@ -148,8 +148,12 @@
   }
 
   .row {
-    min-height: 4rem;
+    min-height: 3.5rem;
     padding-inline: 0.5rem;
+  }
+
+  .description {
+    display: none;
   }
 
   .searchDock {

@@ -95,7 +95,7 @@ const FilePreviewModal = lazy(() =>
 type ViewMode = 'list' | 'grid';
 type Category = LibraryTypeFilter | 'presentation';
 const SCOPES = [
-  { value: 'all', en: 'Library', zh: '资料空间' },
+  { value: 'all', en: 'All sources', zh: '全部来源' },
   { value: 'file', en: 'Files', zh: '文件' },
   { value: 'artifact', en: 'Artifacts', zh: '产物' },
 ] as const;

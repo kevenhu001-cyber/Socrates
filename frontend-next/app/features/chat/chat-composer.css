@@ -210,14 +210,20 @@
 
 @media (max-width: 47.999em), (pointer: coarse) {
   .composer :is(.composerIconButton, .dictationButton, .sendButton, .composerExpand) {
-    inline-size: 2.25rem;
-    min-inline-size: 2.25rem;
-    block-size: 2.25rem;
-    min-block-size: 2.25rem;
+    inline-size: var(--sc-control-touch);
+    min-inline-size: var(--sc-control-touch);
+    block-size: var(--sc-control-touch);
+    min-block-size: var(--sc-control-touch);
+  }
+  /* The blue pill keeps its 36px reference geometry; padding is transparent
+     hit area, and clipping prevents the fill from growing with the target. */
+  .composer .sendButton {
+    padding: 4px;
+    background-clip: content-box;
   }
   .composer .composerModelTrigger,
   .composerModelTrigger .composerModelText {
-    min-block-size: 2.25rem;
+    min-block-size: var(--sc-control-touch);
   }
 }
 

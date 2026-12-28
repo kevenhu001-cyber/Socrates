@@ -124,14 +124,17 @@
   color: var(--foreground);
 }
 
-/* The reference phone chrome keeps its icon buttons at the 36px desktop rung. */
+/* The reference phone chrome keeps quiet 20px glyphs inside the 44px touch target. */
 @media (max-width: 47.999em), (pointer: coarse) {
   button.mobileIconButton {
-    width: 36px;
-    min-width: 36px;
-    height: 36px;
-    min-height: 36px;
+    width: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     border-radius: 9999px;
+  }
+  .mobileThreadTitleButton {
+    min-height: var(--sc-control-touch);
   }
   .mobileThreadBar button.mobileIconButton {
     color: var(--sc-text-tertiary);
