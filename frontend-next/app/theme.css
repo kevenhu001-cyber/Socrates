@@ -121,18 +121,13 @@
   /* Sidebar row fills from the reference's alpha ramp. */
   --sc-row-fill: rgb(0 0 0 / 5%);
   --sc-row-fill-hover: rgb(0 0 0 / 8%);
-  /* User turn bubbles use the reference's blue pair. */
-  --sc-user-bubble: #e8f3fe;
-  --sc-user-bubble-ink: #0c274a;
 }
 
 :root[data-theme='dark'] {
   --sc-text-secondary: #cdcdcd;
   --sc-text-tertiary: #afafaf;
   --sc-row-fill: rgb(255 255 255 / 10%);
-  --sc-row-fill-hover: rgb(255 255 255 / 16%);
-  --sc-user-bubble: #173e76;
-  --sc-user-bubble-ink: #f6fafe;
+  --sc-row-fill-hover: rgb(255 255 255 / 10%);
 }
 
 :root {

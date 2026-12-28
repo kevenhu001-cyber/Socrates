@@ -260,13 +260,13 @@
     height: 20px;
   }
 
-  /* Keep the invitation and editor centered as a pair in the reading pane. */
+  /* Keep the invitation and editor on the reference baseline in the pane. */
   .viewport[data-empty] {
-    gap: 22px;
-    padding-block: 20px 40px;
+    gap: 0;
+    padding-block: 20px 160px;
   }
   .homeTitle {
-    min-height: 38px;
+    min-height: 42px;
   }
 }
 
@@ -278,21 +278,19 @@
     padding-block-end: 0;
   }
   .thread .footer[data-empty] {
-    width: min(calc(100% - 24px), var(--sc-content-width));
-    padding-block-end: max(2.75rem, env(safe-area-inset-bottom));
+    width: min(calc(100% - 32px), var(--sc-content-width));
+    padding-block-end: max(24px, env(safe-area-inset-bottom));
   }
   .home {
     flex: 1 0 auto;
     min-height: 0;
-    padding-block: 0;
+    padding-block: 0 30px;
     position: relative;
     container: invitation / size;
   }
-  .homeGreeting {
-    display: none;
-  }
   .homeTitle {
     max-width: 100%;
+    min-height: 42px;
     overflow-wrap: anywhere;
     font-family: inherit;
     color: var(--foreground);

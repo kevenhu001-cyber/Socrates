@@ -24,9 +24,8 @@
 }
 
 [data-theme='dark'] .composer {
-  /* Reference dark composer: a step above the black canvas, translucent over
-     the transcript, with an inset hairline highlight. */
-  background: rgb(27 27 27 / 95%);
+  /* Reference dark composer: solid #1b1b1b with an inset hairline highlight. */
+  background: rgb(27 27 27);
   box-shadow: inset 0 0 1px rgb(255 255 255 / 20%);
 }
 
@@ -122,6 +121,7 @@
 /* Idle composer controls sit two steps under the ink and rise on use. */
 .composer :is(.composerIconButton, .dictationButton) {
   color: var(--sc-text-tertiary);
+  border-radius: 9999px;
   inline-size: 2.25rem;
   min-inline-size: 2.25rem;
   block-size: 2.25rem;
@@ -135,7 +135,11 @@
 }
 
 .composer :is(.composerIconButton, .dictationButton):is(:hover, :focus-visible) {
-  color: var(--foreground);
+  /* Reference hover: a 10% ink wash while the glyph keeps its rest tone. */
+  color: var(--sc-text-tertiary);
+  background-color: var(--fill-hover);
+  --button-bg-hover: var(--fill-hover);
+  --button-fg: var(--sc-text-tertiary);
 }
 
 .composer .composerIconButton[aria-expanded='true'] {
@@ -208,18 +212,9 @@
     padding-inline: 0.25rem;
   }
 
-  .composer[data-home]:not([data-layout='stacked'], [data-voice]) {
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
-    grid-template-areas: 'add input context options send';
-  }
-
   .composer[data-expanded]:not([data-voice]) {
     height: min(48rem, calc(100dvh - 11.25rem));
   }
-}
-
-.composer[data-home]:not([data-layout='stacked'], [data-voice]) .composerModel {
-  display: none;
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
@@ -236,43 +231,27 @@
 }
 
 @media (max-width: 47.999em) {
+  /* Reference phone home composer: one tall rounded card with the editor on
+     top and the controls row anchored to the bottom. */
   .composer:not([data-layout='stacked'], [data-voice]) {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: 'add input options send';
-    gap: 0 2px;
-    min-height: 44px;
-    padding: 0;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'input input input input'
+      'add . options send';
+    align-items: center;
+    gap: 0 4px;
+    min-height: 127px;
+    padding: 0.5rem;
     border: 0;
-    border-radius: 22px;
-    background: transparent;
-    isolation: isolate;
-    box-shadow: none;
+    border-radius: 26px;
   }
 
-  .composer:not([data-layout='stacked'], [data-voice])::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 0 52px;
-    background: var(--default);
-    border-radius: inherit;
-    z-index: -1;
-  }
-  .composer:not([data-layout='stacked'], [data-voice]) .addControl {
-    background: var(--default);
-    border-radius: 50%;
-    margin-inline-end: 8px;
-  }
   .composer:not([data-layout='stacked'], [data-voice]) .input {
-    padding-inline-start: 14px;
-  }
-  .composer:not([data-layout='stacked'], [data-voice]) .sendButton {
-    background: radial-gradient(circle, var(--foreground) 15.5px, transparent 16px);
-  }
-  .composer:not([data-layout='stacked'], [data-voice]) .input {
-    align-self: center;
-    align-items: center;
-    min-height: 44px;
-    padding-block: 0;
+    align-self: stretch;
+    align-items: start;
+    min-height: 0;
+    padding: 7px 7px 0;
   }
 
   .composer:not([data-layout="stacked"], [data-voice]) .composerModel {
@@ -280,7 +259,7 @@
   }
 
   .composer .composerOptions {
-    min-height: 44px;
+    min-height: var(--sc-control-touch);
   }
 }
 
@@ -601,13 +580,13 @@
   justify-content: center;
   min-width: 60px;
   max-width: 100%;
-  min-height: 2rem;
+  min-height: 2.25rem;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: 9999px;
   background: transparent;
-  color: var(--muted);
-  font-size: 0.875rem;
+  color: var(--sc-text-tertiary);
+  font-size: 1rem;
   font-weight: 400;
   line-height: 1.375;
   white-space: nowrap;
@@ -615,10 +594,11 @@
 .composerModelText {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.5rem;
+  font-weight: 400;
   min-width: 0;
-  min-height: 2rem;
-  padding-inline: 0.625rem;
+  min-height: 2.25rem;
+  padding-inline: 0.9375rem 0.75rem;
   border-radius: inherit;
   background: transparent;
   transition: background-color 150ms var(--ease-out);
@@ -636,6 +616,11 @@
   color: inherit;
   font: inherit;
   text-overflow: ellipsis;
+}
+.composerModelText > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
 }
 .composerModelTrigger[data-selected-model] .composerModelName {
   display: block;

@@ -74,8 +74,9 @@ on phones. All rows share a full-width hit area and matching icon alignment.
 
 - **Chat.** Share one reading measure across the transcript and composer. The
   empty first run centers the greeting and composer without competing prompt or
-  recommendation chrome. Align user messages to the end on the neutral default
-  surface, and set assistant prose directly on the canvas. Keep inline figures,
+  recommendation chrome. Align user messages to the end on the reference
+  accent-tinted bubble (`#e8f3fe` light / `#173e76` dark), and set assistant
+  prose directly on the canvas. Keep inline figures,
   sources, documents and interactive results in their reading position.
 - **Composer.** Treat the composer as one field with one visual owner. Keep
   attachment, model, dictation and send controls available as their state
