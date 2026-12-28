@@ -63,6 +63,7 @@ export function ExpandableSurface({
               <Button
                 variant="ghost"
                 size="sm"
+                isIconOnly
                 className={styles.surfaceIconAction}
                 aria-label={expandLabel}
                 aria-expanded={expanded}

@@ -110,6 +110,13 @@
 .markdown .codeHeader .codeRunAction[data-compact]:hover {
   background: transparent;
 }
+@media (max-width: 47.999em), (pointer: coarse) {
+  .markdown .codeHeader .codeAction[data-compact] {
+    --sc-icon-target: var(--sc-control-touch);
+    min-inline-size: var(--sc-control-touch);
+    min-block-size: var(--sc-control-touch);
+  }
+}
 .markdown > .codeHeader:first-child {
   margin-block-start: 0;
 }
@@ -446,7 +453,7 @@
    stay hit-testable while transparent, the way message-level hover actions
    do: hiding them from hit testing strands any driver that moves the pointer
    in one jump, because the reveal it depends on never hit-tests back. */
-@media (hover: hover) and (pointer: fine) {
+@media (min-width: 48em) and (hover: hover) and (pointer: fine) {
   .surfaceObjectChrome {
     opacity: 0;
   }
@@ -460,17 +467,11 @@
   }
 }
 .surfaceIconAction {
-  flex: 0 0 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  color: var(--muted);
-  background: transparent;
+  flex: none;
+  --button-fg: var(--muted);
 }
-.surfaceIconAction:is(:hover, :focus-visible) {
-  color: var(--foreground);
-  background: var(--fill-hover);
+.surfaceIconAction:is(:hover, :focus-visible, [aria-expanded='true']) {
+  --button-fg: var(--foreground);
 }
 /* Neutral secondary actions keep the figure surface. Semantic actions
    and disabled controls retain the colors supplied by their renderer. */
@@ -484,21 +485,6 @@
   opacity: 1;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .surfaceIconAction {
-    position: relative;
-    flex-basis: var(--sc-control-touch);
-    height: var(--sc-control-touch);
-    border-color: transparent;
-    background: transparent;
-  }
-  .surfaceIconAction::before {
-    position: absolute;
-    inset: calc((var(--sc-control-touch) - 2rem) / 2);
-    border-radius: inherit;
-    content: '';
-    background: var(--default);
-    pointer-events: none;
-  }
   .surfaceReset {
     min-block-size: var(--sc-control-touch);
   }
@@ -509,21 +495,13 @@
   margin-block: 0.25rem;
 }
 
-.surfaceExpanded {
-  padding: var(--sc-figure-gutter);
-  border: 0;
-  border-radius: var(--radius-xl);
-  background: var(--surface);
+.surfaceBody {
+  container-type: inline-size;
+  min-inline-size: 0;
 }
+
 .surfaceExpanded .surfaceObjectChrome {
-  position: absolute;
-  inset-block-start: 0.75rem;
-  inset-inline-end: 0.75rem;
-  z-index: 1;
-  margin-bottom: 0;
-}
-.surfaceExpanded .surfaceBody {
-  min-width: 0;
+  opacity: 1;
 }
 
 /* Expanded entity detail reads at the reference's card-title measure
@@ -536,8 +514,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .liveSessionPinned,
-  .surfaceExpanded {
+  .liveSessionPinned {
     animation: var(--sc-anim-enter) 150ms var(--ease-out);
   }
 }
@@ -567,9 +544,9 @@
 }
 
 .surfacePanel {
-  border: 0;
-  padding: 0;
-  background: transparent;
+  display: grid;
+  gap: calc(var(--spacing) * 3);
+  min-inline-size: 0;
 }
 
 /* A chart-plus-controls panel is one study object. Grouping comes from
@@ -609,7 +586,21 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-block-end: 0.75rem;
+}
+
+.surfacePanelContent,
+.surfaceRoots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--spacing) * 3);
+  min-inline-size: 0;
+}
+
+.surfacePanelActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
 }
 
 .surfacePanelHeadText {
@@ -631,7 +622,7 @@
 
 .surfacePanelTitle {
   color: var(--foreground);
-  font-size: 1rem;
+  font-size: var(--text-lg);
   font-weight: 600;
   line-height: 1.375;
   overflow-wrap: anywhere;
@@ -763,6 +754,32 @@
   padding: 0;
   background: transparent;
   overflow-wrap: anywhere;
+}
+
+/* Respect the requested column count as an upper bound, then fit the items
+   to their own surface width, including widgets nested in tabs or workbenches. */
+.surfaceGrid {
+  --surface-grid-gap: calc(var(--spacing) * 3);
+  --surface-grid-min: 11rem;
+  --surface-grid-column: calc((100% + var(--surface-grid-gap)) / var(--surface-columns) - var(--surface-grid-gap));
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--surface-grid-min), var(--surface-grid-column))), 1fr));
+  gap: var(--surface-grid-gap);
+  min-inline-size: 0;
+}
+
+.surfaceGrid > * {
+  min-inline-size: 0;
+}
+
+.surfaceGrid:has(> .surfaceMetric):not(:has(> :not(.surfaceMetric))) {
+  --surface-grid-min: 7.5rem;
+}
+
+.surfaceGrid:has(> .surfaceMetric):not(:has(> :not(.surfaceMetric))),
+.surfacePanelContent > .surfaceMetricRow {
+  border-block: 1px solid var(--separator);
+  padding-block: calc(var(--spacing) * 3);
 }
 
 /* A model-authored badge is a label, not a button: hairline pill, secondary
@@ -1296,12 +1313,29 @@
 .surfaceTabs {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: calc(var(--spacing) * 3);
+}
+
+.surfaceTabList {
+  inline-size: fit-content;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  border-radius: var(--sc-command-radius);
 }
 
 /* Arc UI Tabs, adapted to Socrates theme roles. See surface/arc/LICENSE. */
 .surfaceTabTarget {
-  min-block-size: var(--sc-control-touch);
+  block-size: auto;
+  min-block-size: var(--sc-command-height);
+  max-inline-size: 12rem;
+  padding-block: calc(var(--spacing) * 1.5);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .surfaceTabTarget {
+    min-block-size: var(--sc-control-touch);
+  }
 }
 
 .surfaceTabPanel {
@@ -2060,6 +2094,14 @@
   width: 100%;
   height: var(--figure-stage-height, clamp(21rem, 65vw, 29rem));
   min-width: 0;
+}
+
+[data-openui] .surfaceChartStage {
+  --figure-stage-height: clamp(14rem, 76cqi, 23rem);
+}
+
+:is(.surfaceExpanded [data-openui], [data-openui].surfaceExpanded) .surfaceChartStage {
+  --figure-stage-height: clamp(18rem, 100cqi, 29rem);
 }
 
 .surfaceDiagram {

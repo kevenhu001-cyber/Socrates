@@ -8,6 +8,7 @@ import { Checkbox, Radio, SegmentedControl } from '../../../../ui/ChoiceControls
 import { TextInput } from '../../../../ui/Fields';
 
 import { Children, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { Components } from 'react-markdown';
 import { z } from 'zod/v4';
 import {
@@ -694,12 +695,12 @@ const components: Parameters<typeof createLibrary>[0]['components'] = [
   component('Form', FormView),
   component('Grid', ({ props, renderNode }) => (
     <div
-      className="grid grid-cols-1 sm:grid-cols-[repeat(var(--columns),minmax(0,1fr))]"
+      className={styles.surfaceGrid}
       style={
         {
-          '--columns': Math.min(6, Math.max(1, Math.round(number(props.columns, 2)))),
-          gap: space(props.gap) ?? 'sm',
-        } as React.CSSProperties
+          '--surface-columns': Math.min(6, Math.max(1, Math.round(number(props.columns, 2)))),
+          '--surface-grid-gap': space(props.gap),
+        } as CSSProperties
       }
     >
       {renderNode(props.children)}
@@ -763,7 +764,9 @@ const components: Parameters<typeof createLibrary>[0]['components'] = [
                 ? { fontSize: '1.375rem', lineHeight: '1.75rem' }
                 : props.size === 'md'
                   ? { fontSize: '1rem', lineHeight: '1.5625rem' }
-                  : { fontSize: '0.875rem', lineHeight: '1.25rem' };
+                  : props.size === 'sm'
+                    ? { fontSize: '0.875rem', lineHeight: '1.25rem' }
+                    : { fontSize: '1.125rem', lineHeight: '1.5rem' };
       return (
         <Typography.Paragraph
           className={styles.openUiTitle}

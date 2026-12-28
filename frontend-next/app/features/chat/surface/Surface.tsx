@@ -765,7 +765,7 @@ function SurfaceImage({
           onClose={() => setState('closing')}
           onExitTransitionEnd={() => {
             setState('inline');
-            trigger.current?.focus({ preventScroll: true });
+            requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
           }}
           size="xl"
           title={<span className={styles.surfaceGalleryTitle}>{caption || alt}</span>}
@@ -1092,6 +1092,7 @@ function PanelNode({ node, context }: NodeProps) {
      Tool activity names the action, not the content. A title-only
      panel may itself be the entire result, including after an edit. */
   const badges = kids.filter((child) => child.type === 'badge');
+  const blocks = panelBlocks(kids, primary, context);
   const hasViz = kids.some((child) => child.type === 'visualization' || child.type === 'chart');
   const className = hasViz
     ? `${styles.surfacePanel} ${styles.surfacePanelWidget}`
@@ -1119,11 +1120,9 @@ function PanelNode({ node, context }: NodeProps) {
           )}
         </div>
       )}
-      <div className="flex flex-col" style={{ gap: 12 }}>
-        {panelBlocks(kids, primary, context)}
-      </div>
+      {blocks.length > 0 && <div className={styles.surfacePanelContent}>{blocks}</div>}
       {primary.length > 0 && (
-        <div className="flex items-center flex-wrap" style={{ gap: 6, marginTop: '0.75rem' }}>
+        <div className={styles.surfacePanelActions}>
           {renderChildren(primary, context)}
         </div>
       )}
@@ -1136,8 +1135,8 @@ function GridNode({ node, context }: NodeProps) {
   const columns = Math.min(4, Math.max(1, Math.round(asNumber(resolve(node.columns, context), 2))));
   return (
     <div
-      className="grid grid-cols-1 sm:grid-cols-[repeat(var(--columns),minmax(0,1fr))]"
-      style={{ '--columns': columns, gap: 10 } as React.CSSProperties}
+      className={styles.surfaceGrid}
+      style={{ '--surface-columns': columns } as CSSProperties}
     >
       {renderChildren(kids, context)}
     </div>
@@ -1562,6 +1561,7 @@ function Surface({
           <Button
             variant="ghost"
             size="sm"
+            isIconOnly
             className={styles.surfaceIconAction}
             aria-label={definitionLabel}
             onClick={() => setDefining(true)}
@@ -1587,7 +1587,7 @@ function Surface({
       >
         {(expanded) => (
           <ProgramContext.Provider value={programState}>
-            <div className="flex flex-col" style={{ gap: 10 }}>
+            <div className={styles.surfaceRoots}>
               {roots.map((node) => (
                 <Node
                   key={node.id}

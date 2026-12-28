@@ -610,7 +610,6 @@ function LibraryCreateControl({
             <Menu.Target>
               <HeroButton
                 variant="secondary"
-                size="lg"
                 className={styles.createButton}
                 aria-label={createLabel}
                 isPending={createBusy}

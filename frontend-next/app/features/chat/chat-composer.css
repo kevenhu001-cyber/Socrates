@@ -116,12 +116,7 @@
 
 /* Idle composer controls sit two steps under the ink and rise on use. */
 .composer :is(.composerIconButton, .dictationButton) {
-  color: var(--sc-text-tertiary);
-  border-radius: 9999px;
-  inline-size: 2.25rem;
-  min-inline-size: 2.25rem;
-  block-size: 2.25rem;
-  min-block-size: 2.25rem;
+  --button-fg: var(--sc-text-tertiary);
 }
 
 /* The reference rail uses 20px glyphs inside its 36px controls. */
@@ -130,12 +125,8 @@
   height: 20px;
 }
 
-.composer :is(.composerIconButton, .dictationButton):is(:hover, :focus-visible) {
-  /* Reference hover: a 10% ink wash while the glyph keeps its rest tone. */
-  color: var(--sc-text-tertiary);
+.composer :is(.composerIconButton, .dictationButton):focus-visible {
   background-color: var(--fill-hover);
-  --button-bg-hover: var(--fill-hover);
-  --button-fg: var(--sc-text-tertiary);
 }
 
 .composer .composerIconButton[aria-expanded='true'] {
@@ -148,12 +139,9 @@
 }
 
 .composer .sendButton {
-  inline-size: 2.25rem;
-  min-inline-size: 2.25rem;
-  block-size: 2.25rem;
-  min-block-size: 2.25rem;
+  inline-size: var(--sc-command-height);
+  block-size: var(--sc-command-height);
   padding: 2px;
-  border-radius: 9999px;
   --button-bg: rgb(44 103 197);
   --button-fg: #fff;
 }
@@ -209,7 +197,7 @@
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
-  .composer :is(.composerIconButton, .dictationButton, .sendButton, .composerExpand) {
+  .composer :is(.sendButton, .composerExpand) {
     inline-size: var(--sc-control-touch);
     min-inline-size: var(--sc-control-touch);
     block-size: var(--sc-control-touch);
@@ -556,9 +544,8 @@
      like 分析 touching both edges. */
   padding-inline: 0.75rem;
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--sc-command-height);
   border: 0;
-  border-radius: 999px;
   font-size: 0.875rem;
   font-weight: 400;
 }
@@ -578,10 +565,9 @@
   gap: 0;
   min-width: 0;
   max-width: 100%;
-  min-height: 2.25rem;
+  min-height: var(--sc-command-height);
   padding: 0 0.5rem 0 0.625rem;
   border: 0;
-  border-radius: 9999px;
   background: transparent;
   color: var(--sc-text-tertiary);
   font-size: 0.875rem;
@@ -608,7 +594,7 @@
   gap: 3px;
   font-weight: 400;
   min-width: 0;
-  min-height: 2.25rem;
+  min-height: var(--sc-command-height);
   padding-inline: 0;
   border-radius: inherit;
   background: transparent;
@@ -629,8 +615,8 @@
 }
 .composerModelText > svg {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: var(--sc-command-icon-size);
+  height: var(--sc-command-icon-size);
 }
 .composerModelText > .composerModelChevron {
   width: 14px;

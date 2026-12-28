@@ -443,7 +443,6 @@ function ExerciseRow({
               {t({ en: 'Redo with AI', zh: '和 AI 重做' })}
             </HeroButton>
             <IconButton
-              compact
               className={styles.rowIcon}
               label={
                 item.isFavorite
@@ -458,7 +457,6 @@ function ExerciseRow({
             <Menu position="bottom-end" width={200}>
               <Menu.Target>
                 <IconButton
-                  compact
                   className={styles.rowIcon}
                   label={t({ en: 'More exercise actions', zh: '更多习题操作' })}
                 >

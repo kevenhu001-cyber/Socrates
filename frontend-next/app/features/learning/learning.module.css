@@ -20,12 +20,12 @@
 .inner {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--spacing) * 5);
+  gap: calc(var(--spacing) * 6);
 }
 
 .header {
   display: grid;
-  gap: calc(var(--spacing) * 2);
+  gap: var(--spacing);
 }
 
 .subtitle,
@@ -47,24 +47,35 @@
 }
 
 .overview {
-  padding-block-end: calc(var(--spacing) * 6);
-  border-block-end: 1px solid var(--separator);
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-2xl);
+  background: color-mix(in srgb, var(--default) 26%, var(--background));
 }
 
 .nextStep {
   margin: 0;
-  max-inline-size: 60ch;
-  font-size: var(--text-base);
+  max-inline-size: 52ch;
+  font-size: var(--text-sm);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .stepActions {
   display: flex;
-  flex: none;
+  flex: 0 0 auto;
   align-items: center;
   flex-wrap: wrap;
-  gap: calc(var(--spacing) * 2);
+  gap: var(--spacing);
+  min-inline-size: 0;
+}
+
+.stepActions > button {
+  block-size: auto;
+  min-block-size: var(--sc-command-height);
+  max-inline-size: 100%;
+  padding-block: var(--spacing);
+  white-space: normal;
 }
 
 .actionCount {
@@ -82,13 +93,17 @@
 }
 
 .topicSection {
-  flex: 1;
+  flex: 1 1 auto;
+}
+
+.topicSection > .progress {
+  font-size: var(--text-xs);
 }
 
 .topicTitle {
   margin: 0;
   font-size: var(--text-lg);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.375;
   overflow-wrap: anywhere;
 }
@@ -96,9 +111,9 @@
 .topicTrigger {
   max-inline-size: 100%;
   block-size: auto;
-  min-block-size: 2.25rem;
+  min-block-size: var(--sc-command-height);
   margin-inline-start: calc(var(--spacing) * -2);
-  padding: var(--spacing) calc(var(--spacing) * 2);
+  padding: 0 calc(var(--spacing) * 2);
   text-align: start;
   white-space: normal;
   font: inherit;
@@ -146,14 +161,10 @@
 .exerciseRow {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: calc(var(--spacing) * 2);
   min-width: 0;
   padding-block: 1rem;
   border-block-end: 1px solid var(--separator);
-}
-
-.exerciseRow[data-resolved] .question {
-  color: var(--muted);
 }
 
 .question {
@@ -174,16 +185,18 @@
 
 .answerPanel {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: calc(var(--spacing) * 3);
-  padding-block: calc(var(--spacing) * 3) var(--spacing);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: calc(var(--spacing) * 4);
+  padding-block: calc(var(--spacing) * 3) calc(var(--spacing) * 2);
 }
 
 .answerRow {
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  gap: var(--spacing);
   min-width: 0;
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: calc(var(--spacing) * 3);
 }
 
 .answerLabel {
@@ -225,20 +238,19 @@
 }
 
 .exerciseMetaText {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
   min-width: 0;
   color: var(--muted);
-  font-size: 0.875rem;
-  line-height: 1.375;
+  font-size: var(--text-xs);
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .exerciseMetaText::before {
-  flex: none;
-  width: 7px;
-  height: 7px;
+  display: inline-block;
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  margin-inline-end: calc(var(--spacing) * 1.5);
+  vertical-align: 0.1em;
   border-radius: 50%;
   background: var(--sc-data-4);
   content: '';
@@ -346,8 +358,8 @@
     align-items: stretch;
   }
 
-  .stepActions > button:first-child {
-    flex: 1 1 auto;
+  .stepActions > button {
+    padding-inline: calc(var(--spacing) * 3);
   }
 
   .exerciseFoot {
@@ -356,9 +368,8 @@
   }
 
   .exerciseActions {
-    width: 100%;
     justify-content: flex-start;
-    margin-inline-start: 0;
+    margin-inline-start: calc(var(--spacing) * -2);
   }
 }
 
@@ -368,31 +379,41 @@
   }
 
   .inner {
-    gap: calc(var(--spacing) * 4);
+    gap: calc(var(--spacing) * 5);
   }
 }
 
 /* Let the four exercise actions use the field gutter on compact phones. */
 @container learning (max-width: 24rem) {
   .exerciseActions {
-    column-gap: 0;
-    width: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) repeat(2, var(--sc-control-touch));
     align-self: stretch;
-    margin-inline: calc(var(--spacing) * -2);
+    align-items: stretch;
+    column-gap: 0;
+    margin-inline-end: calc(var(--spacing) * -2);
   }
 
   .exerciseActions button:not(.rowIcon) {
-    flex: auto;
-    gap: var(--spacing);
-    padding-inline: var(--spacing);
+    min-inline-size: 0;
+    block-size: auto;
+    padding: var(--spacing) calc(var(--spacing) * 2);
+    white-space: normal;
+  }
+
+  .answerToggle > [data-slot='disclosure-indicator'] {
+    display: none;
+  }
+
+  .overview {
+    padding-inline: calc(var(--spacing) * 3);
   }
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
   .stepActions button,
-  .topicTrigger,
-  .exerciseActions button {
-    min-height: var(--sc-control-touch);
+  .topicTrigger {
+    min-block-size: var(--sc-control-touch);
   }
 }
 

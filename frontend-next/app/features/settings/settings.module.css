@@ -563,11 +563,6 @@
   min-inline-size: 0;
   max-inline-size: 100%;
 }
-.toolbarAction {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
 .preferenceControl > *,
 .segments {
   max-inline-size: 100%;
@@ -752,6 +747,14 @@
     flex: 1 1 0;
     font-size: 14px;
     line-height: 20px;
+  }
+  .preferenceGroup > .preference:has(+ .preference)::after {
+    position: absolute;
+    inset: auto 0 0;
+    block-size: 1px;
+    background: var(--border);
+    content: '';
+    pointer-events: none;
   }
   .preferenceCopy p {
     margin-block-start: 4px;

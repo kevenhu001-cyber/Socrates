@@ -207,13 +207,6 @@ button.scrollToBottom svg {
   .message[data-author='user'] .bottom {
     margin-block-start: 0;
   }
-  /* A compact mouse target keeps the reply still on hover. */
-  @media (hover: hover) and (pointer: fine) {
-    .message[data-author='user'] .bottom {
-      --turn-action-size: 1.5rem;
-    }
-  }
-
   .attachmentList {
     padding: 8px 8px 3px;
     scrollbar-width: none;

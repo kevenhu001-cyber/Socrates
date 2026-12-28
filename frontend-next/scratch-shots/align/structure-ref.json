@@ -1,0 +1,1001 @@
+{
+ "aside": [
+  {
+   "tag": "ASIDE",
+   "cls": "app-shell-left-panel pointer-events-auto relative flex overflow-visible browser:",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 260,
+    "h": 900
+   },
+   "style": {
+    "width": "260px",
+    "padding": "0px",
+    "backgroundColor": "rgb(0, 0, 0)",
+    "overflowY": "visible",
+    "scrollbarGutter": "auto"
+   }
+  },
+  {
+   "tag": "NAV",
+   "cls": "bibgtKyE sidebar-foreground",
+   "rect": {
+    "x": 0,
+    "y": 52,
+    "w": 260,
+    "h": 784
+   },
+   "style": {
+    "width": "260px",
+    "padding": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "overflowY": "visible",
+    "scrollbarGutter": "auto"
+   }
+  }
+ ],
+ "heads": [
+  {
+   "tag": "H2",
+   "text": "ProjectsUse Alt (Option on Mac",
+   "rect": {
+    "x": 16,
+    "y": 224,
+    "w": 214,
+    "h": 36
+   },
+   "style": {
+    "padding": "0px",
+    "gap": "normal",
+    "borderRadius": "0px",
+    "height": "36px",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "lineHeight": "18px",
+    "color": "rgb(175, 175, 175)"
+   },
+   "section": {
+    "rect": {
+     "x": 6,
+     "y": 224,
+     "w": 238,
+     "h": 36
+    },
+    "cls": "ps-[var(--padding-row-cell-x,var(--padding-row-x))] flex min-h-[var(--height-tok",
+    "style": {
+     "padding": "0px 6px 0px 10px",
+     "display": "flex",
+     "flexDirection": "row",
+     "gap": "8px",
+     "width": "238px"
+    }
+   },
+   "descendants": [
+    {
+     "tag": "BUTTON",
+     "aria": null,
+     "text": "ProjectsUse Alt (Opt",
+     "rect": {
+      "x": 12,
+      "y": 224,
+      "w": 218,
+      "h": 36
+     },
+     "style": {
+      "color": "rgb(175, 175, 175)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "6px",
+      "padding": "2px 4px",
+      "width": "218px",
+      "height": "36px",
+      "gap": "4px",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "18px",
+      "opacity": "1"
+     },
+     "svg": null
+    },
+    {
+     "tag": "svg",
+     "aria": null,
+     "text": "",
+     "rect": {
+      "x": 75.2,
+      "y": 236,
+      "w": 12,
+      "h": 12
+     },
+     "style": {
+      "color": "rgb(175, 175, 175)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "0px",
+      "padding": "0px",
+      "width": "12px",
+      "height": "12px",
+      "gap": "normal",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "18px",
+      "opacity": "0"
+     },
+     "svg": {
+      "vb": "0 0 20 21",
+      "href": null
+     }
+    },
+    {
+     "tag": "BUTTON",
+     "aria": "Project sidebar options",
+     "text": "",
+     "rect": {
+      "x": 238,
+      "y": 230,
+      "w": 24,
+      "h": 24
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "9999px",
+      "padding": "0px",
+      "width": "24px",
+      "height": "24px",
+      "gap": "4px",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": null
+    },
+    {
+     "tag": "svg",
+     "aria": null,
+     "text": "",
+     "rect": {
+      "x": 242,
+      "y": 234,
+      "w": 16,
+      "h": 16
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "0px",
+      "padding": "0px",
+      "width": "16px",
+      "height": "16px",
+      "gap": "normal",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": {
+      "vb": "0 0 16 16",
+      "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-sliders-light-16"
+     }
+    },
+    {
+     "tag": "BUTTON",
+     "aria": "Add new project",
+     "text": "",
+     "rect": {
+      "x": 266,
+      "y": 230,
+      "w": 24,
+      "h": 24
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "9999px",
+      "padding": "0px",
+      "width": "24px",
+      "height": "24px",
+      "gap": "4px",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": null
+    },
+    {
+     "tag": "svg",
+     "aria": null,
+     "text": "",
+     "rect": {
+      "x": 270,
+      "y": 234,
+      "w": 16,
+      "h": 16
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "0px",
+      "padding": "0px",
+      "width": "16px",
+      "height": "16px",
+      "gap": "normal",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": {
+      "vb": "0 0 16 16",
+      "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-plus-md-light-16"
+     }
+    }
+   ]
+  },
+  {
+   "tag": "BUTTON",
+   "text": "ProjectsUse Alt (Option on Mac",
+   "rect": {
+    "x": 12,
+    "y": 224,
+    "w": 218,
+    "h": 36
+   },
+   "style": {
+    "padding": "2px 4px",
+    "gap": "4px",
+    "borderRadius": "6px",
+    "height": "36px",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "lineHeight": "18px",
+    "color": "rgb(175, 175, 175)"
+   },
+   "section": {
+    "rect": {
+     "x": 6,
+     "y": 224,
+     "w": 238,
+     "h": 36
+    },
+    "cls": "ps-[var(--padding-row-cell-x,var(--padding-row-x))] flex min-h-[var(--height-tok",
+    "style": {
+     "padding": "0px 6px 0px 10px",
+     "display": "flex",
+     "flexDirection": "row",
+     "gap": "8px",
+     "width": "238px"
+    }
+   },
+   "descendants": [
+    {
+     "tag": "BUTTON",
+     "aria": null,
+     "text": "ProjectsUse Alt (Opt",
+     "rect": {
+      "x": 12,
+      "y": 224,
+      "w": 218,
+      "h": 36
+     },
+     "style": {
+      "color": "rgb(175, 175, 175)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "6px",
+      "padding": "2px 4px",
+      "width": "218px",
+      "height": "36px",
+      "gap": "4px",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "18px",
+      "opacity": "1"
+     },
+     "svg": null
+    },
+    {
+     "tag": "svg",
+     "aria": null,
+     "text": "",
+     "rect": {
+      "x": 75.2,
+      "y": 236,
+      "w": 12,
+      "h": 12
+     },
+     "style": {
+      "color": "rgb(175, 175, 175)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "0px",
+      "padding": "0px",
+      "width": "12px",
+      "height": "12px",
+      "gap": "normal",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "18px",
+      "opacity": "0"
+     },
+     "svg": {
+      "vb": "0 0 20 21",
+      "href": null
+     }
+    },
+    {
+     "tag": "BUTTON",
+     "aria": "Project sidebar options",
+     "text": "",
+     "rect": {
+      "x": 238,
+      "y": 230,
+      "w": 24,
+      "h": 24
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "9999px",
+      "padding": "0px",
+      "width": "24px",
+      "height": "24px",
+      "gap": "4px",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": null
+    },
+    {
+     "tag": "svg",
+     "aria": null,
+     "text": "",
+     "rect": {
+      "x": 242,
+      "y": 234,
+      "w": 16,
+      "h": 16
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "0px",
+      "padding": "0px",
+      "width": "16px",
+      "height": "16px",
+      "gap": "normal",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": {
+      "vb": "0 0 16 16",
+      "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-sliders-light-16"
+     }
+    },
+    {
+     "tag": "BUTTON",
+     "aria": "Add new project",
+     "text": "",
+     "rect": {
+      "x": 266,
+      "y": 230,
+      "w": 24,
+      "h": 24
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "9999px",
+      "padding": "0px",
+      "width": "24px",
+      "height": "24px",
+      "gap": "4px",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": null
+    },
+    {
+     "tag": "svg",
+     "aria": null,
+     "text": "",
+     "rect": {
+      "x": 270,
+      "y": 234,
+      "w": 16,
+      "h": 16
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "0px",
+      "padding": "0px",
+      "width": "16px",
+      "height": "16px",
+      "gap": "normal",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": {
+      "vb": "0 0 16 16",
+      "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-plus-md-light-16"
+     }
+    }
+   ]
+  },
+  {
+   "tag": "H2",
+   "text": "RecentsUse Alt (Option on Mac)",
+   "rect": {
+    "x": 16,
+    "y": 321,
+    "w": 214,
+    "h": 36
+   },
+   "style": {
+    "padding": "0px",
+    "gap": "normal",
+    "borderRadius": "0px",
+    "height": "36px",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "lineHeight": "18px",
+    "color": "rgb(175, 175, 175)"
+   },
+   "section": {
+    "rect": {
+     "x": 6,
+     "y": 321,
+     "w": 238,
+     "h": 36
+    },
+    "cls": "ps-[var(--padding-row-cell-x,var(--padding-row-x))] flex min-h-[var(--height-tok",
+    "style": {
+     "padding": "0px 6px 0px 10px",
+     "display": "flex",
+     "flexDirection": "row",
+     "gap": "8px",
+     "width": "238px"
+    }
+   },
+   "descendants": [
+    {
+     "tag": "BUTTON",
+     "aria": null,
+     "text": "RecentsUse Alt (Opti",
+     "rect": {
+      "x": 12,
+      "y": 321,
+      "w": 218,
+      "h": 36
+     },
+     "style": {
+      "color": "rgb(175, 175, 175)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "6px",
+      "padding": "2px 4px",
+      "width": "218px",
+      "height": "36px",
+      "gap": "4px",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "18px",
+      "opacity": "1"
+     },
+     "svg": null
+    },
+    {
+     "tag": "svg",
+     "aria": null,
+     "text": "",
+     "rect": {
+      "x": 75.69,
+      "y": 333,
+      "w": 12,
+      "h": 12
+     },
+     "style": {
+      "color": "rgb(175, 175, 175)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "0px",
+      "padding": "0px",
+      "width": "12px",
+      "height": "12px",
+      "gap": "normal",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "18px",
+      "opacity": "0"
+     },
+     "svg": {
+      "vb": "0 0 20 21",
+      "href": null
+     }
+    },
+    {
+     "tag": "BUTTON",
+     "aria": "Chat sidebar options",
+     "text": "",
+     "rect": {
+      "x": 238,
+      "y": 327,
+      "w": 24,
+      "h": 24
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "9999px",
+      "padding": "0px",
+      "width": "24px",
+      "height": "24px",
+      "gap": "4px",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": null
+    },
+    {
+     "tag": "svg",
+     "aria": null,
+     "text": "",
+     "rect": {
+      "x": 242,
+      "y": 331,
+      "w": 16,
+      "h": 16
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "0px",
+      "padding": "0px",
+      "width": "16px",
+      "height": "16px",
+      "gap": "normal",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": {
+      "vb": "0 0 16 16",
+      "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-sliders-light-16"
+     }
+    },
+    {
+     "tag": "BUTTON",
+     "aria": "New chat outside a project",
+     "text": "",
+     "rect": {
+      "x": 266,
+      "y": 327,
+      "w": 24,
+      "h": 24
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "9999px",
+      "padding": "0px",
+      "width": "24px",
+      "height": "24px",
+      "gap": "4px",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": null
+    },
+    {
+     "tag": "svg",
+     "aria": null,
+     "text": "",
+     "rect": {
+      "x": 270,
+      "y": 331,
+      "w": 16,
+      "h": 16
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "0px",
+      "padding": "0px",
+      "width": "16px",
+      "height": "16px",
+      "gap": "normal",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": {
+      "vb": "0 0 20 20",
+      "href": null
+     }
+    }
+   ]
+  },
+  {
+   "tag": "BUTTON",
+   "text": "RecentsUse Alt (Option on Mac)",
+   "rect": {
+    "x": 12,
+    "y": 321,
+    "w": 218,
+    "h": 36
+   },
+   "style": {
+    "padding": "2px 4px",
+    "gap": "4px",
+    "borderRadius": "6px",
+    "height": "36px",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "lineHeight": "18px",
+    "color": "rgb(175, 175, 175)"
+   },
+   "section": {
+    "rect": {
+     "x": 6,
+     "y": 321,
+     "w": 238,
+     "h": 36
+    },
+    "cls": "ps-[var(--padding-row-cell-x,var(--padding-row-x))] flex min-h-[var(--height-tok",
+    "style": {
+     "padding": "0px 6px 0px 10px",
+     "display": "flex",
+     "flexDirection": "row",
+     "gap": "8px",
+     "width": "238px"
+    }
+   },
+   "descendants": [
+    {
+     "tag": "BUTTON",
+     "aria": null,
+     "text": "RecentsUse Alt (Opti",
+     "rect": {
+      "x": 12,
+      "y": 321,
+      "w": 218,
+      "h": 36
+     },
+     "style": {
+      "color": "rgb(175, 175, 175)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "6px",
+      "padding": "2px 4px",
+      "width": "218px",
+      "height": "36px",
+      "gap": "4px",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "18px",
+      "opacity": "1"
+     },
+     "svg": null
+    },
+    {
+     "tag": "svg",
+     "aria": null,
+     "text": "",
+     "rect": {
+      "x": 75.69,
+      "y": 333,
+      "w": 12,
+      "h": 12
+     },
+     "style": {
+      "color": "rgb(175, 175, 175)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "0px",
+      "padding": "0px",
+      "width": "12px",
+      "height": "12px",
+      "gap": "normal",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "18px",
+      "opacity": "0"
+     },
+     "svg": {
+      "vb": "0 0 20 21",
+      "href": null
+     }
+    },
+    {
+     "tag": "BUTTON",
+     "aria": "Chat sidebar options",
+     "text": "",
+     "rect": {
+      "x": 238,
+      "y": 327,
+      "w": 24,
+      "h": 24
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "9999px",
+      "padding": "0px",
+      "width": "24px",
+      "height": "24px",
+      "gap": "4px",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": null
+    },
+    {
+     "tag": "svg",
+     "aria": null,
+     "text": "",
+     "rect": {
+      "x": 242,
+      "y": 331,
+      "w": 16,
+      "h": 16
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "0px",
+      "padding": "0px",
+      "width": "16px",
+      "height": "16px",
+      "gap": "normal",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": {
+      "vb": "0 0 16 16",
+      "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-sliders-light-16"
+     }
+    },
+    {
+     "tag": "BUTTON",
+     "aria": "New chat outside a project",
+     "text": "",
+     "rect": {
+      "x": 266,
+      "y": 327,
+      "w": 24,
+      "h": 24
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "9999px",
+      "padding": "0px",
+      "width": "24px",
+      "height": "24px",
+      "gap": "4px",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": null
+    },
+    {
+     "tag": "svg",
+     "aria": null,
+     "text": "",
+     "rect": {
+      "x": 270,
+      "y": 331,
+      "w": 16,
+      "h": 16
+     },
+     "style": {
+      "color": "rgb(205, 205, 205)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "0px",
+      "padding": "0px",
+      "width": "16px",
+      "height": "16px",
+      "gap": "normal",
+      "fontSize": "14px",
+      "fontWeight": "500",
+      "lineHeight": "14px",
+      "opacity": "1"
+     },
+     "svg": {
+      "vb": "0 0 20 20",
+      "href": null
+     }
+    }
+   ]
+  }
+ ],
+ "headerButtons": [
+  {
+   "aria": "Search",
+   "rect": {
+    "x": 172,
+    "y": 8,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "color": "rgb(175, 175, 175)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "borderRadius": "9999px",
+    "padding": "0px",
+    "width": "36px",
+    "height": "36px",
+    "gap": "6px"
+   },
+   "svgs": [
+    {
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+     },
+     "color": "rgb(175, 175, 175)",
+     "vb": "0 0 16 16",
+     "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-magnifying-glass-lg-light-16"
+    },
+    {
+     "rect": {
+      "x": 180,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "color": "rgb(175, 175, 175)",
+     "vb": "0 0 20 20",
+     "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-magnifying-glass-lg-light-20"
+    }
+   ]
+  },
+  {
+   "aria": "Hide sidebar",
+   "rect": {
+    "x": 216,
+    "y": 8,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "color": "rgb(175, 175, 175)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "borderRadius": "9999px",
+    "padding": "0px",
+    "width": "36px",
+    "height": "36px",
+    "gap": "6px"
+   },
+   "svgs": [
+    {
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+     },
+     "color": "rgb(175, 175, 175)",
+     "vb": "0 0 16 16",
+     "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-sidebar-light-16"
+    },
+    {
+     "rect": {
+      "x": 224,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "color": "rgb(175, 175, 175)",
+     "vb": "0 0 20 20",
+     "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-sidebar-light-20"
+    }
+   ]
+  }
+ ],
+ "brand": null,
+ "topRight": [
+  {
+   "aria": null,
+   "text": "Upgrade",
+   "rect": {
+    "x": 1279.14,
+    "y": 9,
+    "w": 108.86,
+    "h": 34
+   },
+   "style": {
+    "color": "rgb(99, 168, 248)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "borderRadius": "8px",
+    "padding": "0px 12px",
+    "gap": "3px",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "opacity": "1",
+    "border": "1px solid rgba(0, 0, 0, 0)",
+    "borderColor": "rgba(0, 0, 0, 0)"
+   },
+   "svgs": [
+    {
+     "rect": {
+      "x": 1292.14,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "color": "rgb(99, 168, 248)",
+     "fill": "rgb(0, 0, 0)",
+     "vb": "0 0 20 20",
+     "href": null
+    }
+   ]
+  },
+  {
+   "aria": "Temporary chat",
+   "text": "",
+   "rect": {
+    "x": 1396,
+    "y": 8,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "color": "rgb(175, 175, 175)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "borderRadius": "9999px",
+    "padding": "0px",
+    "gap": "6px",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "opacity": "1",
+    "border": "0px solid rgb(175, 175, 175)",
+    "borderColor": "rgb(175, 175, 175)"
+   },
+   "svgs": [
+    {
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+     },
+     "color": "rgb(237, 237, 237)",
+     "fill": "rgb(0, 0, 0)",
+     "vb": "0 0 16 16",
+     "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-incognito-light-16"
+    },
+    {
+     "rect": {
+      "x": 1404,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "color": "rgb(237, 237, 237)",
+     "fill": "rgb(0, 0, 0)",
+     "vb": "0 0 20 20",
+     "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-incognito-light-20"
+    }
+   ]
+  }
+ ]
+}

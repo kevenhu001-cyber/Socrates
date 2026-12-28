@@ -174,7 +174,7 @@ export default function TasksPage() {
     }
   };
 
-  const createButton = <HeroButton size="lg" onPress={() => openCreate()}>
+  const createButton = <HeroButton onPress={() => openCreate()}>
     <PlusIcon size={18} />
     {t({ en: 'New task', zh: '新建任务' })}
   </HeroButton>;

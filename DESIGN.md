@@ -63,8 +63,11 @@ headings, and 32px for a large welcome heading. Use regular-weight supporting
 copy and medium-weight command or section labels. The bundled Noto Sans SC is
 preferred for Chinese UI text; keep document-specified fonts intact.
 
-Desktop command rows use a 36px rhythm with 18px monochrome glyphs. Preserve
-44px minimum touch targets on mobile without enlarging the glyphs. Selection
+Desktop command buttons use a 36px rhythm with 18px monochrome glyphs. Use
+32px compact buttons for secondary actions in dense rows and 40px buttons
+for prominent standalone actions. Text commands, icon commands and detached
+segments share a full pill radius. Preserve 44px minimum touch targets on
+mobile and coarse pointers without enlarging the glyphs. Selection
 uses complete neutral pills (HeroUI detached toggle groups), not adjacent
 square fills or accent-colored borders. The tools picker keeps its usual
 actions and anchor: a compact panel up to 416px on desktop and composer width

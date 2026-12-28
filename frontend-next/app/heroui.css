@@ -74,6 +74,9 @@
 @layer theme {
   :root {
     --eclipse: #212121;
+    --sc-command-height: 2.25rem;
+    --sc-command-radius: 999px;
+    --sc-command-icon-size: 1.125rem;
   }
 
   :root[data-theme='light'] {
@@ -252,10 +255,94 @@
     --tw-ring-color: transparent;
   }
 
-  /* Committed actions invert the canvas rather than carry the accent hue
-     (DESIGN.md; measured on the ChatGPT reference: #0d0d0d on light with an
-     80%/90% black hover/press step, inverted on dark). HeroUI defaults the
-     primary variant to --accent. */
+  /* Match the home composer rhythm across text, icon and detached controls. */
+  .button,
+  :root .toggle-button-group.toggle-button-group--detached .toggle-button {
+    border-radius: var(--sc-command-radius);
+  }
+
+  :is(.button, .toggle-button) {
+    gap: calc(var(--spacing) * 1.5);
+  }
+
+  :is(.button--sm, .toggle-button--sm) {
+    font-size: 0.8125rem;
+  }
+
+  :is(.button, .toggle-button):not(
+    :where(.button--sm, .button--lg, .toggle-button--sm, .toggle-button--lg)
+  ) {
+    @media (min-width: 48em) {
+      block-size: var(--sc-command-height);
+    }
+
+    &:not(:where(.button--icon-only, .toggle-button--icon-only)) {
+      padding-inline: calc(var(--spacing) * 3.5);
+    }
+
+    & svg:not(
+      [data-slot='spinner'] svg,
+      [data-slot='link-icon'] svg,
+      :where([data-slot='disclosure-indicator'], [width='12'], [width='13'], [width='14'])
+    ) {
+      inline-size: var(--sc-command-icon-size);
+      block-size: var(--sc-command-icon-size);
+      margin: 0;
+    }
+  }
+
+  @media (max-width: 47.999em), (pointer: coarse) {
+    :is(.button, .toggle-button, .close-button, .select__trigger) {
+      min-inline-size: var(--sc-control-touch);
+      min-block-size: var(--sc-control-touch);
+    }
+
+    .close-button {
+      border: calc(var(--spacing) * 2.5) solid transparent;
+      border-radius: var(--sc-command-radius);
+      background-clip: padding-box;
+    }
+
+    :is(.modal__close-trigger, .drawer__close-trigger) {
+      inset-block-start: calc(var(--spacing) * 1.5);
+      inset-inline-end: calc(var(--spacing) * 1.5);
+    }
+
+    :where(.modal__dialog:has(.modal__close-trigger)) .modal__header,
+    :where(.drawer__dialog:has(.drawer__close-trigger)) .drawer__header {
+      padding-inline-end: calc(var(--spacing) * 8);
+    }
+
+    .number-field__group:has(:is([slot='decrement'], [slot='increment'])) {
+      block-size: auto;
+    }
+
+    .number-field__group:has([slot='decrement']) {
+      grid-template-columns: var(--sc-control-touch) minmax(0, 1fr);
+    }
+
+    .number-field__group:has([slot='increment']) {
+      grid-template-columns: minmax(0, 1fr) var(--sc-control-touch);
+    }
+
+    .number-field__group:has([slot='decrement']):has([slot='increment']) {
+      grid-template-columns: var(--sc-control-touch) minmax(0, 1fr) var(--sc-control-touch);
+    }
+
+    :is(.number-field__decrement-button, .number-field__increment-button) {
+      inline-size: var(--sc-control-touch);
+      min-block-size: var(--sc-control-touch);
+    }
+  }
+
+  @media (forced-colors: active) {
+    :is(.button, .toggle-button, .close-button):is(:focus-visible, [data-focus-visible='true']) {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+  }
+
+  /* Committed actions invert the canvas. */
   .button--primary {
     --button-bg: var(--foreground);
     --button-bg-hover: color-mix(in srgb, var(--foreground) 80%, transparent);
@@ -263,10 +350,18 @@
     --button-fg: var(--background);
   }
 
-  /* Secondary actions read as neutral gray steps with ordinary ink — the
-     reference uses #f3f3f3 with #0d0d0d, not the accent-soft foreground. */
+  /* Secondary actions use a neutral fill and ordinary ink. */
   .button--secondary {
     --button-fg: var(--default-foreground);
+  }
+
+  .button--ghost {
+    --button-bg-hover: var(--fill-hover);
+    --button-bg-pressed: var(--default-hover);
+  }
+
+  .button--ghost:is([aria-expanded='true'][aria-haspopup], [aria-pressed='true']) {
+    --button-bg: var(--fill-hover);
   }
 
   /* Selection is neutral across the product — the accent is reserved for
@@ -281,11 +376,6 @@
     --toggle-button-bg-selected-pressed: var(--default-hover);
     --toggle-button-fg: var(--muted);
     --toggle-button-fg-selected: var(--foreground);
-  }
-  @media (max-width: 47.999em), (pointer: coarse) {
-    [data-pill-segments] .toggle-button {
-      min-block-size: var(--sc-control-touch);
-    }
   }
   .toggle-button {
     --toggle-button-bg-selected: var(--segment);

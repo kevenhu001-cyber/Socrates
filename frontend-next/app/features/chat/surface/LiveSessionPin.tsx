@@ -285,6 +285,7 @@ export function LiveSessionPin({
             <HeroButton
               variant="ghost"
               size="sm"
+              isIconOnly
               type="button"
               className={styles.surfaceIconAction}
               aria-label={t(

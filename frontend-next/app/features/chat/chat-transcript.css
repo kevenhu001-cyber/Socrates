@@ -711,6 +711,27 @@
 .tableAction[data-copy-status='copied'] {
   color: var(--foreground);
 }
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .tableActions {
+    position: static;
+    margin-inline-start: auto;
+  }
+
+  .tableActionsPill {
+    gap: 0;
+    padding: 0;
+    opacity: 1;
+    pointer-events: auto;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .tableAction {
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+  }
+}
 .tableInner {
   flex-shrink: 0;
   width: fit-content;
@@ -1159,8 +1180,6 @@
 
 /* Reserve an action row while generating so its arrival does not shift the scrollport. */
 .bottom {
-  /* Quiet glyphs in one compact row. Touch trims the circle to a 36px target
-     with tighter spacing instead of inflating to the 44px control floor. */
   --turn-action-size: 2rem;
   --turn-action-glyph: 20px;
   --turn-action-gap: 0;
@@ -1177,7 +1196,7 @@
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .bottom {
-    --turn-action-size: 2.25rem;
+    --turn-action-size: var(--sc-control-touch);
     --turn-action-glyph: 18px;
     --turn-action-gap: 0.125rem;
   }

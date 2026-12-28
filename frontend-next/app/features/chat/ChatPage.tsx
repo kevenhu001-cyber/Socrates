@@ -2771,7 +2771,6 @@ function AttachmentMenu({
         <Menu.Target>
           <HeroButton
             variant="ghost"
-            size="lg"
             ref={toolsTrigger}
             isIconOnly
             className={styles.composerIconButton}

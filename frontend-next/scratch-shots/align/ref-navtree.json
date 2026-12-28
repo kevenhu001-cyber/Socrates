@@ -1,0 +1,3619 @@
+{
+ "side": {
+  "tag": "ASIDE",
+  "cls": "app-shell-left-panel pointer-events-auto relative flex overflow-visible browser:bg-surface max-[768p",
+  "role": null,
+  "aria": null,
+  "text": "",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 260,
+   "h": 900
+  },
+  "style": {
+   "display": "flex",
+   "padding": "0px",
+   "margin": "0px",
+   "gap": "normal",
+   "width": "260px",
+   "height": "900px",
+   "minHeight": "auto",
+   "borderRadius": "0px",
+   "color": "rgb(237, 237, 237)",
+   "backgroundColor": "rgb(0, 0, 0)",
+   "fontSize": "16px",
+   "fontWeight": "400",
+   "lineHeight": "24px",
+   "alignItems": "normal",
+   "justifyContent": "normal",
+   "position": "relative",
+   "overflow": "visible",
+   "opacity": "1",
+   "flex": "0 1 auto",
+   "flexDirection": "row"
+  },
+  "svgs": [],
+  "kids": [
+   {
+    "tag": "DIV",
+    "cls": "max-w-full overflow-hidden",
+    "role": null,
+    "aria": null,
+    "text": "",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 260,
+     "h": 900
+    },
+    "style": {
+     "display": "block",
+     "padding": "0px",
+     "margin": "0px",
+     "gap": "normal",
+     "width": "260px",
+     "height": "900px",
+     "minHeight": "auto",
+     "borderRadius": "0px",
+     "color": "rgb(237, 237, 237)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "fontSize": "16px",
+     "fontWeight": "400",
+     "lineHeight": "24px",
+     "alignItems": "normal",
+     "justifyContent": "normal",
+     "position": "static",
+     "overflow": "hidden",
+     "opacity": "1",
+     "flex": "0 1 auto",
+     "flexDirection": "row"
+    },
+    "svgs": [],
+    "kids": []
+   },
+   {
+    "tag": "DIV",
+    "cls": "pointer-events-none absolute inset-0",
+    "role": null,
+    "aria": null,
+    "text": "",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 260,
+     "h": 900
+    },
+    "style": {
+     "display": "block",
+     "padding": "0px",
+     "margin": "0px",
+     "gap": "normal",
+     "width": "260px",
+     "height": "900px",
+     "minHeight": "0px",
+     "borderRadius": "0px",
+     "color": "rgb(237, 237, 237)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "fontSize": "16px",
+     "fontWeight": "400",
+     "lineHeight": "24px",
+     "alignItems": "normal",
+     "justifyContent": "normal",
+     "position": "absolute",
+     "overflow": "visible",
+     "opacity": "1",
+     "flex": "0 1 auto",
+     "flexDirection": "row"
+    },
+    "svgs": [],
+    "kids": []
+   }
+  ]
+ },
+ "sideTree": {
+  "tag": "ASIDE",
+  "cls": "app-shell-left-panel pointer-events-auto relative flex overflow-visible browser:bg-surface max-[768p",
+  "role": null,
+  "aria": null,
+  "text": "",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 260,
+   "h": 900
+  },
+  "style": {
+   "display": "flex",
+   "padding": "0px",
+   "margin": "0px",
+   "gap": "normal",
+   "width": "260px",
+   "height": "900px",
+   "minHeight": "auto",
+   "borderRadius": "0px",
+   "color": "rgb(237, 237, 237)",
+   "backgroundColor": "rgb(0, 0, 0)",
+   "fontSize": "16px",
+   "fontWeight": "400",
+   "lineHeight": "24px",
+   "alignItems": "normal",
+   "justifyContent": "normal",
+   "position": "relative",
+   "overflow": "visible",
+   "opacity": "1",
+   "flex": "0 1 auto",
+   "flexDirection": "row"
+  },
+  "svgs": [],
+  "kids": [
+   {
+    "tag": "DIV",
+    "cls": "max-w-full overflow-hidden",
+    "role": null,
+    "aria": null,
+    "text": "",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 260,
+     "h": 900
+    },
+    "style": {
+     "display": "block",
+     "padding": "0px",
+     "margin": "0px",
+     "gap": "normal",
+     "width": "260px",
+     "height": "900px",
+     "minHeight": "auto",
+     "borderRadius": "0px",
+     "color": "rgb(237, 237, 237)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "fontSize": "16px",
+     "fontWeight": "400",
+     "lineHeight": "24px",
+     "alignItems": "normal",
+     "justifyContent": "normal",
+     "position": "static",
+     "overflow": "hidden",
+     "opacity": "1",
+     "flex": "0 1 auto",
+     "flexDirection": "row"
+    },
+    "svgs": [],
+    "kids": [
+     {
+      "tag": "DIV",
+      "cls": "select-none relative box-border flex h-full w-full isolate flex-col [contain:layout_paint]",
+      "role": null,
+      "aria": null,
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 260,
+       "h": 900
+      },
+      "style": {
+       "display": "flex",
+       "padding": "0px",
+       "margin": "0px",
+       "gap": "normal",
+       "width": "260px",
+       "height": "900px",
+       "minHeight": "0px",
+       "borderRadius": "0px",
+       "color": "rgb(237, 237, 237)",
+       "backgroundColor": "rgba(0, 0, 0, 0)",
+       "fontSize": "16px",
+       "fontWeight": "400",
+       "lineHeight": "24px",
+       "alignItems": "normal",
+       "justifyContent": "normal",
+       "position": "relative",
+       "overflow": "visible",
+       "opacity": "1",
+       "flex": "0 1 auto",
+       "flexDirection": "column"
+      },
+      "svgs": [],
+      "kids": [
+       {
+        "tag": "DIV",
+        "cls": "absolute inset-y-0 start-0 motion-safe:transition-opacity motion-safe:duration-basic pointer-events-",
+        "role": null,
+        "aria": null,
+        "text": "",
+        "rect": {
+         "x": 0,
+         "y": 0,
+         "w": 0,
+         "h": 900
+        },
+        "style": {
+         "display": "block",
+         "padding": "0px",
+         "margin": "0px",
+         "gap": "normal",
+         "width": "0px",
+         "height": "900px",
+         "minHeight": "0px",
+         "borderRadius": "0px",
+         "color": "rgb(237, 237, 237)",
+         "backgroundColor": "rgba(0, 0, 0, 0)",
+         "fontSize": "16px",
+         "fontWeight": "400",
+         "lineHeight": "24px",
+         "alignItems": "normal",
+         "justifyContent": "normal",
+         "position": "absolute",
+         "overflow": "visible",
+         "opacity": "0",
+         "flex": "0 1 auto",
+         "flexDirection": "row"
+        },
+        "svgs": [],
+        "kids": [
+         {
+          "tag": "NAV",
+          "cls": "group/sidebar-rail pointer-events-none relative flex h-full w-13 cursor-e-resize flex-col items-cent",
+          "role": null,
+          "aria": "Show sidebar",
+          "text": "",
+          "rect": {
+           "x": 0,
+           "y": 0,
+           "w": 0,
+           "h": 0
+          },
+          "style": {
+           "display": "none",
+           "padding": "0px 0px 8px",
+           "margin": "0px",
+           "gap": "normal",
+           "width": "52px",
+           "height": "100%",
+           "minHeight": "0px",
+           "borderRadius": "0px",
+           "color": "rgb(237, 237, 237)",
+           "backgroundColor": "rgb(0, 0, 0)",
+           "fontSize": "16px",
+           "fontWeight": "400",
+           "lineHeight": "24px",
+           "alignItems": "center",
+           "justifyContent": "normal",
+           "position": "relative",
+           "overflow": "visible",
+           "opacity": "1",
+           "flex": "0 1 auto",
+           "flexDirection": "column"
+          },
+          "svgs": [],
+          "kids": []
+         }
+        ]
+       },
+       {
+        "tag": "DIV",
+        "cls": "absolute inset-0 flex bg-surface motion-safe:ease-linear motion-safe:transition-opacity motion-safe:",
+        "role": null,
+        "aria": null,
+        "text": "",
+        "rect": {
+         "x": 0,
+         "y": 0,
+         "w": 260,
+         "h": 900
+        },
+        "style": {
+         "display": "flex",
+         "padding": "0px",
+         "margin": "0px",
+         "gap": "normal",
+         "width": "260px",
+         "height": "900px",
+         "minHeight": "0px",
+         "borderRadius": "0px",
+         "color": "rgb(237, 237, 237)",
+         "backgroundColor": "rgb(0, 0, 0)",
+         "fontSize": "16px",
+         "fontWeight": "400",
+         "lineHeight": "24px",
+         "alignItems": "normal",
+         "justifyContent": "normal",
+         "position": "absolute",
+         "overflow": "visible",
+         "opacity": "1",
+         "flex": "0 1 auto",
+         "flexDirection": "row"
+        },
+        "svgs": [],
+        "kids": [
+         {
+          "tag": "DIV",
+          "cls": "flex min-h-0 min-w-0 flex-1",
+          "role": null,
+          "aria": null,
+          "text": "",
+          "rect": {
+           "x": 0,
+           "y": 0,
+           "w": 260,
+           "h": 900
+          },
+          "style": {
+           "display": "flex",
+           "padding": "0px",
+           "margin": "0px",
+           "gap": "normal",
+           "width": "260px",
+           "height": "900px",
+           "minHeight": "0px",
+           "borderRadius": "0px",
+           "color": "rgb(237, 237, 237)",
+           "backgroundColor": "rgba(0, 0, 0, 0)",
+           "fontSize": "16px",
+           "fontWeight": "400",
+           "lineHeight": "24px",
+           "alignItems": "normal",
+           "justifyContent": "normal",
+           "position": "static",
+           "overflow": "visible",
+           "opacity": "1",
+           "flex": "1 1 0%",
+           "flexDirection": "row"
+          },
+          "svgs": [],
+          "kids": []
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "DIV",
+    "cls": "pointer-events-none absolute inset-0",
+    "role": null,
+    "aria": null,
+    "text": "",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 260,
+     "h": 900
+    },
+    "style": {
+     "display": "block",
+     "padding": "0px",
+     "margin": "0px",
+     "gap": "normal",
+     "width": "260px",
+     "height": "900px",
+     "minHeight": "0px",
+     "borderRadius": "0px",
+     "color": "rgb(237, 237, 237)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "fontSize": "16px",
+     "fontWeight": "400",
+     "lineHeight": "24px",
+     "alignItems": "normal",
+     "justifyContent": "normal",
+     "position": "absolute",
+     "overflow": "visible",
+     "opacity": "1",
+     "flex": "0 1 auto",
+     "flexDirection": "row"
+    },
+    "svgs": [],
+    "kids": [
+     {
+      "tag": "DIV",
+      "cls": "group/panel-resizer absolute flex touch-none select-none focus:outline-none pointer-events-none z-20",
+      "role": "separator",
+      "aria": null,
+      "text": "",
+      "rect": {
+       "x": 252,
+       "y": -52,
+       "w": 16,
+       "h": 952
+      },
+      "style": {
+       "display": "flex",
+       "padding": "0px",
+       "margin": "0px",
+       "gap": "normal",
+       "width": "16px",
+       "height": "952px",
+       "minHeight": "0px",
+       "borderRadius": "0px",
+       "color": "rgb(237, 237, 237)",
+       "backgroundColor": "rgba(0, 0, 0, 0)",
+       "fontSize": "16px",
+       "fontWeight": "400",
+       "lineHeight": "24px",
+       "alignItems": "normal",
+       "justifyContent": "normal",
+       "position": "absolute",
+       "overflow": "visible",
+       "opacity": "1",
+       "flex": "0 1 auto",
+       "flexDirection": "row"
+      },
+      "svgs": [],
+      "kids": [
+       {
+        "tag": "DIV",
+        "cls": "absolute inset-0 flex no-drag after:pointer-events-auto after:absolute after:inset-0 after:left-1/2 ",
+        "role": null,
+        "aria": null,
+        "text": "",
+        "rect": {
+         "x": 252,
+         "y": -52,
+         "w": 16,
+         "h": 952
+        },
+        "style": {
+         "display": "flex",
+         "padding": "0px",
+         "margin": "0px",
+         "gap": "normal",
+         "width": "16px",
+         "height": "952px",
+         "minHeight": "0px",
+         "borderRadius": "0px",
+         "color": "rgb(237, 237, 237)",
+         "backgroundColor": "rgba(0, 0, 0, 0)",
+         "fontSize": "16px",
+         "fontWeight": "400",
+         "lineHeight": "24px",
+         "alignItems": "normal",
+         "justifyContent": "normal",
+         "position": "absolute",
+         "overflow": "visible",
+         "opacity": "1",
+         "flex": "0 1 auto",
+         "flexDirection": "row"
+        },
+        "svgs": [],
+        "kids": [
+         {
+          "tag": "DIV",
+          "cls": "sidebar-resize-handle-line pointer-events-none motion-safe:transition-opacity motion-safe:duration-b",
+          "role": null,
+          "aria": null,
+          "text": "",
+          "rect": {
+           "x": 259.5,
+           "y": -52,
+           "w": 1,
+           "h": 952
+          },
+          "style": {
+           "display": "block",
+           "padding": "0px",
+           "margin": "0px 7.5px",
+           "gap": "normal",
+           "width": "1px",
+           "height": "952px",
+           "minHeight": "auto",
+           "borderRadius": "0px",
+           "color": "rgb(237, 237, 237)",
+           "backgroundColor": "rgba(0, 0, 0, 0)",
+           "fontSize": "16px",
+           "fontWeight": "400",
+           "lineHeight": "24px",
+           "alignItems": "normal",
+           "justifyContent": "normal",
+           "position": "static",
+           "overflow": "visible",
+           "opacity": "0",
+           "flex": "0 1 auto",
+           "flexDirection": "row"
+          },
+          "svgs": [],
+          "kids": []
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "sideShallow": {
+  "tag": "ASIDE",
+  "cls": "app-shell-left-panel pointer-events-auto relative flex overflow-visible browser:bg-surface",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 260,
+   "h": 900
+  },
+  "kids": [
+   {
+    "tag": "DIV",
+    "cls": "max-w-full overflow-hidden",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 260,
+     "h": 900
+    },
+    "kids": [
+     {
+      "tag": "DIV",
+      "cls": "select-none relative box-border flex h-full w-full isolate flex-col [contain:layout_paint]",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 260,
+       "h": 900
+      },
+      "kids": [
+       {
+        "tag": "DIV",
+        "cls": "absolute inset-y-0 start-0 motion-safe:transition-opacity motion-safe:duration-basic point",
+        "rect": {
+         "x": 0,
+         "y": 0,
+         "w": 0,
+         "h": 900
+        },
+        "kids": [
+         {
+          "tag": "NAV",
+          "cls": "group/sidebar-rail pointer-events-none relative flex h-full w-13 cursor-e-resize flex-col ",
+          "rect": {
+           "x": 0,
+           "y": 0,
+           "w": 0,
+           "h": 0
+          },
+          "kids": [
+           {
+            "tag": "BUTTON",
+            "cls": "pointer-events-auto absolute inset-0 cursor-e-resize outline-none focus-visible:outline fo",
+            "rect": {
+             "x": 0,
+             "y": 0,
+             "w": 0,
+             "h": 0
+            },
+            "kids": []
+           },
+           {
+            "tag": "DIV",
+            "cls": "pointer-events-none relative flex h-13 shrink-0 items-center justify-center",
+            "rect": {
+             "x": 0,
+             "y": 0,
+             "w": 0,
+             "h": 0
+            },
+            "kids": [
+             {
+              "tag": "DIV",
+              "cls": "pointer-events-auto",
+              "rect": {
+               "x": 0,
+               "y": 0,
+               "w": 0,
+               "h": 0
+              },
+              "kids": [
+               {
+                "tag": "DIV",
+                "cls": "flex items-center gap-toolbar-action",
+                "rect": {
+                 "x": 0,
+                 "y": 0,
+                 "w": 0,
+                 "h": 0
+                },
+                "kids": [
+                 {
+                  "tag": "BUTTON",
+                  "cls": "HrETCzYy [--button-ring-offset:0px] browser:[--button-text-color:var(--color-text-tertiary",
+                  "rect": {
+                   "x": 0,
+                   "y": 0,
+                   "w": 0,
+                   "h": 0
+                  },
+                  "kids": [
+                   {
+                    "tag": "SPAN",
+                    "cls": "ALs9UCPu",
+                    "rect": {
+                     "x": 0,
+                     "y": 0,
+                     "w": 0,
+                     "h": 0
+                    },
+                    "kids": [
+                     {
+                      "tag": "SPAN",
+                      "cls": "d7ZD019w",
+                      "rect": {
+                       "x": 0,
+                       "y": 0,
+                       "w": 0,
+                       "h": 0
+                      },
+                      "kids": [
+                       {
+                        "tag": "svg",
+                        "cls": "X4VkKCza",
+                        "rect": {
+                         "x": 0,
+                         "y": 0,
+                         "w": 0,
+                         "h": 0
+                        },
+                        "kids": [
+                         {
+                          "tag": "use",
+                          "cls": "select-none",
+                          "rect": {
+                           "x": 0,
+                           "y": 0,
+                           "w": 0,
+                           "h": 0
+                          },
+                          "kids": []
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "tag": "SPAN",
+                      "cls": "d79mNZj3",
+                      "rect": {
+                       "x": 0,
+                       "y": 0,
+                       "w": 0,
+                       "h": 0
+                      },
+                      "kids": [
+                       {
+                        "tag": "svg",
+                        "cls": "X4VkKCza",
+                        "rect": {
+                         "x": 0,
+                         "y": 0,
+                         "w": 0,
+                         "h": 0
+                        },
+                        "kids": [
+                         {
+                          "tag": "use",
+                          "cls": "select-none",
+                          "rect": {
+                           "x": 0,
+                           "y": 0,
+                           "w": 0,
+                           "h": 0
+                          },
+                          "kids": []
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "DIV",
+            "cls": "flex flex-col gap-nav-row-gap browser:not-empty:pb-px browser:[--nav-item-height:calc(var(",
+            "rect": {
+             "x": 0,
+             "y": 0,
+             "w": 0,
+             "h": 0
+            },
+            "kids": [
+             {
+              "tag": "BUTTON",
+              "cls": "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visib",
+              "rect": {
+               "x": 0,
+               "y": 0,
+               "w": 0,
+               "h": 0
+              },
+              "kids": [
+               {
+                "tag": "DIV",
+                "cls": "flex min-w-0 items-center gap-nav-row-content text-base flex-1 min-h-6 justify-center",
+                "rect": {
+                 "x": 0,
+                 "y": 0,
+                 "w": 0,
+                 "h": 0
+                },
+                "kids": [
+                 {
+                  "tag": "SPAN",
+                  "cls": "flex icon-leading-slot min-w-[var(--icon-leading-size)] shrink-0 items-center justify-cent",
+                  "rect": {
+                   "x": 0,
+                   "y": 0,
+                   "w": 0,
+                   "h": 0
+                  },
+                  "kids": [
+                   {
+                    "tag": "svg",
+                    "cls": "icon-xs browser:icon-base",
+                    "rect": {
+                     "x": 0,
+                     "y": 0,
+                     "w": 0,
+                     "h": 0
+                    },
+                    "kids": [
+                     {
+                      "tag": "path",
+                      "cls": "",
+                      "rect": {
+                       "x": 0,
+                       "y": 0,
+                       "w": 0,
+                       "h": 0
+                      },
+                      "kids": []
+                     },
+                     {
+                      "tag": "path",
+                      "cls": "",
+                      "rect": {
+                       "x": 0,
+                       "y": 0,
+                       "w": 0,
+                       "h": 0
+                      },
+                      "kids": []
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "tag": "SPAN",
+                  "cls": "sr-only",
+                  "rect": {
+                   "x": 0,
+                   "y": 0,
+                   "w": 0,
+                   "h": 0
+                  },
+                  "kids": []
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "tag": "BUTTON",
+              "cls": "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visib",
+              "rect": {
+               "x": 0,
+               "y": 0,
+               "w": 0,
+               "h": 0
+              },
+              "kids": [
+               {
+                "tag": "DIV",
+                "cls": "flex min-w-0 items-center gap-nav-row-content text-base flex-1 min-h-6 justify-center",
+                "rect": {
+                 "x": 0,
+                 "y": 0,
+                 "w": 0,
+                 "h": 0
+                },
+                "kids": [
+                 {
+                  "tag": "SPAN",
+                  "cls": "flex icon-leading-slot min-w-[var(--icon-leading-size)] shrink-0 items-center justify-cent",
+                  "rect": {
+                   "x": 0,
+                   "y": 0,
+                   "w": 0,
+                   "h": 0
+                  },
+                  "kids": [
+                   {
+                    "tag": "SPAN",
+                    "cls": "relative inline-flex shrink-0 icon-xs browser:icon-base",
+                    "rect": {
+                     "x": 0,
+                     "y": 0,
+                     "w": 0,
+                     "h": 0
+                    },
+                    "kids": [
+                     {
+                      "tag": "SPAN",
+                      "cls": "absolute inset-0 size-full",
+                      "rect": {
+                       "x": 0,
+                       "y": 0,
+                       "w": 0,
+                       "h": 0
+                      },
+                      "kids": [
+                       {
+                        "tag": "svg",
+                        "cls": "size-full",
+                        "rect": {
+                         "x": 0,
+                         "y": 0,
+                         "w": 0,
+                         "h": 0
+                        },
+                        "kids": [
+                         {
+                          "tag": "path",
+                          "cls": "",
+                          "rect": {
+                           "x": 0,
+                           "y": 0,
+                           "w": 0,
+                           "h": 0
+                          },
+                          "kids": []
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "tag": "SPAN",
+                  "cls": "sr-only",
+                  "rect": {
+                   "x": 0,
+                   "y": 0,
+                   "w": 0,
+                   "h": 0
+                  },
+                  "kids": []
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "DIV",
+            "cls": "pointer-events-auto relative w-full px-row-x empty:hidden",
+            "rect": {
+             "x": 0,
+             "y": 0,
+             "w": 0,
+             "h": 0
+            },
+            "kids": [
+             {
+              "tag": "DIV",
+              "cls": "contents",
+              "rect": {
+               "x": 0,
+               "y": 0,
+               "w": 0,
+               "h": 0
+              },
+              "kids": []
+             }
+            ]
+           },
+           {
+            "tag": "DIV",
+            "cls": "pointer-events-auto relative mb-1 w-full cursor-interaction overflow-x-clip",
+            "rect": {
+             "x": 0,
+             "y": 0,
+             "w": 0,
+             "h": 0
+            },
+            "kids": [
+             {
+              "tag": "DIV",
+              "cls": "flex flex-col items-center gap-2",
+              "rect": {
+               "x": 0,
+               "y": 0,
+               "w": 0,
+               "h": 0
+              },
+              "kids": [
+               {
+                "tag": "DIV",
+                "cls": "flex min-w-0 flex-1 items-center gap-0 sidebar-item justify-center",
+                "rect": {
+                 "x": 0,
+                 "y": 0,
+                 "w": 0,
+                 "h": 0
+                },
+                "kids": [
+                 {
+                  "tag": "DIV",
+                  "cls": "flex min-w-0 flex-1 justify-center",
+                  "rect": {
+                   "x": 0,
+                   "y": 0,
+                   "w": 0,
+                   "h": 0
+                  },
+                  "kids": [
+                   {
+                    "tag": "BUTTON",
+                    "cls": "HrETCzYy outline-hidden cursor-interaction",
+                    "rect": {
+                     "x": 0,
+                     "y": 0,
+                     "w": 0,
+                     "h": 0
+                    },
+                    "kids": [
+                     {
+                      "tag": "SPAN",
+                      "cls": "ALs9UCPu",
+                      "rect": {
+                       "x": 0,
+                       "y": 0,
+                       "w": 0,
+                       "h": 0
+                      },
+                      "kids": [
+                       {
+                        "tag": "SPAN",
+                        "cls": "sr-only",
+                        "rect": {
+                         "x": 0,
+                         "y": 0,
+                         "w": 0,
+                         "h": 0
+                        },
+                        "kids": []
+                       },
+                       {
+                        "tag": "SPAN",
+                        "cls": "relative isolate inline-flex shrink-0",
+                        "rect": {
+                         "x": 0,
+                         "y": 0,
+                         "w": 0,
+                         "h": 0
+                        },
+                        "kids": [
+                         {
+                          "tag": "SPAN",
+                          "cls": "flex shrink-0 items-center justify-center text-avatar-foreground select-none bg-avatar-pur",
+                          "rect": {
+                           "x": 0,
+                           "y": 0,
+                           "w": 0,
+                           "h": 0
+                          },
+                          "kids": []
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "DIV",
+        "cls": "absolute inset-0 flex bg-surface motion-safe:ease-linear motion-safe:transition-opacity mo",
+        "rect": {
+         "x": 0,
+         "y": 0,
+         "w": 260,
+         "h": 900
+        },
+        "kids": [
+         {
+          "tag": "DIV",
+          "cls": "flex min-h-0 min-w-0 flex-1",
+          "rect": {
+           "x": 0,
+           "y": 0,
+           "w": 260,
+           "h": 900
+          },
+          "kids": [
+           {
+            "tag": "DIV",
+            "cls": "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden sidebar-navigation",
+            "rect": {
+             "x": 0,
+             "y": 0,
+             "w": 260,
+             "h": 900
+            },
+            "kids": [
+             {
+              "tag": "DIV",
+              "cls": "flex h-toolbar shrink-0 items-center justify-between px-panel browser:ps-4 browser:pe-2",
+              "rect": {
+               "x": 0,
+               "y": 0,
+               "w": 260,
+               "h": 52
+              },
+              "kids": [
+               {
+                "tag": "DIV",
+                "cls": "-ms-2 flex h-8 min-w-max shrink-0 items-center px-2 text-default select-none browser:h-9",
+                "rect": {
+                 "x": 8,
+                 "y": 8,
+                 "w": 96.6,
+                 "h": 36
+                },
+                "kids": [
+                 {
+                  "tag": "SPAN",
+                  "cls": "shrink-0 text-heading-sm leading-6 font-semibold browser:text-lg browser:leading-6.5",
+                  "rect": {
+                   "x": 16,
+                   "y": 13,
+                   "w": 80.6,
+                   "h": 26
+                  },
+                  "kids": [
+                   {
+                    "tag": "SPAN",
+                    "cls": "flex h-lh w-max items-center font-sans",
+                    "rect": {
+                     "x": 16,
+                     "y": 13,
+                     "w": 80.6,
+                     "h": 26
+                    },
+                    "kids": [
+                     {
+                      "tag": "SPAN",
+                      "cls": "sr-only",
+                      "rect": {
+                       "x": 15,
+                       "y": 25.5,
+                       "w": 1,
+                       "h": 1
+                      },
+                      "kids": []
+                     },
+                     {
+                      "tag": "svg",
+                      "cls": "w-auto overflow-visible h-3.5",
+                      "rect": {
+                       "x": 16,
+                       "y": 19,
+                       "w": 80.6,
+                       "h": 14
+                      },
+                      "kids": [
+                       {
+                        "tag": "title",
+                        "cls": "",
+                        "rect": {
+                         "x": 0,
+                         "y": 0,
+                         "w": 0,
+                         "h": 0
+                        },
+                        "kids": []
+                       },
+                       {
+                        "tag": "path",
+                        "cls": "",
+                        "rect": {
+                         "x": 16.1,
+                         "y": 19.1,
+                         "w": 13.1,
+                         "h": 13.8
+                        },
+                        "kids": []
+                       },
+                       {
+                        "tag": "path",
+                        "cls": "",
+                        "rect": {
+                         "x": 30.7,
+                         "y": 19.3,
+                         "w": 9,
+                         "h": 13.4
+                        },
+                        "kids": []
+                       },
+                       {
+                        "tag": "path",
+                        "cls": "",
+                        "rect": {
+                         "x": 41,
+                         "y": 23,
+                         "w": 9,
+                         "h": 10
+                        },
+                        "kids": []
+                       },
+                       {
+                        "tag": "path",
+                        "cls": "",
+                        "rect": {
+                         "x": 50.6,
+                         "y": 20,
+                         "w": 6.9,
+                         "h": 12.7
+                        },
+                        "kids": []
+                       },
+                       {
+                        "tag": "path",
+                        "cls": "",
+                        "rect": {
+                         "x": 58.7,
+                         "y": 19.1,
+                         "w": 13,
+                         "h": 13.8
+                        },
+                        "kids": []
+                       },
+                       {
+                        "tag": "path",
+                        "cls": "",
+                        "rect": {
+                         "x": 73.7,
+                         "y": 19.3,
+                         "w": 10.5,
+                         "h": 13.4
+                        },
+                        "kids": []
+                       },
+                       {
+                        "tag": "path",
+                        "cls": "",
+                        "rect": {
+                         "x": 84.8,
+                         "y": 19.3,
+                         "w": 11.7,
+                         "h": 13.4
+                        },
+                        "kids": []
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "tag": "DIV",
+                "cls": "flex items-center gap-toolbar-action",
+                "rect": {
+                 "x": 172,
+                 "y": 8,
+                 "w": 80,
+                 "h": 36
+                },
+                "kids": [
+                 {
+                  "tag": "BUTTON",
+                  "cls": "HrETCzYy [--button-ring-offset:0px] browser:[--button-text-color:var(--color-text-tertiary",
+                  "rect": {
+                   "x": 172,
+                   "y": 8,
+                   "w": 36,
+                   "h": 36
+                  },
+                  "kids": [
+                   {
+                    "tag": "SPAN",
+                    "cls": "ALs9UCPu",
+                    "rect": {
+                     "x": 172,
+                     "y": 8,
+                     "w": 36,
+                     "h": 36
+                    },
+                    "kids": [
+                     {
+                      "tag": "SPAN",
+                      "cls": "relative inline-flex shrink-0 icon-leading",
+                      "rect": {
+                       "x": 180,
+                       "y": 16,
+                       "w": 20,
+                       "h": 20
+                      },
+                      "kids": [
+                       {
+                        "tag": "SPAN",
+                        "cls": "inline-flex",
+                        "rect": {
+                         "x": 180,
+                         "y": 16,
+                         "w": 20,
+                         "h": 20
+                        },
+                        "kids": [
+                         {
+                          "tag": "SPAN",
+                          "cls": "d7ZD019w",
+                          "rect": {
+                           "x": 0,
+                           "y": 0,
+                           "w": 0,
+                           "h": 0
+                          },
+                          "kids": [
+                           {
+                            "tag": "svg",
+                            "cls": "X4VkKCza",
+                            "rect": {
+                             "x": 0,
+                             "y": 0,
+                             "w": 0,
+                             "h": 0
+                            },
+                            "kids": [
+                             {
+                              "tag": "use",
+                              "cls": "select-none",
+                              "rect": {
+                               "x": 0,
+                               "y": 0,
+                               "w": 0,
+                               "h": 0
+                              },
+                              "kids": []
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "tag": "SPAN",
+                          "cls": "d79mNZj3",
+                          "rect": {
+                           "x": 0,
+                           "y": 0,
+                           "w": 0,
+                           "h": 0
+                          },
+                          "kids": [
+                           {
+                            "tag": "svg",
+                            "cls": "X4VkKCza",
+                            "rect": {
+                             "x": 180,
+                             "y": 16,
+                             "w": 20,
+                             "h": 20
+                            },
+                            "kids": [
+                             {
+                              "tag": "use",
+                              "cls": "select-none",
+                              "rect": {
+                               "x": 182.5,
+                               "y": 18.4,
+                               "w": 15.3,
+                               "h": 15.4
+                              },
+                              "kids": []
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "tag": "DIV",
+                  "cls": "flex items-center gap-toolbar-action",
+                  "rect": {
+                   "x": 216,
+                   "y": 8,
+                   "w": 36,
+                   "h": 36
+                  },
+                  "kids": [
+                   {
+                    "tag": "BUTTON",
+                    "cls": "HrETCzYy [--button-ring-offset:0px] browser:[--button-text-color:var(--color-text-tertiary",
+                    "rect": {
+                     "x": 216,
+                     "y": 8,
+                     "w": 36,
+                     "h": 36
+                    },
+                    "kids": [
+                     {
+                      "tag": "SPAN",
+                      "cls": "ALs9UCPu",
+                      "rect": {
+                       "x": 216,
+                       "y": 8,
+                       "w": 36,
+                       "h": 36
+                      },
+                      "kids": [
+                       {
+                        "tag": "SPAN",
+                        "cls": "d7ZD019w",
+                        "rect": {
+                         "x": 0,
+                         "y": 0,
+                         "w": 0,
+                         "h": 0
+                        },
+                        "kids": [
+                         {
+                          "tag": "svg",
+                          "cls": "X4VkKCza",
+                          "rect": {
+                           "x": 0,
+                           "y": 0,
+                           "w": 0,
+                           "h": 0
+                          },
+                          "kids": [
+                           {
+                            "tag": "use",
+                            "cls": "select-none",
+                            "rect": {
+                             "x": 0,
+                             "y": 0,
+                             "w": 0,
+                             "h": 0
+                            },
+                            "kids": []
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "tag": "SPAN",
+                        "cls": "d79mNZj3",
+                        "rect": {
+                         "x": 0,
+                         "y": 0,
+                         "w": 0,
+                         "h": 0
+                        },
+                        "kids": [
+                         {
+                          "tag": "svg",
+                          "cls": "X4VkKCza",
+                          "rect": {
+                           "x": 224,
+                           "y": 16,
+                           "w": 20,
+                           "h": 20
+                          },
+                          "kids": [
+                           {
+                            "tag": "use",
+                            "cls": "select-none",
+                            "rect": {
+                             "x": 225.8,
+                             "y": 18.9,
+                             "w": 16.3,
+                             "h": 14.3
+                            },
+                            "kids": []
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "tag": "NAV",
+              "cls": "bibgtKyE sidebar-foreground",
+              "rect": {
+               "x": 0,
+               "y": 52,
+               "w": 260,
+               "h": 784
+              },
+              "kids": [
+               {
+                "tag": "DIV",
+                "cls": "LjJHnpgB relative z-10 -mb-(--sidebar-scroll-header-spacing) flex shrink-0 flex-col gap-(-",
+                "rect": {
+                 "x": 0,
+                 "y": 52,
+                 "w": 260,
+                 "h": 80
+                },
+                "kids": [
+                 {
+                  "tag": "DIV",
+                  "cls": "flex flex-col gap-nav-row-gap browser:not-empty:pb-px browser:[--nav-item-height:calc(var(",
+                  "rect": {
+                   "x": 6,
+                   "y": 60,
+                   "w": 238,
+                   "h": 72
+                  },
+                  "kids": [
+                   {
+                    "tag": "DIV",
+                    "cls": "min-w-0 flex-1",
+                    "rect": {
+                     "x": 6,
+                     "y": 60,
+                     "w": 238,
+                     "h": 35
+                    },
+                    "kids": [
+                     {
+                      "tag": "BUTTON",
+                      "cls": "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visib",
+                      "rect": {
+                       "x": 6,
+                       "y": 60,
+                       "w": 238,
+                       "h": 35
+                      },
+                      "kids": [
+                       {
+                        "tag": "DIV",
+                        "cls": "flex min-w-0 items-center gap-nav-row-content text-base flex-1",
+                        "rect": {
+                         "x": 16,
+                         "y": 67.5,
+                         "w": 220,
+                         "h": 20
+                        },
+                        "kids": [
+                         {
+                          "tag": "SPAN",
+                          "cls": "flex icon-leading-slot min-w-[var(--icon-leading-size)] shrink-0 items-center justify-cent",
+                          "rect": {
+                           "x": 16,
+                           "y": 67.5,
+                           "w": 20,
+                           "h": 20
+                          },
+                          "kids": [
+                           {
+                            "tag": "SPAN",
+                            "cls": "relative inline-flex shrink-0 icon-xs browser:icon-base",
+                            "rect": {
+                             "x": 16,
+                             "y": 67.5,
+                             "w": 20,
+                             "h": 20
+                            },
+                            "kids": [
+                             {
+                              "tag": "SPAN",
+                              "cls": "absolute inset-0 size-full",
+                              "rect": {
+                               "x": 16,
+                               "y": 67.5,
+                               "w": 20,
+                               "h": 20
+                              },
+                              "kids": [
+                               {
+                                "tag": "svg",
+                                "cls": "size-full",
+                                "rect": {
+                                 "x": 16,
+                                 "y": 67.5,
+                                 "w": 20,
+                                 "h": 20
+                                },
+                                "kids": [
+                                 {
+                                  "tag": "path",
+                                  "cls": "",
+                                  "rect": {
+                                   "x": 18.5,
+                                   "y": 70,
+                                   "w": 15,
+                                   "h": 15
+                                  },
+                                  "kids": []
+                                 },
+                                 {
+                                  "tag": "path",
+                                  "cls": "",
+                                  "rect": {
+                                   "x": 22.8,
+                                   "y": 69.9,
+                                   "w": 10.8,
+                                   "h": 10.8
+                                  },
+                                  "kids": []
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "tag": "SPAN",
+                          "cls": "CyJYLDME GNPp1YI1",
+                          "rect": {
+                           "x": 42,
+                           "y": 67.5,
+                           "w": 194,
+                           "h": 20
+                          },
+                          "kids": [
+                           {
+                            "tag": "SPAN",
+                            "cls": "PoovvM0a",
+                            "rect": {
+                             "x": 34,
+                             "y": 67.5,
+                             "w": 202,
+                             "h": 20
+                            },
+                            "kids": [
+                             {
+                              "tag": "SPAN",
+                              "cls": "y4OpI_MH",
+                              "rect": {
+                               "x": 34,
+                               "y": 67.5,
+                               "w": 73.6,
+                               "h": 20
+                              },
+                              "kids": [
+                               {
+                                "tag": "SPAN",
+                                "cls": "I_RXQYfP",
+                                "rect": {
+                                 "x": 42,
+                                 "y": 67.5,
+                                 "w": 65.6,
+                                 "h": 20
+                                },
+                                "kids": []
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "tag": "A",
+                    "cls": "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visib",
+                    "rect": {
+                     "x": 6,
+                     "y": 96,
+                     "w": 238,
+                     "h": 35
+                    },
+                    "kids": [
+                     {
+                      "tag": "DIV",
+                      "cls": "flex min-w-0 items-center gap-nav-row-content text-base flex-1",
+                      "rect": {
+                       "x": 16,
+                       "y": 103.5,
+                       "w": 220,
+                       "h": 20
+                      },
+                      "kids": [
+                       {
+                        "tag": "SPAN",
+                        "cls": "flex icon-leading-slot min-w-[var(--icon-leading-size)] shrink-0 items-center justify-cent",
+                        "rect": {
+                         "x": 16,
+                         "y": 103.5,
+                         "w": 20,
+                         "h": 20
+                        },
+                        "kids": [
+                         {
+                          "tag": "SPAN",
+                          "cls": "relative inline-flex shrink-0",
+                          "rect": {
+                           "x": 16,
+                           "y": 103.5,
+                           "w": 20,
+                           "h": 20
+                          },
+                          "kids": [
+                           {
+                            "tag": "SPAN",
+                            "cls": "inline-flex",
+                            "rect": {
+                             "x": 16,
+                             "y": 103.5,
+                             "w": 20,
+                             "h": 20
+                            },
+                            "kids": [
+                             {
+                              "tag": "SPAN",
+                              "cls": "d7ZD019w",
+                              "rect": {
+                               "x": 0,
+                               "y": 0,
+                               "w": 0,
+                               "h": 0
+                              },
+                              "kids": [
+                               {
+                                "tag": "svg",
+                                "cls": "",
+                                "rect": {
+                                 "x": 0,
+                                 "y": 0,
+                                 "w": 0,
+                                 "h": 0
+                                },
+                                "kids": [
+                                 {
+                                  "tag": "path",
+                                  "cls": "",
+                                  "rect": {
+                                   "x": 0,
+                                   "y": 0,
+                                   "w": 0,
+                                   "h": 0
+                                  },
+                                  "kids": []
+                                 },
+                                 {
+                                  "tag": "path",
+                                  "cls": "",
+                                  "rect": {
+                                   "x": 0,
+                                   "y": 0,
+                                   "w": 0,
+                                   "h": 0
+                                  },
+                                  "kids": []
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "tag": "SPAN",
+                              "cls": "d79mNZj3",
+                              "rect": {
+                               "x": 0,
+                               "y": 0,
+                               "w": 0,
+                               "h": 0
+                              },
+                              "kids": [
+                               {
+                                "tag": "svg",
+                                "cls": "",
+                                "rect": {
+                                 "x": 16,
+                                 "y": 103.5,
+                                 "w": 20,
+                                 "h": 20
+                                },
+                                "kids": [
+                                 {
+                                  "tag": "path",
+                                  "cls": "",
+                                  "rect": {
+                                   "x": 23.5,
+                                   "y": 112,
+                                   "w": 3,
+                                   "h": 3
+                                  },
+                                  "kids": []
+                                 },
+                                 {
+                                  "tag": "path",
+                                  "cls": "",
+                                  "rect": {
+                                   "x": 16.9,
+                                   "y": 104.8,
+                                   "w": 18.2,
+                                   "h": 17.3
+                                  },
+                                  "kids": []
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "tag": "SPAN",
+                        "cls": "CyJYLDME GNPp1YI1",
+                        "rect": {
+                         "x": 42,
+                         "y": 103.5,
+                         "w": 194,
+                         "h": 20
+                        },
+                        "kids": [
+                         {
+                          "tag": "SPAN",
+                          "cls": "PoovvM0a",
+                          "rect": {
+                           "x": 34,
+                           "y": 103.5,
+                           "w": 202,
+                           "h": 20
+                          },
+                          "kids": [
+                           {
+                            "tag": "SPAN",
+                            "cls": "y4OpI_MH",
+                            "rect": {
+                             "x": 34,
+                             "y": 103.5,
+                             "w": 59.1,
+                             "h": 20
+                            },
+                            "kids": [
+                             {
+                              "tag": "SPAN",
+                              "cls": "I_RXQYfP",
+                              "rect": {
+                               "x": 42,
+                               "y": 103.5,
+                               "w": 51.1,
+                               "h": 20
+                              },
+                              "kids": []
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "tag": "DIV",
+                "cls": "relative isolate mb-[var(--sidebar-footer-height)] min-h-0 flex-1 overflow-x-hidden overfl",
+                "rect": {
+                 "x": 0,
+                 "y": 131,
+                 "w": 260,
+                 "h": 705
+                },
+                "kids": [
+                 {
+                  "tag": "DIV",
+                  "cls": "relative flex flex-col gap-(--sidebar-section-gap)",
+                  "rect": {
+                   "x": 0,
+                   "y": 132,
+                   "w": 250,
+                   "h": 266
+                  },
+                  "kids": [
+                   {
+                    "tag": "DIV",
+                    "cls": "flex shrink-0 flex-col gap-y-[inherit] px-row-x",
+                    "rect": {
+                     "x": 0,
+                     "y": 132,
+                     "w": 250,
+                     "h": 72
+                    },
+                    "kids": [
+                     {
+                      "tag": "DIV",
+                      "cls": "flex flex-col gap-nav-row-gap browser:not-empty:pb-px browser:[--nav-item-height:calc(var(",
+                      "rect": {
+                       "x": 6,
+                       "y": 132,
+                       "w": 238,
+                       "h": 72
+                      },
+                      "kids": [
+                       {
+                        "tag": "A",
+                        "cls": "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visib",
+                        "rect": {
+                         "x": 6,
+                         "y": 132,
+                         "w": 238,
+                         "h": 35
+                        },
+                        "kids": [
+                         {
+                          "tag": "DIV",
+                          "cls": "flex min-w-0 items-center gap-nav-row-content text-base flex-1",
+                          "rect": {
+                           "x": 16,
+                           "y": 139.5,
+                           "w": 220,
+                           "h": 20
+                          },
+                          "kids": [
+                           {
+                            "tag": "SPAN",
+                            "cls": "flex icon-leading-slot min-w-[var(--icon-leading-size)] shrink-0 items-center justify-cent",
+                            "rect": {
+                             "x": 16,
+                             "y": 139.5,
+                             "w": 20,
+                             "h": 20
+                            },
+                            "kids": [
+                             {
+                              "tag": "SPAN",
+                              "cls": "relative inline-flex shrink-0 icon-xs browser:icon-base",
+                              "rect": {
+                               "x": 16,
+                               "y": 139.5,
+                               "w": 20,
+                               "h": 20
+                              },
+                              "kids": [
+                               {
+                                "tag": "SPAN",
+                                "cls": "absolute inset-0 size-full",
+                                "rect": {
+                                 "x": 16,
+                                 "y": 139.5,
+                                 "w": 20,
+                                 "h": 20
+                                },
+                                "kids": [
+                                 {
+                                  "tag": "svg",
+                                  "cls": "size-full",
+                                  "rect": {
+                                   "x": 16,
+                                   "y": 139.5,
+                                   "w": 20,
+                                   "h": 20
+                                  },
+                                  "kids": [
+                                   {
+                                    "tag": "path",
+                                    "cls": "",
+                                    "rect": {
+                                     "x": 17.9,
+                                     "y": 141.4,
+                                     "w": 16.2,
+                                     "h": 16.2
+                                    },
+                                    "kids": []
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "tag": "SPAN",
+                            "cls": "block w-full min-w-0 not-has-[[data-marquee-text]]:text-fade-truncate",
+                            "rect": {
+                             "x": 42,
+                             "y": 139.5,
+                             "w": 194,
+                             "h": 20
+                            },
+                            "kids": [
+                             {
+                              "tag": "SPAN",
+                              "cls": "inline-flex items-center gap-1",
+                              "rect": {
+                               "x": 42,
+                               "y": 139.5,
+                               "w": 50.2,
+                               "h": 20
+                              },
+                              "kids": []
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "tag": "BUTTON",
+                        "cls": "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visib",
+                        "rect": {
+                         "x": 6,
+                         "y": 168,
+                         "w": 238,
+                         "h": 35
+                        },
+                        "kids": [
+                         {
+                          "tag": "DIV",
+                          "cls": "flex min-w-0 items-center gap-nav-row-content text-base flex-1",
+                          "rect": {
+                           "x": 16,
+                           "y": 175.5,
+                           "w": 220,
+                           "h": 20
+                          },
+                          "kids": [
+                           {
+                            "tag": "SPAN",
+                            "cls": "flex icon-leading-slot min-w-[var(--icon-leading-size)] shrink-0 items-center justify-cent",
+                            "rect": {
+                             "x": 16,
+                             "y": 175.5,
+                             "w": 20,
+                             "h": 20
+                            },
+                            "kids": [
+                             {
+                              "tag": "SPAN",
+                              "cls": "d7ZD019w",
+                              "rect": {
+                               "x": 0,
+                               "y": 0,
+                               "w": 0,
+                               "h": 0
+                              },
+                              "kids": [
+                               {
+                                "tag": "svg",
+                                "cls": "",
+                                "rect": {
+                                 "x": 0,
+                                 "y": 0,
+                                 "w": 0,
+                                 "h": 0
+                                },
+                                "kids": [
+                                 {
+                                  "tag": "path",
+                                  "cls": "",
+                                  "rect": {
+                                   "x": 0,
+                                   "y": 0,
+                                   "w": 0,
+                                   "h": 0
+                                  },
+                                  "kids": []
+                                 },
+                                 {
+                                  "tag": "path",
+                                  "cls": "",
+                                  "rect": {
+                                   "x": 0,
+                                   "y": 0,
+                                   "w": 0,
+                                   "h": 0
+                                  },
+                                  "kids": []
+                                 },
+                                 {
+                                  "tag": "path",
+                                  "cls": "",
+                                  "rect": {
+                                   "x": 0,
+                                   "y": 0,
+                                   "w": 0,
+                                   "h": 0
+                                  },
+                                  "kids": []
+                                 },
+                                 {
+                                  "tag": "path",
+                                  "cls": "",
+                                  "rect": {
+                                   "x": 0,
+                                   "y": 0,
+                                   "w": 0,
+                                   "h": 0
+                                  },
+                                  "kids": []
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "tag": "SPAN",
+                              "cls": "d79mNZj3",
+                              "rect": {
+                               "x": 0,
+                               "y": 0,
+                               "w": 0,
+                               "h": 0
+                              },
+                              "kids": [
+                               {
+                                "tag": "svg",
+                                "cls": "",
+                                "rect": {
+                                 "x": 16,
+                                 "y": 175.5,
+                                 "w": 20,
+                                 "h": 20
+                                },
+                                "kids": [
+                                 {
+                                  "tag": "path",
+                                  "cls": "",
+                                  "rect": {
+                                   "x": 18.5,
+                                   "y": 178,
+                                   "w": 6.8,
+                                   "h": 6.8
+                                  },
+                                  "kids": []
+                                 },
+                                 {
+                                  "tag": "path",
+                                  "cls": "",
+                                  "rect": {
+                                   "x": 18.5,
+                                   "y": 186.3,
+                                   "w": 6.8,
+                                   "h": 6.7
+                                  },
+                                  "kids": []
+                                 },
+                                 {
+                                  "tag": "path",
+                                  "cls": "",
+                                  "rect": {
+                                   "x": 26.8,
+                                   "y": 178,
+                                   "w": 6.8,
+                                   "h": 6.8
+                                  },
+                                  "kids": []
+                                 },
+                                 {
+                                  "tag": "path",
+                                  "cls": "",
+                                  "rect": {
+                                   "x": 26.8,
+                                   "y": 186.3,
+                                   "w": 6.8,
+                                   "h": 6.7
+                                  },
+                                  "kids": []
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "tag": "SPAN",
+                            "cls": "CyJYLDME GNPp1YI1",
+                            "rect": {
+                             "x": 42,
+                             "y": 175.5,
+                             "w": 194,
+                             "h": 20
+                            },
+                            "kids": [
+                             {
+                              "tag": "SPAN",
+                              "cls": "PoovvM0a",
+                              "rect": {
+                               "x": 34,
+                               "y": 175.5,
+                               "w": 202,
+                               "h": 20
+                              },
+                              "kids": [
+                               {
+                                "tag": "SPAN",
+                                "cls": "y4OpI_MH",
+                                "rect": {
+                                 "x": 34,
+                                 "y": 175.5,
+                                 "w": 42.7,
+                                 "h": 20
+                                },
+                                "kids": [
+                                 {
+                                  "tag": "SPAN",
+                                  "cls": "I_RXQYfP",
+                                  "rect": {
+                                   "x": 42,
+                                   "y": 175.5,
+                                   "w": 34.7,
+                                   "h": 20
+                                  },
+                                  "kids": []
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "tag": "DIV",
+                    "cls": "contents",
+                    "rect": {
+                     "x": 0,
+                     "y": 0,
+                     "w": 0,
+                     "h": 0
+                    },
+                    "kids": [
+                     {
+                      "tag": "DIV",
+                      "cls": "-mt-4 -mb-(--sidebar-section-gap) px-row-x",
+                      "rect": {
+                       "x": 0,
+                       "y": 0,
+                       "w": 0,
+                       "h": 0
+                      },
+                      "kids": [
+                       {
+                        "tag": "DIV",
+                        "cls": "h-4",
+                        "rect": {
+                         "x": 0,
+                         "y": 0,
+                         "w": 0,
+                         "h": 0
+                        },
+                        "kids": []
+                       }
+                      ]
+                     },
+                     {
+                      "tag": "DIV",
+                      "cls": "",
+                      "rect": {
+                       "x": 0,
+                       "y": 224,
+                       "w": 250,
+                       "h": 77
+                      },
+                      "kids": [
+                       {
+                        "tag": "SECTION",
+                        "cls": "relative px-row-x hover:[--nav-section-chevron-opacity:1]",
+                        "rect": {
+                         "x": 0,
+                         "y": 224,
+                         "w": 250,
+                         "h": 77
+                        },
+                        "kids": [
+                         {
+                          "tag": "DIV",
+                          "cls": "flex flex-col hover:[--nav-section-chevron-opacity:1]",
+                          "rect": {
+                           "x": 6,
+                           "y": 224,
+                           "w": 238,
+                           "h": 77
+                          },
+                          "kids": [
+                           {
+                            "tag": "DIV",
+                            "cls": "ps-[var(--padding-row-cell-x,var(--padding-row-x))] flex min-h-[var(--height-token-row)] i",
+                            "rect": {
+                             "x": 6,
+                             "y": 224,
+                             "w": 238,
+                             "h": 36
+                            },
+                            "kids": [
+                             {
+                              "tag": "DIV",
+                              "cls": "min-w-0 flex-1 text-base font-medium text-tertiary browser:leading-4.5",
+                              "rect": {
+                               "x": 16,
+                               "y": 224,
+                               "w": 214,
+                               "h": 36
+                              },
+                              "kids": [
+                               {
+                                "tag": "H2",
+                                "cls": "flex min-w-0 flex-1",
+                                "rect": {
+                                 "x": 16,
+                                 "y": 224,
+                                 "w": 214,
+                                 "h": 36
+                                },
+                                "kids": [
+                                 {
+                                  "tag": "BUTTON",
+                                  "cls": "group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 p",
+                                  "rect": {
+                                   "x": 12,
+                                   "y": 224,
+                                   "w": 218,
+                                   "h": 36
+                                  },
+                                  "kids": [
+                                   {
+                                    "tag": "SPAN",
+                                    "cls": "min-w-0 truncate",
+                                    "rect": {
+                                     "x": 16,
+                                     "y": 233,
+                                     "w": 55.2,
+                                     "h": 18
+                                    },
+                                    "kids": []
+                                   },
+                                   {
+                                    "tag": "SPAN",
+                                    "cls": "",
+                                    "rect": {
+                                     "x": 0,
+                                     "y": 0,
+                                     "w": 0,
+                                     "h": 0
+                                    },
+                                    "kids": []
+                                   },
+                                   {
+                                    "tag": "svg",
+                                    "cls": "icon-disclosure shrink-0 -rotate-90 transition-transform group-aria-expanded/section-toggl",
+                                    "rect": {
+                                     "x": 75.2,
+                                     "y": 236,
+                                     "w": 12,
+                                     "h": 12
+                                    },
+                                    "kids": [
+                                     {
+                                      "tag": "path",
+                                      "cls": "",
+                                      "rect": {
+                                       "x": 77.5,
+                                       "y": 240.3,
+                                       "w": 7.3,
+                                       "h": 4
+                                      },
+                                      "kids": []
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "tag": "DIV",
+                              "cls": "flex shrink-0 items-center gap-1",
+                              "rect": {
+                               "x": 238,
+                               "y": 230,
+                               "w": 0,
+                               "h": 24
+                              },
+                              "kids": [
+                               {
+                                "tag": "DIV",
+                                "cls": "shrink-0 flex items-center gap-1 JZ2s9O_1",
+                                "rect": {
+                                 "x": 238,
+                                 "y": 230,
+                                 "w": 0,
+                                 "h": 24
+                                },
+                                "kids": [
+                                 {
+                                  "tag": "BUTTON",
+                                  "cls": "HrETCzYy",
+                                  "rect": {
+                                   "x": 238,
+                                   "y": 230,
+                                   "w": 24,
+                                   "h": 24
+                                  },
+                                  "kids": [
+                                   {
+                                    "tag": "SPAN",
+                                    "cls": "ALs9UCPu",
+                                    "rect": {
+                                     "x": 238,
+                                     "y": 230,
+                                     "w": 24,
+                                     "h": 24
+                                    },
+                                    "kids": [
+                                     {
+                                      "tag": "svg",
+                                      "cls": "X4VkKCza",
+                                      "rect": {
+                                       "x": 242,
+                                       "y": 234,
+                                       "w": 16,
+                                       "h": 16
+                                      },
+                                      "kids": [
+                                       {
+                                        "tag": "use",
+                                        "cls": "select-none",
+                                        "rect": {
+                                         "x": 244.1,
+                                         "y": 236,
+                                         "w": 11.7,
+                                         "h": 12
+                                        },
+                                        "kids": []
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 },
+                                 {
+                                  "tag": "DIV",
+                                  "cls": "flex shrink-0 pointer-events-auto",
+                                  "rect": {
+                                   "x": 266,
+                                   "y": 230,
+                                   "w": 24,
+                                   "h": 24
+                                  },
+                                  "kids": [
+                                   {
+                                    "tag": "BUTTON",
+                                    "cls": "HrETCzYy",
+                                    "rect": {
+                                     "x": 266,
+                                     "y": 230,
+                                     "w": 24,
+                                     "h": 24
+                                    },
+                                    "kids": [
+                                     {
+                                      "tag": "SPAN",
+                                      "cls": "ALs9UCPu",
+                                      "rect": {
+                                       "x": 266,
+                                       "y": 230,
+                                       "w": 24,
+                                       "h": 24
+                                      },
+                                      "kids": [
+                                       {
+                                        "tag": "svg",
+                                        "cls": "",
+                                        "rect": {
+                                         "x": 270,
+                                         "y": 234,
+                                         "w": 16,
+                                         "h": 16
+                                        },
+                                        "kids": [
+                                         {
+                                          "tag": "use",
+                                          "cls": "select-none",
+                                          "rect": {
+                                           "x": 272.5,
+                                           "y": 236.5,
+                                           "w": 11,
+                                           "h": 11
+                                          },
+                                          "kids": []
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "tag": "DIV",
+                            "cls": "[--nav-section-chevron-opacity:initial]",
+                            "rect": {
+                             "x": 6,
+                             "y": 260,
+                             "w": 238,
+                             "h": 41
+                            },
+                            "kids": [
+                             {
+                              "tag": "DIV",
+                              "cls": "contents",
+                              "rect": {
+                               "x": 0,
+                               "y": 0,
+                               "w": 0,
+                               "h": 0
+                              },
+                              "kids": [
+                               {
+                                "tag": "DIV",
+                                "cls": "overflow-hidden grid",
+                                "rect": {
+                                 "x": 6,
+                                 "y": 260,
+                                 "w": 238,
+                                 "h": 41
+                                },
+                                "kids": [
+                                 {
+                                  "tag": "DIV",
+                                  "cls": "min-h-0 min-w-0",
+                                  "rect": {
+                                   "x": 6,
+                                   "y": 260,
+                                   "w": 238,
+                                   "h": 41
+                                  },
+                                  "kids": [
+                                   {
+                                    "tag": "DIV",
+                                    "cls": "",
+                                    "rect": {
+                                     "x": 6,
+                                     "y": 260,
+                                     "w": 238,
+                                     "h": 41
+                                    },
+                                    "kids": [
+                                     {
+                                      "tag": "DIV",
+                                      "cls": "flex flex-col gap-nav-row-gap browser:not-empty:pb-px browser:[--nav-item-height:calc(var(",
+                                      "rect": {
+                                       "x": 6,
+                                       "y": 260,
+                                       "w": 238,
+                                       "h": 41
+                                      },
+                                      "kids": [
+                                       {
+                                        "tag": "DIV",
+                                        "cls": "flex flex-col",
+                                        "rect": {
+                                         "x": 6,
+                                         "y": 264,
+                                         "w": 238,
+                                         "h": 36
+                                        },
+                                        "kids": [
+                                         {
+                                          "tag": "DIV",
+                                          "cls": "px-[var(--padding-row-cell-x,var(--padding-row-x))] py-2 text-base text-codex-description ",
+                                          "rect": {
+                                           "x": 6,
+                                           "y": 264,
+                                           "w": 238,
+                                           "h": 36
+                                          },
+                                          "kids": []
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "tag": "DIV",
+                      "cls": "-mb-4 pb-4 browser:-mb-5 browser:pb-5 pointer-events-auto",
+                      "rect": {
+                       "x": 0,
+                       "y": 321,
+                       "w": 250,
+                       "h": 97
+                      },
+                      "kids": [
+                       {
+                        "tag": "DIV",
+                        "cls": "-mb-4 pb-4 browser:-mb-5 browser:pb-5",
+                        "rect": {
+                         "x": 0,
+                         "y": 321,
+                         "w": 250,
+                         "h": 97
+                        },
+                        "kids": [
+                         {
+                          "tag": "SECTION",
+                          "cls": "relative px-row-x hover:[--nav-section-chevron-opacity:1]",
+                          "rect": {
+                           "x": 0,
+                           "y": 321,
+                           "w": 250,
+                           "h": 77
+                          },
+                          "kids": [
+                           {
+                            "tag": "DIV",
+                            "cls": "flex flex-col hover:[--nav-section-chevron-opacity:1]",
+                            "rect": {
+                             "x": 6,
+                             "y": 321,
+                             "w": 238,
+                             "h": 77
+                            },
+                            "kids": [
+                             {
+                              "tag": "DIV",
+                              "cls": "ps-[var(--padding-row-cell-x,var(--padding-row-x))] flex min-h-[var(--height-token-row)] i",
+                              "rect": {
+                               "x": 6,
+                               "y": 321,
+                               "w": 238,
+                               "h": 36
+                              },
+                              "kids": [
+                               {
+                                "tag": "DIV",
+                                "cls": "min-w-0 flex-1 text-base font-medium text-tertiary browser:leading-4.5",
+                                "rect": {
+                                 "x": 16,
+                                 "y": 321,
+                                 "w": 214,
+                                 "h": 36
+                                },
+                                "kids": [
+                                 {
+                                  "tag": "H2",
+                                  "cls": "flex min-w-0 flex-1",
+                                  "rect": {
+                                   "x": 16,
+                                   "y": 321,
+                                   "w": 214,
+                                   "h": 36
+                                  },
+                                  "kids": [
+                                   {
+                                    "tag": "BUTTON",
+                                    "cls": "group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 p",
+                                    "rect": {
+                                     "x": 12,
+                                     "y": 321,
+                                     "w": 218,
+                                     "h": 36
+                                    },
+                                    "kids": [
+                                     {
+                                      "tag": "SPAN",
+                                      "cls": "min-w-0 truncate",
+                                      "rect": {
+                                       "x": 16,
+                                       "y": 330,
+                                       "w": 55.7,
+                                       "h": 18
+                                      },
+                                      "kids": []
+                                     },
+                                     {
+                                      "tag": "SPAN",
+                                      "cls": "",
+                                      "rect": {
+                                       "x": 0,
+                                       "y": 0,
+                                       "w": 0,
+                                       "h": 0
+                                      },
+                                      "kids": []
+                                     },
+                                     {
+                                      "tag": "svg",
+                                      "cls": "icon-disclosure shrink-0 -rotate-90 transition-transform group-aria-expanded/section-toggl",
+                                      "rect": {
+                                       "x": 75.7,
+                                       "y": 333,
+                                       "w": 12,
+                                       "h": 12
+                                      },
+                                      "kids": [
+                                       {
+                                        "tag": "path",
+                                        "cls": "",
+                                        "rect": {
+                                         "x": 78,
+                                         "y": 337.3,
+                                         "w": 7.3,
+                                         "h": 4
+                                        },
+                                        "kids": []
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               },
+                               {
+                                "tag": "DIV",
+                                "cls": "flex shrink-0 items-center gap-1",
+                                "rect": {
+                                 "x": 238,
+                                 "y": 327,
+                                 "w": 0,
+                                 "h": 24
+                                },
+                                "kids": [
+                                 {
+                                  "tag": "DIV",
+                                  "cls": "shrink-0 flex items-center gap-1 JZ2s9O_1",
+                                  "rect": {
+                                   "x": 238,
+                                   "y": 327,
+                                   "w": 0,
+                                   "h": 24
+                                  },
+                                  "kids": [
+                                   {
+                                    "tag": "DIV",
+                                    "cls": "flex items-center gap-1",
+                                    "rect": {
+                                     "x": 238,
+                                     "y": 327,
+                                     "w": 52,
+                                     "h": 24
+                                    },
+                                    "kids": [
+                                     {
+                                      "tag": "BUTTON",
+                                      "cls": "HrETCzYy",
+                                      "rect": {
+                                       "x": 238,
+                                       "y": 327,
+                                       "w": 24,
+                                       "h": 24
+                                      },
+                                      "kids": [
+                                       {
+                                        "tag": "SPAN",
+                                        "cls": "ALs9UCPu",
+                                        "rect": {
+                                         "x": 238,
+                                         "y": 327,
+                                         "w": 24,
+                                         "h": 24
+                                        },
+                                        "kids": [
+                                         {
+                                          "tag": "svg",
+                                          "cls": "X4VkKCza",
+                                          "rect": {
+                                           "x": 242,
+                                           "y": 331,
+                                           "w": 16,
+                                           "h": 16
+                                          },
+                                          "kids": [
+                                           {
+                                            "tag": "use",
+                                            "cls": "select-none",
+                                            "rect": {
+                                             "x": 244.1,
+                                             "y": 333,
+                                             "w": 11.7,
+                                             "h": 12
+                                            },
+                                            "kids": []
+                                           }
+                                          ]
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "tag": "BUTTON",
+                                      "cls": "HrETCzYy",
+                                      "rect": {
+                                       "x": 266,
+                                       "y": 327,
+                                       "w": 24,
+                                       "h": 24
+                                      },
+                                      "kids": [
+                                       {
+                                        "tag": "SPAN",
+                                        "cls": "ALs9UCPu",
+                                        "rect": {
+                                         "x": 266,
+                                         "y": 327,
+                                         "w": 24,
+                                         "h": 24
+                                        },
+                                        "kids": [
+                                         {
+                                          "tag": "SPAN",
+                                          "cls": "relative inline-flex shrink-0 icon-xs",
+                                          "rect": {
+                                           "x": 270,
+                                           "y": 331,
+                                           "w": 16,
+                                           "h": 16
+                                          },
+                                          "kids": [
+                                           {
+                                            "tag": "SPAN",
+                                            "cls": "absolute inset-0 size-full",
+                                            "rect": {
+                                             "x": 270,
+                                             "y": 331,
+                                             "w": 16,
+                                             "h": 16
+                                            },
+                                            "kids": [
+                                             {
+                                              "tag": "svg",
+                                              "cls": "size-full",
+                                              "rect": {
+                                               "x": 270,
+                                               "y": 331,
+                                               "w": 16,
+                                               "h": 16
+                                              },
+                                              "kids": [
+                                               {
+                                                "tag": "path",
+                                                "cls": "",
+                                                "rect": {
+                                                 "x": 272,
+                                                 "y": 333,
+                                                 "w": 12,
+                                                 "h": 12
+                                                },
+                                                "kids": []
+                                               },
+                                               {
+                                                "tag": "path",
+                                                "cls": "",
+                                                "rect": {
+                                                 "x": 275.4,
+                                                 "y": 332.9,
+                                                 "w": 8.6,
+                                                 "h": 8.6
+                                                },
+                                                "kids": []
+                                               }
+                                              ]
+                                             }
+                                            ]
+                                           }
+                                          ]
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "tag": "DIV",
+                              "cls": "[--nav-section-chevron-opacity:initial]",
+                              "rect": {
+                               "x": 6,
+                               "y": 357,
+                               "w": 238,
+                               "h": 41
+                              },
+                              "kids": [
+                               {
+                                "tag": "DIV",
+                                "cls": "contents",
+                                "rect": {
+                                 "x": 0,
+                                 "y": 0,
+                                 "w": 0,
+                                 "h": 0
+                                },
+                                "kids": [
+                                 {
+                                  "tag": "DIV",
+                                  "cls": "overflow-hidden grid",
+                                  "rect": {
+                                   "x": 6,
+                                   "y": 357,
+                                   "w": 238,
+                                   "h": 41
+                                  },
+                                  "kids": [
+                                   {
+                                    "tag": "DIV",
+                                    "cls": "min-h-0 min-w-0",
+                                    "rect": {
+                                     "x": 6,
+                                     "y": 357,
+                                     "w": 238,
+                                     "h": 41
+                                    },
+                                    "kids": [
+                                     {
+                                      "tag": "DIV",
+                                      "cls": "",
+                                      "rect": {
+                                       "x": 6,
+                                       "y": 357,
+                                       "w": 238,
+                                       "h": 41
+                                      },
+                                      "kids": [
+                                       {
+                                        "tag": "DIV",
+                                        "cls": "flex flex-col gap-nav-row-gap browser:not-empty:pb-px browser:[--nav-item-height:calc(var(",
+                                        "rect": {
+                                         "x": 6,
+                                         "y": 357,
+                                         "w": 238,
+                                         "h": 41
+                                        },
+                                        "kids": [
+                                         {
+                                          "tag": "DIV",
+                                          "cls": "flex flex-col",
+                                          "rect": {
+                                           "x": 6,
+                                           "y": 361,
+                                           "w": 238,
+                                           "h": 36
+                                          },
+                                          "kids": [
+                                           {
+                                            "tag": "DIV",
+                                            "cls": " touch-pan-y",
+                                            "rect": {
+                                             "x": 6,
+                                             "y": 361,
+                                             "w": 238,
+                                             "h": 36
+                                            },
+                                            "kids": [
+                                             {
+                                              "tag": "DIV",
+                                              "cls": "",
+                                              "rect": {
+                                               "x": 6,
+                                               "y": 361,
+                                               "w": 238,
+                                               "h": 36
+                                              },
+                                              "kids": [
+                                               {
+                                                "tag": "DIV",
+                                                "cls": "group contents",
+                                                "rect": {
+                                                 "x": 0,
+                                                 "y": 0,
+                                                 "w": 0,
+                                                 "h": 0
+                                                },
+                                                "kids": [
+                                                 {
+                                                  "tag": "DIV",
+                                                  "cls": "group relative cursor-interaction text-sm pointer-events-none isolate [&_[data-state]]:poi",
+                                                  "rect": {
+                                                   "x": 6,
+                                                   "y": 361,
+                                                   "w": 238,
+                                                   "h": 36
+                                                  },
+                                                  "kids": [
+                                                   {
+                                                    "tag": "DIV",
+                                                    "cls": "flex h-full w-full items-center text-sm leading-4 [@media(hover:none)]:relative [@media(ho",
+                                                    "rect": {
+                                                     "x": 16,
+                                                     "y": 367,
+                                                     "w": 220,
+                                                     "h": 24
+                                                    },
+                                                    "kids": [
+                                                     {
+                                                      "tag": "DIV",
+                                                      "cls": "flex min-w-0 flex-1 items-center gap-2",
+                                                      "rect": {
+                                                       "x": 16,
+                                                       "y": 369,
+                                                       "w": 217,
+                                                       "h": 20
+                                                      },
+                                                      "kids": [
+                                                       {
+                                                        "tag": "DIV",
+                                                        "cls": "flex min-w-0 flex-1 self-stretch leading-5 text-base items-center gap-2",
+                                                        "rect": {
+                                                         "x": 16,
+                                                         "y": 369,
+                                                         "w": 217,
+                                                         "h": 20
+                                                        },
+                                                        "kids": [
+                                                         {
+                                                          "tag": "A",
+                                                          "cls": "flex min-w-0 before:pointer-events-auto before:absolute before:inset-0 before:-z-10 focus-",
+                                                          "rect": {
+                                                           "x": 16,
+                                                           "y": 369,
+                                                           "w": 217,
+                                                           "h": 20
+                                                          },
+                                                          "kids": [
+                                                           {
+                                                            "tag": "SPAN",
+                                                            "cls": "CyJYLDME GNPp1YI1 min-w-0 select-none flex-1",
+                                                            "rect": {
+                                                             "x": 16,
+                                                             "y": 369,
+                                                             "w": 217,
+                                                             "h": 20
+                                                            },
+                                                            "kids": [
+                                                             {
+                                                              "tag": "SPAN",
+                                                              "cls": "PoovvM0a",
+                                                              "rect": {
+                                                               "x": 8,
+                                                               "y": 369,
+                                                               "w": 225,
+                                                               "h": 20
+                                                              },
+                                                              "kids": [
+                                                               {
+                                                                "tag": "SPAN",
+                                                                "cls": "y4OpI_MH",
+                                                                "rect": {
+                                                                 "x": 8,
+                                                                 "y": 369,
+                                                                 "w": 183.4,
+                                                                 "h": 20
+                                                                },
+                                                                "kids": [
+                                                                 {
+                                                                  "tag": "SPAN",
+                                                                  "cls": "I_RXQYfP",
+                                                                  "rect": {
+                                                                   "x": 16,
+                                                                   "y": 369,
+                                                                   "w": 175.4,
+                                                                   "h": 20
+                                                                  },
+                                                                  "kids": [
+                                                                   {
+                                                                    "tag": "SPAN",
+                                                                    "cls": "",
+                                                                    "rect": {
+                                                                     "x": 16,
+                                                                     "y": 371,
+                                                                     "w": 175.4,
+                                                                     "h": 16
+                                                                    },
+                                                                    "kids": [
+                                                                     {
+                                                                      "tag": "SPAN",
+                                                                      "cls": "",
+                                                                      "rect": {
+                                                                       "x": 16,
+                                                                       "y": 371,
+                                                                       "w": 175.4,
+                                                                       "h": 16
+                                                                      },
+                                                                      "kids": []
+                                                                     }
+                                                                    ]
+                                                                   }
+                                                                  ]
+                                                                 }
+                                                                ]
+                                                               }
+                                                              ]
+                                                             }
+                                                            ]
+                                                           }
+                                                          ]
+                                                         }
+                                                        ]
+                                                       }
+                                                      ]
+                                                     },
+                                                     {
+                                                      "tag": "DIV",
+                                                      "cls": "flex items-center justify-end gap-1 ms-[3px] group-focus-visible:min-w-14 group-hover:min-",
+                                                      "rect": {
+                                                       "x": 236,
+                                                       "y": 379,
+                                                       "w": 0,
+                                                       "h": 0
+                                                      },
+                                                      "kids": []
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "tag": "DIV",
+                                                    "cls": "contents",
+                                                    "rect": {
+                                                     "x": 0,
+                                                     "y": 0,
+                                                     "w": 0,
+                                                     "h": 0
+                                                    },
+                                                    "kids": [
+                                                     {
+                                                      "tag": "DIV",
+                                                      "cls": "flex items-center gap-1.5 opacity-0 group-focus-visible:opacity-100 group-hover:opacity-10",
+                                                      "rect": {
+                                                       "x": 190,
+                                                       "y": 361,
+                                                       "w": 52,
+                                                       "h": 36
+                                                      },
+                                                      "kids": [
+                                                       {
+                                                        "tag": "BUTTON",
+                                                        "cls": "HrETCzYy",
+                                                        "rect": {
+                                                         "x": 190,
+                                                         "y": 369,
+                                                         "w": 20,
+                                                         "h": 20
+                                                        },
+                                                        "kids": [
+                                                         {
+                                                          "tag": "SPAN",
+                                                          "cls": "ALs9UCPu",
+                                                          "rect": {
+                                                           "x": 190,
+                                                           "y": 369,
+                                                           "w": 20,
+                                                           "h": 20
+                                                          },
+                                                          "kids": [
+                                                           {
+                                                            "tag": "svg",
+                                                            "cls": "X4VkKCza",
+                                                            "rect": {
+                                                             "x": 193,
+                                                             "y": 372,
+                                                             "w": 14,
+                                                             "h": 14
+                                                            },
+                                                            "kids": [
+                                                             {
+                                                              "tag": "use",
+                                                              "cls": "select-none",
+                                                              "rect": {
+                                                               "x": 194.3,
+                                                               "y": 373.3,
+                                                               "w": 11.4,
+                                                               "h": 11.4
+                                                              },
+                                                              "kids": []
+                                                             }
+                                                            ]
+                                                           }
+                                                          ]
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "tag": "DIV",
+                                                        "cls": "",
+                                                        "rect": {
+                                                         "x": 216,
+                                                         "y": 368.5,
+                                                         "w": 20,
+                                                         "h": 21
+                                                        },
+                                                        "kids": [
+                                                         {
+                                                          "tag": "BUTTON",
+                                                          "cls": "HrETCzYy outline-hidden cursor-interaction",
+                                                          "rect": {
+                                                           "x": 216,
+                                                           "y": 369.5,
+                                                           "w": 20,
+                                                           "h": 20
+                                                          },
+                                                          "kids": [
+                                                           {
+                                                            "tag": "SPAN",
+                                                            "cls": "ALs9UCPu",
+                                                            "rect": {
+                                                             "x": 216,
+                                                             "y": 369.5,
+                                                             "w": 20,
+                                                             "h": 20
+                                                            },
+                                                            "kids": [
+                                                             {
+                                                              "tag": "svg",
+                                                              "cls": "X4VkKCza",
+                                                              "rect": {
+                                                               "x": 219,
+                                                               "y": 372.5,
+                                                               "w": 14,
+                                                               "h": 14
+                                                              },
+                                                              "kids": [
+                                                               {
+                                                                "tag": "use",
+                                                                "cls": "select-none",
+                                                                "rect": {
+                                                                 "x": 220.9,
+                                                                 "y": 378.5,
+                                                                 "w": 10.3,
+                                                                 "h": 2.1
+                                                                },
+                                                                "kids": []
+                                                               }
+                                                              ]
+                                                             }
+                                                            ]
+                                                           }
+                                                          ]
+                                                         }
+                                                        ]
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   }
+                                                  ]
+                                                 }
+                                                ]
+                                               }
+                                              ]
+                                             }
+                                            ]
+                                           }
+                                          ]
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "tag": "DIV",
+              "cls": "relative z-20 shrink-0",
+              "rect": {
+               "x": 0,
+               "y": 836,
+               "w": 260,
+               "h": 64
+              },
+              "kids": [
+               {
+                "tag": "DIV",
+                "cls": "relative z-20 [&>*>*]:px-row-x [&>*>*]:pb-2",
+                "rect": {
+                 "x": 0,
+                 "y": 836,
+                 "w": 260,
+                 "h": 0
+                },
+                "kids": [
+                 {
+                  "tag": "DIV",
+                  "cls": "contents",
+                  "rect": {
+                   "x": 0,
+                   "y": 0,
+                   "w": 0,
+                   "h": 0
+                  },
+                  "kids": []
+                 }
+                ]
+               },
+               {
+                "tag": "DIV",
+                "cls": "[container-type:inline-size] relative w-full shrink-0",
+                "rect": {
+                 "x": 0,
+                 "y": 836,
+                 "w": 260,
+                 "h": 64
+                },
+                "kids": [
+                 {
+                  "tag": "DIV",
+                  "cls": "flex h-toolbar items-center gap-2 px-row-x has-[[data-profile-label-with-subtitle]]:h-auto",
+                  "rect": {
+                   "x": 0,
+                   "y": 836,
+                   "w": 260,
+                   "h": 64
+                  },
+                  "kids": [
+                   {
+                    "tag": "DIV",
+                    "cls": "min-w-0 flex-1",
+                    "rect": {
+                     "x": 6,
+                     "y": 841,
+                     "w": 248,
+                     "h": 54
+                    },
+                    "kids": [
+                     {
+                      "tag": "DIV",
+                      "cls": "flex min-w-0 flex-1 items-center gap-0 sidebar-item browser:grid browser:grid-cols-[minmax",
+                      "rect": {
+                       "x": 6,
+                       "y": 841,
+                       "w": 248,
+                       "h": 54
+                      },
+                      "kids": [
+                       {
+                        "tag": "DIV",
+                        "cls": "flex min-w-0 flex-1 justify-center browser:py-0.75",
+                        "rect": {
+                         "x": 6,
+                         "y": 841,
+                         "w": 166.7,
+                         "h": 54
+                        },
+                        "kids": [
+                         {
+                          "tag": "BUTTON",
+                          "cls": "HrETCzYy outline-hidden cursor-interaction gap-2",
+                          "rect": {
+                           "x": 6,
+                           "y": 844,
+                           "w": 166.7,
+                           "h": 48
+                          },
+                          "kids": [
+                           {
+                            "tag": "SPAN",
+                            "cls": "ALs9UCPu",
+                            "rect": {
+                             "x": 14,
+                             "y": 844,
+                             "w": 150.7,
+                             "h": 48
+                            },
+                            "kids": [
+                             {
+                              "tag": "SPAN",
+                              "cls": "relative isolate inline-flex shrink-0",
+                              "rect": {
+                               "x": 14,
+                               "y": 856,
+                               "w": 24,
+                               "h": 24
+                              },
+                              "kids": [
+                               {
+                                "tag": "SPAN",
+                                "cls": "flex shrink-0 items-center justify-center text-avatar-foreground select-none bg-avatar-pur",
+                                "rect": {
+                                 "x": 14,
+                                 "y": 856,
+                                 "w": 24,
+                                 "h": 24
+                                },
+                                "kids": []
+                               }
+                              ]
+                             },
+                             {
+                              "tag": "SPAN",
+                              "cls": "flex min-w-0 flex-1 text-start text-base",
+                              "rect": {
+                               "x": 46,
+                               "y": 850,
+                               "w": 118.7,
+                               "h": 36
+                              },
+                              "kids": [
+                               {
+                                "tag": "SPAN",
+                                "cls": "flex min-w-0 flex-1 flex-col",
+                                "rect": {
+                                 "x": 46,
+                                 "y": 850,
+                                 "w": 118.7,
+                                 "h": 36
+                                },
+                                "kids": [
+                                 {
+                                  "tag": "SPAN",
+                                  "cls": "min-w-0 flex-1 truncate browser:text-default browser:sidebar-foreground",
+                                  "rect": {
+                                   "x": 46,
+                                   "y": 850,
+                                   "w": 118.7,
+                                   "h": 20
+                                  },
+                                  "kids": []
+                                 },
+                                 {
+                                  "tag": "SPAN",
+                                  "cls": "flex min-w-0 items-center gap-1",
+                                  "rect": {
+                                   "x": 46,
+                                   "y": 870,
+                                   "w": 118.7,
+                                   "h": 16
+                                  },
+                                  "kids": [
+                                   {
+                                    "tag": "SPAN",
+                                    "cls": "truncate text-xs text-secondary select-none",
+                                    "rect": {
+                                     "x": 46,
+                                     "y": 870,
+                                     "w": 25.5,
+                                     "h": 16
+                                    },
+                                    "kids": []
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "tag": "DIV",
+                        "cls": "contents",
+                        "rect": {
+                         "x": 0,
+                         "y": 0,
+                         "w": 0,
+                         "h": 0
+                        },
+                        "kids": [
+                         {
+                          "tag": "BUTTON",
+                          "cls": "no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:",
+                          "rect": {
+                           "x": 180.7,
+                           "y": 854,
+                           "w": 73.3,
+                           "h": 28
+                          },
+                          "kids": []
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "tag": "DIV",
+                    "cls": "flex items-center gap-1 empty:hidden",
+                    "rect": {
+                     "x": 0,
+                     "y": 0,
+                     "w": 0,
+                     "h": 0
+                    },
+                    "kids": []
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "DIV",
+    "cls": "pointer-events-none absolute inset-0",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 260,
+     "h": 900
+    },
+    "kids": [
+     {
+      "tag": "DIV",
+      "cls": "group/panel-resizer absolute flex touch-none select-none focus:outline-none pointer-events",
+      "rect": {
+       "x": 252,
+       "y": -52,
+       "w": 16,
+       "h": 952
+      },
+      "kids": [
+       {
+        "tag": "DIV",
+        "cls": "absolute inset-0 flex no-drag after:pointer-events-auto after:absolute after:inset-0 after",
+        "rect": {
+         "x": 252,
+         "y": -52,
+         "w": 16,
+         "h": 952
+        },
+        "kids": [
+         {
+          "tag": "DIV",
+          "cls": "sidebar-resize-handle-line pointer-events-none motion-safe:transition-opacity motion-safe:",
+          "rect": {
+           "x": 259.5,
+           "y": -52,
+           "w": 1,
+           "h": 952
+          },
+          "kids": []
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "body": {
+  "bg": "rgb(0, 0, 0)"
+ },
+ "main": {
+  "rect": {
+   "x": 260,
+   "y": 0,
+   "w": 1180,
+   "h": 900
+  },
+  "bg": "rgb(0, 0, 0)",
+  "cls": "[--thread-floating-content-top-inset:calc(var(--spacing)*2)] [--thread-floating-"
+ }
+}
