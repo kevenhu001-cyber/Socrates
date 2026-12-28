@@ -10,9 +10,9 @@
   gap: 0.5rem 0.25rem;
   width: 100%;
   min-width: 0;
-  min-height: 56px;
-  padding: 0.5rem 0.75rem;
-  border: var(--field-border-width) solid transparent;
+  min-height: 52px;
+  padding: 0.5rem;
+  border: 0;
   border-radius: 26px;
   background: var(--field-background);
   /* Reference composer: the hairline lives inside the shadow stack, with a
@@ -24,13 +24,15 @@
 }
 
 [data-theme='dark'] .composer {
-  /* Dark scheme swaps the outer lift for an inset hairline highlight. */
+  /* Reference dark composer: a step above the black canvas, translucent over
+     the transcript, with an inset hairline highlight. */
+  background: rgb(27 27 27 / 95%);
   box-shadow: inset 0 0 1px rgb(255 255 255 / 20%);
 }
 
 @media (forced-colors: active) {
   .composer {
-    border-color: ButtonBorder;
+    border: 1px solid ButtonBorder;
     box-shadow: none;
   }
 }
@@ -83,7 +85,8 @@
 }
 
 .input textarea::placeholder {
-  color: var(--muted);
+  /* Reference keeps the hint at half ink. */
+  color: color-mix(in srgb, var(--foreground) 50%, transparent);
 }
 
 .input textarea:focus-visible {
@@ -118,11 +121,17 @@
 
 /* Idle composer controls sit two steps under the ink and rise on use. */
 .composer :is(.composerIconButton, .dictationButton) {
-  color: var(--sc-text-secondary);
-  inline-size: 2rem;
-  min-inline-size: 2rem;
-  block-size: 2rem;
-  min-block-size: 2rem;
+  color: var(--sc-text-tertiary);
+  inline-size: 2.25rem;
+  min-inline-size: 2.25rem;
+  block-size: 2.25rem;
+  min-block-size: 2.25rem;
+}
+
+/* The reference rail uses 20px glyphs inside its 36px controls. */
+.composer :is(.composerIconButton, .dictationButton, .sendButton) > svg {
+  width: 20px;
+  height: 20px;
 }
 
 .composer :is(.composerIconButton, .dictationButton):is(:hover, :focus-visible) {
@@ -196,6 +205,7 @@
     align-self: center;
     min-height: 0;
     padding-block: 0;
+    padding-inline: 0.25rem;
   }
 
   .composer[data-home]:not([data-layout='stacked'], [data-voice]) {

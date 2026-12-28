@@ -155,7 +155,7 @@
 
 .viewport[data-empty] {
   justify-content: safe center;
-  gap: 32px;
+  gap: 22px;
   padding-block: 20px 40px;
 }
 

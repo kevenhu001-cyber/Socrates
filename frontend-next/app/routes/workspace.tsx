@@ -2749,7 +2749,7 @@ function AccountTriggerContent({
   const initials = words.length > 1 ? words[0]![0]! + words.at(-1)![0]! : name;
   return (
     <>
-      {account ? <ProfileAvatar name={initials} size={32} /> : <AccountIcon />}
+      {account ? <ProfileAvatar name={initials} size={24} /> : <AccountIcon />}
       <span className={styles.accountIdentity}>
         <strong title={name}>{name}</strong>
         {account?.tier && <span className={styles.accountPlan}>{account.tier}</span>}

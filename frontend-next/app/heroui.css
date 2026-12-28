@@ -79,6 +79,7 @@
   :root[data-theme='light'] {
     --background: #fcfcfc;
     --background-secondary: #e8e8e8;
+    --fill-hover: rgb(0 0 0 / 5%);
     --foreground: #0d0d0d;
     --surface: #ffffff;
     --surface-secondary: #f3f3f3;
@@ -116,18 +117,19 @@
   }
 
   :root[data-theme='dark'] {
-    --background: #212121;
+    --background: #000000;
     --background-secondary: #303030;
-    --foreground: #ffffff;
-    --surface: #212121;
-    --surface-secondary: #303030;
+    --foreground: #ededed;
+    --surface: #000000;
+    --surface-secondary: #2f2f2f;
     --surface-tertiary: #414141;
-    --overlay: #303030;
+    --overlay: #2f2f2f;
+    --fill-hover: rgb(255 255 255 / 10%);
     --muted: #cdcdcd;
     --field-placeholder: #afafaf;
     --default: #414141;
     --default-foreground: #ffffff;
-    --field-background: #303030;
+    --field-background: #2f2f2f;
     --field-foreground: var(--foreground);
     --field-border-width: 1px;
     --field-border: rgb(255 255 255 / 20%);

@@ -130,19 +130,12 @@
   max-width: 70%;
   margin-inline-start: auto;
   padding: 0.625rem 1rem;
-  line-height: 1.625;
+  line-height: 1.5;
   border-radius: 1.375rem;
-  background: var(--default);
-  color: var(--foreground);
+  background: var(--sc-user-bubble);
+  color: var(--sc-user-bubble-ink);
   font-size: 1rem;
   white-space: pre-wrap;
-}
-
-/* The reference's neutral dark bubble composites to #2f2f2f over the dark
-   canvas (rgb(50 50 50 / 85%) in the theme bootstrap); the shared default
-   token is a step lighter, so the bubble carries its own dark value. */
-[data-theme='dark'] .userMessage {
-  background: #2f2f2f;
 }
 
 /* Ignore Markdown's inter-block whitespace while preserving typed line breaks. */

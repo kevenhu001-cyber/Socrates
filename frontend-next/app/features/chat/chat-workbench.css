@@ -262,11 +262,8 @@
 
   /* Keep the invitation and editor centered as a pair in the reading pane. */
   .viewport[data-empty] {
-    gap: 32px;
+    gap: 22px;
     padding-block: 20px 40px;
-  }
-  .homeTitle:lang(en) {
-    letter-spacing: -0.01em;
   }
   .homeTitle {
     min-height: 38px;
