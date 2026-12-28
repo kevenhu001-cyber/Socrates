@@ -347,7 +347,7 @@ function WorkspaceNavigationShell({
       onClose={close}
       position="left"
       size="260px"
-      contentStyle={{ backgroundColor: 'var(--background-secondary)' }}
+      contentStyle={{ backgroundColor: 'var(--background)' }}
       withCloseButton={false}
       closeOnEscape={false}
       data-workspace-drawer
@@ -1085,6 +1085,16 @@ function Navigation({
         </div>
         <div className={styles.navFooter}>
           <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
+          {account && (
+            <Link
+              to="/settings"
+              prefetch="intent"
+              className={styles.railUpgrade}
+              onClick={onNavigate}
+            >
+              {t({ en: 'Upgrade', zh: '升级' })}
+            </Link>
+          )}
         </div>
       </div>
     );
@@ -2561,7 +2571,7 @@ function RecentLink({
           {mobile && row.kind === 'exam' && <ExamsIcon size={16} />}
         </NavLink>
       )}
-      {!mobile && !renaming && (
+      {!renaming && (
         <HeroButton
           variant="ghost"
           size="sm"
