@@ -1920,22 +1920,6 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
           <Skeleton />
         </SkeletonGroup>
       )}
-      {projects.isSuccess && !items.length && (
-        <Typography.Paragraph
-          size="sm"
-          color="muted"
-          className={styles.recentEmpty}
-          style={{
-            marginTop: 4,
-            padding: '8px 10px',
-            fontSize: 14,
-            lineHeight: '20px',
-            color: 'var(--sc-text-tertiary)',
-          }}
-        >
-          {t({ en: 'No projects', zh: '没有项目' })}
-        </Typography.Paragraph>
-      )}
       {projects.isError && (
         <HeroButton
           variant="ghost"

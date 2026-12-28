@@ -30,7 +30,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -40,6 +39,7 @@ import { Menu } from '../../ui/Menu';
 import { Popover } from '../../ui/Popover';
 
 import { ActionHint } from '../../ui/ActionHint';
+import { IconButton } from '../../ui/IconButton';
 import { api } from '../../lib/api';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
@@ -76,7 +76,6 @@ import {
 } from '../../ui/icons';
 import {
   formatDurationMs,
-  hostOf,
   sourceCardsOf,
   sumDurations,
   toolTargetOf,
@@ -111,7 +110,7 @@ import { MessageFiles, TranscriptFilesProvider, TurnFilesProvider } from './Exec
 import { AnswerOutline } from './AnswerOutline';
 import { FindInConversation } from './FindInConversation';
 import { visualizationRendererKind } from './viz/rendererKind';
-import { ToolRunTrace, type ToolRunView } from './ToolRunTrace';
+import { ExecutionPanel, ToolRunTrace, type CodeExecution, type ToolRunView } from './ToolRunTrace';
 import {
   Trace,
   TraceOutput,
@@ -179,7 +178,8 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
   useEffect(() => {
     if (MATH_HINT.test(text)) void preloadKatexPlugins().catch(() => undefined);
   }, [text]);
-  if (formattedHtml) return null;
+  // An empty streaming text part between two calls must not add a row.
+  if (formattedHtml || !text.trim()) return null;
   /* Stored tutor turns can carry inline <quiz>/<flashcard>/… scaffold
      markup; split it into prose + native learning cards. */
   if (role === 'assistant' && hasScaffoldMarkup(text)) {
@@ -290,10 +290,23 @@ function searchSources(result: unknown) {
   );
 }
 
-/* The load outcome of each favicon is shared through a tiny module-level map
-   keyed by icon URL: the stacked trigger reorders itself so icons that
-   actually loaded lead the stack, and repeat renders (same site cited again)
-   skip straight to the known outcome instead of flashing the fallback. */
+// A batch fetch can succeed for only some of the requested URLs. Keep the
+// disclosure and Sources on the same set of successful, public pages.
+function readSources(
+  input: Record<string, JsonValue> | undefined,
+  record: Record<string, JsonValue> | undefined,
+) {
+  const saved = Array.isArray(record?.pages) ? record.pages : record?.results;
+  if (Array.isArray(saved)) {
+    return searchSources(saved.filter((page) => inputOf(page)?.ok !== false));
+  }
+  if (record?.url) return searchSources([record]);
+  const urls = Array.isArray(input?.urls) ? input.urls : [input?.url];
+  return searchSources(urls.map((url) => ({ url })));
+}
+
+/* Share icon outcomes across messages so failed marks can be dropped
+   from the compact stack without retrying them on every render. */
 const faviconOutcomes = new Map<string, 'ok' | 'failed'>();
 const faviconListeners = new Set<() => void>();
 
@@ -389,8 +402,7 @@ function ResponseSources({
   pages: LinkedSource[];
   origin: SourcesOrigin;
   setOrigin: (origin: SourcesOrigin) => void;
-  /** Action-row form: favicon stack + bare count; the full label stays the
-      accessible name and the popover title. Read-only shares keep the words. */
+  /** On narrow phones the action row can only fit a numeric label. */
   compact?: boolean;
 }>) {
   const t = useLanguage();
@@ -399,63 +411,68 @@ function ResponseSources({
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
-  function directSourceKeys(event: KeyboardEvent<HTMLElement>) {
-    if (origin !== 'trigger' || event.nativeEvent.isComposing) return;
-    const onTrigger = event.currentTarget === trigger.current;
-    if (onTrigger && event.key === 'Escape') {
+  useEffect(() => {
+    if (origin !== 'trigger' || panelMode) return;
+    // React Aria handles portaled tab order in document capture. Link the
+    // first source back to the opener before it skips to the previous action.
+    function directSourceKeys(event: KeyboardEvent) {
+      if (event.isComposing || event.defaultPrevented) return;
+      const onTrigger = event.target === trigger.current;
+      if (onTrigger && event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setOrigin(null);
+        return;
+      }
+      if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+      const firstLink = panel.current?.querySelector<HTMLAnchorElement>('a[href]');
+      if (!firstLink || (event.shiftKey ? event.target !== firstLink : !onTrigger)) return;
       event.preventDefault();
       event.stopPropagation();
-      setOrigin(null);
-      return;
+      if (event.shiftKey) trigger.current?.focus({ preventScroll: true });
+      else firstLink.focus();
     }
-    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
-    // The nonmodal list is portaled, so link its first item to the opener's tab order.
-    const firstLink = panel.current?.querySelector<HTMLAnchorElement>('a[href]');
-    if (!firstLink || (event.shiftKey ? event.target !== firstLink : !onTrigger)) return;
-    event.preventDefault();
-    if (event.shiftKey) trigger.current?.focus({ preventScroll: true });
-    else firstLink.focus();
-  }
+    window.addEventListener('keydown', directSourceKeys, true);
+    return () => window.removeEventListener('keydown', directSourceKeys, true);
+  }, [origin, panelMode, setOrigin]);
 
   const sites = new Map<string, LinkedSource>();
   for (const page of pages) {
     if (!sites.has(page.host)) sites.set(page.host, page);
     if (sites.size === 3) break;
   }
-  /* Subscribing here (not only inside each SiteMark) guarantees the stack
-     re-sorts when an outcome lands even if every mark memoizes. */
   useFaviconVersion();
+  const marks = [...sites.values()].filter((site) => faviconOutcome(site.favicon) !== 'failed');
   const count =
     pages.length === 1
       ? t({ en: '1 source', zh: '1 个来源' })
       : t({ en: `${pages.length} sources`, zh: `${pages.length} 个来源` });
   const sourceButton = (
-    <button
+    <HeroButton
       ref={trigger}
-      type="button"
+      variant="ghost"
+      size="sm"
       className={styles.responseSourcesTrigger}
       aria-label={count}
-      onClick={() => setOrigin(origin === null ? 'trigger' : null)}
+      onPress={panelMode ? () => setOrigin('trigger') : undefined}
       aria-expanded={origin !== null}
-      onKeyDown={panelMode ? undefined : directSourceKeys}
     >
       <span className={activityStyles.sites} aria-hidden>
-        {/* Loaded icons lead the stack: a globe fallback in front would hide
-            the real favicons behind it. Pending icons keep their place until
-            the outcome arrives, then the stable sort settles the order. */}
-        {[...sites.values()]
-          .map((site, index) => ({ site, index }))
-          .sort((a, b) => {
-            const rank = (entry: { site: LinkedSource }) =>
-              entry.site.favicon && faviconOutcomes.get(entry.site.favicon) === 'ok' ? 0 : 1;
-            return rank(a) - rank(b) || a.index - b.index;
-          })
-          .map(({ site }) => (
-            <SiteMark source={site} key={site.host} />
-          ))}
+        {marks.length ? (
+          marks.map((site) => <SiteMark source={site} key={site.host} />)
+        ) : (
+          <GlobeIcon size={16} />
+        )}
       </span>
-      <span aria-hidden={compact || undefined}>{compact ? pages.length : count}</span>
-    </button>
+      <span data-compact={compact || undefined} aria-hidden>
+        {count}
+      </span>
+      {compact && (
+        <span className={styles.sourceNumber} aria-hidden>
+          {pages.length}
+        </span>
+      )}
+    </HeroButton>
   );
   if (panelMode)
     return (
@@ -484,7 +501,6 @@ function ResponseSources({
       <Popover.Target>{sourceButton}</Popover.Target>
       <Popover.Dropdown
         ref={panel}
-        onKeyDown={directSourceKeys}
         className={styles.sourcesPopover}
         aria-label={count}
       >
@@ -519,7 +535,7 @@ function ToolCardSkeleton({
   );
 }
 
-type ToolTrace = { phase?: string };
+type ToolTrace = { phase?: string; durationMs?: number };
 const ToolTraceContext = createContext(new Map<string, ToolTrace>());
 
 function toolTraceIndex(messages?: StoredMessage[]) {
@@ -536,7 +552,10 @@ function toolTraceIndex(messages?: StoredMessage[]) {
     for (const entry of message.turnRuntime?.activities ?? []) {
       if (entry.kind !== 'tool' || !entry.toolCallId) continue;
       const key = stepKey(id, entry.toolCallId);
-      if (!steps.has(key)) steps.set(key, { phase: entry.phase });
+      if (steps.has(key)) continue;
+      const durationMs =
+        entry.startedAt != null && entry.endedAt != null ? entry.endedAt - entry.startedAt : undefined;
+      steps.set(key, { phase: entry.phase, durationMs });
     }
   };
   for (const message of messages ?? []) {
@@ -617,14 +636,16 @@ function glyphForTool(toolName: string, web: boolean, visualTool: boolean): { Gl
   return { Glyph: WrenchIcon };
 }
 
-/** Tools whose result already occupies the answer surface keep only their
- *  rendered card; adding a process card beside it would describe the same work
- *  twice. Connector contracts and internal lookups never earn a card. */
-const TOOL_RUN_CARD_EXCLUDED = new Set([
+// Invisible lookups do not interrupt a sequence of visible steps.
+const INTERNAL_TOOLS = new Set([
   'get_connector_spec',
   'get_ui_contract',
   'search_connectors',
   'read_tool_result',
+]);
+
+// Results with their own surface separate the steps before and after them.
+const TOOL_RUN_CARD_EXCLUDED = new Set([
   'render_intelligent_ui',
   'patch_intelligent_ui',
   'render_visualization',
@@ -645,6 +666,9 @@ function activityCaption(record: unknown) {
 }
 
 function pastVerbForTool(name: string, t: Translate) {
+  if (name === 'github_list_repos') return t({ en: 'Searched GitHub', zh: '已搜索 GitHub' });
+  if (name === 'gitee_list_repos') return t({ en: 'Searched Gitee', zh: '已搜索 Gitee' });
+  if (name === 'arxiv_search') return t({ en: 'Searched arXiv', zh: '已检索论文' });
   const key = toolVerbOf(name).key;
   if (key === 'tool.verb.search') return t({ en: 'Searched the web', zh: '已搜索网页' });
   if (key === 'tool.verb.fetch') return t({ en: 'Read a web page', zh: '已阅读网页' });
@@ -829,8 +853,7 @@ function liveActivityTitle({
         ? t({ en: `Reading ${count} pages`, zh: `正在阅读 ${count} 个网页` })
         : t({ en: 'Reading a page', zh: '正在阅读网页' });
   }
-  const caption = tool && activityCaption(records?.find((record) => toolId(record) === tool.toolCallId));
-  return caption || title;
+  return title;
 }
 
 function liveActivityTarget({
@@ -893,10 +916,10 @@ function liveActivityText({
   content: MessageContent;
   t: Translate;
 }>): { title: string; target: string } {
-  const title = liveActivityTitle({ tool, name, input, nodeTypes, records, t });
   const caption =
     tool && activityCaption(records?.find((record) => toolId(record) === tool.toolCallId));
   if (caption) return { title: caption, target: '' };
+  const title = liveActivityTitle({ tool, name, input, nodeTypes, records, t });
   const target = liveActivityTarget({ tool, name, input, records, content, t });
   return { title, target };
 }
@@ -991,16 +1014,7 @@ function LiveActivity() {
         <ActivityMark tool={tool} mark={mark} Glyph={Glyph} name={name} />
       </TraceIcon>
       <RunningTitle title={title} />
-      {target && (
-        <>
-          <span className={activityStyles.runDot} aria-hidden>
-            ·
-          </span>
-          <TraceDescription className={`${activityStyles.target} ${activityStyles.runDetail}`}>
-            {target}
-          </TraceDescription>
-        </>
-      )}
+      {target && <TraceDescription className={activityStyles.runDetail}>{target}</TraceDescription>}
     </TraceLine>
   );
   // Running work uses the same quiet inline line as its settled form, so
@@ -1010,6 +1024,7 @@ function LiveActivity() {
       className={`${activityStyles.entry} ${activityStyles.runTrace}`}
       data-status="running"
       data-activity-id="current"
+      role="status"
       aria-atomic="true"
     >
       {line}
@@ -1109,6 +1124,7 @@ function ToolVisualDetails({
 
 function ToolRow(props: Readonly<ToolCallMessagePartProps>) {
   const run = useContext(ToolRuns).get(props.toolCallId);
+  if (run && 'code' in run) return <ExecutionPanel execution={run} />;
   return (
     <>
       {run && (
@@ -1117,51 +1133,21 @@ function ToolRow(props: Readonly<ToolCallMessagePartProps>) {
           fileId={props.toolName === 'read_attachment' ? inputOf(props.args)?.fileId : undefined}
         />
       )}
-      <ToolResult {...props} />
+      {props.toolName !== 'code_interpreter' && <ToolResult {...props} />}
     </>
   );
 }
 
-/* A finished interpreter run reads as one canvas card: a slim header naming
-   the runtime, the source on the card plane, then the console output on an
-   inset wash — the same three-band shape the reference execution card uses. */
-function executionResultRecord(result: unknown): Record<string, unknown> | null {
-  return result && typeof result === 'object' ? (result as Record<string, unknown>) : null;
-}
-
-function executionResultText(
+function codeExecution(
+  input: Record<string, JsonValue> | undefined,
   result: unknown,
-  record: Record<string, unknown> | null,
-): string {
-  if (typeof result === 'string') return result;
-  return typeof record?.text === 'string' ? record.text : '';
-}
-
-function ExecutionResultCard({
-  result,
-  input,
-}: Readonly<{
-  result: unknown;
-  input: Record<string, JsonValue> | undefined;
-}>) {
+): CodeExecution | undefined {
   const code = typeof input?.code === 'string' ? input.code : '';
   const language =
     typeof input?.language === 'string' && input.language.trim() ? input.language.trim() : 'python';
-  const record = executionResultRecord(result);
-  const text = executionResultText(result, record);
-  const message = record && typeof record.message === 'string' ? record.message : '';
-  if (!code && !text && !message) return null;
-  return (
-    <div className={styles.executionCard}>
-      <div className={styles.executionHeader}>
-        <TerminalIcon size={20} aria-hidden />
-        <span className={styles.executionTitle}>{language}</span>
-      </div>
-      {code ? <pre className={styles.executionCode}>{code}</pre> : null}
-      {message ? <p className={styles.executionMessage}>{message}</p> : null}
-      {text ? <pre className={styles.executionOutput}>{text}</pre> : null}
-    </div>
-  );
+  const output = typeof result === 'string' ? result : inputOf(result)?.text;
+  const text = typeof output === 'string' ? output : '';
+  return code || text ? { language, code, text } : undefined;
 }
 
 function PendingDrawing({
@@ -1212,7 +1198,6 @@ function VisualToolResult({
 
 function ToolResultBody({
   toolName,
-  result,
   input,
   t,
   readOnly,
@@ -1227,7 +1212,6 @@ function ToolResultBody({
   state,
 }: Readonly<{
   toolName: string;
-  result: unknown;
   input: Record<string, JsonValue> | undefined;
   t: Translate;
   readOnly: boolean;
@@ -1249,9 +1233,6 @@ function ToolResultBody({
     );
   }
   if (site) return <SiteResult site={site} />;
-  if (toolName === 'code_interpreter' && state === 'done' && result !== undefined) {
-    return <ExecutionResultCard result={result} input={input} />;
-  }
   if (showPendingDrawing) return <PendingDrawing input={input} />;
   if (showVisual) {
     return (
@@ -1269,49 +1250,6 @@ function ToolResultBody({
   return null;
 }
 
-function isStandaloneCodeResult(
-  toolName: string,
-  status: ThreadMessage['status'],
-  content: MessageContent,
-  toolCallId: string,
-): boolean {
-  let lastToolCallId: string | undefined;
-  for (let index = content.length - 1; index >= 0; index -= 1) {
-    const part = content[index];
-    if (part?.type === 'tool-call') {
-      lastToolCallId = part.toolCallId;
-      break;
-    }
-  }
-  return (
-    toolName === 'code_interpreter' &&
-    status?.type === 'complete' &&
-    !content.some((part) => part.type === 'text' && part.text.trim()) &&
-    lastToolCallId === toolCallId
-  );
-}
-
-function standaloneCodeOutput({
-  toolName,
-  state,
-  resultView,
-  toolRecords,
-  toolCallId,
-}: Readonly<{
-  toolName: string;
-  state: ActivityState;
-  resultView: ReactNode;
-  toolRecords: unknown[];
-  toolCallId: string;
-}>): ReactNode {
-  if (toolName !== 'code_interpreter' || state !== 'done' || resultView) return null;
-  const record = inputOf(toolRecords.find((entry) => toolId(entry) === toolCallId));
-  const output = record?.output;
-  if (typeof output !== 'string' || !output.trim()) return null;
-  if (Array.isArray(record?.artifacts) && record.artifacts.length) return null;
-  return <pre className={styles.vizFallback}>{output}</pre>;
-}
-
 function ToolResult({
   toolName,
   toolCallId,
@@ -1321,7 +1259,7 @@ function ToolResult({
 }: Readonly<ToolCallMessagePartProps>) {
   const t = useLanguage();
   const queryClient = useQueryClient();
-  const { id, status, content } = useAuiState((state) => state.message);
+  const { id, status } = useAuiState((state) => state.message);
   const key = stepKey(id, toolCallId);
   const nodes = useContext(SurfaceIndexContext).get(key);
   const readOnly = useContext(TranscriptReadOnlyContext);
@@ -1373,10 +1311,9 @@ function ToolResult({
       ? Boolean(nodes?.length)
       : state === 'done' && Boolean(visualization || nodes?.length));
   const locked = streamingSurface && !nodes?.every(localPreviewNode);
-  const resultView = (
+  return (
     <ToolResultBody
       toolName={toolName}
-      result={result}
       input={input}
       t={t}
       readOnly={readOnly}
@@ -1391,10 +1328,6 @@ function ToolResult({
       state={state}
     />
   );
-  if (isStandaloneCodeResult(toolName, status, content, toolCallId)) {
-    return standaloneCodeOutput({ toolName, state, resultView, toolRecords, toolCallId }) ?? resultView;
-  }
-  return resultView;
 }
 
 type TurnActivityProps = Pick<DataMessagePartProps<TurnObservationPart['data']>, 'id' | 'data'>;
@@ -1621,12 +1554,13 @@ function MessageMoreMenu({
   onShowSources: () => void;
   t: Translate;
 }>) {
+  const more = t({ en: 'More actions', zh: '更多操作' });
   return (
     <Menu position={assistant ? 'bottom-start' : 'bottom-end'} onOpen={onOpen}>
       <Menu.Target>
-        <TurnActionButton aria-label={t({ en: 'More actions', zh: '更多操作' })} className={styles.moreAction}>
+        <IconButton label={more} tooltip={more} compact className={styles.moreAction}>
           <EllipsisIcon size={18} data-no-autosize />
-        </TurnActionButton>
+        </IconButton>
       </Menu.Target>
       <Menu.Dropdown
         className={`${styles.messageActionMenu} ${styles.turnMenu}`}
@@ -1695,13 +1629,13 @@ function MessageFeedbackMenu({
   return (
     <Menu position="bottom-start">
       <Menu.Target>
-        <TurnActionButton aria-label={feedback} aria-pressed={rating.accepted !== 'none'}>
+        <IconButton label={feedback} tooltip={feedback} compact aria-pressed={rating.accepted !== 'none'}>
           {rating.accepted === 'down' ? (
             <ThumbsDownIcon size={18} data-no-autosize />
           ) : (
             <ThumbsUpIcon size={18} data-no-autosize />
           )}
-        </TurnActionButton>
+        </IconButton>
       </Menu.Target>
       <Menu.Dropdown className={`${styles.messageActionMenu} ${styles.turnMenu}`}>
         <Menu.CheckboxItem
@@ -2148,18 +2082,7 @@ function useOrderedResponsePages() {
         const timing = steps.get(stepKey(id, part.toolCallId));
         if (toolState(part.result, part.isError, timing, status) !== 'done') return [];
         if (isSearchTool(part.toolName)) return searchSources(part.result);
-        const input = inputOf(part.args);
-        const saved = Array.isArray(record?.pages) ? record.pages : record?.results;
-        const urls = Array.isArray(input?.urls) ? input.urls : [input?.url];
-        let metadata: unknown;
-        if (Array.isArray(saved)) {
-          metadata = saved.filter((page) => inputOf(page)?.ok !== false);
-        } else if (record?.url) {
-          metadata = [record];
-        } else {
-          metadata = urls.map((url) => ({ url }));
-        }
-        return searchSources(metadata);
+        return readSources(inputOf(part.args), record);
       }),
     );
     return prioritizeCitedSources(pages, metadata?.custom);
@@ -2175,9 +2098,11 @@ type TraceCall = {
   caption: string;
   target: string;
   durationMs: number | undefined;
+  execution?: CodeExecution;
 };
 
 function runTitle(calls: TraceCall[], t: Translate): string {
+  if (calls.length === 1 && calls[0].name === 'arxiv_search') return pastVerbForTool('arxiv_search', t);
   const allWeb = calls.every((call) => call.web);
   if (allWeb) {
     const searches = calls.some((call) => call.web === 'search');
@@ -2210,7 +2135,7 @@ function describeRun(calls: TraceCall[], t: Translate): ToolRunView {
         zh: `${siteCount} 个网站`,
       }),
     );
-  } else if (calls.length > 1) {
+  } else if (calls.length > 1 && (calls[0].caption || calls.every((call) => isCodeTool(call.name)))) {
     detailParts.push(t({ en: `${calls.length} steps`, zh: `${calls.length} 个步骤` }));
   }
   const duration = formatDurationMs(sumDurations(calls.map((call) => call.durationMs)));
@@ -2240,42 +2165,14 @@ function describeRun(calls: TraceCall[], t: Translate): ToolRunView {
             : pastVerbForTool(call.name, t)),
         target: call.caption === call.target ? '' : call.target,
         meta: meta.join(' · '),
+        execution: call.execution,
       };
     }),
   };
 }
 
-const ToolRuns = createContext<ReadonlyMap<string, ToolRunView>>(new Map());
-
-function traceReadData(input: Record<string, JsonValue> | undefined): {
-  sites: Set<string>;
-  pageCount: number;
-} {
-  const sites = new Set<string>();
-  const urls = Array.isArray(input?.urls) ? input.urls : [input?.url];
-  let pageCount = 0;
-  for (const url of urls) {
-    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) continue;
-    const host = hostOf(url);
-    if (host) sites.add(host);
-    pageCount += 1;
-  }
-  return { sites, pageCount: Math.max(pageCount, 1) };
-}
-
-function traceWebData(
-  web: ReturnType<typeof webActivityKind>,
-  result: unknown,
-  input: Record<string, JsonValue> | undefined,
-): { sites: Set<string>; pageCount: number } | null {
-  if (web === 'search') {
-    const sites = new Set<string>();
-    for (const page of searchSources(result)) if (page.host) sites.add(page.host);
-    return sites.size ? { sites, pageCount: 0 } : null;
-  }
-  if (web === 'read') return traceReadData(input);
-  return { sites: new Set<string>(), pageCount: 0 };
-}
+type ToolDisplay = ToolRunView | CodeExecution;
+const ToolRuns = createContext<ReadonlyMap<string, ToolDisplay>>(new Map());
 
 function traceCallForPart({
   part,
@@ -2293,38 +2190,42 @@ function traceCallForPart({
   surfaces: ReadonlyMap<string, unknown[]>;
   previews: ReadonlySet<string>;
   recordsById: ReadonlyMap<string, Record<string, JsonValue> | undefined>;
-}>): TraceCall | 'break' | null {
+}>): TraceCall | null {
   const name = part.toolName;
   const key = stepKey(id, part.toolCallId);
+  const timing = steps.get(key);
   const state = displayedToolState(
     name,
     part.args,
     part.result,
     part.isError,
-    steps.get(key),
+    timing,
     status,
     surfaces.has(key) && !previews.has(key),
   );
-  if (state !== 'done') return 'break';
+  if (state !== 'done') return null;
   const record = recordsById.get(part.toolCallId);
-  const input = inputOf(part.args) ?? record;
+  const input = inputOf(part.args);
   const web = webActivityKind(name);
-  const webData = traceWebData(web, part.result, input);
-  if (!webData) return null;
-  const target =
-    web || name === 'read_attachment' || name === 'Read' || name === 'read_file'
-      ? toolTargetOf(name, input)
-      : '';
-  const durationMs = typeof record?.durationMs === 'number' ? record.durationMs : undefined;
+  const pages = web === 'read' ? readSources(input, record) : web ? searchSources(part.result) : [];
+  if (web && !pages.length) return null;
+  const sites = new Set(pages.map((page) => page.host));
+  let target = '';
+  if (web === 'read') target = [...sites].join(', ');
+  else if (web || name === 'read_attachment' || name === 'Read' || name === 'read_file') {
+    target = toolTargetOf(name, input ?? record);
+  }
+  const durationMs = typeof record?.durationMs === 'number' ? record.durationMs : timing?.durationMs;
   return {
     id: part.toolCallId,
     name,
     web,
-    sites: webData.sites,
-    pageCount: webData.pageCount,
+    sites,
+    pageCount: pages.length,
     target,
     durationMs,
     caption: activityCaption(record),
+    execution: name === 'code_interpreter' ? codeExecution(input, part.result) : undefined,
   };
 }
 
@@ -2345,10 +2246,10 @@ function traceStepForPart({
   if (part.type !== 'tool-call') {
     return part.type === 'text' && part.text.trim() ? 'flush' : 'skip';
   }
+  if (INTERNAL_TOOLS.has(part.toolName)) return 'skip';
   if (TOOL_RUN_CARD_EXCLUDED.has(part.toolName)) return 'flush';
   const standalone = part.toolName === 'read_attachment';
   const call = traceCallForPart({ part, ...context });
-  if (call === 'break') return 'flush';
   if (!call) return standalone ? 'flush' : 'skip';
   return { call, standalone };
 }
@@ -2364,8 +2265,15 @@ function useToolRuns() {
   const surfaces = useContext(SurfaceIndexContext);
   const previews = useContext(StreamingSurfaceContext);
   return useMemo(() => {
-    const runs = new Map<string, ToolRunView>();
-    if (readOnly || status?.type === 'incomplete') return runs;
+    const runs = new Map<string, ToolDisplay>();
+    const resultsOnly = readOnly || status?.type === 'incomplete';
+    // When the console is the entire reply, leave its final result in view.
+    const finalTool =
+      status?.type === 'complete' && !content.some((part) => part.type === 'text' && part.text.trim())
+        ? [...content].reverse().find(
+            (part) => part.type === 'tool-call' && !INTERNAL_TOOLS.has(part.toolName),
+          )
+        : undefined;
     let calls: TraceCall[] = [];
     const flush = () => {
       if (calls.length) runs.set(calls[0].id, describeRun(calls, t));
@@ -2374,12 +2282,18 @@ function useToolRuns() {
     const recordsById = new Map(records.map((record) => [toolId(record), inputOf(record)]));
     const context = { id, status, steps, surfaces, previews, recordsById };
     for (const part of content) {
+      if (resultsOnly && (part.type !== 'tool-call' || part.toolName !== 'code_interpreter')) continue;
       const step = traceStepForPart({ part, ...context });
       if (step === 'flush') {
         flush();
         continue;
       }
       if (step === 'skip') continue;
+      if (resultsOnly || (part === finalTool && step.call.execution)) {
+        flush();
+        if (step.call.execution) runs.set(step.call.id, step.call.execution);
+        continue;
+      }
       if (step.standalone) {
         flush();
         runs.set(step.call.id, describeRun([step.call], t));
@@ -2419,7 +2333,7 @@ function executionNotice({
   if (hasResults) {
     return t({
       en: 'Some steps did not finish. Available results are shown.',
-      zh: '部分步骤未完成，已保留可用结果。',
+      zh: '部分步骤未完成，结果已保留。',
     });
   }
   if (issues.some((item) => item.outcome === 'stopped')) {
@@ -2437,9 +2351,7 @@ function executionNotice({
   });
 }
 
-// Keep execution metadata local to this answer. Only an incomplete-work notice
-// and retry action stay public; step names, arguments, diagnostics and raw
-// output are never listed in the transcript.
+// Combine incomplete steps into one notice without exposing diagnostics.
 function ExecutionHistory() {
   const t = useLanguage();
   const { content, id, status, metadata } = useAuiState((state) => state.message);
@@ -2449,7 +2361,7 @@ function ExecutionHistory() {
   const last = useAuiState((state) => state.thread.messages.at(-1)?.id === state.message.id);
   const surfaces = useContext(SurfaceIndexContext);
   const previews = useContext(StreamingSurfaceContext);
-  const running = status?.type === 'running';
+  if (status?.type === 'running') return null;
   const byId = new Map(records.map((record) => [toolId(record), inputOf(record)]));
   const history = content.flatMap<{
     outcome: ActivityState | 'empty' | 'partial';
@@ -2457,12 +2369,7 @@ function ExecutionHistory() {
   }>((part) => {
     if (part.type !== 'tool-call') return [];
     const name = part.toolName;
-    if (
-      ['get_connector_spec', 'get_ui_contract', 'search_connectors', 'read_tool_result'].includes(
-        name,
-      )
-    )
-      return [];
+    if (INTERNAL_TOOLS.has(name)) return [];
     const key = stepKey(id, part.toolCallId);
     const state = displayedToolState(
       name,
@@ -2490,7 +2397,7 @@ function ExecutionHistory() {
   });
   if (!history.length) return null;
   const issues = history.filter((item) => item.outcome !== 'done' && item.outcome !== 'running');
-  if (running || !issues.length) return null;
+  if (!issues.length) return null;
   const hasResults = history.some((item) => item.outcome === 'done' || item.outcome === 'partial');
   const webOnly = history.every((item) => item.web);
   const retry =

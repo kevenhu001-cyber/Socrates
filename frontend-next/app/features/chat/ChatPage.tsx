@@ -295,8 +295,8 @@ function HomeTitle({ signedIn = false }: Readonly<{ signedIn?: boolean }>) {
   const mode = useChatOptions((state) => state.mode);
   const invitation =
     signedIn && mode === 'tutor'
-      ? t({ en: 'What can I help you learn?', zh: '我能帮你学些什么？' })
-      : t({ en: 'What can I help with?', zh: '我能帮你做什么？' });
+      ? t({ en: 'What would you like to learn?', zh: '今天想学点什么？' })
+      : t({ en: 'What would you like to talk about?', zh: '今天想聊点什么？' });
   return (
     <div className={styles.homeGreeting}>
       <Typography.Heading
@@ -487,8 +487,9 @@ function ThreadHeader({
           <Typography.Heading level={1} className={styles.threadTitle}>
             <Menu position="bottom-start" width={244}>
               <Menu.Target>
-                <button
-                  type="button"
+                <HeroButton
+                  variant="ghost"
+                  size="sm"
                   className={styles.threadTitleButton}
                   aria-label={titleOptionsLabel}
                 >
@@ -500,7 +501,7 @@ function ThreadHeader({
                     </Suspense>
                   </span>
                   <ChevronDownIcon size={16} aria-hidden />
-                </button>
+                </HeroButton>
               </Menu.Target>
               <Menu.Dropdown className={styles.messageActionMenu} data-conversation-menu>
                 <Menu.Item
@@ -1902,6 +1903,7 @@ function ConversationComposer({
   const lineProbe = useRef<HTMLDivElement | null>(null);
   const inlineEditorWidth = useRef(0);
   const [multilineDraft, setMultilineDraft] = useState(false);
+  const [pointerFocus, setPointerFocus] = useState(false);
   const [composerExpanded, setComposerExpanded] = useState(false);
   useEffect(() => {
     if (!multilineDraft) setComposerExpanded(false);
@@ -2147,6 +2149,9 @@ function ConversationComposer({
           <ComposerPrimitive.Root
             className={styles.composer}
             data-composer-root
+            data-pointer-focus={pointerFocus || undefined}
+            onPointerDownCapture={() => setPointerFocus(true)}
+            onBlurCapture={() => setPointerFocus(false)}
             data-home={home || undefined}
             ref={root}
             data-draft={Boolean(draft.trim() || attachmentCount) || undefined}

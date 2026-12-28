@@ -22,7 +22,7 @@ import block from './codeBlock.module.css';
 // https://ui.shadcn.com/docs/components/radix/code-block
 hljs.registerLanguage('powershell', powershell);
 
-type CodeBlockProps = { language?: string; code: string; label?: string };
+type CodeBlockProps = { language?: string; code: string; label?: string; showRun?: boolean };
 
 type CopyStatus = ReturnType<typeof useCopyFeedback>['status'];
 
@@ -77,7 +77,12 @@ function codeLanguageLabel(language?: string) {
   return language.charAt(0).toUpperCase() + language.slice(1);
 }
 
-export function CodeBlockHeader({ language, code, label: title }: Readonly<CodeBlockProps>) {
+export function CodeBlockHeader({
+  language,
+  code,
+  label: title,
+  showRun = true,
+}: Readonly<CodeBlockProps>) {
   const t = useLanguage();
   const [wrap, setWrap] = useState(false);
   const wrapLabel = t({ en: 'Enable word wrap', zh: '启用自动换行' });
@@ -124,7 +129,7 @@ export function CodeBlockHeader({ language, code, label: title }: Readonly<CodeB
         >
           <CopyStatusIcon size={20} />
         </IconButton>
-        {runnable && (
+        {showRun && runnable && (
           <button
             type="button"
             className={`${styles.codeAction} ${styles.codeRunAction}`}
@@ -151,10 +156,10 @@ export function HighlightedCode({ language, code }: Readonly<{ language: string;
   return <code className={block.syntax} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-export default function CodeBlock({ code, language, label }: Readonly<CodeBlockProps>) {
+export default function CodeBlock({ code, language, label, showRun }: Readonly<CodeBlockProps>) {
   return (
     <div className={block.frame} data-slot="code-block">
-      <CodeBlockHeader code={code} language={language} label={label} />
+      <CodeBlockHeader code={code} language={language} label={label} showRun={showRun} />
       <pre className={block.output} data-slot="code-block-content">
         <HighlightedCode code={code} language={language ?? ''} />
       </pre>

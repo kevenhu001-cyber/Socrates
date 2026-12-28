@@ -1,3 +1,4 @@
+import { Link as HeroLink } from '@heroui/react/link';
 import { Modal } from '../../ui/Modal';
 import {
   createContext,
@@ -258,9 +259,9 @@ function FileTile({ file, alt }: { file: ConversationFile; alt?: string }) {
             {contents}
           </button>
           <ActionHint label={download}>
-            <a className={styles.download} {...downloadProps}>
+            <HeroLink className={styles.download} {...downloadProps}>
               <DownloadIcon size={18} />
-            </a>
+            </HeroLink>
           </ActionHint>
         </>
       ) : (
@@ -344,9 +345,9 @@ function LocalAttachment({ attachment }: { attachment: StoredAttachment }) {
         <img src={src} alt={name} loading="lazy" decoding="async" />
       </button>
       <ActionHint label={download}>
-        <a className={styles.download} href={src} download={name} aria-label={download}>
+        <HeroLink className={styles.download} href={src} download={name} aria-label={download}>
           <DownloadIcon size={18} />
-        </a>
+        </HeroLink>
       </ActionHint>
       {!gallery && (
         <Modal

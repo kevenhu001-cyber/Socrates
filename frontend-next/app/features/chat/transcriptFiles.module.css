@@ -13,13 +13,18 @@
   margin-block: 0 0.5rem;
   margin-inline-start: auto;
 }
-/* Several generated files share one quiet panel instead of stacking a tower
-   of separate cards; each row still previews and downloads on its own. */
+/* Group generated files on a single surface with independent row actions. */
+.files:not([data-user]) {
+  margin-block: 1rem 0.5rem;
+}
+.files:not([data-user]) > .tile:not([data-attachment-image]) {
+  border-color: var(--border);
+}
 .files[data-grouped] {
   gap: 0;
   overflow: hidden;
-  border: 0;
-  border-radius: var(--radius-xl);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
   background: var(--surface);
 }
 .files[data-grouped] .tile {
@@ -29,7 +34,7 @@
   background: transparent;
 }
 .files[data-grouped] .tile + .tile {
-  border-block-start: 0;
+  border-block-start: 1px solid var(--separator);
 }
 .files[data-grouped] .tile .open {
   border-radius: 0;
@@ -53,10 +58,20 @@
 }
 
 .tile .open {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   text-align: start;
   padding-inline-end: 0.25rem;
   background: transparent;
+}
+.files:not([data-user]) .tile:not([data-attachment-image]) .open {
+  min-height: 3.75rem;
+  padding-block: 0.5rem;
+}
+.files:not([data-user]) .open strong + span {
+  font-size: 0.75rem;
+  line-height: 1.375;
+  color: var(--muted);
 }
 /* Keep identifying chapter/version text visible without growing an unbounded card. */
 .fileTitle,
@@ -94,9 +109,6 @@
   transition:
     opacity 150ms var(--ease-out),
     background-color 150ms;
-}
-.files:not([data-user]) .tile:not([data-attachment-image]) :is(.download, .downloadGlyph) {
-  color: var(--foreground);
 }
 .tile .download:is(:hover, :focus-visible),
 .tile .open[download]:is(:hover, :focus-visible) .downloadGlyph {

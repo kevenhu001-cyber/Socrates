@@ -1461,10 +1461,10 @@ test('conversation prose and message actions use the production reading system',
   const assistantBox = await assistant.boundingBox();
   expect(Math.round(column!.width)).toBe(768);
   await expect(transcript).toHaveCSS('padding-top', '32px');
-  /* Bubble tokens come from the active scheme and keep AA contrast; geometry
-     stays compact and right-aligned inside the reading column. */
-  const bubbleFill = await cssVarColor(page, '--default');
-  const bubbleInk = await cssVarColor(page, '--foreground');
+  /* DESIGN.md specifies the tinted user bubble in each scheme. Verify
+     its actual foreground and background as well as their contrast. */
+  const bubbleFill = 'rgb(23, 62, 118)';
+  const bubbleInk = 'rgb(246, 250, 254)';
   await expect(bubble).toHaveCSS('background-color', bubbleFill);
   await expect(bubble).toHaveCSS('color', bubbleInk);
   expect(await contrastRatio(page, bubbleFill, bubbleInk)).toBeGreaterThanOrEqual(4.5);
@@ -1718,11 +1718,11 @@ test('conversation prose and message actions use the production reading system',
     path: testInfo.outputPath('transcript-dark.png'),
     animations: 'disabled',
   });
-  /* Light scheme uses the same semantic bubble roles. */
+  /* Light scheme uses the corresponding pale blue. */
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  const lightBubble = await cssVarColor(page, '--default');
-  const lightBubbleInk = await cssVarColor(page, '--foreground');
+  const lightBubble = 'rgb(232, 243, 254)';
+  const lightBubbleInk = 'rgb(12, 39, 74)';
   await expect(bubble).toHaveCSS('background-color', lightBubble);
   await expect(bubble).toHaveCSS('color', lightBubbleInk);
   expect(await contrastRatio(page, lightBubble, lightBubbleInk)).toBeGreaterThanOrEqual(4.5);
@@ -2543,7 +2543,9 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
   const tools = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(tools).toBeInViewport();
-  expectTouchTarget(await tools.getByRole('menuitem').first().boundingBox());
+  const firstTool = tools.getByRole('menuitem').first();
+  await firstTool.scrollIntoViewIfNeeded();
+  expectTouchTarget(await firstTool.boundingBox());
   await page.keyboard.press('Escape');
   await expect(tools).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -3259,6 +3261,7 @@ test('short tool bursts replace the current action and preserve sources', async 
   expect(await slot!.evaluate((node) => node.isConnected)).toBe(true);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-next-done')));
   await expect(activity).toHaveText('Searching the web');
+  await expect(assistant.locator('[data-tool-run-trace]:visible')).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-first-failure')));
   await expect(activity).toHaveCount(0);
   await expect(assistant.getByText('private first failure')).toHaveCount(0);
@@ -3403,10 +3406,18 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await page.reload();
   await expect(sources).toBeVisible();
   await sources.click();
-  const sourceTitleBox = await mdn.getByText('MDN', { exact: true }).boundingBox();
-  const sourceHostBox = await mdn.getByText('developer.mozilla.org', { exact: true }).boundingBox();
-  expect(Math.abs((sourceTitleBox?.x ?? 0) - (sourceHostBox?.x ?? 1))).toBeLessThanOrEqual(1);
-  expect(sourceHostBox?.y ?? 0).toBeGreaterThan((sourceTitleBox?.y ?? 0) + 8);
+  // Measure both labels in the same frame while the popover scales into view.
+  await expect(mdn).toBeVisible();
+  const [sourceTitleBox, sourceHostBox] = await mdn
+    .getByText(/^(MDN|developer\.mozilla\.org)$/)
+    .evaluateAll((labels) =>
+      labels.map((label) => {
+        const { x, y } = label.getBoundingClientRect();
+        return { x, y };
+      }),
+    );
+  expect(Math.abs(sourceTitleBox.x - sourceHostBox.x)).toBeLessThanOrEqual(1);
+  expect(sourceHostBox.y).toBeGreaterThan(sourceTitleBox.y + 8);
   await sources.click();
   await page.setViewportSize({ width: 390, height: 844 });
 
@@ -3429,6 +3440,10 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await expect(page.getByRole('menu', { name: 'Conversation options' })).toBeHidden();
   const settings = page.getByRole('button', { name: /Reasoning effort: Auto/ });
   await settings.click();
+  await page
+    .getByRole('dialog', { name: 'Model selection' })
+    .getByRole('button', { name: 'Reasoning effort Auto' })
+    .click();
   await expect(effortLevel(page, 'Auto')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(settings).toBeFocused();
@@ -3478,14 +3493,22 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await page.screenshot({ path: testInfo.outputPath('activity-zh.png'), animations: 'disabled' });
   await page.setViewportSize({ width: 320, height: 568 });
   const options = page.getByRole('button', { name: '对话选项' });
-  const share = page.getByRole('button', { name: '分享此对话' });
-  await expect
-    .poll(
-      async () =>
-        (await share.boundingBox())!.x -
-        (await options.evaluate((el) => el.getBoundingClientRect().right)),
-    )
-    .toBeGreaterThanOrEqual(0);
+  await expect(options).toBeInViewport({ ratio: 1 });
+  const controls = await page.locator('[data-thread-actions] button:visible').evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const { left, right } = button.getBoundingClientRect();
+      return { left, right };
+    }),
+  );
+  expect(controls.length).toBeGreaterThanOrEqual(2);
+  for (const [i, control] of controls.entries()) {
+    if (i > 0) expect(control.left).toBeGreaterThanOrEqual(controls[i - 1].right);
+    expect(control.right).toBeLessThanOrEqual(320);
+  }
+  await options.click();
+  await expect(page.getByRole('menuitem', { name: '分享此对话' })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(options).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('chat-320.png'), animations: 'disabled' });
   expect(errors).toEqual([]);
 });
@@ -3573,11 +3596,20 @@ test('tool summaries follow their paragraphs and preview only the referenced upl
   ]);
   const thumbnail = traces.first().getByRole('button', { name: '预览 chart.png' });
   await expect(thumbnail.locator('img')).toBeVisible();
-  await expect(traces.last().getByRole('button')).toHaveCount(0);
+  const calculation = traces.last().getByRole('button', { name: '计算两点间的平均速度' });
+  await expect(calculation).toHaveAttribute('aria-expanded', 'false');
+  await expect(traces.last()).not.toContainText('print(');
   await page.screenshot({
     path: testInfo.outputPath('inline-tools-phone.png'),
     animations: 'disabled',
   });
+  await calculation.press('Enter');
+  await expect(traces.last().locator('[data-slot="code-block-content"]')).toHaveText('print(6/2)');
+  const result = traces.last().getByText('3', { exact: true });
+  await expect(result).toBeVisible();
+  await calculation.press('Enter');
+  await expect(result).toBeHidden();
+  await expect(calculation).toBeFocused();
   await thumbnail.click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -3646,6 +3678,48 @@ test('saved execution captions describe code and search without exposing code', 
   await trace.getByRole('button').click();
   await expect(trace.getByRole('listitem').last()).toContainText('核对月球轨道参数');
   await expect(trace).not.toContainText('print(');
+  const code = trace.getByRole('listitem').first();
+  await code.getByRole('button').click();
+  await expect(code.locator('[data-slot="code-block-content"]')).toHaveText(
+    'print((405500-363300)/(405500+363300))',
+  );
+  await expect(code.getByText('0.05489')).toBeVisible();
+  await expect(code.getByRole('button', { name: '运行代码' })).toHaveCount(0);
+});
+
+test('a code-only reply keeps its result visible and wraps long lines on a phone', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 320, height: 720 });
+  const code = 'print(6 / 2)  # ' + 'long comment '.repeat(12);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Calculation',
+        messages: [
+          { id: 'question', role: 'user', rawText: 'Calculate 6 / 2.' },
+          {
+            id: 'result',
+            role: 'assistant',
+            rawText: '',
+            toolCalls: [
+              { id: 'calc', name: 'code_interpreter', status: 'completed', input: { code }, output: '3' },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/chat/' + richId);
+  const panel = page.locator('[data-execution-panel]');
+  await expect(panel.getByText('3', { exact: true })).toBeVisible();
+  const wrap = panel.getByRole('button', { name: 'Enable word wrap' });
+  await wrap.click();
+  await expect(wrap).toHaveAttribute('aria-pressed', 'true');
+  const source = panel.locator('[data-slot="code-block-content"]');
+  await expect(source).toHaveText(code);
+  expect(await source.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await expect(panel.getByRole('button', { name: 'Copy code' })).toBeVisible();
 });
 
 test('completed tool work settles into one quiet inline trace', async ({ page }, testInfo) => {
@@ -3704,7 +3778,7 @@ test('completed tool work settles into one quiet inline trace', async ({ page },
   await expect(trace).toBeVisible();
   await expect(trace).toHaveCSS('border-top-width', '0px');
   await expect(trace).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  const trigger = trace.getByRole('button');
+  const trigger = trace.getByRole('button', { name: /Used 3 tools/ });
   await expect(trigger).toHaveCSS('border-top-width', '0px');
   await expect(trigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   expect((await trace.boundingBox())!.height).toBeLessThan(40);
@@ -3740,6 +3814,11 @@ test('completed tool work settles into one quiet inline trace', async ({ page },
     path: testInfo.outputPath('tool-trace-phone.png'),
     animations: 'disabled',
   });
+  const codeStep = trace.getByRole('button', { name: /Ran code/ });
+  expectTouchTarget(await codeStep.boundingBox());
+  await codeStep.click();
+  await expect(trace.getByText('Output', { exact: true })).toBeVisible();
+  await expect(trace.getByText('1', { exact: true })).toBeVisible();
   await page.evaluate(() =>
     localStorage.setItem(
       'socrates-web-preferences',
@@ -4085,6 +4164,10 @@ test('sources open on the first click after search progress disappears', async (
   await sources.click();
   await expect(sources).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
+  await sources.press('Tab');
+  await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(sources).toBeFocused();
   await sources.press('Enter');
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
   await expect(sources).toBeFocused();
@@ -9336,9 +9419,11 @@ test('execution files preview from live and saved code tool output', async ({ pa
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Run a snippet.');
   await composer.press('Enter');
-  await expect(page.getByRole('button', { name: /Ran code/ })).toHaveCount(0);
   const files = page.getByRole('region', { name: 'Execution files' });
   await expect(files).toBeVisible();
+  const execution = page.getByRole('button', { name: /Ran code/ });
+  await expect(execution).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('[data-execution-panel]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'View activity' })).toHaveCount(0);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -9351,8 +9436,13 @@ test('execution files preview from live and saved code tool output', async ({ pa
       });
   }
   await page.setViewportSize({ width: 1280, height: 844 });
-  await expect(page.getByText('print(1)', { exact: true })).toHaveCount(1);
+  await execution.click();
+  const source = page.locator('[data-execution-panel] [data-slot="code-block-content"]');
+  await expect(source).toHaveCount(1);
+  await expect(source).toHaveText('print(1)');
   await expect(page.getByText('First output One warning', { exact: true })).toHaveCount(1);
+  await execution.click();
+  await expect(source).toBeHidden();
   await expect(files).toContainText('report.html');
   await expect(files).toContainText('values.csv');
   await expect(files).toContainText('notes.md');

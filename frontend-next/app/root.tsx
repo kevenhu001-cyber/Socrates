@@ -2,9 +2,8 @@ import './heroui.css';
 import './theme.css';
 import './styles.css';
 
-import { Button } from '@heroui/react/button';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   Links,
   Meta,
@@ -159,7 +158,9 @@ export function Layout({ children }: Readonly<{ children: ReactNode }>) {
       </head>
       <body>
         <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-        <CookieConsent />
+        <Suspense fallback={null}>
+          <CookieConsent />
+        </Suspense>
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -168,6 +169,8 @@ export function Layout({ children }: Readonly<{ children: ReactNode }>) {
 }
 
 const COOKIE_CONSENT_KEY = 'socrates-cookie-consent';
+// Only the first visit needs these controls in the boot document.
+const Button = lazy(() => import('@heroui/react/button').then(({ Button }) => ({ default: Button })));
 
 /** First-visit consent banner. The choice is recorded on this device; the
  *  app itself only uses essential storage, so "essential only" and
@@ -275,10 +278,15 @@ export function ErrorBoundary() {
           className="flex items-center flex-wrap"
           style={{ gap: '0.75rem', marginTop: '0.5rem' }}
         >
-          {/* Reloading keeps the requested route and the persisted composer draft. */}
-          <Button variant="primary" size="md" onPress={() => window.location.reload()}>
+          {/* Use the boot document's HeroUI stylesheet so reload still works
+              if the interactive component bundle itself failed to load. */}
+          <button
+            type="button"
+            className="button button--md button--primary"
+            onClick={() => window.location.reload()}
+          >
             {t({ en: 'Try again', zh: '重试' })}
-          </Button>
+          </button>
           <a href="/">{t({ en: 'Back to Socrates', zh: '返回 Socrates' })}</a>
         </div>
       </div>

@@ -22,6 +22,10 @@
   line-height: 1.55;
   white-space: pre;
 }
+.frame [data-wrap] + .output {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .syntax :global(:is(.hljs-comment, .hljs-quote)) {
   color: var(--sc-code-comment);
   font-style: italic;

@@ -187,10 +187,7 @@
   padding: var(--sc-view-gutter);
 }
 
-/* The invitation reads as a quiet 32px regular line, as in the reference. */
 .homeGreeting {
-  --greeting-size: 2rem;
-  --greeting-leading: 1.2;
   position: relative;
   display: flex;
   align-items: center;
@@ -216,11 +213,11 @@
   max-width: 100%;
   margin: 0;
   text-align: center;
-  font-size: 24px;
-  line-height: 28.8px;
-  letter-spacing: normal;
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  line-height: 1.3125;
+  letter-spacing: -0.025em;
   font-family: var(--font-sans);
-  font-weight: 400;
+  font-weight: 500;
   color: var(--foreground);
   text-wrap: balance;
 }

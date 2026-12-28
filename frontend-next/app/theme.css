@@ -111,10 +111,7 @@
   }
 }
 
-/* Secondary and tertiary ink follow the conversational reference: sidebar
-   rows and inactive chrome sit one step under primary ink, group labels and
-   the account row two. The send disc keeps the reference's measured accent
-   blue in both schemes (44,103,197), dimmed to half opacity while disabled. */
+/* Secondary and tertiary ink for navigation and inactive controls. */
 :root[data-theme='light'] {
   --sc-text-secondary: #5d5d5d;
   --sc-text-tertiary: #8f8f8f;
@@ -128,10 +125,6 @@
   --sc-text-tertiary: #afafaf;
   --sc-row-fill: rgb(255 255 255 / 10%);
   --sc-row-fill-hover: rgb(255 255 255 / 10%);
-}
-
-:root {
-  --sc-send-accent: #2c67c5;
 }
 
 /* Data-viz series and syntax highlighting use scheme-specific colors. */
