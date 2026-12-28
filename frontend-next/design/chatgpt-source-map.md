@@ -116,8 +116,9 @@ Ported and verified with computed-style measurements at 390px and 1280px:
   Title sm 14/20 · md 16/25 · lg 22/28 (= card-title) · xl 28/39 · 2xl 36/48 · 3xl 48/58.
 - Transcript: assistant markdown body line-height corrected 22px → 1.625 (16/26 as measured);
   user bubble geometry aligned — max-width 70%, padding 10px 16px, radius 22px, line-height 1.625.
-  Bubble color stays neutral per DESIGN.md ("Align user messages to the end on the neutral
-  default surface") — the reference's blue tint is its accent-personalization layer.
+  Bubble color now matches the reference accent tint: `#e8f3fe` / `#0c274a` in light, and
+  `rgb(23 62 118)` / `rgb(246 250 254)` in dark (2026-12-28 full color-alignment pass;
+  the earlier neutral-surface deviation is retired).
 - Buttons: `.button--primary` now inverts the canvas (#0d0d0d light / white dark, 80%/90%
   hover/press steps) instead of the blue accent — matches both DESIGN.md and the reference.
   `.button--secondary` foreground neutralized to default ink (#f3f3f3/#0d0d0d as measured).
@@ -142,8 +143,8 @@ Send button (both states measured):
   #2c67c5 at root level even though the inline `@layer theme` bootstrap seeds monochrome
   (#000 light/#fff dark) — the unlayered app CSS wins the cascade. The blue accent layer is
   this build's effective default (whether consumer-universal or codex-flavored is not
-  fully resolved; user decision 2026-12-28: port the blue send button only, keep the
-  user bubble neutral per DESIGN.md).
+  fully resolved; user decision 2026-12-28: port the blue send button and the accent
+  user bubble).
 
 Map canvas (module ZDRB + consumers AaHX/cELB/TdDl):
 - inline embed: `rounded-3xl` (~20-24px), `overflow-hidden`, `bg-surface-secondary` backdrop
@@ -188,6 +189,5 @@ text pill; model-facing schema guidance updated to match. Verified in storybook:
 thumb 64px/radius-10px, title 14px w500, meta 14px `#5d5d5d`.
 
 Chrome alignment this round: light canvas `#fcfcfc` (measured body color); sidebar is
-seamless with the canvas (no rail border — measured 0px); dark user bubble corrected to
-the bootstrap composite `#2f2f2f` (the shared default token is one step lighter than
-the reference's rgb(50 50 50 / 85%) over the dark canvas).
+seamless with the canvas (no rail border — measured 0px). The dark user bubble now uses
+the reference's measured blue `rgb(23 62 118)` (2026-12-28).

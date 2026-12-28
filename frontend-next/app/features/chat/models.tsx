@@ -23,6 +23,7 @@ import {
   GearIcon,
   ImageIcon,
   SearchIcon,
+  ThinkingIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 import menuStyles from './composerMenus.module.css';
@@ -723,6 +724,7 @@ function ModelTrigger({
         render={(attributes) => <button {...attributes} title={triggerTitle} />}
       >
         <span className={styles.composerModelText}>
+          <ThinkingIcon size={20} aria-hidden />
           <span className={styles.composerModelName}>{modelTitle}</span>
           <span className={styles.composerModelMode}>{triggerEffort}</span>
         </span>

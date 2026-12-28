@@ -25,6 +25,11 @@
   .threadActions button {
     color: var(--chat-ink);
   }
+  /* Empty home: the top-right glyphs sit one ink step down, like the reference. */
+  .threadHeader:not(:has(.threadTitle)) .threadActions button {
+    color: var(--sc-text-tertiary);
+    --button-fg: var(--sc-text-tertiary);
+  }
   .threadActions button[aria-pressed='false'] {
     color: var(--muted);
   }
@@ -72,7 +77,12 @@
   inset-inline-end: 50%;
   translate: 50% calc(-100% - 1rem);
   z-index: calc(var(--sc-z-header) + var(--sc-z-sticky));
-  box-shadow: var(--surface-shadow);
+  border-radius: 9999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sc-text-secondary);
+  --button-fg: var(--sc-text-secondary);
+  --button-bg-hover: var(--fill-hover);
   transition:
     opacity 150ms var(--ease-out),
     transform 250ms var(--ease-smooth),

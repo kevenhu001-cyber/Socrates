@@ -127,7 +127,7 @@
   --sc-text-secondary: #cdcdcd;
   --sc-text-tertiary: #afafaf;
   --sc-row-fill: rgb(255 255 255 / 10%);
-  --sc-row-fill-hover: rgb(255 255 255 / 16%);
+  --sc-row-fill-hover: rgb(255 255 255 / 10%);
 }
 
 :root {

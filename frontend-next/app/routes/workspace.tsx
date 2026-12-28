@@ -50,7 +50,6 @@ import { RouterProvider as AriaRouterProvider } from 'react-aria-components';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import {
   changeMode,
-  HeaderModelSelector,
   normalizeRetiredDirective,
   ProfileAvatar,
   useChatOptions,
@@ -678,11 +677,6 @@ export default function Workspace() {
             >
               {homePage || activeThread ? <PanelIcon size={20} /> : <SidebarIcon size={20} />}
             </IconButton>
-            {homePage && (
-              <div className={styles.mobileModel}>
-                <HeaderModelSelector />
-              </div>
-            )}
             <MobileHeaderContent
               showSlot={
                 activeThread ||
@@ -923,7 +917,6 @@ function Navigation({
           >
             <MoreAppsIcon size={20} />
             <span>{t({ en: 'More', zh: '更多' })}</span>
-            {!collapsed && <ChevronRightIcon className={styles.navDisclosure} size={14} />}
           </button>
         </Menu.Target>
         <Menu.Dropdown className={styles.sidebarMenu} data-workspace-menu>
@@ -1868,7 +1861,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
           }
         >
           {label}
-          <ChevronRightIcon size={12} aria-hidden />
+          <ChevronDownIcon size={12} aria-hidden />
         </NavLink>
         <div
           className={['flex items-center flex-wrap', styles.sectionActions]
@@ -1926,6 +1919,22 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
         <SkeletonGroup aria-busy="true">
           <Skeleton />
         </SkeletonGroup>
+      )}
+      {projects.isSuccess && !items.length && (
+        <Typography.Paragraph
+          size="sm"
+          color="muted"
+          className={styles.recentEmpty}
+          style={{
+            marginTop: 4,
+            padding: '8px 10px',
+            fontSize: 14,
+            lineHeight: '20px',
+            color: 'var(--sc-text-tertiary)',
+          }}
+        >
+          {t({ en: 'No projects', zh: '没有项目' })}
+        </Typography.Paragraph>
       )}
       {projects.isError && (
         <HeroButton
@@ -2211,6 +2220,7 @@ function RecentConversations({
       >
         <p className={styles.sectionLabel}>
           {byProject ? label : t({ en: 'Recents', zh: '最近' })}
+          <ChevronDownIcon size={12} aria-hidden />
         </p>
         {user && (
           <div
