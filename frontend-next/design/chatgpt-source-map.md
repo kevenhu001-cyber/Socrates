@@ -1,10 +1,10 @@
 # ChatGPT frontend source extraction map
 
-Primary reference: `frontend/web-frontend-source` (decompiled ChatGPT web frontend, read-only).
+Sole reference: `frontend/web-frontend-source` (decompiled ChatGPT web frontend, read-only).
 Live replica: `python3 server/app.py` on 127.0.0.1:4173; reach it from containerized browsers
-through a host-forwarded proxy (see below). Figma frames in `design/figma-target-map.md` remain
-the secondary visual reference, mainly for app-widget internals (Pizzazz etc.) that are not in
-the decompiled source.
+through a host-forwarded proxy (see below). The earlier Figma mirror was retired on
+2026-12-28 — it captured Pizzazz app-widget internals rather than the native frontend,
+and the porting target is the native frontend alone.
 
 ## Measured ground truth (light theme, desktop 1280px)
 
@@ -166,3 +166,28 @@ forced-colors fallback.
 Still open: image lightbox, widget host inline/fullscreen mechanics, markdown table/code
 polish pass, radio-list visual verification fixture, entity side-panel architecture
 (reference opens entity details in a side panel, not a modal — architectural, not cosmetic).
+
+## Round 3 (2026-12-28): entity anatomy rebuilt on the source-native row
+
+Measured anatomy (modules RzWK hover card / t0R7 metadata / iNJb detail panel):
+- Inline entities are compact horizontal rows, never media mosaics: 64px square thumb
+  (`size-16`, rounded-xl, object-cover, `bg-text/10` placeholder), title one-line clamp
+  weight 500, meta one-line clamp `text-secondary`, gap-3. No card border/background.
+- Multiple photos never form a collage; the detail experience lays them out in a
+  horizontal snap strip (same idiom as the product carousel).
+- Detail panel: `ps-5 pe-6` padding, metadata rows `min-h-11 gap-4` at text-base
+  font-medium, action pills `h-7.5 px-4` with black/white inversion, sections
+  separated by `border-t`.
+- Map+list composite (AaHX) exists but is the expanded places experience — not how
+  inline entities render.
+
+Ported: entity inline rendering rewritten to the row anatomy (first image becomes the
+thumb, remaining images only appear in the expanded detail as a snap strip); the mosaic
+grid, media card chrome and circular score disc removed; badge is now a small neutral
+text pill; model-facing schema guidance updated to match. Verified in storybook:
+thumb 64px/radius-10px, title 14px w500, meta 14px `#5d5d5d`.
+
+Chrome alignment this round: light canvas `#fcfcfc` (measured body color); sidebar is
+seamless with the canvas (no rail border — measured 0px); dark user bubble corrected to
+the bootstrap composite `#2f2f2f` (the shared default token is one step lighter than
+the reference's rgb(50 50 50 / 85%) over the dark canvas).

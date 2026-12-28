@@ -77,7 +77,7 @@
   }
 
   :root[data-theme='light'] {
-    --background: #ffffff;
+    --background: #fcfcfc;
     --background-secondary: #e8e8e8;
     --foreground: #0d0d0d;
     --surface: #ffffff;

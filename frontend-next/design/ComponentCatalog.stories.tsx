@@ -43,6 +43,7 @@ import { FigureCard, FigureStatus } from '../app/features/chat/viz/FigureCard';
 import { ExpandableSurface } from '../app/features/chat/surface/ExpandableSurface';
 import { LiveSessionPin } from '../app/features/chat/surface/LiveSessionPin';
 import OpenUiView from '../app/features/chat/surface/openui/OpenUiView';
+import Surface from '../app/features/chat/surface/Surface';
 
 const meta = { title: 'Socrates/Component catalog' } satisfies Meta;
 export default meta;
@@ -378,4 +379,32 @@ export const OpenUiMediaCarousel: Story = {
       </div>
     );
   },
+};
+
+const entityFixture = JSON.stringify({
+  version: 1,
+  nodes: [
+    {
+      id: 'place',
+      type: 'entity',
+      title: 'Tartine Bakery',
+      subtitle: 'Bakery · $ · 4.6 (2,410)',
+      badge: '4.6',
+      images: [
+        { src: 'https://picsum.photos/seed/tartine1/640/640', alt: 'Tartine interior' },
+        { src: 'https://picsum.photos/seed/tartine2/640/640', alt: 'Morning buns' },
+        { src: 'https://picsum.photos/seed/tartine3/640/640', alt: 'Country bread' },
+      ],
+      actionLabel: 'Directions',
+      primary: true,
+    },
+  ],
+});
+
+export const EntityCard: Story = {
+  render: () => (
+    <div className="flex flex-col gap-4" style={{ maxWidth: '32rem' }}>
+      <Surface source={entityFixture} />
+    </div>
+  ),
 };

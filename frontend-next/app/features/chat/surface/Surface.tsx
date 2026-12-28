@@ -825,11 +825,44 @@ function EntityNode({
     !context.children.get(node.id)?.length
   )
     return null;
+  const compact = !context.expanded;
+  const leadImage = entityImages[0] ?? (imageUrl ? { src: imageUrl, alt: imageAlt } : null);
   return (
     <article
-      className={`${styles.surfaceEntity}${entityImages.length ? ` ${styles.surfaceEntityMedia}` : ''}`}
+      className={`${styles.surfaceEntity}${leadImage ? ` ${styles.surfaceEntityMedia}` : ''}`}
     >
-      {entityImages.length > 0 && (
+      {leadImage && compact && (
+        <div className={styles.surfaceEntityRow}>
+          <SurfaceImage
+            key={leadImage.src}
+            src={leadImage.src}
+            alt={leadImage.alt || imageAlt}
+            caption={'caption' in leadImage ? leadImage.caption || title || imageAlt : imageAlt}
+            entity
+          />
+          <div className={styles.surfaceEntityRowText}>
+            {title && (
+              <Typography.Paragraph className={styles.surfaceEntityTitle}>
+                <RichText inline text={title} />
+              </Typography.Paragraph>
+            )}
+            {subtitle && (
+              <Typography.Paragraph className={styles.surfaceEntitySubtitle}>
+                <RichText inline text={subtitle} />
+              </Typography.Paragraph>
+            )}
+          </div>
+          {badge && (
+            <span
+              className={`${styles.surfaceBadge} ${styles.surfaceEntityBadge}`}
+              data-tone={normalizeIntelligentUiTone(node.tone)}
+            >
+              <RichText inline text={badge} />
+            </span>
+          )}
+        </div>
+      )}
+      {!compact && entityImages.length > 0 && (
         <div className={styles.surfaceEntityGallery} data-count={entityImages.length}>
           {entityImages.map((image, index) => (
             <SurfaceImage
@@ -841,11 +874,11 @@ function EntityNode({
           ))}
         </div>
       )}
-      {!entityImages.length && imageUrl && (
+      {!compact && !entityImages.length && imageUrl && (
         <SurfaceImage key={imageUrl} src={imageUrl} alt={imageAlt} entity />
       )}
       <div className={styles.surfaceEntityBody}>
-        {(title || subtitle || badge) && (
+        {(title || subtitle || badge) && !(compact && leadImage) && (
           <div className={styles.surfaceEntityHead}>
             <div className={styles.surfaceEntityHeadText}>
               {title && (

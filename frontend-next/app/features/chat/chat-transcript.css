@@ -138,6 +138,13 @@
   white-space: pre-wrap;
 }
 
+/* The reference's neutral dark bubble composites to #2f2f2f over the dark
+   canvas (rgb(50 50 50 / 85%) in the theme bootstrap); the shared default
+   token is a step lighter, so the bubble carries its own dark value. */
+[data-theme='dark'] .userMessage {
+  background: #2f2f2f;
+}
+
 /* Ignore Markdown's inter-block whitespace while preserving typed line breaks. */
 .userMessage .markdown {
   line-height: inherit;

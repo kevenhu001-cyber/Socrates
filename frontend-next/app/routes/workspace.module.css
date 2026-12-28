@@ -136,7 +136,6 @@ html[data-show-grid='true'] .main {
   background: var(--background);
   inset-block: 0;
   height: 100dvh;
-  border-inline-end: 1px solid var(--background-secondary);
   /* Match the AppShell content offset when the rail changes width. */
   transition: width 200ms var(--ease-out, ease-out);
 }

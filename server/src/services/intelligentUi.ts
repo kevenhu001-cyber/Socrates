@@ -251,7 +251,7 @@ export const INTELLIGENT_UI_TOOL = {
                 type: 'array',
                 maxItems: 8,
                 description:
-                  'Entity or gallery images: [{src,alt,caption}]. HTTP(S) only. Use up to three on an entity for a rich media detail card.',
+                  'Entity or gallery images: [{src,alt,caption}]. HTTP(S) only. On an entity the first image becomes the compact row thumbnail; the rest appear in the expanded detail.',
               },
               badge: {
                 type: 'string',
