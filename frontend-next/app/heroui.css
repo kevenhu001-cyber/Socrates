@@ -206,8 +206,16 @@
     margin-block: 0.25rem;
   }
   @media (max-width: 47.999em), (pointer: coarse) {
-    :is([data-workspace-menu], [data-conversation-menu]) [data-menu-item] {
+    [data-slot='dropdown-popover'] [data-menu-item] {
       min-height: var(--sc-control-touch);
+    }
+  }
+
+  /* HeroUI's placement-specific dropdown keyframes scale the entire menu,
+     including its hit areas. Keep the menu still in these modes. */
+  @media (prefers-reduced-motion: reduce), (forced-colors: active) {
+    :root [data-slot='dropdown-popover']:is([data-entering], [data-exiting]) {
+      animation: none;
     }
   }
 

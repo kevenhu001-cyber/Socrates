@@ -153,22 +153,22 @@ function ConceptBranch({
 export function TopicMindMap({
   title,
   nodes,
+  selectedName,
+  onSelect,
   onPractice,
   onEvidence,
 }: Readonly<{
   title: string;
   nodes: TopicMindMapNode[];
+  selectedName: string | null;
+  onSelect: (name: string) => void;
   onPractice: (node: TopicMindMapNode) => void;
   onEvidence: (node: TopicMindMapNode, button: HTMLButtonElement) => void;
 }>) {
   const t = useLanguage();
-  const [selectedName, setSelectedName] = useState<string | null>(null);
   const mapKey = `${title}\u0000${nodes.map((node) => node.nodeName ?? '').join('\u0001')}`;
-  useEffect(() => {
-    setSelectedName(null);
-  }, [mapKey]);
   const selected =
-    nodes.find((node) => (node.nodeName ?? '') === (selectedName ?? '')) ?? nodes[0] ?? null;
+    nodes.find((node) => (node.nodeName ?? '') === selectedName) ?? nodes[0] ?? null;
   const selectedLabel = selected?.nodeName || t({ en: 'Untitled concept', zh: '未命名知识点' });
   const selectedKey = (selected?.nodeName ?? '').trim().toLocaleLowerCase();
   const confidenceText =
@@ -217,7 +217,6 @@ export function TopicMindMap({
   );
   const left = nodes.filter((_, index) => index % 2 === 0);
   const right = nodes.filter((_, index) => index % 2 === 1);
-  const mastered = nodes.filter((node) => node.status === 'internalized').length;
   const mapRef = useRef<HTMLFieldSetElement | null>(null);
   const centerRef = useRef<HTMLDivElement | null>(null);
   const branchRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -231,7 +230,7 @@ export function TopicMindMap({
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const center = centerRef.current;
-        if (!center) return;
+        if (!center?.offsetWidth) return;
         const mapRect = map.getBoundingClientRect();
         const centerRect = center.getBoundingClientRect();
         const next: string[] = [];
@@ -284,7 +283,7 @@ export function TopicMindMap({
         }}
         selected={isSelected}
         related={relatedKeys.has(nodeKey(node.nodeName))}
-        onSelect={() => setSelectedName(node.nodeName ?? '')}
+        onSelect={() => onSelect(node.nodeName ?? '')}
       />
     );
   };
@@ -314,12 +313,6 @@ export function TopicMindMap({
             <div ref={centerRef} className={styles.topicNode}>
               <span className={styles.topicTitle}>
                 <RichText inline text={title} />
-              </span>
-              <span className={styles.topicMeta}>
-                {t({
-                  en: `${mastered}/${nodes.length} mastered`,
-                  zh: `${mastered}/${nodes.length} 已掌握`,
-                })}
               </span>
             </div>
           </div>
@@ -392,7 +385,7 @@ export function TopicMindMap({
                         title={
                           other ? t({ en: 'Show this concept', zh: '查看这个知识点' }) : undefined
                         }
-                        onClick={() => other && setSelectedName(other.nodeName ?? '')}
+                        onClick={() => other && onSelect(other.nodeName ?? '')}
                       >
                         <span className={styles.relationHead}>
                           <RichText inline text={relation.source} />

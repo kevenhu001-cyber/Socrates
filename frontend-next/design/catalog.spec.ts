@@ -36,7 +36,14 @@ for (const theme of ['light', 'dark'] as const) {
         } else if (story === 'empty-states') {
           await expect(page.getByRole('heading', { name: 'No matching files' })).toBeVisible();
           await expect(page.getByRole('heading', { name: 'No results' })).toBeVisible();
-          await expect(page.getByRole('button', { name: 'Clear search' })).toBeVisible();
+          const clear = page.getByRole('button', { name: 'Clear search' });
+          await expect(clear).toBeVisible();
+          for (const size of ['page', 'panel']) {
+            const empty = page.locator(`[data-slot="empty"][data-size="${size}"]`);
+            await expect(empty.getByRole('heading')).toHaveCSS('text-align', 'center');
+            await expect(empty.locator('p')).toHaveCSS('text-align', 'center');
+          }
+          if (width === 390) expect((await clear.boundingBox())?.height).toBeGreaterThanOrEqual(44);
         } else if (story === 'loading') {
           await expect(page.getByRole('status', { name: 'Loading your library' })).toBeVisible();
           await expect(page.getByRole('status', { name: 'Loading the page' })).toBeVisible();

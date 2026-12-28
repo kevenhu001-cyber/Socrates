@@ -17,6 +17,7 @@
   min-height: clamp(14rem, 40dvh, 36rem);
   padding-block: 2rem;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .root[data-size='panel'] {
@@ -74,4 +75,10 @@
 
 .root > :is(button, a) {
   margin-block-start: 0.375rem;
+}
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .root > :is(button, a) {
+    min-block-size: var(--sc-control-touch);
+  }
 }

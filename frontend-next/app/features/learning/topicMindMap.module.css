@@ -10,10 +10,9 @@
 
 .board {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(16rem, 0.55fr);
+  grid-template-columns: minmax(0, 1.8fr) minmax(19rem, 1fr);
+  min-height: 18rem;
   min-width: 0;
-  border-radius: var(--radius-xl);
-  background: var(--surface);
 }
 
 .map {
@@ -23,12 +22,9 @@
   align-items: center;
   min-width: 0;
   margin: 0;
-  min-height: 18rem;
-  padding: 1.5rem 1.25rem;
-  overflow: hidden;
-  border-start-start-radius: var(--radius-xl);
-  border-end-start-radius: var(--radius-xl);
-  background: var(--surface-secondary);
+  align-self: center;
+  padding: 1.5rem 1.5rem 1.5rem 0;
+  overflow: visible;
 }
 
 .connectors {
@@ -88,7 +84,7 @@
   padding: 0.75rem 1.25rem;
   border: 0;
   border-radius: 999px;
-  background: var(--surface-tertiary);
+  background: var(--surface-secondary);
   text-align: center;
 }
 
@@ -101,14 +97,6 @@
   overflow-wrap: anywhere;
 }
 
-.topicMeta {
-  color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1.375;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .branch {
   display: inline-flex;
   align-items: center;
@@ -119,7 +107,7 @@
   padding: 0.5rem 0.75rem;
   border: 0;
   border-radius: 999px;
-  background: var(--surface-tertiary);
+  background: var(--surface-secondary);
   color: var(--foreground);
   font: inherit;
   font-size: 0.875rem;
@@ -132,19 +120,15 @@
     color 150ms var(--ease-out);
 }
 
-.branch:hover {
-  background: var(--default);
-}
-
-/* Related branches lift one neutral step; the selected branch uses the
-   same raised chip as the other selection controls in the app. */
-.branch[data-related] {
-  background: var(--default);
+.branch:is(:hover, [data-related]) {
+  background: var(--fill-hover);
 }
 
 .branch[aria-current='true'] {
-  background: var(--segment);
-  color: var(--segment-foreground);
+  background: var(--background-secondary);
+  color: var(--foreground);
+  outline: 1px solid var(--muted);
+  outline-offset: -1px;
   font-weight: 500;
 }
 
@@ -193,7 +177,7 @@
   flex-direction: column;
   gap: 0.75rem;
   min-width: 0;
-  padding: 1.25rem;
+  padding: 0.75rem 0 0.75rem 1.5rem;
   border-inline-start: 1px solid var(--separator);
 }
 
@@ -224,7 +208,7 @@
 
 .detailBody {
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
   line-height: 1.625;
   overflow-wrap: anywhere;
 }
@@ -278,7 +262,7 @@
   gap: 2px;
   width: 100%;
   min-width: 0;
-  padding: 0.375rem 0.5rem;
+  padding: 0.375rem 0;
   border: 0;
   border-radius: var(--radius);
   background: transparent;
@@ -382,64 +366,45 @@
   }
 }
 
-@media (max-width: 64em) {
+@container learning (max-width: 56rem) {
   .board {
     grid-template-columns: minmax(0, 1fr);
+    min-height: auto;
   }
 
   .map {
-    min-height: auto;
-    border-end-start-radius: 0;
-    border-start-end-radius: var(--radius-xl);
+    padding-inline: 0;
   }
+
   .detail {
+    padding: 1.25rem 0;
     border-inline-start: 0;
     border-block-start: 1px solid var(--separator);
   }
 }
 
-@media (max-width: 47.999em) {
+/* With no room for connecting lines the scope above already names the root.
+   Keep the concept controls together and put the definition directly below. */
+@container learning (max-width: 40rem) {
   .map {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-    padding: 1rem 0;
-    overflow: visible;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--spacing);
+    padding: 0 0 1rem;
   }
 
-  .connectors {
+  .connectors,
+  .center {
     display: none;
   }
 
-  .center {
-    order: -1;
-    padding-inline: 0;
-    padding-block-end: 0.75rem;
-    border-block-end: 1px solid var(--separator);
-  }
-
   .side {
-    align-items: stretch;
-    gap: 0;
-    padding-inline: 0;
-  }
-
-  .topicNode {
-    align-items: flex-start;
-    width: 100%;
-    min-width: 0;
-    max-width: none;
-    padding: 0;
-    border-radius: 0;
-    background: transparent;
-    text-align: start;
+    display: contents;
   }
 
   .branch {
-    width: 100%;
     min-height: var(--sc-control-touch);
-    padding-inline: 0.25rem;
-    border-block-end: 1px solid var(--separator);
-    border-radius: 0;
     background: transparent;
   }
 
@@ -447,28 +412,15 @@
     background: transparent;
   }
 
-  .branch[aria-current='true'] {
-    background: var(--fill-hover);
-    color: var(--foreground);
-  }
-
   .branchName {
     max-width: none;
-  }
-
-  .detail {
-    padding: 1rem 0;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .connectors path {
     stroke-dasharray: 1;
-    animation: mindmap-line 420ms var(--ease-out) backwards;
-  }
-
-  .detail {
-    animation: var(--sc-anim-fade-in) 150ms var(--ease-out);
+    animation: mindmap-line 220ms var(--ease-out) backwards;
   }
 }
 
@@ -479,7 +431,7 @@
   }
   to {
     stroke-dashoffset: 0;
-    opacity: 0.7;
+    opacity: 0.5;
   }
 }
 

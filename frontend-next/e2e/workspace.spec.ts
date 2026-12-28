@@ -748,17 +748,17 @@ test('learning dashboard shows empty learning states across narrow and desktop w
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
     await page.goto('/learning/knowledge');
     await expect(page.getByRole('heading', { name: 'Learning', exact: true })).toBeVisible();
-    await expect(page.getByText('No learning records yet', { exact: true })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Focus topics' })).toContainText(
-      'No focus topics yet',
-    );
-    await expect(page.getByRole('region', { name: 'Topic mind map' })).toContainText(
-      'No mind map yet',
-    );
+    const map = page.getByRole('region', { name: 'Topic mind map' });
+    await expect(map.getByRole('heading', { name: 'No learning records yet' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Focus topics' })).toHaveCount(0);
+    await expect(map.getByRole('link', { name: 'Start in chat' })).toHaveAttribute('href', '/');
+    await expect(page.locator('[data-slot="empty"]')).toHaveCount(1);
     await page.getByRole('radio', { name: 'Exercises' }).click();
     await expect(page.getByRole('region', { name: 'AI generated exercises' })).toContainText(
       'No AI exercises yet',
     );
+    await expect(page.getByRole('button', { name: 'Generate with AI' })).toBeVisible();
+    await expect(page.locator('[data-slot="empty"]')).toHaveCount(1);
     /* The learning center is a dashboard, not a second chat composer. */
     await expect(page.locator('main [data-composer-root]')).toHaveCount(0);
     await expect(page.getByRole('textbox')).toHaveCount(0);
@@ -11116,10 +11116,8 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   const topics = page.getByRole('region', { name: 'Focus topics' });
-  const calculus = topics.getByRole('button', { name: /Calculus/ });
-  await expect(calculus).toBeVisible();
-  await expect(calculus).toHaveAttribute('aria-pressed', 'true');
-  await expect(calculus).toContainText('33%');
+  await expect(topics.getByRole('heading', { name: 'Calculus' })).toBeVisible();
+  await expect(topics.getByRole('button')).toHaveCount(0);
 
   const map = page.getByRole('group', { name: 'Mind map for Calculus' });
   await expect(map).toBeVisible();
@@ -11137,11 +11135,9 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
   });
 
   await page.keyboard.press('Tab');
-  for (const target of [calculus, derivativeBranch]) {
-    await target.focus();
-    await expect(target).toHaveCSS('outline-style', 'solid');
-    await expect(target).toHaveCSS('outline-width', '2px');
-  }
+  await derivativeBranch.focus();
+  await expect(derivativeBranch).toHaveCSS('outline-style', 'solid');
+  await expect(derivativeBranch).toHaveCSS('outline-width', '2px');
   await page.getByRole('radio', { name: 'Exercises 1' }).click();
   await expect(page).toHaveURL(/\/learning\/mistakes$/);
   const exercises = page.getByRole('region', { name: 'AI generated exercises' });
@@ -11153,23 +11149,26 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
     await expect(target).toHaveCSS('outline-style', 'solid');
     await expect(target).toHaveCSS('outline-width', '2px');
   }
-  await exercises.getByRole('button', { name: 'Show answer' }).click();
+  const answer = exercises.getByRole('button', { name: 'Show answer' });
+  const triggerTop = (await answer.boundingBox())!.y;
+  await answer.press('Enter');
+  const hide = exercises.getByRole('button', { name: 'Hide answer' });
+  await expect(hide).toBeFocused();
+  await expect(hide).toHaveAttribute('aria-expanded', 'true');
   await expect(exercises.getByText('Reference answer')).toBeVisible();
   await expect(exercises.getByText('2', { exact: true })).toBeVisible();
-  await exercises.getByRole('button', { name: 'Hide answer' }).click();
+  expect((await hide.boundingBox())!.y).toBeCloseTo(triggerTop, 0);
+
+  await page.getByRole('radio', { name: 'Mind map' }).click();
+  await expect(derivativeBranch).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('heading', { name: 'Derivative', exact: true })).toBeVisible();
+  await page.getByRole('radio', { name: 'Exercises 1' }).click();
+  await expect(exercises.getByText('Reference answer')).toBeVisible();
+  await hide.click();
   await expect(exercises.getByText('Reference answer')).toHaveCount(0);
 
-  await page.emulateMedia({ forcedColors: 'active' });
-  const topicFilter = exercises.getByRole('radio', { name: /This topic/ });
-  const allFilter = exercises.getByRole('radio', { name: /All ·/ });
-  await expect(topicFilter).toHaveCSS('outline-style', 'none');
-  await expect(topicFilter).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await allFilter.focus();
-  await expect(allFilter).toHaveCSS('outline-style', 'solid');
-  await expect(allFilter).toHaveCSS('outline-width', '2px');
-  await page.emulateMedia({ forcedColors: null });
-
-  const review = page.getByRole('button', { name: 'Review with AI' });
+  await page.getByRole('button', { name: 'More practice' }).click();
+  const review = page.getByRole('menuitem', { name: 'Review with AI' });
   await expect(review).toBeVisible();
   await review.click();
   await expect.poll(wasSent).toBe(true);
@@ -11219,11 +11218,11 @@ test('learning mistake redo starts a tutor retry with the mistake id', async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/learning/mistakes');
   await expect(page.getByRole('heading', { name: '学习中心', exact: true })).toBeVisible();
-  const topicCard = page
+  const topic = page
     .getByRole('region', { name: '关注的主题' })
-    .getByRole('button', { name: /导数与连续性/ });
-  await expect(topicCard).toBeVisible();
-  await expect(topicCard).toHaveAttribute('aria-pressed', 'true');
+    .getByRole('heading', { name: '导数与连续性' });
+  await expect(topic).toBeVisible();
+  await expect(page.getByText(/0\/0/)).toHaveCount(0);
   await page.getByRole('radio', { name: '思维导图' }).click();
   await expect(page.getByRole('region', { name: '主题思维导图' })).toContainText(
     '「导数与连续性」还没有思维导图',
@@ -11316,7 +11315,9 @@ test('incognito learning mistake retry embeds the selected exercise', async ({ p
   );
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  const temporary = page.getByRole('button', { name: 'Temporary chat' });
+  await temporary.click();
+  await expect(temporary).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('link', { name: 'Learning', exact: true }).click();
   await page.getByRole('button', { name: 'Review with AI' }).click();
   await expect.poll(wasSent).toBe(true);
@@ -11399,17 +11400,25 @@ test('learning dashboard filters exercises by selected topic', async ({ page }, 
   await page.goto('/learning');
   const exercises = page.getByRole('region', { name: 'AI generated exercises' });
   await expect(page.getByRole('group', { name: 'Mind map for Calculus' })).toBeVisible();
-  await page.getByRole('radio', { name: 'Exercises 2' }).click();
+  await page.getByRole('radio', { name: 'Exercises 1' }).click();
   await expect(exercises.getByText('Differentiate x squared.')).toBeVisible();
   await expect(exercises.getByText(/momentum of a 2 kg ball/)).toHaveCount(0);
   await page.getByRole('radio', { name: 'Mind map' }).click();
 
-  await page
+  const picker = page
     .getByRole('region', { name: 'Focus topics' })
-    .getByRole('button', { name: /Physics/ })
-    .click();
+    .getByRole('button', { name: /Change topic/ });
+  await page.keyboard.press('Tab');
+  await picker.focus();
+  await expect(picker).toHaveCSS('outline-style', 'solid');
+  await expect(picker).toHaveCSS('outline-width', '2px');
+  await picker.press('Enter');
+  const calculus = page.getByRole('menuitemradio', { name: /Calculus/ });
+  await expect(calculus).toBeChecked();
+  await expect(calculus).toContainText('0% mastered');
+  await page.getByRole('menuitemradio', { name: /Physics/ }).click();
   await expect(page.getByRole('group', { name: 'Mind map for Physics' })).toBeVisible();
-  await page.getByRole('radio', { name: 'Exercises 2' }).click();
+  await page.getByRole('radio', { name: 'Exercises 1' }).click();
   await expect(exercises.getByText(/momentum of a 2 kg ball/)).toBeVisible();
   await expect(exercises.getByText('Differentiate x squared.')).toHaveCount(0);
   await page.screenshot({
@@ -11417,11 +11426,40 @@ test('learning dashboard filters exercises by selected topic', async ({ page }, 
     animations: 'disabled',
   });
 
-  const all = exercises.getByRole('radio', { name: /^All · 2$/ });
-  await all.click();
-  await expect(all).toBeChecked();
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await picker.press('Enter');
+  const physics = page.getByRole('menuitemradio', { name: /Physics/ });
+  await expect(physics).toBeChecked();
+  await expect(page.locator('[data-slot="dropdown-popover"]')).toHaveCSS('animation-name', 'none');
+  const all = page.getByRole('menuitemradio', { name: 'All topics · 2' });
+  await page.keyboard.press('Home');
+  await expect(all).toBeFocused();
+  await expect(all).toHaveCSS('outline-style', 'solid');
+  await expect(all).toHaveCSS('outline-width', '2px');
+  for (const option of [all, calculus, physics]) expectTouchTarget(await option.boundingBox());
+  await all.press('Enter');
+  await expect(picker).toBeFocused();
+  await expect(picker).toContainText('All topics');
+  await expect(page.getByRole('radio', { name: 'Exercises 2' })).toBeChecked();
   await expect(exercises.getByText('Differentiate x squared.')).toBeVisible();
   await expect(exercises.getByText(/momentum of a 2 kg ball/)).toBeVisible();
+  await picker.press('Enter');
+  await expect(all).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeFocused();
+  await page.emulateMedia({ forcedColors: null, reducedMotion: null });
+  await picker.click();
+  await calculus.click();
+  await expect(exercises.getByText(/momentum of a 2 kg ball/)).toHaveCount(0);
+  await expect(exercises.getByText('Differentiate x squared.')).toBeInViewport();
+  const actions = exercises.getByRole('article').first().getByRole('button');
+  await expect(actions).toHaveCount(4);
+  const boxes = await Promise.all((await actions.all()).map((action) => action.boundingBox()));
+  for (const box of boxes) {
+    expectTouchTarget(box);
+    expect(box!.y).toBeCloseTo(boxes[0]!.y, 0);
+  }
   expect(errors).toEqual([]);
 });
 
