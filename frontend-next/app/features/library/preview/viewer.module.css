@@ -348,7 +348,12 @@
 
 @media (max-width: 47.999em), (pointer: coarse) {
   .header {
-    padding: 8px 10px 8px 14px;
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px
+      max(14px, env(safe-area-inset-left));
+  }
+  .body {
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+    padding-block-end: max(8px, env(safe-area-inset-bottom));
   }
   .actions > :is(button, a),
   .office :global(.xlsx-tab) {

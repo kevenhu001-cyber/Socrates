@@ -132,14 +132,14 @@
     animation-play-state: paused;
   }
   .historyStage:has(.historyOverlay[aria-hidden='true']) > .historyContent {
-    animation: var(--sc-anim-fade-in) 200ms var(--ease-out);
+    animation: var(--sc-anim-enter) 240ms var(--ease-out-quart, ease-out);
   }
   .message[data-fresh] .markdown :global(.katex),
   .message[data-fresh] .surface {
-    animation: rich-content-in 200ms var(--ease-out);
+    animation: rich-content-in 240ms var(--ease-out-quart, ease-out);
   }
   .message[data-running] .markdown > :where(pre, table, div) {
-    animation: stream-block-in 200ms var(--ease-out);
+    animation: stream-block-in 220ms var(--ease-out-quart, ease-out);
     transform-origin: left top;
   }
 }

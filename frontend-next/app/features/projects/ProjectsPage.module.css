@@ -291,8 +291,8 @@
   }
 
   .page input[type='search'] {
-    font-size: 14px;
-    line-height: 20px;
+    font-size: 1rem;
+    line-height: 1.5;
   }
 
   .title {

@@ -43,9 +43,19 @@
   margin-block-start: 0;
   padding-block: 0;
 }
-/* The docked composer floats over scrolled turns at 95% ink. */
+/* The docked composer floats over scrolled turns with subtle frost so
+   underlying text stays quiet rather than muddying the surface. */
 :global([data-theme='dark']) .footer:not([data-empty]) .composer {
   background: rgb(27 27 27 / 95%);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+    :global([data-theme='dark']) .footer:not([data-empty]) .composer {
+      background: rgb(27 27 27 / 86%);
+      -webkit-backdrop-filter: blur(16px) saturate(115%);
+      backdrop-filter: blur(16px) saturate(115%);
+    }
+  }
 }
 
 /* Product disclaimer sits beneath the composer, centered in the same reading

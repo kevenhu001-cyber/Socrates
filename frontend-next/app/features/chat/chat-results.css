@@ -341,10 +341,10 @@
   .vizBody[data-state='ready'] .vizFrame,
   .surfaceChartStage:not([data-render-pending]),
   .figureData {
-    animation: rich-content-in 200ms var(--ease-out);
+    animation: rich-content-in 240ms var(--ease-out-quart, ease-out);
   }
   .vizPendingDot {
-    animation: breathe 1.6s var(--ease-in-out) 3;
+    animation: breathe 1.6s var(--ease-in-out) infinite;
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
@@ -354,7 +354,9 @@
 }
 @keyframes rich-content-in {
   from {
-    opacity: 0.55;
+    opacity: 0.01;
+    translate: 0 4px;
+    scale: 0.992;
   }
 }
 
@@ -1900,7 +1902,7 @@
   backface-visibility: hidden;
   text-align: center;
   transform: rotateY(0deg);
-  transition: transform 420ms var(--ease-in-out);
+  transition: transform 460ms var(--ease-out-fluid, cubic-bezier(0.32, 0.72, 0, 1));
 }
 .surfaceLearnFlashFace .surfaceLearnBody {
   text-wrap: balance;
@@ -1932,7 +1934,7 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .surfaceLearnFeedback {
-    animation: rich-content-in 200ms var(--ease-out);
+    animation: rich-content-in 240ms var(--ease-out-quart, ease-out);
   }
 }
 
@@ -2618,25 +2620,25 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .message[data-author='user'][data-fresh] .userMessage {
     transform-origin: bottom right;
-    animation: fresh-user-in 200ms var(--ease-out) both;
+    animation: fresh-user-in 240ms var(--ease-out-quart, ease-out) both;
   }
   .message[data-author='assistant'][data-fresh] .assistantMessage {
-    animation: fresh-assistant-in 200ms var(--ease-out) both;
+    animation: fresh-assistant-in 260ms var(--ease-out-quart, ease-out) both;
   }
 }
 
 @keyframes fresh-user-in {
   from {
     opacity: 0;
-    translate: 0 6px;
-    scale: 0.985;
+    translate: 0 8px;
+    scale: 0.975;
   }
 }
 
 @keyframes fresh-assistant-in {
   from {
     opacity: 0;
-    translate: 0 var(--sc-enter-rise);
+    translate: 0 6px;
   }
 }
 

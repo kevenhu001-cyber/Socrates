@@ -524,49 +524,56 @@
     .markdown[aria-busy='true']
     > :where(ol, ul):last-child
     > li:last-child {
-    animation: stream-block-in 150ms cubic-bezier(0.37, 0.55, 0.86, 0.88);
+    animation: stream-block-in 180ms var(--ease-out-quart, cubic-bezier(0.165, 0.84, 0.44, 1));
   }
   /* The streaming caret breathes on the activity pulse cadence, so a
      provider pause still reads as alive instead of stalled. */
   .message[data-author='assistant']
     .markdown[aria-busy='true']
     > :is(p, h1, h2, h3):last-child::after {
-    animation: stream-caret-pulse 1.6s var(--ease-in-out) infinite;
+    animation: stream-caret-pulse 1.5s var(--ease-in-out) infinite;
   }
 }
 @keyframes stream-caret-pulse {
   0%,
   100% {
-    opacity: 0.75;
+    opacity: 0.85;
+    transform: scale(1);
   }
   50% {
-    opacity: 0.3;
+    opacity: 0.25;
+    transform: scale(0.76);
   }
 }
 
 @keyframes stream-block-in {
   from {
     opacity: 0;
+    translate: 0 3px;
   }
   to {
     opacity: 1;
+    translate: 0 0;
   }
 }
 .message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after {
   content: '';
-  position: absolute;
-  width: 0.4em;
-  height: 0.4em;
-  margin: 0.55em 0 0 0.3em;
+  display: inline-block;
+  vertical-align: middle;
+  width: 0.42em;
+  height: 0.42em;
+  margin-inline-start: 0.28em;
+  margin-block-start: -0.12em;
   border-radius: 50%;
   background: currentColor;
   opacity: 0;
-  transition: opacity 150ms var(--ease-out);
+  transform-origin: center;
+  transition: opacity 180ms var(--ease-out-quart, ease-out);
 }
 .message[data-author='assistant']
   .markdown[aria-busy='true']
   > :is(p, h1, h2, h3):last-child::after {
-  opacity: 0.75;
+  opacity: 0.8;
 }
 .markdown :is(pre, .tableScroll, :global(.katex-display)) {
   max-width: 100%;
@@ -935,13 +942,13 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .sourceList > li {
-    animation: rich-content-in 200ms var(--ease-out) backwards;
+    animation: rich-content-in 240ms var(--ease-out-quart, ease-out) backwards;
   }
   .sourceList > li:nth-child(2) {
-    animation-delay: 35ms;
+    animation-delay: 40ms;
   }
   .sourceList > li:nth-child(n + 3) {
-    animation-delay: calc(2 * 35ms);
+    animation-delay: 80ms;
   }
 }
 .siteMark {
@@ -1083,20 +1090,53 @@
 }
 /* Use the same baseline as the first line of answer prose. */
 .waiting {
+  position: relative;
   display: block;
-  width: 1.1875rem;
-  height: 1.1875rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-block: 0.375rem;
   border-radius: 50%;
   background: var(--foreground);
 }
+.waiting::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--foreground) 18%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.75);
+}
 
-@media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .waiting {
-    animation: response-pulse 900ms ease-in-out infinite alternate;
+    animation: response-pulse 1.35s var(--ease-in-out) infinite;
+  }
+  .waiting::after {
+    animation: response-halo 1.35s var(--ease-out-quart, ease-out) infinite;
   }
 }
 @keyframes response-pulse {
-  to { opacity: 0.55; }
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+@keyframes response-halo {
+  0% {
+    transform: scale(0.72);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
 }
 
 .turnRecovery {

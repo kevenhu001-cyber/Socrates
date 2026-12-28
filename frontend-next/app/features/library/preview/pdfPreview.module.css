@@ -84,12 +84,40 @@
   pointer-events: none;
 }
 .skeleton i {
+  position: relative;
   display: block;
+  overflow: hidden;
   height: 0.6rem;
   width: 94%;
   margin-block-end: 0.7rem;
   border-radius: 999px;
-  background: var(--separator);
+  background: var(--surface-secondary);
+}
+.skeleton i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--foreground) 7%, transparent) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .skeleton i::after {
+    animation: pdf-skeleton-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
+@keyframes pdf-skeleton-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
 }
 .skeleton i:first-child {
   width: 48%;
@@ -114,5 +142,6 @@
   .pageNumber input {
     min-width: var(--sc-control-touch);
     min-height: var(--sc-control-touch);
+    font-size: 1rem;
   }
 }

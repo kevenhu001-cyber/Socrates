@@ -208,36 +208,36 @@
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  /* Quiet shimmer: a soft highlight sweeps through the running
-     label on the shared shimmer cadence, so a long think still reads alive
-     without a spinner. Base ink drops to dimmed; the sweep carries text. */
+  /* Quiet shimmer: a soft highlight sweeps through the running label with
+     enough contrast in both light and dark schemes so active work reads
+     alive without a spinner. */
   .runTrace .runTitleText {
     background-image: linear-gradient(
       100deg,
-      var(--muted) 35%,
+      color-mix(in srgb, var(--foreground) 44%, transparent) 30%,
       var(--foreground) 50%,
-      var(--muted) 65%
+      color-mix(in srgb, var(--foreground) 44%, transparent) 70%
     );
-    background-size: 200% 100%;
+    background-size: 220% 100%;
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
     animation:
-      activity-in 150ms var(--ease-out) both,
-      run-title-shimmer 1.45s linear infinite;
+      activity-in 200ms var(--ease-out-quart, ease-out) both,
+      run-title-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
   .runTrace .runTitleLeaving {
     animation:
-      activity-out 150ms var(--ease-out) both,
-      run-title-shimmer 1.45s linear infinite;
+      activity-out 160ms var(--ease-out) both,
+      run-title-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 }
 @keyframes run-title-shimmer {
   from {
-    background-position: 120% 0;
+    background-position: 130% 0;
   }
   to {
-    background-position: -80% 0;
+    background-position: -90% 0;
   }
 }
 @keyframes activity-out {
