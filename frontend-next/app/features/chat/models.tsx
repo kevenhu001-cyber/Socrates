@@ -493,7 +493,6 @@ function ModelPicker({
   const activeEffortIndex = effortOptions.findIndex((option) => option.id === activeEffort);
   const selectedEffort = effortOptions[activeEffortIndex]!;
   const effort = t(selectedEffort.label);
-  const triggerEffort = activeEffort === 'auto' ? t({ en: 'Think', zh: '思考' }) : effort;
   const effortLabel = t({ en: 'Reasoning effort', zh: '思考强度' });
   const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
   const modelTitle = model ? modelName(model) : t({ en: 'Choose a model', zh: '选择模型' });
@@ -623,7 +622,7 @@ function ModelPicker({
           pending={pending}
           model={model}
           modelTitle={modelTitle}
-          triggerEffort={triggerEffort}
+          triggerEffort={effort}
           triggerLabel={triggerLabel}
           triggerTitle={triggerTitle}
           selectedModelId={selectedModelId}
@@ -724,9 +723,10 @@ function ModelTrigger({
         render={(attributes) => <button {...attributes} title={triggerTitle} />}
       >
         <span className={styles.composerModelText}>
-          <ThinkingIcon size={20} aria-hidden />
+          <ThinkingIcon size={18} aria-hidden />
           <span className={styles.composerModelName}>{modelTitle}</span>
           <span className={styles.composerModelMode}>{triggerEffort}</span>
+          <ChevronDownIcon size={14} aria-hidden className={styles.composerModelChevron} />
         </span>
       </HeroButton>
     );

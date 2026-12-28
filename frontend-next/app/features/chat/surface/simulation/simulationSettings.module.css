@@ -4,7 +4,9 @@
 }
 
 .numberInput {
-  inline-size: 8.5rem;
+  /* The exact-value field is a readout beside its slider, sized for a
+     handful of tabular digits rather than a full-width text box. */
+  inline-size: 5rem;
   max-inline-size: 100%;
 }
 
@@ -42,7 +44,10 @@
 }
 
 @media (pointer: coarse) {
-  .numberInput input,
+  .numberInput input {
+    min-block-size: 2.25rem;
+  }
+
   .settings :is(summary, select) {
     min-block-size: var(--sc-control-touch);
   }

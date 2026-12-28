@@ -176,7 +176,6 @@ export const PinFilledIcon = glyph('pin-fill-light-16');
 export const SlidersIcon = glyph('sliders-light-16');
 export const DisclosureChevronIcon = glyph('disclosure');
 export const ModelChevronIcon = glyph('chevron-down-md-light-12');
-export const UpgradeSparkleIcon = glyph('sparkle');
 export const CopyMessageIcon = glyph('copy');
 export const EditMessageIcon = glyph('edit');
 export const ThumbFeedbackIcon = glyph('thumb-up-thumb-down-light-20');

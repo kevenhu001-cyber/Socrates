@@ -540,7 +540,7 @@ html[data-show-grid='true'] .main {
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .recentSkeleton span::after {
-    animation: recent-loading-shimmer 3s linear infinite;
+    animation: recent-loading-shimmer 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 }
 @keyframes recent-loading-shimmer {
@@ -1305,6 +1305,16 @@ html[data-show-grid='true'] .main {
     height: auto;
     padding: 8px 8px 8px 10px;
     border-radius: 8px;
+    transition: background-color 150ms var(--ease-out);
+  }
+  /* History rows paint one pill on the row itself, behind the title. */
+  .recents .recentRow:is(:hover, :focus-within, :has([aria-expanded='true'])) {
+    color: var(--foreground);
+    background: var(--fill-hover);
+  }
+  .recents .recentRow:has([aria-current='page']) {
+    color: var(--foreground);
+    background: var(--default-hover);
   }
   .drawer .recents .recentRow .recentAction {
     position: absolute;
@@ -1325,13 +1335,8 @@ html[data-show-grid='true'] .main {
     inset-inline-end: 44px;
   }
   .recents .recentRow .recentLink[aria-current] {
-    background: transparent;
     color: var(--foreground);
     font-weight: 500;
-  }
-  .recentRow:has([aria-current='page'], [aria-expanded='true']) {
-    color: var(--foreground);
-    background: var(--default-hover);
   }
   .recents .recentLink {
     position: static;
@@ -1341,23 +1346,15 @@ html[data-show-grid='true'] .main {
     padding: 0;
     margin-inline-end: 74px;
     border-radius: 0;
+    background-color: transparent;
     color: var(--sc-nav-ink);
     font-size: 14px;
     line-height: 22px;
   }
-  .drawer .recentLink::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 8px;
-    transition: background-color 150ms var(--ease-out);
-  }
-  .drawer .recentRow:is(:hover, :focus-within) .recentLink:not([aria-current='page'])::before {
-    background: var(--fill-hover);
-  }
-  .drawer .recentLink[aria-current='page']::before,
-  .drawer .recentRow:has([aria-expanded='true']) .recentLink::before {
-    background: var(--default-hover);
+  /* The shared hover/active rules would paint a second, text-width bar
+     inside the row's pill; the row already carries the highlight. */
+  .drawer .recents .recentLink:is(:hover, :active, [aria-current='page']) {
+    background-color: transparent;
   }
   .drawer .recents .recentAction svg {
     width: 14px;
@@ -1408,20 +1405,6 @@ html[data-show-grid='true'] .main {
     block-size: 1rem;
     pointer-events: none;
     background: linear-gradient(transparent, var(--background));
-  }
-  .drawer .railUpgrade {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-    height: 40px;
-    padding-inline: 10px;
-    border-radius: 9999px;
-    background: var(--sc-upgrade-fill);
-    color: var(--sc-upgrade-ink);
-    font-size: 0.75rem;
-    font-weight: 500;
-    line-height: 16px;
-    text-decoration: none;
   }
   .drawer .accountTrigger {
     min-height: 48px;
@@ -1636,6 +1619,7 @@ html[data-show-grid='true'] .main {
   .rail,
   .navLink,
   .newChat,
+  .recentRow,
   .recentLink,
   .projectChat,
   .recentAction,
@@ -1994,6 +1978,10 @@ html[data-show-grid='true'] .main {
     border-radius: 8px;
     transition: background-color 150ms var(--ease-out);
   }
+  /* The pressed state is the row's own pill, never a bar on the link. */
+  .rail .recentLink:is(:hover, :active, [aria-current='page']) {
+    background-color: transparent;
+  }
   .rail .recentRow:is(:hover, :focus-within) .recentLink:not([aria-current='page'])::before {
     background: var(--fill-hover);
   }
@@ -2093,24 +2081,6 @@ html[data-show-grid='true'] .main {
     font-size: 0.75rem;
     line-height: 1rem;
     font-weight: 400;
-  }
-  .rail .railUpgrade {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-    height: 28px;
-    padding-inline: 10px;
-    border-radius: 9999px;
-    background: var(--sc-upgrade-fill);
-    color: var(--sc-upgrade-ink);
-    font-size: 0.75rem;
-    font-weight: 500;
-    line-height: 16px;
-    text-decoration: none;
-  }
-  .rail .railUpgrade:is(:hover, :focus-visible) {
-    color: var(--sc-upgrade-ink);
-    background: var(--sc-upgrade-fill-hover);
   }
   .rail .nav:not([data-collapsed]) .accountChevron {
     display: none;

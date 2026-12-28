@@ -212,9 +212,6 @@ button.scrollToBottom svg {
     .message[data-author='user'] .bottom {
       --turn-action-size: 1.5rem;
     }
-    .message[data-author='user'] .bottom button {
-      height: var(--turn-action-size);
-    }
   }
 
   .attachmentList {
@@ -258,14 +255,6 @@ button.scrollToBottom svg {
   .mobileSettingsTrigger > span {
     min-width: 0;
     color: inherit;
-  }
-  .mobileSettingsTrigger .composerModelText {
-    padding-inline: 12px;
-    background: transparent;
-  }
-  .mobileSettingsTrigger .composerModelMode {
-    color: var(--muted);
-    font-weight: 500;
   }
   .footer[data-empty] {
     padding-block: 0 max(1.5rem, env(safe-area-inset-bottom));

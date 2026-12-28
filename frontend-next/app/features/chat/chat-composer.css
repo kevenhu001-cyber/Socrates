@@ -222,17 +222,18 @@
 }
 
 @media (max-width: 47.999em) {
-  /* The phone home screen has no model selector in its header. Keep the
-     effort picker in the action row, including while typing the first line. */
+  /* The resting phone composer is a two-row card: one writing line above the
+     control row. A fixed minimum taller than that content would read as an
+     empty third row. The home screen has no model selector in its header, so
+     the effort picker stays in the action row. */
   .composer:not([data-layout='stacked'], [data-voice]) {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
     grid-template-areas:
       'input input input input'
       'add model options send';
     align-items: center;
     gap: 0 4px;
-    min-height: 127px;
   }
 
   .composer:not([data-layout='stacked'], [data-voice]) .input {
@@ -560,36 +561,45 @@
   max-width: 10rem;
   flex: 0 0 auto;
 }
-/* The composer trigger stays quiet at rest. Its popover exposes the full
-   model name; keeping only the effort label here leaves more room for the editor. */
+/* The composer trigger stays quiet at rest, yet always reads as a control:
+   a reasoning glyph, the current level and a chevron. Its popover exposes the
+   full model name. No opacity dimming — the level is live state, not disabled
+   chrome. */
 .composerModelTrigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-width: 60px;
+  gap: 0;
+  min-width: 0;
   max-width: 100%;
   min-height: 2.25rem;
-  padding: 0 0.75rem 0 0.875rem;
+  padding: 0 0.5rem 0 0.625rem;
   border: 0;
   border-radius: 9999px;
   background: transparent;
   color: var(--sc-text-tertiary);
-  font-size: 1rem;
+  font-size: 0.875rem;
   font-weight: 400;
   line-height: 1.375;
   white-space: nowrap;
-  opacity: 0.4;
-  transition: opacity 150ms var(--ease-out);
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
 }
-.composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) {
-  opacity: 1;
+@media (hover: hover) {
+  .composerModelTrigger:hover {
+    background: var(--fill-hover);
+    color: var(--foreground);
+  }
+}
+.composerModelTrigger:is(:focus-visible, [aria-expanded='true']) {
   background: var(--fill-hover);
+  color: var(--foreground);
 }
 .composerModelText {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   font-weight: 400;
   min-width: 0;
   min-height: 2.25rem;
@@ -613,8 +623,13 @@
 }
 .composerModelText > svg {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
+}
+.composerModelText > .composerModelChevron {
+  width: 14px;
+  height: 14px;
+  opacity: 0.65;
 }
 .composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) .composerModelText {
   background: transparent;

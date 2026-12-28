@@ -116,7 +116,6 @@ import {
   ImageIcon,
   IncognitoIcon,
   TemporaryChatIcon,
-  UpgradeSparkleIcon,
   LinkIcon,
   ListIcon,
   MoreAppsIcon,
@@ -385,10 +384,6 @@ function ThreadHeader({
     if (!modeLocked)
       return createPortal(
         <div className={styles.mobileThreadBar} data-thread-actions style={{ justifyContent: 'flex-end', gap: 8 }}>
-          <Link to="/settings" className={styles.headerUpgrade}>
-            <UpgradeSparkleIcon size={20} />
-            {t({ en: 'Upgrade', zh: '升级' })}
-          </Link>
           <IconButton
             className={styles.mobileIconButton}
             label={incognitoLabel}
@@ -464,10 +459,6 @@ function ThreadHeader({
             </Menu.Dropdown>
           </Menu>
           <span className={styles.mobileThreadSpacer} aria-hidden />
-          <Link to="/settings" className={styles.headerUpgrade}>
-            <UpgradeSparkleIcon size={20} />
-            {t({ en: 'Upgrade', zh: '升级' })}
-          </Link>
           {showShare && (
             <IconButton
               className={`${styles.mobileShareButton} ${styles.mobileIconButton}`}
@@ -493,10 +484,6 @@ function ThreadHeader({
           className={['flex items-center', styles.threadActions].filter(Boolean).join(' ')}
           style={{ gap: 8, flexWrap: 'nowrap' }}
         >
-          <Link to="/settings" className={styles.headerUpgrade}>
-            <UpgradeSparkleIcon size={20} />
-            {t({ en: 'Upgrade', zh: '升级' })}
-          </Link>
           <IconButton
             label={incognitoLabel}
             tooltip={incognitoLabel}
@@ -577,10 +564,6 @@ function ThreadHeader({
             className={['flex items-center', styles.threadActions].filter(Boolean).join(' ')}
             style={{ gap: 8, flexWrap: 'nowrap' }}
           >
-            <Link to="/settings" className={styles.headerUpgrade}>
-              <UpgradeSparkleIcon size={20} />
-              {t({ en: 'Upgrade', zh: '升级' })}
-            </Link>
             {workspaceButton}
             {findButton}
             {outputsButton}

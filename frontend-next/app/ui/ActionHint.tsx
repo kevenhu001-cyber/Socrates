@@ -1,4 +1,5 @@
 import { Tooltip } from '@heroui/react/tooltip';
+import { useMediaQuery } from '@mantine/hooks';
 import type { ComponentProps, ReactElement } from 'react';
 import { Focusable } from 'react-aria-components/Tooltip';
 
@@ -13,6 +14,13 @@ export function ActionHint({
   disabled?: boolean;
   children: ReactElement;
 }>) {
+  /* A tooltip explains a hover target. On touch it only covers the content
+     the tap was meant to act on, and every wrapped control already carries
+     its own accessible name. */
+  const hover = useMediaQuery('(hover: hover) and (pointer: fine)', undefined, {
+    getInitialValueInEffect: false,
+  });
+  if (!hover) return children;
   return (
     <Tooltip delay={350} isDisabled={disabled}>
       {typeof children.type === 'string' ? (

@@ -1085,16 +1085,6 @@ function Navigation({
         </div>
         <div className={styles.navFooter}>
           <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
-          {account && (
-            <Link
-              to="/settings"
-              prefetch="intent"
-              className={styles.railUpgrade}
-              onClick={onNavigate}
-            >
-              {t({ en: 'Upgrade', zh: '升级' })}
-            </Link>
-          )}
         </div>
       </div>
     );
@@ -1195,11 +1185,6 @@ function Navigation({
       </div>
       <div className={styles.navFooter}>
         {accountRows}
-        {account && !collapsed && (
-          <Link to="/settings" prefetch="intent" className={styles.railUpgrade} onClick={onNavigate}>
-            {t({ en: 'Upgrade', zh: '升级' })}
-          </Link>
-        )}
       </div>
     </div>
   );

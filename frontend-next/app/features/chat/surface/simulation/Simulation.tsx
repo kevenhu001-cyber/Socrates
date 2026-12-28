@@ -888,7 +888,7 @@ function SimulationCard({
           <div ref={comparisonControls}>
             <SimulationView view={metrics} expanded={expanded} />
             {parameterBlock()}
-            <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
+            <div className={styles.comparisonActions}>
               <HeroButton
                 variant="secondary"
                 size="sm"
@@ -901,6 +901,7 @@ function SimulationCard({
               {!readOnly && (
                 <HeroButton
                   type="button"
+                  size="sm"
                   isDisabled={
                     !changed ||
                     controlsStale ||
@@ -915,7 +916,7 @@ function SimulationCard({
               <HeroButton
                 type="button"
                 variant="ghost"
-                size="md"
+                size="sm"
                 isDisabled={!changed}
                 onClick={(event) => {
                   setValues(defaults.current);
