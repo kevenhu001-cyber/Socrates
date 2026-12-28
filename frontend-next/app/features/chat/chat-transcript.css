@@ -127,11 +127,11 @@
 
 .userMessage {
   width: fit-content;
-  max-width: min(78.22%, 31.25rem);
+  max-width: 70%;
   margin-inline-start: auto;
-  padding: 0.875rem 1rem;
-  line-height: 1.375;
-  border-radius: 1.5rem;
+  padding: 0.625rem 1rem;
+  line-height: 1.625;
+  border-radius: 1.375rem;
   background: var(--default);
   color: var(--foreground);
   font-size: 1rem;
@@ -177,7 +177,7 @@
 }
 .message[data-author='user']:has(> .dayDivider) .userMessage {
   width: fit-content;
-  max-width: min(78.22%, 31.25rem);
+  max-width: 70%;
   margin-inline-start: auto;
 }
 
@@ -194,7 +194,7 @@
 
 .assistantMessage .markdown:not([data-rich-text]) {
   font-size: 1rem;
-  line-height: 22px;
+  line-height: 1.625;
 }
 
 /* Tool boundaries split a single answer into multiple Markdown roots. */

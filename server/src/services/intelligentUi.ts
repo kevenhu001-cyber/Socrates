@@ -250,7 +250,12 @@ export const INTELLIGENT_UI_TOOL = {
               images: {
                 type: 'array',
                 maxItems: 8,
-                description: 'Gallery images: [{src,alt,caption}]. HTTP(S) only.',
+                description:
+                  'Entity or gallery images: [{src,alt,caption}]. HTTP(S) only. Use up to three on an entity for a rich media detail card.',
+              },
+              badge: {
+                type: 'string',
+                description: 'Short entity status or numeric score shown beside the title.',
               },
               actionLabel: { type: 'string' },
               primary: { type: 'boolean' },

@@ -986,7 +986,7 @@ export const OPENUI_CATALOG_SCHEMA = {
       },
       required: ['text'],
       additionalProperties: false,
-      description: 'Short status label.',
+      description: 'Short status or numeric score. Use warning for an orange rating/score tone.',
     },
     Caption: {
       type: 'object',
@@ -1011,7 +1011,8 @@ export const OPENUI_CATALOG_SCHEMA = {
       },
       required: ['children'],
       additionalProperties: false,
-      description: 'Horizontally scrolling cards.',
+      description:
+        'Horizontally scrolling result cards. For place, product or media results make each child a plain Col: Image, Row([Title(name,"sm"), Badge(score,"warning")]), Caption(location), Caption(one-sentence description), then at most two compact actions. Omit the Badge when no score exists; do not wrap the child in Card.',
     },
     Flashcard: {
       type: 'object',
@@ -1151,7 +1152,7 @@ export const OPENUI_CATALOG_SCHEMA = {
       },
       required: ['text'],
       additionalProperties: false,
-      description: 'Compact heading at body size; use weight to distinguish results.',
+      description: 'Compact heading. The default sm size is the media-card title size.',
     },
     Chart: {
       type: 'object',

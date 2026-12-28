@@ -580,6 +580,14 @@
   min-width: 0;
 }
 
+/* Expanded entity detail reads at the reference's card-title measure
+   (text-card-title: 22px/28px, weight 510 in the upstream variable font). */
+.surfaceExpanded .surfaceEntityTitle {
+  font-size: 1.375rem;
+  font-weight: 510;
+  line-height: 1.75rem;
+}
+
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .liveSessionPinned,
   .surfaceExpanded {
@@ -1330,9 +1338,130 @@
 }
 
 .surfaceEntityHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.surfaceEntityHeadText {
   display: grid;
+  flex: 1 1 auto;
   gap: 0.125rem;
+  min-width: 0;
   align-content: center;
+}
+
+.surfaceEntityMedia {
+  gap: 1.25rem;
+  padding: 0.5rem;
+  border: 1px solid var(--surface-secondary);
+  border-radius: calc(var(--radius-2xl) + 4px);
+  background: var(--surface);
+}
+
+.surfaceEntityMedia .surfaceEntityBody {
+  gap: 1rem;
+  padding: 0 0.5rem 1rem;
+}
+
+.surfaceEntityMedia .surfaceEntityHead {
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.surfaceEntityMedia .surfaceEntityTitle {
+  overflow: hidden;
+  font-size: 1rem;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.surfaceEntityMedia .surfaceEntitySubtitle {
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.surfaceEntityMedia .surfaceEntityDescription {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.surfaceEntityBadge {
+  flex: none;
+  justify-content: center;
+  min-inline-size: 2.5rem;
+  min-block-size: 2.5rem;
+  padding: 0.25rem 0.375rem;
+  border: 0;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.surfaceEntityGallery {
+  display: grid;
+  gap: 0.25rem;
+  block-size: 16rem;
+  min-width: 0;
+}
+
+.surfaceEntityGallery[data-count='1'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.surfaceEntityGallery[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.surfaceEntityGallery[data-count='3'] {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.surfaceEntityGallery[data-count='3'] > :first-child {
+  grid-row: 1 / -1;
+}
+
+.surfaceEntityGallery :is(.surfaceGalleryButton, .surfaceGalleryFailed) {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  border-radius: var(--radius-sm);
+}
+
+.surfaceEntityGallery[data-count='1'] > :is(.surfaceGalleryButton, .surfaceGalleryFailed) {
+  border-radius: var(--radius-2xl);
+}
+
+.surfaceEntityGallery[data-count='2'] > :first-child,
+.surfaceEntityGallery[data-count='3'] > :first-child {
+  border-radius: var(--radius-2xl) var(--radius-sm) var(--radius-sm) var(--radius-2xl);
+}
+
+.surfaceEntityGallery[data-count='2'] > :nth-child(2) {
+  border-radius: var(--radius-sm) var(--radius-2xl) var(--radius-2xl) var(--radius-sm);
+}
+
+.surfaceEntityGallery[data-count='3'] > :nth-child(2) {
+  border-radius: var(--radius-sm) var(--radius-2xl) var(--radius-sm) var(--radius-sm);
+}
+
+.surfaceEntityGallery[data-count='3'] > :nth-child(3) {
+  border-radius: var(--radius-sm) var(--radius-sm) var(--radius-2xl) var(--radius-sm);
 }
 
 .surfaceEntityTitle,
@@ -2299,28 +2428,59 @@
 .openUiCaption {
   color: var(--muted);
   font-size: 0.875rem;
-  line-height: 1.375;
+  line-height: 1.125rem;
 }
-.openUiForm {
-  --accent: var(--foreground);
-  --accent-foreground: var(--background);
+.openUiText,
+.openUiCaption {
+  min-width: 0;
+}
+.openUiText .markdown,
+.openUiCaption .markdown {
+  font-size: inherit;
+  line-height: inherit;
+}
+.openUiTitle,
+.openUiLabel {
+  min-width: 0;
+  margin: 0;
+}
+.openUiButton[data-tone='success'] {
+  --button-bg: var(--success);
+  --button-bg-hover: var(--success-hover);
+  --button-bg-pressed: var(--success-hover);
+  --button-fg: var(--success-foreground);
 }
 .openUiRadios {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
   align-items: flex-start;
-  --accent: var(--foreground);
-  --accent-foreground: var(--background);
 }
 .openUiRadios[data-list] {
   flex-direction: column;
   align-items: stretch;
   gap: 0;
 }
+.openUiRadios[data-list] > * {
+  width: 100%;
+}
+.openUiRadios[data-list] > * + * {
+  border-block-start: 1px solid var(--separator);
+}
 .openUiRadios[data-list] [data-slot='radio-content'] {
   width: 100%;
-  min-block-size: var(--sc-control-touch);
+  min-block-size: 3.25rem;
+  padding-block: 0.375rem;
+}
+.openUiForm :global(.checkbox__control) {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 0.375rem;
+}
+.openUiRadios :global(.radio__control) {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
 }
 .openUiLayout[data-row] > :global(.number-field) {
   width: min(100%, 8rem);
@@ -2335,6 +2495,8 @@
 .carouselRegion {
   position: relative;
   min-width: 0;
+  container-type: inline-size;
+  container-name: product-carousel;
 }
 .carouselNext,
 .carouselPrevious {
@@ -2355,7 +2517,7 @@
 :is(.carouselPrevious, .carouselNext):dir(rtl) svg {
   transform: rotate(180deg);
 }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 47.999em) {
   .carouselNext,
   .carouselPrevious {
     display: none;
@@ -2369,29 +2531,78 @@
 
 .openUiCarousel {
   display: flex;
-  gap: 1.25rem;
+  gap: 1rem;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
+  padding-block: 0.5rem;
   scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  scrollbar-width: none;
+}
+.openUiCarousel::-webkit-scrollbar {
+  display: none;
 }
 
-.openUiCarousel > * {
+.openUiCarouselItem {
   flex: 0 0 auto;
   max-width: min(92%, 20.5rem);
+  min-width: 0;
   scroll-snap-align: start;
 }
 
-.openUiCarousel > :has(.openUiImage:first-child) {
-  width: min(16rem, 85%);
+/* Image-first carousel items follow the native product-card structure:
+   two-up below a 36rem container, three-up at or above it, no card chrome. */
+.openUiCarouselItem:has(> .openUiLayout > .openUiImage:first-child) {
+  width: calc((100cqi - 1rem) / 2);
+  max-width: none;
 }
 
-.openUiCarousel .openUiImage:first-child img {
+@container product-carousel (inline-size >= 36rem) {
+  .openUiCarouselItem:has(> .openUiLayout > .openUiImage:first-child) {
+    width: calc((100cqi - 2rem) / 3);
+  }
+}
+
+.openUiCarouselItem:has(> .openUiLayout > .openUiImage:first-child) > .openUiLayout {
+  gap: 0.5rem !important;
+}
+
+.openUiCarouselItem:has(> .openUiLayout > .openUiImage:first-child)
+  > .openUiLayout
+  > :not(.openUiImage) {
+  padding-inline: 0.25rem;
+}
+
+.openUiCarouselItem:has(> .openUiLayout > .openUiImage:first-child)
+  :is(.openUiText, .openUiTitle) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.75rem !important;
+  line-height: 1.0625rem !important;
+  font-weight: 500 !important;
+  color: var(--foreground) !important;
+}
+
+.openUiCarouselItem:has(> .openUiLayout > .openUiImage:first-child) .openUiCaption {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--muted);
+}
+
+.openUiCarouselItem .openUiImage:first-child {
+  margin: 0;
+}
+
+.openUiCarouselItem .openUiImage:first-child img {
+  display: block;
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
-  border-radius: var(--radius-2xl);
+  border-radius: var(--radius-xl);
+  background: #f3f3f3;
 }
 
 .openUiChoiceCards {
@@ -2435,7 +2646,9 @@
   --ui-text-secondary: var(--muted);
   --ui-success: var(--sc-data-2);
   --ui-info: var(--sc-chart-primary);
-  border-radius: var(--radius);
+  overflow: hidden;
+  border-radius: calc(var(--radius-2xl) + 4px);
+  background: var(--surface-secondary);
 }
 
 .openUiMapPin {

@@ -114,7 +114,7 @@ export function SearchImageView({ props }: ComponentRenderProps) {
           style={{
             aspectRatio: ratio,
             objectFit: props.fit === 'contain' ? 'contain' : 'cover',
-            borderRadius: radius(props.rounding),
+            borderRadius: radius(props.radius),
           }}
         />
       )}

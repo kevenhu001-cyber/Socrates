@@ -7,7 +7,7 @@ import { Button } from '@heroui/react/button';
 import { Checkbox, Radio, SegmentedControl } from '../../../../ui/ChoiceControls';
 import { TextInput } from '../../../../ui/Fields';
 
-import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Children, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Components } from 'react-markdown';
 import { z } from 'zod/v4';
 import {
@@ -195,26 +195,28 @@ function ButtonView({ props }: ComponentRenderProps) {
     return null;
   const kind = str(props.variant);
   const Icon = openUiIcons[str(props.icon).toLowerCase()];
+  const variant =
+    props.color === 'danger'
+      ? 'danger'
+      : kind === 'ghost'
+        ? 'ghost'
+        : kind === 'outline'
+          ? 'outline'
+          : kind === 'soft'
+            ? 'secondary'
+            : kind === 'solid' || kind === 'primary'
+              ? 'primary'
+              : 'tertiary';
   return (
     <Button
-      size={props.size === 'md' ? 'md' : props.size === 'lg' ? 'md' : 'sm'}
-      variant={
-        (props.color === 'danger' ? 'red' : props.color === 'success' ? 'teal' : undefined) ===
-        'red'
-          ? 'danger'
-          : kind === 'ghost'
-            ? 'ghost'
-            : kind === 'outline'
-              ? 'outline'
-              : kind === 'primary'
-                ? 'primary'
-                : 'tertiary'
-      }
+      size={props.size === 'sm' ? 'sm' : props.size === 'lg' ? 'lg' : 'md'}
+      variant={variant}
+      className={styles.openUiButton}
       data-tone={props.color === 'danger' || props.color === 'success' ? props.color : undefined}
       fullWidth={props.block === true}
       style={{ alignSelf: props.block === true ? undefined : 'flex-start' }}
       isDisabled={!props.action || props.disabled === true}
-      onClick={() => void trigger(label, undefined, props.action as Parameters<typeof trigger>[2])}
+      onPress={() => void trigger(label, undefined, props.action as Parameters<typeof trigger>[2])}
     >
       {Icon ? <Icon size={16} aria-hidden /> : undefined}
       <MathLabel value={label} />
@@ -602,7 +604,7 @@ function layout(name: 'Col' | 'Row' | 'Box' | 'Card') {
         data-row={horizontal || undefined}
         style={{
           flexDirection: horizontal ? 'row' : 'column',
-          gap: space(props.gap) ?? (horizontal ? 8 : 10),
+          gap: space(props.gap) ?? (horizontal ? 8 : 12),
           alignItems: align,
           justifyContent: justify,
           flexWrap: horizontal && props.wrap !== false ? 'wrap' : undefined,
@@ -662,7 +664,11 @@ function CarouselView({ props, renderNode }: ComponentRenderProps) {
   return (
     <div className={styles.carouselRegion}>
       <div ref={track} className={styles.openUiCarousel} tabIndex={0}>
-        {renderNode(props.children)}
+        {Children.toArray(renderNode(props.children)).map((child, index) => (
+          <div key={index} className={styles.openUiCarouselItem}>
+            {child}
+          </div>
+        ))}
       </div>
       {!edges.start && (
         <Button isIconOnly size="sm" className={styles.carouselPrevious}
@@ -712,16 +718,61 @@ const components: Parameters<typeof createLibrary>[0]['components'] = [
   ...['Text', 'Caption', 'Label', 'Title'].map((name) =>
     component(name, ({ props }) => {
       if (name === 'Text' || name === 'Caption') {
+        const preset =
+          name === 'Caption'
+            ? { fontSize: '0.75rem', lineHeight: '1.0625rem' }
+            : props.size === 'xs'
+              ? { fontSize: '0.6875rem', lineHeight: '0.9375rem' }
+              : props.size === 'sm'
+                ? { fontSize: '0.75rem', lineHeight: '1.0625rem' }
+                : props.size === 'lg'
+                  ? { fontSize: '1rem', lineHeight: '1.5625rem' }
+                  : { fontSize: '0.875rem', lineHeight: '1.3125rem' };
         return (
-          <div className={name === 'Caption' ? styles.openUiCaption : undefined}
-            style={{ color: fg(props.color) }}>
+          <div
+            className={name === 'Caption' ? styles.openUiCaption : styles.openUiText}
+            style={{
+              color: fg(props.color),
+              fontSize: preset.fontSize,
+              lineHeight: preset.lineHeight,
+              fontWeight: props.weight === 'semibold' ? 600 : props.weight === 'medium' ? 500 : 400,
+            }}
+          >
             <MarkdownText value={props.text} />
           </div>
         );
       }
+      if (name === 'Label') {
+        return (
+          <Typography.Paragraph
+            className={styles.openUiLabel}
+            style={{ color: fg(props.color), fontSize: '0.875rem', lineHeight: '1.125rem', fontWeight: 500 }}
+          >
+            <MathLabel value={props.text} />
+          </Typography.Paragraph>
+        );
+      }
+      const titleSize =
+        props.size === '3xl'
+          ? { fontSize: '3rem', lineHeight: '3.625rem' }
+          : props.size === '2xl'
+            ? { fontSize: '2.25rem', lineHeight: '3rem' }
+            : props.size === 'xl'
+              ? { fontSize: '1.75rem', lineHeight: '2.4375rem' }
+              : props.size === 'lg'
+                ? { fontSize: '1.375rem', lineHeight: '1.75rem' }
+                : props.size === 'md'
+                  ? { fontSize: '1rem', lineHeight: '1.5625rem' }
+                  : { fontSize: '0.875rem', lineHeight: '1.25rem' };
       return (
         <Typography.Paragraph
-          style={{ fontWeight: name === 'Title' ? 600 : undefined, ...{ color: fg(props.color) } }}
+          className={styles.openUiTitle}
+          style={{
+            color: fg(props.color),
+            fontSize: titleSize.fontSize,
+            lineHeight: titleSize.lineHeight,
+            fontWeight: 600,
+          }}
         >
           <MathLabel value={props.text} />
         </Typography.Paragraph>

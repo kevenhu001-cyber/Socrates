@@ -229,6 +229,23 @@
     --tw-ring-color: transparent;
   }
 
+  /* Committed actions invert the canvas rather than carry the accent hue
+     (DESIGN.md; measured on the ChatGPT reference: #0d0d0d on light with an
+     80%/90% black hover/press step, inverted on dark). HeroUI defaults the
+     primary variant to --accent. */
+  .button--primary {
+    --button-bg: var(--foreground);
+    --button-bg-hover: color-mix(in srgb, var(--foreground) 80%, transparent);
+    --button-bg-pressed: color-mix(in srgb, var(--foreground) 90%, transparent);
+    --button-fg: var(--background);
+  }
+
+  /* Secondary actions read as neutral gray steps with ordinary ink — the
+     reference uses #f3f3f3 with #0d0d0d, not the accent-soft foreground. */
+  .button--secondary {
+    --button-fg: var(--default-foreground);
+  }
+
   /* Selection is neutral across the product — the accent is reserved for
      primary actions, links and focus. HeroUI defaults a selected toggle to
      --accent-soft; the raised --segment chip matches the reference instead. */

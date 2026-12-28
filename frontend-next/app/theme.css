@@ -113,18 +113,20 @@
 
 /* Secondary and tertiary ink follow the conversational reference: sidebar
    rows and inactive chrome sit one step under primary ink, group labels and
-   the account row two. The idle send button is a flat gray disc with the
-   arrow still inverted. */
+   the account row two. The send disc keeps the reference's measured accent
+   blue in both schemes (44,103,197), dimmed to half opacity while disabled. */
 :root[data-theme='light'] {
   --sc-text-secondary: #5d5d5d;
   --sc-text-tertiary: #8f8f8f;
-  --sc-send-idle: #0d0d0d;
 }
 
 :root[data-theme='dark'] {
   --sc-text-secondary: #cdcdcd;
   --sc-text-tertiary: #afafaf;
-  --sc-send-idle: #ffffff;
+}
+
+:root {
+  --sc-send-accent: #2c67c5;
 }
 
 /* Data-viz series and syntax highlighting use scheme-specific colors. */

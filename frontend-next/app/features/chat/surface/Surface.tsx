@@ -35,6 +35,7 @@ import {
   initialStateForNodes,
   isSafeIntelligentUiStateKey,
   normalizeIntelligentUiImageUrl,
+  normalizeIntelligentUiTone,
   parseIntelligentUiRecords,
   resolveIntelligentUiValue,
   type IntelligentUiNode,
@@ -797,6 +798,8 @@ function EntityNode({
   const imageUrl = normalizeIntelligentUiImageUrl(resolve(node.image, context));
   const imageAlt =
     asText(resolve(node.imageAlt, context)) || title || subtitle || t({ en: 'Image', zh: '图片' });
+  const entityImages = galleryImages(node, context).slice(0, 3);
+  const badge = asText(resolve(node.badge, context));
   const fields = (Array.isArray(node.fields) ? node.fields.slice(0, 20) : [])
     .filter(isRecord)
     .map((field) => ({
@@ -817,25 +820,52 @@ function EntityNode({
     !subtitle &&
     !description &&
     !imageUrl &&
+    !entityImages.length &&
     !fields.length &&
     !context.children.get(node.id)?.length
   )
     return null;
   return (
-    <article className={styles.surfaceEntity}>
-      {imageUrl && <SurfaceImage key={imageUrl} src={imageUrl} alt={imageAlt} entity />}
+    <article
+      className={`${styles.surfaceEntity}${entityImages.length ? ` ${styles.surfaceEntityMedia}` : ''}`}
+    >
+      {entityImages.length > 0 && (
+        <div className={styles.surfaceEntityGallery} data-count={entityImages.length}>
+          {entityImages.map((image, index) => (
+            <SurfaceImage
+              key={`${image.src}-${index}`}
+              src={image.src}
+              alt={image.alt || imageAlt}
+              caption={image.caption || title || imageAlt}
+            />
+          ))}
+        </div>
+      )}
+      {!entityImages.length && imageUrl && (
+        <SurfaceImage key={imageUrl} src={imageUrl} alt={imageAlt} entity />
+      )}
       <div className={styles.surfaceEntityBody}>
-        {(title || subtitle) && (
+        {(title || subtitle || badge) && (
           <div className={styles.surfaceEntityHead}>
-            {title && (
-              <Typography.Paragraph className={styles.surfaceEntityTitle}>
-                <RichText inline text={title} />
-              </Typography.Paragraph>
-            )}
-            {subtitle && (
-              <Typography.Paragraph className={styles.surfaceEntitySubtitle}>
-                <RichText inline text={subtitle} />
-              </Typography.Paragraph>
+            <div className={styles.surfaceEntityHeadText}>
+              {title && (
+                <Typography.Paragraph className={styles.surfaceEntityTitle}>
+                  <RichText inline text={title} />
+                </Typography.Paragraph>
+              )}
+              {subtitle && (
+                <Typography.Paragraph className={styles.surfaceEntitySubtitle}>
+                  <RichText inline text={subtitle} />
+                </Typography.Paragraph>
+              )}
+            </div>
+            {badge && (
+              <span
+                className={`${styles.surfaceBadge} ${styles.surfaceEntityBadge}`}
+                data-tone={normalizeIntelligentUiTone(node.tone)}
+              >
+                <RichText inline text={badge} />
+              </span>
             )}
           </div>
         )}
