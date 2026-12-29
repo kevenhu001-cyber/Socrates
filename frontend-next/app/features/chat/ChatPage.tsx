@@ -1412,33 +1412,6 @@ function QueueBanner({
   );
 }
 
-function composerHeight(rootEl: HTMLElement) {
-  return rootEl.getBoundingClientRect().height;
-}
-
-function readTranslateOffset(element: HTMLElement): { x: number; y: number } {
-  const transform = getComputedStyle(element).transform;
-  if (!transform || transform === 'none') return { x: 0, y: 0 };
-  if (transform.startsWith('matrix(')) {
-    const values = transform.slice(7, -1).split(',').map(Number);
-    return { x: values[4] || 0, y: values[5] || 0 };
-  }
-  if (transform.startsWith('matrix3d(')) {
-    const values = transform.slice(9, -1).split(',').map(Number);
-    return { x: values[12] || 0, y: values[13] || 0 };
-  }
-  return { x: 0, y: 0 };
-}
-
-function composerMorphEasing(rootEl: HTMLElement): string {
-  const style = getComputedStyle(rootEl);
-  return (
-    style.getPropertyValue('--sc-composer-morph-ease').trim() ||
-    style.getPropertyValue('--ease-out-fluid').trim() ||
-    'cubic-bezier(0.32, 0.72, 0, 1)'
-  );
-}
-
 type Translate = ReturnType<typeof useLanguage>;
 
 function composerExamContext(
@@ -1537,13 +1510,6 @@ function composerInputPlaceholder(
   placeholder: string,
 ): string {
   return project && !draft ? '' : placeholder;
-}
-
-function composerLayoutAttr(
-  selectedCount: number,
-  multilineDraft: boolean,
-): 'stacked' | undefined {
-  return selectedCount > 0 || multilineDraft ? 'stacked' : undefined;
 }
 
 function composerSubmitMode(mobile: boolean): 'ctrlEnter' | 'enter' {
@@ -1919,13 +1885,6 @@ function ConversationComposer({
     aui.composer.send();
     root.current?.querySelector('textarea')?.focus({ preventScroll: true });
   };
-  const composerLayout = useRef<number | null>(null);
-  const composerMorph = useRef<Animation | null>(null);
-  const composerFlipAt = useRef(new Map<HTMLElement, { x: number; y: number }>());
-  const composerFlipRuns = useRef(new Map<HTMLElement, Animation>());
-  const composerFlipShape = useRef<string | null>(null);
-  const lineProbe = useRef<HTMLDivElement | null>(null);
-  const inlineEditorWidth = useRef(0);
   const [multilineDraft, setMultilineDraft] = useState(false);
   const [composerExpanded, setComposerExpanded] = useState(false);
   useEffect(() => {
@@ -1946,164 +1905,6 @@ function ConversationComposer({
       delete viewport.dataset.expandedComposer;
     };
   }, [expandedComposer]);
-  /* Synchronous frame-0 height + child FLIP morph.
-     Runs directly inside useLayoutEffect (before paint) AND on pure CSS state
-     changes (focusin, focusout, model menu aria-expanded) so the mobile
-     capsule-to-card morph, multiline wrap, attachment bar and expanded card
-     all share one interruptible, fluid deceleration curve with zero 1-frame snap. */
-  const runComposerMorph = useCallback(() => {
-    const rootEl = root.current;
-    if (!rootEl || !rootEl.isConnected) return;
-    const reduce = shouldReduceMotion();
-    const easing = composerMorphEasing(rootEl);
-
-    // 1. Capture live visual height & child positions BEFORE detaching animations.
-    const runningHeight = composerMorph.current;
-    const liveHeight = composerHeight(rootEl);
-    const liveChildren = new Map<HTMLElement, { x: number; y: number }>();
-    for (const part of rootEl.children) {
-      if (!(part instanceof HTMLElement)) continue;
-      const rect = part.getBoundingClientRect();
-      if (rect.width && rect.height) liveChildren.set(part, { x: rect.x, y: rect.y });
-    }
-
-    // 2. Detach active effects temporarily to measure the true natural target.
-    const heightEffect = runningHeight?.effect;
-    if (heightEffect instanceof KeyframeEffect) heightEffect.target = null;
-    const nextHeight = composerHeight(rootEl);
-    const shape = getComputedStyle(rootEl).gridTemplateAreas;
-    const reshaped = composerFlipShape.current !== null && shape !== composerFlipShape.current;
-
-    const detachedFlips: Array<[KeyframeEffect, HTMLElement]> = [];
-    for (const [part, anim] of composerFlipRuns.current) {
-      if (anim.effect instanceof KeyframeEffect && part.isConnected) {
-        detachedFlips.push([anim.effect, part]);
-        anim.effect.target = null;
-      }
-    }
-    const nextNaturalChildren = new Map<HTMLElement, { x: number; y: number }>();
-    for (const part of rootEl.children) {
-      if (!(part instanceof HTMLElement)) continue;
-      const rect = part.getBoundingClientRect();
-      if (rect.width && rect.height) nextNaturalChildren.set(part, { x: rect.x, y: rect.y });
-    }
-    for (const [effect, part] of detachedFlips) effect.target = part;
-    if (heightEffect instanceof KeyframeEffect) heightEffect.target = rootEl;
-
-    // 3. Height morph (interruptible from live visual height).
-    const previousHeight = composerLayout.current;
-    composerLayout.current = nextHeight;
-    if (previousHeight !== null) {
-      const fromHeight = runningHeight ? liveHeight : previousHeight;
-      if (reduce) {
-        runningHeight?.cancel();
-        composerMorph.current = null;
-        delete rootEl.dataset.morphing;
-      } else if (Math.abs(fromHeight - nextHeight) > 0.5) {
-        if (runningHeight || Math.abs(previousHeight - nextHeight) > 0.5) {
-          runningHeight?.cancel();
-          rootEl.dataset.morphing = 'true';
-          const animation = rootEl.animate(
-            [{ height: `${fromHeight}px` }, { height: `${nextHeight}px` }],
-            { duration: motion.editor, easing },
-          );
-          composerMorph.current = animation;
-          const settle = () => {
-            if (composerMorph.current !== animation) return;
-            composerMorph.current = null;
-            delete rootEl.dataset.morphing;
-          };
-          animation.finished.then(settle, settle);
-        }
-      }
-    }
-
-    // 4. Child FLIP (only when the grid structure itself changed).
-    const previousChildren = composerFlipAt.current;
-    composerFlipShape.current = shape;
-    if (reshaped && !reduce) {
-      for (const [part, nextAt] of nextNaturalChildren) {
-        const before = previousChildren.get(part);
-        const liveAt = liveChildren.get(part);
-        const hasRunning = composerFlipRuns.current.has(part);
-        const origin = hasRunning && liveAt ? liveAt : before;
-        if (!origin) continue;
-        const dx = origin.x - nextAt.x;
-        const dy = origin.y - nextAt.y;
-        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
-        composerFlipRuns.current.get(part)?.cancel();
-        const animation = part.animate(
-          [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }],
-          { duration: motion.editor, easing },
-        );
-        composerFlipRuns.current.set(part, animation);
-        const settle = () => {
-          if (composerFlipRuns.current.get(part) === animation)
-            composerFlipRuns.current.delete(part);
-        };
-        animation.finished.then(settle, settle);
-      }
-    } else if (reduce) {
-      for (const anim of composerFlipRuns.current.values()) anim.cancel();
-      composerFlipRuns.current.clear();
-    }
-
-    composerFlipAt.current = nextNaturalChildren;
-  }, []);
-  useLayoutEffect(() => {
-    runComposerMorph();
-  });
-  useEffect(() => {
-    const rootEl = root.current;
-    if (!rootEl) return undefined;
-    const flipRuns = composerFlipRuns.current;
-    const captureSettled = () => {
-      if (composerMorph.current || flipRuns.size > 0) return;
-      composerLayout.current = composerHeight(rootEl);
-      composerFlipShape.current = getComputedStyle(rootEl).gridTemplateAreas;
-      const next = new Map<HTMLElement, { x: number; y: number }>();
-      for (const part of rootEl.children) {
-        if (!(part instanceof HTMLElement)) continue;
-        const rect = part.getBoundingClientRect();
-        if (!rect.width || !rect.height) continue;
-        const lift = readTranslateOffset(part);
-        next.set(part, { x: rect.x - lift.x, y: rect.y - lift.y });
-      }
-      composerFlipAt.current = next;
-    };
-    const onFocusIn = () => runComposerMorph();
-    const onFocusOut = (event: FocusEvent) => {
-      if (event.relatedTarget instanceof Node && rootEl.contains(event.relatedTarget)) return;
-      queueMicrotask(() => {
-        if (rootEl.isConnected) runComposerMorph();
-      });
-    };
-    const resizeObserver = new ResizeObserver(captureSettled);
-    resizeObserver.observe(rootEl);
-    const mutationObserver = new MutationObserver(() => {
-      queueMicrotask(() => {
-        if (rootEl.isConnected) runComposerMorph();
-      });
-    });
-    mutationObserver.observe(rootEl, {
-      attributes: true,
-      subtree: true,
-      attributeFilter: ['aria-expanded'],
-    });
-    rootEl.addEventListener('focusin', onFocusIn);
-    rootEl.addEventListener('focusout', onFocusOut);
-    return () => {
-      resizeObserver.disconnect();
-      mutationObserver.disconnect();
-      rootEl.removeEventListener('focusin', onFocusIn);
-      rootEl.removeEventListener('focusout', onFocusOut);
-      composerMorph.current?.cancel();
-      composerMorph.current = null;
-      for (const anim of flipRuns.values()) anim.cancel();
-      flipRuns.clear();
-      delete rootEl.dataset.morphing;
-    };
-  }, [runComposerMorph]);
   /* textarea-autosize listens to window resizing, not grid-track resizing.
      Reissue that signal when the sidebar or viewport changes the editor track. */
   useLayoutEffect(() => {
@@ -2172,31 +1973,16 @@ function ConversationComposer({
     observer.observe(node);
     return () => observer.disconnect();
   }, [directive, directiveLabel, project]);
-  /* Inline context belongs to the first visual line, so it scrolls with the
-     textarea instead of floating over whichever line reaches the top. Direct
-     style writes keep the high-frequency scroll path out of React state. */
-  const syncInlineContextScroll = useCallback((textarea: HTMLTextAreaElement) => {
-    inlineContext.current?.style.setProperty('transform', `translateY(${-textarea.scrollTop}px)`);
-  }, []);
-  useLayoutEffect(() => {
-    const textarea = root.current?.querySelector('textarea');
-    if (textarea) syncInlineContextScroll(textarea);
-  }, [draft, directive, project, syncInlineContextScroll]);
-  /* A draft that wraps past one line in the inline capsule needs the stacked
-     layout: the editor takes the full width and the controls drop to their own
-     row instead of squeezing wrapped text between the buttons. Measuring in
-     the current layout would oscillate — text that wraps in the narrow inline
-     track can fit on one full-width line once stacked — so the line count is
-     always measured at the inline width in a hidden probe, which makes the
-     layout decision independent of the layout itself. */
+  /* A draft taller than one rendered line unlocks the expand affordance —
+     the composer itself stays in its fixed two-row card at every width. The
+     count is measured in a hidden probe at the live editor width, which stays
+     accurate even while the expanded card stretches the textarea. */
+  const lineProbe = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const textarea = root.current?.querySelector('textarea');
     const probe = lineProbe.current;
     if (!textarea || !probe) return;
-    if (root.current?.dataset.layout !== 'stacked') {
-      inlineEditorWidth.current = textarea.clientWidth;
-    }
-    const width = inlineEditorWidth.current;
+    const width = textarea.clientWidth;
     if (!width) {
       if (multilineDraft) setMultilineDraft(false);
       return;
@@ -2206,8 +1992,7 @@ function ConversationComposer({
     probe.style.lineHeight = `${lineHeight}px`;
     probe.style.textIndent = `${directiveIndent}px`;
     probe.textContent = draft ? `${draft}\u200b` : '';
-    const height = probe.getBoundingClientRect().height;
-    const next = Boolean(draft) && height > lineHeight * 1.5;
+    const next = Boolean(draft) && probe.getBoundingClientRect().height > lineHeight * 1.5;
     if (next !== multilineDraft) setMultilineDraft(next);
   }, [directiveIndent, draft, multilineDraft]);
 
@@ -2229,7 +2014,6 @@ function ConversationComposer({
             data-home={home || undefined}
             ref={root}
             data-draft={Boolean(draft.trim() || attachmentCount) || undefined}
-            data-layout={composerLayoutAttr(selectedConnectors.length + attachmentCount, multilineDraft)}
             data-can-expand={multilineDraft || undefined}
             data-expanded={expandedComposer || undefined}
             onClick={(event) => {
@@ -2287,7 +2071,6 @@ function ConversationComposer({
               aria-label={inputLabel}
               submitMode={composerSubmitMode(mobile)}
               cancelOnEscape={!slash.menu}
-              onScroll={(event) => syncInlineContextScroll(event.currentTarget)}
               onKeyDown={(event) => {
                 slash.inputProps.onKeyDown(event);
                 if (

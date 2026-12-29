@@ -1170,7 +1170,8 @@ test('phone conversation keeps controls compact around a multiline draft', async
   const composer = page.locator('[data-composer-root]');
   await expect(input).toBeVisible();
   const resting = await composer.boundingBox();
-  expect(resting!.height).toBeLessThanOrEqual(56);
+  expect(resting!.height).toBeGreaterThanOrEqual(84);
+  expect(resting!.height).toBeLessThanOrEqual(116);
   for (const button of await page.locator('[data-thread-actions] button:visible, [data-composer-root] button:visible').all()) {
     expectTouchTarget(await button.boundingBox());
   }
@@ -1182,10 +1183,8 @@ test('phone conversation keeps controls compact around a multiline draft', async
   await expect(page.locator('[data-slot="model-selector"]')).toBeVisible();
   await page.keyboard.press('Escape');
   await input.fill('First line\nSecond line');
-  await expect(composer).toHaveAttribute('data-layout', 'stacked');
   await expect(input).toHaveValue('First line\nSecond line');
   await input.fill('Short');
-  await expect(composer).not.toHaveAttribute('data-layout');
   await expect(input).toBeFocused();
   await expect(picker).toBeVisible();
   await input.blur();
@@ -2612,9 +2611,8 @@ test('empty mobile composer rests as a two-row card and grows after the first li
   await expect.poll(height).toBe(empty);
   await input.fill('第一行\n第二行\n第三行');
   await expect.poll(height).toBeGreaterThan(empty);
-  /* Once the draft wraps, the composer morphs: the editor takes the full
-     width on its own row and the controls sit underneath it. */
-  await expect(composer).toHaveAttribute('data-layout', 'stacked');
+  /* The composer is a fixed two-row card: the editor takes the full width on
+     its own row and the controls always sit underneath it. */
   const geometry = await composer.evaluate((root) => {
     const editor = root.querySelector('textarea')!.getBoundingClientRect();
     const box = root.getBoundingClientRect();
@@ -2637,10 +2635,9 @@ test('empty mobile composer rests as a two-row card and grows after the first li
   expect(geometry.controlGap).toBeLessThanOrEqual(28);
   await input.fill('');
   await expect.poll(height).toBe(empty);
-  await expect(composer).not.toHaveAttribute('data-layout', 'stacked');
 });
 
-test('desktop composer rests as one compact row and morphs when the draft wraps', async ({
+test('desktop composer rests as a two-row card and grows when the draft wraps', async ({
   page,
 }) => {
   await fixture(page);
@@ -2652,18 +2649,14 @@ test('desktop composer rests as one compact row and morphs when the draft wraps'
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
   const empty = await height();
-  expect(empty).toBeLessThanOrEqual(56);
+  expect(empty).toBeGreaterThan(56);
   const inputBox = await input.boundingBox();
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const toolsBox = await tools.boundingBox();
-  expect(
-    Math.abs(inputBox!.y + inputBox!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)),
-  ).toBeLessThanOrEqual(2);
-  /* A long unbroken draft wraps in the narrow inline track; the composer
-     morphs into its stacked shape with the editor full-width on its own row
-     and the controls in a row underneath, same as on the phone. */
+  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  /* A long unbroken draft wraps in place: the editor already owns the full
+     width on its own row, so only the card height grows. */
   await input.fill('1'.repeat(330));
-  await expect(composer).toHaveAttribute('data-layout', 'stacked');
   await expect.poll(height).toBeGreaterThan(empty);
   const geometry = await composer.evaluate((root) => {
     const editor = root.querySelector('textarea')!.getBoundingClientRect();
@@ -2686,7 +2679,6 @@ test('desktop composer rests as one compact row and morphs when the draft wraps'
   expect(geometry.controlGap).toBeGreaterThanOrEqual(0);
   expect(geometry.controlGap).toBeLessThanOrEqual(28);
   await input.fill('short');
-  await expect(composer).not.toHaveAttribute('data-layout', 'stacked');
   await expect.poll(height).toBe(empty);
 });
 
@@ -2698,7 +2690,6 @@ test('long multiline drafts scroll the composer writing surface', async ({ page 
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   const composer = page.locator('[data-composer-root]');
   await input.fill(Array.from({ length: 12 }, (_, index) => `line${index + 1}`).join('\n'));
-  await expect(composer).toHaveAttribute('data-layout', 'stacked');
   await input.press('End');
   await input.pressSequentially('x');
   await expect
@@ -2716,8 +2707,8 @@ test('long multiline drafts scroll the composer writing surface', async ({ page 
   }));
   expect(surface.hostScroll).toBeGreaterThan(0);
   const box = await composer.boundingBox();
-  expect(box!.height).toBeGreaterThanOrEqual(280);
-  expect(box!.height).toBeLessThanOrEqual(286);
+  expect(box!.height).toBeGreaterThanOrEqual(264);
+  expect(box!.height).toBeLessThanOrEqual(274);
 });
 
 test('multiline composer expands into the tall focus card and collapses back', async ({ page }) => {
@@ -2733,7 +2724,6 @@ test('multiline composer expands into the tall focus card and collapses back', a
     const composer = page.locator('[data-composer-root]');
     await expect(input).toBeVisible();
     await input.fill('one\ntwo\nthree');
-    await expect(composer).toHaveAttribute('data-layout', 'stacked');
     const expand = page.getByRole('button', { name: 'Expand', exact: true });
     await expect(expand).toBeVisible();
     const stacked = await composer.boundingBox();
@@ -2761,12 +2751,11 @@ test('multiline composer expands into the tall focus card and collapses back', a
     await expect(composer).not.toHaveAttribute('data-expanded');
     await expect.poll(async () => (await composer.boundingBox())!.height).toBe(stacked!.height);
     await input.fill('short');
-    await expect(composer).not.toHaveAttribute('data-layout', 'stacked');
     await expect(page.getByRole('button', { name: 'Expand', exact: true })).toHaveCount(0);
   }
 });
 
-test('clearing a draft reverses the composer height transition in flight', async ({ page }) => {
+test('clearing a draft collapses the composer back to its resting card', async ({ page }) => {
   await fixture(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   for (const width of [1440, 390]) {
@@ -2777,33 +2766,9 @@ test('clearing a draft reverses the composer height transition in flight', async
     await expect(input).toBeVisible();
     const emptyHeight = (await composer.boundingBox())!.height;
     await input.fill('First line\nSecond line\nThird line\nFourth line');
-    await expect(composer).toHaveAttribute('data-morphing', 'true');
-    await composer.evaluate((root) => {
-      const expansion = root.getAnimations().find((animation) => {
-        const effect = animation.effect;
-        return effect instanceof KeyframeEffect && effect.getKeyframes()[0]?.height;
-      })!;
-      expansion.currentTime = 60;
-      expansion.updatePlaybackRate(0.1);
-    });
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBeGreaterThan(emptyHeight);
     await input.fill('');
-    // The original expansion would still be running at its slowed playback rate.
-    await expect
-      .poll(
-        () =>
-          composer.evaluate((root) => {
-            for (const animation of root.getAnimations()) {
-              const effect = animation.effect;
-              if (!(effect instanceof KeyframeEffect)) continue;
-              const target = effect.getKeyframes().at(-1)?.height;
-              if (target) return Number.parseFloat(String(target));
-            }
-            return null;
-          }),
-        { timeout: 600, intervals: [16, 32] },
-      )
-      .toBeCloseTo(emptyHeight, 1);
-    await expect(composer).not.toHaveAttribute('data-morphing');
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBe(emptyHeight);
     await expect(input).toBeFocused();
   }
 });
@@ -2844,24 +2809,32 @@ test('project scope sits inline in the composer input and indents the draft', as
   await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
   /* The inline scope prefix leaves less than the full composer width for the
      first line, so a draft that still fits beside it wraps once it grows past
-     that remaining width and moves the composer into its stacked shape. */
-  await expect(composer).toHaveAttribute('data-layout', 'stacked');
+     that remaining width and the fixed two-row card gains a line. */
   const scopedHeight = (await composer.boundingBox())!.height;
   /* The composer redesign (#493) accepts an 84-96 px band for the phone
      composer — the exact height rides on font metrics, so freezing the old
      96 px ceiling failed a correct 90 px render. */
   expect(scopedHeight).toBeGreaterThanOrEqual(84);
   await input.fill(Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行`).join('\n'));
+  const stripTop = await input.evaluate((element) =>
+    (element.previousElementSibling as HTMLElement | null)!.getBoundingClientRect().y,
+  );
   await input.evaluate((element) => {
-    element.scrollTop = 52;
+    element.parentElement!.scrollTop = 52;
   });
+  await expect.poll(async () => input.evaluate((element) => element.parentElement!.scrollTop)).toBe(
+    52,
+  );
+  /* The scope prefix lives inside the scrolling surface and rides along with
+     the first line — no compensation transform needed. */
   await expect
     .poll(async () =>
       input.evaluate(
-        (element) => (element.previousElementSibling as HTMLElement | null)?.style.transform,
+        (element) =>
+          (element.previousElementSibling as HTMLElement | null)!.getBoundingClientRect().y,
       ),
     )
-    .toBe('translateY(-52px)');
+    .toBeCloseTo(stripTop - 52, 1);
 });
 
 test('mobile attachment does not stretch the user bubble or collapse the composer', async ({
@@ -5227,10 +5200,20 @@ test('composer focus uses the HeroUI focus border without changing its footprint
   const composer = page.locator('[data-composer-root]');
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   const restingBounds = await composer.boundingBox();
-  await expect(composer).toHaveCSS('border-top-color', await cssVarColor(page, '--border'));
+  const surfaces = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    document.body.append(probe);
+    probe.style.boxShadow = 'var(--sc-composer-edge)';
+    const edge = getComputedStyle(probe).boxShadow;
+    probe.style.boxShadow = 'var(--sc-composer-edge-focus)';
+    const edgeFocus = getComputedStyle(probe).boxShadow;
+    probe.remove();
+    return { edge, edgeFocus };
+  });
+  await expect(composer).toHaveCSS('box-shadow', surfaces.edge);
   await input.focus();
   await expect(input).toBeFocused();
-  await expect(composer).toHaveCSS('border-top-color', await cssVarColor(page, '--focus'));
+  await expect(composer).toHaveCSS('box-shadow', surfaces.edgeFocus);
   expect(await composer.boundingBox()).toEqual(restingBounds);
 });
 
@@ -12048,8 +12031,8 @@ test('phone generating composer keeps the compact shell', async ({ page }, testI
   const composer = page.locator('[data-composer-root]');
   await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
   const generatingHeight = (await composer.boundingBox())!.height;
-  expect(generatingHeight).toBeGreaterThanOrEqual(48);
-  expect(generatingHeight).toBeLessThanOrEqual(56);
+  expect(generatingHeight).toBeGreaterThanOrEqual(84);
+  expect(generatingHeight).toBeLessThanOrEqual(116);
   await expect(composer).toHaveCSS('border-radius', '28px');
   const followUp = page.getByRole('textbox', { name: 'Follow up' });
   await expect(followUp).toBeVisible();
