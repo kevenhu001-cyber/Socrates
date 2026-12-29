@@ -18,6 +18,7 @@ import {
   MarkLineComponent,
   MarkPointComponent,
   RadarComponent,
+  TitleComponent,
   TooltipComponent,
   VisualMapContinuousComponent,
 } from 'echarts/components';
@@ -39,6 +40,7 @@ registerEcharts([
   LegendComponent,
   DataZoomInsideComponent,
   RadarComponent,
+  TitleComponent,
   MarkAreaComponent,
   MarkLineComponent,
   MarkPointComponent,

@@ -1463,6 +1463,13 @@ html[data-show-grid='true'] .main {
     min-height: var(--sc-control-touch);
     background: var(--surface-secondary);
   }
+  /* Phone chat chrome follows the reference's 36px bare glyphs. */
+  .shell[data-phone-chat] .header .chromeButton {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
   .shell:is([data-phone-chat], [data-quiet-chrome]) {
     --sc-topbar-height: 52px;
     --surface: var(--background);
@@ -2145,10 +2152,10 @@ html[data-show-grid='true'] .main {
     color: var(--sc-text-tertiary);
   }
   .shell[data-phone-chat] .header[data-chat-header] .chromeButton {
-    width: var(--sc-control-touch);
-    height: var(--sc-control-touch);
-    min-width: var(--sc-control-touch);
-    min-height: var(--sc-control-touch);
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
     border-radius: 9999px;
   }
   .shell[data-phone-chat] .header[data-chat-header] .chromeButton svg {

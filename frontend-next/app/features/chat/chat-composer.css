@@ -26,12 +26,6 @@
   box-shadow: inset 0 0 1px rgb(255 255 255 / 20%);
 }
 
-/* Textareas match :focus-visible even when clicked. Keep the keyboard
-   outline on the editor's outer surface without moving the controls. */
-.composer:not([data-pointer-focus]):has(textarea:focus-visible) {
-  outline: 1px solid var(--focus);
-}
-
 .composer:has(.attachmentList:not(:empty)) {
   grid-template-areas:
     'files files files files files'
@@ -142,8 +136,21 @@
   inline-size: var(--sc-command-height);
   block-size: var(--sc-command-height);
   padding: 2px;
-  --button-bg: rgb(44 103 197);
-  --button-fg: #fff;
+  --button-bg: var(--sc-send-accent);
+  --button-fg: var(--sc-on-saturated);
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .composer .sendButton {
+    animation: send-in 160ms var(--ease-out) both;
+  }
+}
+
+@keyframes send-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
 }
 
 .composer[data-draft]:not([data-voice]) [data-dictation-trigger] {
@@ -197,17 +204,15 @@
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
-  .composer :is(.sendButton, .composerExpand) {
-    inline-size: var(--sc-control-touch);
-    min-inline-size: var(--sc-control-touch);
-    block-size: var(--sc-control-touch);
-    min-block-size: var(--sc-control-touch);
+  /* The reference phone rail runs 36px controls with 20px glyphs. */
+  .composer :is(.sendButton, .composerExpand, .composerIconButton, .dictationButton) {
+    inline-size: 36px;
+    min-inline-size: 36px;
+    block-size: 36px;
+    min-block-size: 36px;
   }
-  /* The blue pill keeps its 36px reference geometry; padding is transparent
-     hit area, and clipping prevents the fill from growing with the target. */
   .composer .sendButton {
-    padding: 4px;
-    background-clip: content-box;
+    padding: 2px;
   }
   .composer .composerModelTrigger,
   .composerModelTrigger .composerModelText {
@@ -218,8 +223,7 @@
 @media (max-width: 47.999em) {
   /* The resting phone composer is a two-row card: one writing line above the
      control row. A fixed minimum taller than that content would read as an
-     empty third row. The home screen has no model selector in its header, so
-     the effort picker stays in the action row. */
+     empty third row. */
   .composer:not([data-layout='stacked'], [data-voice]) {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     grid-template-rows: auto auto;
@@ -227,7 +231,13 @@
       'input input input input'
       'add model options send';
     align-items: center;
-    gap: 0 4px;
+    gap: 0 8px;
+  }
+
+  /* The reference phone rail is attach / dictate / send only; the model
+     effort stays a desktop control. */
+  .composer .composerModel {
+    display: none;
   }
 
   .composer:not([data-layout='stacked'], [data-voice]) .input {
@@ -237,12 +247,8 @@
     padding: 7px 7px 0;
   }
 
-  .composer:not([data-home]) .composerModel {
-    display: none;
-  }
-
   .composer .composerOptions {
-    min-height: var(--sc-control-touch);
+    min-height: 36px;
   }
 }
 

@@ -7,7 +7,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { api, ApiError } from '../../lib/api';
 import type { Localized } from '../../lib/language';
-import { executionResultOf } from './executionResult';
+import { executionResultOf, isCodeExecutionTool } from './executionResult';
 import type { ChatRequestMessage } from './transport';
 import { verifiedCitationRanges, type CitationPart, type TurnEvidenceView } from './citations';
 
@@ -636,7 +636,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     const isError =
       !stopped && (tool.isError === true || tool.ok === false || tool.status === 'failed');
     let result = tool.output ?? tool.result;
-    if (name === 'code_interpreter') result = executionResultOf(tool, result, isError);
+    if (isCodeExecutionTool(name)) result = executionResultOf(tool, result, isError);
     // Both the server's SSE and saved sessions put public page data in
     // results, alongside the long provider-facing output string.
     if (isSearchTool(name) && (Array.isArray(tool.results) || isError)) {

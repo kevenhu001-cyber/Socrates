@@ -28,6 +28,9 @@ export interface VizColors {
   /** Annotation roles beyond the series ramp. */
   success: string;
   danger: string;
+  /** Quiet structural ink used by schematic teaching plots. */
+  axis: string;
+  axisLabel: string;
 }
 
 /** ECharts options are data, not a typed surface in this repo. */
@@ -1163,14 +1166,25 @@ function demonstrationPlotOption(
   return {
     ...base,
     ...(comparison && {
-      legend: {
-        ...(base.legend as ChartOption),
-        data: curveSeries.map((entry) => entry.name),
-        selectedMode: false,
-        icon: undefined,
-        itemWidth: 24,
-        itemHeight: 8,
-        lineStyle: { width: 2 },
+      title: plot.yLabel
+        ? {
+            text: plot.yLabel,
+            left: 'center',
+            top: 8,
+            textStyle: {
+              color: colors.axisLabel,
+              fontFamily,
+              fontSize: 12,
+              fontWeight: 400,
+            },
+          }
+        : undefined,
+      legend: { show: false },
+      grid: {
+        left: 20,
+        right: 20,
+        top: 36,
+        bottom: 32,
       },
       dataZoom: [],
     }),
@@ -1193,22 +1207,39 @@ function demonstrationPlotOption(
     xAxis: {
       ...xAxis,
       ...bounds(plot.xScale, plot.x),
-      axisLabel: {
-        ...(xAxis.axisLabel as ChartOption),
-        hideOverlap: true,
-        ...(comparison && {
-          showMinLabel: false,
-          showMaxLabel: false,
-        }),
+      name: comparison ? plot.xLabel || '' : xAxis.name,
+      nameLocation: 'middle',
+      nameGap: comparison ? 12 : xAxis.nameGap,
+      nameTextStyle: {
+        ...(xAxis.nameTextStyle as ChartOption),
+        ...(comparison && { color: colors.axisLabel }),
+        fontSize: comparison ? 12 : (xAxis.nameTextStyle as ChartOption)?.fontSize,
       },
+      axisLine: comparison
+        ? { show: true, lineStyle: { color: colors.axis, width: 1 } }
+        : xAxis.axisLine,
+      axisTick: comparison ? { show: false } : xAxis.axisTick,
+      axisLabel: comparison
+        ? { show: false }
+        : {
+            ...(xAxis.axisLabel as ChartOption),
+            hideOverlap: true,
+          },
+      splitLine: comparison ? { show: false } : xAxis.splitLine,
     },
     yAxis: {
       ...yAxis,
       ...bounds(plot.yScale, plot.y),
-      axisLabel: { ...(yAxis.axisLabel as ChartOption), hideOverlap: true },
+      name: comparison ? '' : yAxis.name,
+      axisLine: comparison ? { show: false } : yAxis.axisLine,
+      axisTick: comparison ? { show: false } : yAxis.axisTick,
+      axisLabel: comparison
+        ? { show: false }
+        : { ...(yAxis.axisLabel as ChartOption), hideOverlap: true },
+      splitLine: comparison ? { show: false } : yAxis.splitLine,
     },
     color: plot.curves.map((curve, i) =>
-      curve.color === 'muted' ? colors.muted : color(curve.color, i),
+      curve.color === 'muted' ? (comparison ? colors.axis : colors.muted) : color(curve.color, i),
     ),
     series: [
       ...plot.curves.map((curve, i) => {

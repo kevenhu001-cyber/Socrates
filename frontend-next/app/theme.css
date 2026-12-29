@@ -32,6 +32,11 @@
   --sc-font-cjk:
     'Noto Sans SC', 'Source Han Sans SC', 'PingFang SC', 'Noto Sans CJK SC',
     SimHei;
+  /* The measured reference work/system surfaces use platform UI type; prose
+     elsewhere keeps the product's Inter stack. */
+  --sc-work-font:
+    -apple-system-body, ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica,
+    'Apple Color Emoji', Arial, sans-serif, 'Segoe UI Emoji', 'Segoe UI Symbol';
   /* Reading measure shared by the transcript and composer (set by the
      reader's width preference) and the shell's fixed dimensions. */
   --sc-content-width: 48rem;
@@ -81,6 +86,7 @@
   --sc-media-download: rgb(0 0 0 / 55%);
   --sc-media-download-hover: rgb(0 0 0 / 75%);
   --sc-on-saturated: #fff;
+  --sc-send-accent: #2c67c5;
   --sc-mark-tile: #f4f4f5;
   /* Fullscreen presenter stage in the slide editor. */
   --sc-presenter-stage: #111;
@@ -133,6 +139,8 @@
 /* Data-viz series and syntax highlighting use scheme-specific colors. */
 :root[data-theme='light'] {
   --sc-chart-primary: #1874cc;
+  --sc-chart-axis: #8a8a8a;
+  --sc-chart-axis-label: #666666;
   --sc-data-2: var(--color-green-500);
   --sc-data-3: var(--color-purple-500);
   --sc-data-4: var(--color-orange-500);
@@ -149,10 +157,21 @@
   --sc-code-attribute: #b8802b;
   --sc-code-name: #1f4e94;
   --sc-code-error: #ba2623;
+  --sc-work-focus-ring: #0169cc;
+  /* Reference execution output: gray-50 paper in light, true black in dark. */
+  --sc-execution-output: #f9f9f9;
+  --sc-execution-output-ink: #000;
+  --sc-execution-output-label: #b4b4b4;
+  --sc-execution-output-error: #e02e2a;
+  --sc-execution-traceback: #000;
+  --sc-execution-traceback-ink: #fff;
+  --sc-execution-traceback-edge: #911e1b;
 }
 
 :root[data-theme='dark'] {
   --sc-chart-primary: #60b5ff;
+  --sc-chart-axis: #777777;
+  --sc-chart-axis-label: #aaaaaa;
   --sc-data-2: var(--color-green-400);
   --sc-data-3: var(--color-purple-300);
   --sc-data-4: var(--color-orange-400);
@@ -169,6 +188,14 @@
   --sc-code-attribute: #f9dc78;
   --sc-code-name: #63a8f8;
   --sc-code-error: #ff8583;
+  --sc-work-focus-ring: #0285ff;
+  --sc-execution-output: #000;
+  --sc-execution-output-ink: #fff;
+  --sc-execution-output-label: #b4b4b4;
+  --sc-execution-output-error: #e02e2a;
+  --sc-execution-traceback: #000;
+  --sc-execution-traceback-ink: #fff;
+  --sc-execution-traceback-edge: #e02e2a;
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {

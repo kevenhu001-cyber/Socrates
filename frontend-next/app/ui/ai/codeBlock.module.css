@@ -33,13 +33,13 @@
 .syntax :global(:is(.hljs-keyword, .hljs-doctag, .hljs-formula, .hljs-operator)) {
   color: var(--sc-code-keyword);
 }
-.syntax :global(:is(.hljs-built_in, .hljs-class .hljs-title, .hljs-literal, .hljs-number)) {
+.syntax :global(:is(.hljs-class .hljs-title, .hljs-literal, .hljs-number)) {
   color: var(--sc-code-literal);
 }
 .syntax :global(:is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-meta-string)) {
   color: var(--sc-code-string);
 }
-.syntax :global(:is(.hljs-variable, .hljs-template-variable, .hljs-type, .hljs-title, .hljs-params, .hljs-selector-class, .hljs-selector-pseudo)) {
+.syntax :global(:is(.hljs-variable, .hljs-template-variable, .hljs-type, .hljs-title, .hljs-built_in, .hljs-params, .hljs-selector-class, .hljs-selector-pseudo)) {
   color: var(--sc-code-variable);
 }
 .syntax :global(:is(.hljs-attr, .hljs-attribute, .hljs-section, .hljs-selector-attr)) {

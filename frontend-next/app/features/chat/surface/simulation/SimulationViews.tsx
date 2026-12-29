@@ -127,7 +127,17 @@ function PlotView({
       )}
       <ChartStage
         spec={spec}
-        height={compact ? 150 : expanded && wide ? 360 : wide && !comparison ? 312 : 220}
+        height={
+          compact
+            ? 150
+            : expanded && wide
+              ? 360
+              : wide && !comparison
+                ? 312
+                : comparison
+                  ? 240
+                  : 220
+        }
         keyboard={!compact}
         selectionReadout={!compact}
       />

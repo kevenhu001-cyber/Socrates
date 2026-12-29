@@ -124,29 +124,29 @@
   color: var(--foreground);
 }
 
-/* The reference phone chrome keeps quiet 20px glyphs inside the 44px touch target. */
+/* The reference phone chrome keeps quiet 20px glyphs inside 36px controls. */
 @media (max-width: 47.999em), (pointer: coarse) {
   button.mobileIconButton {
-    width: var(--sc-control-touch);
-    min-width: var(--sc-control-touch);
-    height: var(--sc-control-touch);
-    min-height: var(--sc-control-touch);
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
     border-radius: 9999px;
   }
   .mobileThreadTitleButton {
-    min-height: var(--sc-control-touch);
+    min-height: 36px;
   }
   .mobileThreadBar button.mobileIconButton {
     color: var(--sc-text-tertiary);
     --button-fg: var(--sc-text-tertiary);
   }
-  .mobileThreadBar button.mobileIconButton.mobileShareButton {
-    color: var(--foreground);
-    --button-fg: var(--foreground);
-  }
   .mobileThreadBar button.mobileIconButton[aria-pressed='true'] {
     color: var(--accent);
     --button-fg: var(--accent);
+  }
+  .mobileThreadBar button.mobileShareButton {
+    color: var(--foreground);
+    --button-fg: var(--foreground);
   }
 }
 

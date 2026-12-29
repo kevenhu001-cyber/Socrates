@@ -346,7 +346,7 @@ function WorkspaceNavigationShell({
       opened={drawerOpened}
       onClose={close}
       position="left"
-      size="260px"
+      size="min(80vw, 20rem)"
       contentStyle={{ backgroundColor: 'var(--background)' }}
       withCloseButton={false}
       closeOnEscape={false}
@@ -799,6 +799,9 @@ function Navigation({
     ? t({ en: 'Expand sidebar', zh: '展开侧边栏' })
     : t({ en: 'Collapse sidebar', zh: '收起侧边栏' });
   const collapseHint = `${collapseLabel} (${platformShortcut('Ctrl+\\')})`;
+  const closeNavigationLabel = t({ en: 'Close navigation', zh: '关闭导航' });
+  const railToggleLabel = mobile ? closeNavigationLabel : collapseLabel;
+  const railToggleHint = mobile ? closeNavigationLabel : collapseHint;
   const historyLabel = t({ en: 'Recents', zh: '最近' });
   const mode = useChatOptions((state) => state.mode);
   const modeLabel = t({ en: 'Conversation mode', zh: '对话模式' });
@@ -1025,7 +1028,7 @@ function Navigation({
             </SdkButton>
           </ActionHint>
         )}
-        <ActionHint label={collapseHint} side="bottom">
+        <ActionHint label={railToggleHint} side="bottom">
           <SdkButton
             variant="ghost"
             isIconOnly
@@ -1033,12 +1036,12 @@ function Navigation({
             className={styles.chromeButton}
             data-rail-toggle
             onClick={mobile ? onNavigate : onToggle}
-            aria-label={collapseLabel}
-            aria-keyshortcuts="Control+\\ Meta+\\"
+            aria-label={railToggleLabel}
+            aria-keyshortcuts={mobile ? undefined : 'Control+\\ Meta+\\'}
             aria-expanded={mobile ? undefined : !collapsed}
-            render={(attributes) => <button {...attributes} title={collapseHint} />}
+            render={(attributes) => <button {...attributes} title={railToggleHint} />}
           >
-            <SidebarIcon size={20} />
+            {mobile ? <XmarkIcon size={20} /> : <SidebarIcon size={20} />}
           </SdkButton>
         </ActionHint>
       </div>

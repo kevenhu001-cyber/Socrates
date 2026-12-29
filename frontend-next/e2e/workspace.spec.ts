@@ -1172,11 +1172,11 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   const create = threadActions.getByRole('button', { name: 'New chat', exact: true });
   await expect(create).toBeVisible();
   await expect(options).toBeVisible();
-  await expect(threadActions.getByRole('button', { name: 'Share this conversation' })).toBeVisible();
+  await expect(threadActions.getByRole('button', { name: 'Share this conversation' })).toHaveCount(0);
   const [createBox, optionsBox] = await Promise.all([create.boundingBox(), options.boundingBox()]);
   expect(createBox!.x + createBox!.width).toBeLessThanOrEqual(optionsBox!.x);
   await options.click();
-  await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'New chat', exact: true })).toHaveCount(0);
   await expect(page.getByRole('menuitem', { name: 'Find in conversation' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -1343,7 +1343,7 @@ test('mobile chat header centers the mode switch between reachable controls', as
   await expect(threadNav).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(threadNav).toHaveCSS('border-radius', '50%');
   await expect(threadHeader.getByRole('button', { name: 'Conversation options' })).toBeVisible();
-  await expect(threadHeader.getByRole('button', { name: 'Share this conversation' })).toBeVisible();
+  await expect(threadHeader.getByRole('button', { name: 'Share this conversation' })).toHaveCount(0);
   /* Light scheme keeps the same bare geometry on the light canvas. */
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -3427,7 +3427,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Conversation options' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu', { name: 'Conversation options' })).toBeHidden();
   const settings = page.getByRole('button', { name: /Reasoning effort: Auto/ });
@@ -4261,11 +4261,10 @@ test('chat header and settled actions stay aligned through quick changes', async
   const bottom = assistant.locator('[data-turn-actions]');
   await expect(bottom.getByRole('button', { name: 'Copy message' })).toBeVisible();
   const moreAction = bottom.getByRole('button', { name: 'More actions' });
-  /* Copy, feedback, read-aloud, share and overflow mirror the reference row;
-     regeneration and destructive or product-specific actions stay in overflow. */
-  const shareAction = bottom.getByRole('button', { name: 'Share conversation' });
-  await expect(shareAction).toBeVisible();
-  await expect(bottom.getByRole('button', { name: 'Read aloud' })).toBeVisible();
+  /* The settled row keeps only copy, feedback and overflow in the persistent
+     hierarchy. Lower-frequency speech and sharing live in that overflow. */
+  await expect(bottom.getByRole('button', { name: 'Share conversation' })).toHaveCount(0);
+  await expect(bottom.getByRole('button', { name: 'Read aloud' })).toHaveCount(0);
   await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
   await expect(bottom).toBeVisible();
@@ -4303,14 +4302,21 @@ test('chat header and settled actions stay aligned through quick changes', async
   const replyMenu = page.getByRole('menu', { name: 'More actions' });
   await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
   await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeVisible();
-  await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await shareAction.click();
+  const readItem = replyMenu.getByRole('menuitem', { name: 'Read aloud' });
+  const shareItem = replyMenu.getByRole('menuitem', { name: 'Share conversation' });
+  await expect(readItem).toBeVisible();
+  await expect(shareItem).toBeVisible();
+  await readItem.click();
+  const stopReading = bottom.getByRole('button', { name: 'Stop reading' });
+  await expect(stopReading).toBeVisible();
+  await stopReading.click();
+  await expect(stopReading).toHaveCount(0);
+  await moreAction.click();
+  await shareItem.click();
   const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
   await expect(shareDialog).toBeVisible();
   expect(shareVisibility()).toBeNull();
   await page.keyboard.press('Escape');
-  await expect(shareAction).toBeFocused();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
   const chrome = page.locator('[data-thread]');
@@ -5400,13 +5406,13 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(voice).toBeVisible();
   await expect(voiceShortcut).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
-  /* Send stays disabled until a draft exists. */
+  /* Send appears only once a draft exists; until then the microphone owns
+     the composer's trailing action slot. */
   await expect(page.getByRole('button', { name: 'Start dictation' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Record voice message' })).toHaveCount(0);
   const send = page.getByRole('button', { name: 'Send message' });
-  await expect(send).toBeVisible();
-  await expect(send).toBeDisabled();
-  for (const control of [tools, voice, send]) {
+  await expect(send).toHaveCount(0);
+  for (const control of [tools, voice]) {
     expectTouchTarget(await control.boundingBox());
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
@@ -5419,6 +5425,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(send).toBeEnabled();
   await expect(voice).toBeHidden();
   await input.clear();
+  await expect(send).toHaveCount(0);
   await expect(voice).toBeVisible();
   await expect
     .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
@@ -9746,7 +9753,9 @@ test('shared appearance and chat controls adapt across desktop and phone', async
   const runCode = page.getByRole('button', { name: 'Run code' });
   await expect(runCode).toBeDisabled();
   await expect(runCode).toHaveCSS('opacity', '0.4');
-  const shareTrigger = page.getByRole('button', { name: 'Share this conversation' });
+  const conversationOptions = page.getByRole('button', { name: 'Conversation options' });
+  await conversationOptions.click();
+  const shareTrigger = page.getByRole('menuitem', { name: 'Share this conversation' });
   await shareTrigger.click();
   const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
   await expect(shareDialog.getByRole('radio', { name: 'Anyone with the link' })).toBeChecked();
@@ -9759,7 +9768,7 @@ test('shared appearance and chat controls adapt across desktop and phone', async
   await expect(shareDialog.getByText('Only you can use this link.')).toBeVisible();
   expect(shareVisibility()).toBe('private');
   await page.keyboard.press('Escape');
-  await expect(shareTrigger).toBeFocused();
+  await expect(conversationOptions).toBeFocused();
 
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await tools.click();

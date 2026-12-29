@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import hljs from 'highlight.js/lib/common';
 import powershell from 'highlight.js/lib/languages/powershell';
@@ -22,7 +22,14 @@ import block from './codeBlock.module.css';
 // https://ui.shadcn.com/docs/components/radix/code-block
 hljs.registerLanguage('powershell', powershell);
 
-type CodeBlockProps = { language?: string; code: string; label?: string; showRun?: boolean };
+type CodeBlockProps = {
+  language?: string;
+  code: string;
+  label?: string;
+  showRun?: boolean;
+  showWrap?: boolean;
+  autoFocusCopy?: boolean;
+};
 
 type CopyStatus = ReturnType<typeof useCopyFeedback>['status'];
 
@@ -82,6 +89,8 @@ export function CodeBlockHeader({
   code,
   label: title,
   showRun = true,
+  showWrap = true,
+  autoFocusCopy = false,
 }: Readonly<CodeBlockProps>) {
   const t = useLanguage();
   const [wrap, setWrap] = useState(false);
@@ -101,6 +110,10 @@ export function CodeBlockHeader({
     </IconButton>
   );
   const { status, copy } = useCopyFeedback();
+  const copyButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (autoFocusCopy) copyButton.current?.focus({ focusVisible: true });
+  }, [autoFocusCopy]);
   const heading = title || codeLanguageLabel(language) || t({ en: 'Code', zh: '代码' });
   const label = copyLabelFor(status, t);
   const CopyStatusIcon = copyIconFor(status);
@@ -118,7 +131,7 @@ export function CodeBlockHeader({
         {heading}
       </span>
       <div className={block.actions}>
-        {wrapAction}
+        {showWrap && wrapAction}
         <IconButton
           compact
           className={styles.codeAction}
@@ -126,6 +139,7 @@ export function CodeBlockHeader({
           onClick={() => void copy(code)}
           label={label}
           tooltip={label}
+          ref={copyButton}
         >
           <CopyStatusIcon size={20} />
         </IconButton>
@@ -156,10 +170,24 @@ export function HighlightedCode({ language, code }: Readonly<{ language: string;
   return <code className={block.syntax} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-export default function CodeBlock({ code, language, label, showRun }: Readonly<CodeBlockProps>) {
+export default function CodeBlock({
+  code,
+  language,
+  label,
+  showRun,
+  showWrap,
+  autoFocusCopy,
+}: Readonly<CodeBlockProps>) {
   return (
     <div className={block.frame} data-slot="code-block">
-      <CodeBlockHeader code={code} language={language} label={label} showRun={showRun} />
+      <CodeBlockHeader
+        code={code}
+        language={language}
+        label={label}
+        showRun={showRun}
+        showWrap={showWrap}
+        autoFocusCopy={autoFocusCopy}
+      />
       <pre className={block.output} data-slot="code-block-content">
         <HighlightedCode code={code} language={language ?? ''} />
       </pre>

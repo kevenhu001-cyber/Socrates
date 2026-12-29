@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { DemonstrationParameter } from '@socrates/core/demonstration';
 import { useLanguage } from '../../../../lib/language';
 import { RichText } from '../../RichText';
+import { formatSliderValue, sliderPrecision } from './valueFormat';
 import styles from './simulationSettings.module.css';
 
 const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
@@ -12,16 +13,23 @@ const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 export default function SimulationParameterInput({
   parameter,
   value,
+  step,
   onCommit,
 }: {
   parameter: DemonstrationParameter;
   value: number;
+  step: number;
   onCommit: (value: number) => void;
 }) {
   const t = useLanguage();
   const [draft, setDraft] = useState<{ text: string; from: number; invalid: boolean }>();
   const pending = draft?.from === value ? draft : undefined;
   const label = parameter.label || parameter.id;
+  const valueChars = Math.max(
+    2,
+    formatSliderValue(parameter.min, step).length,
+    formatSliderValue(parameter.max, step).length,
+  );
 
   const commit = () => {
     if (!pending) return;
@@ -36,22 +44,26 @@ export default function SimulationParameterInput({
       setDraft({ ...pending, invalid: true });
       return;
     }
+    const clamped = Math.min(Math.max(next, parameter.min), parameter.max);
+    const precision = Math.min(15, sliderPrecision(step, parameter.min, parameter.max));
+    const normalized = Number(
+      (parameter.min + Math.round((clamped - parameter.min) / step) * step).toFixed(precision),
+    );
     setDraft(undefined);
-    if (next !== value) onCommit(next);
+    if (normalized !== value) onCommit(normalized);
   };
 
   return (
-    <div
-      className={['flex', styles.inputGroup].filter(Boolean).join(' ')}
-      style={{ gap: '0.25rem', alignItems: 'baseline', flexWrap: 'wrap' }}
-    >
+    <div className={['flex', styles.inputGroup].filter(Boolean).join(' ')}>
       <TextInput
-        className={styles.numberInput}
+        classNames={{ root: styles.numberField, input: styles.numberInput }}
+        inputMode="decimal"
         aria-label={t({ en: `${label} exact value`, zh: `${label}精确值` })}
         value={pending?.text ?? String(value)}
         autoComplete="off"
         spellCheck={false}
         maxLength={32}
+        style={{ inlineSize: `max(2rem, ${valueChars}ch)` }}
         error={
           pending?.invalid &&
           t({
@@ -75,7 +87,7 @@ export default function SimulationParameterInput({
         }}
       />
       {parameter.unit && (
-        <Typography.Paragraph size="xs" color="muted">
+        <Typography.Paragraph className={styles.inputUnit} size="sm" color="muted">
           <RichText inline text={parameter.unit} />
         </Typography.Paragraph>
       )}

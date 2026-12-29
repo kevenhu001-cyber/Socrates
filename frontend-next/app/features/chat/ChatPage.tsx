@@ -296,7 +296,7 @@ function HomeTitle({ signedIn = false }: Readonly<{ signedIn?: boolean }>) {
   const invitation =
     signedIn && mode === 'tutor'
       ? t({ en: 'What would you like to learn?', zh: '今天想学点什么？' })
-      : t({ en: 'What would you like to talk about?', zh: '今天想聊点什么？' });
+      : t({ en: "What's on your mind today?", zh: '今天想聊点什么？' });
   return (
     <div className={styles.homeGreeting}>
       <Typography.Heading
@@ -451,12 +451,17 @@ function ThreadHeader({
               <Menu.Item leftSection={<SearchIcon size={16} />} onClick={onFind}>
                 {findLabel}
               </Menu.Item>
+              {showShare && (
+                <Menu.Item leftSection={<ShareIcon size={16} />} onClick={showShare}>
+                  {shareLabel}
+                </Menu.Item>
+              )}
             </Menu.Dropdown>
           </Menu>
           <span className={styles.mobileThreadSpacer} aria-hidden />
           {showShare && (
             <IconButton
-              className={`${styles.mobileShareButton} ${styles.mobileIconButton}`}
+              className={`${styles.mobileIconButton} ${styles.mobileShareButton}`}
               label={shareLabel}
               tooltip={shareLabel}
               onClick={showShare}
@@ -562,15 +567,6 @@ function ThreadHeader({
             {workspaceButton}
             {findButton}
             {outputsButton}
-            {showShare && (
-              <IconButton
-                label={shareLabel}
-                tooltip={shareLabel}
-                onClick={showShare}
-              >
-                <ShareIcon size={20} />
-              </IconButton>
-            )}
           </div>
         </>
       )}
@@ -1672,6 +1668,7 @@ function ComposerSendControls({
   root: RefObject<HTMLFormElement | null>;
   t: Translate;
 }>) {
+  const hasPayload = Boolean(draft.trim()) || attachmentCount > 0;
   return (
     <div className={`${styles.sendControl} ${composerUi.sendActions}`}>
       <AuiIf condition={(state) => state.thread.isRunning || Boolean(state.composer.submission)}>
@@ -1700,7 +1697,7 @@ function ComposerSendControls({
       </AuiIf>
       <AuiIf condition={(state) => !state.thread.isRunning && !state.composer.submission}>
         <ComposerPrimitive.Send
-          disabled={rejectedAttachments || (!draft.trim() && attachmentCount === 0)}
+          disabled={!hasPayload || rejectedAttachments}
           className={sendButtonClass}
           aria-label={t({ en: 'Send message', zh: '发送消息' })}
         >
@@ -1910,7 +1907,6 @@ function ConversationComposer({
   const lineProbe = useRef<HTMLDivElement | null>(null);
   const inlineEditorWidth = useRef(0);
   const [multilineDraft, setMultilineDraft] = useState(false);
-  const [pointerFocus, setPointerFocus] = useState(false);
   const [composerExpanded, setComposerExpanded] = useState(false);
   useEffect(() => {
     if (!multilineDraft) setComposerExpanded(false);
@@ -2156,9 +2152,6 @@ function ConversationComposer({
           <ComposerPrimitive.Root
             className={styles.composer}
             data-composer-root
-            data-pointer-focus={pointerFocus || undefined}
-            onPointerDownCapture={() => setPointerFocus(true)}
-            onBlurCapture={() => setPointerFocus(false)}
             data-home={home || undefined}
             ref={root}
             data-draft={Boolean(draft.trim() || attachmentCount) || undefined}

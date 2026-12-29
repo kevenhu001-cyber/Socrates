@@ -222,37 +222,33 @@
     }
   }
 
-  /* Pointer focus paints no ring: the caret and the field's own fill carry
-     it. React Aria marks keyboard focus with data-focus-visible (on the field
-     itself or on the control inside a group), and that keeps the ring. The
-     ring lives on the root for inputs and on a nested group/trigger for
-     composite fields, so both the root and its descendants are covered. */
+  /* Text entry already exposes focus through its caret. Do not add a ring or
+     border change in any input modality; composite controls still keep a
+     keyboard ring because they have no caret. */
+  :is(.input, .textarea):is(:focus, [data-focused='true']):not([data-invalid='true']),
+  :is(.input-group, .search-field__group):is(
+      :focus-within,
+      [data-focus-within='true']
+    ):not([data-invalid='true']) {
+    --tw-ring-color: transparent;
+    border-color: var(--field-border);
+  }
+
+  /* Pointer focus paints no ring on composite fields either. React Aria marks
+     keyboard focus with data-focus-visible, and that keeps the ring. */
   :is(
-      :is(
-          .input,
-          .textarea,
-          .input-group,
-          .search-field,
-          .number-field,
-          .date-field,
-          .select,
-          .combo-box
-        ),
-        :is(
-            .input,
-            .textarea,
-            .input-group,
-            .search-field,
-            .number-field,
-            .date-field,
-            .select,
-            .combo-box
-          )
-          *
+      :is(.number-field, .date-field, .select, .combo-box),
+      :is(.number-field, .date-field, .select, .combo-box) *
     ):is(:focus, :focus-within, [data-focused='true'], [data-focus-within='true']):not(
       [data-focus-visible='true']
     ):not(:has([data-focus-visible='true'])) {
     --tw-ring-color: transparent;
+  }
+
+  /* An empty search has no clear action; keep the hidden control out of the
+     keyboard order and accessibility tree as well as off the canvas. */
+  .search-field[data-empty='true'] [data-slot='search-field-clear-button'] {
+    visibility: hidden;
   }
 
   /* Match the home composer rhythm across text, icon and detached controls. */

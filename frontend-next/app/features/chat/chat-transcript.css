@@ -130,7 +130,7 @@
   max-width: 70%;
   margin-inline-start: auto;
   padding: 0.625rem 1rem;
-  line-height: 1.5;
+  line-height: 1.625;
   border-radius: 22px;
   /* Reference accent-tinted user bubble (light #e8f3fe, dark #173e76). */
   background: #e8f3fe;
@@ -1196,9 +1196,9 @@
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .bottom {
-    --turn-action-size: var(--sc-control-touch);
-    --turn-action-glyph: 18px;
-    --turn-action-gap: 0.125rem;
+    --turn-action-size: 32px;
+    --turn-action-glyph: 20px;
+    --turn-action-gap: 0;
   }
 }
 .bottom button svg {
@@ -1377,4 +1377,13 @@
 .message .bottom[data-pending] {
   opacity: 0;
   transition: none;
+}
+
+/* The product fine print closes the transcript in the same muted rung as the
+   reference's "can make mistakes" line, seated 12px under the last action row. */
+.threadDisclaimer {
+  margin: 0.75rem 0 0;
+  color: var(--sc-text-tertiary);
+  font-size: 0.75rem;
+  line-height: 1rem;
 }

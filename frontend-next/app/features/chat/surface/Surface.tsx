@@ -13,6 +13,7 @@ import {
   CodeIcon,
   CopyIcon,
   ExternalLinkIcon,
+  UndoIcon,
 } from '../../../ui/icons';
 import { useCopyFeedback } from '../../../lib/clipboard';
 import { Modal } from '../../../ui/Modal';
@@ -1558,32 +1559,39 @@ function Surface({
         label={t({ en: 'Interactive result', zh: '交互结果' })}
         expandable={expandable}
         objectActions={
-          <Button
-            variant="ghost"
-            size="sm"
-            isIconOnly
-            className={styles.surfaceIconAction}
-            aria-label={definitionLabel}
-            onClick={() => setDefining(true)}
-            render={(attributes) => <button {...attributes} title={definitionLabel} />}
-          >
-            <CodeIcon size={16} />
-          </Button>
+          <>
+            {resettable && changed && (
+              <Button
+                variant="ghost"
+                size="sm"
+                isIconOnly
+                className={styles.surfaceIconAction}
+                aria-label={t({ en: 'Reset interactive result', zh: '重置交互结果' })}
+                onClick={() => setState(defaults)}
+                render={(attributes) => (
+                  <button
+                    {...attributes}
+                    title={t({ en: 'Reset interactive result', zh: '重置交互结果' })}
+                  />
+                )}
+              >
+                <UndoIcon size={16} />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              isIconOnly
+              className={styles.surfaceIconAction}
+              aria-label={definitionLabel}
+              onClick={() => setDefining(true)}
+              render={(attributes) => <button {...attributes} title={definitionLabel} />}
+            >
+              <CodeIcon size={16} />
+            </Button>
+          </>
         }
         data-surface
-        actions={
-          resettable ? (
-            <HeroButton
-              variant="secondary"
-              size="sm"
-              isDisabled={!changed}
-              className={styles.surfaceReset}
-              onPress={() => setState(defaults)}
-            >
-              {t({ en: 'Reset values', zh: '重置参数' })}
-            </HeroButton>
-          ) : undefined
-        }
       >
         {(expanded) => (
           <ProgramContext.Provider value={programState}>

@@ -16,10 +16,17 @@ import styles from './turnActivity.module.css';
 
 const CodeBlock = memo(lazy(() => import('../../ui/ai/CodeBlock')));
 
+export interface CodeExecutionOutput {
+  kind: 'stdout' | 'stderr' | 'result' | 'error';
+  text: string;
+}
+
 export interface CodeExecution {
   language: string;
   code: string;
   text: string;
+  error?: string;
+  output?: CodeExecutionOutput[];
 }
 
 export interface ToolRunStepView {
@@ -37,22 +44,64 @@ export interface ToolRunView {
   steps: ToolRunStepView[];
 }
 
+function executionOutput(execution: CodeExecution): CodeExecutionOutput[] {
+  if (execution.output?.length) return execution.output;
+  const items: CodeExecutionOutput[] = [];
+  if (execution.text) items.push({ kind: 'stdout', text: execution.text });
+  if (execution.error) items.push({ kind: 'error', text: execution.error });
+  return items;
+}
+
 export function ExecutionPanel({ execution }: Readonly<{ execution: CodeExecution }>) {
   const t = useLanguage();
-  const { language, code, text } = execution;
+  const { language, code } = execution;
+  const output = executionOutput(execution);
+  const streams = output.filter((item) => item.kind === 'stdout' || item.kind === 'stderr');
+  const settled = output.filter((item) => item.kind === 'result' || item.kind === 'error');
   return (
-    <div className={styles.execution} data-execution-panel>
+    <div className={styles.executionStack} data-execution-panel>
       {code && (
-        <Suspense fallback={<pre data-typesetting className={styles.consoleText}>{code}</pre>}>
-          <CodeBlock language={language} code={code} showRun={false} />
-        </Suspense>
+        <div className={styles.executionCode}>
+          <Suspense fallback={<pre data-typesetting className={styles.consoleText}>{code}</pre>}>
+            <CodeBlock language={language} code={code} showRun={false} showWrap={false} />
+          </Suspense>
+        </div>
       )}
-      {text && (
-        <div className={styles.console}>
-          <span className={styles.consoleLabel}>{t({ en: 'Output', zh: '输出' })}</span>
-          <pre className={styles.consoleText} dir="auto">
-            {text}
-          </pre>
+      {output.length > 0 && (
+        <div className={styles.executionOutputs}>
+          {streams.length > 0 && (
+            <div className={styles.executionOutput}>
+              <span className={styles.executionOutputLabel}>STDOUT/STDERR</span>
+              <pre className={styles.executionOutputText} dir="ltr" tabIndex={0}>
+                {streams.map((item, index) => (
+                  <span
+                    className={item.kind === 'stderr' ? styles.executionOutputError : undefined}
+                    key={`${item.kind}:${index}`}
+                  >
+                    {item.text}
+                  </span>
+                ))}
+              </pre>
+            </div>
+          )}
+          {settled.map((item, index) =>
+            item.kind === 'error' ? (
+              <div className={styles.executionTraceback} key={`error:${index}`}>
+                <pre className={styles.executionTracebackText} dir="ltr" tabIndex={0}>
+                  {item.text}
+                </pre>
+              </div>
+            ) : (
+              <div className={styles.executionOutput} key={`result:${index}`}>
+                <span className={styles.executionOutputLabel}>
+                  {t({ en: 'Result', zh: '结果' })}
+                </span>
+                <pre className={styles.executionOutputText} dir="ltr" tabIndex={0}>
+                  {item.text}
+                </pre>
+              </div>
+            ),
+          )}
         </div>
       )}
     </div>

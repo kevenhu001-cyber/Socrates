@@ -444,20 +444,27 @@
   margin-top: 0.5rem;
 }
 .surfaceObjectChrome {
-  margin-bottom: 0.25rem;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  z-index: 2;
+  min-block-size: 2rem;
+  margin: 0;
+  padding: 0;
 }
-/* The row keeps its place in the flow even while transparent: an overlay
-   would cover exactly the top-right corner where a leading toggle or button
-   sits, intercepting the clicks it appeared to invite. Reserving the strip
-   costs only whitespace — the separation the canvas already uses. The buttons
-   stay hit-testable while transparent, the way message-level hover actions
-   do: hiding them from hit testing strands any driver that moves the pointer
-   in one jump, because the reveal it depends on never hit-tests back. */
-@media (min-width: 48em) and (hover: hover) and (pointer: fine) {
+/* The reference intelligent surface has no object strip in its layout. Keep
+   the escape hatches available without charging every widget 36px of vertical
+   whitespace: they float over the trailing corner, appear when the surface is
+   hovered or keyboard focus enters them, and otherwise remain hit-testable in
+   the same way as message-level hover actions. */
+.surfaceObjectChrome {
+  opacity: 0;
+}
+.surface:is(:hover, :focus-within) .surfaceObjectChrome {
+  opacity: 1;
+}
+@media (pointer: coarse) {
   .surfaceObjectChrome {
-    opacity: 0;
-  }
-  .surface:is(:hover, :focus-within) .surfaceObjectChrome {
     opacity: 1;
   }
 }
@@ -493,6 +500,7 @@
   position: relative;
   min-width: 0;
   margin-block: 0.25rem;
+  color: var(--foreground);
 }
 
 .surfaceBody {
@@ -999,9 +1007,42 @@
   border-block-end: 0;
 }
 
+.comparisonSurface {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  inline-size: min(100%, 30rem);
+  min-inline-size: 0;
+  margin-inline: auto;
+  margin-block-start: 0.75rem;
+  padding: 0;
+  font-family: var(--sc-work-font);
+}
+
+.figureCard:has(.comparisonCaption) .comparisonSurface {
+  margin-block-start: 0.25rem;
+}
+
+.comparisonCaption {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.figureCard:has(.comparisonSurface) .figureTitle {
+  inline-size: min(100%, 30rem);
+  margin-inline: auto;
+  padding: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.625rem;
+}
+
 .comparison {
   display: grid;
-  gap: 0.875rem;
+  gap: 0.75rem;
 }
 
 .comparison > div {
@@ -1009,68 +1050,69 @@
 }
 
 .comparison .surfaceMetricRow {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr));
-  gap: 0.375rem 0.75rem;
-  margin-block-end: 0.875rem;
+  display: flex;
+  gap: 0.5rem;
+  margin-block-end: 0;
+}
+
+.comparison .surfaceMetric {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.comparison .surfaceMetric {
+  text-align: center;
 }
 
 .comparison .surfaceMetricLabel {
-  font-size: 0.75rem;
-  line-height: 1.35;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin-inline: auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+  text-align: center;
 }
 
-/* Comparison readouts are instruments above one control: modest numbers,
-   quiet labels, and no display-scale shout competing with the plot. */
+/* Comparison readouts follow the reference learning widget's text scale:
+   small secondary labels and semibold 16px values, not display numerals. */
 .comparison .surfaceMetricRow[data-demonstration] .surfaceMetricValue,
 .comparison .surfaceMetricValue {
-  font-size: 1.125rem;
-  font-weight: 500;
-  line-height: 1.3;
+  overflow-wrap: normal;
+  white-space: nowrap;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.625rem;
+}
+
+.comparison .surfaceMetricValue {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.comparison .surfaceMetricUnit {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
 }
 
 .comparison .surfaceControlLabel {
-  color: var(--muted);
+  color: var(--foreground);
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 400;
+  line-height: 1.25rem;
 }
 
 .comparison .surfaceControl {
   padding: 0;
 }
 
-@container figure (min-width: 39rem) {
-  .comparison {
-    /* Wide enough for the three comparison actions to stay on one line. */
-    grid-template-columns: minmax(0, 1fr) 16rem;
-    gap: 1.25rem;
-  }
-
-  .comparison .surfaceChartStage {
-    min-block-size: 17rem;
-  }
-
-  .comparison .surfaceMetricRow {
-    grid-template-columns: 1fr;
-  }
-
-  .comparison .surfaceMetric {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 0.5rem;
-    min-width: 0;
-  }
-
-  .comparison .surfaceMetricLabel {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .comparison .surfaceMetricValue {
-    flex: 0 1 auto;
-    min-inline-size: 0;
-    text-align: end;
-  }
+.comparison .surfaceChartStage {
+  block-size: min(9.375rem, calc(100cqw * 0.3125)) !important;
+  min-block-size: 0;
 }
 
 .comparisonActions {
@@ -1087,14 +1129,60 @@
 
 .surfaceControl {
   width: 100%;
-  /* Room for the min/mid/max labels under the track before the next row. */
-  margin-block-end: 0.5rem;
+}
+
+.surfaceControlRow {
+  display: grid;
+  grid-template-columns: fit-content(40%) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 0.75rem;
+  min-inline-size: 0;
+}
+
+.surfaceControlRow[data-stacked] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 0.5rem;
+}
+
+.surfaceControlLabelBox {
+  min-inline-size: 0;
+}
+
+.surfaceControlSliderLine {
+  display: flex;
+  align-items: center;
+  min-block-size: 1.5rem;
+  min-inline-size: 0;
+}
+
+.surfaceControlRow[data-stacked] .surfaceControlSliderLine {
+  grid-column: 1 / -1;
+}
+
+.surfaceControlSliderLine > [data-slot='slider'] {
+  flex: 1 1 auto;
+  gap: 0;
+  min-inline-size: 0;
+  block-size: 1.5rem;
+}
+
+.surfaceControlReadout {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  min-block-size: 1.25rem;
+  min-inline-size: 0;
 }
 
 .surfaceControlLabel {
   min-inline-size: 0;
+  margin: 0;
   color: var(--foreground);
-  font-size: 1rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+  hyphens: auto;
   overflow-wrap: anywhere;
 }
 
@@ -1112,8 +1200,9 @@
    mode, paper on the rail in light), and min/mid/max labels under the
    track with no tick dots competing at transcript size. */
 .surfaceControl [data-slot='slider-track'] {
+  block-size: 1.5rem;
   border-radius: 999px;
-  background: var(--default);
+  background: rgb(0 0 0 / 4%);
 }
 
 /* HeroUI paints the leading thumb reserve in the accent; the rail should
@@ -1124,23 +1213,34 @@
 
 .surfaceControl [data-slot='slider-fill'] {
   border-radius: 999px;
-  background: var(--foreground);
+  background: transparent;
 }
 
 .surfaceControl [data-slot='slider-thumb'] {
-  inline-size: 1.75rem;
-  block-size: 1.75rem;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border-radius: 999px;
   background: transparent;
 }
 
 .surfaceControl [data-slot='slider-thumb']::after {
   inline-size: 1.25rem;
   block-size: 1.25rem;
-  border-radius: 50%;
-  background: var(--background);
-  box-shadow:
-    0 0 0 1px var(--border),
-    0 1px 3px rgb(0 0 0 / 24%);
+  border: 1px solid rgb(0 0 0 / 10%);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+  transition: transform 150ms var(--ease-out);
+}
+
+@media (hover: hover) {
+  .surfaceControl [data-slot='slider-thumb']:hover::after {
+    transform: scale(1.05);
+  }
+}
+
+[data-theme='dark'] .surfaceControl [data-slot='slider-track'] {
+  background: rgb(255 255 255 / 6%);
 }
 
 @media (forced-colors: active) {
