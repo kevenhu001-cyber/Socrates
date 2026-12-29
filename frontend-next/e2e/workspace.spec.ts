@@ -1165,6 +1165,7 @@ test('phone conversation keeps controls compact around a multiline draft', async
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await fixture(page);
   await page.goto(`/chat/${richId}`);
+  await expect(page.getByText(/Socrates can make mistakes|Socrates 可能会出错/)).toHaveCount(0);
   const input = page.getByRole('textbox', { name: 'Follow up' });
   const composer = page.locator('[data-composer-root]');
   await expect(input).toBeVisible();
@@ -5304,6 +5305,7 @@ test('narrow model drawer scrolls choices without moving Done', async ({ page })
     }),
   );
   await page.goto(`/chat/${richId}`);
+  await expect(page.getByText(/Socrates can make mistakes|Socrates 可能会出错/)).toHaveCount(0);
   const input = page.getByRole('textbox', { name: 'Follow up' });
   await input.fill('A saved draft');
   const trigger = page.getByRole('button', { name: /Reasoning effort:/ });
@@ -5462,14 +5464,19 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
-  const emptyEditorTone = await page.locator('[data-composer-root]').evaluate((element) => {
+  const emptyEditorSurface = await page.locator('[data-composer-root]').evaluate((element) => {
+    const style = getComputedStyle(element);
     const sample = document.createElement('canvas').getContext('2d')!;
-    sample.fillStyle = getComputedStyle(element).backgroundColor;
+    sample.fillStyle = style.backgroundColor;
     sample.fillRect(0, 0, 1, 1);
-    return Array.from(sample.getImageData(0, 0, 1, 1).data);
+    return {
+      rgba: Array.from(sample.getImageData(0, 0, 1, 1).data),
+      backdropFilter: style.backdropFilter,
+    };
   });
-  /* The reference dark dock is one measured step above the true-black canvas. */
-  expect(emptyEditorTone.slice(0, 3)).toEqual([27, 27, 27]);
+  /* Unified dark frosted glass composer matches the conversation benchmark. */
+  expect(emptyEditorSurface.rgba.slice(0, 3)).toEqual([30, 30, 32]);
+  expect(emptyEditorSurface.backdropFilter).toContain('blur(');
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
@@ -5644,19 +5651,20 @@ test('mobile light mode separates the composer from the canvas', async ({ page }
     await cssVarColor(page, '--background'),
   );
   const composer = page.locator('[data-composer-root]');
-  await expect(composer).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
-  // Keep both a contact edge and a soft shadow, without pinning the old halo.
-  const shadow = await page.evaluate(() => {
+  const expectedSurface = await page.evaluate(() => {
     const probe = document.createElement('span');
-    probe.style.boxShadow = 'var(--surface-shadow)';
+    probe.style.backgroundColor = 'var(--sc-composer-glass-bg)';
+    probe.style.boxShadow = 'var(--sc-composer-edge)';
     document.body.append(probe);
-    const value = getComputedStyle(probe).boxShadow;
+    const style = getComputedStyle(probe);
+    const value = { backgroundColor: style.backgroundColor, boxShadow: style.boxShadow };
     probe.remove();
     return value;
   });
-  expect(shadow).toContain('0px 0px 0px 1px');
-  expect(shadow).not.toBe('none');
-  await expect(composer).toHaveCSS('box-shadow', shadow);
+  await expect(composer).toHaveCSS('background-color', expectedSurface.backgroundColor);
+  expect(expectedSurface.boxShadow).toContain('0px 0px 0px 1px');
+  expect(expectedSurface.boxShadow).not.toBe('none');
+  await expect(composer).toHaveCSS('box-shadow', expectedSurface.boxShadow);
   expect(errors).toEqual([]);
 });
 
@@ -12040,11 +12048,17 @@ test('phone generating composer keeps the compact shell', async ({ page }, testI
   const composer = page.locator('[data-composer-root]');
   await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
   const generatingHeight = (await composer.boundingBox())!.height;
-  expect(generatingHeight).toBeGreaterThanOrEqual(84);
-  expect(generatingHeight).toBeLessThanOrEqual(104);
+  expect(generatingHeight).toBeGreaterThanOrEqual(48);
+  expect(generatingHeight).toBeLessThanOrEqual(56);
   await expect(composer).toHaveCSS('border-radius', '28px');
+  const followUp = page.getByRole('textbox', { name: 'Follow up' });
+  await expect(followUp).toBeVisible();
+  await followUp.focus();
+  await expect
+    .poll(async () => (await composer.boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(84);
+  expect((await composer.boundingBox())!.height).toBeLessThanOrEqual(116);
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 844 });
   await expect
     .poll(async () => (await composer.boundingBox())?.height ?? 0)

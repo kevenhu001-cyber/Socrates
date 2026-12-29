@@ -2943,12 +2943,6 @@ export function Transcript({
                             ) : (
                               <ThreadPrimitive.Messages components={messageComponents} />
                             )}
-                            <p className={styles.threadDisclaimer}>
-                              {t({
-                                en: 'Socrates can make mistakes. Check important info.',
-                                zh: 'Socrates 可能会出错，请核对重要信息。',
-                              })}
-                            </p>
                           </div>
                           </TranscriptFilesProvider>
                         </TurnRuntimeContext.Provider>

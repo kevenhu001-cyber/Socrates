@@ -950,17 +950,16 @@ function ConversationBody({
     if (Math.abs(delta) < 12) return;
     // Move the whole footer, not just the composer: the glass backdrop and
     // bottom treatment travel with the control instead of the input appearing
-    // to detach and fly across an already-docked footer. Long-distance travel
-    // uses an ease-in-out curve; the small-control ease-out curve covers most
-    // of the distance in its first frames and reads as a jump here.
+    // to detach and fly across an already-docked footer.
     const target = element.parentElement ?? element;
     const flight = target.animate(
       [{ transform: `translateY(${delta}px)` }, { transform: 'none' }],
       {
         duration: motion.dock,
         easing:
-          getComputedStyle(target).getPropertyValue('--ease-in-out').trim() ||
-          'cubic-bezier(.4, 0, .2, 1)',
+          getComputedStyle(target).getPropertyValue('--sc-composer-morph-ease').trim() ||
+          getComputedStyle(target).getPropertyValue('--ease-out-fluid').trim() ||
+          'cubic-bezier(0.32, 0.72, 0, 1)',
       },
     );
     return () => flight.cancel();
@@ -1415,6 +1414,29 @@ function QueueBanner({
 
 function composerHeight(rootEl: HTMLElement) {
   return rootEl.getBoundingClientRect().height;
+}
+
+function readTranslateOffset(element: HTMLElement): { x: number; y: number } {
+  const transform = getComputedStyle(element).transform;
+  if (!transform || transform === 'none') return { x: 0, y: 0 };
+  if (transform.startsWith('matrix(')) {
+    const values = transform.slice(7, -1).split(',').map(Number);
+    return { x: values[4] || 0, y: values[5] || 0 };
+  }
+  if (transform.startsWith('matrix3d(')) {
+    const values = transform.slice(9, -1).split(',').map(Number);
+    return { x: values[12] || 0, y: values[13] || 0 };
+  }
+  return { x: 0, y: 0 };
+}
+
+function composerMorphEasing(rootEl: HTMLElement): string {
+  const style = getComputedStyle(rootEl);
+  return (
+    style.getPropertyValue('--sc-composer-morph-ease').trim() ||
+    style.getPropertyValue('--ease-out-fluid').trim() ||
+    'cubic-bezier(0.32, 0.72, 0, 1)'
+  );
 }
 
 type Translate = ReturnType<typeof useLanguage>;
@@ -1899,8 +1921,6 @@ function ConversationComposer({
   };
   const composerLayout = useRef<number | null>(null);
   const composerMorph = useRef<Animation | null>(null);
-  const composerMorphFrame = useRef<number | null>(null);
-  const composerFlipFrame = useRef<number | null>(null);
   const composerFlipAt = useRef(new Map<HTMLElement, { x: number; y: number }>());
   const composerFlipRuns = useRef(new Map<HTMLElement, Animation>());
   const composerFlipShape = useRef<string | null>(null);
@@ -1926,99 +1946,95 @@ function ConversationComposer({
       delete viewport.dataset.expandedComposer;
     };
   }, [expandedComposer]);
-  // Measure after textarea sizing and the grid shape have both committed.
-  // When the draft changes mid-transition, start from the visible height.
-  useLayoutEffect(() => {
+  /* Synchronous frame-0 height + child FLIP morph.
+     Runs directly inside useLayoutEffect (before paint) AND on pure CSS state
+     changes (focusin, focusout, model menu aria-expanded) so the mobile
+     capsule-to-card morph, multiline wrap, attachment bar and expanded card
+     all share one interruptible, fluid deceleration curve with zero 1-frame snap. */
+  const runComposerMorph = useCallback(() => {
     const rootEl = root.current;
-    if (!rootEl || composerMorphFrame.current != null) return;
-    composerMorphFrame.current = requestAnimationFrame(() => {
-      composerMorphFrame.current = null;
-      if (!rootEl.isConnected) return;
-      const running = composerMorph.current;
-      const effect = running?.effect;
-      const previous = composerLayout.current;
-      const current = composerHeight(rootEl);
-      // Temporarily detach the height effect to measure the natural grid size.
-      let next = current;
-      if (effect instanceof KeyframeEffect) {
-        effect.target = null;
-        next = composerHeight(rootEl);
-        effect.target = rootEl;
+    if (!rootEl || !rootEl.isConnected) return;
+    const reduce = shouldReduceMotion();
+    const easing = composerMorphEasing(rootEl);
+
+    // 1. Capture live visual height & child positions BEFORE detaching animations.
+    const runningHeight = composerMorph.current;
+    const liveHeight = composerHeight(rootEl);
+    const liveChildren = new Map<HTMLElement, { x: number; y: number }>();
+    for (const part of rootEl.children) {
+      if (!(part instanceof HTMLElement)) continue;
+      const rect = part.getBoundingClientRect();
+      if (rect.width && rect.height) liveChildren.set(part, { x: rect.x, y: rect.y });
+    }
+
+    // 2. Detach active effects temporarily to measure the true natural target.
+    const heightEffect = runningHeight?.effect;
+    if (heightEffect instanceof KeyframeEffect) heightEffect.target = null;
+    const nextHeight = composerHeight(rootEl);
+    const shape = getComputedStyle(rootEl).gridTemplateAreas;
+    const reshaped = composerFlipShape.current !== null && shape !== composerFlipShape.current;
+
+    const detachedFlips: Array<[KeyframeEffect, HTMLElement]> = [];
+    for (const [part, anim] of composerFlipRuns.current) {
+      if (anim.effect instanceof KeyframeEffect && part.isConnected) {
+        detachedFlips.push([anim.effect, part]);
+        anim.effect.target = null;
       }
-      composerLayout.current = next;
-      if (previous === null) return;
-      const reduce = shouldReduceMotion();
-      if (!reduce && Math.abs(previous - next) <= 0.5) return;
-      running?.cancel();
-      const from = running ? current : previous;
-      if (reduce || Math.abs(from - next) <= 0.5) return;
-      rootEl.dataset.morphing = 'true';
-      const animation = rootEl.animate([{ height: `${from}px` }, { height: `${next}px` }], {
-        duration: motion.editor,
-        easing: getComputedStyle(rootEl).getPropertyValue('--ease-out-quint').trim(),
-      });
-      composerMorph.current = animation;
-      const settle = () => {
-        if (composerMorph.current !== animation) return;
+    }
+    const nextNaturalChildren = new Map<HTMLElement, { x: number; y: number }>();
+    for (const part of rootEl.children) {
+      if (!(part instanceof HTMLElement)) continue;
+      const rect = part.getBoundingClientRect();
+      if (rect.width && rect.height) nextNaturalChildren.set(part, { x: rect.x, y: rect.y });
+    }
+    for (const [effect, part] of detachedFlips) effect.target = part;
+    if (heightEffect instanceof KeyframeEffect) heightEffect.target = rootEl;
+
+    // 3. Height morph (interruptible from live visual height).
+    const previousHeight = composerLayout.current;
+    composerLayout.current = nextHeight;
+    if (previousHeight !== null) {
+      const fromHeight = runningHeight ? liveHeight : previousHeight;
+      if (reduce) {
+        runningHeight?.cancel();
         composerMorph.current = null;
         delete rootEl.dataset.morphing;
-      };
-      animation.finished.then(settle, settle);
-    });
-  });
-  /* Positional continuity while the composer reshapes: when the draft wraps
-     and the capsule morphs into the stacked shape (or back), the editor track
-     and every control slide to their new row instead of teleporting, in time
-     with the frame's height easing. Compensation only fires when the grid
-     structure itself changes — growing the composer line by line is not a
-     rearrangement, and the bottom-anchored controls do not move at all, so
-     animating them would be a ghost bounce. Positions are measured in
-     absolute viewport coordinates: relative-to-frame measurement mistakes
-     the frame's own growth for child movement, which read as exactly that
-     bounce. The running transform is subtracted back out so a keystroke
-     mid-slide chains from the true layout position. */
-  useLayoutEffect(() => {
-    const rootEl = root.current;
-    if (!rootEl || composerFlipFrame.current != null) return;
-    composerFlipFrame.current = requestAnimationFrame(() => {
-      composerFlipFrame.current = null;
-      if (!rootEl.isConnected) return;
-      const shape = getComputedStyle(rootEl).gridTemplateAreas;
-      const reshaped = composerFlipShape.current !== null && shape !== composerFlipShape.current;
-      composerFlipShape.current = shape;
-      const previous = composerFlipAt.current;
-      const next = new Map<HTMLElement, { x: number; y: number }>();
-      const reduce = shouldReduceMotion();
-      for (const part of rootEl.children) {
-        if (!(part instanceof HTMLElement)) continue;
-        const rect = part.getBoundingClientRect();
-        let liftX = 0;
-        let liftY = 0;
-        const transform = getComputedStyle(part).transform;
-        if (transform.startsWith('matrix(')) {
-          const values = transform.slice(7, -1).split(',').map(Number);
-          liftX = values[4] || 0;
-          liftY = values[5] || 0;
+      } else if (Math.abs(fromHeight - nextHeight) > 0.5) {
+        if (runningHeight || Math.abs(previousHeight - nextHeight) > 0.5) {
+          runningHeight?.cancel();
+          rootEl.dataset.morphing = 'true';
+          const animation = rootEl.animate(
+            [{ height: `${fromHeight}px` }, { height: `${nextHeight}px` }],
+            { duration: motion.editor, easing },
+          );
+          composerMorph.current = animation;
+          const settle = () => {
+            if (composerMorph.current !== animation) return;
+            composerMorph.current = null;
+            delete rootEl.dataset.morphing;
+          };
+          animation.finished.then(settle, settle);
         }
-        const at = { x: rect.x - liftX, y: rect.y - liftY };
-        if (rect.width && rect.height) next.set(part, at);
-        const before = previous.get(part);
-        if (!before || reduce || !reshaped || !rect.width || !rect.height) continue;
-        const moveX = before.x - at.x;
-        const moveY = before.y - at.y;
-        if (Math.abs(moveX) < 0.5 && Math.abs(moveY) < 0.5) continue;
-        /* Chain from wherever the previous slide visibly reached: the running
-           transform still applies on top of the new layout position. */
-        const dx = moveX + liftX;
-        const dy = moveY + liftY;
+      }
+    }
+
+    // 4. Child FLIP (only when the grid structure itself changed).
+    const previousChildren = composerFlipAt.current;
+    composerFlipShape.current = shape;
+    if (reshaped && !reduce) {
+      for (const [part, nextAt] of nextNaturalChildren) {
+        const before = previousChildren.get(part);
+        const liveAt = liveChildren.get(part);
+        const hasRunning = composerFlipRuns.current.has(part);
+        const origin = hasRunning && liveAt ? liveAt : before;
+        if (!origin) continue;
+        const dx = origin.x - nextAt.x;
+        const dy = origin.y - nextAt.y;
+        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
         composerFlipRuns.current.get(part)?.cancel();
         const animation = part.animate(
           [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }],
-          {
-            duration: motion.editor,
-            easing:
-              getComputedStyle(rootEl).getPropertyValue('--ease-out-quint').trim() || 'ease-out',
-          },
+          { duration: motion.editor, easing },
         );
         composerFlipRuns.current.set(part, animation);
         const settle = () => {
@@ -2027,9 +2043,67 @@ function ConversationComposer({
         };
         animation.finished.then(settle, settle);
       }
-      composerFlipAt.current = next;
-    });
+    } else if (reduce) {
+      for (const anim of composerFlipRuns.current.values()) anim.cancel();
+      composerFlipRuns.current.clear();
+    }
+
+    composerFlipAt.current = nextNaturalChildren;
+  }, []);
+  useLayoutEffect(() => {
+    runComposerMorph();
   });
+  useEffect(() => {
+    const rootEl = root.current;
+    if (!rootEl) return undefined;
+    const flipRuns = composerFlipRuns.current;
+    const captureSettled = () => {
+      if (composerMorph.current || flipRuns.size > 0) return;
+      composerLayout.current = composerHeight(rootEl);
+      composerFlipShape.current = getComputedStyle(rootEl).gridTemplateAreas;
+      const next = new Map<HTMLElement, { x: number; y: number }>();
+      for (const part of rootEl.children) {
+        if (!(part instanceof HTMLElement)) continue;
+        const rect = part.getBoundingClientRect();
+        if (!rect.width || !rect.height) continue;
+        const lift = readTranslateOffset(part);
+        next.set(part, { x: rect.x - lift.x, y: rect.y - lift.y });
+      }
+      composerFlipAt.current = next;
+    };
+    const onFocusIn = () => runComposerMorph();
+    const onFocusOut = (event: FocusEvent) => {
+      if (event.relatedTarget instanceof Node && rootEl.contains(event.relatedTarget)) return;
+      queueMicrotask(() => {
+        if (rootEl.isConnected) runComposerMorph();
+      });
+    };
+    const resizeObserver = new ResizeObserver(captureSettled);
+    resizeObserver.observe(rootEl);
+    const mutationObserver = new MutationObserver(() => {
+      queueMicrotask(() => {
+        if (rootEl.isConnected) runComposerMorph();
+      });
+    });
+    mutationObserver.observe(rootEl, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ['aria-expanded'],
+    });
+    rootEl.addEventListener('focusin', onFocusIn);
+    rootEl.addEventListener('focusout', onFocusOut);
+    return () => {
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
+      rootEl.removeEventListener('focusin', onFocusIn);
+      rootEl.removeEventListener('focusout', onFocusOut);
+      composerMorph.current?.cancel();
+      composerMorph.current = null;
+      for (const anim of flipRuns.values()) anim.cancel();
+      flipRuns.clear();
+      delete rootEl.dataset.morphing;
+    };
+  }, [runComposerMorph]);
   /* textarea-autosize listens to window resizing, not grid-track resizing.
      Reissue that signal when the sidebar or viewport changes the editor track. */
   useLayoutEffect(() => {

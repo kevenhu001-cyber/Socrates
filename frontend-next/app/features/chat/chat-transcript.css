@@ -882,12 +882,20 @@
   gap: 12px;
   width: 100%;
   min-width: 0;
-  padding: 12px;
-  border-radius: var(--radius-2xl);
-  background: var(--surface-secondary);
+  padding: 12px 14px;
+  border-radius: var(--sc-composer-radius);
+  background: var(--sc-composer-bg);
+  box-shadow: var(--sc-composer-edge);
   color: var(--foreground);
   --color-background-primary-solid: var(--foreground);
   --color-text-primary-solid: var(--background);
+  transition:
+    border-radius var(--sc-composer-morph-duration) var(--sc-composer-morph-ease),
+    box-shadow var(--sc-composer-morph-duration) var(--sc-composer-morph-ease),
+    background-color 200ms var(--ease-out);
+}
+.edit:focus-within {
+  box-shadow: var(--sc-composer-edge-focus);
 }
 
 .editInput {
@@ -913,7 +921,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .edit {
-    animation: greeting-in 150ms var(--ease-out);
+    animation: greeting-in var(--sc-composer-morph-duration) var(--sc-composer-morph-ease);
   }
 }
 
@@ -1377,13 +1385,4 @@
 .message .bottom[data-pending] {
   opacity: 0;
   transition: none;
-}
-
-/* The product fine print closes the transcript in the same muted rung as the
-   reference's "can make mistakes" line, seated 12px under the last action row. */
-.threadDisclaimer {
-  margin: 0.75rem 0 0;
-  color: var(--sc-text-tertiary);
-  font-size: 0.75rem;
-  line-height: 1rem;
 }

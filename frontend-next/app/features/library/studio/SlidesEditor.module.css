@@ -19,17 +19,42 @@
   align-items: flex-end;
   gap: 0.5rem;
   padding: 0.375rem 0.4rem 0.375rem 0.5rem;
-  border: 1px solid var(--separator);
-  border-radius: 999px;
-  background: var(--surface-secondary);
+  border: 0;
+  border-radius: var(--sc-composer-radius-card);
+  background: var(--sc-composer-bg);
+  box-shadow: var(--sc-composer-edge);
+  transition:
+    border-radius var(--sc-composer-morph-duration) var(--sc-composer-morph-ease),
+    background-color 200ms var(--ease-out),
+    box-shadow var(--sc-composer-morph-duration) var(--sc-composer-morph-ease);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+    .aiComposer {
+      background: var(--sc-composer-sheen), var(--sc-composer-glass-bg);
+      -webkit-backdrop-filter: var(--sc-composer-blur);
+      backdrop-filter: var(--sc-composer-blur);
+    }
+  }
 }
 .aiComposer > button {
   flex: none;
   align-self: center;
   border-radius: 999px;
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    opacity 180ms var(--sc-composer-morph-ease),
+    transform 180ms var(--sc-composer-morph-ease);
 }
 .aiComposer:focus-within {
-  border-color: var(--border);
+  box-shadow: var(--sc-composer-edge-focus);
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .aiComposer,
+  .aiComposer > button {
+    transition: none;
+  }
 }
 .aiComposer textarea {
   flex: 1;
@@ -66,8 +91,8 @@
   color: var(--foreground);
 }
 .aiSend.aiSend {
-  --color-background-primary-solid: var(--accent);
-  --color-text-primary-solid: white;
+  --color-background-primary-solid: var(--foreground);
+  --color-text-primary-solid: var(--background);
 }
 .aiHint {
   margin: 0.25rem 0.75rem 0;

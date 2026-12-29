@@ -11,19 +11,29 @@
   width: 100%;
   min-width: 0;
   min-height: 52px;
-  padding: 0.5rem;
+  padding: 0.5rem 0.625rem;
   border: 0;
-  border-radius: 26px;
-  background: var(--field-background);
-  box-shadow:
-    0 0 0 1px rgb(0 0 0 / 4%),
-    0 2px 8px rgb(0 0 0 / 4%),
-    0 4px 80px 8px rgb(0 0 0 / 2.4%);
+  border-radius: var(--sc-composer-radius);
+  background: var(--sc-composer-bg);
+  box-shadow: var(--sc-composer-edge);
+  transition:
+    border-radius var(--sc-composer-morph-duration) var(--sc-composer-morph-ease),
+    background-color 200ms var(--ease-out),
+    box-shadow var(--sc-composer-morph-duration) var(--sc-composer-morph-ease);
 }
 
-[data-theme='dark'] .composer {
-  background: #1b1b1b;
-  box-shadow: inset 0 0 1px rgb(255 255 255 / 20%);
+.composer:focus-within {
+  box-shadow: var(--sc-composer-edge-focus);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+    .composer {
+      background: var(--sc-composer-sheen), var(--sc-composer-glass-bg);
+      -webkit-backdrop-filter: var(--sc-composer-blur);
+      backdrop-filter: var(--sc-composer-blur);
+    }
+  }
 }
 
 .composer:has(.attachmentList:not(:empty)) {
@@ -35,6 +45,7 @@
 
 .composer[data-morphing] {
   overflow: hidden;
+  will-change: height;
 }
 
 .composer[data-dragging] {
@@ -97,23 +108,28 @@
 }
 
 .composer[data-layout='stacked'] .composerModel {
-  justify-content: flex-end;
+  justify-content: flex-start;
   margin-inline-start: 0;
 }
 
 @media (max-width: 47.999em) {
   .composer .composerModel {
-    justify-content: flex-end;
+    justify-content: flex-start;
     margin-inline-start: 0;
   }
 }
 
-/* Idle composer controls sit two steps under the ink and rise on use. */
+/* Calm high-contrast glyphs unified across home and active conversations. */
 .composer :is(.composerIconButton, .dictationButton) {
-  --button-fg: var(--sc-text-tertiary);
+  --button-fg: color-mix(in srgb, var(--foreground) 84%, transparent);
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    opacity 180ms var(--sc-composer-morph-ease),
+    transform 180ms var(--sc-composer-morph-ease);
 }
 
-/* The reference rail uses 20px glyphs inside its 36px controls. */
+/* The reference rail uses 20px glyphs inside its 36px visual controls. */
 .composer :is(.composerIconButton, .dictationButton, .sendButton) > svg {
   width: 20px;
   height: 20px;
@@ -121,35 +137,57 @@
 
 .composer :is(.composerIconButton, .dictationButton):focus-visible {
   background-color: var(--fill-hover);
+  --button-fg: var(--foreground);
 }
 
 .composer .composerIconButton[aria-expanded='true'] {
   background-color: var(--default);
   color: var(--foreground);
+  --button-fg: var(--foreground);
 }
 
 .composer .composerIconButton:is(:active, [data-pressed='true']) {
   transform: none;
 }
 
+.composer .composerIconButton:is(:active, [data-pressed='true']) > svg {
+  transform: scale(0.92);
+}
+
+.composer .composerIconButton > svg {
+  transition: transform 120ms var(--sc-composer-morph-ease);
+}
+
 .composer .sendButton {
   inline-size: var(--sc-command-height);
   block-size: var(--sc-command-height);
   padding: 2px;
-  --button-bg: var(--sc-send-accent);
-  --button-fg: var(--sc-on-saturated);
+  --button-bg: var(--foreground);
+  --button-fg: var(--background);
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    opacity 180ms var(--sc-composer-morph-ease),
+    transform 180ms var(--sc-composer-morph-ease);
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .composer .sendButton {
-    animation: send-in 160ms var(--ease-out) both;
+  .composer :is(.sendButton, [data-dictation-trigger]) > svg {
+    animation: composer-action-in 200ms var(--sc-composer-morph-ease) both;
   }
 }
 
-@keyframes send-in {
+@keyframes composer-action-in {
   from {
     opacity: 0;
-    scale: 0.92;
+    scale: 0.84;
+  }
+}
+
+@keyframes composer-model-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
   }
 }
 
@@ -204,12 +242,14 @@
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
-  /* The reference phone rail runs 36px controls with 20px glyphs. */
+  /* Keep 44px accessible hit areas with 36px visual circles across every composer. */
   .composer :is(.sendButton, .composerExpand, .composerIconButton, .dictationButton) {
-    inline-size: 36px;
-    min-inline-size: 36px;
-    block-size: 36px;
-    min-block-size: 36px;
+    inline-size: var(--sc-control-touch);
+    min-inline-size: var(--sc-control-touch);
+    block-size: var(--sc-control-touch);
+    min-block-size: var(--sc-control-touch);
+    border: 4px solid transparent;
+    background-clip: padding-box;
   }
   .composer .sendButton {
     padding: 2px;
@@ -221,9 +261,12 @@
 }
 
 @media (max-width: 47.999em) {
-  /* The resting phone composer is a two-row card: one writing line above the
-     control row. A fixed minimum taller than that content would read as an
-     empty third row. */
+  /* Mobile composer uses the conversation benchmark 2-row frosted card:
+     writing line on top, '+' + left-aligned model + mic/send below. */
+  .composer {
+    border-radius: var(--sc-composer-radius-card);
+  }
+
   .composer:not([data-layout='stacked'], [data-voice]) {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     grid-template-rows: auto auto;
@@ -231,7 +274,8 @@
       'input input input input'
       'add model options send';
     align-items: center;
-    gap: 0 8px;
+    gap: 0.25rem 0.125rem;
+    padding: 0.5rem 0.375rem 0.25rem;
   }
 
   .composer:not([data-home]) .composerModel {
@@ -242,11 +286,34 @@
     align-self: stretch;
     align-items: start;
     min-height: 0;
-    padding: 7px 7px 0;
+    padding: 0.375rem 0.75rem 0.25rem;
   }
 
   .composer .composerOptions {
     min-height: 36px;
+  }
+
+  .composer .composerModelText {
+    gap: 0.375rem;
+    color: var(--sc-text-tertiary);
+  }
+
+  .composer .composerModelTrigger {
+    padding-inline: 0.25rem;
+  }
+
+  .composer:not([data-draft], [data-voice]) .sendControl:has(.sendButton:disabled:not([data-generating])) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .composer,
+  .composer :is(.composerIconButton, .dictationButton, .sendButton),
+  .composerModel,
+  .composerModelTrigger {
+    transition: none;
+    animation: none;
   }
 }
 
