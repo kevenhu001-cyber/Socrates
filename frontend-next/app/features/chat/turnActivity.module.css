@@ -94,17 +94,24 @@
 /* Raw model reasoning, rendered as markdown but visually subordinate to the
    answer it produced. */
 .thinkingBody {
-  max-inline-size: 65ch;
+  max-block-size: min(6lh, 32dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
   color: color-mix(in srgb, var(--foreground) 78%, var(--background));
   font-size: 0.875rem;
   line-height: 1.625;
   overflow-wrap: anywhere;
 }
-.thinkingBody > :first-child {
-  margin-block-start: 0;
-}
-.thinkingBody > :last-child {
-  margin-block-end: 0;
+@media (forced-colors: none) {
+  .thinkingBody:is([data-fade='top'], [data-fade='both']) {
+    --fade-start: transparent, black 1lh;
+  }
+  .thinkingBody:is([data-fade='bottom'], [data-fade='both']) {
+    --fade-end: black calc(100% - 1lh), transparent;
+  }
+  .thinkingBody[data-fade] {
+    mask-image: linear-gradient(var(--fade-start, black), var(--fade-end, black));
+  }
 }
 /* One dimmed unit: math ink inside the thinking body stays subordinate too.
    The rich-text wrapper carries a hashed markdown class; data-rich-text keeps

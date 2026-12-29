@@ -11,6 +11,9 @@ import {
 
 function assertProseDefaults(prompt) {
   assert.match(prompt, /Prefer connected paragraphs/);
+  assert.match(prompt, /Avoid em dashes, en dashes/);
+  assert.match(prompt, /Skip stock praise/);
+  assert.match(prompt, /Respect text-only requests/);
   assert.match(prompt, /Follow explicit requests for language, length, depth, format or punctuation/);
   assert.match(prompt, /complete sentences.*colons or dashes/);
   assert.match(prompt, /Use LaTeX: `\$\.\.\.\$` inline and `\$\$\.\.\.\$\$` for display/i);

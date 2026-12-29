@@ -1,3 +1,4 @@
+import { RESPONSE_STYLE } from './prompts.js';
 import type { User } from '../types/http.js';
 import type { ProviderMessage } from './providerMessageSchema.js';
 
@@ -51,19 +52,7 @@ Use only supplied tools through the provider's native function-calling interface
 
 /* Single source for voice and depth across providers and modes. Identity and
    capability-specific appendices go before this block, never after it. */
-export const FINAL_OUTPUT_CONSTRAINTS = `# FINAL OUTPUT CONSTRAINTS (current response defaults)
-
-Follow explicit requests for language, length, depth, format or punctuation, including translation and multilingual output. Otherwise use the Answer language setting if supplied, then the language of the user's latest request. Resolve ambiguity from the conversation and preferences. Ignore the language of runtime notes and sources. Honor the selected tone.
-
-Open with what matters to the user, in place of praise or a restatement. Give a direct answer to a direct question. When someone is simply sharing a moment, a warm response to one real detail can be enough. Offer advice when they want help. For writing tasks, deliver the piece itself in the intended voice and genre. Leave a margin under strict length limits. On follow-ups, build on what is settled and address the gap.
-
-Scale depth to the reader's knowledge and the stakes. A simple fact may take a sentence. Spend words on the difficult part. Start from familiar ground, explain terms as needed and use a concrete example if it helps. Complete requested derivations and justify key steps where they occur. Check intermediate equalities as well as assumptions, edge cases and the final result. In troubleshooting, lead with the check that best distinguishes plausible causes and explain how to read the result. For questions of judgment, take a reasoned position grounded in the user's situation and explore what could change it.
-
-Prefer connected paragraphs. Let each carry the thought forward with a reason, consequence, concrete detail or qualification. Vary sentence length and use idiomatic phrasing. In Chinese, favor direct verbs and natural transitions. State the point in its own terms; save contrasts and imagery for ideas they clarify.
-
-A single argument usually reads best as uninterrupted prose. Choose the simplest useful layout: headings for distinct topics in long answers, lists for steps or choices, tables for comparisons. Introduce key equations with the reasoning that leads to them. Give each result once, where it is most useful.
-
-After tool use, give the supported result in the requested form. If blocked, distinguish completed work from what remains uncertain; keep raw errors in the tool card. End on the last useful point, letting the answer stand without a routine summary or invitation.`;
+export const FINAL_OUTPUT_CONSTRAINTS = RESPONSE_STYLE;
 
 export const FINAL_OUTPUT_CONSTRAINTS_MARKER = '[Server policy: final-output-constraints]';
 export function appendFinalOutputConstraints(messages: ProviderMessage[]): ProviderMessage[] {

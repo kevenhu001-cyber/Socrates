@@ -2053,6 +2053,54 @@ test('provider-independent summaries preserve the source, formulas and independe
   expect(errors).toEqual([]);
 });
 
+test('long thinking follows new lines until the reader scrolls back', async ({ page }, testInfo) => {
+  await fixture(page);
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
+      const encoder = new TextEncoder();
+      return Promise.resolve(new Response(new ReadableStream({
+        start(controller) {
+          const append = () => {
+            const reasoning = '先看边界条件，再选择合适的方程。比较不同初始值下的解。'.repeat(24);
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ reasoning })}\n\n`));
+          };
+          append();
+          window.addEventListener('more-lines', append);
+        },
+      }), { headers: { 'content-type': 'text/event-stream' } }));
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('如何解决偏微分方程？');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  const box = page.getByRole('region', { name: 'Thinking details' });
+  await expect(box).toHaveAttribute('data-fade', 'top');
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(box).toHaveAttribute('data-fade', 'top');
+    const bounds = (await box.boundingBox())!;
+    const answer = (await page.locator('[data-author="assistant"]').last().boundingBox())!;
+    expect(bounds.height).toBeLessThan(160);
+    expect(Math.abs(bounds.x + bounds.width - answer.x - answer.width)).toBeLessThanOrEqual(1);
+    await box.press('Home');
+    await expect(box).toHaveAttribute('data-fade', 'bottom');
+    const before = await box.evaluate((node) => node.scrollHeight);
+    await page.evaluate(() => window.dispatchEvent(new Event('more-lines')));
+    await expect.poll(() => box.evaluate((node) => node.scrollHeight)).toBeGreaterThan(before);
+    await expect(box).toHaveAttribute('data-fade', 'bottom');
+    await box.press('PageDown');
+    await expect(box).toHaveAttribute('data-fade', 'both');
+    await page.screenshot({ path: testInfo.outputPath(`thinking-window-${width}.png`) });
+    await box.press('End');
+    await expect(box).toHaveAttribute('data-fade', 'top');
+  }
+});
+
 test('settled thinking shows timing and discloses only the public summary', async ({
   page,
 }, testInfo) => {
@@ -7203,6 +7251,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   const figure = page.getByRole('region', { name: 'Live sine curve' });
   await expect(figure).toBeVisible();
   await expect(figure.getByText('Live sine curve')).toBeVisible();
+  await figure.scrollIntoViewIfNeeded();
   const chartSvg = figure.locator('[role="img"] svg');
   await expect(chartSvg).toBeVisible();
   expect((await chartSvg.boundingBox())?.height).toBeGreaterThan(320);
@@ -7231,6 +7280,8 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await expect(figure.getByText('Amplitude 1')).toBeVisible();
 
   const slider = page.getByRole('slider', { name: 'Frequency' });
+  await explorerSurface.getByText('Frequency', { exact: true }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('slider-phone.png') });
   const oldSvg = await chartSvg.elementHandle();
   expect(oldSvg).toBeTruthy();
   await slider.press('ArrowRight');

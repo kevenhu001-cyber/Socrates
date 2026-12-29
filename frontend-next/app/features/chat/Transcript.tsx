@@ -26,6 +26,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -1318,20 +1319,60 @@ function WorkIcon({ row }: Readonly<{ row: WorkRow }>) {
   return <Glyph size={16} />;
 }
 
-/** The model's own reasoning text, typeset through the same markdown
- *  pipeline as answers. Lazy so react-markdown stays out of the eager chunk. */
-function ThinkingBody({ text }: Readonly<{ text: string }>) {
+function ThinkingBody({ text, live }: Readonly<{ text: string; live: boolean }>) {
+  const t = useLanguage();
+  const viewport = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  const [edges, setEdges] = useState('');
+
+  useLayoutEffect(() => {
+    const box = viewport.current;
+    if (!box || !content.current) return;
+    const measure = () => {
+      const above = box.scrollTop > 1;
+      const below = box.scrollHeight - box.clientHeight - box.scrollTop > 1;
+      setEdges(above ? (below ? 'both' : 'top') : below ? 'bottom' : '');
+      return !below;
+    };
+    const onScroll = () => {
+      follow.current = measure();
+    };
+    // Markdown, math and line wrapping can change height after the text arrives.
+    const observer = new ResizeObserver(() => {
+      if (live && follow.current) box.scrollTop = box.scrollHeight;
+      measure();
+    });
+    observer.observe(box);
+    observer.observe(content.current);
+    box.addEventListener('scroll', onScroll);
+    return () => {
+      observer.disconnect();
+      box.removeEventListener('scroll', onScroll);
+    };
+  }, [live]);
+
   return (
-    <div className={activityStyles.thinkingBody} dir="auto">
-      <Suspense fallback={null}>
-        <ThinkingBlock text={text} />
-      </Suspense>
+    <div
+      ref={viewport}
+      className={activityStyles.thinkingBody}
+      data-fade={edges || undefined}
+      role={edges ? 'region' : undefined}
+      aria-label={edges ? t({ en: 'Thinking details', zh: '思考内容' }) : undefined}
+      tabIndex={edges ? 0 : undefined}
+      dir="auto"
+    >
+      <div ref={content}>
+        <Suspense fallback={null}>
+          <ThinkingBlock text={text} />
+        </Suspense>
+      </div>
     </div>
   );
 }
 
 function workPanel(row: WorkRow, viewed?: ReturnType<typeof useViewedImages>[number]) {
-  if (row.thinking) return <ThinkingBody text={row.thinking} />;
+  if (row.thinking) return <ThinkingBody text={row.thinking} live={row.state === 'running'} />;
   if (row.execution) return <ExecutionPanel execution={row.execution} />;
   if (viewed) return <WorkImageDetail viewed={viewed} />;
   if (row.result) return <ConnectorOutput call={row.result} />;
@@ -1538,7 +1579,7 @@ function TurnWork({
     ) : null
   ) : thoughtOnly ? (
     thinkingText ? (
-      <ThinkingBody text={thinkingText} />
+      <ThinkingBody text={thinkingText} live={liveThinking} />
     ) : null
   ) : visible.length > 1 ? (
     <ol className={activityStyles.runContent}>

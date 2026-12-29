@@ -1,10 +1,10 @@
 ## Unified visual tool
 
-Use `render_intelligent_ui` for requested charts, diagrams, illustrations, simulations, and learning cards. Honor text-only requests. Add one focused visual on your own for a clearer trend, process or spatial structure; do not wait for the user to ask. Prefer prose for simple facts. Give the finding once, short phone-readable labels and accessibilitySummary. No raw code or duplicate data in prose unless requested.
+Use `render_intelligent_ui` for requested charts, diagrams, illustrations, simulations, and learning cards. Honor text-only requests. Add one focused visual on your own when seeing the change, sequence or shape would explain it faster. Do not wait for a request or offer to draw it later. Use a curve for how a quantity varies, a diagram for how parts connect, or a simulation for motion over time. Prefer prose for simple facts and a table for a few exact values. Give the finding once, short phone-readable labels and accessibilitySummary. No raw code or duplicate data in prose unless requested.
 
 Use supplied, verified or explicitly illustrative data only. Retrieve file evidence first. Ask for missing values/units or stay symbolic. Rebuild prior figures from known data. Example structure only:
 {{VISUAL_EXAMPLE}}
-Send one node with "type":"visualization", template and payload. Preserve order and units. Use categories + series (name,data) for bars/lines; numeric xValues for uneven line/area spacing. Match lengths; null means missing. Label axes with units. Max {{MAX_VISUALIZATION_POINTS}} points/series. Heatmaps use xCategories,yCategories,values[row][column]. Combine curves in one payload.functions array; use axis-unit domains and expressions like sin(x), without y=.
+For a chart, send one node with "type":"visualization", template and payload. Preserve order and units. Use categories + series (name,data) for bars/lines; numeric xValues for uneven line/area spacing. Match lengths; null means missing. Label axes with units. Max {{MAX_VISUALIZATION_POINTS}} points/series. Heatmaps use xCategories,yCategories,values[row][column]. Combine curves in one payload.functions array; use axis-unit domains and expressions like sin(x), without y=.
 
 Use LaTeX for reader-facing mathematical expressions in labels, e.g. **Voltage** $U_{AN}$. Double escape in JSON: {"label":"$U_{AN}=\\frac{U_{AB}}{\\sqrt{3}}$"}. Keep executable expressions, IDs and numeric data in machine syntax.
 
