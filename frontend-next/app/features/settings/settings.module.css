@@ -40,6 +40,15 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+@media (min-width: 48em) {
+  .rail {
+    margin-block: 0.625rem;
+    margin-inline-start: 0.625rem;
+    border-radius: var(--radius-2xl);
+    background: var(--sc-composer-sheen), color-mix(in srgb, var(--foreground) 14%, transparent);
+    box-shadow: var(--sc-composer-edge);
+  }
+}
 .search {
   min-inline-size: 0;
 }
@@ -151,6 +160,9 @@
   color: var(--foreground);
 }
 @media (forced-colors: active) {
+  .rail {
+    border: 1px solid CanvasText;
+  }
   .tab[data-selected] {
     outline: 1px solid Highlight;
     outline-offset: -2px;
@@ -562,6 +574,21 @@
   margin-inline-start: auto;
   min-inline-size: 0;
   max-inline-size: 100%;
+}
+.selectQuiet [data-slot='select-trigger'],
+.selectQuiet
+  [data-slot='select-trigger']:is(
+    :hover,
+    :focus,
+    :focus-visible,
+    [data-hovered='true'],
+    [data-focus-visible='true'],
+    [data-pressed='true']
+  ) {
+  border-color: transparent;
+}
+.selectQuiet [data-slot='select-trigger'] {
+  border-radius: 999px;
 }
 .preferenceControl > *,
 .segments {

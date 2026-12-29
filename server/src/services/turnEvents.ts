@@ -390,6 +390,7 @@ export function createTurnEventController(
           startedAt: now,
           endedAt: now,
           text,
+          ...(value.summarySource && { summarySource: value.summarySource }),
         });
       } else if (value.type === 'tool') {
         endProcess();

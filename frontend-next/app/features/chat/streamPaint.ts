@@ -23,8 +23,8 @@ const FIRST_REVEAL = 160;
    and capped so a giant burst cascades instead of teleporting. Backlog past
    MAX_BACKLOG snaps ahead: completion paints the full text at once, and the
    jump must stay small even when a burst lands right before the end. */
-const DRAIN_PER_SECOND = 10;
-const MIN_RATE = 90;
+const DRAIN_PER_SECOND = 8;
+const MIN_RATE = 60;
 const MAX_RATE = 8000;
 const MAX_BACKLOG = 1200;
 
@@ -39,17 +39,29 @@ interface Channel {
   target: string;
   shown: number;
   carry: number;
+  rate: number;
 }
 
 function revealRate(backlog: number) {
   return Math.min(MAX_RATE, Math.max(MIN_RATE, backlog * DRAIN_PER_SECOND));
 }
 
-/* Never split a surrogate pair at the reveal edge. */
+// Advance through the whole grapheme when the budget lands inside an
+// emoji, combining sequence or complex script. Avoid segmenting ordinary
+// Latin and CJK frames, including long math-heavy replies.
+const segmenter =
+  typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : undefined;
+
 function safeCut(text: string, cut: number) {
   if (cut <= 0 || cut >= text.length) return Math.min(Math.max(cut, 0), text.length);
+  if (segmenter && /[^\x20-\x7e\u3000-\u9fff]/.test(text.slice(cut - 1, cut + 1))) {
+    const cluster = segmenter.segment(text).containing(cut);
+    if (cluster && cluster.index < cut) return cluster.index + cluster.segment.length;
+  }
   const code = text.charCodeAt(cut - 1);
-  return code >= 0xd800 && code <= 0xdbff ? cut - 1 : cut;
+  return code >= 0xd800 && code <= 0xdbff ? cut + 1 : cut;
 }
 
 export function createStreamPaint(
@@ -62,7 +74,6 @@ export function createStreamPaint(
   const reducedMotion = options.reducedMotion ?? shouldReduceMotion;
 
   const channels = new Map<StreamKey, Channel>();
-  const dirty = new Set<StreamKey>();
   let frame: number | undefined;
   let lastFrameAt = 0;
   let disposed = false;
@@ -88,20 +99,23 @@ export function createStreamPaint(
     frame = undefined;
     if (disposed) return;
     const elapsed = Math.max(0, (time - lastFrameAt) / 1000);
+    const immediate = reducedMotion();
     lastFrameAt = time;
     const changed: StreamKey[] = [];
     for (const [key, channel] of channels) {
       const backlog = backlogOf(channel);
       if (backlog <= 0) continue;
-      const advance = revealRate(backlog) * elapsed + channel.carry;
-      const whole = Math.floor(advance);
-      channel.carry = advance - whole;
+      // Hold the rate until new data arrives: recalculating against the
+      // shrinking backlog every frame makes each burst slow to a crawl.
+      const advance = immediate ? backlog : channel.rate * elapsed + channel.carry;
+      // Carry the signed rounding residual across fractional frame times.
+      const whole = Math.round(advance);
       const next = safeCut(channel.target, Math.min(channel.target.length, channel.shown + whole));
       if (next > channel.shown) {
         channel.shown = next;
-        if (backlogOf(channel) === 0) channel.carry = 0;
         changed.push(key);
       }
+      channel.carry = backlogOf(channel) ? advance - whole : 0;
     }
     if (changed.length) paintShown(changed);
     if (hasBacklog()) frame = requestFrame(tick);
@@ -117,35 +131,24 @@ export function createStreamPaint(
     queue(key: StreamKey, value: string) {
       if (disposed) return;
       const existing = channels.get(key);
-      if (reducedMotion()) {
-        /* Plain coalescing: full text on the next frame, first delta now. */
-        const first = !existing;
-        channels.set(key, { target: value, shown: value.length, carry: 0 });
-        if (first) paintShown([key]);
-        else {
-          dirty.add(key);
-          if (frame === undefined) {
-            frame = requestFrame(() => {
-              frame = undefined;
-              if (disposed) return;
-              paintShown(dirty);
-              dirty.clear();
-              if (hasBacklog()) startLoop();
-            });
-          }
-        }
-        return;
-      }
       if (!existing) {
-        const shown = safeCut(
-          value,
-          Math.max(Math.min(value.length, FIRST_REVEAL), value.length - MAX_BACKLOG),
-        );
-        channels.set(key, { target: value, shown, carry: 0 });
+        const shown = reducedMotion()
+          ? value.length
+          : safeCut(
+              value,
+              Math.max(Math.min(value.length, FIRST_REVEAL), value.length - MAX_BACKLOG),
+            );
+        channels.set(key, {
+          target: value,
+          shown,
+          carry: 0,
+          rate: revealRate(value.length - shown),
+        });
         paintShown([key]);
         if (shown < value.length) startLoop();
         return;
       }
+      if (existing.target === value) return;
       /* A replacement (retry/regenerate rewrites the text) is not a stream:
          snap to it instead of revealing across unrelated content. */
       if (
@@ -160,17 +163,17 @@ export function createStreamPaint(
         return;
       }
       existing.target = value;
-      if (backlogOf(existing) > MAX_BACKLOG) {
+      if (backlogOf(existing) > MAX_BACKLOG && !reducedMotion()) {
         existing.shown = safeCut(value, value.length - MAX_BACKLOG);
         paintShown([key]);
       }
+      existing.rate = revealRate(backlogOf(existing));
       if (backlogOf(existing) > 0) startLoop();
     },
     /* Reveal everything now. Tool events and retries call this so cards and
        notices never render ahead of the text they belong to. */
     flush() {
       stopLoop();
-      dirty.clear();
       if (disposed) return;
       const changed: StreamKey[] = [];
       for (const [key, channel] of channels) {
@@ -185,7 +188,6 @@ export function createStreamPaint(
     dispose() {
       disposed = true;
       stopLoop();
-      dirty.clear();
       channels.clear();
     },
   };

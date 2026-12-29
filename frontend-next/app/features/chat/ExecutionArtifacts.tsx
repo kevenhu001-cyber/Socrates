@@ -47,15 +47,18 @@ type ImageSelection = {
 };
 const UploadedImages = createContext<ReadonlyMap<string, SentImage>>(new Map());
 
-export function useViewedImage(fileId: unknown) {
-  const images = useContext(UploadedImages);
+export function useViewedImages(fileIds: readonly unknown[]) {
+  const uploaded = useContext(UploadedImages);
   const select = useContext(PreviewImages);
-  const image = typeof fileId === 'string' ? images.get(fileId) : undefined;
-  if (!image || !select) return null;
-  return {
+  if (!select) return [];
+  const images = [...new Set(fileIds)].flatMap((id) => {
+    const image = typeof id === 'string' ? uploaded.get(id) : undefined;
+    return image ? [image] : [];
+  });
+  return images.map((image, index) => ({
     image,
-    open: (origin: HTMLElement) => select({ images: [image], index: 0, origin }),
-  };
+    open: (origin: HTMLElement) => select({ images, index, origin }),
+  }));
 }
 
 const PreviewImages = createContext<((selection: ImageSelection) => void) | null>(null);

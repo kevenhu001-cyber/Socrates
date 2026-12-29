@@ -43,6 +43,28 @@ describe('createStreamPaint smoothing', () => {
     expect(shown().length).toBe(1000);
   });
 
+  it('drains a burst at an even rate without a long tail', () => {
+    const { paint, advance, paints, shown } = harness();
+    paint.queue('rawText', 'start');
+    paint.queue('rawText', 'start' + '文'.repeat(300));
+    advance(150);
+    const lengths = paints.map((change) => change.rawText!.length);
+    const gains = lengths.slice(1, -1).map((length, index) => length - lengths[index]!);
+    expect(gains.length).toBeGreaterThan(4);
+    expect(Math.max(...gains) - Math.min(...gains)).toBeLessThanOrEqual(1);
+    expect(shown()).toHaveLength(305);
+  });
+
+  it('keeps combining marks and joined emoji intact at frame boundaries', () => {
+    for (const symbol of ['👩🏽‍🔬', 'e\u0301', '🏳️‍🌈']) {
+      const { paint, advance, paints } = harness();
+      const prefix = '文'.repeat(159);
+      paint.queue('rawText', prefix + symbol + ' rest');
+      advance(250);
+      for (const change of paints) expect(change.rawText?.startsWith(prefix + symbol)).toBe(true);
+    }
+  });
+
   it('reveals a small first delta in full at once', () => {
     const { paint, shown, pendingFrames } = harness();
     paint.queue('rawText', 'Hello');
@@ -155,6 +177,15 @@ describe('createStreamPaint smoothing', () => {
 });
 
 describe('createStreamPaint reduced motion', () => {
+  it('flushes a coalesced update before a same-frame tool or stop event', () => {
+    const { paint, pendingFrames, shown } = harness(true);
+    paint.queue('rawText', 'First');
+    paint.queue('rawText', 'First and second');
+    paint.flush();
+    expect(shown()).toBe('First and second');
+    expect(pendingFrames()).toBe(0);
+  });
+
   it('paints full text with per-frame coalescing, no metering', () => {
     const { paint, advance, shown, paints } = harness(true);
     paint.queue('rawText', 'a'.repeat(1000));

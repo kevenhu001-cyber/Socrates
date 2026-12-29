@@ -62,6 +62,51 @@ function readBody(init: RequestInit | undefined): Record<string, unknown> {
 }
 
 describe('chat transport', () => {
+  it('retains a public activity without a turn_summary, including replayed snapshots', async () => {
+    const result = await streamChat(BASE_REQUEST, {
+      fetch: async () =>
+        sseResponse([
+          sseEvent('turn_activity', {
+            type: 'public_reasoning_summary',
+            text: 'Verified the units.',
+          }),
+          sseData({ delta: 'Answer' }),
+          'data: [DONE]\n\n',
+        ]),
+    });
+    expect(result.summary).toBe('Verified the units.');
+    const restored = await resumeChatTurn('saved', {
+      fetch: async () =>
+        jsonResponse({
+          turn: {
+            status: 'completed',
+            fullText: 'Answer',
+            turnRuntime: {
+              version: 1,
+              turnId: 'saved',
+              seq: 2,
+              lifecycle: 'done',
+              generation: 'done',
+              activities: [
+                {
+                  id: 'public',
+                  kind: 'reasoning_summary',
+                  text: 'Used consistent units.',
+                  phase: 'done',
+                  startedAt: 1,
+                  endedAt: 2,
+                  summarySource: 'answer',
+                },
+              ],
+              uiSurfaces: [],
+            },
+          },
+        }),
+    });
+    expect(restored.summary).toBe('Used consistent units.');
+    expect(restored.turnRuntime?.activities[0]?.summarySource).toBe('answer');
+  });
+
   it('rejects a recovered empty completion while preserving real artifacts and interrupts', async () => {
     const resume = (turn: object) =>
       resumeChatTurn('saved', {

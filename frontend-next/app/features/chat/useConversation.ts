@@ -137,6 +137,7 @@ function resultPatch(
 ): Partial<StoredMessage> {
   return {
     rawText: result.text,
+    reasoningActive: false,
     reasoningContent: result.reasoning,
     summary: result.summary,
     /* An HTML-only answer must survive the round trip: the transport counts
@@ -316,6 +317,7 @@ export function useConversation({
   const streamHandlers = useCallback(
     (id: string) => {
       let offset = 0;
+      let reasoningActive = false;
       const tools = new Map<string, Record<string, unknown>>();
       /* Calls without any stable id used to merge by tool name, collapsing
        two same-name calls into one row. Mint one ordinal per unnamed
@@ -370,8 +372,13 @@ export function useConversation({
           offset = rawText.length;
           paint.queue('rawText', rawText);
         },
-        onReasoning: (_delta, reasoningContent) =>
-          paint.queue('reasoningContent', reasoningContent),
+        // Private deltas change no visible text. Publish the presence
+        // signal once and let the transport own the accumulated value.
+        onReasoning: (delta) => {
+          if (reasoningActive || !delta.trim()) return;
+          reasoningActive = true;
+          publish(id, { reasoningActive });
+        },
         onTurnSummary: ({ summary }) => publish(id, { summary }),
         onTurnRuntime: (turnRuntime) => publish(id, { turnRuntime }),
         onToolCallDelta: (value) => {

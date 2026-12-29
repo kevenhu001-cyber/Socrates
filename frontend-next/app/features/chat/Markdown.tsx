@@ -1,8 +1,13 @@
 import type { Root } from 'mdast';
+import type { Root as HastRoot, Element as HastElement } from 'hast';
 import type { Plugin } from 'unified';
-import { MarkdownTextPrimitive, type SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
+import {
+  MarkdownTextPrimitive,
+  memoizeMarkdownComponents,
+  type SyntaxHighlighterProps,
+} from '@assistant-ui/react-markdown';
 import { useAuiState } from '@assistant-ui/react';
-import ReactMarkdown, { type ExtraProps } from 'react-markdown';
+import type { ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import {
@@ -10,6 +15,7 @@ import {
   cloneElement,
   isValidElement,
   lazy,
+  memo,
   Suspense,
   useCallback,
   useContext,
@@ -26,7 +32,6 @@ import {
 import { useLanguage } from '../../lib/language';
 
 import { useMediaQuery } from '@mantine/hooks';
-import { Skeleton } from '../../ui/Skeleton';
 import { useDisplayPrefs } from '../../lib/display';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { CodeBlockHeader, HighlightedCode } from '../../ui/ai/CodeBlock';
@@ -40,7 +45,8 @@ import {
 } from './citations';
 import { isSearchTool } from './messages';
 import { mathText } from '../../lib/mathText';
-import { MATH_HINT, loadedKatex, preloadKatexPlugins } from '../../lib/mathHint';
+import { MATH_HINT, loadedFormulaRenderer, preloadKatexPlugins } from '../../lib/mathHint';
+import { closeMarkdownTail } from './streamMarkdown';
 import { EvidenceCitation } from '../../ui/ai/EvidenceCitation';
 import { IconButton } from '../../ui/IconButton';
 import { Modal } from '../../ui/Modal';
@@ -58,18 +64,45 @@ const PdfCitation = lazy(() =>
 
 const mathRemarkPlugins = [remarkGfm, remarkMath];
 
-type RehypePlugins = NonNullable<ComponentPropsWithoutRef<typeof ReactMarkdown>['rehypePlugins']>;
+// Keep the Markdown tree small. Pass only the formula and display mode
+// through React, so typing after a formula never rebuilds its KaTeX tree.
+const isolateFormulas: Plugin<[], HastRoot> = () => (tree) => {
+  function visit(parent: HastRoot | HastElement) {
+    for (const node of parent.children) {
+      if (node.type !== 'element') continue;
+      const display = node.tagName === 'pre';
+      const code = display ? node.children[0] : node;
+      const classes = code?.type === 'element' ? code.properties.className : null;
+      if (
+        code?.type === 'element' &&
+        code.tagName === 'code' &&
+        Array.isArray(classes) &&
+        classes.includes('language-math')
+      ) {
+        node.tagName = 'span';
+        node.properties = { className: [display ? 'math-display' : 'math-inline'] };
+        node.children = code.children;
+      } else {
+        visit(node);
+      }
+    }
+  }
+  visit(tree);
+};
 
-// A warm cache must typeset on the first render, including virtualized rows.
-function useKatexPlugins(active: boolean) {
-  const [plugins, setPlugins] = useState<RehypePlugins | undefined>(() => loadedKatex);
+const formulaPlugins = [isolateFormulas];
+const Formula = memo(function Formula({
+  source,
+  display,
+}: Readonly<{ source: string; display: boolean }>) {
+  const [renderer, setRenderer] = useState(() => loadedFormulaRenderer);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!active || plugins) return;
+    if (renderer) return;
     let live = true;
     void preloadKatexPlugins().then(
-      (loaded) => {
-        if (live) setPlugins(loaded);
+      () => {
+        if (live) setRenderer(() => loadedFormulaRenderer);
       },
       () => {
         if (live) setFailed(true);
@@ -78,8 +111,37 @@ function useKatexPlugins(active: boolean) {
     return () => {
       live = false;
     };
-  }, [active, plugins]);
-  return { plugins: active ? plugins : undefined, pending: active && !plugins && !failed };
+  }, [renderer]);
+  const className = display ? styles.displayFormula : undefined;
+  if (!renderer && !failed) {
+    return (
+      <span className={className} data-typesetting aria-busy="true">
+        ⋯
+      </span>
+    );
+  }
+  const html = renderer?.(source, display);
+  if (!html) return <span className={className}>{source}</span>;
+  // Only KaTeX output (trust: false) enters this node. Source and failures
+  // use React text nodes above, never HTML from the model.
+  return <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+});
+
+function MarkdownSpan({
+  node,
+  className,
+  children,
+  ...props
+}: ComponentPropsWithoutRef<'span'> & ExtraProps) {
+  void node;
+  if (className === 'math-inline' || className === 'math-display') {
+    return <Formula source={markdownTextOf(children)} display={className === 'math-display'} />;
+  }
+  return (
+    <span className={className} {...props}>
+      {children}
+    </span>
+  );
 }
 
 /** Fences that render as their own card own their chrome: a code header strip
@@ -622,16 +684,18 @@ function CitationAnchor({
 const markdownComponents = {
   CodeHeader,
   SyntaxHighlighter: CodeSyntax,
-  table: MarkdownTable,
+  ...memoizeMarkdownComponents({
+    table: MarkdownTable,
+    ol: MarkdownOrderedList,
+    li: MarkdownListItem,
+  }),
+  span: MarkdownSpan,
   td: MarkdownTableCell,
-  ol: MarkdownOrderedList,
-  li: MarkdownListItem,
   input: MarkdownCheckbox,
   a: CitationAnchor,
   img: MarkdownImage,
 };
 const plainRemarkPlugins = [remarkGfm];
-const noRehypePlugins: RehypePlugins = [];
 
 // Inspect the same deferred document the parser received. Reading the
 // latest SSE buffer here can accidentally execute an older unfinished fence.
@@ -732,20 +796,19 @@ export default function Markdown({ assistant }: Readonly<{ assistant: boolean }>
     [retrievedKeyText],
   );
   const partText = useAuiState((state) => (state.part.type === 'text' ? state.part.text : ''));
-  const wantsMath = showMath && MATH_HINT.test(partText);
-  const { plugins: katex, pending } = useKatexPlugins(wantsMath);
-  const mathReady = wantsMath && katex != null;
+  const wantsMath =
+    showMath && (MATH_HINT.test(partText) || /(?:`{3,}|~{3,})math\b/.test(partText));
   const prepare = useCallback(
     (text: string) => {
-      if (pending && streaming) return text.slice(0, text.search(MATH_HINT)) + '⋯';
-      return showMath ? mathText(text, streaming) : text;
+      const normalized = showMath ? mathText(text, streaming) : text;
+      return streaming ? closeMarkdownTail(normalized) : normalized;
     },
-    [pending, showMath, streaming],
+    [showMath, streaming],
   );
   const plugins = useMemo<
     NonNullable<Parameters<typeof MarkdownTextPrimitive>[0]['remarkPlugins']>
   >(() => {
-    const syntax = mathReady ? mathRemarkPlugins : plainRemarkPlugins;
+    const syntax = wantsMath ? mathRemarkPlugins : plainRemarkPlugins;
     let plugins: NonNullable<Parameters<typeof MarkdownTextPrimitive>[0]['remarkPlugins']> =
       streaming ? [...syntax, deferIncompleteFigures] : [...syntax];
     if (assistant && !part) plugins.push([remarkVerifiedCitations, [], styles.citationLink]);
@@ -767,8 +830,7 @@ export default function Markdown({ assistant }: Readonly<{ assistant: boolean }>
     if (retrievedSourceKeys.size)
       plugins = [...plugins, [remarkRedundantSourceList, retrievedSourceKeys]];
     return plugins;
-  }, [assistant, part, mathReady, streaming, prepare, retrievedSourceKeys]);
-  if (pending && !streaming) return <Skeleton data-typesetting className={styles.proseSkeleton} />;
+  }, [assistant, part, wantsMath, streaming, prepare, retrievedSourceKeys]);
   /* Reveal pacing lives upstream in streamPaint (adaptive backlog drain);
      assistant-ui's own smoothing would double-meter the text. */
   return (
@@ -777,7 +839,7 @@ export default function Markdown({ assistant }: Readonly<{ assistant: boolean }>
       containerProps={{ 'aria-busy': streaming || undefined }}
       preprocess={prepare}
       remarkPlugins={plugins}
-      rehypePlugins={mathReady && katex ? katex : noRehypePlugins}
+      rehypePlugins={wantsMath ? formulaPlugins : undefined}
       components={markdownComponents}
       smooth={false}
       defer

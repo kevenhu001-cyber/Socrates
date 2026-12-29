@@ -418,6 +418,58 @@ describe('streamChatCompletion: happy path', () => {
 });
 
 describe('streamChatCompletion: reasoning_content', () => {
+  test('accepts public summary aliases and late snapshots without echoing private text', async () => {
+    const publicText = 'Compared both cases.';
+    const delta = (value) => ({ choices: [{ delta: value }] });
+    const message = (value) => ({ choices: [{ message: { role: 'assistant', ...value } }] });
+    for (const frames of [
+      [delta({ reasoning_summary: 'Compared ' }), delta({ reasoning_summary: publicText })],
+      [delta({ reasoning: { summary: [{ type: 'summary_text', text: publicText }] } })],
+      [delta({ content: [{ type: 'summary_text', text: publicText }] })],
+      [
+        { type: 'response.reasoning_summary_text.delta', delta: 'Compared ' },
+        { type: 'response.reasoning_summary_text.done', text: publicText },
+      ],
+      [
+        delta({ content: 'Answer' }),
+        message({
+          content: 'Answer',
+          reasoning_details: [{ type: 'reasoning.summary', summary: publicText }],
+        }),
+      ],
+    ]) {
+      globalThis.fetch = mock.fn(async () =>
+        makeSseResponse([
+          delta({
+            reasoning_content: 'private',
+            reasoning_details: [
+              { type: 'reasoning.text', text: 'private', summary: 'private' },
+              { type: 'summary_text', thought: true, text: 'private' },
+              { type: 'reasoning.encrypted', data: 'private' },
+            ],
+          }),
+          ...frames,
+          delta({ content: '!' }),
+          sseDone(),
+        ]),
+      );
+      const summaries = [];
+      await streamChatCompletion(
+        { ...BASE_OPTS },
+        () => {},
+        () => {},
+        (err) => {
+          throw err;
+        },
+        undefined,
+        undefined,
+        undefined,
+        (summary) => summaries.push(summary),
+      );
+      assert.deepEqual(summaries, [publicText]);
+    }
+  });
+
   test('sends buffered public summary before the first answer chunk', async () => {
     const delta = (value) => ({ choices: [{ delta: value }] });
     const detail = (type, value) => delta({ reasoning_details: [{ type, ...value }] });
@@ -1386,7 +1438,10 @@ describe('callChatCompletion', () => {
   });
 });
 
-async function runLengthPipeline(reasons) {
+async function runLengthPipeline(
+  reasons,
+  { privateDeltas = true, synthesis = '权衡了各方案' } = {},
+) {
   const originalLimit = process.env.CHAT_LENGTH_CONTINUE_MAX;
   process.env.CHAT_LENGTH_CONTINUE_MAX = '2';
   const requests = [];
@@ -1410,15 +1465,17 @@ async function runLengthPipeline(reasons) {
     /* The reasoning-summary synthesis call is non-streaming — answer JSON,
        not an SSE feed. */
     if (!body.stream) {
-      return new Response(
-        JSON.stringify({ choices: [{ message: { content: '权衡了各方案' } }] }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      );
+      return new Response(JSON.stringify({ choices: [{ message: { content: synthesis } }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
     }
     const index = requests.length - 1;
     const content = `part-${index + 1}`;
     return makeSseResponse([
-      { choices: [{ delta: { reasoning_content: `reason-${index + 1}` } }] },
+      ...(privateDeltas
+        ? [{ choices: [{ delta: { reasoning_content: `reason-${index + 1}` } }] }]
+        : []),
       { choices: [{ delta: { content } }] },
       { choices: [{ delta: {}, finish_reason: reasons[index] ?? 'length' }] },
       sseDone(),
@@ -1455,6 +1512,28 @@ async function runLengthPipeline(reasons) {
 }
 
 describe('runChatStreamPipeline: length continuation', () => {
+  test('text-only and incompatible summary endpoints keep a public outline on the wire', async () => {
+    for (const privateDeltas of [false, true]) {
+      const { requests, frames } = await runLengthPipeline(['stop'], {
+        privateDeltas,
+        synthesis: '<think>not public</think>',
+      });
+      assert.equal(requests.length, privateDeltas ? 2 : 1);
+      if (privateDeltas) assert.doesNotMatch(JSON.stringify(requests.at(-1).messages), /reason-1/);
+      const events = frames
+        .filter((frame) => frame.startsWith('event: turn_event'))
+        .map((frame) => JSON.parse(frame.split('data: ')[1]));
+      const steps = events.filter((event) => event.activity?.kind === 'reasoning_summary');
+      assert.equal(steps.length, 1);
+      assert.equal(steps[0].activity.text, 'part-1');
+      assert.equal(steps[0].activity.summarySource, 'answer');
+      assert.ok(steps[0].seq < events.at(-1).seq);
+      assert.ok(
+        frames.some((frame) => frame.startsWith('event: turn_summary') && frame.includes('part-1')),
+      );
+    }
+  });
+
   test('replays partial content and reasoning, then streams a completed continuation', async () => {
     const { requests, frames } = await runLengthPipeline(['length', 'stop']);
     /* +1: the reasoning-summary synthesis call that follows a turn which

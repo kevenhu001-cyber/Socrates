@@ -26,7 +26,10 @@ function text(value: unknown) {
 }
 
 export function isCodeExecutionTool(name: unknown) {
-  return typeof name === 'string' && /code_interpreter|bash|terminal|shell|execute/i.test(name);
+  return (
+    typeof name === 'string' &&
+    /code_interpreter|bash|terminal|shell|execute|^(?:run_)?command$/i.test(name)
+  );
 }
 
 export function validFileId(id: string) {

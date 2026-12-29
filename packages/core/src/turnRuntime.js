@@ -40,6 +40,10 @@ function activityOf(value) {
     startedAt: value.startedAt,
     ...(value.endedAt !== undefined ? { endedAt: value.endedAt } : {}),
     ...(value.text !== undefined ? { text: value.text } : {}),
+    ...(value.kind === 'reasoning_summary' &&
+    (value.summarySource === 'answer' || value.summarySource === 'activity')
+      ? { summarySource: value.summarySource }
+      : {}),
     ...(value.toolCallId ? { toolCallId: value.toolCallId } : {}),
     ...(value.toolName ? { toolName: value.toolName } : {}),
   };

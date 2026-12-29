@@ -1,8 +1,7 @@
 /**
  * thinkingModel — DOM-free view model for the thinking line (RN-2).
  *
- * Privacy rule: the only text this module ever shows is a provider's PUBLIC
- * reasoning summary (`TurnActivityEntry.kind === 'reasoning_summary'`).
+ * Display only explicit public summaries and outlines of visible answers.
  * Raw reasoning (`kind: 'reasoning'`, `<think>` ranges, `reasoningContent`)
  * is never an input here — `publicSummariesOf` filters by kind, so a caller
  * that hands in the whole activity list still cannot leak it.
@@ -65,11 +64,80 @@ export function splitSummary(raw: string): { title: string; summary: string } {
     return { title: plain.slice(0, newline).trim(), summary: plain.slice(newline + 1).trim() };
   }
   if (plain.length <= 24) return { title: plain, summary: '' };
-  const sentence = /^(.{2,40}?[。！？.!?])\s*([\s\S]+)$/.exec(plain);
+  const sentence = /^(.{2,40}?(?:[。！？!?]|\.(?!\d)))\s*([\s\S]+)$/.exec(plain);
   if (sentence)
     return { title: sentence[1].replace(/[。.]$/, '').trim(), summary: sentence[2].trim() };
   if (plain.length <= TITLE_MAX) return { title: plain, summary: '' };
   return { title: '', summary: plain };
+}
+
+/** Session forks accept at most 200 UTF-16 units. Runtime steps retain
+ * longer public summaries without splitting a surrogate pair here. */
+export function summaryLine(text: string, limit = 180) {
+  const line = text.trim();
+  if (line.length <= limit) return line;
+  return (
+    line
+      .slice(0, limit - 1)
+      .replace(/[\uD800-\uDBFF]$/, '')
+      .trimEnd() + '…'
+  );
+}
+
+/** An extractive outline of the *published answer*, also usable on replay
+ * of older turns. This function deliberately accepts no provider trace,
+ * messages, tool arguments or system prompt. Keep the source label in the UI. */
+export function publicAnswerOutline(answer: string, limit = 180): string {
+  if (!answer.trim()) return '';
+  // Some compatible endpoints wrap a private preamble in the content field.
+  // Reject ambiguous/nested markers rather than guessing where prose resumes.
+  const text = answer
+    .slice(0, 12000)
+    .replace(/<(think|thinking|reasoning|analysis)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+  if (/<\/?(?:think|thinking|reasoning|analysis)\b|<\|(?:channel|start)\|>/i.test(text)) return '';
+  const headings: string[] = [];
+  const sentences: string[] = [];
+  let fence = '';
+  let mathEnd = '';
+  for (const line of text.split(/\r?\n/)) {
+    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (marker) {
+      if (!fence) fence = marker;
+      else if (marker.startsWith(fence)) fence = '';
+      continue;
+    }
+    if (fence) continue;
+    if (mathEnd) {
+      if (line.includes(mathEnd)) mathEnd = '';
+      continue;
+    }
+    const display = /^\s*(\$\$|\\\[)/.exec(line);
+    if (display) {
+      const close = display[1] === '$$' ? '$$' : '\\]';
+      if (!line.slice(display[0].length).includes(close)) mathEnd = close;
+      continue;
+    }
+    if (/^\s*(?:<|\{|\[\{|\\begin\{|\|.*\|)/.test(line)) continue;
+    const plain = stripInlineMarkdown(line)
+      .replace(/^\s*(?:[-*+>]|\d+[.)、])\s+/, '')
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/https?:\/\/\S+/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!plain || /<[^>]+>|(?:reasoning_content|reasoning_details|tool_calls)\b/i.test(plain))
+      continue;
+    if (/^\s*#{1,6}\s/.test(line)) headings.push(plain);
+    else sentences.push(...plain.split(/(?<=[。！？])|(?<=[.!?])\s+/u).filter(Boolean));
+  }
+  const steps = [...new Set(headings)].slice(0, 4);
+  const method =
+    /根据|通过|先将|先把|代入|利用|对比|比较|因为|因此|由此|换算|计算|\b(?:using|because|by comparing|substitut\w*|convert\w*|therefore|first)\b/i;
+  const useful = sentences.filter((sentence) => method.test(sentence));
+  const outline =
+    steps.length > 1
+      ? steps.join(' → ')
+      : (useful.length ? useful : sentences.length ? sentences : steps).slice(0, 2).join(' ');
+  return summaryLine(outline, limit);
 }
 
 /** Public summaries only, de-duplicated by text, oldest first. */

@@ -86,7 +86,7 @@ function fenceMarker(line: string) {
 }
 
 /** Map prose around fenced code without touching the code itself. */
-function outsideCodeFences(source: string, transform: (text: string, tail: boolean) => string) {
+export function outsideCodeFences(source: string, transform: (text: string, tail: boolean) => string) {
   const lines = source.split('\n');
   const output: string[] = [];
   let pending: string[] = [];
@@ -125,13 +125,20 @@ function outsideCodeFences(source: string, transform: (text: string, tail: boole
   return output.join('\n');
 }
 
-function streamingTail(line: string) {
-  const dollars = [...line.matchAll(/(?<!\\)\$/g)];
-  const last = dollars.at(-1)?.index;
-  if (last != null && dollars.length % 2 && !/^\d/.test(line.slice(last + 1))) {
-    return line.slice(0, last) + '⋯';
+function streamingTail(line: string, ranges: Array<readonly [number, number]> | undefined) {
+  let open = -1;
+  let width = 0;
+  for (const match of line.matchAll(/\$+/g)) {
+    if (isEscaped(line, match.index) || inCodeSpan(ranges, match.index)) continue;
+    if (open < 0) {
+      open = match.index;
+      width = match[0].length;
+    } else if (match[0].length === width) open = -1;
   }
-  return line.replace(/(?<!\\)\\(?:\(|\[)(?:(?!\\[)\]]).)*$/, '⋯');
+  if (open >= 0 && (width > 1 || !/^\d/.test(line.slice(open + 1)))) {
+    return line.slice(0, open) + '⋯';
+  }
+  return line;
 }
 
 /** GFM delimiter rows look like `| --- | :-: |`; anything else is prose. */
@@ -144,13 +151,13 @@ function isTableDelimiter(line: string) {
 /** True when `col` sits inside a code span: only an odd run of backslashes
  * escapes the opener. Inside a span backslashes are literal, so closers
  * count every run. */
-function escapedBacktick(line: string, col: number) {
+function isEscaped(line: string, col: number) {
   let slashes = 0;
   for (let index = col - 1; index >= 0 && line[index] === '\\'; index -= 1) slashes += 1;
   return slashes % 2 === 1;
 }
 
-/** Column ranges covered by multiline backtick code spans, per line. Only
+/** Column ranges covered by backtick code spans, per line. Only
  * spans that actually close protect anything: an unclosed opener is literal
  * prose, and spans cannot cross a blank line. */
 function codeSpanRanges(lines: string[]) {
@@ -175,12 +182,14 @@ function codeSpanRanges(lines: string[]) {
       const run = match[0];
       const col = match.index ?? 0;
       if (open === 0) {
-        if (escapedBacktick(line, col)) continue;
+        if (isEscaped(line, col)) continue;
         open = run.length;
         startLine = index;
         startCol = col;
       } else if (run.length === open) {
-        if (index > startLine) {
+        if (index === startLine) {
+          mark(index, startCol, col + run.length);
+        } else {
           mark(startLine, startCol, lines[startLine]!.length);
           for (let middle = startLine + 1; middle < index; middle += 1) {
             mark(middle, 0, lines[middle]!.length);
@@ -254,22 +263,19 @@ function prepareDisplayBlocks(prose: string, streaming: boolean) {
       display = undefined;
       continue;
     }
-    if (spanStart) {
-      output.push(line);
-      continue;
-    }
-    // Until a matching \] arrives, the delimiter normalizer leaves \[
-    // untouched. Hide only the unfinished display, never the previous text.
-    const pending = streaming && !line.includes('\x60');
-    if (pending) {
-      const bracket = line.search(/(?<!\\)\\\[\s*$/);
-      if (bracket >= 0) {
-        output.push(line.slice(0, bracket) + '⋯');
+    // Bracketed expressions can start on the same line as prose and span
+    // several deltas. Normalization already handled complete pairs.
+    if (streaming) {
+      const pending = [...line.matchAll(/\\[[(]/g)].find(
+        (match) => !isEscaped(line, match.index) && !inCodeSpan(codeRanges[index], match.index),
+      );
+      if (pending) {
+        output.push(line.slice(0, pending.index) + '⋯');
         break;
       }
     }
     const opener = /^\\begin\{([A-Za-z*]+)\}/.exec(line)?.[1];
-    if (opener && bareMathEnvironments.has(opener)) {
+    if (!spanStart && opener && bareMathEnvironments.has(opener)) {
       let closing = index;
       while (closing < lines.length && closing - index <= 80) {
         const candidate = lines[closing]!;
@@ -283,9 +289,13 @@ function prepareDisplayBlocks(prose: string, streaming: boolean) {
         closing += 1;
       }
       if (closing === -1) continue;
+      if (streaming && closing === lines.length) {
+        output.push('⋯');
+        break;
+      }
     }
-    const tail = pending && index === lines.length - 1;
-    output.push(tail ? streamingTail(line) : line);
+    const tail = streaming && index === lines.length - 1;
+    output.push(tail ? streamingTail(line, codeRanges[index]) : line);
   }
   if (streaming && display) output.splice(display.start, output.length, display.indent + '⋯');
   return output.join('\n');

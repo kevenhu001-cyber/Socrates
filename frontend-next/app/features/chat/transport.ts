@@ -29,6 +29,7 @@
 
 import type { TurnRuntime } from '@socrates/contracts';
 import { normalizeTurnRuntime, reduceTurnEvent } from '@socrates/core/turnRuntime';
+import { summaryLine } from '@socrates/core/thinkingModel';
 import { consumeSseBuffer } from '@socrates/core/sse';
 import {
   ChatTransportError,
@@ -265,6 +266,7 @@ interface StreamState {
   artifactCalls: Set<string>;
   streamError: ChatTransportError | null;
   summary: string | null;
+  publicSummary?: string;
   usage: unknown;
   toolCalls: unknown[];
   turnRuntime: TurnRuntime | null;
@@ -1339,6 +1341,16 @@ function processCallbackEvent(
   }
 
   if (eventName !== 'turn_activity') state.semanticActivity = true;
+  else if (
+    isRecord(payload) &&
+    payload.type === 'public_reasoning_summary' &&
+    typeof payload.text === 'string' &&
+    payload.text.trim()
+  ) {
+    // Legacy streams may omit the durable activity and the terminal summary.
+    // Don't publish a second UI row when the modern event follows this alias.
+    state.publicSummary = summaryLine(payload.text);
+  }
 
   // These handlers already dispatch the anchored call / deduplicated result.
   if (eventName === 'tool_use') return applyLiveToolUse(state, payload);
@@ -1629,6 +1641,9 @@ function resultFromState(
   error: ChatTransportError | null,
   turnId: string | null,
 ): ChatStreamResult {
+  const publicStep = state.turnRuntime?.activities
+    .filter((entry) => entry.kind === 'reasoning_summary' && entry.text?.trim())
+    .at(-1);
   return {
     status,
     text: state.full,
@@ -1639,7 +1654,7 @@ function resultFromState(
     hasToolOutput: state.hasToolOutput,
     turnId,
     lastSequence: state.lastSequence,
-    summary: state.summary,
+    summary: publicStep?.text ? summaryLine(publicStep.text) : state.publicSummary || state.summary,
     usage: state.usage,
     toolCalls: state.toolCalls,
     turnRuntime: state.turnRuntime,

@@ -1,9 +1,9 @@
 /**
  * turnSummary — one-line "what the assistant just did" for a finished turn.
  *
- * The live pipeline uses completedActivitySummary: execution facts never
- * require another provider request before the turn can finish. The optional
- * model summarizer remains available for callers outside that critical path.
+ * When the model omits its public summary, reasoning turns can compress
+ * the public answer within a short deadline. Plain replies and tool facts
+ * need no additional provider request.
  */
 
 export interface TurnSummaryInput {
@@ -22,10 +22,22 @@ export function completedActivitySummary(input: {
   question: string;
   toolCalls: ReadonlyArray<{ isError?: boolean }>;
   hasReasoning: boolean;
+  answer?: string;
+  hasSurface?: boolean;
 }): string | null {
-  const chinese = /\p{Script=Han}/u.test(input.question);
+  const answer = input.answer?.trim() ?? '';
+  const chinese = /\p{Script=Han}/u.test(input.question + answer.slice(0, 120));
   const total = input.toolCalls.length;
-  if (!total) return input.hasReasoning ? (chinese ? '已完成分析' : 'Analysis complete') : null;
+  if (!total) {
+    if (input.hasSurface) return chinese ? '已生成交互视图' : 'Created an interactive view';
+    if (/^\|.*\|/.test(answer))
+      return chinese ? '已将结果整理成表格' : 'Organized the results in a table';
+    if (/^(?:`{3,}|~{3,})/.test(answer)) return chinese ? '已生成代码块' : 'Prepared a code block';
+    if (/^(?:\$\$|\\\[|\\begin\{)/.test(answer))
+      return chinese ? '已列出公式' : 'Presented the formula';
+    if (input.hasReasoning) return chinese ? '已完成分析' : 'Analysis complete';
+    return answer ? (chinese ? '已生成回复' : 'Prepared the response') : null;
+  }
   const failed = input.toolCalls.filter((call) => call.isError).length;
   if (chinese) return `执行了 ${total} 项工具操作${failed ? `，${failed} 项失败` : ''}`;
   return `Ran ${total} tool ${total === 1 ? 'action' : 'actions'}${failed ? `; ${failed} failed` : ''}`;
@@ -94,51 +106,35 @@ export function normalizeSummary(raw: string, maxChars = DEFAULT_MAX_CHARS): str
   return cleaned.length <= maxChars ? cleaned : `${cleaned.slice(0, maxChars - 1).trimEnd()}…`;
 }
 
-export interface ReasoningSummaryInput {
-  /** The user's question, already truncated by the caller. */
-  question: string;
-  /** Private reasoning the turn produced — the material being summarised. */
-  reasoning: string;
-}
-
-function buildReasoningSummaryPrompt(input: ReasoningSummaryInput): string {
-  const parts: string[] = [];
-  if (input.question) parts.push(`用户提问：${input.question}`);
-  parts.push(`思考过程节选：${input.reasoning.slice(0, 1600)}`);
-  return parts.join('\n\n');
-}
-
-/**
- * Produce the public "what the thinking covered" line, or null when it
- * cannot be produced. Providers without a native reasoning-summary channel
- * get this synthesised equivalent so the UI never shows private reasoning.
- * Never throws — a missing summary is a cosmetic degradation, not an error.
- */
+/** Only the public answer is sent for compression. Timeout, refusal or an
+ * incompatible endpoint leave the local outline available immediately. */
 export async function generateReasoningSummary(
-  input: ReasoningSummaryInput,
-  deps: TurnSummaryDeps & { systemPrompt: string },
+  answer: string,
+  deps: TurnSummaryDeps & { systemPrompt: string; signal?: AbortSignal },
 ): Promise<string | null> {
-  const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const reasoning = input.reasoning.trim();
-  if (!reasoning) return null;
+  if (!answer.trim() || !deps.systemPrompt.trim() || deps.signal?.aborted) return null;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, deps.timeoutMs ?? 1800);
   timer.unref?.();
+  deps.signal?.addEventListener('abort', abort, { once: true });
   try {
-    const raw = await deps.complete(
-      `${deps.systemPrompt}\n\n${buildReasoningSummaryPrompt(input)}`,
-      controller.signal,
-    );
+    const raw = await Promise.race([
+      deps.complete(answer.slice(0, 1600), controller.signal),
+      new Promise<null>((resolve) => {
+        if (controller.signal.aborted) resolve(null);
+        else controller.signal.addEventListener('abort', () => resolve(null), { once: true });
+      }),
+    ]);
+    if (!raw || /<\/?(?:think|thinking|reasoning|analysis)\b|```|https?:\/\//i.test(raw))
+      return null;
     const summary = normalizeSummary(raw, deps.maxChars);
-    /* A summary that echoes the reasoning verbatim is not public-safe —
-       drop a line that is itself a slice of the private stream. */
-    if (!summary || (summary.length > 40 && reasoning.includes(summary))) return null;
-    return summary;
-  } catch (err) {
-    console.warn('[summary] reasoning summary failed:', (err as Error).message);
+    return summary && summary.length >= 3 ? summary : null;
+  } catch {
     return null;
   } finally {
     clearTimeout(timer);
+    deps.signal?.removeEventListener('abort', abort);
   }
 }
 

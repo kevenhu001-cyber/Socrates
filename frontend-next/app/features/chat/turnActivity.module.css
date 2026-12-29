@@ -67,8 +67,10 @@
 /* Live and completed work share the same baseline as the answer text. */
 .runTrace {
   min-inline-size: 0;
-  margin-block: 0.625rem;
-  color: var(--muted);
+  margin-block: 0.875rem;
+  color: color-mix(in srgb, var(--foreground) 61%, var(--background));
+  font-size: 0.9375rem;
+  font-weight: 400;
 }
 .runTrace:first-child {
   margin-block-start: 0;
@@ -76,32 +78,44 @@
 .runTrace:last-child {
   margin-block-end: 0;
 }
-/* A new action takes the previous summary's place. Keep an inspected
-   disclosure in the document and leave keyboard focus undisturbed. */
-.runTrace[data-tool-run-trace]:not([data-expanded], :focus-within):has(+ .entry) {
-  display: none;
-}
-.runTrace:first-child + .entry {
-  margin-block-start: 0;
-}
-.runTrace :is(.imageDetail, .stepList, .executionDetail) {
+.runTrace :is(.stepList, .executionDetail) {
   margin: 0;
   padding: 0;
   border: 0;
 }
-.runTrace .imageDetail {
-  padding-block: 0.375rem;
-}
-.runTrace :is(.thinkingSummary, .targetDetail) {
-  max-inline-size: 60ch;
-  margin: 0.25rem 0 0.5rem 0.5rem;
+.runTrace :is(.runContent, .thumbnails, .thinkingSummary, .singleDetail) {
+  min-inline-size: 0;
+  margin: 0.4375rem 0 0.625rem;
+  margin-inline-start: 0.5625rem;
+  padding: 0;
   padding-inline-start: 1rem;
   border-inline-start: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 0.875rem;
+}
+.thoughtStep strong {
+  display: block;
+  color: var(--foreground);
+  font-weight: 500;
+  margin-block-end: 0.125rem;
+}
+.thinkingSummary {
+  display: grid;
+  gap: 0.75rem;
+  max-inline-size: 65ch;
+  color: color-mix(in srgb, var(--foreground) 78%, var(--background));
   line-height: 1.625;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.singleDetail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.thumbnails {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3125rem;
 }
 .thumbnail {
   display: block;
@@ -114,13 +128,14 @@
   font-size: 0.875rem;
   overflow-wrap: anywhere;
   border: 0;
-  border-radius: var(--field-radius);
+  border-radius: var(--radius-xl);
   cursor: zoom-in;
 }
 .thumbnail img {
   display: block;
   max-inline-size: min(9rem, 100%);
-  max-block-size: 6rem;
+  block-size: clamp(3.75rem, 18vw, 5.625rem);
+  object-fit: cover;
   border-radius: inherit;
   border: 1px solid var(--border);
 }
@@ -139,15 +154,12 @@
   gap: 0.375rem;
   border-radius: var(--radius-lg);
   background: transparent;
-  color: var(--muted);
-  font-size: 0.875rem;
+  color: inherit;
+  font: inherit;
   line-height: 1.5;
 }
-.runTrace :is(.runTrigger, .stepTrigger)[aria-expanded='true'] {
-  color: var(--foreground);
-}
 .runTrace :is(.runTrigger, .stepTrigger):is(:hover, :focus-visible) {
-  background: var(--fill-hover);
+  background: transparent;
   color: var(--foreground);
 }
 .runTrace :is(.runTrigger, .stepTrigger):focus-visible {
@@ -156,13 +168,17 @@
 }
 .runTrace :is(.runTrigger, .stepTrigger) > svg {
   opacity: 0.8;
+  rotate: 0deg;
+}
+.runTrace :is(.runTrigger, .stepTrigger)[aria-expanded='true'] > svg {
+  rotate: 90deg;
 }
 .runTrace .runHeader {
   flex: 1;
   min-block-size: 2rem;
   padding-block: 0;
-  gap: 0.5rem;
-  font-size: 0.875rem;
+  gap: 0.5625rem;
+  font-size: inherit;
   line-height: 1.5;
   color: inherit;
 }
@@ -170,7 +186,7 @@
   flex: 0 1 auto;
   min-inline-size: 0;
   overflow: hidden;
-  font-weight: 500;
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -189,57 +205,28 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.entry .runIcon {
-  color: var(--foreground);
-}
-/* Label layers stack in one grid cell so a change crossfades in place
-   instead of remounting; the cell sizes to the wider label mid-fade. */
-.runTitleStack {
-  display: inline-grid;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  vertical-align: bottom;
+.runIcon {
+  display: inline-flex;
+  flex: none;
 }
 .runTitleText {
-  grid-area: 1 / 1;
-  min-inline-size: 0;
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  /* Quiet shimmer: a soft highlight sweeps through the running label with
-     enough contrast in both light and dark schemes so active work reads
-     alive without a spinner. */
   .runTrace .runTitleText {
     background-image: linear-gradient(
-      100deg,
-      color-mix(in srgb, var(--foreground) 42%, transparent) 42%,
+      105deg,
+      color-mix(in srgb, var(--foreground) 62%, transparent) 40%,
       var(--foreground) 50%,
-      color-mix(in srgb, var(--foreground) 42%, transparent) 58%
+      color-mix(in srgb, var(--foreground) 62%, transparent) 60%
     );
     background-size: 220% 100%;
-    -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    animation:
-      activity-in 200ms var(--ease-out-quart, ease-out) both,
-      run-title-shimmer 2.2s linear infinite;
-  }
-  .runTrace .runTitleLeaving {
-    animation:
-      activity-out 160ms var(--ease-out) both,
-      run-title-shimmer 2.2s linear infinite;
-  }
-}
-@keyframes activity-icon-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  40%,
-  60% {
-    transform: scale(1.15);
+    animation: run-title-shimmer 2s linear infinite;
   }
 }
 @keyframes run-title-shimmer {
@@ -250,82 +237,79 @@
     background-position: -90% 0;
   }
 }
-@keyframes activity-out {
-  to {
-    opacity: 0;
-  }
-}
-/* Connect the step icons, leaving the result and its controls clear. */
 .runContent {
   display: grid;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0.625rem 0 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0.25rem;
   list-style: none;
 }
-.runContent:has(> .runStep:last-child .stepDisclosure) {
-  padding-block-end: 0;
-}
 .runStep {
-  --step-height: 1.3125rem;
+  --step-height: 2rem;
   display: grid;
-  position: relative;
   grid-template-columns: 1.125rem minmax(0, 1fr);
   gap: 0.5rem;
   min-inline-size: 0;
-  font-size: 0.875rem;
   line-height: 1.5;
-}
-.runStep:has(.stepDisclosure) {
-  --step-height: 2rem;
-}
-.runStep:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  inset-inline-start: 0.5625rem;
-  inset-block: calc(var(--step-height) / 2 + 0.8125rem) -0.5625rem;
-  border-inline-start: 1px solid var(--border);
 }
 .runStepIcon {
   display: grid;
   place-items: center;
   block-size: var(--step-height);
-  color: var(--muted);
+}
+.runStep[data-state='error'] .runStepIcon {
+  color: var(--danger);
 }
 .runStepText {
+  min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 .runStepTitle {
   display: flex;
-  align-items: baseline;
+  min-block-size: var(--step-height);
+  align-items: center;
   flex-wrap: wrap;
   gap: 0.125rem 0.625rem;
   min-inline-size: 0;
-  color: var(--foreground);
-  font-weight: 500;
+  font-weight: 400;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .runStepTarget {
   display: block;
   margin-block-start: 0.125rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   color: var(--muted);
   font-size: 0.875rem;
 }
 .stepDisclosure {
   min-inline-size: 0;
 }
-.stepDisclosure .stepTrigger {
+.runTrace .stepTrigger {
+  inline-size: 100%;
+  justify-content: space-between;
   min-block-size: var(--step-height);
-  align-items: flex-start;
-  padding-block: calc((var(--step-height) - 1.3125rem) / 2);
 }
-.stepTrigger > svg {
-  align-self: center;
+.commandPreview {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.runStepText > .commandPreview {
+  line-height: var(--step-height);
+}
+@media (hover: hover) and (pointer: fine) {
+  .runTrace:not([data-turn-summary])
+    :is(.stepTrigger, .runTrigger)[aria-expanded='false']:not(:hover, :focus-visible)
+    > svg {
+    opacity: 0;
+  }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .runTrace .runTrigger,
-  .entry .runHeader {
+  .runTrace .runHeader {
     min-block-size: var(--sc-control-touch);
   }
   .runStep:has(.stepDisclosure) {
@@ -338,318 +322,6 @@
   }
 }
 
-.turnWork {
-  min-inline-size: 0;
-  margin-block-end: 0.5rem;
-  color: var(--muted);
-  font-family: var(--sc-work-font);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-}
-.turnWorkHeader {
-  min-inline-size: 0;
-}
-.workDisclosure {
-  appearance: none;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  max-inline-size: 100%;
-  min-block-size: 2rem;
-  margin: 0 -0.5rem;
-  padding: 0 0.5rem;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  line-height: 1.5rem;
-  text-align: start;
-  cursor: pointer;
-}
-@media (hover: hover) {
-  .workDisclosure:hover {
-    background: var(--fill-hover);
-    color: var(--foreground);
-  }
-}
-.workDisclosure:focus-visible {
-  outline: 0;
-  box-shadow: inset 0 0 0 2px var(--sc-work-focus-ring);
-}
-.workDisclosureLabel {
-  min-inline-size: 0;
-  overflow: hidden;
-  font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.workChevron {
-  display: inline-flex;
-  flex: none;
-  inline-size: 1rem;
-  block-size: 1rem;
-  color: inherit;
-  rotate: 0deg;
-  transition: rotate 300ms cubic-bezier(0.65, 0, 0.35, 1);
-}
-.workChevron[data-open='true'] {
-  rotate: 90deg;
-}
-.turnWorkRegion {
-  interpolate-size: allow-keywords;
-  min-inline-size: 0;
-  block-size: auto;
-  opacity: 1;
-  transition:
-    block-size 150ms var(--ease-out),
-    opacity 150ms var(--ease-out);
-}
-.turnWorkRegion[data-open='false'] {
-  block-size: 0;
-  opacity: 0;
-  overflow-y: clip;
-  transition: none;
-}
-.turnWorkRegion[data-closing] {
-  max-block-size: 100vh;
-  filter: blur(1px);
-  transition:
-    block-size 150ms cubic-bezier(0.23, 1, 0.32, 1) 50ms,
-    opacity 150ms ease-in,
-    visibility 200ms;
-}
-.workSpacer {
-  flex: none;
-  block-size: 0.25rem;
-}
-.workBody {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  min-inline-size: 0;
-}
-.activitySteps {
-  --activity-icon-size: 1rem;
-  --activity-icon-gap: 0.5rem;
-  --activity-icon-space: calc(var(--activity-icon-size) + var(--activity-icon-gap));
-  display: flex;
-  position: relative;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-inline-size: 0;
-  margin: 0;
-  margin-inline-start: 0.5rem;
-  padding: 0;
-  list-style: none;
-}
-.activityItem {
-  position: relative;
-  min-inline-size: 0;
-}
-/* The connector runs through the icon column's center — each row owns the
-   segment below its glyph, so the line never trails past the last step. */
-.activityItem::after {
-  content: '';
-  position: absolute;
-  inset-inline-start: calc(var(--activity-icon-size) / 2);
-  inset-block-start: 1.5rem;
-  inset-block-end: -0.25rem;
-  inline-size: 1px;
-  background: var(--border);
-}
-.activityItem:last-child::after {
-  inset-block-end: 0.4rem;
-}
-/* A collapsed final row is only its header — no stub of line below it. */
-.activityItem:last-child:not(:has(.activityDetailClip[data-open='true']))::after {
-  content: none;
-}
-/* Content under a row's header sits past the icon column, beside the line. */
-.activityItem > :is(.workThought, .workQuery) {
-  padding-inline-start: var(--activity-icon-space);
-}
-/* Thinking steps carry a status dot on the connector, not a glyph. */
-.activityDot {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 1rem;
-  block-size: 1rem;
-}
-.activityDot > i {
-  display: block;
-  inline-size: 0.3125rem;
-  block-size: 0.3125rem;
-  border-radius: 999px;
-  background: var(--muted);
-}
-.activityDot[data-running='true'] > i {
-  background: var(--foreground);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .activityDot[data-running='true'] > i {
-    animation: activity-icon-pulse 1.5s ease-in-out infinite;
-  }
-}
-.activityLine {
-  position: relative;
-  min-inline-size: 0;
-  min-block-size: 1.5rem;
-}
-.activityHeader {
-  display: inline-flex;
-  position: relative;
-  align-items: center;
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  color: var(--muted);
-  text-align: start;
-  vertical-align: top;
-}
-.activityHeader[data-state='error'] {
-  color: var(--danger);
-}
-.activityHeader[data-interactive='true'] {
-  min-block-size: 2rem;
-  padding-inline-end: 1.25rem;
-}
-@media (hover: hover) {
-  .activityHeader[data-interactive='true']:hover:not([data-state='error']) {
-    color: var(--foreground);
-  }
-}
-.activityOverlay {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  cursor: pointer;
-}
-.activityOverlay:focus-visible {
-  outline: 0;
-  box-shadow: inset 0 0 0 2px var(--sc-work-focus-ring);
-}
-.activityLabel {
-  display: inline-flex;
-  position: relative;
-  align-items: center;
-  gap: var(--activity-icon-gap);
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  color: inherit;
-  pointer-events: none;
-}
-.activityIcon {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  inline-size: var(--activity-icon-size);
-  block-size: 1.5rem;
-  color: inherit;
-}
-.activityIcon > :is(svg, img) {
-  display: block;
-  inline-size: 1rem;
-  block-size: 1rem;
-}
-.activityText {
-  display: block;
-  min-inline-size: 0;
-  overflow: hidden;
-  color: inherit;
-  font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  /* The live step's icon breathes while the label sweep passes through. */
-  .activityHeader:has(.activityText[data-running='true']) .activityIcon {
-    animation: activity-icon-pulse 1.5s ease-in-out infinite;
-  }
-  .workDisclosureLabel[data-running='true'],
-  .activityText[data-running='true'] {
-    background-image: linear-gradient(
-      100deg,
-      color-mix(in srgb, var(--foreground) 40%, transparent) 42%,
-      var(--foreground) 50%,
-      color-mix(in srgb, var(--foreground) 40%, transparent) 58%
-    );
-    background-size: 220% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: run-title-shimmer 2.2s linear infinite;
-  }
-}
-.activityChevronSlot {
-  display: flex;
-  position: absolute;
-  inset-inline-end: 0;
-  inset-block-start: calc(50% - 0.5rem);
-  inline-size: 1rem;
-  block-size: 1rem;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
-  opacity: 0.65;
-  pointer-events: none;
-  transition:
-    opacity 100ms ease 80ms,
-    color 150ms var(--ease-out),
-    rotate 300ms cubic-bezier(0.65, 0, 0.35, 1);
-}
-.activityLine:hover .activityChevronSlot,
-.activityLine:focus-within .activityChevronSlot,
-.activityChevronSlot[data-open='true'] {
-  opacity: 1;
-  transition:
-    opacity 150ms ease,
-    color 150ms var(--ease-out),
-    rotate 300ms cubic-bezier(0.65, 0, 0.35, 1);
-}
-.activityLine:hover .activityChevronSlot,
-.activityLine:focus-within .activityChevronSlot {
-  color: var(--foreground);
-}
-.activityChevronSlot[data-open='true'] {
-  rotate: 90deg;
-}
-.activityDetailClip {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  overflow: hidden;
-  transition:
-    grid-template-rows 200ms ease-out,
-    opacity 200ms ease-out;
-}
-.activityDetailClip[data-open='true'] {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-.activityDetailBody {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  padding-inline-start: var(--activity-icon-space);
-  min-block-size: 0;
-  overflow: hidden;
-}
-.activityDetailBody > :first-child {
-  margin-block-start: 0.25rem;
-}
-@media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .workChevron,
-  .turnWorkRegion,
-  .activityChevronSlot,
-  .activityDetailClip,
-  .workRawTrigger {
-    transition: none;
-  }
-}
 .workSnippet {
   overflow: clip;
   border: 1px solid var(--border);
@@ -753,81 +425,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.workRawTrigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  align-self: flex-start;
-  inline-size: 2rem;
-  block-size: 2rem;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  white-space: nowrap;
-  opacity: 0;
-  transition:
-    opacity 150ms ease,
-    background-color 150ms ease,
-    color 150ms ease;
-}
-.activityItem:hover .workRawTrigger,
-.activityItem:focus-within .workRawTrigger {
-  opacity: 1;
-}
-.workRawTrigger:hover {
-  background: var(--fill-hover);
-}
-.workRawTrigger:focus-visible {
-  outline: 0;
-  box-shadow: 0 0 0 2px var(--sc-work-focus-ring);
-  opacity: 1;
-}
-
-.workRawTrigger[data-error-action] {
-  flex: none;
-  align-self: center;
-  opacity: 1;
-}
-@media (max-width: 47.999em), (pointer: coarse) {
-  .workDisclosure,
-  .activityHeader[data-interactive='true'],
-  .workRawTrigger {
-    min-block-size: var(--sc-control-touch);
-    min-inline-size: var(--sc-control-touch);
-  }
-  .workRawTrigger {
-    opacity: 1;
-  }
-}
-.workErrorAlert {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  inline-size: 100%;
-  box-sizing: border-box;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
-  color: var(--foreground);
-  line-height: 1.4;
-}
-.workErrorText {
-  flex: 1;
-  min-inline-size: 0;
-  max-block-size: 12rem;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  outline: none;
-}
-.workErrorText:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--sc-work-focus-ring);
-}
-
 .workRawDialog {
   padding: 1.25rem;
   background: color-mix(in srgb, var(--surface) 90%, transparent);
@@ -875,26 +472,6 @@
   max-block-size: 32rem;
 }
 
-.workThought {
-  max-inline-size: 65ch;
-  color: var(--sc-text-secondary);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.workQuery {
-  color: var(--sc-text-secondary);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  overflow-wrap: anywhere;
-}
-.activityDetailBody > .workThought:first-child {
-  margin-block-start: 0.5rem;
-}
-.workArtifact {
-  min-inline-size: 0;
-}
 .executionStack {
   display: flex;
   flex-direction: column;
@@ -930,7 +507,7 @@
   font: inherit;
 }
 .executionCode [data-slot='code-block'] [data-slot='code-block-content'] {
-  max-block-size: none;
+  max-block-size: min(48dvh, 26rem);
   padding: 0 0.75rem 0.625rem;
   border-radius: 0;
   background: transparent;
@@ -978,6 +555,7 @@
   user-select: none;
 }
 .executionOutputText {
+  max-block-size: min(36dvh, 20rem);
   overflow: auto;
   margin: 0;
   color: var(--sc-execution-output-ink);
@@ -1023,23 +601,13 @@
 }
 
 @media (forced-colors: active) {
-  .workDisclosure:focus-visible,
-  .activityOverlay:focus-visible,
   .workSnippetBody:focus-visible,
-  .workRawTrigger:focus-visible,
-  .workErrorText:focus-visible,
   .workRawDialog button:is(:focus-visible, [data-focus-visible='true']),
   .executionOutputText:focus-visible,
   .executionTracebackText:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 0;
     box-shadow: none;
-  }
-}
-
-@keyframes activity-in {
-  from {
-    opacity: 0;
   }
 }
 

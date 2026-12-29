@@ -947,7 +947,7 @@ test('streaming fades in new prose blocks without replaying earlier text', async
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Write two paragraphs.');
   await composer.press('Enter');
@@ -1024,6 +1024,134 @@ test('streaming fades in new prose blocks without replaying earlier text', async
     .poll(() => second.evaluate((element) => getComputedStyle(element, '::after').opacity))
     .toBe('0');
   await expect(second).toHaveText(`Second paragraph.${burst} Tail one. Tail two.`);
+  expect(errors).toEqual([]);
+});
+
+test('streaming keeps inspected work and completed math stable while prose grows', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  const issues: string[] = [];
+  await page.route('**/api/v2/stt', (route) => route.fulfill({ json: { available: true } }));
+  page.on('console', (entry) => {
+    if (entry.type() === 'error' || entry.type() === 'warning') {
+      const path = new URL(entry.location().url || '/', page.url()).pathname;
+      issues.push(path + ' ' + entry.text());
+    }
+  });
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    );
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
+      const encoder = new TextEncoder();
+      return Promise.resolve(
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              const send = (data: unknown, event?: string) =>
+                controller.enqueue(
+                  encoder.encode(
+                    (event ? 'event: ' + event + '\n' : '') +
+                      'data: ' +
+                      JSON.stringify(data) +
+                      '\n\n',
+                  ),
+                );
+              send({ reasoning: 'private scratchpad' });
+              window.addEventListener('work', () => {
+                send(
+                  { summary: '**计算平均速度**\n\n先统一距离和时间的单位，再核对计算结果。' },
+                  'turn_summary',
+                );
+                send(
+                  [{ id: 'calc', name: 'code_interpreter', input: { code: 'print(180 / 12)' } }],
+                  'tool_use',
+                );
+              });
+              window.addEventListener('prose', () => {
+                send(
+                  { id: 'calc', status: 'completed', ok: true, durationMs: 1240, output: '15' },
+                  'tool_result',
+                );
+                send({
+                  delta:
+                    '平均速度是 **15 米/秒**。\n\n用路程 $s$ 除以时间 $t$，得到\n\n$$\\bar{v}=\\frac{s}{t}=\\frac{180}{12}=15\\,\\mathrm{m/s}$$\n\n**换算成千米',
+                });
+              });
+              window.addEventListener('next', () =>
+                send({ delta: '/小时**，需要乘以 $3.6$，所以结果是 \\(15 \\times' }),
+              );
+              window.addEventListener('finish', () => {
+                send({ delta: ' 3.6 = 54\\) 千米/小时。' });
+                controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+                controller.close();
+              });
+            },
+          }),
+          { headers: { 'content-type': 'text/event-stream' } },
+        ),
+      );
+    };
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/katexPlugins[^/]*\.js/, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto('/');
+  await expect(page).toHaveTitle(/Socrates/i);
+  await page.getByRole('button', { name: '临时对话' }).click();
+  const composer = page.getByRole('textbox', { name: '有什么想问的？' });
+  await composer.fill('跑完 180 米用了 12 秒，平均速度是多少？请给出两种单位。');
+  await composer.press('Enter');
+  const answer = page.locator('[data-author="assistant"]').last();
+  const emit = (name: string) =>
+    page.evaluate((event) => window.dispatchEvent(new Event(event)), name);
+  await expect(answer.locator('[data-activity-id]')).toHaveText('正在思考');
+  await emit('work');
+  const toggle = answer.locator('[data-turn-disclosure-button]');
+  await expect(toggle).toContainText('正在运行代码');
+  await toggle.press('Enter');
+  await expect(answer.getByText('先统一距离和时间的单位，再核对计算结果。')).toBeVisible();
+  await emit('prose');
+  await expect(answer.locator('strong').last()).toHaveText('换算成千米');
+  await expect(answer.locator('[data-typesetting]').first()).toBeVisible();
+  release();
+  const math = answer.locator('.katex-display .katex');
+  await expect(math).toBeVisible();
+  await math.evaluate((node) => node.setAttribute('data-persisted', 'true'));
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await answer.getByRole('button', { name: /已运行代码/ }).click();
+  await expect(answer.locator('[data-execution-panel]')).toContainText('print(180 / 12)');
+  await emit('next');
+  await expect(answer.getByText(/所以结果是 ⋯/)).toBeVisible();
+  await expect(answer).not.toContainText('private scratchpad');
+  await emit('finish');
+  await expect(answer.locator('.katex')).toHaveCount(5);
+  await expect(math).toHaveAttribute('data-persisted', 'true');
+  await expect(answer.locator('.katex-error, [data-activity-id]')).toHaveCount(0);
+  await expect(answer.locator('[data-execution-panel]')).toBeVisible();
+  await expect(page.locator('vite-error-overlay')).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('work-math.png'), animations: 'disabled' });
+  await toggle.press('Space');
+  await expect(answer.locator('[data-execution-panel]')).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(toggle).toBeVisible();
+  expectTouchTarget(await toggle.boundingBox());
+  await toggle.blur();
+  await page.screenshot({
+    path: testInfo.outputPath('work-math-phone.png'),
+    animations: 'disabled',
+  });
+  expect(issues).toEqual([]);
   expect(errors).toEqual([]);
 });
 
@@ -1771,6 +1899,114 @@ test('conversation prose and message actions use the production reading system',
   expect(errors).toEqual([]);
 });
 
+test('provider-independent summaries preserve the source, formulas and independent tools', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    );
+    localStorage.setItem('mantine-color-scheme-value', 'auto');
+  });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 880 });
+  const outline = '先把时间换算成秒，再用 $v=s/t$ 计算平均速度。';
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: '比较速度',
+        messages: [
+          { id: 'ask', role: 'user', rawText: '骑行 3 千米用时 10 分钟，平均速度是多少？' },
+          {
+            id: 'answer',
+            role: 'assistant',
+            rawText:
+              '平均速度为 **5 米/秒**。\n\n把 3 千米换算成 3000 米，10 分钟换算成 600 秒。\n\n$$v=\\frac{3000}{600}=5\\,\\mathrm{m/s}$$',
+            summary: '已完成分析',
+            reasoningContent: 'do not display private trace',
+            toolCalls: [
+              {
+                id: 'speed',
+                name: 'code_interpreter',
+                status: 'completed',
+                input: { code: 'print(3000 / 600)' },
+                output: '5',
+              },
+            ],
+            turnRuntime: {
+              version: 1,
+              turnId: 'summary-turn',
+              seq: 3,
+              lifecycle: 'done',
+              generation: 'done',
+              uiSurfaces: [],
+              activities: [
+                {
+                  id: 'tool',
+                  kind: 'tool',
+                  toolCallId: 'speed',
+                  phase: 'done',
+                  startedAt: 1,
+                  endedAt: 2,
+                },
+                {
+                  id: 'summary',
+                  kind: 'reasoning_summary',
+                  summarySource: 'answer',
+                  text: outline,
+                  phase: 'done',
+                  startedAt: 3,
+                  endedAt: 3,
+                },
+              ],
+            },
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/chat/' + richId);
+  const answer = page.locator('[data-message-id="answer"]');
+  const trigger = answer.getByRole('button', { name: /思路摘要/ });
+  await expect(trigger).toContainText('根据回答整理');
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await trigger.press('Enter');
+  const detail = answer.locator('[data-summary-source="answer"]');
+  await expect(detail.locator('.katex')).toBeVisible();
+  await expect(answer).not.toContainText('do not display private trace');
+  await expect(answer).not.toContainText('已完成分析');
+  const code = answer.getByRole('button', { name: /已运行代码/ });
+  await expect(code).toHaveAttribute('aria-expanded', 'false');
+  await trigger.blur();
+  await page.mouse.move(0, 0);
+  await page.screenshot({
+    path: testInfo.outputPath('answer-outline.png'),
+    animations: 'disabled',
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expectTouchTarget(await trigger.boundingBox());
+  const formulaColor = await answer
+    .locator('.katex')
+    .last()
+    .evaluate((el) => getComputedStyle(el).color);
+  await expect(answer.locator('p').first()).toHaveCSS('color', formulaColor);
+  await page.screenshot({
+    path: testInfo.outputPath('answer-outline-phone.png'),
+    animations: 'disabled',
+  });
+  await code.press('Enter');
+  await expect(answer.locator('[data-execution-panel]')).toBeVisible();
+  await trigger.press('Space');
+  await expect(detail).toBeHidden();
+  await expect(code).toHaveAttribute('aria-expanded', 'true');
+  expect(errors).toEqual([]);
+});
+
 test('settled thinking shows timing and discloses only the public summary', async ({
   page,
 }, testInfo) => {
@@ -1848,6 +2084,9 @@ test('wide markdown tables expose horizontal scrolling and edge fades', async ({
   await page.goto(`/chat/${richId}`);
   const container = page.locator('[data-markdown-table]');
   const scroller = container.locator('[data-horizontal-scroll]');
+  // HistoryReveal lays out a fully marked-up table while the thread is inert.
+  // Keyboard input is possible only after that initial measurement finishes.
+  await expect(container.getByRole('region', { name: 'Scrollable table' })).toBeVisible();
   await expect(scroller).toHaveAttribute('role', 'region');
   await expect(scroller).toHaveAttribute('aria-label', 'Scrollable table');
   const initial = await scroller.evaluate((element) => ({
@@ -1860,6 +2099,7 @@ test('wide markdown tables expose horizontal scrolling and edge fades', async ({
   expect(initial.leftFade).toBe('0px');
   expect(initial.rightFade).toBe('16px');
   await scroller.focus();
+  await expect(scroller).toBeFocused();
   await scroller.press('ArrowRight');
   await expect
     .poll(async () =>
@@ -3242,7 +3482,7 @@ test('short tool bursts replace the current action and preserve sources', async 
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Compare these sources');
   await page.getByRole('button', { name: 'Send message' }).click();
@@ -3439,7 +3679,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   const settings = page.getByRole('button', { name: /Reasoning effort: Auto/ });
   await settings.click();
   await page
-    .getByRole('dialog', { name: 'Model selection' })
+    .getByRole('dialog', { name: 'Select model' })
     .getByRole('button', { name: 'Reasoning effort Auto' })
     .click();
   await expect(effortLevel(page, 'Auto')).toBeVisible();
@@ -3508,6 +3748,307 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await page.keyboard.press('Escape');
   await expect(options).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('chat-320.png'), animations: 'disabled' });
+  expect(errors).toEqual([]);
+});
+
+test('running commands keep inspected results open when a later command fails', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    );
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        start(controller) {
+          const send = (value: unknown, event?: string) =>
+            controller.enqueue(
+              encoder.encode(
+                (event ? 'event: ' + event + '\n' : '') + 'data: ' + JSON.stringify(value) + '\n\n',
+              ),
+            );
+          send({ delta: '我会先检查数据，再依次运行转换、校验和绘图命令。' });
+          const commands = [
+            'python convert.py --input data.csv',
+            'python verify.py',
+            'python plot.py',
+          ];
+          send(
+            commands.map((command, index) => ({
+              id: 'run-' + index,
+              name: 'Bash',
+              input: { command },
+            })),
+            'tool_use',
+          );
+          send(
+            {
+              id: 'run-0',
+              ok: true,
+              status: 'completed',
+              durationMs: 1200,
+              output: 'Converted 12 rows',
+            },
+            'tool_result',
+          );
+          window.addEventListener(
+            'finish-batch',
+            () => {
+              send(
+                {
+                  id: 'run-1',
+                  ok: false,
+                  status: 'failed',
+                  userMessage: '缺少日期列。',
+                  error: 'private diagnostic',
+                },
+                'tool_result',
+              );
+              send(
+                {
+                  id: 'run-2',
+                  ok: true,
+                  status: 'completed',
+                  durationMs: 2100,
+                  output: 'Chart saved',
+                },
+                'tool_result',
+              );
+              send({ delta: '\n\n已转换 12 行数据。校验时发现缺少日期列。' });
+              send(
+                {
+                  version: 1,
+                  turnId: 'batch',
+                  seq: 1,
+                  at: 10,
+                  type: 'activity.upsert',
+                  activity: {
+                    id: 'outline',
+                    kind: 'reasoning_summary',
+                    phase: 'done',
+                    startedAt: 10,
+                    text: '转换数据后核对日期列。',
+                    summarySource: 'answer',
+                  },
+                },
+                'turn_event',
+              );
+              controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+              controller.close();
+            },
+            { once: true },
+          );
+        },
+      });
+      return Promise.resolve(
+        new Response(stream, { headers: { 'content-type': 'text/event-stream' } }),
+      );
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: '临时对话' }).click();
+  const composer = page.getByRole('textbox', { name: '有什么想问的？' });
+  await composer.fill('帮我检查数据并画图。');
+  await composer.press('Enter');
+  const answer = page.locator('[data-author="assistant"]').last();
+  const toggle = answer.getByRole('button', { name: /3 条命令/ });
+  await expect(toggle).toHaveText('正在执行 3 条命令');
+  await toggle.click();
+  const first = answer.getByRole('button', { name: /已在 1.2s 内运行/ });
+  await first.hover();
+  await expect(answer.getByRole('listitem')).toHaveCount(3);
+  await expect(answer.getByRole('listitem').nth(1)).toHaveText('正在执行 python verify.py');
+  await expect(answer.getByRole('listitem').last()).toHaveText('正在执行 python plot.py');
+  await answer.screenshot({
+    path: testInfo.outputPath('running-batch.png'),
+    animations: 'disabled',
+  });
+  await first.click();
+  const result = answer.getByText('Converted 12 rows');
+  await expect(result).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('finish-batch')));
+  await expect(answer.getByRole('button', { name: /思路摘要/ })).toContainText('根据回答整理');
+  await expect(toggle).toContainText('已运行 3 条命令');
+  await expect(toggle).toContainText('1 次失败');
+  await expect(first).toHaveAttribute('aria-expanded', 'true');
+  await expect(result).toBeVisible();
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await answer.getByRole('button', { name: /命令执行失败/ }).press('Enter');
+  await expect(answer.getByText('缺少日期列。', { exact: true })).toBeVisible();
+  await expect(answer).not.toContainText('private diagnostic');
+  await expect(answer.locator('[data-activity-id]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('grouped work keeps searches, image previews and command details inline', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 1280, height: 1040 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    );
+    localStorage.setItem('mantine-color-scheme-value', 'auto');
+  });
+  const intro = '我先查一下如何从位移图判断速度，再核对三张图里的读数。';
+  const middle = '位移图上，直线的斜率表示速度。三张图的时间刻度不同，需要先换算成秒。';
+  const setup = intro + '\n\n' + middle;
+  const before = setup + '\n\n我把换算步骤写进脚本，接下来逐张对照坐标轴，检查结果。';
+  const charts = [260, 150, 190].map((width, index) => ({
+    fileId: 'chart-' + index,
+    width,
+    color: ['#3778cb', '#008974', '#c57928'][index],
+  }));
+  for (const { fileId, width, color } of charts) {
+    await page.route(`**/api/v2/files/${fileId}/raw*`, (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="170">
+        <rect width="100%" height="100%" fill="#f4f6fa"/>
+        <path d="M24 40H${width - 18}M24 75H${width - 18}M24 110H${width - 18}" stroke="#dce2eb"/>
+        <path d="M24 18V142H${width - 16}" fill="none" stroke="#5c6370" stroke-width="2"/>
+        <path d="M24 142L${width - 28} 32" stroke="${color}" stroke-width="4"/>
+        <circle cx="${width - 28}" cy="32" fill="${color}" r="5"/>
+        <g fill="#5c6370" font-size="14"><text x="6" y="20">s</text><text x="${width - 22}" y="158">t</text></g>
+      </svg>`,
+      }),
+    );
+  }
+  const commands = [
+    'python convert.py --time-unit seconds --distance-unit meters --input measurements.csv --output normalized-measurements.csv',
+    'python slope.py --input normalized-measurements.csv',
+    'python verify.py --expected 3',
+  ];
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: '比较三张位移图',
+        messages: [
+          {
+            id: 'charts',
+            role: 'user',
+            rawText: '这三张图的速度一样吗？',
+            attachments: charts.map(({ fileId }) => ({
+              id: fileId,
+              fileId,
+              kind: 'image',
+              name: fileId + '.png',
+              mime: 'image/png',
+              size: 800,
+            })),
+          },
+          {
+            id: 'chart-answer',
+            role: 'assistant',
+            rawText:
+              before +
+              '\n\n三张图的速度**相同**。把位移变化量除以对应的时间间隔，都得到 $3\\,\\mathrm{m/s}$。',
+            toolCalls: [
+              ...['位移时间图', '斜率的物理意义', '速度单位换算'].map((query, index) => ({
+                id: 'search-' + index,
+                name: 'web_search',
+                status: 'completed',
+                textOffset: intro.length,
+                input: { query },
+                results: [{ url: 'https://physics.test/notes/' + index, title: query + '讲义' }],
+              })),
+              ...['convert.py', 'slope.py', 'convert.py'].map((path, index) => ({
+                id: 'edit-' + index,
+                name: 'Edit',
+                status: 'completed',
+                textOffset: setup.length,
+                input: { path },
+                output: 'Saved',
+              })),
+              {
+                id: 'setup',
+                name: 'Bash',
+                status: 'completed',
+                textOffset: setup.length,
+                input: { command: 'python -m py_compile convert.py slope.py' },
+                output: 'Done',
+              },
+              ...charts.map(({ fileId }) => ({
+                id: 'read-' + fileId,
+                name: 'read_attachment',
+                status: 'completed',
+                textOffset: before.length,
+                input: { fileId },
+                output: 'image',
+              })),
+              ...commands.map((command, index) => ({
+                id: 'command-' + index,
+                name: 'Bash',
+                status: 'completed',
+                textOffset: before.length,
+                input: { command },
+                durationMs: 1100 + index * 700,
+                output: 'Done',
+              })),
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/chat/' + richId);
+  const answer = page.locator('[data-message-id="chart-answer"]');
+  const triggers = answer.locator('[data-turn-disclosure-button]');
+  await expect(triggers).toHaveText([
+    '已搜索网页 3 次',
+    '已编辑 2 个文件，已运行 1 条命令',
+    '已查看 3 张图像',
+    '已运行 3 条命令',
+  ]);
+  await expect(answer.locator('.katex')).toBeVisible();
+  const images = answer.getByRole('button', { name: /^预览 chart/ });
+  await expect(images).toHaveCount(3);
+  await images.nth(1).click();
+  const viewer = page.getByRole('dialog');
+  await expect(viewer.getByRole('img', { name: 'chart-1.png' })).toBeVisible();
+  await viewer.getByRole('button', { name: '下一张图像' }).click();
+  await expect(viewer.getByRole('img', { name: 'chart-2.png' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(images.nth(1)).toBeFocused();
+  await triggers.last().press('Enter');
+  const command = answer.getByRole('button', { name: /已在 1.1s 内运行/ });
+  await expect(command).toBeVisible();
+  await triggers.last().blur();
+  await page.mouse.move(0, 0);
+  await answer.scrollIntoViewIfNeeded();
+  const rect = (await answer.boundingBox())!;
+  await page.screenshot({
+    clip: { x: rect.x - 16, y: rect.y, width: rect.width + 32, height: rect.height },
+    path: testInfo.outputPath('grouped-work.png'),
+    animations: 'disabled',
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expectTouchTarget(await command.boundingBox());
+  await expect(answer.getByRole('listitem')).toHaveCount(3);
+  await expect(answer.locator('[data-execution-panel]')).toHaveCount(0);
+  expect(await answer.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
+    1,
+  );
+  expect((await images.first().boundingBox())!.y).toBe((await images.last().boundingBox())!.y);
+  await page.screenshot({
+    path: testInfo.outputPath('grouped-phone.png'),
+    animations: 'disabled',
+  });
+  await command.press('Enter');
+  await expect(answer.locator('[data-slot="code-block-content"]')).toHaveText(commands[0]!);
+  await expect(answer.locator('[data-execution-panel]')).toContainText('Done');
+  await triggers.first().click();
+  await expect(answer.getByText('斜率的物理意义', { exact: true })).toBeVisible();
+  await expect(command).toHaveAttribute('aria-expanded', 'true');
   expect(errors).toEqual([]);
 });
 
@@ -4143,7 +4684,7 @@ test('sources open on the first click after search progress disappears', async (
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
   await page
     .getByRole('textbox', { name: 'Ask anything' })
     .fill('Find a source for lunar geology.');
@@ -9511,7 +10052,7 @@ test('execution files preview from live and saved code tool output', async ({ pa
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Run a snippet.');
   await composer.press('Enter');

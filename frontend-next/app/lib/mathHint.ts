@@ -16,11 +16,13 @@ import type { RehypePlugins } from './katexPlugins';
 export const MATH_HINT = /\$|\\\(|\\\[|\\begin\{|\[\/(?:math|inline)\]/;
 
 export let loadedKatex: RehypePlugins | undefined;
+export let loadedFormulaRenderer: typeof import('./katexPlugins').renderFormula | undefined;
 let katexRequest: Promise<RehypePlugins> | undefined;
 
 export function preloadKatexPlugins() {
   katexRequest ??= import('./katexPlugins')
     .then((mod) => {
+      loadedFormulaRenderer = mod.renderFormula;
       loadedKatex = mod.katexRehypePlugins;
       return loadedKatex;
     })

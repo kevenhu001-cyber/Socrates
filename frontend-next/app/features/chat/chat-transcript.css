@@ -188,6 +188,7 @@
 }
 
 .assistantMessage {
+  color: var(--foreground);
   line-height: 1.625;
 }
 
@@ -537,23 +538,21 @@
 @keyframes stream-caret-pulse {
   0%,
   100% {
-    opacity: 0.85;
+    opacity: 0.72;
     transform: scale(1);
   }
   50% {
-    opacity: 0.25;
-    transform: scale(0.76);
+    opacity: 0.3;
+    transform: scale(0.85);
   }
 }
 
 @keyframes stream-block-in {
   from {
-    opacity: 0;
-    translate: 0 3px;
+    opacity: 0.35;
   }
   to {
     opacity: 1;
-    translate: 0 0;
   }
 }
 .message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after {
@@ -573,7 +572,7 @@
 .message[data-author='assistant']
   .markdown[aria-busy='true']
   > :is(p, h1, h2, h3):last-child::after {
-  opacity: 0.8;
+  opacity: 0.6;
 }
 .markdown :is(pre, .tableScroll, :global(.katex-display)) {
   max-width: 100%;
@@ -854,6 +853,16 @@
   display: block;
   margin-block: 0.75rem;
   object-fit: contain;
+}
+.displayFormula {
+  display: block;
+  min-inline-size: 0;
+}
+.displayFormula[data-typesetting] {
+  min-block-size: 3.625rem;
+  padding-block: 1rem;
+  text-align: center;
+  color: var(--muted);
 }
 .markdown :global(.katex) {
   color: var(--foreground);

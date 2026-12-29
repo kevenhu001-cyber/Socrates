@@ -19,6 +19,48 @@ it('filters historical DSML from assistant prose and follow-ups, preserving user
 });
 
 describe('toThreadMessage reasoning', () => {
+  it('prefers typed summaries over generic retrospectives and separates them from tool output', () => {
+    const message = toThreadMessage({
+      id: 'replay',
+      role: 'assistant',
+      rawText: 'Answer.',
+      summary: 'Ran 1 tool action',
+      toolCalls: [{ id: 'calc', name: 'code_interpreter', output: '42' }],
+      turnRuntime: {
+        activities: [
+          { kind: 'tool', toolCallId: 'calc' },
+          { kind: 'reasoning_summary', text: 'Checked both cases.', summarySource: 'answer' },
+        ],
+      },
+    });
+    expect(message.content).toMatchObject([
+      { type: 'data', data: { summary: 'Checked both cases.', summarySource: 'answer' } },
+      { type: 'tool-call' },
+      { type: 'text' },
+    ]);
+  });
+
+  it('recovers a missing summary from published prose only after successful completion', () => {
+    const base = {
+      id: 'legacy',
+      role: 'assistant',
+      rawText: '结果是 20。根据半径计算面积。',
+      reasoningContent: 'private reasoning',
+      summary: '已完成分析',
+    };
+    const message = toThreadMessage(base);
+    expect(JSON.stringify(message.content)).not.toContain('private reasoning');
+    expect(message.content).toContainEqual(
+      expect.objectContaining({
+        data: expect.objectContaining({ summary: '根据半径计算面积。', summarySource: 'answer' }),
+      }),
+    );
+    for (const state of ['cancelled', 'working', 'failed'] as const) {
+      const partial = toThreadMessage({ ...base, summary: null, state });
+      expect(JSON.stringify(partial.content)).not.toContain('summarySource');
+    }
+  });
+
   const parts = (message: ReturnType<typeof toThreadMessage>) =>
     Array.isArray(message.content) ? (message.content as readonly { type: string }[]) : [];
 
@@ -205,6 +247,18 @@ it('keeps a search after the progress sentence without splitting Markdown code',
     { text: '我先查一下。' },
     { toolCallId: 'lookup' },
     { text: '实际结果如下。' },
+  ]);
+  const progress = '我先查一下。';
+  const body = '\n\n## 结果\n\n$$x^2$$';
+  expect(parts(progress, body)).toMatchObject([
+    { text: progress },
+    { toolCallId: 'lookup' },
+    { text: body },
+  ]);
+  const references = body + '\n\n[文献]: https://physics.test/notes';
+  expect(parts(progress, references)).toMatchObject([
+    { toolCallId: 'lookup' },
+    { text: progress + references },
   ]);
   expect(parts('```txt\nCheck.', ' More.\n```')).toMatchObject([
     { type: 'text' },

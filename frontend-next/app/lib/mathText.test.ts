@@ -151,6 +151,15 @@ describe('smart LaTeX normalization', () => {
     expect(mathText(source)).toBe(source);
   });
 
+  it('keeps completed math and inline code while holding back only unfinished TeX', () => {
+    expect(mathText('已知 $x$，代入 \\[f(x) =\nx^2', true)).toBe('已知 $x$，代入 ⋯');
+    expect(mathText('`$abc` 和 $z+', true)).toBe('`$abc` 和 ⋯');
+    expect(mathText('看 `$abc` 和 $z+', true)).toBe('看 `$abc` 和 ⋯');
+    expect(mathText('解法\n\\begin{aligned}\nx &= 1', true)).toBe('解法\n⋯');
+    expect(mathText('给定 $x$，计算 $$a^2', true)).toBe('给定 $x$，计算 ⋯');
+    expect(mathText('例子 `\\[x`', true)).toBe('例子 `\\[x`');
+  });
+
   it('does not typeset a half-streamed formula', () => {
     expect(mathText('答案是 $x +', true)).not.toContain('$');
     expect(mathText('答案是 $x +', true)).toContain('⋯');

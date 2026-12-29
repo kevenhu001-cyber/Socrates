@@ -1,4 +1,5 @@
 import type { ExamData } from '@socrates/contracts';
+import { publicAnswerOutline } from '@socrates/core/thinkingModel';
 import { createToolMarkupFilter } from '@socrates/core/turnRuntimeText';
 import type { AttachmentAdapter, CompleteAttachment, ThreadMessageLike } from '@assistant-ui/react';
 import { unified } from 'unified';
@@ -42,6 +43,7 @@ export interface TurnActivityView {
   startedAt?: number;
   endedAt?: number;
   text?: string;
+  summarySource?: 'answer' | 'activity';
 }
 
 export interface TurnRuntimeView extends TurnEvidenceView {
@@ -64,6 +66,7 @@ export interface StoredMessage {
    *  document instead of an empty bubble. */
   html?: string | null;
   reasoningContent?: string | null;
+  reasoningActive?: boolean;
   summary?: string | null;
   attachments?: StoredAttachment[] | null;
   toolCalls?: unknown[] | null;
@@ -353,6 +356,22 @@ function toolPlacement(text: string, calls: unknown[]) {
   });
   if (offsets.every((offset) => offset === 0 || offset === text.length)) return offsets;
 
+  // A common turn has a plain progress sentence, then tools, then a long
+  // Markdown answer. Once a blank line separates the sentence, the growing
+  // answer cannot change its boundary. Keep the parser for structured
+  // prefixes, ambiguous offsets and possible link/footnote definitions.
+  const last = offsets.reduce((end, offset) => Math.max(end, offset), 0);
+  if (
+    offsets.every(
+      (offset) =>
+        !offset || (/[。！？.!?]/.test(text[offset - 1]!) && text.startsWith('\n\n', offset)),
+    ) &&
+    !text.includes('[') &&
+    /^[\p{L}\p{N}][\p{L}\p{N} \n，。：！？、,.!?]*$/u.test(text.slice(0, last)) &&
+    !text.slice(0, last).includes('\n    ')
+  )
+    return offsets;
+
   const blocks = markdownBlocks.parse(text).children;
   // Separate Markdown parts can't share link or footnote definitions.
   if (blocks.some((block) => block.type === 'definition' || block.type === 'footnoteDefinition')) {
@@ -389,7 +408,13 @@ export type TurnObservationPart = {
   type: 'data';
   name: 'turn-activity';
   id: string;
-  data: { kind: 'reasoning' | 'synthesis'; phase: string; summary?: string; durationMs?: number };
+  data: {
+    kind: 'reasoning' | 'synthesis';
+    phase: string;
+    summary?: string;
+    summarySource?: 'answer' | 'activity';
+    durationMs?: number;
+  };
 };
 
 /** Place each public observation before the next tool we can actually render.
@@ -415,10 +440,33 @@ function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
       entry.kind === 'reasoning' || (entry.kind === 'reasoning_summary' && entry.text?.trim()),
   );
 
-  const completionSummary = message.summary?.trim();
+  // The terminal retrospective can repeat, shorten or replace a richer
+  // activity with a generic count. Use it only on older, activity-less turns.
+  const hasSummary = activities.some(
+    (entry) => entry.kind === 'reasoning_summary' && entry.text?.trim(),
+  );
+  const retrospective = !hasSummary ? message.summary?.trim() : undefined;
+  const generic =
+    /^(?:Analysis complete|已完成分析|Ran \d+ tool actions?.*|执行了 \d+ 项工具操作.*)$/i;
+  const answered =
+    settled === 'done' && !hasSummary && (!retrospective || generic.test(retrospective));
+  const prose = answered ? textOf(message).trim() : '';
+  const outline =
+    prose &&
+    (message.reasoningContent?.trim() ||
+      knownReasoning ||
+      (!visibleTools.size && prose.length > 80))
+      ? publicAnswerOutline(prose)
+      : '';
+  // Don't manufacture a trailing step that only repeats a short tool reply.
+  const derived =
+    outline && (outline !== prose || (!retrospective && !visibleTools.size)) ? outline : '';
+  const completionSummary = derived || retrospective;
   if (
     completionSummary ||
-    (!knownReasoning && !visibleTools.size && message.reasoningContent?.trim())
+    (!knownReasoning &&
+      !visibleTools.size &&
+      (message.reasoningActive || message.reasoningContent?.trim()))
   ) {
     initial.push({
       type: 'data',
@@ -427,10 +475,9 @@ function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
       data: {
         kind: 'reasoning',
         phase:
-          settled === 'running' && (visibleTools.size || textOf(message).trim())
-            ? 'done'
-            : settled,
+          settled === 'running' && (visibleTools.size || textOf(message).trim()) ? 'done' : settled,
         summary: completionSummary,
+        ...(derived && { summarySource: 'answer' as const }),
       },
     });
   }
@@ -479,7 +526,7 @@ function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
     if (phase === 'done' && !summary && (entry.kind === 'synthesis' || duration < 1000)) return;
     // A synthesis marker between tools is not a separate live stage worth flashing.
     if (phase === 'running' && entry.kind === 'synthesis') return;
-    pushObservation({
+    const observation: TurnObservationPart = {
       type: 'data',
       name: 'turn-activity',
       id: activityId(timed, timed === entry ? index : index - 1),
@@ -487,9 +534,14 @@ function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
         kind: entry.kind === 'synthesis' ? 'synthesis' : 'reasoning',
         phase,
         summary,
+        ...(summary && entry.summarySource ? { summarySource: entry.summarySource } : {}),
         durationMs: timed.startedAt != null && duration > 0 ? duration : undefined,
       },
-    });
+    };
+    // Keep public summaries together, including those delivered after the
+    // last tool. A user can inspect them without reopening a tool group.
+    if (summary) initial.push(observation);
+    else pushObservation(observation);
   });
 
   if (!visibleTools.size) {
