@@ -42,8 +42,6 @@ import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
 import { api } from '../../lib/api';
 import { useMediaQuery } from '@mantine/hooks';
-import { RichText } from '../../ui/RichText';
-import { splitSummary } from '@socrates/core/thinkingModel';
 import type { VariantInfo } from './useConversation';
 import {
   AlertIcon,
@@ -103,10 +101,10 @@ import {
   messageId,
   stepKey,
   toolId,
+  webActivityKind,
   type StoredMessage,
   type TurnRuntimeView,
 } from './messages';
-import { webActivityKind } from './activityRuns';
 import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './surface/toolSurface';
 import type { PreviewConversationFile } from './conversationFiles';
 import { MessageFiles, TranscriptFilesProvider, TurnFilesProvider, useViewedImages } from './ExecutionArtifacts';
@@ -163,6 +161,7 @@ function TurnActionButton({
 }
 
 const Markdown = lazy(() => import('./Markdown'));
+const ThinkingBlock = lazy(() => import('./RichBlock'));
 const ScaffoldText = lazy(() => import('./ScaffoldText'));
 const WritingCard = lazy(() => import('./WritingCard'));
 const Surface = lazy(() => import('./surface/Surface'));
@@ -732,7 +731,7 @@ type WorkRow = {
   title: string;
   detail?: string;
   caption?: string;
-  summarySource?: 'answer' | 'activity' | 'provider';
+  thinking?: string;
   execution?: CodeExecution;
   liveCommand?: string;
   result?: Parameters<typeof workRawToolOutput>[0];
@@ -818,7 +817,6 @@ function useTurnWorkModel() {
   return useMemo(() => {
     const groups = new Map<number, WorkRow[]>();
     const recordsById = new Map(records.map((record) => [toolId(record), inputOf(record)]));
-    const seenThoughts = new Set<string>();
     let anchor = 0;
     const append = (row: WorkRow) => {
       const group = groups.get(anchor);
@@ -840,34 +838,26 @@ function useTurnWorkModel() {
               : data?.phase === 'running'
                 ? 'running'
                 : 'done';
-        const summary = recordText(data, 'summary');
+        const thinking = recordText(data, 'text');
         const durationMs = typeof data?.durationMs === 'number' ? data.durationMs : undefined;
-        // Only public summaries supply text. Timed intervals alone are
-        // useful but have nothing for the reader to expand.
-        if (!summary && state === 'done' && !durationMs) continue;
-        if (summary && seenThoughts.has(summary)) continue;
-        if (summary) seenThoughts.add(summary);
-        const split = data?.summarySource ? { title: summary, summary: '' } : splitSummary(summary);
-        const title =
-          state === 'stopped'
-            ? t({ en: 'Thinking stopped', zh: '思考已停止' })
-            : state === 'error'
-              ? t({ en: 'Thinking incomplete', zh: '思考未完成' })
-              : t({ en: 'Thinking', zh: '正在思考' });
+        if (!thinking && state === 'done') continue;
+        const time = formatDurationMs(durationMs);
         append({
           key: `thought:${part.id ?? index}`,
           kind: 'thought',
           name: '',
           state,
-          title: split.title || split.summary || title,
-          detail: split.title ? split.summary : undefined,
-          caption: summary,
-          summarySource:
-            data?.summarySource === 'answer' || data?.summarySource === 'activity'
-              ? data.summarySource
-              : summary && part.id !== 'activity:reasoning'
-                ? 'provider'
-                : undefined,
+          title:
+            state === 'running'
+              ? t({ en: 'Thinking', zh: '正在思考' })
+              : state === 'stopped'
+                ? t({ en: 'Thinking stopped', zh: '思考已停止' })
+                : state === 'error'
+                  ? t({ en: 'Thinking incomplete', zh: '思考未完成' })
+                  : time
+                    ? t({ en: `Thought for ${time}`, zh: `已思考 ${time}` })
+                    : t({ en: 'Thinking', zh: '思考' }),
+          thinking,
           durationMs,
         });
         continue;
@@ -890,7 +880,7 @@ function useTurnWorkModel() {
       const previous = groups.get(anchor)?.at(-1);
       if (
         previous &&
-        (groups.get(anchor)?.some((step) => step.summarySource) ||
+        (groups.get(anchor)?.some((step) => step.kind === 'thought') ||
           (previous.name === 'read_attachment') !== (name === 'read_attachment'))
       ) {
         anchor = index;
@@ -1328,7 +1318,20 @@ function WorkIcon({ row }: Readonly<{ row: WorkRow }>) {
   return <Glyph size={16} />;
 }
 
+/** The model's own reasoning text, typeset through the same markdown
+ *  pipeline as answers. Lazy so react-markdown stays out of the eager chunk. */
+function ThinkingBody({ text }: Readonly<{ text: string }>) {
+  return (
+    <div className={activityStyles.thinkingBody} dir="auto">
+      <Suspense fallback={null}>
+        <ThinkingBlock text={text} />
+      </Suspense>
+    </div>
+  );
+}
+
 function workPanel(row: WorkRow, viewed?: ReturnType<typeof useViewedImages>[number]) {
+  if (row.thinking) return <ThinkingBody text={row.thinking} />;
   if (row.execution) return <ExecutionPanel execution={row.execution} />;
   if (viewed) return <WorkImageDetail viewed={viewed} />;
   if (row.result) return <ConnectorOutput call={row.result} />;
@@ -1422,7 +1425,7 @@ function WorkActivityRow({ row, preview }: Readonly<{ row: WorkRow; preview: boo
       </span>
       <div className={activityStyles.runStepText}>
         {panel ? (
-          <WorkDisclosure nested heading={title}>
+          <WorkDisclosure nested heading={title} defaultOpen={row.state === 'running'}>
             {panel}
           </WorkDisclosure>
         ) : (
@@ -1451,7 +1454,8 @@ function TurnWork({
 }>) {
   const t = useLanguage();
   const tools = rows.filter((row) => row.kind === 'tool');
-  const thoughts = rows.filter((row) => row.kind === 'thought' && row.caption);
+  const thoughts = rows.filter((row) => row.kind === 'thought');
+  const liveThinking = thoughts.some((row) => row.state === 'running');
   const active = [...rows].reverse().find((row) => row.state === 'running');
   const single = tools.length === 1 && !thoughts.length ? tools[0] : undefined;
   // Don't hide earlier thumbnails as the next read starts. Only a
@@ -1481,7 +1485,6 @@ function TurnWork({
       })
     : '';
   const thoughtOnly = tools.length === 0;
-  const source = thoughtOnly ? thoughts[0]?.summarySource : undefined;
   const failed = tools.length > 0 && tools.every((row) => row.state === 'error');
   const caption = tools.find((row) => row.state === 'done' && row.caption)?.caption;
   const batch = batchHeading(tools, t);
@@ -1493,17 +1496,7 @@ function TurnWork({
       en: `Viewed ${images.length} ${images.length === 1 ? 'image' : 'images'}`,
       zh: `已查看 ${images.length} 张图像`,
     });
-  else if (source === 'answer') title = t({ en: 'Approach summary', zh: '思路摘要' });
-  else if (source === 'activity') title = t({ en: 'Activity summary', zh: '执行摘要' });
-  else if (thoughtOnly) {
-    title =
-      lead.state !== 'done'
-        ? lead.title
-        : time
-          ? t({ en: `Thought for ${time}`, zh: `已思考 ${time}` })
-          : t({ en: 'Thinking summary', zh: '思考摘要' });
-  } else if (failed && thoughts[0]?.caption)
-    title = splitSummary(thoughts[0].caption).title || thoughts[0].caption;
+  else if (thoughtOnly) title = lead.title;
   else if (failed) title = tools[0]!.title;
   else if (single) title = single.title;
   else if (caption) title = caption;
@@ -1512,18 +1505,20 @@ function TurnWork({
 
   const failures = tools.filter((row) => row.state === 'error').length;
   const detail =
-    source === 'answer'
-      ? t({ en: 'From the answer', zh: '根据回答整理' })
-      : active || thoughtOnly
-        ? ''
-        : failures && !failed
-          ? t({ en: `${failures} failed`, zh: `${failures} 次失败` })
-          : batch || gallery
-            ? ''
-            : [siteCount, time].filter(Boolean).join(' · ');
-  const visible = rows.filter((row) => row.kind === 'tool' || row.caption || row.state !== 'done');
+    active || thoughtOnly
+      ? ''
+      : failures && !failed
+        ? t({ en: `${failures} failed`, zh: `${failures} 次失败` })
+        : batch || gallery
+          ? ''
+          : [siteCount, time].filter(Boolean).join(' · ');
+  const visible = rows.filter((row) => row.kind === 'tool' || row.thinking || row.state !== 'done');
   const mixed = tools.length > 1 && !active && !caption;
   const panel = single && workPanel(single, viewed);
+  const thinkingText = thoughts
+    .map((row) => row.thinking)
+    .filter(Boolean)
+    .join('\n\n');
   const content = gallery ? (
     <div className={activityStyles.thumbnails}>
       {images.map((item) => (
@@ -1541,25 +1536,10 @@ function TurnWork({
         {panel}
       </div>
     ) : null
-  ) : thoughtOnly && thoughts.length > 0 && visible.length === thoughts.length ? (
-    <div className={activityStyles.thinkingSummary} data-summary-source={source} dir="auto">
-      {thoughts.map((step) => (
-        <div key={step.key} className={activityStyles.thoughtStep}>
-          {step.detail ? (
-            <>
-              <strong>
-                <RichText inline text={step.title} />
-              </strong>
-              <div>
-                <RichText inline text={step.detail} />
-              </div>
-            </>
-          ) : (
-            <RichText inline text={step.title} />
-          )}
-        </div>
-      ))}
-    </div>
+  ) : thoughtOnly ? (
+    thinkingText ? (
+      <ThinkingBody text={thinkingText} />
+    ) : null
   ) : visible.length > 1 ? (
     <ol className={activityStyles.runContent}>
       {visible.map((row) => (
@@ -1573,7 +1553,9 @@ function TurnWork({
       detail={detail}
       liveId={active?.key}
       thought={thoughtOnly}
-      defaultOpen={Boolean(gallery || (!running && !hasProse && single?.execution))}
+      defaultOpen={Boolean(
+        gallery || liveThinking || (!running && !hasProse && single?.execution),
+      )}
       icon={
         thoughtOnly ? (
           <span className={activityStyles.runIcon} aria-hidden>
@@ -2719,7 +2701,7 @@ function AssistantParts() {
           if (rows) {
             items.push(
               <TurnWork
-                key={rows.find((row) => row.kind === 'tool')?.key ?? `work:${index}`}
+                key={rows[0]?.key ?? `work:${index}`}
                 rows={rows}
                 running={work.running}
                 hasProse={work.hasProse}

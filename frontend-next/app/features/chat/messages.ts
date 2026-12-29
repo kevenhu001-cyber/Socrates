@@ -1,5 +1,4 @@
 import type { ExamData } from '@socrates/contracts';
-import { publicAnswerOutline } from '@socrates/core/thinkingModel';
 import { createToolMarkupFilter } from '@socrates/core/turnRuntimeText';
 import type { AttachmentAdapter, CompleteAttachment, ThreadMessageLike } from '@assistant-ui/react';
 import { unified } from 'unified';
@@ -340,6 +339,10 @@ export function isSearchTool(name: unknown) {
   return name === 'web_search' || name === 'arxiv_search';
 }
 
+export function webActivityKind(name: unknown) {
+  return isSearchTool(name) ? 'search' : name === 'web_fetch' ? 'read' : undefined;
+}
+
 const markdownBlocks = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
 
 /** A tool belongs after the Markdown block the model was writing. Splitting
@@ -409,146 +412,53 @@ export type TurnObservationPart = {
   name: 'turn-activity';
   id: string;
   data: {
-    kind: 'reasoning' | 'synthesis';
+    kind: 'thinking';
     phase: string;
-    summary?: string;
-    summarySource?: 'answer' | 'activity';
     durationMs?: number;
+    /** The model's own reasoning text, rendered verbatim in the thinking panel. */
+    text?: string;
   };
 };
 
-/** Place each public observation before the next tool we can actually render.
- * A trailing observation remains in the turn when generation finishes.
- * Provider scratch work is only a presence signal for older streams. */
-function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
-  const beforeTool = new Map<string, TurnObservationPart[]>();
-  const activities = message.turnRuntime?.activities ?? [];
-  const initial: TurnObservationPart[] = [];
-  let pending: TurnObservationPart[] = [];
+/** One thinking block per turn. `reasoningContent` is the body; the activity
+ *  feed only contributes the total timed interval and the live phase. Public
+ *  summary rows and provider-derived outlines are gone by design — the panel
+ *  shows the raw thought, nothing else. */
+function thinkingObservation(message: StoredMessage): TurnObservationPart | undefined {
   const messageStatus = messageState(message);
-  const settled =
-    messageStatus === 'working'
-      ? 'running'
-      : messageStatus === 'cancelled'
-        ? 'stopped'
+  const activities = message.turnRuntime?.activities ?? [];
+  let durationMs = 0;
+  let reasoningRunning = false;
+  for (const entry of activities) {
+    if (entry.kind !== 'reasoning') continue;
+    if (entry.phase === 'running') reasoningRunning = true;
+    const span = (entry.endedAt ?? 0) - (entry.startedAt ?? 0);
+    if (span > 0) durationMs += span;
+  }
+  const text = message.reasoningContent?.trim() ? message.reasoningContent : '';
+  /* Live while a reasoning interval is open, or while a working turn has
+   * reasoning but no visible prose yet (older streams lack timed entries). */
+  const live =
+    messageStatus === 'working' &&
+    (reasoningRunning || (Boolean(message.reasoningActive || text) && !textOf(message).trim()));
+  if (!text && !live) return undefined;
+  return {
+    type: 'data',
+    name: 'turn-activity',
+    id: 'activity:thinking',
+    data: {
+      kind: 'thinking',
+      phase: live
+        ? 'running'
         : messageStatus === 'failed'
           ? 'failed'
-          : 'done';
-  const activityId = (entry: TurnActivityView, index: number) => 'activity:' + (entry.id || index);
-  const knownReasoning = activities.some(
-    (entry) =>
-      entry.kind === 'reasoning' || (entry.kind === 'reasoning_summary' && entry.text?.trim()),
-  );
-
-  // The terminal retrospective can repeat, shorten or replace a richer
-  // activity with a generic count. Use it only on older, activity-less turns.
-  const hasSummary = activities.some(
-    (entry) => entry.kind === 'reasoning_summary' && entry.text?.trim(),
-  );
-  const retrospective = !hasSummary ? message.summary?.trim() : undefined;
-  const generic =
-    /^(?:Analysis complete|已完成分析|Ran \d+ tool actions?.*|执行了 \d+ 项工具操作.*)$/i;
-  const answered =
-    settled === 'done' && !hasSummary && (!retrospective || generic.test(retrospective));
-  const prose = answered ? textOf(message).trim() : '';
-  const outline =
-    prose &&
-    (message.reasoningContent?.trim() ||
-      knownReasoning ||
-      (!visibleTools.size && prose.length > 80))
-      ? publicAnswerOutline(prose)
-      : '';
-  // Don't manufacture a trailing step that only repeats a short tool reply.
-  const derived =
-    outline && (outline !== prose || (!retrospective && !visibleTools.size)) ? outline : '';
-  const completionSummary = derived || retrospective;
-  if (
-    completionSummary ||
-    (!knownReasoning &&
-      !visibleTools.size &&
-      (message.reasoningActive || message.reasoningContent?.trim()))
-  ) {
-    initial.push({
-      type: 'data',
-      name: 'turn-activity',
-      id: 'activity:reasoning',
-      data: {
-        kind: 'reasoning',
-        phase:
-          settled === 'running' && (visibleTools.size || textOf(message).trim()) ? 'done' : settled,
-        summary: completionSummary,
-        ...(derived && { summarySource: 'answer' as const }),
-      },
-    });
-  }
-
-  /* Consecutive thought intervals are one stage of work. Without this a turn
-     that thinks between tools, or after its prose, prints a column of
-     near-identical rows that each say nothing on their own. */
-  const pushObservation = (observation: TurnObservationPart) => {
-    const last = pending[pending.length - 1];
-    if (
-      last &&
-      !last.data.summary?.trim() &&
-      !observation.data.summary?.trim() &&
-      last.data.kind === 'reasoning' &&
-      observation.data.kind === 'reasoning' &&
-      last.data.phase === 'done' &&
-      observation.data.phase === 'done'
-    ) {
-      const total = (last.data.durationMs ?? 0) + (observation.data.durationMs ?? 0);
-      pending[pending.length - 1] = {
-        ...last,
-        data: { ...last.data, durationMs: total > 0 ? total : undefined },
-      };
-      return;
-    }
-    pending.push(observation);
+          : messageStatus === 'cancelled'
+            ? 'stopped'
+            : 'done',
+      ...(durationMs > 0 ? { durationMs } : {}),
+      ...(text ? { text } : {}),
+    },
   };
-
-  activities.forEach((entry, index) => {
-    if (entry.kind === 'tool' && entry.toolCallId && visibleTools.has(entry.toolCallId)) {
-      if (pending.length) beforeTool.set(entry.toolCallId, pending);
-      pending = [];
-      return;
-    }
-    const summary = entry.kind === 'reasoning_summary' ? entry.text?.trim() : undefined;
-    if (entry.kind !== 'reasoning' && entry.kind !== 'synthesis' && !summary) return;
-    const next = activities[index + 1];
-    if (entry.kind === 'reasoning' && next?.kind === 'reasoning_summary' && next.text?.trim())
-      return;
-    const previous = activities[index - 1];
-    const timed = summary && previous?.kind === 'reasoning' ? previous : entry;
-    const duration = (timed.endedAt ?? 0) - (timed.startedAt ?? 0);
-    const phase = entry.phase === 'running' ? settled : (entry.phase ?? 'done');
-    // Brief internal hand-offs convey nothing the answer or its tools don't show.
-    // Keep meaningful public summaries and explicit failed/stopped observations.
-    if (phase === 'done' && !summary && (entry.kind === 'synthesis' || duration < 1000)) return;
-    // A synthesis marker between tools is not a separate live stage worth flashing.
-    if (phase === 'running' && entry.kind === 'synthesis') return;
-    const observation: TurnObservationPart = {
-      type: 'data',
-      name: 'turn-activity',
-      id: activityId(timed, timed === entry ? index : index - 1),
-      data: {
-        kind: entry.kind === 'synthesis' ? 'synthesis' : 'reasoning',
-        phase,
-        summary,
-        ...(summary && entry.summarySource ? { summarySource: entry.summarySource } : {}),
-        durationMs: timed.startedAt != null && duration > 0 ? duration : undefined,
-      },
-    };
-    // Keep public summaries together, including those delivered after the
-    // last tool. A user can inspect them without reopening a tool group.
-    if (summary) initial.push(observation);
-    else pushObservation(observation);
-  });
-
-  if (!visibleTools.size) {
-    initial.push(...pending);
-    pending = [];
-  }
-  return { initial, beforeTool, trailing: pending };
 }
 
 export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
@@ -650,8 +560,8 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     }
   }
   const callIds = calls.map((item, index) => toolId(item) || `${id}-tool-${index}`);
-  const observations = turnObservations(message, new Set(callIds));
-  content.push(...observations.initial);
+  const thinking = thinkingObservation(message);
+  if (thinking) content.push(thinking);
   const placements = toolPlacement(text, calls);
   const order = placements
     .map((offset, index) => ({ offset, index }))
@@ -663,7 +573,6 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     const item = calls[index];
     const tool = record(item);
     const callId = callIds[index]!;
-    content.push(...(observations.beforeTool.get(callId) ?? []));
     let input = tool.draft
       ? { drawing: tool.drawing, exercise: tool.exercise }
       : (tool.input ?? tool.args);
@@ -708,20 +617,6 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     });
   }
   if (cursor < text.length) appendText(cursor, text.length);
-  /* Thought intervals that trail the finished prose report work the reader
-     can no longer act on — the answer is already final. A public summary, a
-     failure or a user-requested stop still belongs to the turn. */
-  const answered = !messageStatus && text.trim().length > 0;
-  content.push(
-    ...(answered
-      ? observations.trailing.filter(
-          (part) =>
-            Boolean(part.data.summary?.trim()) ||
-            part.data.phase === 'failed' ||
-            part.data.phase === 'stopped',
-        )
-      : observations.trailing),
-  );
   const status =
     messageStatus === 'working'
       ? { type: 'running' as const }
@@ -739,8 +634,8 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   );
   if (unambiguous.length) custom.citationParts = unambiguous;
   if (message.feedback === 'up' || message.feedback === 'down') custom.feedback = message.feedback;
-  /* reasoningContent stays server-side: private chain-of-thought is never
-     rendered — the UI shows public reasoning summaries only. */
+  /* reasoningContent renders in the collapsible thinking block; it is never
+     replayed — buildProviderHistory only sends the visible text. */
   if (messageStatus === 'failed' && message.failure) custom.failure = message.failure;
   if (
     (messageStatus === 'failed' || messageStatus === 'cancelled') &&

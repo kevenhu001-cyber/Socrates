@@ -1926,7 +1926,7 @@ test('provider-independent summaries preserve the source, formulas and independe
             rawText:
               '平均速度为 **5 米/秒**。\n\n把 3 千米换算成 3000 米，10 分钟换算成 600 秒。\n\n$$v=\\frac{3000}{600}=5\\,\\mathrm{m/s}$$',
             summary: '已完成分析',
-            reasoningContent: 'do not display private trace',
+            reasoningContent: outline,
             toolCalls: [
               {
                 id: 'speed',
@@ -1970,13 +1970,11 @@ test('provider-independent summaries preserve the source, formulas and independe
   );
   await page.goto('/chat/' + richId);
   const answer = page.locator('[data-message-id="answer"]');
-  const trigger = answer.getByRole('button', { name: /思路摘要/ });
-  await expect(trigger).toContainText('根据回答整理');
+  const trigger = answer.getByRole('button', { name: '思考' });
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.press('Enter');
-  const detail = answer.locator('[data-summary-source="answer"]');
+  const detail = answer.locator('[data-turn-summary]');
   await expect(detail.locator('.katex')).toBeVisible();
-  await expect(answer).not.toContainText('do not display private trace');
   await expect(answer).not.toContainText('已完成分析');
   const code = answer.getByRole('button', { name: /已运行代码/ });
   await expect(code).toHaveAttribute('aria-expanded', 'false');
@@ -1990,11 +1988,11 @@ test('provider-independent summaries preserve the source, formulas and independe
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expectTouchTarget(await trigger.boundingBox());
-  const formulaColor = await answer
+  const formulaColor = await detail
     .locator('.katex')
     .last()
     .evaluate((el) => getComputedStyle(el).color);
-  await expect(answer.locator('p').first()).toHaveCSS('color', formulaColor);
+  await expect(detail.locator('p').first()).toHaveCSS('color', formulaColor);
   await page.screenshot({
     path: testInfo.outputPath('answer-outline-phone.png'),
     animations: 'disabled',
@@ -2002,7 +2000,8 @@ test('provider-independent summaries preserve the source, formulas and independe
   await code.press('Enter');
   await expect(answer.locator('[data-execution-panel]')).toBeVisible();
   await trigger.press('Space');
-  await expect(detail).toBeHidden();
+  await expect(detail.locator('.katex').first()).toBeHidden();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await expect(code).toHaveAttribute('aria-expanded', 'true');
   expect(errors).toEqual([]);
 });
@@ -2039,7 +2038,7 @@ test('settled thinking shows timing and discloses only the public summary', asyn
   const answer = page.getByText('A concise answer.', { exact: true });
   const summary = page.locator('[data-turn-summary]');
   const trigger = summary.getByRole('button', { name: 'Thought for 4.2s' });
-  const details = summary.getByText('Applied the power rule.');
+  const details = summary.getByText('Private provider scratch work.');
   await expect(answer).toBeVisible();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -2050,7 +2049,7 @@ test('settled thinking shows timing and discloses only the public summary', asyn
     await trigger.press('Enter');
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await expect(details).toBeVisible();
-    await expect(page.getByText('Private provider scratch work.')).toHaveCount(0);
+    await expect(page.getByText('Applied the power rule.')).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath(`thinking-summary-${width}.png`),
       animations: 'disabled',

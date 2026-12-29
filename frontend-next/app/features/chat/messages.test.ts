@@ -19,57 +19,38 @@ it('filters historical DSML from assistant prose and follow-ups, preserving user
 });
 
 describe('toThreadMessage reasoning', () => {
-  it('prefers typed summaries over generic retrospectives and separates them from tool output', () => {
+  it('emits the raw reasoning text as a single thinking block before the answer', () => {
     const message = toThreadMessage({
       id: 'replay',
       role: 'assistant',
       rawText: 'Answer.',
-      summary: 'Ran 1 tool action',
+      reasoningContent: 'Check both cases first.',
       toolCalls: [{ id: 'calc', name: 'code_interpreter', output: '42' }],
       turnRuntime: {
         activities: [
+          { kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 1200 },
           { kind: 'tool', toolCallId: 'calc' },
-          { kind: 'reasoning_summary', text: 'Checked both cases.', summarySource: 'answer' },
         ],
       },
     });
     expect(message.content).toMatchObject([
-      { type: 'data', data: { summary: 'Checked both cases.', summarySource: 'answer' } },
+      {
+        type: 'data',
+        name: 'turn-activity',
+        data: { kind: 'thinking', phase: 'done', durationMs: 1200, text: 'Check both cases first.' },
+      },
       { type: 'tool-call' },
       { type: 'text' },
     ]);
   });
 
-  it('recovers a missing summary from published prose only after successful completion', () => {
-    const base = {
-      id: 'legacy',
-      role: 'assistant',
-      rawText: '结果是 20。根据半径计算面积。',
-      reasoningContent: 'private reasoning',
-      summary: '已完成分析',
-    };
-    const message = toThreadMessage(base);
-    expect(JSON.stringify(message.content)).not.toContain('private reasoning');
-    expect(message.content).toContainEqual(
-      expect.objectContaining({
-        data: expect.objectContaining({ summary: '根据半径计算面积。', summarySource: 'answer' }),
-      }),
-    );
-    for (const state of ['cancelled', 'working', 'failed'] as const) {
-      const partial = toThreadMessage({ ...base, summary: null, state });
-      expect(JSON.stringify(partial.content)).not.toContain('summarySource');
-    }
-  });
-
-  const parts = (message: ReturnType<typeof toThreadMessage>) =>
-    Array.isArray(message.content) ? (message.content as readonly { type: string }[]) : [];
-
-  it('signals live reasoning without passing private text to the UI', () => {
+  it('reports a live thinking phase while the turn is still working', () => {
     const message = toThreadMessage({
       id: 'assistant-live',
       role: 'assistant',
       rawText: '',
       reasoningContent: 'Comparing the two approaches.',
+      reasoningActive: true,
       state: 'working',
     });
 
@@ -77,57 +58,59 @@ describe('toThreadMessage reasoning', () => {
       {
         type: 'data',
         name: 'turn-activity',
-        id: 'activity:reasoning',
-        data: { kind: 'reasoning', phase: 'running' },
+        id: 'activity:thinking',
+        data: {
+          kind: 'thinking',
+          phase: 'running',
+          text: 'Comparing the two approaches.',
+        },
       },
     ]);
   });
 
-  it('prefers the public turn summary once it is available', () => {
+  it('settles the thinking phase once prose or tools are visible', () => {
     const message = toThreadMessage({
-      id: 'assistant-complete',
+      id: 'assistant-streaming',
       role: 'assistant',
-      rawText: 'Done.',
-      reasoningContent: 'Private chain-of-thought text.',
-      summary: 'Compared the two approaches.',
+      rawText: 'Partial answer…',
+      reasoningContent: 'Compared the two approaches.',
+      reasoningActive: true,
+      state: 'working',
     });
 
-    expect(message.content).toEqual([
-      {
-        type: 'data',
-        name: 'turn-activity',
-        id: 'activity:reasoning',
-        data: { kind: 'reasoning', phase: 'done', summary: 'Compared the two approaches.' },
-      },
-      { type: 'text', text: 'Done.' },
-    ]);
-  });
-
-  it('keeps the completion summary when reasoning intervals exist', () => {
-    const message = toThreadMessage({
-      id: 'assistant-timed-summary',
-      role: 'assistant',
-      rawText: 'Done.',
-      summary: 'Analysis complete',
-      turnRuntime: {
-        activities: [{ kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 2000 }],
-      },
-    });
-
-    expect(message.content).toContainEqual({
+    expect(message.content[0]).toMatchObject({
       type: 'data',
-      name: 'turn-activity',
-      id: 'activity:reasoning',
-      data: { kind: 'reasoning', phase: 'done', summary: 'Analysis complete' },
+      data: { kind: 'thinking', phase: 'done' },
     });
   });
 
-  it('merges consecutive thought intervals into one row', () => {
+  it('signals live reasoning from an open interval even before text lands', () => {
     const message = toThreadMessage({
-      id: 'assistant-thinking',
+      id: 'assistant-pending',
       role: 'assistant',
       rawText: '',
       state: 'working',
+      turnRuntime: {
+        activities: [{ kind: 'reasoning', phase: 'running', startedAt: 0 }],
+      },
+    });
+
+    expect(message.content).toEqual([
+      {
+        type: 'data',
+        name: 'turn-activity',
+        id: 'activity:thinking',
+        data: { kind: 'thinking', phase: 'running' },
+      },
+    ]);
+  });
+
+  it('sums consecutive reasoning intervals into one duration', () => {
+    const message = toThreadMessage({
+      id: 'assistant-thinking',
+      role: 'assistant',
+      rawText: 'Done.',
+      reasoningContent: 'Thought.',
       turnRuntime: {
         activities: [
           { kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 2000 },
@@ -136,58 +119,51 @@ describe('toThreadMessage reasoning', () => {
       },
     });
 
-    expect(message.content).toEqual([
-      {
-        type: 'data',
-        name: 'turn-activity',
-        id: 'activity:0',
-        data: { kind: 'reasoning', phase: 'done', durationMs: 3500 },
-      },
-    ]);
+    expect(message.content[0]).toMatchObject({
+      type: 'data',
+      data: { kind: 'thinking', phase: 'done', durationMs: 3500, text: 'Thought.' },
+    });
   });
 
-  it('drops thought intervals that trail a finished answer', () => {
+  it('emits no thinking block when there is no reasoning text', () => {
     const message = toThreadMessage({
       id: 'assistant-answered',
       role: 'assistant',
       rawText: '答案。',
-      toolCalls: [{ id: 'lookup', name: 'web_search', textOffset: 0 }],
-      turnRuntime: {
-        activities: [{ kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 4000 }],
-      },
-    });
-
-    expect(parts(message).some((part) => part.type === 'data')).toBe(false);
-  });
-
-  it('keeps a public summary and an unresolved outcome that trail the answer', () => {
-    const message = toThreadMessage({
-      id: 'assistant-summary',
-      role: 'assistant',
-      rawText: '答案。',
+      summary: 'Ran 1 tool action',
       toolCalls: [{ id: 'lookup', name: 'web_search', textOffset: 0 }],
       turnRuntime: {
         activities: [
+          { kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 4000 },
           { kind: 'reasoning_summary', phase: 'done', text: 'Checked the release notes.' },
-          { kind: 'reasoning', phase: 'failed', startedAt: 0, endedAt: 4000 },
         ],
       },
     });
 
-    expect(parts(message).filter((part) => part.type === 'data')).toEqual([
-      {
-        type: 'data',
-        name: 'turn-activity',
-        id: 'activity:0',
-        data: { kind: 'reasoning', phase: 'done', summary: 'Checked the release notes.' },
+    const parts = Array.isArray(message.content) ? message.content : [];
+    expect(parts.some((part) => part.type === 'data')).toBe(false);
+  });
+
+  it('marks interrupted or failed reasoning on the thinking block', () => {
+    const base = {
+      id: 'assistant-cut',
+      role: 'assistant',
+      rawText: '',
+      reasoningContent: 'Half-formed thought.',
+      turnRuntime: {
+        activities: [{ kind: 'reasoning', phase: 'failed', startedAt: 0, endedAt: 500 }],
       },
-      {
+    };
+    for (const [state, phase] of [
+      ['cancelled', 'stopped'],
+      ['failed', 'failed'],
+    ] as const) {
+      const message = toThreadMessage({ ...base, state });
+      expect(message.content[0]).toMatchObject({
         type: 'data',
-        name: 'turn-activity',
-        id: 'activity:1',
-        data: { kind: 'reasoning', phase: 'failed', durationMs: 4000 },
-      },
-    ]);
+        data: { kind: 'thinking', phase, durationMs: 500 },
+      });
+    }
   });
 });
 

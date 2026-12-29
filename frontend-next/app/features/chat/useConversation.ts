@@ -372,12 +372,14 @@ export function useConversation({
           offset = rawText.length;
           paint.queue('rawText', rawText);
         },
-        // Private deltas change no visible text. Publish the presence
-        // signal once and let the transport own the accumulated value.
-        onReasoning: (delta) => {
-          if (reasoningActive || !delta.trim()) return;
-          reasoningActive = true;
-          publish(id, { reasoningActive });
+        // The reasoning text streams into the thinking panel through the same
+        // smoothed paint channel as the answer; the transport accumulates it.
+        onReasoning: (delta, fullReasoning) => {
+          if (!reasoningActive && delta.trim()) {
+            reasoningActive = true;
+            publish(id, { reasoningActive });
+          }
+          if (fullReasoning) paint.queue('reasoningContent', fullReasoning);
         },
         onTurnSummary: ({ summary }) => publish(id, { summary }),
         onTurnRuntime: (turnRuntime) => publish(id, { turnRuntime }),
