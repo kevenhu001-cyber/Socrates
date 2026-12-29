@@ -144,6 +144,31 @@
     color: var(--accent);
     --button-fg: var(--accent);
   }
+  .mobileThreadBar:has(.mobileThreadTitleButton) {
+    gap: 0;
+  }
+  .mobileThreadBar .mobileThreadTitleButton {
+    margin: 0;
+    padding-inline: 0.25rem;
+    min-height: var(--sc-control-touch);
+  }
+  .mobileThreadBar:has(.mobileThreadTitleButton) button.mobileIconButton {
+    width: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    --button-bg: var(--background-secondary);
+    --button-fg: var(--foreground);
+    color: var(--foreground);
+  }
+  .threadNewChat:has(+ .mobileShareButton) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .threadNewChat + .mobileShareButton {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
   .mobileThreadBar button.mobileShareButton {
     color: var(--foreground);
     --button-fg: var(--foreground);

@@ -1160,6 +1160,38 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   expect(errors).toEqual([]);
 });
 
+test('phone conversation keeps controls compact around a multiline draft', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await fixture(page);
+  await page.goto(`/chat/${richId}`);
+  const input = page.getByRole('textbox', { name: 'Follow up' });
+  const composer = page.locator('[data-composer-root]');
+  await expect(input).toBeVisible();
+  const resting = await composer.boundingBox();
+  expect(resting!.height).toBeLessThanOrEqual(56);
+  for (const button of await page.locator('[data-thread-actions] button:visible, [data-composer-root] button:visible').all()) {
+    expectTouchTarget(await button.boundingBox());
+  }
+  await input.focus();
+  const picker = composer.getByRole('button', { name: /Reasoning effort:/ });
+  await expect(picker).toBeVisible();
+  expectTouchTarget(await picker.boundingBox());
+  await picker.click();
+  await expect(page.locator('[data-slot="model-selector"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await input.fill('First line\nSecond line');
+  await expect(composer).toHaveAttribute('data-layout', 'stacked');
+  await expect(input).toHaveValue('First line\nSecond line');
+  await input.fill('Short');
+  await expect(composer).not.toHaveAttribute('data-layout');
+  await expect(input).toBeFocused();
+  await expect(picker).toBeVisible();
+  await input.blur();
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(resting!.height);
+  await expect(input).toHaveValue('Short');
+});
+
 test('mobile chrome keeps the title clear and the reading surface quiet', async ({
   page,
 }, testInfo) => {
@@ -5257,6 +5289,46 @@ test('desktop model entry sits in the message box and opens the slider below', a
   expect(errors).toEqual([]);
 });
 
+test('narrow model drawer scrolls choices without moving Done', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await fixture(page);
+  await page.route('**/api/v2/api-keys', (route) =>
+    route.fulfill({
+      json: {
+        providers: Array.from({ length: 18 }, (_, i) => ({
+          id: `model-${i}`,
+          label: `Study model ${i}`,
+          hasKey: true,
+        })),
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const input = page.getByRole('textbox', { name: 'Follow up' });
+  await input.fill('A saved draft');
+  const trigger = page.getByRole('button', { name: /Reasoning effort:/ });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Select model' });
+  const done = dialog.getByRole('button', { name: 'Done' });
+  const last = dialog.getByRole('button', { name: 'Study model 17', exact: true });
+  await expect(last).toBeAttached();
+  await expect(done).toBeInViewport();
+  const list = dialog.getByRole('group', { name: 'Model selection' });
+  expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  expect((await dialog.boundingBox())!.height).toBeLessThanOrEqual(410);
+  await last.scrollIntoViewIfNeeded();
+  const top = (await done.boundingBox())!.y;
+  await last.click();
+  await expect(last).toHaveAttribute('aria-pressed', 'true');
+  await list.evaluate((el) => { el.scrollTop = 0; });
+  expect((await done.boundingBox())!.y).toBeCloseTo(top, 0);
+  await done.click();
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toContainText('Study model 17');
+  await expect(input).toHaveValue('A saved draft');
+});
+
 test('mobile reasoning and model picker uses the configured models', async ({ page }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
   await page.setViewportSize({ width: 390, height: 769 });
@@ -5282,7 +5354,20 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await expect(trigger).toBeVisible();
   await input.fill('Choose a model');
   await expect(trigger).toBeVisible();
+  await expect(trigger.locator('svg, img')).toHaveCount(0);
   await trigger.click();
+  const sheet = page.getByRole('dialog', { name: 'Select model' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Beagle', pressed: true })).toBeVisible();
+  const study = sheet.getByRole('button', { name: /Study model/ });
+  await expect(study).toBeVisible();
+  expectTouchTarget(await study.boundingBox());
+  expect((await study.boundingBox())!.width).toBeGreaterThanOrEqual(350);
+  expect((await sheet.boundingBox())!.height).toBeLessThan(385);
+  await study.click({ position: { x: 8, y: 22 } });
+  await expect(study).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: testInfo.outputPath('mobile-models.png'), animations: 'disabled' });
+  await sheet.getByRole('button', { name: /Reasoning effort/ }).click();
   await expect(effortGroup(page)).toBeVisible();
   await expect(effortLevel(page, 'Auto')).toBeFocused();
   await expect(effortLevel(page, 'Auto')).toBeChecked();
@@ -5291,30 +5376,20 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await page.keyboard.press('ArrowRight');
   await expect(effortLevel(page, 'Balanced')).toBeChecked();
   await expect(page.getByRole('switch', { name: 'Fast response' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Model selection: Beagle', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Beagle', pressed: true })).toBeVisible();
-  const study = page.getByRole('button', { name: /Study model/ });
-  await expect(study).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('mobile-models.png'), animations: 'disabled' });
-  await study.click();
-  /* Choosing a model returns to the effort card so the level can be adjusted. */
-  await expect(effortGroup(page)).toBeVisible();
-  await expect(effortLevel(page, 'Balanced')).toBeFocused();
+  await page.getByRole('button', { name: 'Model selection: Study model', exact: true }).click();
+  await expect(study).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toBeHidden();
   const mediumTrigger = page.getByRole('button', { name: /Reasoning effort: Balanced/ });
-  await expect(mediumTrigger).toHaveCount(1);
-  await page.keyboard.press('Escape');
   await expect(mediumTrigger).toBeFocused();
   await expect(mediumTrigger.getByText('Study model', { exact: true })).toBeVisible();
-  await expect(effortGroup(page)).toBeHidden();
-  /* Reopen under reduced motion: no transition, but the popover must still
-     return focus to the collapsed trigger. */
+  await expect(input).toHaveValue('Choose a model');
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await mediumTrigger.click();
-  await page.getByRole('button', { name: 'Model selection: Study model', exact: true }).click();
-  await expect(page.getByRole('button', { name: /Study model/, pressed: true })).toBeVisible();
+  await expect(study).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(mediumTrigger).toBeFocused();
-  await expect(effortGroup(page)).toBeHidden();
+  await expect(sheet).toBeHidden();
   await page.route('**/api/v2/chat/stream', async (route) => {
     const body = route.request().postDataJSON();
     expect(body.providerId).toBe('test-provider');
@@ -6378,6 +6453,7 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
 });
 
 test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) => {
+  await seedMediumEffort(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   const { errors, request } = await fixture(page, undefined, richId);
@@ -6573,7 +6649,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await slider.press('ArrowRight');
   await expect(slider).toBeFocused();
   await expect(figure.getByText('Amplitude 2')).toBeVisible();
-  await expect(explorerSurface.getByRole('button', { name: 'Reset values' })).toBeEnabled();
+  await expect(explorerSurface.getByRole('button', { name: 'Reset interactive result' })).toBeEnabled();
   expect(await oldSvg!.evaluate((node) => node.isConnected)).toBe(true);
   await figure.evaluate((node) => node.scrollIntoView({ block: 'center' }));
   await page.screenshot({
@@ -6603,7 +6679,6 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await expect(overviewTab).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Nested assumptions copy', { exact: true })).not.toBeVisible();
 
-  await chooseMediumEffort(page);
   const composer = page.getByRole('textbox', { name: 'Follow up' });
   await composer.fill('What did I change?');
   await page.getByRole('button', { name: 'Send message' }).click();
@@ -6659,6 +6734,8 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   const quiz = page.locator('[data-learn-kind="quiz"]');
   await expect(quiz).toBeVisible();
   const answer = quiz.getByRole('button', { name: /Three/ });
+  expectTouchTarget(await answer.boundingBox());
+  expect((await answer.boundingBox())!.width).toBeLessThan((await quiz.boundingBox())!.width);
   await answer.press('Space');
   await expect(answer).toHaveAttribute('aria-pressed', 'true');
   await expect(answer).toHaveCSS('border-top-width', '0px');

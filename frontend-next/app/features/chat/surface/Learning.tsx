@@ -262,14 +262,9 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
         })}
       </fieldset>
       {!answered && (key.length > 0 || multi) && (
-        <div
-          className={['flex items-center flex-wrap', styles.surfaceLearnActions]
-            .filter(Boolean)
-            .join(' ')}
-          style={{ gap: 6 }}
-        >
+        <div className={styles.surfaceLearnActions}>
           <HeroButton
-            variant="secondary"
+            variant="primary"
             size="sm"
             className={styles.surfaceLearnAction}
             isDisabled={!state.selected.length}

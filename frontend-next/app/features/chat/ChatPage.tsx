@@ -405,18 +405,6 @@ function ThreadHeader({
           {title}
         </Typography.Heading>
         <div className={styles.mobileThreadBar} data-thread-actions>
-          <IconButton
-            className={`${styles.threadNewChat} ${styles.mobileIconButton}`}
-            label={newChatLabel}
-            tooltip={newChatLabel}
-            onClick={() => {
-              void Promise.resolve(
-                navigate('/', { state: { newDraft: true }, viewTransition: true }),
-              );
-            }}
-          >
-            <NewChatIcon size={20} />
-          </IconButton>
           <Menu position="bottom-start" width={244}>
             <Menu.Target>
               <button
@@ -459,6 +447,18 @@ function ThreadHeader({
             </Menu.Dropdown>
           </Menu>
           <span className={styles.mobileThreadSpacer} aria-hidden />
+          <IconButton
+            className={`${styles.threadNewChat} ${styles.mobileIconButton}`}
+            label={newChatLabel}
+            tooltip={newChatLabel}
+            onClick={() => {
+              void Promise.resolve(
+                navigate('/', { state: { newDraft: true }, viewTransition: true }),
+              );
+            }}
+          >
+            <NewChatIcon size={20} />
+          </IconButton>
           {showShare && (
             <IconButton
               className={`${styles.mobileIconButton} ${styles.mobileShareButton}`}

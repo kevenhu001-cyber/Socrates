@@ -1,4 +1,4 @@
-import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Drawer } from '../../ui/Drawer';
 import { Link as HeroLink } from '@heroui/react/link';
 import { Button, Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
@@ -10,21 +10,12 @@ import { ToggleButton } from '@heroui/react/toggle-button';
 import { ToggleButtonGroup } from '@heroui/react/toggle-button-group';
 
 import { useQuery } from '@tanstack/react-query';
-import { ProviderMark } from '../../ui/ProviderMark';
-import { useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useCallback, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { shouldReduceMotion } from '../../lib/motionPreference';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import {
-  ChevronDownIcon,
-  ChevronRightIcon,
-  CheckIcon,
-  GearIcon,
-  ImageIcon,
-  SearchIcon,
-  ThinkingIcon,
-} from '../../ui/icons';
+import { CheckIcon } from '../../ui/icons';
 import styles from './chat.module.css';
 import menuStyles from './composerMenus.module.css';
 import composerUi from './composerUi.module.css';
@@ -179,7 +170,6 @@ function ModelChoices({
           value={query}
           aria-label={searchLabel}
           placeholder={searchLabel}
-          leftSection={<SearchIcon size={16} />}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
       )}
@@ -219,7 +209,6 @@ function ModelChoices({
                 </span>
                 {item.isMultimodal && (
                   <span title={visionLabel}>
-                    <ImageIcon size={15} />
                     <span className="sr-only">{visionLabel}</span>
                   </span>
                 )}
@@ -483,11 +472,26 @@ function ModelPicker({
   const withEffort = entry !== 'exam';
   const header = entry === 'header';
   const above = mobile && !header || (composer && docked);
-  const initialView: PickerView = composer ? 'effort' : 'model';
+  const initialView: PickerView = composer && !mobile ? 'effort' : 'model';
   const [view, setView] = useState<PickerView>(initialView);
   const [opened, setOpened] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const [drawerMounted, setDrawerMounted] = useState(false);
+  const drawerPanel = useCallback((node: HTMLDivElement | null) => {
+    panel.current = node;
+    if (node) {
+      setDrawerMounted(true);
+      return;
+    }
+    // The compact composer hides the trigger when it loses focus. Keep it
+    // expanded until the drawer has released its focus scope.
+    requestAnimationFrame(() => {
+      if (panel.current) return;
+      trigger.current?.focus({ preventScroll: true });
+      setDrawerMounted(false);
+    });
+  }, []);
   const [offset, setOffset] = useState({ mainAxis: 6, crossAxis: 0 });
   const activeEffort = effortOptionId(reasoning, speed);
   const activeEffortIndex = effortOptions.findIndex((option) => option.id === activeEffort);
@@ -498,8 +502,8 @@ function ModelPicker({
   const modelTitle = model ? modelName(model) : t({ en: 'Choose a model', zh: '选择模型' });
 
   function toggle(next: boolean) {
-    if (next) {
-      setView(initialView);
+    if (next) setView(initialView);
+    if (next && !mobile) {
       // Clear the entire field, including a multiline draft above the trigger.
       const element = trigger.current;
       const button = element?.getBoundingClientRect();
@@ -528,7 +532,7 @@ function ModelPicker({
 
   function closeToTrigger() {
     setOpened(false);
-    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+    if (!mobile) requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   }
 
   function show(next: PickerView) {
@@ -603,6 +607,90 @@ function ModelPicker({
   if (header) position = 'bottom-start';
   else if (above) position = 'top-start';
   else if (entry === 'composer') position = 'bottom-start';
+  const pickerTrigger = (
+    <ModelTrigger
+      composer={composer}
+      mobile={mobile}
+      header={header}
+      pending={pending}
+      model={model}
+      modelTitle={modelTitle}
+      triggerEffort={effort}
+      triggerLabel={triggerLabel}
+      triggerTitle={triggerTitle}
+      selectedModelId={selectedModelId}
+      triggerRef={trigger}
+      onKeyDown={handleTriggerKey}
+      drawerOpen={mobile ? opened || drawerMounted : undefined}
+      onOpen={mobile ? () => toggle(true) : undefined}
+    />
+  );
+  const choices = view === 'model' ? (
+    <ModelViewPanel
+      mobile={mobile}
+      models={models}
+      model={model}
+      pending={pending}
+      loadFailure={loadFailure}
+      withEffort={withEffort}
+      effortLabel={effortLabel}
+      effort={effort}
+      onSelect={(id) => {
+        select(id);
+        if (mobile) return;
+        if (withEffort) show('effort');
+        else closeToTrigger();
+      }}
+      onShowEffort={() => show('effort')}
+      onClose={() => toggle(false)}
+      showMode={header}
+    />
+  ) : (
+    <EffortViewPanel
+      modelLabel={modelLabel}
+      modelTitle={modelTitle}
+      effortLabel={effortLabel}
+      activeEffort={activeEffort}
+      selectedEffort={selectedEffort}
+      triggerTitle={triggerTitle}
+      onShowModel={() => show('model')}
+      onEffortSelect={(next) => applyEffortOption(next, setReasoning, setSpeed)}
+      onKeyDownCapture={handleEffortKey}
+    />
+  );
+
+  if (mobile) {
+    const title = view === 'model' ? t({ en: 'Select model', zh: '选择模型' }) : effortLabel;
+    return (
+      <>
+        {pickerTrigger}
+        <Drawer
+          opened={opened}
+          onClose={closeToTrigger}
+          position="bottom"
+          aria-label={title}
+          withCloseButton={false}
+          classNames={{ content: menuStyles.modelDrawer, body: menuStyles.modelDrawerBody }}
+        >
+          <h2 className={menuStyles.modelDrawerTitle}>{title}</h2>
+          <div
+            ref={drawerPanel}
+            className={menuStyles.modelSettingsPanel}
+            data-slot="model-selector"
+            data-composer-popup
+            data-view={view}
+            data-mobile
+            onKeyDownCapture={handlePanelKey}
+          >
+            {choices}
+          </div>
+          <HeroButton fullWidth variant="primary" onPress={closeToTrigger}>
+            {t({ en: 'Done', zh: '完成' })}
+          </HeroButton>
+        </Drawer>
+      </>
+    );
+  }
   return (
     <Popover
       opened={opened}
@@ -615,20 +703,7 @@ function ModelPicker({
       styles={pickerStyles}
     >
       <Popover.Target>
-        <ModelTrigger
-          composer={composer}
-          mobile={mobile}
-            header={header}
-          pending={pending}
-          model={model}
-          modelTitle={modelTitle}
-          triggerEffort={effort}
-          triggerLabel={triggerLabel}
-          triggerTitle={triggerTitle}
-          selectedModelId={selectedModelId}
-          triggerRef={trigger}
-          onKeyDown={handleTriggerKey}
-        />
+        {pickerTrigger}
       </Popover.Target>
       <Popover.Dropdown
         ref={panel}
@@ -640,38 +715,7 @@ function ModelPicker({
         data-view={view}
         data-mobile={mobile || undefined}
       >
-        {view === 'model' ? (
-          <ModelViewPanel
-            mobile={mobile}
-            models={models}
-            model={model}
-            pending={pending}
-            loadFailure={loadFailure}
-            withEffort={withEffort}
-            effortLabel={effortLabel}
-            effort={effort}
-            onSelect={(id) => {
-              select(id);
-              if (withEffort) show('effort');
-              else closeToTrigger();
-            }}
-            onShowEffort={() => show('effort')}
-            onClose={() => toggle(false)}
-            showMode={header}
-          />
-        ) : (
-          <EffortViewPanel
-            modelLabel={modelLabel}
-            modelTitle={modelTitle}
-            effortLabel={effortLabel}
-            activeEffort={activeEffort}
-            selectedEffort={selectedEffort}
-            triggerTitle={triggerTitle}
-            onShowModel={() => show('model')}
-            onEffortSelect={(next) => applyEffortOption(next, setReasoning, setSpeed)}
-            onKeyDownCapture={handleEffortKey}
-          />
-        )}
+        {choices}
       </Popover.Dropdown>
     </Popover>
   );
@@ -689,6 +733,8 @@ function ModelTrigger({
   triggerTitle,
   selectedModelId,
   triggerRef,
+  drawerOpen,
+  onOpen,
   onKeyDown,
 }: Readonly<{
   composer: boolean;
@@ -702,11 +748,14 @@ function ModelTrigger({
   triggerTitle: string;
   selectedModelId: string | null;
   triggerRef: RefObject<HTMLButtonElement | null>;
+  drawerOpen?: boolean;
+  onOpen?: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }>) {
   const triggerProps = {
     ref: triggerRef,
     'aria-label': triggerLabel,
+    ...(onOpen && { 'aria-haspopup': 'dialog' as const, 'aria-expanded': drawerOpen, onPress: onOpen }),
     onKeyDown,
   };
   if (composer) {
@@ -723,10 +772,8 @@ function ModelTrigger({
         render={(attributes) => <button {...attributes} title={triggerTitle} />}
       >
         <span className={styles.composerModelText}>
-          <ThinkingIcon size={18} aria-hidden />
           <span className={styles.composerModelName}>{modelTitle}</span>
           <span className={styles.composerModelMode}>{triggerEffort}</span>
-          <ChevronDownIcon size={14} aria-hidden className={styles.composerModelChevron} />
         </span>
       </HeroButton>
     );
@@ -739,13 +786,7 @@ function ModelTrigger({
       isPending={pending && !model}
       className={header ? styles.headerModelTrigger : undefined}
     >
-      {pending && !model ? (
-        <HeroSpinner size="sm" color="current" />
-      ) : (
-        !header && model && <ProviderMark providerId={model.providerId} size={17} />
-      )}
       {modelTitle}
-      {<ChevronDownIcon size={14} aria-hidden />}
     </Button>
   );
 }
@@ -801,7 +842,6 @@ function ModelViewPanel({
           <span>{effortLabel}</span>
           <span className={menuStyles.modelMenuTrail}>
             {effort}
-            <ChevronRightIcon size={13} aria-hidden />
           </span>
         </HeroButton>
       )}
@@ -810,7 +850,6 @@ function ModelViewPanel({
         className={menuStyles.modelManageRow}
         onClick={onClose}
       >
-        <GearIcon size={16} aria-hidden />
         {t({ en: 'Manage models', zh: '管理模型' })}
       </HeroLink>
       {showMode && (
@@ -857,7 +896,6 @@ function EffortViewPanel({
         onClick={onShowModel}
       >
         <span className={styles.effortValueLabel}>{modelTitle}</span>
-        <ChevronRightIcon size={12} aria-hidden />
       </HeroButton>
       <div className={styles.effortHeading}>
         <span>{effortLabel}</span>

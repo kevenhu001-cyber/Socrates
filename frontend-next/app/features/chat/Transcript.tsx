@@ -67,7 +67,7 @@ import {
   ReloadIcon,
   ShareIcon,
   StopReadingIcon,
-  ThinkingIcon,
+  ScheduledIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
   TrashIcon,
@@ -629,6 +629,7 @@ const RUNNING_TITLES = {
 } as const;
 
 function glyphForTool(toolName: string, web: boolean, visualTool: boolean): { Glyph: UiIcon } {
+  if (toolName.includes('memory')) return { Glyph: LibraryIcon };
   if (toolName === 'image_search' || toolName === 'generate_image') return { Glyph: ActivityVisualIcon };
   if (toolName === 'web_search') return { Glyph: ActivitySearchIcon };
   if (toolName === 'start_deep_research') return { Glyph: ResearchIcon };
@@ -1303,7 +1304,7 @@ function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
   }, [rawOpen]);
   const icon =
     row.kind === 'thought' ? (
-      <ThinkingIcon size={16} />
+      <ScheduledIcon size={16} />
     ) : mark ? (
       <img
         className={styles.toolMark}
@@ -1503,6 +1504,7 @@ function TurnWork() {
           data-turn-disclosure-button
           onClick={toggle}
         >
+          <ScheduledIcon size={16} aria-hidden />
           <span className={activityStyles.workDisclosureLabel}>{label}</span>
           <ThreadDisclosureIcon className={activityStyles.workChevron} data-open={open || undefined} size={16} />
         </button>

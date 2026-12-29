@@ -210,7 +210,7 @@ function ButtonView({ props }: ComponentRenderProps) {
               : 'tertiary';
   return (
     <Button
-      size={props.size === 'sm' ? 'sm' : props.size === 'lg' ? 'lg' : 'md'}
+      size={props.size === 'md' || props.size === 'lg' ? props.size : 'sm'}
       variant={variant}
       className={styles.openUiButton}
       data-tone={props.color === 'danger' || props.color === 'success' ? props.color : undefined}
@@ -605,7 +605,7 @@ function layout(name: 'Col' | 'Row' | 'Box' | 'Card') {
         data-row={horizontal || undefined}
         style={{
           flexDirection: horizontal ? 'row' : 'column',
-          gap: space(props.gap) ?? (horizontal ? 8 : 12),
+          gap: space(props.gap) ?? (horizontal ? 6 : 8),
           alignItems: align,
           justifyContent: justify,
           flexWrap: horizontal && props.wrap !== false ? 'wrap' : undefined,

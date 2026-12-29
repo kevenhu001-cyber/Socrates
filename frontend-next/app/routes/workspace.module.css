@@ -1581,6 +1581,14 @@ html[data-show-grid='true'] .main {
     color: inherit;
     border-radius: 50%;
   }
+  .shell[data-phone-chat] .header[data-chat-header][data-thread] .chromeButton {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    background: var(--background-secondary);
+    color: var(--foreground);
+  }
   .shell[data-phone-chat] .headerSlot > button svg {
     width: 20px;
     height: 20px;
