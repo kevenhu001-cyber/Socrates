@@ -2801,26 +2801,14 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .message[data-author='user'][data-fresh] .userMessage {
-    transform-origin: bottom right;
-    animation: fresh-user-in 240ms var(--ease-out-quart, ease-out) both;
-  }
-  .message[data-author='assistant'][data-fresh] .assistantMessage {
-    animation: fresh-assistant-in 260ms var(--ease-out-quart, ease-out) both;
+    animation: fresh-user-in 200ms var(--ease-out-quart);
   }
 }
 
 @keyframes fresh-user-in {
   from {
-    opacity: 0;
-    translate: 0 8px;
-    scale: 0.975;
-  }
-}
-
-@keyframes fresh-assistant-in {
-  from {
-    opacity: 0;
-    translate: 0 6px;
+    opacity: 0.5;
+    translate: 0 var(--sc-enter-rise);
   }
 }
 

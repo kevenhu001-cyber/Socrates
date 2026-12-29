@@ -484,6 +484,7 @@ function ThreadHeader({
           className={['flex items-center', styles.threadActions].filter(Boolean).join(' ')}
           style={{ gap: 8, flexWrap: 'nowrap' }}
         >
+          {workspaceButton}
           <IconButton
             label={incognitoLabel}
             tooltip={incognitoLabel}

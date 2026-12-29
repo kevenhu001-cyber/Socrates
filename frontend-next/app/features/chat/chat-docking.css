@@ -71,7 +71,7 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 50%;
-  translate: 50% calc(-100% - 1rem);
+  translate: 50% calc(-100% - var(--latest-gap, 1rem));
   z-index: calc(var(--sc-z-header) + var(--sc-z-sticky));
   width: 32px;
   min-width: 32px;
@@ -85,7 +85,7 @@
   --button-bg-hover: var(--fill-hover);
   transition:
     opacity 150ms var(--ease-out),
-    transform 250ms var(--ease-smooth),
+    translate 180ms var(--ease-out-fluid),
     background-color 100ms var(--ease-out),
     box-shadow 100ms var(--ease-out);
 }
@@ -93,7 +93,12 @@ button.scrollToBottom svg {
   width: 20px;
   height: 20px;
 }
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .scrollToBottom[data-disabled] {
+    translate: 50% calc(-100% - var(--latest-gap, 1rem) + 6px);
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .scrollToBottom {
     transition: none;
   }
@@ -101,7 +106,7 @@ button.scrollToBottom svg {
 
 @media (max-width: 47.999em), (pointer: coarse) {
   .scrollToBottom {
-    translate: 50% calc(-100% - 0.75rem);
+    --latest-gap: 0.75rem;
     width: var(--sc-control-touch);
     min-width: var(--sc-control-touch);
     height: var(--sc-control-touch);

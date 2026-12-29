@@ -112,9 +112,10 @@ h3 {
 }
 
 ::highlight(socrates-next-find-active) {
-  background-color: color-mix(in srgb, var(--focus) 48%, transparent);
+  background-color: var(--foreground);
+  color: var(--background);
   text-decoration: underline;
-  text-decoration-color: var(--focus);
+  text-decoration-color: currentColor;
   text-decoration-thickness: 2px;
 }
 
@@ -126,9 +127,10 @@ mark[data-find-mark] {
 }
 
 mark[data-find-mark][data-find-active='1'] {
-  background-color: color-mix(in srgb, var(--focus) 48%, transparent);
+  background-color: var(--foreground);
+  color: var(--background);
   text-decoration: underline;
-  text-decoration-color: var(--focus);
+  text-decoration-color: currentColor;
   text-decoration-thickness: 2px;
 }
 

@@ -30,17 +30,18 @@
    of the transcript without a full-width chrome strip. */
 .findBar {
   position: sticky;
-  inset-block-start: 0;
+  /* The scrollport already reserves the header in its top padding. */
+  inset-block-start: 0.25rem;
   z-index: var(--sc-z-sticky);
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  width: fit-content;
-  max-width: calc(100% - 1rem);
+  width: min(24rem, 100%);
+  box-sizing: border-box;
   margin-inline-start: auto;
   margin-block: 0.375rem 0;
   padding: 0.25rem 0.25rem 0.25rem 0.7rem;
-  border: 0;
+  border: 1px solid var(--border);
   border-radius: 999px;
   box-shadow: var(--overlay-shadow);
   --chat-glass-base: var(--surface);
@@ -49,12 +50,13 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .findBar {
-    animation: find-in 150ms var(--ease-out);
+    animation: find-in 180ms var(--ease-out-fluid);
   }
 }
 
 @keyframes find-in {
   from {
+    translate: 0 -4px;
     opacity: 0;
   }
 }
@@ -84,7 +86,7 @@
 
 .findCount {
   flex: none;
-  max-width: 9rem;
+  max-width: min(9rem, 30%);
   overflow: hidden;
   color: var(--muted);
   text-align: end;
@@ -520,7 +522,7 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .message[data-author='assistant']
     .markdown[aria-busy='true']
-    > :where(p, h1, h2, h3, h4, h5, h6, blockquote):last-child,
+    > :where(p, h1, h2, h3, h4, h5, h6, blockquote, pre, table, div):last-child,
   .message[data-author='assistant']
     .markdown[aria-busy='true']
     > :where(ol, ul):last-child
@@ -532,7 +534,7 @@
   .message[data-author='assistant']
     .markdown[aria-busy='true']
     > :is(p, h1, h2, h3):last-child::after {
-    animation: stream-caret-pulse 1.5s var(--ease-in-out) infinite;
+    animation: stream-caret-pulse 1.35s var(--ease-in-out) infinite;
   }
 }
 @keyframes stream-caret-pulse {
@@ -549,7 +551,7 @@
 
 @keyframes stream-block-in {
   from {
-    opacity: 0.35;
+    opacity: 0.55;
   }
   to {
     opacity: 1;
@@ -567,7 +569,11 @@
   background: currentColor;
   opacity: 0;
   transform-origin: center;
-  transition: opacity 180ms var(--ease-out-quart, ease-out);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after {
+    transition: opacity 150ms var(--ease-out-quart);
+  }
 }
 .message[data-author='assistant']
   .markdown[aria-busy='true']

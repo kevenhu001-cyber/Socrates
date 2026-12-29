@@ -211,10 +211,6 @@
   scroll-padding-block-end: 0;
 }
 
-.viewport .findBar {
-  inset-block-start: var(--chat-overlap);
-}
-
 .viewport[data-empty] {
   justify-content: safe center;
   gap: 0;

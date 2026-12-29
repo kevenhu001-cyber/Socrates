@@ -1,5 +1,5 @@
 /* Canvas side panel: the chat frame is a two-track grid whose second track
-   animates 0fr → a share of the width, so opening the canvas pushes the
+   animates from zero to a share of the width, so opening the canvas pushes the
    transcript instead of covering it. File previews are separate full-screen
    reading surfaces and no longer participate in these side-panel tracks. */
 .chatFrame {
@@ -15,9 +15,10 @@
   box-shadow: inset 0 -1px var(--separator);
 }
 .chatFrame[data-canvas='workspace-expanded'] {
-  grid-template-columns: minmax(0, 0px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 100%);
 }
 .chatFrame[data-canvas='workspace-expanded'] .thread {
+  opacity: 0;
   visibility: hidden;
 }
 .chatFrame[data-canvas='draft'] {
@@ -61,10 +62,23 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .chatFrame {
-    transition: grid-template-columns 260ms var(--ease-out-quart);
+    transition: grid-template-columns 240ms var(--ease-out-quart);
+  }
+  .chatFrame .thread {
+    transition: opacity 160ms var(--ease-out-quart);
+  }
+  .chatFrame[data-canvas='workspace-expanded'] .thread {
+    transition: opacity 100ms var(--ease-out), visibility 100ms;
   }
   .canvasTrack[inert] {
-    transition: visibility 260ms;
+    transition: visibility 240ms;
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .chatFrame,
+  .chatFrame .thread,
+  .canvasTrack {
+    transition: none;
   }
 }
 @media (max-width: 47.999em) {
@@ -137,10 +151,6 @@
   .message[data-fresh] .markdown :global(.katex),
   .message[data-fresh] .surface {
     animation: rich-content-in 240ms var(--ease-out-quart, ease-out);
-  }
-  .message[data-running] .markdown > :where(pre, table, div) {
-    animation: stream-block-in 220ms var(--ease-out-quart, ease-out);
-    transform-origin: left top;
   }
 }
 

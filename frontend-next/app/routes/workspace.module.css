@@ -8,7 +8,6 @@
   .shell:not([data-settings-shell]) {
     display: grid;
     grid-template-columns: var(--sc-rail-width) minmax(0, 1fr);
-    transition: grid-template-columns 200ms var(--ease-out);
   }
 
   .shell[data-rail-collapsed]:not([data-settings-shell]) {
@@ -138,8 +137,30 @@ html[data-show-grid='true'] .main {
   background: var(--background);
   inset-block: 0;
   height: 100dvh;
-  /* Match the AppShell content offset when the rail changes width. */
-  transition: width 200ms var(--ease-out, ease-out);
+  min-width: 0;
+  overflow: clip;
+}
+
+/* Reveal the directory at its final measure so labels and dates do not
+   repeatedly reflow while the grid moves. Keep the toggle at the rail edge. */
+@media (min-width: 48em) {
+  .rail .nav:not([data-collapsed]) :is(.navRows, .navScroll, .navFooter) {
+    width: var(--sc-rail-width);
+  }
+  .rail .nav[data-collapsed] .navHeader {
+    width: var(--sc-rail-collapsed);
+  }
+}
+@media (min-width: 48em) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .shell:not([data-settings-shell]) {
+    transition: grid-template-columns 220ms var(--ease-out-quart);
+  }
+  .rail .navScroll {
+    transition: opacity 160ms var(--ease-out-quart);
+    @starting-style {
+      opacity: 0;
+    }
+  }
 }
 
 .navLink[aria-current='page'], .navLink[data-active] {
@@ -854,6 +875,23 @@ html[data-show-grid='true'] .main {
 
 .nav[data-collapsed] [data-rail-toggle] {
   cursor: e-resize;
+  display: grid;
+  place-items: center;
+}
+.nav[data-collapsed] [data-rail-toggle] > :is(svg, [data-brand-mark]) {
+  grid-area: 1 / 1;
+}
+.nav[data-collapsed] [data-rail-toggle] > svg,
+.nav[data-collapsed]:is(:hover, :has([data-rail-toggle]:focus-visible)) [data-brand-mark] {
+  opacity: 0;
+}
+.nav[data-collapsed]:is(:hover, :has([data-rail-toggle]:focus-visible)) [data-rail-toggle] > svg {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .nav[data-collapsed] [data-rail-toggle] > :is(svg, [data-brand-mark]) {
+    transition: opacity 150ms var(--ease-out);
+  }
 }
 
 .nav[data-collapsed] .brand {

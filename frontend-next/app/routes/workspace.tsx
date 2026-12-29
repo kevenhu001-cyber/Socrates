@@ -73,6 +73,7 @@ import { shouldReduceMotion, useMotionSuppressed } from '../lib/motionPreference
 import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
+import { BrandMark } from '../ui/BrandMark';
 import { ActionHint } from '../ui/ActionHint';
 import { LoadingMark } from '../ui/LoadingMark';
 import { Spinner } from '../ui/Spinner';
@@ -523,10 +524,13 @@ export interface WorkspaceOutletContext {
    fade. Keeping the new content visible from the first paint avoids a blank
    frame and lets the sidebar and mobile drawer respond during navigation.
    Detail links that request a native crossfade skip this animation below. */
-function enterPage(el: HTMLElement) {
+function enterPage(el: HTMLElement, restoring: boolean) {
   if (shouldReduceMotion() || document.documentElement.dataset.chatMotion) return;
   const easing = getComputedStyle(el).getPropertyValue('--ease-out-quart').trim() || 'ease-out';
-  return el.animate?.([{ opacity: 0.88 }, { opacity: 1 }], {
+  // History restores an exact reading position. Only forward navigation
+  // gets a slight lift, and the rail stays outside the animated stage.
+  const start = restoring ? { opacity: 0.84 } : { opacity: 0.76, translate: '0 3px' };
+  return el.animate?.([start, { opacity: 1, translate: 'none' }], {
     duration: motion.base,
     easing,
   });
@@ -549,7 +553,7 @@ function useWorkspaceScroll(pathname: string, key: string) {
       el.scrollTop = type === 'POP' ? (positions.current.get(key) ?? 0) : 0;
       // The browser already fades the stage. Fading its contents as well
       // makes the incoming page start transparent and delays readable text.
-      if (!transitioning) entrance = enterPage(el);
+      if (!transitioning) entrance = enterPage(el, type === 'POP');
     }
     previous.current = page;
     const remember = () => {
@@ -1041,6 +1045,7 @@ function Navigation({
             aria-expanded={mobile ? undefined : !collapsed}
             render={(attributes) => <button {...attributes} title={railToggleHint} />}
           >
+            {collapsed && <BrandMark />}
             {mobile ? <XmarkIcon size={20} /> : <SidebarIcon size={20} />}
           </SdkButton>
         </ActionHint>

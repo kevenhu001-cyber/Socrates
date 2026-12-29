@@ -11,6 +11,15 @@
   container-type: inline-size;
 }
 
+@media (min-width: 48em) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .panel {
+    transition: opacity 180ms var(--ease-out-quart);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
 .workspaceStage {
   grid-area: 1 / 1;
   min-width: 0;

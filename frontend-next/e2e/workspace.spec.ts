@@ -1181,6 +1181,51 @@ test('a hidden-only saved conversation does not strand the composer', async ({ p
   expect(errors).toEqual([]);
 });
 
+test('find reveals the exact line in a long answer and keeps nearby matches still', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+  await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Reading',
+        messages: [
+          ...history(0, 2),
+          {
+            id: 'long-answer',
+            role: 'assistant',
+            rawText: 'Before.\n\n'.repeat(20) + '定位第一处\n\n定位第二处\n\n' + 'After.\n\n'.repeat(80),
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const editor = page.getByRole('textbox', { name: 'Follow up' });
+  await editor.press('ControlOrMeta+f');
+  const find = page.getByRole('searchbox');
+  await expect(find).toBeFocused();
+  const bar = page.locator('[data-find-control]');
+  const initial = await bar.boundingBox();
+  await find.fill('定位');
+  await expect(bar.getByText('1/2')).toBeVisible();
+  expect((await bar.boundingBox())!.width).toBe(initial!.width);
+  const line = (await page.getByText('定位第一处', { exact: true }).boundingBox())!;
+  expect(line.y).toBeGreaterThan(initial!.y + initial!.height);
+  expect(line.y + line.height).toBeLessThan((await page.locator('[data-chat-footer]').boundingBox())!.y);
+  const position = () => page.locator('[data-chat-viewport]').evaluate((node) => node.scrollTop);
+  const before = await position();
+  await find.press('Enter');
+  await expect(bar.getByText('2/2')).toBeVisible();
+  expect(await position()).toBe(before);
+  await page.screenshot({ path: testInfo.outputPath('mobile-find.png'), animations: 'disabled' });
+  await find.press('Escape');
+  await expect(editor).toBeFocused();
+});
+
 test('chat motion follows control visibility and keeps the mobile editor stable', async ({
   page,
 }, testInfo) => {
@@ -1234,7 +1279,9 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   const find = page.getByRole('searchbox', { name: 'Find in conversation' });
   await page.getByRole('button', { name: 'Find in conversation' }).click();
   await expect(find).toBeFocused();
-  await expect(page.locator('[data-find-control]')).toHaveCSS('animation-name', /find-in/);
+  const control = page.locator('[data-find-control]');
+  await expect(control).not.toHaveCSS('animation-name', 'none');
+  await expect(control).toHaveCSS('animation-duration', '0.18s');
   await find.fill('History entry 12');
   await expect(page.getByText('1/1', { exact: true })).toBeVisible();
   await expect(page.getByText('History entry 12', { exact: true })).toBeInViewport();
@@ -2208,17 +2255,19 @@ test('find keeps its match and scroll position during streamed updates in forced
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'no-preference' });
   await page.addInitScript(() => {
     type ScrollRecord = { id: string; behavior: string };
-    const original = Element.prototype.scrollIntoView;
+    const original = Element.prototype.scrollBy;
     (window as unknown as { __findScrolls: ScrollRecord[] }).__findScrolls = [];
-    Element.prototype.scrollIntoView = function (arg?: boolean | ScrollIntoViewOptions) {
-      const element = this as HTMLElement;
-      if (element.dataset?.messageId) {
+    Element.prototype.scrollBy = function (arg?: number | ScrollToOptions, y?: number) {
+      if (typeof arg === 'number') return original.call(this, arg, y ?? 0);
+      const active = CSS.highlights.get('socrates-next-find-active')?.values().next().value;
+      const message = active?.startContainer.parentElement?.closest('[data-message-id]');
+      if (this.matches('[data-chat-viewport]') && message) {
         (window as unknown as { __findScrolls: ScrollRecord[] }).__findScrolls.push({
-          id: element.dataset.messageId,
-          behavior: typeof arg === 'object' && arg ? (arg.behavior ?? 'auto') : 'auto',
+          id: message.getAttribute('data-message-id')!,
+          behavior: arg?.behavior ?? 'auto',
         });
       }
-      return original.call(this, arg);
+      return Reflect.apply(original, this, [arg]);
     };
     const fetchPage = window.fetch.bind(window);
     window.fetch = (input, init) => {
@@ -2258,7 +2307,7 @@ test('find keeps its match and scroll position during streamed updates in forced
         title: 'Understanding derivatives',
         messages: [
           { id: 'find-one', role: 'user', rawText: 'A needle in the first message.' },
-          { id: 'find-two', role: 'assistant', rawText: 'A needle in the second message.' },
+          { id: 'find-two', role: 'assistant', rawText: 'Reading context.\n\n'.repeat(50) + 'A needle in the second message.' },
         ],
       },
     }),
@@ -5161,7 +5210,7 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
   expect(errors).toEqual([]);
 });
 
-test('inline mode changes stay local and route snapshots avoid a second entrance', async ({
+test('menu mode changes preserve drafts and route snapshots avoid a second entrance', async ({
   page,
 }) => {
   await fixture(page);
@@ -5193,13 +5242,20 @@ test('inline mode changes stay local and route snapshots avoid a second entrance
     };
   });
   const root = page.locator('html');
+  const more = page.getByRole('button', { name: 'More', exact: true });
   for (const name of ['Tutor', 'Chat']) {
-    const mode = page.getByRole('radio', { name, exact: true });
-    await page.getByRole('radio', { checked: true }).press('ArrowRight');
-    await expect(mode).toBeFocused();
-    await expect(mode).toBeChecked();
+    await more.press('Enter');
+    const mode = page.getByRole('menuitemradio', { name, exact: true });
+    await mode.press('Enter');
+    await expect(more).toBeFocused();
+    await expect(root).toHaveAttribute('data-snapshot', '1');
+    await expect(root).not.toHaveAttribute('data-chat-motion');
+    await expect(root).not.toHaveAttribute('data-entrances');
     await expect(draft).toHaveValue('Keep this draft');
-    await expect(root).not.toHaveAttribute('data-snapshot');
+    await more.press('Enter');
+    await expect(mode).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+    await root.evaluate((element) => element.removeAttribute('data-snapshot'));
   }
   for (const [i, name] of ['Library', 'Learning', 'Plugins', 'New chat'].entries()) {
     await page.getByRole('link', { name, exact: true }).click();
@@ -11292,6 +11348,52 @@ test('workspace shortcuts open library tools and respect an active menu', async 
   await expect(more).toBeFocused();
   await page.keyboard.press('Control+,');
   await expect(page).toHaveURL(/\/settings/);
+});
+
+test('workbench expands continuously and restores the same draft with reduced motion', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fixture(page);
+  await page.goto('/');
+  const editor = page.getByRole('textbox', { name: 'Ask anything' });
+  await editor.fill('Keep this draft');
+  await page.getByRole('button', { name: 'Open workspace', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Files, web and plugins' });
+  const expand = panel.getByRole('button', { name: 'Expand workspace' });
+  await expect(expand).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('split.png'), animations: 'disabled' });
+  const split = (await panel.boundingBox())!.width;
+  const frame = page.locator('[data-canvas]');
+  await frame.evaluate((element) => {
+    element.addEventListener('transitionrun', function pauseExpansion(event) {
+      if (!(event instanceof TransitionEvent) || event.target !== element) return;
+      if (event.propertyName !== 'grid-template-columns') return;
+      element.removeEventListener('transitionrun', pauseExpansion);
+      const animation = element.getAnimations().find((item) => item instanceof CSSTransition);
+      if (animation) {
+        animation.pause();
+        animation.currentTime = Number(animation.effect!.getTiming().duration) / 4;
+      }
+    });
+  });
+  await expand.press('Enter');
+  await expect.poll(() => frame.evaluate((element) =>
+    element.getAnimations().some((animation) => animation.playState === 'paused'),
+  )).toBe(true);
+  const intermediate = (await panel.boundingBox())!.width;
+  expect(intermediate).toBeGreaterThan(split);
+  expect(intermediate).toBeLessThan((await frame.boundingBox())!.width);
+  await page.screenshot({ path: testInfo.outputPath('expanding.png') });
+  await frame.evaluate((element) => element.getAnimations().forEach((item) => item.finish()));
+  await expect(editor).toBeHidden();
+  await expect.poll(async () => (await panel.boundingBox())!.width).toBe((await frame.boundingBox())!.width);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(frame).toHaveCSS('transition-property', 'none');
+  await panel.getByRole('button', { name: 'Restore workspace' }).press('Enter');
+  await expect(editor).toHaveValue('Keep this draft');
+  expect((await panel.boundingBox())!.width).toBe(split);
+  expect(await frame.evaluate((element) => element.getAnimations().length)).toBe(0);
 });
 
 test('closing the desktop workbench returns keyboard focus to chat’s workspace button', async ({
