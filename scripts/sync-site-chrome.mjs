@@ -427,12 +427,19 @@ async function cjkPreloads(html) {
     .join('');
 }
 
+// Top-level directories that opt out of the shared public chrome. The
+// experimental marketing site under test/ renders its own header/footer.
+const CHROME_EXEMPT_DIRS = new Set(['test']);
+
 async function htmlFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
   const paths = await Promise.all(
     entries.map((entry) => {
       const path = join(directory, entry.name);
-      return entry.isDirectory() ? htmlFiles(path) : entry.name.endsWith('.html') ? [path] : [];
+      if (entry.isDirectory()) {
+        return directory === root && CHROME_EXEMPT_DIRS.has(entry.name) ? [] : htmlFiles(path);
+      }
+      return entry.name.endsWith('.html') ? [path] : [];
     }),
   );
   return paths.flat().sort();

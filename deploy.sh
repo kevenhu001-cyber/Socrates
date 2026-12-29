@@ -121,6 +121,10 @@ fi
 site_link_check() {
   local broken=0 checked=0 html ref abs
   while IFS= read -r -d '' html; do
+    # Strip script bodies before extracting attributes: inlined bundles
+    # contain quoted string fragments (e.g. "+a+") that match the pattern
+    # but are not references. Opening tags survive so <script src="…">
+    # is still checked.
     while IFS= read -r ref; do
       case "$ref" in
         http*|//*|mailto:*|tel:*|data:*|javascript:*) continue ;;
@@ -143,7 +147,8 @@ site_link_check() {
       fi
       echo "  BROKEN ${html#"$SITE_DIR"/} -> $ref" >&2
       broken=$((broken + 1))
-    done < <(grep -oE '(href|src)="[^"]*"' "$html" | sed -E 's/^(href|src)="//; s/"$//')
+    done < <(perl -0777 -pe 's|(<script\b[^>]*>).*?</script>|\1|gs' "$html" \
+        | grep -oE '(href|src)="[^"]*"' | sed -E 's/^(href|src)="//; s/"$//')
   done < <(find "$SITE_DIR" -name '*.html' -print0)
   echo "  checked $checked internal references across the site tree"
   [[ "$broken" -eq 0 ]]
@@ -221,6 +226,8 @@ run_site_only_deploy() {
   site_content_check "site zh home       " "${SITE_PUBLIC_URL%/}/zh/"                       'href="/zh/pricing"' || true
   site_content_check "site research note " "${SITE_PUBLIC_URL%/}/research/memory-recall/"  'The route back to an idea' || true
   site_content_check "site pricing       " "${SITE_PUBLIC_URL%/}/pricing"                   'Pricing' || true
+  site_content_check "site test exp      " "${SITE_PUBLIC_URL%/}/test/"                     'The AI tutor that asks' || true
+  site_content_check "site test exp zh   " "${SITE_PUBLIC_URL%/}/test/zh/"                  '先提问' || true
 
   if [[ $GATE_FAILED -ne 0 ]]; then
     echo "ERROR: the marketing site failed its health gate — no automatic site backup or restore is performed." >&2
@@ -255,6 +262,8 @@ run_site_only_deploy() {
       "siteZhHomeReachable": true,
       "siteResearchNoteReachable": true,
       "sitePricingReachable": true,
+      "siteTestPageReachable": true,
+      "siteTestZhPageReachable": true,
       "internalReferencesResolved": true
     }
   }
@@ -344,7 +353,8 @@ deploy_marketing_site() {
     # try_files already falls back to index.html inside the directory.
     # `developers`, `api`, and `auth` are also included so their
     # llms.txt indexes (and any future siblings) get copied automatically.
-    for sub in research learn announcements guides posts articles developers api auth; do
+    # `test` carries the experimental marketing site at /test.
+    for sub in research learn announcements guides posts articles developers api auth test; do
       if [ -d "$SITE_DIR/$sub" ]; then
         $SUDO mkdir -p "$SITE_WEB_ROOT/$sub"
         $SUDO cp -a "$SITE_DIR/$sub/." "$SITE_WEB_ROOT/$sub/"

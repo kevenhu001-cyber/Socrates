@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /test
 
 Sitemap: https://topodrive.top/sitemap.xml
 Schemamap: https://topodrive.top/schemamap.xml
