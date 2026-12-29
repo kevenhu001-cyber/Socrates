@@ -16,7 +16,12 @@ import { ApiError } from '../../../lib/errors.js';
 import { containsUniqueEvidence, sealKnowledgeEvidence } from '../../../lib/knowledgeEvidence.js';
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import { watchdogError, watchdogExpiryFromReason } from '../../../lib/turnWatchdog.js';
-import { completedActivitySummary } from '../../../services/turnSummary.js';
+import {
+  completedActivitySummary,
+  generateReasoningSummary,
+} from '../../../services/turnSummary.js';
+import { getReasoningSummaryPrompt } from '../../../lib/prompts.js';
+import { callChatCompletion } from '../../../services/core/llm/complete.js';
 import type { SseEmitter } from './sseEmitter.js';
 import type { ChatStreamPipelineContext } from './types.js';
 import { hasVisibleAnswer, type ExecutedToolCall } from './turnState.js';
@@ -27,6 +32,7 @@ interface FinalizeTurnEvents {
 
 interface FinalizeTurnActivity {
   done(elapsedMs: number): void;
+  publicSummary?(text: string): void;
 }
 
 export interface FinalizeTurnInput {
@@ -42,6 +48,10 @@ export interface FinalizeTurnInput {
   fullText: string;
   fullReasoning: string;
   turnRuntime: TurnRuntime | null | undefined;
+  /* Activities emitted during finalize land on the reducer-owned runtime —
+     this accessor returns the latest object so persistence does not lose
+     them. */
+  currentTurnRuntime?: () => TurnRuntime | null | undefined;
   executedToolCalls: ExecutedToolCall[];
   promptTokens: number;
   completionTokens: number;
@@ -347,6 +357,25 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
     ),
     hasReasoning: Boolean(fullReasoning.trim()),
   });
+  /* Providers without a native reasoning-summary channel still owe the UI a
+     public thinking summary: synthesize one from the reasoning the turn
+     already produced instead of ever showing private chain-of-thought. The
+     emit lands in the live stream and in turnRuntime before it is settled
+     and persisted. */
+  if (!failure && fullReasoning.trim() && !hasPublicReasoningSummary(turnRuntime)) {
+    const summary = await synthesizeReasoningSummary({
+      req,
+      provider,
+      question: userPrompt,
+      reasoning: fullReasoning,
+    });
+    if (summary) {
+      activity.publicSummary?.(summary);
+      /* The emit reduced a new runtime object into the pipeline state —
+         re-read it so the summary activity is persisted below. */
+      turnRuntime = input.currentTurnRuntime?.() ?? turnRuntime;
+    }
+  }
   if (failure) {
     // Session history does not replay the terminal SSE event. Persist the same
     // failed runtime lifecycle that the live transcript already received.
@@ -499,4 +528,59 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
   activity.done(Date.now() - activityStartedAt);
   if (turnSummary) emitter.event('turn_summary', { summary: turnSummary });
   emitter.finish();
+}
+
+/** A turn already carries a provider-emitted public reasoning summary. */
+function hasPublicReasoningSummary(runtime: TurnRuntime | null | undefined): boolean {
+  return Boolean(
+    runtime?.activities?.some(
+      (entry) =>
+        entry.kind === 'reasoning_summary' &&
+        typeof entry.text === 'string' &&
+        Boolean(entry.text.trim()),
+    ),
+  );
+}
+
+/**
+ * One bounded non-streaming call on the turn's own provider asking for the
+ * public summary line. Never throws — a missing summary is cosmetic.
+ */
+async function synthesizeReasoningSummary(args: {
+  req: FinalizeTurnInput['req'];
+  provider: FinalizeTurnInput['provider'];
+  question: string;
+  reasoning: string;
+}): Promise<string | null> {
+  const { req, provider } = args;
+  if (!provider.keyPlaintext) return null;
+  const keyPlaintext = provider.keyPlaintext;
+  try {
+    const systemPrompt = await getReasoningSummaryPrompt();
+    if (!systemPrompt) return null;
+    return await generateReasoningSummary(
+      { question: args.question.slice(0, 400), reasoning: args.reasoning },
+      {
+        systemPrompt,
+        timeoutMs: 10_000,
+        complete: async (prompt, signal) => {
+          const { content } = await callChatCompletion({
+            apiBase: provider.url,
+            apiKey: keyPlaintext,
+            model: provider.model,
+            userId: req.userId,
+            instantEncoding: provider.instantEncoding ?? null,
+            messages: [{ role: 'user', content: prompt }],
+            maxTokens: 128,
+            temperature: 0.3,
+            signal,
+          });
+          return content;
+        },
+      },
+    );
+  } catch (err) {
+    console.warn('[chat/stream] reasoning summary synthesis failed:', (err as Error).message);
+    return null;
+  }
 }

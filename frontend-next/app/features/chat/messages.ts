@@ -687,6 +687,8 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   );
   if (unambiguous.length) custom.citationParts = unambiguous;
   if (message.feedback === 'up' || message.feedback === 'down') custom.feedback = message.feedback;
+  /* reasoningContent stays server-side: private chain-of-thought is never
+     rendered — the UI shows public reasoning summaries only. */
   if (messageStatus === 'failed' && message.failure) custom.failure = message.failure;
   if (
     (messageStatus === 'failed' || messageStatus === 'cancelled') &&

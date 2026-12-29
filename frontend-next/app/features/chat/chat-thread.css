@@ -153,21 +153,13 @@
     min-height: var(--sc-control-touch);
   }
   .mobileThreadBar:has(.mobileThreadTitleButton) button.mobileIconButton {
-    width: var(--sc-control-touch);
-    min-width: var(--sc-control-touch);
-    height: var(--sc-control-touch);
-    min-height: var(--sc-control-touch);
-    --button-bg: var(--background-secondary);
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    --button-bg: transparent;
     --button-fg: var(--foreground);
     color: var(--foreground);
-  }
-  .threadNewChat:has(+ .mobileShareButton) {
-    border-start-end-radius: 0;
-    border-end-end-radius: 0;
-  }
-  .threadNewChat + .mobileShareButton {
-    border-start-start-radius: 0;
-    border-end-start-radius: 0;
   }
   .mobileThreadBar button.mobileShareButton {
     color: var(--foreground);

@@ -214,9 +214,9 @@
   .runTrace .runTitleText {
     background-image: linear-gradient(
       100deg,
-      color-mix(in srgb, var(--foreground) 44%, transparent) 30%,
+      color-mix(in srgb, var(--foreground) 42%, transparent) 42%,
       var(--foreground) 50%,
-      color-mix(in srgb, var(--foreground) 44%, transparent) 70%
+      color-mix(in srgb, var(--foreground) 42%, transparent) 58%
     );
     background-size: 220% 100%;
     -webkit-background-clip: text;
@@ -224,12 +224,22 @@
     color: transparent;
     animation:
       activity-in 200ms var(--ease-out-quart, ease-out) both,
-      run-title-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      run-title-shimmer 2.2s linear infinite;
   }
   .runTrace .runTitleLeaving {
     animation:
       activity-out 160ms var(--ease-out) both,
-      run-title-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      run-title-shimmer 2.2s linear infinite;
+  }
+}
+@keyframes activity-icon-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  40%,
+  60% {
+    transform: scale(1.15);
   }
 }
 @keyframes run-title-shimmer {
@@ -432,12 +442,55 @@
   margin: 0;
   margin-inline-start: 0.5rem;
   padding: 0;
-  padding-inline-start: 0.75rem;
-  border-inline-start: 1px solid var(--border);
   list-style: none;
 }
 .activityItem {
+  position: relative;
   min-inline-size: 0;
+}
+/* The connector runs through the icon column's center — each row owns the
+   segment below its glyph, so the line never trails past the last step. */
+.activityItem::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(var(--activity-icon-size) / 2);
+  inset-block-start: 1.5rem;
+  inset-block-end: -0.25rem;
+  inline-size: 1px;
+  background: var(--border);
+}
+.activityItem:last-child::after {
+  inset-block-end: 0.4rem;
+}
+/* A collapsed final row is only its header — no stub of line below it. */
+.activityItem:last-child:not(:has(.activityDetailClip[data-open='true']))::after {
+  content: none;
+}
+/* Content under a row's header sits past the icon column, beside the line. */
+.activityItem > :is(.workThought, .workQuery) {
+  padding-inline-start: var(--activity-icon-space);
+}
+/* Thinking steps carry a status dot on the connector, not a glyph. */
+.activityDot {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.activityDot > i {
+  display: block;
+  inline-size: 0.3125rem;
+  block-size: 0.3125rem;
+  border-radius: 999px;
+  background: var(--muted);
+}
+.activityDot[data-running='true'] > i {
+  background: var(--foreground);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .activityDot[data-running='true'] > i {
+    animation: activity-icon-pulse 1.5s ease-in-out infinite;
+  }
 }
 .activityLine {
   position: relative;
@@ -512,18 +565,23 @@
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* The live step's icon breathes while the label sweep passes through. */
+  .activityHeader:has(.activityText[data-running='true']) .activityIcon {
+    animation: activity-icon-pulse 1.5s ease-in-out infinite;
+  }
+  .workDisclosureLabel[data-running='true'],
   .activityText[data-running='true'] {
     background-image: linear-gradient(
       100deg,
-      color-mix(in srgb, var(--foreground) 38%, transparent) 30%,
+      color-mix(in srgb, var(--foreground) 40%, transparent) 42%,
       var(--foreground) 50%,
-      color-mix(in srgb, var(--foreground) 38%, transparent) 70%
+      color-mix(in srgb, var(--foreground) 40%, transparent) 58%
     );
     background-size: 220% 100%;
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    animation: run-title-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    animation: run-title-shimmer 2.2s linear infinite;
   }
 }
 .activityChevronSlot {
@@ -823,6 +881,12 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.workQuery {
+  color: var(--sc-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   overflow-wrap: anywhere;
 }
 .activityDetailBody > .workThought:first-child {

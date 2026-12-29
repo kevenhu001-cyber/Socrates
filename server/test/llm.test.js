@@ -1407,6 +1407,14 @@ async function runLengthPipeline(reasons) {
   globalThis.fetch = mock.fn(async (_url, opts) => {
     const body = JSON.parse(opts.body);
     requests.push(body);
+    /* The reasoning-summary synthesis call is non-streaming — answer JSON,
+       not an SSE feed. */
+    if (!body.stream) {
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: '权衡了各方案' } }] }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
     const index = requests.length - 1;
     const content = `part-${index + 1}`;
     return makeSseResponse([
@@ -1449,7 +1457,9 @@ async function runLengthPipeline(reasons) {
 describe('runChatStreamPipeline: length continuation', () => {
   test('replays partial content and reasoning, then streams a completed continuation', async () => {
     const { requests, frames } = await runLengthPipeline(['length', 'stop']);
-    assert.equal(requests.length, 2);
+    /* +1: the reasoning-summary synthesis call that follows a turn which
+       produced reasoning but no provider-native summary. */
+    assert.equal(requests.length, 3);
     assert.equal(requests[1].messages.at(-2).content, 'part-1');
     assert.equal(requests[1].messages.at(-2).reasoning_content, 'reason-1');
     assert.equal(
@@ -1466,7 +1476,8 @@ describe('runChatStreamPipeline: length continuation', () => {
 
   test('stops after the configured two continuations even if the provider keeps returning length', async () => {
     const { requests, frames } = await runLengthPipeline(['length', 'length', 'length', 'stop']);
-    assert.equal(requests.length, 3);
+    /* +1: reasoning-summary synthesis after the final hop. */
+    assert.equal(requests.length, 4);
     assert.equal(requests[2].messages.at(-2).content, 'part-2');
     assert.equal(frames.filter((frame) => frame === 'data: [DONE]\n\n').length, 1);
   });

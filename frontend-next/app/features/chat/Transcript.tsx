@@ -67,7 +67,6 @@ import {
   ReloadIcon,
   ShareIcon,
   StopReadingIcon,
-  ScheduledIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
   TrashIcon,
@@ -739,6 +738,11 @@ type WorkRow = {
   fileId?: unknown;
   visual: boolean;
   web: boolean;
+  sources: LinkedSource[];
+  /** Live queries a running web step cycles through. */
+  queries: string[];
+  /** Newest step with expandable content — the one left open by default. */
+  latest?: boolean;
   durationMs?: number;
 };
 
@@ -752,7 +756,10 @@ type WorkModel = {
   rows: WorkRow[];
   executions: WorkExecution[];
   durationMs: number;
+  liveStartMs?: number;
+  activeTitle?: string;
   running: boolean;
+  stopped: boolean;
 };
 
 function unitDuration(value: number, unit: 'day' | 'hour' | 'minute' | 'second', locale: string) {
@@ -879,6 +886,16 @@ function workTarget({
   return toolTargetOf(name, input ?? record);
 }
 
+function activityStartMs(runtime: TurnRuntimeView | null | undefined) {
+  let first: number | undefined;
+  for (const entry of runtime?.activities ?? []) {
+    if (typeof entry.startedAt === 'number') {
+      first = Math.min(first ?? entry.startedAt, entry.startedAt);
+    }
+  }
+  return first;
+}
+
 function runtimeDurationMs(runtime: TurnRuntimeView | null | undefined, rows: WorkRow[]) {
   if (typeof runtime?.durationMs === 'number' && Number.isFinite(runtime.durationMs)) {
     return Math.max(0, runtime.durationMs);
@@ -905,7 +922,8 @@ function useTurnWorkModel(): WorkModel {
     const rows: WorkRow[] = [];
     const executions: WorkExecution[] = [];
     const recordsById = new Map(records.map((record) => [toolId(record), inputOf(record)]));
-    const seenThoughts = new Set<string>();
+    const seenThoughts = new Map<string, WorkRow>();
+    let activeTitle: string | undefined;
     for (const part of content) {
       if (part.type === 'data' && part.name === 'turn-activity') {
         const data = inputOf(part.data);
@@ -913,7 +931,8 @@ function useTurnWorkModel(): WorkModel {
         if (kind !== 'reasoning' && kind !== 'synthesis') continue;
         const phase = typeof data?.phase === 'string' ? data.phase : 'done';
         const summary = typeof data?.summary === 'string' ? data.summary.trim() : '';
-        // The elapsed-time header already accounts for contentless thought beats.
+        /* The elapsed-time header already accounts for contentless thought
+           beats — the private reasoning stream itself is never shown. */
         if (!summary && phase === 'done') continue;
         const publicSummary = summary ? splitSummary(summary) : undefined;
         const title =
@@ -924,10 +943,18 @@ function useTurnWorkModel(): WorkModel {
             : phase === 'failed'
               ? t({ en: 'Thinking incomplete', zh: '思考未完成' })
               : t({ en: 'Thinking', zh: '正在思考' }));
+        /* Track the live action before dedup — a running "Thinking" shares
+           its key with an earlier done row and would otherwise vanish. */
+        if (phase === 'running') activeTitle = title;
         const thoughtKey = summary || title;
-        if (seenThoughts.has(thoughtKey)) continue;
-        seenThoughts.add(thoughtKey);
-        rows.push({
+        const seen = seenThoughts.get(thoughtKey);
+        if (seen) {
+          /* Same-stage thinking merges into its first row — keep that row
+             live while the merged interval is still running. */
+          if (phase === 'running') seen.state = 'running';
+          continue;
+        }
+        const row: WorkRow = {
           type: 'row',
           key: `thought:${String(part.id ?? rows.length)}`,
           kind: 'thought',
@@ -944,8 +971,12 @@ function useTurnWorkModel(): WorkModel {
           detail: publicSummary?.title ? publicSummary.summary : '',
           visual: false,
           web: false,
+          sources: [],
+          queries: [],
           durationMs: typeof data?.durationMs === 'number' ? data.durationMs : undefined,
-        });
+        };
+        rows.push(row);
+        seenThoughts.set(thoughtKey, row);
         continue;
       }
       if (part.type !== 'tool-call' || INTERNAL_TOOLS.has(part.toolName)) continue;
@@ -992,6 +1023,29 @@ function useTurnWorkModel(): WorkModel {
       } else {
         title = completedWorkTitle({ name, input, target, caption, state, t });
       }
+      /* A finished web step leads with its yield — the pages it found or
+         read — the way the reference client reports "搜索到 N 个网页". */
+      if (state === 'done' && webKind && pages.length) {
+        title =
+          webKind === 'read'
+            ? t({
+                en: `Read ${pages.length} ${pages.length === 1 ? 'page' : 'pages'}`,
+                zh: `已阅读 ${pages.length} 个网页`,
+              })
+            : t({
+                en: `Found ${pages.length} ${pages.length === 1 ? 'page' : 'pages'} on the web`,
+                zh: `搜索到 ${pages.length} 个网页`,
+              });
+      }
+      if (state === 'running') activeTitle = title;
+      const liveQueries = (() => {
+        if (state !== 'running' || !webKind) return [];
+        const raw =
+          webKind === 'read' ? (input?.urls ?? input?.url) : (input?.queries ?? input?.query);
+        return (Array.isArray(raw) ? raw : [raw]).filter(
+          (value): value is string => typeof value === 'string' && Boolean(value.trim()),
+        );
+      })();
       const failure = recordText(record, 'userMessage', 'errorText', 'error', 'detail');
       const resultFailure =
         state === 'error' && typeof part.result === 'string' && part.result.trim()
@@ -1036,14 +1090,28 @@ function useTurnWorkModel(): WorkModel {
         fileId: name === 'read_attachment' ? input?.fileId : undefined,
         visual,
         web: Boolean(webKind),
+        sources: pages,
+        queries: liveQueries,
         durationMs,
       });
+    }
+    /* Completed steps fold away as the turn advances — only the newest
+       contentful step stays open until the reader expands another. */
+    for (let index = rows.length - 1; index >= 0; index -= 1) {
+      const row = rows[index];
+      if (row.detail || row.result || row.sources.length || row.queries.length || row.fileId) {
+        row.latest = true;
+        break;
+      }
     }
     return {
       rows,
       executions,
       durationMs: runtimeDurationMs(runtime, rows),
+      liveStartMs: activityStartMs(runtime),
+      activeTitle,
       running: status?.type === 'running',
+      stopped: status?.type === 'incomplete' && status.reason === 'cancelled',
     };
   }, [content, id, previews, records, runtime, status, steps, surfaces, t]);
 }
@@ -1280,9 +1348,54 @@ function WorkImageDetail({
   );
 }
 
+/** Up to three site marks, one per host — the compact strip the reference
+ *  client appends to finished search rows. */
+function SiteStack({ sources }: Readonly<{ sources: LinkedSource[] }>) {
+  useFaviconVersion();
+  const sites = new Map<string, LinkedSource>();
+  for (const page of sources) {
+    if (!sites.has(page.host)) sites.set(page.host, page);
+    if (sites.size === 3) break;
+  }
+  const marks = [...sites.values()].filter((site) => faviconOutcome(site.favicon) !== 'failed');
+  if (!marks.length) return null;
+  return (
+    <span className={activityStyles.sites} aria-hidden>
+      {marks.map((site) => (
+        <SiteMark source={site} key={site.host} />
+      ))}
+    </span>
+  );
+}
+
+/** Live target line under a running web step — rotates when the step works
+ *  through several queries (reference: 搜索词轮播, 2s cadence). */
+function WorkQueryTicker({
+  queries,
+  verb,
+  active,
+}: Readonly<{ queries: string[]; verb: string; active: boolean }>) {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!active || queries.length < 2) return;
+    const timer = setInterval(() => setTick((value) => value + 1), 2000);
+    return () => clearInterval(timer);
+  }, [active, queries.length]);
+  if (!queries.length) return null;
+  return (
+    <div className={activityStyles.workQuery} dir="auto">
+      {verb}
+      {queries[tick % queries.length]}
+    </div>
+  );
+}
+
 function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
   const t = useLanguage();
-  const [open, setOpen] = useState(false);
+  /* Finished steps fold by default; only the newest contentful one stays
+     open. A manual toggle sticks until the turn's structure changes. */
+  const [manual, setManual] = useState<boolean | null>(null);
+  const open = manual ?? Boolean(row.latest);
   const [rawOpen, setRawOpen] = useState(false);
   const rawTriggerRef = useRef<HTMLButtonElement>(null);
   const restoreRawFocus = useRef(false);
@@ -1290,7 +1403,11 @@ function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
   const labelId = `${baseId}-label`;
   const detailId = `${baseId}-detail`;
   const viewed = useViewedImage(row.fileId);
-  const interactive = Boolean(row.detail || row.result || viewed);
+  const running = row.state === 'running';
+  const thoughtText = row.kind === 'thought' && row.state !== 'error' ? row.detail : '';
+  const interactive = Boolean(
+    !running && (row.detail || row.result || viewed || row.sources.length),
+  );
   const mark = row.kind === 'tool' ? toolMark(row.name) : undefined;
   const { Glyph } = glyphForTool(row.name, row.web, row.visual);
   useEffect(() => {
@@ -1304,7 +1421,9 @@ function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
   }, [rawOpen]);
   const icon =
     row.kind === 'thought' ? (
-      <ScheduledIcon size={16} />
+      <span className={activityStyles.activityDot} data-running={running || undefined}>
+        <i />
+      </span>
     ) : mark ? (
       <img
         className={styles.toolMark}
@@ -1332,7 +1451,7 @@ function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
               aria-expanded={open}
               aria-controls={detailId}
               aria-labelledby={labelId}
-              onClick={() => setOpen((value) => !value)}
+              onClick={() => setManual(!open)}
             />
           )}
           <span className={activityStyles.activityLabel} id={labelId}>
@@ -1342,6 +1461,9 @@ function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
             <span className={activityStyles.activityText} data-running={row.state === 'running' || undefined}>
               {row.title}
             </span>
+            {row.state === 'done' && row.sources.length > 0 && (
+              <SiteStack sources={row.sources} />
+            )}
           </span>
           {interactive && (
             <span className={activityStyles.activityChevronSlot} data-open={open || undefined} aria-hidden>
@@ -1350,6 +1472,24 @@ function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
           )}
         </div>
       </div>
+      {running && (
+        <WorkQueryTicker
+          queries={row.queries}
+          verb={
+            row.web
+              ? row.name === 'web_fetch'
+                ? t({ en: 'Reading: ', zh: '正在阅读：' })
+                : t({ en: 'Searching: ', zh: '正在搜索：' })
+              : ''
+          }
+          active
+        />
+      )}
+      {running && thoughtText && (
+        <div className={activityStyles.workThought} dir="auto">
+          {thoughtText}
+        </div>
+      )}
       {interactive && (
         <div
           className={activityStyles.activityDetailClip}
@@ -1358,6 +1498,14 @@ function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
           inert={!open}
         >
           <div className={activityStyles.activityDetailBody}>
+            {thoughtText && (
+              <div className={activityStyles.workThought} dir="auto">
+                {thoughtText}
+              </div>
+            )}
+            {row.state !== 'error' && row.sources.length > 0 && (
+              <SourceList sources={row.sources} />
+            )}
             {row.state !== 'error' && row.result && (
               <div className={activityStyles.workResultBlocks}>
                 {row.result.blocks.map((block, index) => (
@@ -1386,7 +1534,7 @@ function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
                 )}
               </div>
             )}
-            {row.detail && row.state !== 'error' && (
+            {row.detail && row.state !== 'error' && !thoughtText && (
               <div className={activityStyles.workThought} dir="auto">
                 {row.detail}
               </div>
@@ -1452,13 +1600,21 @@ function TurnWork() {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
   const model = useTurnWorkModel();
-  const [open, setOpen] = useState(model.running);
+  const [open, setOpen] = useState(true);
   const [closing, setClosing] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const regionId = useId();
   useEffect(() => {
+    if (!model.running) return;
     setClosing(false);
-    setOpen(model.running);
+    setOpen(true);
+  }, [model.running]);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!model.running) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
   }, [model.running]);
   useEffect(
     () => () => {
@@ -1484,15 +1640,25 @@ function TurnWork() {
     setOpen(true);
   };
   if (!model.rows.length && !model.executions.length) return null;
-  const duration = formatWorkDuration(model.durationMs, language);
-  const hasDuration = model.durationMs >= 1000;
+  const liveDurationMs =
+    model.running && model.liveStartMs != null
+      ? Math.max(model.durationMs, now - model.liveStartMs)
+      : model.durationMs;
+  const duration = formatWorkDuration(liveDurationMs, language);
+  const hasDuration = liveDurationMs >= 1000;
   const label = model.running
-    ? hasDuration
-      ? t({ en: `Working for ${duration}`, zh: `已工作 ${duration}` })
-      : t({ en: 'Working…', zh: '正在工作…' })
-    : hasDuration
-      ? t({ en: `Worked for ${duration}`, zh: `工作用时 ${duration}` })
-      : t({ en: 'Work details', zh: '工作详情' });
+    ? model.activeTitle
+      ? hasDuration
+        ? `${model.activeTitle} · ${duration}`
+        : model.activeTitle
+      : hasDuration
+        ? t({ en: `Working for ${duration}`, zh: `已工作 ${duration}` })
+        : t({ en: 'Working…', zh: '正在工作…' })
+    : model.stopped
+      ? t({ en: 'Work stopped', zh: '工作已停止' })
+      : hasDuration
+        ? t({ en: `Worked for ${duration}`, zh: `工作用时 ${duration}` })
+        : t({ en: 'Work details', zh: '工作详情' });
   return (
     <section className={activityStyles.turnWork} data-turn-work>
       <div className={activityStyles.turnWorkHeader} data-turn-section="recap:initial">
@@ -1504,8 +1670,10 @@ function TurnWork() {
           data-turn-disclosure-button
           onClick={toggle}
         >
-          <ScheduledIcon size={16} aria-hidden />
-          <span className={activityStyles.workDisclosureLabel}>{label}</span>
+          <BulbIcon size={16} aria-hidden />
+          <span className={activityStyles.workDisclosureLabel} data-running={model.running || undefined}>
+            {label}
+          </span>
           <ThreadDisclosureIcon className={activityStyles.workChevron} data-open={open || undefined} size={16} />
         </button>
       </div>

@@ -94,6 +94,54 @@ export function normalizeSummary(raw: string, maxChars = DEFAULT_MAX_CHARS): str
   return cleaned.length <= maxChars ? cleaned : `${cleaned.slice(0, maxChars - 1).trimEnd()}…`;
 }
 
+export interface ReasoningSummaryInput {
+  /** The user's question, already truncated by the caller. */
+  question: string;
+  /** Private reasoning the turn produced — the material being summarised. */
+  reasoning: string;
+}
+
+function buildReasoningSummaryPrompt(input: ReasoningSummaryInput): string {
+  const parts: string[] = [];
+  if (input.question) parts.push(`用户提问：${input.question}`);
+  parts.push(`思考过程节选：${input.reasoning.slice(0, 1600)}`);
+  return parts.join('\n\n');
+}
+
+/**
+ * Produce the public "what the thinking covered" line, or null when it
+ * cannot be produced. Providers without a native reasoning-summary channel
+ * get this synthesised equivalent so the UI never shows private reasoning.
+ * Never throws — a missing summary is a cosmetic degradation, not an error.
+ */
+export async function generateReasoningSummary(
+  input: ReasoningSummaryInput,
+  deps: TurnSummaryDeps & { systemPrompt: string },
+): Promise<string | null> {
+  const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const reasoning = input.reasoning.trim();
+  if (!reasoning) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  timer.unref?.();
+  try {
+    const raw = await deps.complete(
+      `${deps.systemPrompt}\n\n${buildReasoningSummaryPrompt(input)}`,
+      controller.signal,
+    );
+    const summary = normalizeSummary(raw, deps.maxChars);
+    /* A summary that echoes the reasoning verbatim is not public-safe —
+       drop a line that is itself a slice of the private stream. */
+    if (!summary || (summary.length > 40 && reasoning.includes(summary))) return null;
+    return summary;
+  } catch (err) {
+    console.warn('[summary] reasoning summary failed:', (err as Error).message);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Produce the summary line, or null when it cannot be produced.
  * Never throws — a missing summary is a cosmetic degradation, not an error.

@@ -174,6 +174,10 @@ export function getToolActivityCaptionPrompt() {
   return loadPrompt(path.resolve(REPO_ROOT, 'prompts/tool-activity-caption.md'));
 }
 
+export function getReasoningSummaryPrompt() {
+  return loadPrompt(path.resolve(REPO_ROOT, 'prompts/reasoning-summary.md'));
+}
+
 export function getAnswerRecoveryPrompt() {
   return loadPrompt(path.resolve(REPO_ROOT, 'prompts/answer-recovery.md'));
 }
