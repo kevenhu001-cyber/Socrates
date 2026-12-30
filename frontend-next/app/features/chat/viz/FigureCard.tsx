@@ -1,7 +1,7 @@
 import { Typography } from '@heroui/react/typography';
 
 import { Menu } from '../../../ui/Menu';
-import { useMergedRef } from '@mantine/hooks';
+import { useClickOutside, useMergedRef } from '@mantine/hooks';
 import { Component, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
@@ -116,6 +116,16 @@ export function FigureCard({
   const [menuPoint, setMenuPoint] = useState({ clientX: 0, clientY: 0 });
   const menuAnchor = useRef<HTMLSpanElement>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  // A nonmodal menu must also dismiss on a blank-area pointer press, where
+  // no focusable target exists to trigger the usual blur dismissal.
+  const outsideRef = useClickOutside<HTMLDivElement>(
+    () => setMenuOpen(false),
+    ['pointerdown'],
+    undefined,
+    menuOpen,
+    true,
+  );
+  const mergedDropdownRef = useMergedRef(dropdownRef, outsideRef);
   const restoreStageFocus = useRef<HTMLElement | null>(null);
   const menuFocusRun = useRef(0);
   const menuWasOpen = useRef(menuOpen);
@@ -178,20 +188,24 @@ export function FigureCard({
               event.preventDefault();
               event.stopPropagation();
               const target = event.currentTarget;
-              let point = visibleFigureCenter(target);
-              if (!point) {
+              if (!visibleFigureCenter(target)) {
                 // Reveal a hidden figure only in response to its menu shortcut.
                 target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-                point = visibleFigureCenter(target);
               }
-              if (!point) return;
-              target.dispatchEvent(
-                new MouseEvent('contextmenu', {
-                  bubbles: true,
-                  cancelable: true,
-                  ...point,
-                }),
-              );
+              // Focusing the stage can scroll the transcript. Open after that
+              // frame so the nonmodal menu is not dismissed by its own reveal.
+              window.requestAnimationFrame(() => {
+                if (!target.isConnected || !target.contains(document.activeElement)) return;
+                const point = visibleFigureCenter(target);
+                if (!point) return;
+                target.dispatchEvent(
+                  new MouseEvent('contextmenu', {
+                    bubbles: true,
+                    cancelable: true,
+                    ...point,
+                  }),
+                );
+              });
             }
           : undefined
       }
@@ -219,9 +233,10 @@ export function FigureCard({
       ) : (
         heading
       )}
-      {/* The virtual anchor is outside the key event path. Keep outside clicks
-        mouse/touch-only; keyboard dismissal is owned by the stage or dropdown. */}
-      {actions ? (
+      {stage}
+      {/* Keep the interactive stage outside the dropdown trigger context.
+        Only the virtual anchor and menu belong to this controlled dropdown. */}
+      {actions && (
         <Menu
           opened={menuOpen}
           onChange={(open) => setMenuOpen(open)}
@@ -249,7 +264,6 @@ export function FigureCard({
           }}
           position="bottom-start"
         >
-          {stage}
           <span
             ref={menuAnchor}
             aria-hidden
@@ -262,15 +276,14 @@ export function FigureCard({
           />
           <Menu.Dropdown
             triggerRef={menuAnchor}
-            ref={dropdownRef}
+            isNonModal
+            ref={mergedDropdownRef}
             onPointerDownCapture={(event) => noteActivatedItem(event.target)}
             onClickCapture={(event) => noteActivatedItem(event.target)}
           >
             {actions}
           </Menu.Dropdown>
         </Menu>
-      ) : (
-        stage
       )}
       {caption && (
         <div className={['text-muted', styles.figureCaption].filter(Boolean).join(' ')}>

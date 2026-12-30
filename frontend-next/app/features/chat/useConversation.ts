@@ -340,9 +340,15 @@ export function useConversation({
         }
         return lastAnonymous.get(name)!;
       }
+      function finishReasoning() {
+        if (!reasoningActive) return;
+        reasoningActive = false;
+        publish(id, { reasoningActive });
+      }
       function tool(fresh: boolean) {
         return (value: unknown) => {
           paint.flush();
+          if (fresh) finishReasoning();
           for (const item of Array.isArray(value) ? value : [value]) {
             if (!item || typeof item !== 'object') continue;
             const record = item as Record<string, unknown>;
@@ -370,6 +376,7 @@ export function useConversation({
       const handlers: ChatStreamHandlers = {
         onDelta: (_delta, rawText) => {
           offset = rawText.length;
+          if (rawText.trim()) finishReasoning();
           paint.queue('rawText', rawText);
         },
         // The reasoning text streams into the thinking panel through the same
@@ -397,6 +404,7 @@ export function useConversation({
             return;
           const last = tools.get(key);
           if (last && !last.draft) return;
+          finishReasoning();
           // Announce the action as soon as its name arrives. Only drawings
           // need partial input; never publish raw arguments or console chunks.
           if (name !== 'render_intelligent_ui' && name !== 'render_visualization') {

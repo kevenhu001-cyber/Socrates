@@ -529,6 +529,14 @@
   opacity: 1;
 }
 
+/* A leading carousel can be just one text line tall. Its own next/previous
+   controls must not share the floating trailing corner with surface actions.
+   Reuse the independent action row already used on phones and expanded views. */
+.surface:not([data-panel-heading]):has(> .surfaceBody .carouselRegion:first-child) > .surfaceObjectChrome {
+  position: static;
+  opacity: 1;
+}
+
 /* Keep the heading and its actions on one line when space permits. Only the
    top-level heading pays for the buttons. Descriptions get the full width. */
 .surface[data-panel-heading] {

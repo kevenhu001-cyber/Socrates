@@ -117,6 +117,7 @@ type ContentProps = Omit<ComponentProps<'div'>, 'children'> & {
   children: ReactNode;
   triggerRef?: ComponentProps<typeof Dropdown.Popover>['triggerRef'];
   shouldFlip?: ComponentProps<typeof Dropdown.Popover>['shouldFlip'];
+  isNonModal?: ComponentProps<typeof Dropdown.Popover>['isNonModal'];
   menuClassName?: string;
 };
 function LabelMarker({

@@ -1063,7 +1063,7 @@ test('streaming keeps inspected work and completed math stable while prose grows
                       '\n\n',
                   ),
                 );
-              send({ reasoning: 'private scratchpad' });
+              send({ reasoning: '正在核对示例中的单位。' });
               window.addEventListener('work', () => {
                 send(
                   { summary: '**计算平均速度**\n\n先统一距离和时间的单位，再核对计算结果。' },
@@ -1118,10 +1118,11 @@ test('streaming keeps inspected work and completed math stable while prose grows
     page.evaluate((event) => window.dispatchEvent(new Event(event)), name);
   await expect(answer.locator('[data-activity-id]')).toHaveText('正在思考');
   await emit('work');
-  const toggle = answer.locator('[data-turn-disclosure-button]');
-  await expect(toggle).toContainText('正在运行代码');
-  await toggle.press('Enter');
-  await expect(answer.getByText('先统一距离和时间的单位，再核对计算结果。')).toBeVisible();
+  await expect(answer.locator('[data-activity-id]')).toHaveText('正在运行代码');
+  const thinking = answer.locator('[data-turn-summary] [data-turn-disclosure-button]');
+  await expect(thinking).toHaveAttribute('aria-expanded', 'false');
+  await thinking.press('Enter');
+  await expect(answer.getByText('正在核对示例中的单位。')).toBeVisible();
   await emit('prose');
   await expect(answer.locator('strong').last()).toHaveText('换算成千米');
   await expect(answer.locator('[data-typesetting]').first()).toBeVisible();
@@ -1129,12 +1130,13 @@ test('streaming keeps inspected work and completed math stable while prose grows
   const math = answer.locator('.katex-display .katex');
   await expect(math).toBeVisible();
   await math.evaluate((node) => node.setAttribute('data-persisted', 'true'));
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await answer.getByRole('button', { name: /已运行代码/ }).click();
+  await expect(thinking).toHaveAttribute('aria-expanded', 'true');
+  const toggle = answer.getByRole('button', { name: /已运行代码/ });
+  await toggle.click();
   await expect(answer.locator('[data-execution-panel]')).toContainText('print(180 / 12)');
   await emit('next');
   await expect(answer.getByText(/所以结果是 ⋯/)).toBeVisible();
-  await expect(answer).not.toContainText('private scratchpad');
+  await expect(answer.locator('[data-execution-panel]')).toContainText('print(180 / 12)');
   await emit('finish');
   await expect(answer.locator('.katex')).toHaveCount(5);
   await expect(math).toHaveAttribute('data-persisted', 'true');
@@ -3555,7 +3557,7 @@ test('tool discovery and rejection leave only the explanation', async ({ page },
   expect(errors).toEqual([]);
 });
 
-test('a failed lookup keeps the completion summary visible', async ({ page }, testInfo) => {
+test('a failed lookup keeps the public limitation and retry visible', async ({ page }, testInfo) => {
   const { errors } = await fixture(page);
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
     route.fulfill({
@@ -3587,10 +3589,11 @@ test('a failed lookup keeps the completion summary visible', async ({ page }, te
   await page.goto('/chat/' + richId);
   const answer = page.locator('[data-author="assistant"]').last();
   await expect(answer.getByText('I could not verify the current notes')).toBeVisible();
-  const summary = answer.getByText('Search failed; answered with limitations.');
+  const summary = answer.getByText('Lookup incomplete. Sources could not be verified.');
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(summary).toBeVisible();
+    await expect(answer.getByRole('button', { name: 'Retry reply' })).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath(`failed-lookup-summary-${width}.png`),
       animations: 'disabled',
@@ -4164,7 +4167,8 @@ test('running commands keep inspected results open when a later command fails', 
   const result = answer.getByText('Converted 12 rows');
   await expect(result).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('finish-batch')));
-  await expect(answer.getByRole('button', { name: /思路摘要/ })).toContainText('根据回答整理');
+  await expect(answer.getByText('已转换 12 行数据。校验时发现缺少日期列。', { exact: true })).toBeVisible();
+  await expect(answer.getByRole('button', { name: /思路摘要/ })).toHaveCount(0);
   await expect(toggle).toContainText('已运行 3 条命令');
   await expect(toggle).toContainText('1 次失败');
   await expect(first).toHaveAttribute('aria-expanded', 'true');
@@ -7009,8 +7013,26 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
   const followUp = page.getByRole('textbox', { name: 'Follow up' });
   await followUp.click();
   await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(followUp).toBeFocused();
   await page.keyboard.type('Draft focus check');
   await expect(followUp).toHaveValue('Draft focus check');
+  await stage.press('Shift+F10');
+  await expect(page.getByRole('menuitem', { name: 'Source', exact: true })).toBeFocused();
+  const outside = await page.getByRole('banner').evaluate((element) => {
+    const banner = element.getBoundingClientRect();
+    for (let x = Math.max(banner.left + 8, 8); x < Math.min(banner.right - 8, innerWidth - 8); x += 8) {
+      const y = banner.top + banner.height / 2;
+      const target = document.elementFromPoint(x, y);
+      if (
+        target && element.contains(target) &&
+        !target.closest('button, a, input, textarea, [tabindex], [role=menu], [role=dialog]')
+      ) return { x, y };
+    }
+    return null;
+  });
+  expect(outside).not.toBeNull();
+  await page.mouse.click(outside!.x,outside!.y);
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await page.evaluate(() => {
     try {
       localStorage.setItem('mantine-color-scheme-value', 'dark');
@@ -7752,9 +7774,18 @@ test('a slow or failed OpenUI viewer never blocks prose and the input bar', asyn
     ).toHaveCount(2);
     await expect(composer).toHaveValue('My draft is still here.');
     await expect(page.getByRole('button', { name: 'Fix with AI' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'View source', exact: true }).first().click();
-    await expect(page.getByRole('dialog', { name: 'View source' }).locator('code')).toContainText(program);
-    await page.keyboard.press('Escape');
+    const sourceButtons = page.getByRole('button', { name: 'View source', exact: true });
+    await expect(sourceButtons).toHaveCount(2);
+    const sources: string[] = [];
+    for (const trigger of await sourceButtons.all()) {
+      await trigger.click();
+      const sourceDialog = page.getByRole('dialog', { name: 'View source' });
+      await expect(sourceDialog).toBeVisible();
+      sources.push((await sourceDialog.locator('code').innerText()).trimEnd());
+      await page.keyboard.press('Escape');
+      await expect(sourceDialog).toBeHidden();
+    }
+    expect(sources.sort()).toEqual([program, 'root = Col([Text("Ready tool widget")])'].sort());
     await page.screenshot({ path: testInfo.outputPath('local-widget-fallback.png') });
     await page.unroute(chunk);
     await page.reload();
@@ -7766,11 +7797,11 @@ test('a slow or failed OpenUI viewer never blocks prose and the input bar', asyn
   }
 });
 
-test('inline results scroll by item and keep pickup choices in one list', async ({ page }) => {
+test('inline results scroll by item and keep pickup choices in one list', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { errors } = await fixture(page);
   const source = [
-    'root = Col([Carousel([Box([Text("Monday")],"col",0,0,"canvas",0,false,256),Box([Text("Tuesday")],"col",0,0,"canvas",0,false,256)]),RadioGroup($time,["Morning","Evening"],"Pickup","list"),Text($time)])',
+    'root = Col([Carousel([Box([Text("Monday")],"col",0,0,"canvas",0,false,256),Box([Text("Tuesday")],"col",0,0,"canvas",0,false,256),Box([Text("Wednesday")],"col",0,0,"canvas",0,false,256),Box([Text("Thursday")],"col",0,0,"canvas",0,false,256)]),RadioGroup($time,["Morning","Evening"],"Pickup","list"),Text($time)])',
     '$time = "Morning"',
   ].join('\n');
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
@@ -7787,17 +7818,44 @@ test('inline results scroll by item and keep pickup choices in one list', async 
   await expect(result).toHaveCSS('border-top-width', '0px');
   await expect(result).not.toContainText('OpenUI');
   const first = result.getByText('Monday');
+  const track = result.getByRole('region', { name: 'Scrollable items' });
+  await expect(track).toBeVisible();
   const before = await first.boundingBox();
-  await result.getByRole('button', { name: 'Next item' }).click();
+  await track.hover();
+  await page.mouse.wheel(280, 0);
   await expect.poll(async () => (await first.boundingBox())!.x).toBeLessThan(before!.x - 80);
-  await result.getByRole('button', { name: 'Previous item' }).click();
+  await page.mouse.wheel(-280, 0);
   await expect.poll(async () => (await first.boundingBox())!.x).toBeCloseTo(before!.x, 0);
+  await track.focus();
+  await expect(track).toBeFocused();
   const morning = result.getByRole('radio', { name: 'Morning' });
   const evening = result.getByRole('radio', { name: 'Evening' });
   expect((await evening.boundingBox())!.y).toBeGreaterThan((await morning.boundingBox())!.y);
   await result.getByText('Evening', { exact: true }).click();
   await expect(evening).toBeChecked();
   await expect(morning).not.toBeChecked();
+
+  for (const width of [800, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(evening).toBeChecked();
+    const desktopBefore = await first.boundingBox();
+    const next = result.getByRole('button', { name: 'Next item' });
+    await expect(next).toBeVisible();
+    await next.click({ timeout: 5000 });
+    await expect.poll(async () => (await first.boundingBox())!.x).toBeLessThan(desktopBefore!.x - 80);
+    const previous = result.getByRole('button', { name: 'Previous item' });
+    await previous.click({ timeout: 5000 });
+    await expect.poll(async () => (await first.boundingBox())!.x).toBeCloseTo(desktopBefore!.x, 0);
+    const expand = result.getByRole('button', { name: /(?:Expand|Collapse) interactive result/ });
+    await expand.click({ timeout: 5000 });
+    await expect(expand).toHaveAttribute('aria-expanded', 'true');
+    await expect(evening).toBeChecked();
+    await expect(expand).toBeFocused();
+    await expand.click({ timeout: 5000 });
+    await expect(expand).toHaveAttribute('aria-expanded', 'false');
+    await expect(evening).toBeChecked();
+    await result.screenshot({ path: testInfo.outputPath('carousel-' + width + '.png'), animations: 'disabled' });
+  }
   expect(errors).toEqual([]);
 });
 
@@ -7838,7 +7896,7 @@ test('OpenUI number fields update valid stepped values live and commit snapped e
     }),
   );
   await page.goto(`/chat/${richId}`);
-  const input = page.getByLabel('Hours', { exact: true });
+  const input = page.getByRole('textbox', { name: 'Hours', exact: true });
   const metricValue = page
     .getByText('Current hours', { exact: true })
     .locator('xpath=following-sibling::*[1]');
@@ -7862,7 +7920,7 @@ test('OpenUI number fields update valid stepped values live and commit snapped e
   await input.blur();
   await expect(input).toHaveValue('1.25');
   await expect(metricValue).toHaveText('1.25');
-  const position = page.getByLabel('起始位置', { exact: true });
+  const position = page.getByRole('textbox', { name: '起始位置', exact: true });
   const distance = page
     .getByText('距终点（米）', { exact: true })
     .locator('xpath=following-sibling::*[1]');
@@ -8169,12 +8227,12 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
 
   const slider = page.getByRole('slider', { name: 'OpenUI scale' });
   await expect(slider).toHaveAttribute('aria-valuenow', '1');
-  const scaleLabel = block.getByText('OpenUI scale', { exact: true });
+  const scaleInput = block.getByRole('textbox', { name: 'OpenUI scale exact value' });
   const oldSvg = await curve.locator('[role="img"] svg').elementHandle();
   expect(oldSvg).toBeTruthy();
   await slider.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuenow', '2');
-  await expect(scaleLabel.locator('xpath=following-sibling::*[1]')).toHaveText('2');
+  await expect(scaleInput).toHaveValue('2');
   await expect(block.getByText('Multiplier', { exact: true }).locator('xpath=..')).toContainText(
     '2',
   );
@@ -8188,7 +8246,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(slider).toHaveAttribute('aria-valuenow', '1');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 1');
   const multiplierMetric = block.getByText('Multiplier', { exact: true }).locator('xpath=..');
-  await expect(multiplierMetric.locator('[data-highlight="true"]')).toHaveCSS('font-size', '26px');
+  await expect(multiplierMetric.locator('[data-highlight="true"]')).toHaveCSS('font-size', '30px');
   const modeMetric = block.getByText('Mode', { exact: true }).locator('xpath=..');
   await expect(modeMetric.locator('[data-highlight]')).toHaveCount(0);
   await expect(modeMetric).toContainText('Sine');
@@ -8905,6 +8963,8 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   ).toBeVisible();
   const sharedDemo = page.getByRole('region', { name: 'Shared parabola', exact: true });
   await expect(page.getByRole('region', { name: 'Failed simulation', exact: true })).toHaveCount(0);
+  // Shared pages scroll the document; activate the lazy plot before inspecting its rendered data.
+  await sharedDemo.getByText('Gain curve', { exact: true }).scrollIntoViewIfNeeded();
   await expect(sharedDemo.getByRole('img', { name: 'Gain curve', exact: true })).toBeVisible();
   await expect(sharedDemo.getByRole('img', { name: 'Scalar field', exact: true })).toBeVisible();
   await expect(sharedDemo.getByRole('img', { name: 'Spatial field', exact: true })).toBeVisible();
@@ -10202,8 +10262,12 @@ test('geometry SVGs preserve equal units and scope each arrow to its own figure'
     animations: 'disabled',
   });
   await expect(page.getByRole('textbox', { name: 'Note 1', exact: true })).toHaveValue('Question');
-  await page.getByRole('button', { name: 'Add note', exact: true }).click();
+  const addNote = page.getByRole('button', { name: 'Add note', exact: true });
+  await expect(addNote).not.toHaveAttribute('aria-haspopup');
+  await addNote.click();
   const note = page.getByRole('textbox', { name: 'Note 2', exact: true });
+  await expect(note).toBeVisible();
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await note.fill('Evidence');
   await expect(note).toHaveValue('Evidence');
   await page.getByRole('button', { name: 'Remove Note 2', exact: true }).click();
@@ -13468,4 +13532,48 @@ test('reply overflow offers one regenerate action and invokes the current turn',
   await regenerate.click();
   await expect.poll(() => requests).toBe(1);
   expect(errors).toEqual([]);
+});
+
+test.describe('phone header touch targets', () => {
+  test.use({ hasTouch: true });
+  test('phone header icon actions keep reachable edges without overlapping', async ({ page }, testInfo) => {
+    await fixture(page);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const route of ['/', '/chat/' + richId]) {
+        await page.goto(route);
+        const header = page.locator('header[data-chat-header]:visible');
+        const nav = header.getByRole('button', { name: 'Open navigation' });
+        await expect(nav).toBeVisible();
+        await expect(page.locator('[data-composer-root]')).toBeVisible();
+        const actions = header.getByRole('button');
+        for (const action of await actions.all()) {
+          const name = await action.getAttribute('aria-label');
+          const rect = await action.boundingBox();
+          expectTouchTarget(rect);
+          const reached = await action.evaluate((node) => {
+            const { x, y, width, height } = node.getBoundingClientRect();
+            const cx = x + width / 2;
+            const cy = y + height / 2;
+            return [[cx - 21, cy], [cx + 21, cy], [cx, cy - 21], [cx, cy + 21]].every(
+              ([px, py]) => node.contains(document.elementFromPoint(px!, py!)),
+            );
+          });
+          expect(reached, name ?? 'header action').toBe(true);
+        }
+        if (width === 320) {
+          await header.screenshot({
+            path: testInfo.outputPath(route === '/' ? 'home-320.png' : 'thread-320.png'),
+            animations: 'disabled',
+          });
+        }
+        const box = (await nav.boundingBox())!;
+        await page.touchscreen.tap(box.x + box.width / 2 - 21, box.y + box.height / 2);
+        const drawer = page.getByRole('dialog', { name: 'Navigation' });
+        await expect(drawer).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(drawer).toBeHidden();
+      }
+    }
+  });
 });

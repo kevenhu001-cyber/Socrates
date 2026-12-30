@@ -441,7 +441,8 @@ function thinkingObservation(message: StoredMessage): TurnObservationPart | unde
    * reasoning but no visible prose yet (older streams lack timed entries). */
   const live =
     messageStatus === 'working' &&
-    (reasoningRunning || (Boolean(message.reasoningActive || text) && !textOf(message).trim()));
+    (reasoningRunning ||
+      ((message.reasoningActive ?? Boolean(text)) && !textOf(message).trim()));
   if (!text && !live) return undefined;
   return {
     type: 'data',

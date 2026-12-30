@@ -124,13 +124,15 @@
   color: var(--foreground);
 }
 
-/* The reference phone chrome keeps quiet 20px glyphs inside 36px controls. */
+/* A quiet 36px visual treatment does not shrink the real touch target. */
 @media (max-width: 47.999em), (pointer: coarse) {
   button.mobileIconButton {
-    width: 36px;
-    min-width: 36px;
-    height: 36px;
-    min-height: 36px;
+    width: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    padding: calc((var(--sc-control-touch) - 2.25rem) / 2);
+    background-clip: content-box;
     border-radius: 9999px;
   }
   .mobileThreadTitleButton {
@@ -153,10 +155,6 @@
     min-height: var(--sc-control-touch);
   }
   .mobileThreadBar:has(.mobileThreadTitleButton) button.mobileIconButton {
-    width: 36px;
-    min-width: 36px;
-    height: 36px;
-    min-height: 36px;
     --button-bg: transparent;
     --button-fg: var(--foreground);
     color: var(--foreground);
