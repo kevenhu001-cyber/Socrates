@@ -9,6 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { OPEN_CONNECTOR_CHAT_TOOLS } from '../src/services/integrations/openConnectorChatToolCatalog.js';
 import { hasVisibleAnswer } from '../src/routes/chat/pipeline/turnState.js';
 
 const surface = (phase) => ({ id: 's1', nodes: [], phase });
@@ -78,4 +79,19 @@ test('only a successful artifact tool answers without prose', () => {
     }),
     false,
   );
+});
+
+test('connected-app evidence cannot make earlier progress prose count as a synthesis', () => {
+  const progress = 'Looking up your request.';
+  for (const name of ['gitee_list_repos', 'oomol_gmail_search_threads', OPEN_CONNECTOR_CHAT_TOOLS[0].tool]) {
+    const executedToolCalls = [{ name, status: 'completed', textOffset: progress.length }];
+    assert.equal(hasVisibleAnswer({ fullText: progress, turnRuntime: null, executedToolCalls }), false);
+    assert.equal(hasVisibleAnswer({ fullText: progress + ' Found a match.', turnRuntime: null, executedToolCalls }), true);
+    assert.equal(hasVisibleAnswer({ fullText: progress, turnRuntime: { uiSurfaces: [surface('committed')] }, executedToolCalls }), true);
+  }
+  assert.equal(hasVisibleAnswer({
+    fullText: 'The answer is 4.',
+    turnRuntime: null,
+    executedToolCalls: [{ name: 'cite_sources', status: 'completed', textOffset: 16 }],
+  }), true);
 });

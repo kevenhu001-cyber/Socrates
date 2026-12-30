@@ -5,6 +5,9 @@
  * and the accumulated usage totals therefore live in one object rather than
  * in a dozen closure variables.
  */
+import { CONNECTOR_TOOL_NAMES } from '../../../services/integrations/connectorTools.js';
+import { PROJECT_CONNECTOR_TOOL_NAMES } from '../../../services/integrations/projectConnectorTools.js';
+import { getOpenConnectorChatTool } from '../../../services/integrations/openConnectorChatToolCatalog.js';
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import type { TurnRuntime } from '@socrates/contracts';
 import { normalizeProviderUsage } from '../../../services/core/usageTracker.js';
@@ -127,7 +130,8 @@ const EVIDENCE_TOOLS = new Set<string>([
   TOOL_NAMES.getConnectorSpec,
   TOOL_NAMES.getUiContract,
   TOOL_NAMES.codeInterpreter,
-  'arxiv_search',
+  ...Object.values(CONNECTOR_TOOL_NAMES),
+  ...Object.values(PROJECT_CONNECTOR_TOOL_NAMES),
 ]);
 
 // Metadata annotations can fail after a complete answer without invalidating
@@ -165,6 +169,7 @@ export function hasVisibleAnswer(input: {
   for (const call of input.executedToolCalls) {
     const needsSynthesis =
       EVIDENCE_TOOLS.has(call.name) ||
+      getOpenConnectorChatTool(call.name) !== null ||
       (call.isError && !ANSWER_METADATA_TOOLS.has(call.name));
     if (needsSynthesis && call.textOffset != null) offset = Math.max(offset, call.textOffset);
   }
