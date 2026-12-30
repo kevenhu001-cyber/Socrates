@@ -740,6 +740,32 @@ function displayedToolState(
   return toolState(committed || legacy ? null : result, isError, step, turn);
 }
 
+// Only a later successful search with real source links and the exact same
+// arguments proves that an earlier attempt recovered. Keep unrelated failures.
+function recoveredSearchCalls(
+  content: MessageContent,
+  id: string,
+  steps: Map<string, ToolTrace>,
+  status?: { type: string; reason?: string },
+) {
+  const resolved = new Set<string>();
+  const recovered = new Set<string>();
+  if (status?.type === 'running') return recovered;
+  for (const part of [...content].reverse()) {
+    if (part.type !== 'tool-call' || webActivityKind(part.toolName) !== 'search') continue;
+    const args = inputOf(part.args);
+    if (!args || typeof args.query !== 'string' || !args.query.trim()) continue;
+    const key = JSON.stringify([
+      part.toolName,
+      Object.entries(args).sort(([a], [b]) => a.localeCompare(b)),
+    ]);
+    const state = toolState(part.result, part.isError, steps.get(stepKey(id, part.toolCallId)), status);
+    if (state === 'done' && searchSources(part.result).length) resolved.add(key);
+    else if (state !== 'running' && resolved.has(key)) recovered.add(part.toolCallId);
+  }
+  return recovered;
+}
+
 type WorkRow = {
   key: string;
   kind: 'thought' | 'tool';
@@ -756,6 +782,7 @@ type WorkRow = {
   filePath?: string;
   visual?: boolean;
   web?: boolean;
+  recovered?: boolean;
   sources?: LinkedSource[];
   durationMs?: number;
 };
@@ -835,6 +862,7 @@ function useTurnWorkModel() {
   return useMemo(() => {
     const groups = new Map<number, WorkRow[]>();
     const recordsById = new Map(records.map((record) => [toolId(record), inputOf(record)]));
+    const recovered = recoveredSearchCalls(content, id, steps, status);
     let anchor = 0;
     const append = (row: WorkRow) => {
       const group = groups.get(anchor);
@@ -968,13 +996,15 @@ function useTurnWorkModel() {
           detail = input.queries.filter((query) => typeof query === 'string').join(' · ');
         }
       }
+      const retried = recovered.has(part.toolCallId);
       append({
         key: `tool:${part.toolCallId}`,
         kind: 'tool',
         name,
         state,
-        title,
-        detail,
+        title: retried ? t({ en: 'Search retried', zh: '已重试搜索' }) : title,
+        detail: retried ? '' : detail,
+        recovered: retried,
         caption,
         durationMs,
         execution,
@@ -1385,7 +1415,7 @@ function ConnectorOutput({ call }: Readonly<{ call: NonNullable<WorkRow['result'
 
 function WorkIcon({ row }: Readonly<{ row: WorkRow }>) {
   const mark = toolMark(row.name);
-  if (row.state === 'error') return <AlertIcon size={16} />;
+  if (row.state === 'error' && !row.recovered) return <AlertIcon size={16} />;
   if (row.kind === 'thought') return <BulbIcon size={16} />;
   if (mark)
     return (
@@ -1551,7 +1581,7 @@ function WorkActivityRow({ row, preview }: Readonly<{ row: WorkRow; preview: boo
     </span>
   );
   return (
-    <li className={activityStyles.runStep} data-state={row.state}>
+    <li className={activityStyles.runStep} data-state={row.recovered ? 'recovered' : row.state}>
       <span className={activityStyles.runStepIcon} aria-hidden>
         <WorkIcon row={row} />
       </span>
@@ -1617,7 +1647,7 @@ function TurnWork({
       })
     : '';
   const thoughtOnly = tools.length === 0;
-  const failed = tools.length > 0 && tools.every((row) => row.state === 'error');
+  const failed = tools.length > 0 && tools.every((row) => row.state === 'error' && !row.recovered);
   const caption = tools.find((row) => row.state === 'done' && row.caption)?.caption;
   const batch = batchHeading(tools, t);
   let title: string;
@@ -1635,7 +1665,7 @@ function TurnWork({
   else if (thoughts.length) title = t({ en: 'Finished analysis', zh: '已完成分析' });
   else title = t({ en: `Used ${tools.length} tools`, zh: `使用了 ${tools.length} 个工具` });
 
-  const failures = tools.filter((row) => row.state === 'error').length;
+  const failures = tools.filter((row) => row.state === 'error' && !row.recovered).length;
   const detail =
     active || thoughtOnly
       ? ''
@@ -2800,9 +2830,11 @@ function ExecutionHistory() {
   const previews = useContext(StreamingSurfaceContext);
   if (status?.type === 'running') return null;
   const byId = new Map(records.map((record) => [toolId(record), inputOf(record)]));
+  const recovered = recoveredSearchCalls(content, id, steps, status);
   const history = content.flatMap<{
     outcome: ActivityState | 'empty' | 'partial';
     web: ReturnType<typeof webActivityKind>;
+    recovered: boolean;
   }>((part) => {
     if (part.type !== 'tool-call') return [];
     const name = part.toolName;
@@ -2821,7 +2853,8 @@ function ExecutionHistory() {
     const web = webActivityKind(name);
     const record = byId.get(part.toolCallId);
     const pages = record?.pages ?? record?.results;
-    const urls = inputOf(part.args)?.urls;
+    const args = inputOf(part.args);
+    const urls = args?.urls;
     const expected = Array.isArray(urls) ? new Set(urls).size : 0;
     const received = Array.isArray(pages)
       ? pages.filter((page) => inputOf(page)?.ok !== false).length
@@ -2830,10 +2863,12 @@ function ExecutionHistory() {
       web === 'read' && Array.isArray(pages) && received < Math.max(expected, pages.length);
     const empty = web === 'search' && state === 'done' && Array.isArray(result) && !result.length;
     const outcome = executionOutcome(state, Boolean(misses), received, Boolean(empty));
-    return [{ outcome, web }];
+    return [{ outcome, web, recovered: recovered.has(part.toolCallId) }];
   });
   if (!history.length) return null;
-  const issues = history.filter((item) => item.outcome !== 'done' && item.outcome !== 'running');
+  const issues = history.filter(
+    (item) => item.outcome !== 'done' && item.outcome !== 'running' && !item.recovered,
+  );
   if (!issues.length) return null;
   const hasResults = history.some((item) => item.outcome === 'done' || item.outcome === 'partial');
   const webOnly = history.every((item) => item.web);

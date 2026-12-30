@@ -687,6 +687,56 @@ test(
   },
 );
 
+test('a rejected tool after progress prose still requires a real answer', async () => {
+  const req = new EventEmitter();
+  req.app = { locals: {} };
+  const messages = [{ role: 'user', content: 'What is 2 + 2?' }];
+  req.body = { messages };
+  const res = new EventEmitter();
+  const frames = [];
+  res.writeHead = () => res;
+  res.setHeader = () => res;
+  res.getHeader = () => undefined;
+  res.flushHeaders = () => {};
+  res.write = (data) => frames.push(data);
+  res.end = () => {
+    res.writableEnded = true;
+    res.emit('finish');
+    res.emit('close');
+  };
+  const requests = [];
+  globalThis.fetch = async (_url, init) => {
+    requests.push(JSON.parse(init.body));
+    const hop = requests.length;
+    const delta = hop === 1
+      ? {
+          content: 'I will check that.',
+          tool_calls: [{ index: 0, id: 'unknown-call', type: 'function', function: {
+            name: 'unregistered_operation', arguments: '{}',
+          } }],
+        }
+      : hop === 2 ? {} : { content: 'The answer is 4.' };
+    return new Response(frame({ choices: [{ delta, finish_reason: hop === 1 ? 'tool_calls' : 'stop' }] }) +
+      'data: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
+  };
+  await runChatStreamPipeline({
+    req, res,
+    prep: { payload: {
+      messages,
+      provider: { url: 'https://provider.example/v1', keyPlaintext: 'test', model: 'test-model' },
+      mode: 'chat', maxTokens: 512,
+    } },
+    sessionIdFromQuery: null, projectIdFromBody: null, turnId: null,
+  });
+  assert.ok(frames.some((data) => data.includes('unknown-call') && data.includes('unknown_tool')));
+  assert.equal(requests.length, 3);
+  assert.equal(requests[2].tool_choice, 'none');
+  assert.ok(frames.some((data) => data.includes('The answer is 4.')));
+  assert.ok(frames.some((data) => data.includes('"type":"turn.done","phase":"done"')));
+  assert.equal(frames.filter((data) => data.startsWith('event: error')).length, 0);
+  assert.equal(frames.filter((data) => data.startsWith('data: [DONE]')).length, 1);
+});
+
 test(
   'a watchdog abort reports timeout and closes a still-connected stream',
   { timeout: 5000 },

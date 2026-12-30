@@ -3652,6 +3652,7 @@ test('tool discovery and rejection leave only the explanation', async ({ page },
 
 test('a failed lookup keeps the public limitation and retry visible', async ({ page }, testInfo) => {
   const { errors } = await fixture(page);
+  let recovered = false;
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
     route.fulfill({
       json: {
@@ -3662,7 +3663,9 @@ test('a failed lookup keeps the public limitation and retry visible', async ({ p
           {
             id: 'answer',
             role: 'assistant',
-            rawText: 'I could not verify the current notes, so this answer is limited.',
+            rawText: recovered
+              ? 'Verified the release notes: version 2 includes the fix.'
+              : 'I could not verify the current notes, so this answer is limited.',
             summary: 'Search failed; answered with limitations.',
             toolCalls: [
               {
@@ -3673,6 +3676,13 @@ test('a failed lookup keeps the public limitation and retry visible', async ({ p
                 ok: false,
                 error: 'private timeout diagnostic',
               },
+              ...(recovered ? [{
+                id: 'lookup-retry',
+                name: 'web_search',
+                input: { query: 'release notes' },
+                status: 'completed',
+                results: [{ url: 'https://example.test/release', title: 'Version 2' }],
+              }] : []),
             ],
           },
         ],
@@ -3694,6 +3704,22 @@ test('a failed lookup keeps the public limitation and retry visible', async ({ p
   }
   await expect(answer.getByRole('button', { name: /\d+ sources/ })).toHaveCount(0);
   await expect(answer.getByText('private timeout diagnostic')).toHaveCount(0);
+  recovered = true;
+  await page.reload();
+  await expect(answer.getByText('Verified the release notes: version 2 includes the fix.')).toBeVisible();
+  await expect(answer.getByText('Some steps did not finish. Available results are shown.')).toHaveCount(0);
+  await expect(answer.getByRole('button', { name: 'Retry reply' })).toHaveCount(0);
+  const trace = answer.getByRole('button', { name: 'Searched the web 2 times', exact: true });
+  await expect(trace).toBeVisible();
+  await trace.click();
+  await expect(answer.getByText('Search retried', { exact: true })).toBeVisible();
+  await trace.click();
+  await page.screenshot({
+    path: testInfo.outputPath('recovered-lookup-390.png'),
+    animations: 'disabled',
+  });
+  await answer.getByRole('button', { name: '1 source' }).click();
+  await expect(page.getByRole('link', { name: /Version 2/ })).toHaveAttribute('href', 'https://example.test/release');
   expect(errors).toEqual([]);
 });
 

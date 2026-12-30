@@ -130,6 +130,16 @@ const EVIDENCE_TOOLS = new Set<string>([
   'arxiv_search',
 ]);
 
+// Metadata annotations can fail after a complete answer without invalidating
+// the answer. Rejected work tools, including unrecognized tool names, cannot
+// make a progress sentence count as a completed response.
+const ANSWER_METADATA_TOOLS = new Set<string>([
+  TOOL_NAMES.citeSources,
+  TOOL_NAMES.saveMemory,
+  TOOL_NAMES.updateKnowledgeMap,
+  TOOL_NAMES.resolveMistake,
+]);
+
 function committedSurfaceCount(runtime: TurnRuntime | null | undefined): number {
   const surfaces = runtime && Array.isArray(runtime.uiSurfaces) ? runtime.uiSurfaces : [];
   return surfaces.filter((surface) => surface && surface.phase === 'committed').length;
@@ -153,7 +163,10 @@ export function hasVisibleAnswer(input: {
 }): boolean {
   let offset = 0;
   for (const call of input.executedToolCalls) {
-    if (EVIDENCE_TOOLS.has(call.name) && call.textOffset != null) offset = call.textOffset;
+    const needsSynthesis =
+      EVIDENCE_TOOLS.has(call.name) ||
+      (call.isError && !ANSWER_METADATA_TOOLS.has(call.name));
+    if (needsSynthesis && call.textOffset != null) offset = Math.max(offset, call.textOffset);
   }
   if (
     input.fullText
