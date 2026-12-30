@@ -78,6 +78,7 @@ import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import {
   ComposerModelControls,
   ModelLookupNotice,
+  transitionChatView,
   useChatOptions,
   useModels,
 } from './models';
@@ -2114,7 +2115,10 @@ function ConversationComposer({
             <ComposerExpandButton
               expanded={expandedComposer}
               onToggle={() => {
-                setComposerExpanded((current) => !current);
+                transitionChatView(
+                  () => setComposerExpanded((current) => !current),
+                  expandedComposer ? 'layout-collapse' : 'layout-expand',
+                );
                 root.current?.querySelector('textarea')?.focus({ preventScroll: true });
               }}
               t={t}

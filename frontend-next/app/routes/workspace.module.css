@@ -1740,7 +1740,7 @@ html[data-show-grid='true'] .main {
   }
 }
 
-:global(html[data-chat-motion]) .navRows {
+:global(html[data-chat-motion]:not([data-chat-motion^='layout'])) .navRows {
   .navLink[href='/learning'] {
     view-transition-name: chat-directory;
   }
@@ -1748,7 +1748,7 @@ html[data-show-grid='true'] .main {
     view-transition-name: chat-more;
   }
 }
-:global(html[data-chat-motion]) .navScroll {
+:global(html[data-chat-motion]:not([data-chat-motion^='layout'])) .navScroll {
   view-transition-name: chat-history;
 }
 

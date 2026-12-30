@@ -365,33 +365,41 @@ export function useModels() {
   };
 }
 
-// A menu selection closes a portal over the workspace. The inline switch
-// already moves its own thumb and the new heading has a local CSS entrance.
-let modeTransition: ViewTransition | undefined;
+// Mode changes and composer resizing share the same named-element transition.
+let chatTransition: ViewTransition | undefined;
 
-export function changeMode(next: 'chat' | 'tutor', source: 'menu' | 'inline') {
+export function transitionChatView(
+  update: () => void,
+  motion: 'chat' | 'tutor' | 'layout-expand' | 'layout-collapse' | null,
+) {
   const root = document.documentElement;
-  modeTransition?.skipTransition();
-  const apply = () => useChatOptions.getState().setMode(next);
-  if (source === 'inline' || !document.startViewTransition || shouldReduceMotion()) {
-    modeTransition = undefined;
+  chatTransition?.skipTransition();
+  chatTransition = undefined;
+  if (!motion || !document.startViewTransition || shouldReduceMotion()) {
     delete root.dataset.chatMotion;
-    apply();
+    update();
     return;
   }
-  root.dataset.chatMotion = next;
+
+  root.dataset.chatMotion = motion;
   const transition = document.startViewTransition(() => {
-    // A skipped transition can still run its update after a newer selection.
-    if (modeTransition === transition) flushSync(apply);
+    if (chatTransition === transition) flushSync(update);
   });
-  modeTransition = transition;
+  chatTransition = transition;
   const finish = () => {
-    if (modeTransition !== transition) return;
-    modeTransition = undefined;
+    if (chatTransition !== transition) return;
+    chatTransition = undefined;
     delete root.dataset.chatMotion;
   };
   void transition.ready.catch(() => undefined);
   void transition.finished.then(finish, finish);
+}
+
+export function changeMode(next: 'chat' | 'tutor', source: 'menu' | 'inline') {
+  transitionChatView(
+    () => useChatOptions.getState().setMode(next),
+    source === 'inline' ? null : next,
+  );
 }
 
 export function ChatModeSwitch({

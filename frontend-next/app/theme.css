@@ -262,7 +262,7 @@
   }
 }
 
-/* Only mode changes use this choreography. Theme changes retain the root fade. */
+/* Chat and composer changes use named elements; theme changes retain the root fade. */
 html[data-chat-motion]::view-transition {
   pointer-events: none;
 }
@@ -275,6 +275,16 @@ html[data-chat-motion]::view-transition-new(*) {
   animation-duration: 200ms;
   animation-timing-function: var(--ease-out);
 }
+html[data-chat-motion='layout-expand']::view-transition-group(*),
+html[data-chat-motion='layout-expand']::view-transition-old(*),
+html[data-chat-motion='layout-expand']::view-transition-new(*) {
+  animation-duration: 300ms;
+}
+html[data-chat-motion='layout-collapse']::view-transition-group(*),
+html[data-chat-motion='layout-collapse']::view-transition-old(*),
+html[data-chat-motion='layout-collapse']::view-transition-new(*) {
+  animation-duration: 240ms;
+}
 html[data-chat-motion]::view-transition-old(chat-history),
 html[data-chat-motion]::view-transition-new(chat-history),
 html[data-chat-motion]::view-transition-old(chat-input),
@@ -282,14 +292,14 @@ html[data-chat-motion]::view-transition-new(chat-input) {
   object-fit: none;
   object-position: top left;
 }
-html[data-chat-motion]::view-transition-old(chat-greeting),
-html[data-chat-motion]::view-transition-old(chat-learning),
-html[data-chat-motion]::view-transition-old(chat-directory) {
+html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-old(chat-greeting),
+html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-old(chat-learning),
+html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-old(chat-directory) {
   animation: mode-leave 150ms var(--ease-out) both;
 }
-html[data-chat-motion]::view-transition-new(chat-greeting),
-html[data-chat-motion]::view-transition-new(chat-learning),
-html[data-chat-motion]::view-transition-new(chat-directory) {
+html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-new(chat-greeting),
+html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-new(chat-learning),
+html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-new(chat-directory) {
   animation: mode-enter 200ms var(--ease-out) 35ms
     both;
 }

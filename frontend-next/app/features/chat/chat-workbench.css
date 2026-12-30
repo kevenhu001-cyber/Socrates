@@ -169,7 +169,7 @@
   pointer-events: none;
 }
 
-/* Keep text and icons at their natural size as the composer changes rows. */
+/* Keep the greeting's visibility change in the same transition as the composer. */
 :global(html[data-chat-motion]) .homeGreeting {
   view-transition-name: chat-greeting;
 }
@@ -189,6 +189,21 @@
   .sendControl {
     view-transition-name: chat-send;
   }
+}
+:global(html[data-chat-motion^='layout']) .composer {
+  view-transition-name: chat-field;
+}
+:global(html[data-chat-motion^='layout']) .input {
+  view-transition-name: chat-input;
+}
+:global(html[data-chat-motion^='layout']) .addControl {
+  view-transition-name: chat-add;
+}
+:global(html[data-chat-motion^='layout']) .composerOptions {
+  view-transition-name: chat-options;
+}
+:global(html[data-chat-motion^='layout']) .sendControl {
+  view-transition-name: chat-send;
 }
 
 .followups {

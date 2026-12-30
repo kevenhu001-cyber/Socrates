@@ -117,7 +117,10 @@ Keep decorative indicators pointer-transparent and include detail spacing inside
 the measured disclosure rather than animating separate margins. Route changes
 preserve the surrounding shell, keep readable content visible throughout, and
 settle in 200–240ms; side workbench transitions use the same easing family.
-Honor reduced motion and forced colors and keep focus and drafts intact.
+Composer expansion uses named view transitions so its field and controls keep
+their spatial continuity and the greeting fades with the layout change (300ms
+in, 240ms out). Honor reduced motion and forced colors and keep focus and drafts
+intact.
 
 ## Accessibility and verification
 

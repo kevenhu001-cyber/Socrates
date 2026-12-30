@@ -3127,6 +3127,7 @@ test('multiline composer expands into the tall focus card and collapses back', a
     const stacked = await composer.boundingBox();
     await expand.click();
     await expect(composer).toHaveAttribute('data-expanded', 'true');
+    await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
     /* The mirrored footer/viewport expansion attributes are committed before
        paint, but Chromium applies their media-scoped padding on the next
        frame; measure the settled reduced-motion geometry. */
@@ -3151,6 +3152,139 @@ test('multiline composer expands into the tall focus card and collapses back', a
     await input.fill('short');
     await expect(page.getByRole('button', { name: 'Expand', exact: true })).toHaveCount(0);
   }
+});
+
+test('composer expansion preserves field continuity through view transitions', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    type ChatTransitionObservation = {
+      motion?: string;
+      field?: string;
+      greeting?: string;
+      duration?: string;
+      pseudos: (string | null)[];
+    };
+    const target = window as typeof window & {
+      __chatTransitionObservations?: ChatTransitionObservation[];
+    };
+    target.__chatTransitionObservations = [];
+    const start = document.startViewTransition?.bind(document);
+    if (!start) return;
+    document.startViewTransition = (callback) => {
+      const transition = start(callback);
+      void transition.ready
+        .then(() => {
+          const composer = document.querySelector('[data-composer-root]');
+          const greeting = document.querySelector('h1')?.parentElement;
+          const fieldAnimation = document
+            .getAnimations()
+            .find(
+              (animation) =>
+                animation.effect instanceof KeyframeEffect &&
+                animation.effect.pseudoElement === '::view-transition-group(chat-field)',
+            );
+          target.__chatTransitionObservations?.push({
+            motion: document.documentElement.dataset.chatMotion,
+            field: composer ? getComputedStyle(composer).viewTransitionName : undefined,
+            greeting: greeting ? getComputedStyle(greeting).viewTransitionName : undefined,
+            duration: fieldAnimation
+              ? String(fieldAnimation.effect?.getComputedTiming().duration)
+              : undefined,
+            pseudos: document
+              .getAnimations()
+              .map((animation) => (animation.effect as KeyframeEffect)?.pseudoElement ?? null),
+          });
+        })
+        .catch(() => undefined);
+      return transition;
+    };
+  });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  const composer = page.locator('[data-composer-root]');
+  await input.fill('one\ntwo\nthree');
+
+  await page.getByRole('button', { name: 'Expand', exact: true }).click();
+  await expect(composer).toHaveAttribute('data-expanded', 'true');
+  await expect(input).toBeFocused();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as typeof window & {
+              __chatTransitionObservations?: unknown[];
+            }
+          ).__chatTransitionObservations?.length ?? 0,
+      ),
+    )
+    .toBeGreaterThan(0);
+  console.log(
+    'composer transition observation',
+    JSON.stringify(
+      await page.evaluate(
+        () =>
+          (
+            window as typeof window & {
+              __chatTransitionObservations?: unknown[];
+            }
+          ).__chatTransitionObservations,
+      ),
+    ),
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (
+          window as typeof window & {
+            __chatTransitionObservations?: {
+              motion?: string;
+              field?: string;
+              duration?: string;
+              pseudos: (string | null)[];
+            }[];
+          }
+        ).__chatTransitionObservations?.some(
+          (observation) =>
+            observation.motion === 'layout-expand' &&
+            observation.field === 'chat-field' &&
+            observation.duration === '300' &&
+            observation.pseudos.includes('::view-transition-group(chat-field)') &&
+            observation.pseudos.includes('::view-transition-group(chat-greeting)'),
+        ),
+      ),
+    )
+    .toBe(true);
+
+  await page.getByRole('button', { name: 'Collapse', exact: true }).click();
+  await expect(composer).not.toHaveAttribute('data-expanded');
+  await expect(input).toBeFocused();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as typeof window & {
+              __chatTransitionObservations?: {
+                motion?: string;
+                duration?: string;
+                pseudos: (string | null)[];
+              }[];
+            }
+          ).__chatTransitionObservations?.filter(
+            (observation) =>
+              observation.motion === 'layout-collapse' &&
+              observation.duration === '240' &&
+              observation.pseudos.includes('::view-transition-group(chat-greeting)'),
+          ).length ?? 0,
+      ),
+    )
+    .toBeGreaterThanOrEqual(1);
+  await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
+  await expect(input).toHaveValue('one\ntwo\nthree');
+  expect(errors).toEqual([]);
 });
 
 test('clearing a draft collapses the composer back to its resting card', async ({ page }) => {
