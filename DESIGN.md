@@ -81,6 +81,10 @@ on phones. All rows share a full-width hit area and matching icon alignment.
   HeroUI default surface, and set assistant
   prose directly on the canvas. Keep inline figures,
   sources, documents and interactive results in their reading position.
+  Tool actions use readable 14px text with subordinate 12px timing metadata.
+  Generated file rows use a compact 52px baseline: keep the filename, file-kind
+  glyph and download/preview controls; do not repeat its extension as metadata.
+  Code uses 14px text with 22px line height, with the toolbar on the same surface.
 - **Composer.** Treat the composer as one field with one visual owner. Keep
   attachment, model, dictation and send controls available as their state
   permits. Stack the editor above its controls on phones and for multiline

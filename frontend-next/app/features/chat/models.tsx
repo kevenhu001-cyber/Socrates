@@ -523,7 +523,7 @@ function ModelPicker({
         const bottom = centerY + height / 2;
         setOffset({
           mainAxis: above ? top - field.top + 8 : field.bottom - bottom,
-          crossAxis: right - PICKER_WIDTH - left,
+          crossAxis: Math.min(Math.max(right - PICKER_WIDTH, field.left), field.right - PICKER_WIDTH) - left,
         });
       }
     }

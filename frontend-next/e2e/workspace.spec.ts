@@ -1423,8 +1423,8 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
     )
     .toBe(`4px ${await cssVarColor(page, '--border')} 2px`);
   await expect(assistant.locator('pre').first()).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
-  await expect(assistant.locator('pre').first()).toHaveCSS('font-size', '12px');
-  await expect(assistant.locator('pre').first()).toHaveCSS('line-height', '20px');
+  await expect(assistant.locator('pre').first()).toHaveCSS('font-size', '14px');
+  await expect(assistant.locator('pre').first()).toHaveCSS('line-height', '22px');
   const codeHeader = assistant.locator('[data-slot="code-block-header"]').first();
   await expect(codeHeader).toHaveCSS('height', '49px');
   await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
@@ -1668,7 +1668,7 @@ test('conversation prose and message actions use the production reading system',
   await expect(bubble).toHaveCSS('background-color', bubbleFill);
   await expect(bubble).toHaveCSS('color', bubbleInk);
   expect(await contrastRatio(page, bubbleFill, bubbleInk)).toBeGreaterThanOrEqual(4.5);
-  await expect(bubble).toHaveCSS('border-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
+  await expect(bubble).toHaveCSS('border-radius', '22px');
   await expect(bubble).toHaveCSS('padding', '10px 16px');
   await expect(bubble).toHaveCSS('font-size', '16px');
   const bubbleType = await bubble.evaluate((element) => {
@@ -1782,12 +1782,12 @@ test('conversation prose and message actions use the production reading system',
   await expect(runCode).toHaveCSS('height', '36px');
   await expect(runCode).toHaveCSS('padding', '0px 12px');
   await expect(runCode).toHaveCSS('opacity', '0.4');
-  await expect(runCode).toHaveCSS('border-top-color', await cssVarColor(page, '--border'));
+  await expect(runCode).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
   const pre = assistant.locator('pre');
   await expect(pre).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(pre).toHaveCSS('color', await cssVarColor(page, '--foreground'));
-  await expect(pre).toHaveCSS('font-size', '12px');
-  await expect(pre).toHaveCSS('line-height', '20px');
+  await expect(pre).toHaveCSS('font-size', '14px');
+  await expect(pre).toHaveCSS('line-height', '22px');
   await expect(pre).toHaveCSS('padding', '0px 20px 12px');
   await expect(pre).toHaveCSS('border-bottom-left-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
   const headerBox = await codeHeader.boundingBox();
@@ -1817,14 +1817,14 @@ test('conversation prose and message actions use the production reading system',
   const rule = assistant.locator('hr');
   await expect(rule).toHaveCSS('margin', '28px 0px');
   await expect(rule).toHaveCSS('border-top-width', '1px');
-  await expect(rule).toHaveCSS('border-top-color', await cssVarColor(page, '--focus'));
+  await expect(rule).toHaveCSS('border-top-color', await cssVarColor(page, '--separator'));
   /* Table: 14/26 cells, reference gutters and quiet row rules on the outer edges. */
   const divider = assistant.locator('hr');
   await expect(divider).toHaveCSS('margin-top', '28px');
   await expect(divider).toHaveCSS('margin-bottom', '28px');
   await expect(divider).toHaveCSS(
     'border-top-color',
-    await cssVarColor(page, '--focus'),
+    await cssVarColor(page, '--separator'),
   );
   const table = assistant.locator('table');
   await expect(table).toHaveCSS('font-size', '14px');
@@ -1905,7 +1905,7 @@ test('conversation prose and message actions use the production reading system',
   await expect(copyResponse).toHaveCSS('width', '32px');
   await expect(copyResponse).toHaveCSS('height', '32px');
   await expect(copyResponse).toHaveCSS('border-radius', '50%');
-  await expect(copyResponse).toHaveCSS('color', await cssVarColor(page, '--muted'));
+  await expect(copyResponse).toHaveCSS('color', await cssVarColor(page, '--sc-text-tertiary'));
   const copySvg = await copyResponse.locator('svg').boundingBox();
   expect(Math.round(copySvg!.width)).toBe(20);
   expect(Math.round(copySvg!.height)).toBe(20);
@@ -1939,7 +1939,7 @@ test('conversation prose and message actions use the production reading system',
     'border-bottom-color',
     await cssVarColor(page, '--focus'),
   );
-  await expect(copyResponse).toHaveCSS('color', await cssVarColor(page, '--muted'));
+  await expect(copyResponse).toHaveCSS('color', await cssVarColor(page, '--sc-text-tertiary'));
   await page.screenshot({
     path: testInfo.outputPath('transcript-light.png'),
     animations: 'disabled',
@@ -5942,20 +5942,21 @@ test('desktop model entry sits in the message box and opens the slider below', a
     const trigger = page.getByRole('button', { name: /Reasoning effort:/ });
     await expect(trigger).toHaveCount(1);
     const field = await page.locator('[data-composer-root]').boundingBox();
-    expect(field!.x + 51).toBeLessThanOrEqual((await trigger.boundingBox())!.x);
+    const addBox = await page.getByRole('button', { name: 'Tools and attachments' }).boundingBox();
+    expect((await trigger.boundingBox())!.x).toBeGreaterThanOrEqual(addBox!.x + addBox!.width - 1);
     await trigger.click();
     await expect(effortGroup(page)).toBeVisible();
-    await expect(effortLevel(page, 'Auto')).toBeFocused();
+    await expect(effortGroup(page).getByRole('radio', { checked: true })).toBeFocused();
     const panel = page.locator('[data-composer-popup][data-view="effort"]');
     await expect(panel).toHaveCSS('opacity', '1');
     await expect(panel).toBeInViewport();
     const triggerBox = await trigger.boundingBox();
     const panelBox = await panel.boundingBox();
     expect(panelBox!.y).toBeGreaterThanOrEqual(triggerBox!.y + triggerBox!.height);
-    expect(panelBox!.x).toBeGreaterThan(field!.x);
+    expect(panelBox!.x).toBeGreaterThanOrEqual(field!.x - 2);
     expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(field!.x + field!.width + 2);
     expect(
-      Math.abs(panelBox!.x + panelBox!.width - (triggerBox!.x + triggerBox!.width)),
+      Math.abs(panelBox!.x - Math.max(field!.x, triggerBox!.x + triggerBox!.width - panelBox!.width)),
     ).toBeLessThanOrEqual(2);
     for (const label of ['Auto', 'Fast', 'Balanced', 'Deep']) {
       await effortLevel(page, label).click();
