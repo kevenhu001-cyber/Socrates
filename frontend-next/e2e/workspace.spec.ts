@@ -10106,8 +10106,12 @@ test('geometry SVGs preserve equal units and scope each arrow to its own figure'
     animations: 'disabled',
   });
   await expect(page.getByRole('textbox', { name: 'Note 1', exact: true })).toHaveValue('Question');
-  await page.getByRole('button', { name: 'Add note', exact: true }).click();
+  const addNote = page.getByRole('button', { name: 'Add note', exact: true });
+  await expect(addNote).not.toHaveAttribute('aria-haspopup');
+  await addNote.click();
   const note = page.getByRole('textbox', { name: 'Note 2', exact: true });
+  await expect(note).toBeVisible();
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await note.fill('Evidence');
   await expect(note).toHaveValue('Evidence');
   await page.getByRole('button', { name: 'Remove Note 2', exact: true }).click();

@@ -219,9 +219,10 @@ export function FigureCard({
       ) : (
         heading
       )}
-      {/* The virtual anchor is outside the key event path. Keep outside clicks
-        mouse/touch-only; keyboard dismissal is owned by the stage or dropdown. */}
-      {actions ? (
+      {stage}
+      {/* Keep the interactive stage outside the dropdown trigger context.
+        Only the virtual anchor and menu belong to this controlled dropdown. */}
+      {actions && (
         <Menu
           opened={menuOpen}
           onChange={(open) => setMenuOpen(open)}
@@ -249,7 +250,6 @@ export function FigureCard({
           }}
           position="bottom-start"
         >
-          {stage}
           <span
             ref={menuAnchor}
             aria-hidden
@@ -269,8 +269,6 @@ export function FigureCard({
             {actions}
           </Menu.Dropdown>
         </Menu>
-      ) : (
-        stage
       )}
       {caption && (
         <div className={['text-muted', styles.figureCaption].filter(Boolean).join(' ')}>
