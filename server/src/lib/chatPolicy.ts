@@ -240,13 +240,13 @@ export function extractClientContext(systemPrompt: string): { prompt: string; co
 export const REASONING_EFFORT_MARKER = '[Server policy: reasoning-effort]';
 export const HIGH_EFFORT_OUTPUT_RULE = `## Reasoning effort
 
-High effort is a ceiling, not a target length. A clear result on a routine question is enough. Answer as soon as the result is reliable: check only assumptions or ambiguities that could change it, and stop once the result is stable. Do not keep reasoning for extra thoroughness.`;
+High effort is a ceiling, not a target length. A clear result on a routine question is enough. Answer as soon as the result is reliable: check only assumptions or ambiguities that could change it, settle each point in a single pass without re-opening what is resolved, and stop once the result is stable. Do not keep reasoning for extra thoroughness.`;
 export const MEDIUM_EFFORT_OUTPUT_RULE = `## Reasoning effort
 
-Match the depth of reasoning to the problem, and prefer the fastest correct path. Answer routine questions directly after brief verification; reserve sustained step-by-step reasoning for problems that are genuinely complex or ambiguous, and stop as soon as the result is dependable.`;
+Match the depth of reasoning to the problem, and prefer the fastest correct path. Answer routine questions directly after brief verification; reserve sustained step-by-step reasoning for problems that are genuinely complex or ambiguous, settle each point once instead of circling back to reconsider it, and stop as soon as the result is dependable.`;
 export const LOW_EFFORT_OUTPUT_RULE = `## Reasoning effort
 
-Keep deliberation minimal and respond immediately. Answer directly and briefly; reason step by step only when the answer genuinely depends on it.`;
+Keep deliberation minimal and respond immediately. Answer directly and briefly; reason step by step only when the answer genuinely depends on it, and never revisit a step already decided.`;
 
 /* The prompt rule is the one effort lever every thinking model shares.
    Hybrid models modulate how long they deliberate from instructions, which
