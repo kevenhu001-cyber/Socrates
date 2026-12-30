@@ -139,7 +139,8 @@ const VISIBLE_ARTIFACT_TOOLS = new Set([
   'render_visualization',
 ]);
 
-// A progress sentence before a lookup cannot report what the lookup found.
+// A progress sentence before a lookup or preparation cannot report its result.
+// Scheduling/research creation also needs a genuine post-call acknowledgement.
 // Metadata writes (citations, memory) can legitimately follow a complete answer.
 const EVIDENCE_TOOLS = new Set<string>([
   TOOL_NAMES.webSearch,
@@ -152,6 +153,9 @@ const EVIDENCE_TOOLS = new Set<string>([
   TOOL_NAMES.getConnectorSpec,
   TOOL_NAMES.getUiContract,
   TOOL_NAMES.codeInterpreter,
+  TOOL_NAMES.createDocument,
+  TOOL_NAMES.scheduleTask,
+  TOOL_NAMES.startDeepResearch,
   ...Object.values(CONNECTOR_TOOL_NAMES),
   ...Object.values(PROJECT_CONNECTOR_TOOL_NAMES),
 ]);

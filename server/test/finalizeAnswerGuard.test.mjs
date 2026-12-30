@@ -81,9 +81,9 @@ test('only a successful artifact tool answers without prose', () => {
   );
 });
 
-test('connected-app evidence cannot make earlier progress prose count as a synthesis', () => {
+test('tool evidence and durable actions cannot make earlier progress prose count as a synthesis', () => {
   const progress = 'Looking up your request.';
-  for (const name of ['gitee_list_repos', 'oomol_gmail_search_threads', OPEN_CONNECTOR_CHAT_TOOLS[0].tool]) {
+  for (const name of ['gitee_list_repos', 'oomol_gmail_search_threads', OPEN_CONNECTOR_CHAT_TOOLS[0].tool, 'create_document', 'schedule_task', 'start_deep_research']) {
     const executedToolCalls = [{ name, status: 'completed', textOffset: progress.length }];
     assert.equal(hasVisibleAnswer({ fullText: progress, turnRuntime: null, executedToolCalls }), false);
     assert.equal(hasVisibleAnswer({ fullText: progress + ' Found a match.', turnRuntime: null, executedToolCalls }), true);

@@ -18,6 +18,7 @@ import { createToolLoopState } from '../src/routes/chat/pipeline/turnState.js';
 import { createToolTurnPolicy } from '../src/services/tools/toolTurnPolicy.js';
 import { WEB_SEARCH_TOOL } from '../src/services/webSearch.js';
 import { codeInterpreter, CODE_INTERPRETER_TOOL } from '../src/services/codeInterpreter/index.js';
+import { DOCUMENT_TOOL } from '../src/services/core/planning.js';
 import { GET_UI_CONTRACT_TOOL } from '../src/services/uiContract.js';
 import { createChatTiming } from '../src/lib/chatTiming.js';
 import { createTurnWatchdog, turnWatchdogLimits } from '../src/lib/turnWatchdog.js';
@@ -68,7 +69,7 @@ function createEmitter() {
 
 /** @param {boolean | string} visual */
 function createToolContext(visual = false) {
-  const defs = visual === 'code'
+  const defs = visual === 'document' ? [DOCUMENT_TOOL] : visual === 'code'
     ? [CODE_INTERPRETER_TOOL]
     : visual === 'web'
       ? [WEB_SEARCH_TOOL]
@@ -380,4 +381,31 @@ test('stored code tool records retain actual generated files independently of mo
   } finally {
     codeInterpreter.execute = originalExecute;
   }
+});
+
+test('structured document still needs a readable answer after drafting', async () => {
+  const call = {
+    index: 0,
+    id: 'native-document',
+    type: 'function',
+    function: {
+      name: 'create_document',
+      arguments: JSON.stringify({
+        kind: 'plan',
+        content: { title: 'Review', steps: [{ title: 'Read notes' }, { title: 'Solve exercises' }] },
+      }),
+    },
+  };
+  const native =
+    frame({ choices: [{ delta: { content: 'I will draft the plan.' } }] }) +
+    frame({ choices: [{ delta: { tool_calls: [call] }, finish_reason: 'tool_calls' }] }) +
+    'data: [DONE]\n\n';
+  const answer = '\n1. Read notes\n2. Solve exercises';
+  const { bodies, state } = await runTurn([native, stopFrame(''), stopFrame(answer)], 'document');
+  assert.equal(state.executedToolCalls.length, 1);
+  assert.equal(state.executedToolCalls[0].status, 'completed');
+  assert.equal(bodies.length, 3);
+  assert.equal(bodies[2].tool_choice, 'none');
+  assert.match(JSON.stringify(bodies[2].messages), /Read notes/);
+  assert.ok(state.fullText.endsWith(answer));
 });
