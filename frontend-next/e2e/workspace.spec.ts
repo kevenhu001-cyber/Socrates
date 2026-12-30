@@ -9913,7 +9913,8 @@ test('committed cards stay inline when edited', async ({ page }) => {
   await expect(reply.getByText('Created interactive view', { exact: true })).toHaveCount(0);
   await expect(reply.getByText('Question on the front')).toBeVisible();
   await expect(reply.getByText('Second result')).toBeVisible();
-  const chart = page.getByRole('img', { name: 'Temperature over time' });
+  const chart = reply.getByRole('region', { name: 'Temperature over time' });
+  await chart.scrollIntoViewIfNeeded();
   await expect(chart.locator('svg')).toBeVisible();
   await expect(chart.getByText('Morning', { exact: true })).toBeVisible();
   await expect(chart.getByText('Evening', { exact: true })).toBeVisible();

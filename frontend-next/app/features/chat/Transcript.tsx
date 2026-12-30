@@ -884,6 +884,8 @@ function useTurnWorkModel() {
         continue;
       }
       const timing = steps.get(key);
+      const surfaceNodes = surfaces.get(key);
+      const committed = Boolean(surfaceNodes?.length) && !previews.has(key);
       const state = displayedToolState(
         name,
         part.args,
@@ -891,10 +893,29 @@ function useTurnWorkModel() {
         part.isError,
         timing,
         status,
-        surfaces.has(key) && !previews.has(key),
+        committed,
       );
       if (INTERNAL_TOOLS.has(name) && !(name === 'get_ui_contract' && state === 'running'))
         continue;
+      const input = inputOf(part.args);
+      // A successful committed view is the result itself, not another activity
+      // line. Keep failed and interrupted calls inspectable.
+      if (name === 'render_intelligent_ui' && state === 'done' && committed) {
+        anchor = index + 1;
+        continue;
+      }
+      if (name === 'patch_intelligent_ui' && state === 'done' && typeof input?.revision === 'number') {
+        const target = runtime?.uiSurfaces?.find(
+          (surface) => surface.id === input.surfaceId && surface.phase === 'committed',
+        );
+        if (
+          target &&
+          (target.revision ?? 0) > input.revision &&
+          surfaces.has(stepKey(id, target.toolCallId))
+        ) {
+          continue;
+        }
+      }
       const previous = groups.get(anchor)?.at(-1);
       if (
         previous &&
@@ -903,7 +924,6 @@ function useTurnWorkModel() {
       ) {
         anchor = index;
       }
-      const input = inputOf(part.args);
       const record = recordsById.get(part.toolCallId);
       const caption = activityCaption(record);
       const web = webActivityKind(name);
@@ -987,7 +1007,33 @@ function useTurnWorkModel() {
             ? { callId: part.toolCallId, name, input: part.args, result: part.result, durationMs }
             : undefined,
       });
-      if (visual || name === 'image_search' || name === 'create_site') anchor = index + 1;
+      // An empty pending call has no inline result to separate two traces.
+      // Reserve a new boundary only when there is something rendered there.
+      const visibleVisual =
+        state === 'running'
+          ? Boolean(surfaceNodes?.length) ||
+            (typeof input?.drawing === 'string' && Boolean(input.drawing || input.exercise === true))
+          : state === 'done' &&
+            Boolean(
+              surfaceNodes?.length ||
+              (name === 'render_visualization' &&
+                toolVisualization({
+                  nodes: surfaceNodes,
+                  isError: false,
+                  visualTool: true,
+                  toolRecords: records,
+                  toolCallId: part.toolCallId,
+                  toolName: name,
+                  input,
+                })),
+            );
+      if (
+        (visual && visibleVisual) ||
+        (name === 'image_search' && state === 'done') ||
+        (name === 'create_site' && state === 'done' && siteArtifact(part.result))
+      ) {
+        anchor = index + 1;
+      }
     }
     const hasProse = content.some((part) => part.type === 'text' && part.text.trim());
     return {
