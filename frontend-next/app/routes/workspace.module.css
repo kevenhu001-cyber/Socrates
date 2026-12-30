@@ -931,10 +931,6 @@ html[data-show-grid='true'] .main {
   justify-content: center;
   border-radius: 999px;
 }
-.nav[data-collapsed] .navLink > span,
-.nav[data-collapsed] .newChat > span {
-  display: none;
-}
 .nav[data-collapsed] .navRowBody {
   flex: none;
   justify-content: center;
