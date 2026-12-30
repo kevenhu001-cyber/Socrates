@@ -38,6 +38,7 @@ import { useLanguage, usePreferences } from '../../../lib/language';
 import { apiLegacy } from '../../../lib/api';
 import { SessionIdContext, TranscriptReadOnlyContext } from '../sessionContext';
 import { RichText } from '../RichText';
+import { useIncognito } from '../incognito';
 import styles from '../chat.module.css';
 
 /**
@@ -100,6 +101,7 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
   const strings = useStrings();
   const sessionId = useContext(SessionIdContext);
   const readOnly = useContext(TranscriptReadOnlyContext);
+  const incognito = useIncognito((state) => state.on);
   const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(quizReducer, initialQuizState);
   const [recordState, setRecordState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
@@ -125,7 +127,7 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
   }, [answered]);
 
   const saveIncorrectAnswer = async (answer: readonly string[]) => {
-    if (savedMistakeId.current || recordState === 'saving') return;
+    if (readOnly || incognito || savedMistakeId.current || recordState === 'saving') return;
     setRecordState('saving');
     const userAnswer = answer
       .map((letter) => {
@@ -157,7 +159,7 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
     const verdict = gradeQuiz(state.selected, key);
     dispatch({ type: 'submit' });
     dispatch({ type: 'resolve', verdict, feedback: '' });
-    if (verdict === 'incorrect' && !readOnly) void saveIncorrectAnswer(state.selected);
+    if (verdict === 'incorrect') void saveIncorrectAnswer(state.selected);
   };
   const pick = (letter: string) => {
     if (answered) return;

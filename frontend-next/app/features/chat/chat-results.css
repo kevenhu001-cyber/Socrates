@@ -1830,6 +1830,12 @@
   overflow-wrap: anywhere;
 }
 
+@media (max-width: 47.999em), (pointer: coarse) {
+  .surfaceLearnOption {
+    min-block-size: var(--sc-control-touch);
+  }
+}
+
 .surfaceLearnOption:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;

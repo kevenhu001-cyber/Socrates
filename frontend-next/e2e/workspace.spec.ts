@@ -7695,6 +7695,49 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await expect(overviewTab).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Nested assumptions copy', { exact: true })).not.toBeVisible();
 
+  // In a normal saved conversation the same quiz records an incorrect answer.
+  const recorded: unknown[] = [];
+  await page.route('**/api/mistakes', (route) => {
+    if (route.request().method() !== 'POST')
+      return route.fulfill({ json: { items: [], total: 0 } });
+    recorded.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: { id: 'mistake-fixture' } });
+  });
+  const privateQuiz = page.locator('[data-learn-kind="quiz"]');
+  const wrong = privateQuiz.getByRole('button', { name: /Three/ });
+  const right = privateQuiz.getByRole('button', { name: /Four/ });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await wrong.scrollIntoViewIfNeeded();
+    await expect(wrong).toBeVisible();
+    expectTouchTarget(await wrong.boundingBox());
+    expectTouchTarget(await right.boundingBox());
+    const hit = await wrong.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      return [rect.top + 2, rect.bottom - 2].every((y) =>
+        node.contains(document.elementFromPoint(rect.left + rect.width / 2, y)),
+      );
+    });
+    expect(hit).toBe(true);
+  }
+  await wrong.click({ position: { x: 16, y: 2 } });
+  await expect(wrong).toHaveAttribute('aria-pressed', 'true');
+  await expect(privateQuiz.getByText('Answer: B')).toHaveCount(0);
+  await privateQuiz.getByRole('button', { name: 'Check answer' }).click();
+  await expect(privateQuiz.getByText('Saved to Mistake Book')).toBeVisible();
+  expect(recorded).toEqual([expect.objectContaining({
+    sessionId: richId,
+    questionContent: 'Which is even?',
+    userAnswer: 'A. Three',
+    correctAnswer: 'B',
+    source: 'quiz',
+  })]);
+  await privateQuiz.getByRole('button', { name: 'Try again' }).click();
+  await right.click();
+  await privateQuiz.getByRole('button', { name: 'Check answer' }).click();
+  await expect(privateQuiz.getByText('Correct!')).toBeVisible();
+  expect(recorded).toHaveLength(1);
+
   const composer = page.getByRole('textbox', { name: 'Follow up' });
   await composer.fill('What did I change?');
   await page.getByRole('button', { name: 'Send message' }).click();
@@ -9394,6 +9437,59 @@ test('scientific plots preserve signed parameters, fine steps and discrete sampl
   expect(narrowMetric.x + narrowMetric.width).toBeLessThanOrEqual(
     narrowCard.x + narrowCard.width + 1,
   );
+  expect(errors).toEqual([]);
+});
+
+test('temporary quiz grades locally without writing to the mistake book', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { errors } = await fixture(page);
+  let mistakeWrites = 0;
+  let ephemeral = false;
+  await page.route('**/api/mistakes**', (route) => {
+    if (route.request().method() === 'POST') mistakeWrites++;
+    return route.fulfill({ json: { id: 'temporary-mistake', items: [], total: 0 } });
+  });
+  const tool = { id: 'quiz-call', name: 'render_intelligent_ui' };
+  const nodes = [{
+    id: 'quiz',
+    type: 'learning',
+    kind: 'quiz',
+    q: 'Which number is even?',
+    options: [
+      { letter: 'A', text: 'Three' },
+      { letter: 'B', text: 'Four' },
+    ],
+    correct: 'B',
+  }];
+  await page.route('**/api/v2/chat/stream', (route) => {
+    ephemeral = route.request().postDataJSON().ephemeral === true;
+    const runtime = (seq: number, event: Record<string, unknown>) =>
+      'event: turn_event\ndata: ' + JSON.stringify({ version: 1, turnId: 'quiz-turn', at: 1, seq, ...event });
+    return route.fulfill({
+      contentType: 'text/event-stream',
+      body: [
+        'event: tool_use\ndata: ' + JSON.stringify([{ ...tool, input: { nodes } }]),
+        runtime(1, { type: 'ui.begin', surfaceId: 'quiz-surface', toolCallId: tool.id, textOffset: 0 }),
+        runtime(2, { type: 'ui.commit', surfaceId: 'quiz-surface', nodes }),
+        'event: tool_result\ndata: ' + JSON.stringify({ ...tool, status: 'completed', ok: true }),
+        'data: [DONE]',
+      ].join('\n\n') + '\n\n',
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
+  await page.getByRole('textbox', { name: 'Ask anything' }).fill('Quiz me.');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  const quiz = page.locator('[data-learn-kind="quiz"]');
+  await expect(quiz).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop generating' })).toHaveCount(0);
+  expect(ephemeral).toBe(true);
+  await quiz.getByRole('button', { name: /Three/ }).click();
+  await quiz.getByRole('button', { name: 'Check answer' }).click();
+  await expect(quiz.getByText('Not quite')).toBeVisible();
+  await expect(quiz.getByText('Answer: B')).toBeVisible();
+  await expect(quiz.getByText(/Saving to Mistake Book|Saved to Mistake Book/)).toHaveCount(0);
+  expect(mistakeWrites).toBe(0);
   expect(errors).toEqual([]);
 });
 
