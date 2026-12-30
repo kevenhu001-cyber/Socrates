@@ -134,16 +134,10 @@
   padding: 0.625rem 1rem;
   line-height: 1.625;
   border-radius: 22px;
-  /* Reference accent-tinted user bubble (light #e8f3fe, dark #173e76). */
-  background: #e8f3fe;
-  color: #0c274a;
+  background: var(--default);
+  color: var(--default-foreground);
   font-size: 1rem;
   white-space: pre-wrap;
-}
-
-:global([data-theme='dark']) .userMessage {
-  background: rgb(23 62 118);
-  color: rgb(246 250 254);
 }
 
 /* Ignore Markdown's inter-block whitespace while preserving typed line breaks. */

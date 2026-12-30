@@ -3,6 +3,10 @@ import {
   Button,
   type ButtonRootProps as ButtonProps,
 } from '@heroui/react/button';
+import { Dropdown } from '@heroui/react/dropdown';
+import { Header } from '@heroui/react/header';
+import { Label } from '@heroui/react/label';
+import { Separator } from '@heroui/react/separator';
 import { Link as HeroLink } from '@heroui/react/link';
 import { Typography } from '@heroui/react/typography';
 import {
@@ -11,6 +15,7 @@ import {
   ComposerPrimitive,
   MessagePrimitive,
   ThreadPrimitive,
+  useAui,
   useAuiState,
   useThreadViewport,
   useThreadViewportStore,
@@ -2138,54 +2143,63 @@ function MessageMoreMenu({
   t: Translate;
 }>) {
   const more = t({ en: 'More actions', zh: '更多操作' });
+  const aui = useAui();
+  const reloadDisabled = useAuiState(
+    (s) => s.thread.isRunning || s.thread.isDisabled || s.thread.voice !== undefined || !s.thread.capabilities.reload,
+  );
+  const items = [
+    canRegenerate && (
+      <Dropdown.Item key="regenerate" id="regenerate" isDisabled={reloadDisabled}
+        onAction={() => aui.message.reload()} data-menu-item>
+        <ReloadIcon size={16} />
+        <Label>{retry}</Label>
+      </Dropdown.Item>
+    ),
+    assistant && actions?.reExplain && (
+      <Dropdown.Item key="explain" id="explain" onAction={() => actions.reExplain?.(id)} data-menu-item>
+        <BulbIcon size={16} />
+        <Label>{reExplainLabel}</Label>
+      </Dropdown.Item>
+    ),
+    !assistant && hasRevisionActions && actions?.branch && <Separator key="branch-separator" />,
+    actions?.branch && (
+      <Dropdown.Item key="branch" id="branch" onAction={() => actions.branch?.(id)} data-menu-item>
+        <BranchIcon size={16} />
+        <Label>{branchLabel}</Label>
+      </Dropdown.Item>
+    ),
+    actions?.remove && (hasRevisionActions || actions.branch || hasResponseSources) && <Separator key="delete-separator" />,
+    actions?.remove && (
+      <Dropdown.Item key="delete" id="delete" variant={assistant ? undefined : 'danger'}
+        className={assistant ? 'text-danger' : undefined} onAction={() => actions.remove?.(id)} data-menu-item>
+        <TrashIcon size={16} />
+        <Label>{deleteLabel}</Label>
+      </Dropdown.Item>
+    ),
+  ];
   return (
-    <Menu position={assistant ? 'bottom-start' : 'bottom-end'} onOpen={onOpen}>
-      <Menu.Target>
-        <IconButton label={more} tooltip={more} compact className={styles.moreAction}>
-          <EllipsisIcon size={18} data-no-autosize />
-        </IconButton>
-      </Menu.Target>
-      <Menu.Dropdown
+    <Dropdown onOpenChange={(open) => { if (open) onOpen(); }}>
+      <IconButton label={more} tooltip={more} compact className={styles.moreAction}>
+        <EllipsisIcon size={18} data-no-autosize />
+      </IconButton>
+      <Dropdown.Popover
+        placement={assistant ? 'bottom start' : 'bottom end'}
         className={`${styles.messageActionMenu} ${styles.turnMenu}`}
         data-conversation-menu={assistant || undefined}
         data-reply-menu={assistant || undefined}
       >
-        {timeLabel && (
-          <Menu.Label className={assistant ? styles.replyMenuTime : undefined}>
-            <time dateTime={date?.toISOString()}>{timeLabel}</time>
-          </Menu.Label>
-        )}
-        {canRegenerate && (
-          <ActionBarPrimitive.Reload asChild>
-            <Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item>
-          </ActionBarPrimitive.Reload>
-        )}
-        {assistant && actions?.reExplain && (
-          <Menu.Item leftSection={<BulbIcon size={16} />} onClick={() => actions.reExplain?.(id)}>
-            {reExplainLabel}
-          </Menu.Item>
-        )}
-        {!assistant && hasRevisionActions && actions?.branch && <Menu.Divider />}
-        {actions?.branch && (
-          <Menu.Item leftSection={<BranchIcon size={16} />} onClick={() => actions.branch?.(id)}>
-            {branchLabel}
-          </Menu.Item>
-        )}
-        {actions?.remove && (
-          <>
-            {(hasRevisionActions || actions.branch || hasResponseSources) && <Menu.Divider />}
-            <Menu.Item
-              leftSection={<TrashIcon size={16} />}
-              color={assistant ? undefined : 'red'}
-              className={assistant ? 'text-danger' : undefined}
-              onClick={() => actions.remove?.(id)}
-            >
-              {deleteLabel}
-            </Menu.Item>
-          </>
-        )}
-      </Menu.Dropdown>
-    </Menu>
+        <Dropdown.Menu aria-label={more}>
+          {timeLabel ? (
+            <Dropdown.Section>
+              <Header className={assistant ? styles.replyMenuTime : undefined}>
+                <time dateTime={date?.toISOString()}>{timeLabel}</time>
+              </Header>
+              {items}
+            </Dropdown.Section>
+          ) : items}
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
   );
 }
 

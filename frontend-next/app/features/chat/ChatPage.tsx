@@ -138,9 +138,6 @@ import {
   TextIcon,
   WorkspaceIcon,
   XmarkIcon,
-  ImageCreateColorIcon,
-  ResearchTelescopeColorIcon,
-  CanvasScribbleColorIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 import menuStyles from './composerMenus.module.css';
@@ -2342,7 +2339,6 @@ function AttachmentMenu({
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [menuOverflow, setMenuOverflow] = useState(false);
   const [placement, setPlacement] = useState<{
     position: 'top-start' | 'bottom-start';
     offset: { mainAxis: number; crossAxis: number };
@@ -2360,7 +2356,7 @@ function AttachmentMenu({
     const position = openBelow ? 'bottom-start' : 'top-start';
     const mainAxis = (openBelow ? field.bottom - button.bottom : button.top - field.top) + 4;
     const crossAxis = field.left - button.left;
-    const padding = mobile ? 64 : 12;
+    const padding = mobile ? 24 : 12;
     const available = Math.max(
       0,
       openBelow
@@ -2389,23 +2385,6 @@ function AttachmentMenu({
       window.removeEventListener('resize', measureMenuAnchor);
     };
   }, [measureMenuAnchor, toolsOpen]);
-  const syncMenuOverflow = useCallback(() => {
-    const node = dropdownRef.current;
-    if (!node) return;
-    setMenuOverflow(node.scrollHeight - node.scrollTop - node.clientHeight > 2);
-  }, []);
-  useEffect(() => {
-    if (!toolsOpen) return undefined;
-    const frame = requestAnimationFrame(syncMenuOverflow);
-    const node = dropdownRef.current;
-    const observer =
-      node && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncMenuOverflow) : null;
-    if (node) observer?.observe(node);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer?.disconnect();
-    };
-  }, [toolsOpen, syncMenuOverflow, mobile]);
   const images = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
@@ -2481,11 +2460,7 @@ function AttachmentMenu({
         onClick={() => selectToolMode(active ? null : instruction)}
       >
         {menuRow(
-          mobile && item.id === 'image' ? (
-            <ImageCreateColorIcon size={20} />
-          ) : (
-            <item.Icon size={20} />
-          ),
+          <item.Icon size={20} />,
           t(item.label),
           'hint' in item ? t(item.hint) : undefined,
         )}
@@ -2512,7 +2487,7 @@ function AttachmentMenu({
       onChange={(checked) => selectToolMode(checked ? t(RESEARCH_MODE) : null)}
     >
       {menuRow(
-        mobile ? <ResearchTelescopeColorIcon size={20} /> : <ResearchIcon size={20} />,
+        <ResearchIcon size={20} />,
         t({ en: 'Deep research', zh: '深度调研' }),
         t({ en: 'Get a detailed report', zh: '获取详细报告' }),
       )}
@@ -2530,7 +2505,7 @@ function AttachmentMenu({
   const canvasItem = (
     <Menu.Item data-tool="canvas" onClick={() => onOpenCanvas(toolsTrigger.current)}>
       {menuRow(
-        mobile ? <CanvasScribbleColorIcon size={20} /> : <FileTextIcon size={20} />,
+        <FileTextIcon size={20} />,
         t({ en: 'Canvas', zh: '草稿画布' }),
         t({ en: 'Scratchpad', zh: '草稿纸' }),
       )}
@@ -2637,19 +2612,16 @@ function AttachmentMenu({
           shouldFlip={false}
           inert={!toolsOpen}
           data-composer-popup
-          data-overflow={menuOverflow || undefined}
-          onScroll={syncMenuOverflow}
           aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
           menuClassName={`${menuStyles.composerMenu} ${menuStyles.toolsMenu} ${
             mobile ? menuStyles.mobileToolsList : menuStyles.desktopToolsList
           }`}
         >
+          <Menu.Label className={menuStyles.menuGroupLabel}>
+            {t({ en: 'Add to chat', zh: '添加到对话' })}
+          </Menu.Label>
           {mobile ? (
-            /* Keep the full row tappable around the compact glyph and label. */
             <>
-              <Menu.Label className={menuStyles.menuGroupLabel}>
-                {t({ en: 'Add to chat', zh: '添加到对话' })}
-              </Menu.Label>
               <Menu.Item disabled={incognito} onClick={() => images.current?.click()}>
                 {menuRow(<PhotosIcon size={20} />, t({ en: 'Photos', zh: '照片' }))}
               </Menu.Item>
@@ -2659,65 +2631,39 @@ function AttachmentMenu({
               <Menu.Item disabled={incognito} onClick={() => camera.current?.click()}>
                 {menuRow(<CameraIcon size={20} />, t({ en: 'Camera', zh: '相机' }))}
               </Menu.Item>
-              {libraryItem}
-              <Menu.Label className={menuStyles.menuGroupLabel}>
-                {t({ en: 'Modes', zh: '回答模式' })}
-              </Menu.Label>
-              {preset('image')}
-              {researchItem}
-              {preset('write')}
-              {preset('site')}
-              {preset('study')}
-              {preset('analyze')}
-              {preset('explore')}
-              <Menu.Label className={menuStyles.menuGroupLabel}>
-                {t({ en: 'Tools', zh: '工具' })}
-              </Menu.Label>
-              {workProjectItem}
-              {canvasItem}
-              {practiceExamItem}
-              {workspaceItem}
-              {connectedAppsItem}
-              {templatesItem}
             </>
           ) : (
-            /* Show inline hints as space allows. */
-            <>
-              <Menu.Label className={menuStyles.menuGroupLabel}>
-                {t({ en: 'Add to chat', zh: '添加到对话' })}
-              </Menu.Label>
-              <Menu.Item disabled={incognito} onClick={openFilePicker}>
-                {menuRow(
-                  <PaperclipIcon size={20} />,
-                  t({ en: 'Add photos and files', zh: '添加照片和文件' }),
-                  undefined,
-                  <Kbd className={styles.menuKbd}>
-                    <Kbd.Content>{uploadShortcut}</Kbd.Content>
-                  </Kbd>,
-                )}
-              </Menu.Item>
-              {libraryItem}
-              <Menu.Label className={menuStyles.menuGroupLabel}>
-                {t({ en: 'Modes', zh: '回答模式' })}
-              </Menu.Label>
-              {preset('image')}
-              {researchItem}
-              {preset('write')}
-              {preset('site')}
-              {preset('study')}
-              {preset('analyze')}
-              {preset('explore')}
-              <Menu.Label className={menuStyles.menuGroupLabel}>
-                {t({ en: 'Tools', zh: '工具' })}
-              </Menu.Label>
-              {workProjectItem}
-              {canvasItem}
-              {practiceExamItem}
-              {connectedAppsItem}
-              {templatesItem}
-              {workspaceItem}
-            </>
+            <Menu.Item disabled={incognito} onClick={openFilePicker}>
+              {menuRow(
+                <PaperclipIcon size={20} />,
+                t({ en: 'Add photos and files', zh: '添加照片和文件' }),
+                undefined,
+                <Kbd className={styles.menuKbd}>
+                  <Kbd.Content>{uploadShortcut}</Kbd.Content>
+                </Kbd>,
+              )}
+            </Menu.Item>
           )}
+          {libraryItem}
+          <Menu.Label className={menuStyles.menuGroupLabel}>
+            {t({ en: 'Modes', zh: '回答模式' })}
+          </Menu.Label>
+          {preset('image')}
+          {researchItem}
+          {preset('write')}
+          {preset('site')}
+          {preset('study')}
+          {preset('analyze')}
+          {preset('explore')}
+          <Menu.Label className={menuStyles.menuGroupLabel}>
+            {t({ en: 'Tools', zh: '工具' })}
+          </Menu.Label>
+          {workProjectItem}
+          {canvasItem}
+          {practiceExamItem}
+          {workspaceItem}
+          {connectedAppsItem}
+          {templatesItem}
         </Menu.Dropdown>
       </Menu>
       <AttachmentLibraryPicker

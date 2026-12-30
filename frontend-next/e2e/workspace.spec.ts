@@ -1393,8 +1393,8 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   const user = page.locator('[data-author="user"]').first();
   const userBubble = user.locator('[data-slot="message-content"]');
   /* Match the production reading surface and verify the bubble contrast. */
-  const darkBubble = 'rgb(23, 62, 118)';
-  const darkBubbleInk = 'rgb(246, 250, 254)';
+  const darkBubble = await cssVarColor(page, '--default');
+  const darkBubbleInk = await cssVarColor(page, '--default-foreground');
   await expect(userBubble).toHaveCSS('background-color', darkBubble);
   await expect(userBubble).toHaveCSS('color', darkBubbleInk);
   expect(await contrastRatio(page, darkBubble, darkBubbleInk)).toBeGreaterThanOrEqual(4.5);
@@ -1422,12 +1422,12 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
       }),
     )
     .toBe(`4px ${await cssVarColor(page, '--border')} 2px`);
-  await expect(assistant.locator('pre').first()).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
+  await expect(assistant.locator('pre').first()).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(assistant.locator('pre').first()).toHaveCSS('font-size', '12px');
   await expect(assistant.locator('pre').first()).toHaveCSS('line-height', '20px');
   const codeHeader = assistant.locator('[data-slot="code-block-header"]').first();
   await expect(codeHeader).toHaveCSS('height', '49px');
-  await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
+  await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   expectTouchTarget(await codeHeader.getByRole('button', { name: 'Copy code' }).boundingBox());
   expectTouchTarget(await assistant.getByRole('button', { name: 'Copy table' }).boundingBox());
   for (const turn of [user, assistant]) {
@@ -1663,8 +1663,8 @@ test('conversation prose and message actions use the production reading system',
   await expect(transcript).toHaveCSS('padding-top', '32px');
   /* DESIGN.md specifies the tinted user bubble in each scheme. Verify
      its actual foreground and background as well as their contrast. */
-  const bubbleFill = 'rgb(23, 62, 118)';
-  const bubbleInk = 'rgb(246, 250, 254)';
+  const bubbleFill = await cssVarColor(page, '--default');
+  const bubbleInk = await cssVarColor(page, '--default-foreground');
   await expect(bubble).toHaveCSS('background-color', bubbleFill);
   await expect(bubble).toHaveCSS('color', bubbleInk);
   expect(await contrastRatio(page, bubbleFill, bubbleInk)).toBeGreaterThanOrEqual(4.5);
@@ -1765,7 +1765,7 @@ test('conversation prose and message actions use the production reading system',
   /* The code header and source share a surface and keep their actions reachable. */
   const codeHeader = assistant.locator('[data-slot="code-block-header"]');
   await expect(codeHeader).toHaveCSS('height', '49px');
-  await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
+  await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(codeHeader).toHaveCSS('border-top-left-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
   await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS('font-size', '14px');
   await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS(
@@ -1784,7 +1784,7 @@ test('conversation prose and message actions use the production reading system',
   await expect(runCode).toHaveCSS('opacity', '0.4');
   await expect(runCode).toHaveCSS('border-top-color', await cssVarColor(page, '--border'));
   const pre = assistant.locator('pre');
-  await expect(pre).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
+  await expect(pre).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(pre).toHaveCSS('color', await cssVarColor(page, '--foreground'));
   await expect(pre).toHaveCSS('font-size', '12px');
   await expect(pre).toHaveCSS('line-height', '20px');
@@ -1921,8 +1921,8 @@ test('conversation prose and message actions use the production reading system',
   /* Light scheme uses the corresponding pale blue. */
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  const lightBubble = 'rgb(232, 243, 254)';
-  const lightBubbleInk = 'rgb(12, 39, 74)';
+  const lightBubble = await cssVarColor(page, '--default');
+  const lightBubbleInk = await cssVarColor(page, '--default-foreground');
   await expect(bubble).toHaveCSS('background-color', lightBubble);
   await expect(bubble).toHaveCSS('color', lightBubbleInk);
   expect(await contrastRatio(page, lightBubble, lightBubbleInk)).toBeGreaterThanOrEqual(4.5);
@@ -1932,9 +1932,9 @@ test('conversation prose and message actions use the production reading system',
     'background-color',
     await cssVarColor(page, '--fill'),
   );
-  await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
+  await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS('color', await cssVarColor(page, '--foreground'));
-  await expect(pre).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
+  await expect(pre).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(cells.first()).toHaveCSS(
     'border-bottom-color',
     await cssVarColor(page, '--focus'),
@@ -13291,5 +13291,26 @@ test('inline exploration keeps controls, focus and live chart through commit', a
     path: testInfo.outputPath('bounce-contrast.png'),
     animations: 'disabled',
   });
+  expect(errors).toEqual([]);
+});
+
+test('reply overflow offers one regenerate action and invokes the current turn', async ({ page }) => {
+  const { errors } = await fixture(page);
+  let requests = 0;
+  await page.route('**/api/v2/chat/stream', (route) => {
+    requests += 1;
+    return route.fulfill({
+      contentType: 'text/event-stream',
+      body: 'data: {"delta":"A freshly generated explanation."}\n\ndata: [DONE]\n\n',
+    });
+  });
+  await page.goto(`/chat/${richId}`);
+  const more = page.locator('[data-author="assistant"]').last().getByRole('button', { name: 'More actions' });
+  await more.click();
+  const menu = page.getByRole('menu', { name: 'More actions' });
+  const regenerate = menu.getByRole('menuitem', { name: 'Regenerate', exact: true });
+  await expect(regenerate).toHaveCount(1);
+  await regenerate.click();
+  await expect.poll(() => requests).toBe(1);
   expect(errors).toEqual([]);
 });

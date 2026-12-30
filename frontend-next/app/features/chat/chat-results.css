@@ -9,7 +9,7 @@
   padding: 0.25rem 0.625rem 0.25rem 1rem;
   border: 0;
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  background: var(--surface);
+  background: var(--surface-secondary);
   color: var(--foreground);
   font-size: 0.875rem;
   font-weight: 500;
@@ -73,7 +73,7 @@
   padding: 0 6px 0 1rem;
   border: 0;
   border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
-  background-color: var(--surface);
+  background-color: var(--surface-secondary);
   color: var(--foreground);
   font-size: 0.875rem;
   font-weight: 500;
@@ -135,7 +135,7 @@
   border-start-end-radius: 0;
   border-end-start-radius: var(--radius-2xl);
   border-end-end-radius: var(--radius-2xl);
-  background-color: var(--surface);
+  background-color: var(--surface-secondary);
   font-size: 0.75rem;
   line-height: 20px;
 }

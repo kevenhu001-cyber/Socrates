@@ -23,8 +23,8 @@ group.
 `frontend-next/app/heroui.css` is the only global HeroUI theme customization.
 It keeps HeroUI's semantic model while recalibrating the neutral ramp for the
 product's true-black dark canvas and quiet paper-like light canvas, and appends
-the bundled Chinese fallback to the system font stack. Saturated accent and
-status colors remain HeroUI's own unless a future ADR changes them. Any further
+the bundled Chinese fallback to the system font stack. The product accent is neutral and inverts with the canvas; status colors retain
+their semantic hue and links retain a distinct readable link color. Any further
 global customization belongs in that file, uses HeroUI tokens or exposed
 component custom properties, and must work in both schemes.
 
@@ -77,8 +77,8 @@ on phones. All rows share a full-width hit area and matching icon alignment.
 
 - **Chat.** Share one reading measure across the transcript and composer. The
   empty first run centers the greeting and composer without competing prompt or
-  recommendation chrome. Align user messages to the end on the reference
-  accent-tinted bubble (`#e8f3fe` light / `#173e76` dark), and set assistant
+  recommendation chrome. Align user messages to the end on the neutral
+  HeroUI default surface, and set assistant
   prose directly on the canvas. Keep inline figures,
   sources, documents and interactive results in their reading position.
 - **Composer.** Treat the composer as one field with one visual owner. Keep

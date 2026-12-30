@@ -34,7 +34,7 @@
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: normal;
   line-height: 1.4;
 }
 .desktopToolsList .menuGroupLabel:first-child,
@@ -374,7 +374,7 @@
 /* Tools menu: compact desktop command surface / phone-width sheet. */
 .composerMenu.toolsMenu {
   container: tools / inline-size;
-  max-height: min(var(--tool-menu-available, 23.625rem), 23.625rem);
+  max-height: min(var(--tool-menu-available, 64dvh), 30rem);
 }
 .composerMenu.toolsMenu :is([role='group'], [data-slot='menu-section']) {
   inline-size: 100%;
