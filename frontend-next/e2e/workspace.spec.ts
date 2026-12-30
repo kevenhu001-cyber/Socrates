@@ -6877,8 +6877,26 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
   const followUp = page.getByRole('textbox', { name: 'Follow up' });
   await followUp.click();
   await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(followUp).toBeFocused();
   await page.keyboard.type('Draft focus check');
   await expect(followUp).toHaveValue('Draft focus check');
+  await stage.press('Shift+F10');
+  await expect(page.getByRole('menuitem', { name: 'Source', exact: true })).toBeFocused();
+  const outside = await page.getByRole('banner').evaluate((element) => {
+    const banner = element.getBoundingClientRect();
+    for (let x = Math.max(banner.left + 8, 8); x < Math.min(banner.right - 8, innerWidth - 8); x += 8) {
+      const y = banner.top + banner.height / 2;
+      const target = document.elementFromPoint(x, y);
+      if (
+        target && element.contains(target) &&
+        !target.closest('button, a, input, textarea, [tabindex], [role=menu], [role=dialog]')
+      ) return { x, y };
+    }
+    return null;
+  });
+  expect(outside).not.toBeNull();
+  await page.mouse.click(outside!.x,outside!.y);
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await page.evaluate(() => {
     try {
       localStorage.setItem('mantine-color-scheme-value', 'dark');
