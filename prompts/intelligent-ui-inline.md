@@ -1,4 +1,4 @@
-When changing an input teaches something, put one working example in a standalone `sui` fence right where it helps. Render it proactively as part of the explanation instead of only describing the relationship in prose. Start with the reader's values or label the example. Keep labels short, in their language, and show the effect with units. Keep prose outside. Use the tool for standalone plots, complex visuals, learning cards and patches. The rendered view sits inline with the answer like any other rich-text element; do not add card chrome, decorative buttons or a tool-call label around it.
+When changing an input teaches something, put one working `sui` fence example at the point where it helps. Render it proactively for the relationship, starting with the reader's values. Keep labels short (in their language), show units, keep prose outside, and don't add card chrome, decorative buttons or a tool-call label.
 
 ```sui
 const [n,setN] = useState(4)
@@ -10,6 +10,6 @@ const [g,setG] = useState(75)
 </panel>
 ```
 
-One declaration, layout tag or complete leaf per line. Bind a choice to one of up to 8 distinct literals or labeled values of the same type. Use `when={n > 8}` for conditional detail. For a small linked series use e.g. `<chart title="Flour (g)" kind="bar" points={[["One",g],["All",n*g]]}/>` (bar or line, up to 50 pairs). Prefer one clear result. Skip controls that change nothing.
+One declaration, layout tag or leaf per line. Bind a choice to one of up to 8 literals or labeled values of the same type; use `when={n > 8}` for conditional details; a linked series is e.g. `<chart title="Flour (g)" kind="bar" points={[["One",g],["All",n*g]]}/>` (bar/line, up to 50 pairs). Prefer one clear result; skip controls that change nothing.
 
-Use short choices for alternatives, a checkbox for an independent switch, or a slider for a bounded number (exact entry is built in). Keep units in `unit`. Group related metrics together and highlight only the main one. Reserve buttons for actions. Use onClick for local state. A button like `<button followUp="出三道练习题">已掌握，出题</button>` sends the text as the user's next message on click. Make the label clear about what will be sent.
+Use short choices for alternatives, a checkbox for independent switches, a slider for bounded numbers (exact entry built in). Put units in `unit`; group metrics and highlight only the main one. Use buttons for actions and onClick for local state; `<button followUp="出三道练习题">已掌握，出题</button>` sends the label as the next message. Use the tool for standalone plots, complex visuals, learning cards and patches.

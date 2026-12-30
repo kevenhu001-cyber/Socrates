@@ -1036,8 +1036,8 @@ describe('appendToolRoutingHints', () => {
       [{ role: 'system', content: 'base' }],
       ['render_intelligent_ui'],
     );
-    assert.match(out[0].content, /Use `render_intelligent_ui` for requested charts, diagrams/);
-    assert.match(out[0].content, /Add one focused visual on your own/);
+    assert.match(out[0].content, /Rendering a visual is part of writing the answer/);
+    assert.match(out[0].content, /Use `render_intelligent_ui` proactively/);
     assert.match(out[0].content, /Prefer native nodes to OpenUI/);
     assert.match(out[0].content, /categories \+ series/);
     assert.doesNotMatch(out[0].content, /"template":"bar"/);

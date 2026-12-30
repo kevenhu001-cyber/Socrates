@@ -106,12 +106,14 @@ export function inferAutoReasoningEffort(input: {
   return undefined;
 }
 
-/** Use the same effective effort in every chat transport's outbound prompt. */
+/** Use the same effective effort in every chat transport's outbound prompt.
+ *  When the user leaves Auto untouched, default to the fast posture instead
+ *  of the provider's medium default so routine questions answer promptly. */
 export function resolvePromptReasoningEffort(
   model: string,
   effort?: 'none' | 'low' | 'medium' | 'high',
 ): 'low' | 'medium' | 'high' | undefined {
   if (resolveModelCapability(model).thinking === 'not_applicable' || effort === 'none')
     return undefined;
-  return effort ?? 'medium';
+  return effort ?? 'low';
 }

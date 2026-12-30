@@ -526,7 +526,7 @@
     .markdown[aria-busy='true']
     > :where(ol, ul):last-child
     > li:last-child {
-    animation: stream-block-in 180ms var(--ease-out-quart, cubic-bezier(0.165, 0.84, 0.44, 1));
+    animation: stream-block-in 220ms var(--ease-out-fluid);
   }
   /* The streaming caret breathes on the activity pulse cadence, so a
      provider pause still reads as alive instead of stalled. */
@@ -550,8 +550,8 @@
 
 @keyframes stream-block-in {
   from {
-    opacity: 0.55;
-    translate: 0 3px;
+    opacity: 0.72;
+    translate: 0 2px;
   }
   to {
     opacity: 1;

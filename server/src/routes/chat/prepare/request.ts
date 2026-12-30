@@ -254,10 +254,10 @@ export async function prepareChatRequest(
      instruction on wire support made Low/Medium/High decorative exactly
      where no wire knob exists. Adaptive thinkers modulate how long they
      deliberate from instructions, which makes the prompt rule real control
-     rather than a false promise. The medium posture is the default rather
-     than a pick: an undeclared turn gets proportional reasoning instead of
-     the provider's maximum, matching the registry's defaultEffort policy.
-     Models that never think need no rule, and Instant needs none either —
+     rather than a false promise. The fast posture is the default rather
+     than a pick: an undeclared turn answers promptly unless Auto detects a
+     genuinely complex question. Models that never think need no rule, and
+     Instant needs none either —
      the wire already silences deliberation where the model allows it. */
   const promptEffort = resolvePromptReasoningEffort(provider.model, effectiveEffort);
   /* Retrieval-based few-shot compensation (ADR 0031 phase 4). Channel
