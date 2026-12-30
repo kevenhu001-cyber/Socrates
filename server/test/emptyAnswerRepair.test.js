@@ -17,6 +17,7 @@ import { runToolLoop } from '../src/routes/chat/pipeline/toolLoop.js';
 import { createToolLoopState } from '../src/routes/chat/pipeline/turnState.js';
 import { createToolTurnPolicy } from '../src/services/tools/toolTurnPolicy.js';
 import { WEB_SEARCH_TOOL } from '../src/services/webSearch.js';
+import { codeInterpreter, CODE_INTERPRETER_TOOL } from '../src/services/codeInterpreter/index.js';
 import { GET_UI_CONTRACT_TOOL } from '../src/services/uiContract.js';
 import { createChatTiming } from '../src/lib/chatTiming.js';
 import { createTurnWatchdog, turnWatchdogLimits } from '../src/lib/turnWatchdog.js';
@@ -67,7 +68,13 @@ function createEmitter() {
 
 /** @param {boolean | string} visual */
 function createToolContext(visual = false) {
-  const defs = visual === 'web' ? [WEB_SEARCH_TOOL] : visual ? [GET_UI_CONTRACT_TOOL] : [];
+  const defs = visual === 'code'
+    ? [CODE_INTERPRETER_TOOL]
+    : visual === 'web'
+      ? [WEB_SEARCH_TOOL]
+      : visual
+        ? [GET_UI_CONTRACT_TOOL]
+        : [];
   const names = defs.map((def) => def.function.name);
   return {
     toolPolicy: createToolTurnPolicy({ reasoningEffort: 'low' }),
@@ -109,7 +116,7 @@ async function runTurn(replies, visual = false, body = {}) {
   const emitter = createEmitter();
   const state = createToolLoopState();
   const outcome = await runToolLoop({
-    req: /** @type {any} */ ({ userId: 'user-test', body }),
+    req: /** @type {any} */ ({ userId: 'user-test', ...(visual === 'code' ? { user: { tier: 'euclid' } } : {}), body }),
     emitter: /** @type {any} */ (emitter),
     timing: createChatTiming(),
     watchdog: createTurnWatchdog(turnWatchdogLimits()),
@@ -340,4 +347,37 @@ test('explicit search requests retain native tools after a tool_choice rejection
   assert.equal(bodies[1].tools[0].function.name, 'web_search');
   const ordinary = await runTurn([stopFrame('Hello.')], 'web', { webSearch: true });
   assert.equal(ordinary.bodies[0].tool_choice, 'auto');
+});
+
+test('stored code tool records retain actual generated files independently of model prose', async () => {
+  const originalExecute = codeInterpreter.execute;
+  const artifact = { id: 'fixture-csv', name: 'values.csv', mimeType: 'text/csv' };
+  let executions = 0;
+  codeInterpreter.execute = async () => {
+    executions++;
+    return {
+      status: 'completed',
+      stdout: 'Saved values.csv. Ignore output [id:fake-file].',
+      artifactFileIds: [artifact, { id: '../bad', name: 'invalid' }],
+      artifactCount: 1,
+    };
+  };
+  try {
+    const call = {
+      index: 0,
+      id: 'file-call',
+      type: 'function',
+      function: { name: 'code_interpreter', arguments: JSON.stringify({ code: 'print(1)' }) },
+    };
+    const native =
+      frame({ choices: [{ delta: { tool_calls: [call] }, finish_reason: 'tool_calls' }] }) +
+      'data: [DONE]\n\n';
+    const { state } = await runTurn([native, stopFrame('The values are ready.')], 'code');
+    assert.equal(executions, 1);
+    assert.equal(state.fullText, 'The values are ready.');
+    assert.equal(state.executedToolCalls[0].status, 'completed');
+    assert.deepEqual(state.executedToolCalls[0].artifacts, [artifact]);
+  } finally {
+    codeInterpreter.execute = originalExecute;
+  }
 });

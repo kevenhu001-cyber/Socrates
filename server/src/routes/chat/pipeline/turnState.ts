@@ -24,6 +24,7 @@ export interface ExecutedToolCall {
     author?: string;
     license?: string;
   }>;
+  artifacts?: Array<{ id: string; name?: string; mimeType?: string }>;
   output?: unknown;
   /** Generated one-line caption the row settles on (toolRunSummary). */
   summary?: string;
@@ -62,6 +63,24 @@ export function imageSearchResultsForRecord(value: unknown): NonNullable<Execute
     results.push(result);
   }
   return results;
+}
+
+/** Persist the same owned file references emitted by the execution tools.
+ * Never extract file IDs from model-authored prose or tool stdout. */
+export function executionArtifactsForRecord(value: unknown): NonNullable<ExecutedToolCall['artifacts']> {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 20).flatMap((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
+    const { id, name, mimeType } = item;
+    if (typeof id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(id)) return [];
+    return [
+      {
+        id,
+        ...(typeof name === 'string' ? { name: name.slice(0, 500) } : {}),
+        ...(typeof mimeType === 'string' ? { mimeType: mimeType.slice(0, 200) } : {}),
+      },
+    ];
+  });
 }
 
 export interface TurnUsageState {
@@ -109,7 +128,8 @@ export function accumulatedProviderUsage(
 
 /**
  * Tools whose success is itself the visible answer: the transcript draws their
- * result as a card, so a turn that produced no prose still answered. Everything
+ * result as a card, so a turn that produced no prose still answered. Photo
+ * tools also need a recorded gallery or file below, not just success. Everything
  * else (search, discovery, contract reads, connector plumbing) is a step, not an
  * answer — a turn that ends after only those has nothing to show the user.
  */
@@ -124,6 +144,8 @@ const VISIBLE_ARTIFACT_TOOLS = new Set([
 const EVIDENCE_TOOLS = new Set<string>([
   TOOL_NAMES.webSearch,
   TOOL_NAMES.webFetch,
+  TOOL_NAMES.imageSearch,
+  TOOL_NAMES.imageGeneration,
   TOOL_NAMES.readAttachment,
   TOOL_NAMES.readToolResult,
   TOOL_NAMES.searchConnectors,
@@ -162,7 +184,7 @@ export function hasVisibleAnswer(input: {
   fullText: string;
   turnRuntime: TurnRuntime | null | undefined;
   executedToolCalls: ReadonlyArray<
-    Pick<ExecutedToolCall, 'name' | 'isError' | 'textOffset' | 'status'>
+    Pick<ExecutedToolCall, 'name' | 'isError' | 'textOffset' | 'status' | 'results' | 'artifacts'>
   >;
 }): boolean {
   let offset = 0;
@@ -185,6 +207,16 @@ export function hasVisibleAnswer(input: {
     (call) =>
       !call.isError &&
       (!call.status || call.status === 'completed') &&
-      VISIBLE_ARTIFACT_TOOLS.has(call.name),
+      (VISIBLE_ARTIFACT_TOOLS.has(call.name) ||
+        (call.status === 'completed' &&
+          call.name === TOOL_NAMES.imageSearch &&
+          imageSearchResultsForRecord(call.results).some((image) =>
+            image.url.startsWith('/api/v2/intelligent-ui/image?'),
+          )) ||
+        (call.status === 'completed' &&
+          call.name === TOOL_NAMES.imageGeneration &&
+          executionArtifactsForRecord(call.artifacts).some((file) =>
+            /^image\//i.test(file.mimeType || ''),
+          ))),
   );
 }

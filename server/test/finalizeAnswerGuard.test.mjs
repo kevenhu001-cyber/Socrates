@@ -95,3 +95,22 @@ test('connected-app evidence cannot make earlier progress prose count as a synth
     executedToolCalls: [{ name: 'cite_sources', status: 'completed', textOffset: 16 }],
   }), true);
 });
+
+test('photo-only replies count only when they carry an actual renderable result', () => {
+  const progress = 'I will find the photos.';
+  const reply = (name, result, isError = false) => hasVisibleAnswer({
+    fullText: progress, turnRuntime: null,
+    executedToolCalls: [{ name, status: isError ? 'failed' : 'completed', isError, textOffset: progress.length, ...result }],
+  });
+  const gallery = [{ url: '/api/v2/intelligent-ui/image?url=fixture', title: 'Photo' }];
+  const generated = [{ id: 'fixture-image', name: 'photo.png', mimeType: 'image/png' }];
+  assert.equal(reply('image_search', { results: gallery }), true);
+  assert.equal(reply('image_search', { results: [] }), false);
+  assert.equal(reply('image_search', { results: [{ url: 'https://example.org/unproxied', title: 'Photo' }] }), false);
+  assert.equal(reply('image_search', { results: gallery }, true), false);
+  assert.equal(reply('generate_image', { artifacts: generated }), true);
+  assert.equal(reply('generate_image', { artifacts: [] }), false);
+  assert.equal(reply('generate_image', { artifacts: [{ ...generated[0], id: '../bad' }] }), false);
+  assert.equal(reply('generate_image', { artifacts: generated }, true), false);
+  assert.equal(reply('code_interpreter', { artifacts: generated }), false);
+});

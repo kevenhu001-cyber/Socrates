@@ -62,6 +62,7 @@ import type {
 import {
   hasVisibleAnswer,
   imageSearchResultsForRecord,
+  executionArtifactsForRecord,
   type ExecutedToolCall,
   type ToolLoopState,
 } from './turnState.js';
@@ -941,6 +942,10 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
             ? imageSearchResultsForRecord(execution?.results)
             : [];
         const persistedResults = sourcePages.length ? sourcePages : imageResults;
+        const artifacts =
+          prepCall.toolName === TOOL_NAMES.codeInterpreter || prepCall.toolName === TOOL_NAMES.imageGeneration
+            ? executionArtifactsForRecord(execution?.artifactFileIds)
+            : [];
         executedToolCalls.push({
           id: prepCall.call.id,
           name: prepCall.toolName,
@@ -954,6 +959,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
             ? { summary: toolSummaries.get(prepCall.call.id) }
             : {}),
           ...(persistedResults.length ? { results: persistedResults } : {}),
+          ...(artifacts.length ? { artifacts } : {}),
           output: displayOutputs.get(prepCall.call.id) ?? (toolMsg?.content || null),
           status: execution?.status,
           errorCode: execution?.errorCode,
