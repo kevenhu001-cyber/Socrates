@@ -12435,6 +12435,25 @@ test('surface walkthrough', async ({ page }, testInfo) => {
         exam: page.getByLabel('Instructions'),
       }[path];
       await expect(ready!).toBeVisible();
+      const directoryTitles: Record<string, string> = {
+        projects: 'Projects',
+        plugins: 'Plugins',
+        library: 'Library',
+        scheduled: 'Scheduled tasks',
+        more: 'More',
+        exam: 'Create an exam',
+      };
+      const directoryTitle = directoryTitles[path];
+      if (directoryTitle) {
+        const heading = page.getByRole('main').getByRole('heading', {
+          level: 1,
+          name: directoryTitle,
+          exact: true,
+        });
+        await expect(heading).toBeVisible();
+        await expect(heading).toHaveCSS('font-size', '24px');
+      }
+
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       ).toBe(true);

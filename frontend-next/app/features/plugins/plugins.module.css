@@ -377,10 +377,6 @@
   }
 }
 @media (max-width: 47.999em) {
-  .page.page {
-    padding-block-start: 12px;
-    padding-inline: 1rem;
-  }
   .header {
     flex-wrap: wrap;
     gap: 12px;
@@ -411,11 +407,6 @@
   }
   .page > .body {
     max-width: none;
-  }
-  .header .title {
-    font-size: 1.125rem;
-    line-height: 28px;
-    min-height: 36px;
   }
   .page input[type='search'] {
     font-size: 1rem;

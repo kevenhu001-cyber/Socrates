@@ -92,7 +92,12 @@ on phones. All rows share a full-width hit area and matching icon alignment.
   keyboard and touch users. Give the mobile drawer its own scrollable history
   area.
 - **Settings and workspaces.** Use stable headings, quiet row directories,
-  hairline grouping and a readable content measure. Follow the shared directory
+  hairline grouping and a readable content measure. Directory titles live in
+  the page content (24px/28px) rather than moving into the shared phone chrome.
+  Search and creation controls sit in or immediately below the page header.
+  The top application bar is reserved for navigation and chat controls.
+  Use a tonal fill for selection at rest; keyboard focus and forced colors
+  keep a visible outline. Follow the shared directory
   frame for search, filters and empty states. Preserve drafts, focus and scroll
   context when a workflow changes views.
 - **Menus and overlays.** Prefer direct HeroUI Dropdown, Popover, Modal, Drawer,

@@ -1514,9 +1514,6 @@ html[data-show-grid='true'] .main {
     background: var(--surface);
     padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
   }
-  .shell[data-tabbed] .header:has([data-directory-header]) {
-    padding-inline-end: max(1rem, env(safe-area-inset-right));
-  }
   .shell[data-tabbed] .header .chromeButton {
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);

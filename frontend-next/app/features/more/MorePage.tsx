@@ -1,4 +1,3 @@
-import { Button as HeroButton } from '@heroui/react/button';
 import { Link, useNavigate, useOutletContext } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import {
@@ -13,6 +12,7 @@ import {
   type UiIcon,
 } from '../../ui/icons';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
+import { IconButton } from '../../ui/IconButton';
 import { DirectoryHeader } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import styles from './more.module.css';
@@ -88,7 +88,17 @@ export default function MorePage() {
   return (
     <div className={`${directory.page} ${styles.page}`}>
       <div className={styles.heading}>
-        <DirectoryHeader title={t({ en: 'More', zh: '更多' })} />
+        <DirectoryHeader
+          title={t({ en: 'More', zh: '更多' })}
+          action={
+            <IconButton
+              label={t({ en: 'Search', zh: '搜索' })}
+              onPress={() => (openSearch ? openSearch() : void navigate('/'))}
+            >
+              <SearchIcon size={18} />
+            </IconButton>
+          }
+        />
       </div>
       <nav className={styles.list} aria-label={t({ en: 'More sections', zh: '更多栏目' })}>
         {items.map((item) => {
@@ -117,18 +127,6 @@ export default function MorePage() {
           );
         })}
       </nav>
-      <div className={styles.searchDock}>
-        <HeroButton
-          variant="ghost"
-          type="button"
-          className={styles.searchPill}
-          aria-label={t({ en: 'Search', zh: '搜索' })}
-          onPress={() => (openSearch ? openSearch() : void navigate('/'))}
-        >
-          <SearchIcon size={20} />
-          <span>{t({ en: 'Search', zh: '搜索' })}</span>
-        </HeroButton>
-      </div>
     </div>
   );
 }

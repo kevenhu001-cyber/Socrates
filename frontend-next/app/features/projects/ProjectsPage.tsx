@@ -14,18 +14,15 @@ import {
 import directory from '../workspace/directory.module.css';
 import projectStyles from './ProjectsPage.module.css';
 import { useMemo, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 
 import { Card } from '@heroui/react/card';
 import { Badge, Skeleton } from '../../ui/Status';
 import { Menu } from '../../ui/Menu';
 import { Modal } from '../../ui/Modal';
-import { useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useNavigate,
   useParams,
-  useOutletContext,
   useSearchParams,
   type ShouldRevalidateFunction,
 } from 'react-router';
@@ -50,7 +47,6 @@ import { Spinner } from '../../ui/Spinner';
 import { createProjectChat, deleteProject, fetchProjects, fetchRecentSessions } from './api';
 import { ProjectFormModal } from './ProjectFormModal';
 import type { Project, SessionSummary, Translate } from './types';
-import type { WorkspaceOutletContext } from '../../routes/workspace';
 
 const PROJECTS_QUERY_KEY = ['projects'] as const;
 const RECENT_SESSIONS_QUERY_KEY = ['sessions', 'recent'] as const;
@@ -581,7 +577,6 @@ function ProjectListBody({
   onStartChat,
   startChatPending,
   startChatProjectId,
-  showMobileEmpty,
   emptyDescription,
 }: Readonly<{
   pending: boolean;
@@ -601,7 +596,6 @@ function ProjectListBody({
   onStartChat: (project: Project) => void;
   startChatPending: boolean;
   startChatProjectId: string | undefined;
-  showMobileEmpty: boolean;
   emptyDescription: ReactNode;
 }>) {
   let body: ReactNode;
@@ -630,7 +624,7 @@ function ProjectListBody({
   } else if (projects.length === 0) {
     body = (
       <div className={projectStyles.emptyArea}>
-        {showMobileEmpty && emptyDescription}
+        {emptyDescription}
         <HeroButton
           variant="primary"
           size="md"
@@ -696,11 +690,6 @@ function ProjectListBody({
 }
 
 function ProjectsIndex({
-  mobile,
-  mobileHeaderSlot,
-  mobileIndexHeader,
-  projectsSuccess,
-  projectsCount,
   emptyDescription,
   searchControl,
   createControl,
@@ -710,11 +699,6 @@ function ProjectsIndex({
   t,
   ...listProps
 }: Readonly<{
-  mobile: boolean;
-  mobileHeaderSlot: HTMLDivElement | null | undefined;
-  mobileIndexHeader: ReactNode;
-  projectsSuccess: boolean;
-  projectsCount: number;
   emptyDescription: ReactNode;
   searchControl: ReactNode;
   createControl: ReactNode;
@@ -738,38 +722,17 @@ function ProjectsIndex({
   startChatPending: boolean;
   startChatProjectId: string | undefined;
 }>) {
-  const showMobileEmpty = Boolean(mobile && mobileHeaderSlot);
   return (
     <>
-      {showMobileEmpty && mobileHeaderSlot
-        ? createPortal(mobileIndexHeader, mobileHeaderSlot)
-        : null}
-      {!showMobileEmpty ? (
-        <header className={projectStyles.indexHeader}>
-          <div className={projectStyles.titleGroup}>
-            <Typography.Heading level={1} className={projectStyles.title}>
-              {t({ en: 'Projects', zh: '项目' })}
-            </Typography.Heading>
-            {projectsSuccess && projectsCount === 0 ? emptyDescription : null}
-          </div>
+      <DirectoryHeader
+        title={t({ en: 'Projects', zh: '项目' })}
+        action={searchControl || createControl ? (
           <div className={projectStyles.headerActions}>
             {searchControl}
             {createControl}
           </div>
-        </header>
-      ) : null}
-      {showMobileEmpty && searchControl ? (
-        <div
-          className={projectStyles.mobileSearch}
-          onPointerDown={(event) => {
-            if (event.target !== event.currentTarget) return;
-            event.preventDefault();
-            event.currentTarget.querySelector('input')?.focus();
-          }}
-        >
-          {searchControl}
-        </div>
-      ) : null}
+        ) : undefined}
+      />
       {startChatIsError ? (
         <Alert
           color="red"
@@ -784,7 +747,6 @@ function ProjectsIndex({
         {...listProps}
         query={query}
         t={t}
-        showMobileEmpty={showMobileEmpty}
         emptyDescription={emptyDescription}
       />
     </>
@@ -862,10 +824,6 @@ export default function ProjectsPage({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const t = useLanguage();
-  const mobileHeaderSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
-  const mobile = useMediaQuery('(max-width: 47.999em)', undefined, {
-    getInitialValueInEffect: false,
-  });
   const projectId = projectIdProp ?? params.projectId ?? searchParams.get('projectId') ?? null;
   const createIntent = useCreateIntent();
   const creatingFromSidebar = !projectId && createIntent.requested;
@@ -991,14 +949,6 @@ export default function ProjectsPage({
       })}
     </Typography.Paragraph>
   );
-  const mobileIndexHeader = (
-    <div className={projectStyles.mobileTopbar} data-directory-header>
-      <Typography.Heading level={1} className={projectStyles.mobileTitle}>
-        {t({ en: 'Projects', zh: '项目' })}
-      </Typography.Heading>
-      {createControl}
-    </div>
-  );
 
   return (
     <div
@@ -1020,11 +970,6 @@ export default function ProjectsPage({
           />
         ) : (
           <ProjectsIndex
-            mobile={mobile}
-            mobileHeaderSlot={mobileHeaderSlot}
-            mobileIndexHeader={mobileIndexHeader}
-            projectsSuccess={projectsQuery.isSuccess}
-            projectsCount={projects.length}
             emptyDescription={emptyDescription}
             searchControl={searchControl}
             createControl={createControl}
