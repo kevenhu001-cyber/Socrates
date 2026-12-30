@@ -49,6 +49,8 @@ import {
   FINAL_OUTPUT_CONSTRAINTS_MARKER,
   REASONING_EFFORT_MARKER,
   HIGH_EFFORT_OUTPUT_RULE,
+  MEDIUM_EFFORT_OUTPUT_RULE,
+  LOW_EFFORT_OUTPUT_RULE,
   injectUserContext,
   appendFinalOutputConstraints,
 } from '../src/lib/chatPolicy.js';
@@ -479,12 +481,33 @@ describe('refreshServerPrompt', () => {
     assert.match(HIGH_EFFORT_OUTPUT_RULE, /stop once the result is stable/i);
     assert.match(HIGH_EFFORT_OUTPUT_RULE, /a clear result on a routine question is enough/i);
 
-    const low = refreshServerPrompt(high, { reasoningEffort: 'low' });
-    assert.equal(low.includes(REASONING_EFFORT_MARKER), false);
-    assert.ok(low.includes(FINAL_OUTPUT_CONSTRAINTS_MARKER));
+    const none = refreshServerPrompt(high, { reasoningEffort: 'none' });
+    assert.equal(none.includes(REASONING_EFFORT_MARKER), false);
+    assert.ok(none.includes(FINAL_OUTPUT_CONSTRAINTS_MARKER));
     /* Removing the block must not stack blank lines where it used to sit. */
-    const boundary = low.indexOf(FINAL_OUTPUT_CONSTRAINTS_MARKER);
-    assert.doesNotMatch(low.slice(Math.max(0, boundary - 200), boundary), /\n{4}/);
+    const boundary = none.indexOf(FINAL_OUTPUT_CONSTRAINTS_MARKER);
+    assert.doesNotMatch(none.slice(Math.max(0, boundary - 200), boundary), /\n{4}/);
+  });
+
+  test('every deliberate effort level states its own rule', () => {
+    const frozen = assemble([{ role: 'system', content: '[User custom instructions]\nBe brief.' }]);
+    /* Low and medium are real picks, so each carries its own posture —
+       the prompt rule is the only effort lever on models whose wire
+       ignores the field. */
+    const low = refreshServerPrompt(frozen, { reasoningEffort: 'low' });
+    assert.ok(low.includes(REASONING_EFFORT_MARKER));
+    assert.ok(low.includes(LOW_EFFORT_OUTPUT_RULE));
+    assert.match(LOW_EFFORT_OUTPUT_RULE, /deliberation minimal/i);
+
+    const medium = refreshServerPrompt(frozen, { reasoningEffort: 'medium' });
+    assert.ok(medium.includes(MEDIUM_EFFORT_OUTPUT_RULE));
+    assert.match(MEDIUM_EFFORT_OUTPUT_RULE, /match the depth of reasoning to the problem/i);
+
+    /* Switching levels replaces the rule rather than stacking it. */
+    const raised = refreshServerPrompt(low, { reasoningEffort: 'high' });
+    assert.ok(raised.includes(HIGH_EFFORT_OUTPUT_RULE));
+    assert.equal(raised.includes(LOW_EFFORT_OUTPUT_RULE), false);
+    assert.equal(raised.indexOf(REASONING_EFFORT_MARKER), raised.lastIndexOf(REASONING_EFFORT_MARKER));
   });
 });
 

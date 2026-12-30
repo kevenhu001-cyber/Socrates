@@ -1,4 +1,4 @@
-import { Button } from '@heroui/react/button';
+import { SurfaceIconAction } from './SurfaceControls';
 import {
   createContext,
   useContext,
@@ -60,18 +60,13 @@ export function ExpandableSurface({
           <div className={styles.surfaceObjectChrome} data-surface-chrome>
             {objectActions}
             {expandable && (
-              <Button
-                variant="ghost"
-                size="sm"
-                isIconOnly
-                className={styles.surfaceIconAction}
-                aria-label={expandLabel}
+              <SurfaceIconAction
+                label={expandLabel}
                 aria-expanded={expanded}
-                onClick={() => setExpanded((value) => !value)}
-                render={(attributes) => <button {...attributes} title={expandLabel} />}
+                onPress={() => setExpanded((value) => !value)}
               >
                 {expanded ? <CollapseIcon size={16} /> : <ExpandIcon size={16} />}
-              </Button>
+              </SurfaceIconAction>
             )}
           </div>
         )}

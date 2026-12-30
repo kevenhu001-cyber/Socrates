@@ -243,12 +243,34 @@ export const REASONING_EFFORT_MARKER = '[Server policy: reasoning-effort]';
 export const HIGH_EFFORT_OUTPUT_RULE = `## Reasoning effort
 
 High effort is a ceiling, not a target length. A clear result on a routine question is enough. Check assumptions or ambiguities that could change the result; stop once the result is stable.`;
+export const MEDIUM_EFFORT_OUTPUT_RULE = `## Reasoning effort
+
+Match the depth of reasoning to the problem. Answer routine questions directly after brief verification, and reserve sustained step-by-step reasoning for problems that are genuinely complex or ambiguous.`;
+export const LOW_EFFORT_OUTPUT_RULE = `## Reasoning effort
+
+Keep deliberation minimal. Answer directly and briefly; reason step by step only when the answer genuinely depends on it.`;
+
+/* The prompt rule is the one effort lever every thinking model shares.
+   Hybrid models modulate how long they deliberate from instructions, which
+   is exactly what an adaptive thinker does — so the level the user picked
+   must be stated here even when the wire carries no effort field for the
+   model (MiniMax-M3 ignores one entirely). Without it Low/Medium/High are
+   decorative on precisely the models that need the restraint most. */
+const EFFORT_OUTPUT_RULES: Record<'low' | 'medium' | 'high', string> = {
+  low: LOW_EFFORT_OUTPUT_RULE,
+  medium: MEDIUM_EFFORT_OUTPUT_RULE,
+  high: HIGH_EFFORT_OUTPUT_RULE,
+};
 
 function refreshReasoningEffortRule(
   systemPrompt: string,
   effort: string | null | undefined,
 ): string {
-  const wanted = effort === 'high' ? `${REASONING_EFFORT_MARKER}\n${HIGH_EFFORT_OUTPUT_RULE}` : '';
+  const rule =
+    effort === 'low' || effort === 'medium' || effort === 'high'
+      ? EFFORT_OUTPUT_RULES[effort]
+      : '';
+  const wanted = rule ? `${REASONING_EFFORT_MARKER}\n${rule}` : '';
   let base = systemPrompt;
   const existing = systemPrompt.indexOf(REASONING_EFFORT_MARKER);
   if (existing !== -1) {

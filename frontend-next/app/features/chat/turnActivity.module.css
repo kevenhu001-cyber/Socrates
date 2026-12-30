@@ -335,37 +335,42 @@
   }
 }
 
-.workSnippet {
-  overflow: clip;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--background);
-  color: var(--foreground);
-}
-.workSnippetHeader {
-  display: flex;
-  align-items: center;
-  min-block-size: 2.25rem;
-  padding: 0.25rem 0.5rem;
-  color: var(--muted);
+/* Tool-authored prose reads as part of the answer document, not as a
+   boxed card: the markdown pipeline renders it with the same typography as
+   the thinking body, only capped so a long dump does not take the transcript
+   hostage. */
+.workProse {
+  max-block-size: min(14lh, 42dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  min-inline-size: 0;
+  color: color-mix(in srgb, var(--foreground) 82%, var(--background));
   font-size: 0.875rem;
-  line-height: 1.25rem;
-  user-select: none;
+  line-height: 1.625;
+  overflow-wrap: anywhere;
+  outline: none;
 }
-.workSnippetBody {
-  max-block-size: calc(15lh + 1rem);
+.workProse:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--sc-work-focus-ring);
+}
+/* Machine-shaped output (JSON) reads like a prose code fence: syntax
+   colors on the page itself, no card material of its own. */
+.workCode {
+  min-inline-size: 0;
+}
+.workCodeBody {
+  max-block-size: 15lh;
   overflow: auto;
-  padding: 0.5rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   outline: none;
 }
-.workSnippetBody code {
+.workCodeBody code {
   font-family: var(--font-mono, monospace);
-  font-size: 0.75rem;
-  line-height: 1.125rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
 }
-.workSnippetBody:focus-visible {
+.workCodeBody:focus-visible {
   box-shadow: inset 0 0 0 2px var(--sc-work-focus-ring);
 }
 .workResultBlocks {
@@ -373,6 +378,50 @@
   flex-direction: column;
   gap: 0.125rem;
   min-inline-size: 0;
+}
+
+/* The raw-output inspection entry reads as a footnote-level action inside
+   the result flow — no icon button floating on its own line. */
+.workRawTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-block-size: 1.75rem;
+  margin-block-start: 0.125rem;
+  padding: 0.125rem 0.375rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
+}
+@media (hover: hover) {
+  .workRawTrigger:hover {
+    background: var(--fill-hover);
+    color: var(--foreground);
+  }
+}
+.workRawTrigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .workRawTrigger {
+    min-block-size: var(--sc-control-touch);
+  }
+}
+@media (forced-colors: active) {
+  .workRawTrigger:focus-visible {
+    outline-color: Highlight;
+  }
 }
 .workEmptyResult {
   min-inline-size: 0;
@@ -491,57 +540,29 @@
   gap: 0.5rem;
   min-inline-size: 0;
 }
+/* The executed source keeps the exact shape of a prose code fence — a
+   quiet surface pair with no border — because inside the transcript it is
+   the same kind of object the answer itself would quote. */
 .executionCode {
-  overflow: clip;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-xl);
-  background-color: var(--background);
-  background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
-  color: var(--foreground);
+  min-inline-size: 0;
 }
 .executionCode [data-slot='code-block'] {
   margin: 0;
 }
-.executionCode [data-slot='code-block'] [data-slot='code-block-header'] {
-  block-size: auto;
-  min-block-size: 2.5rem;
-  margin: 0;
-  padding: 0.125rem 0.25rem 0.125rem 0.75rem;
-  border-radius: 0;
-  background: transparent;
-  color: var(--foreground);
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.25rem;
-}
-.executionCode [data-slot='code-block'] [data-slot='code-language'] {
-  gap: 0.5rem;
-  color: var(--foreground);
-  font: inherit;
+/* The executed source is a machine artifact — the record of what ran — so
+   unlike a quoted prose fence it keeps its own rounded card: header strip
+   and body share one quiet surface and the outer corners split between
+   them, with no border. The fill mirrors the theme's secondary surface but
+   cannot use the token itself: phone and quiet-chrome shells flatten
+   --surface-secondary to transparent so their bare glyphs blend into the
+   background, and that shell-level flattening would otherwise erase the
+   card. */
+.executionCode [data-slot='code-block'] [data-slot='code-block-header'],
+.executionCode [data-slot='code-block'] [data-slot='code-block-content'] {
+  background: light-dark(#f3f3f3, #2f2f2f);
 }
 .executionCode [data-slot='code-block'] [data-slot='code-block-content'] {
   max-block-size: min(48dvh, 26rem);
-  padding: 0 0.75rem 0.625rem;
-  border-radius: 0;
-  background: transparent;
-  font-size: 0.75rem;
-  line-height: 1.25rem;
-}
-.executionCode [data-slot='code-block'] [data-slot='code-block-header'] [data-compact] {
-  min-inline-size: 2rem;
-  min-block-size: 2rem;
-  padding-inline: 0;
-  border-radius: 999px;
-}
-.executionCode [data-slot='code-block'] [data-slot='code-block-header'] [data-compact] svg {
-  inline-size: 1rem;
-  block-size: 1rem;
-}
-@media (max-width: 47.999em), (pointer: coarse) {
-  .executionCode [data-slot='code-block'] [data-slot='code-block-header'] [data-compact] {
-    min-inline-size: var(--sc-control-touch);
-    min-block-size: var(--sc-control-touch);
-  }
 }
 .executionOutputs {
   display: grid;
@@ -550,55 +571,52 @@
   min-inline-size: 0;
   font-weight: 400;
 }
+/* Console output is data, so it stays monospace — but it sits in the
+   document flow under a small quiet label rather than inside a filled box. */
 .executionOutput {
-  padding: 0.625rem 0.75rem;
-  border-radius: var(--radius-xl);
-  background: color-mix(in srgb, var(--surface-secondary) 60%, var(--background));
-  color: var(--foreground);
-  font-size: 0.75rem;
-  line-height: 1rem;
+  min-inline-size: 0;
 }
 .executionOutputLabel {
   display: block;
-  margin-block-end: 0.25rem;
-  color: var(--sc-execution-output-label);
+  margin-block-end: 0.125rem;
+  color: var(--muted);
   font-size: 0.75rem;
   font-weight: 400;
-  line-height: 1rem;
+  line-height: 1.25;
   user-select: none;
+}
+.executionOutputLabel[data-tone='error'] {
+  color: var(--danger);
 }
 .executionOutputText {
   max-block-size: min(36dvh, 20rem);
   overflow: auto;
+  scrollbar-width: thin;
   margin: 0;
-  color: var(--sc-execution-output-ink);
-  font: 0.8125rem/1.25rem var(--font-mono, monospace);
-  white-space: pre;
+  color: color-mix(in srgb, var(--foreground) 84%, var(--background));
+  font: 0.8125rem/1.5 var(--font-mono, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   outline: none;
 }
 .executionOutputText:focus-visible {
   box-shadow: inset 0 0 0 2px var(--sc-work-focus-ring);
 }
 .executionOutputError {
-  color: var(--sc-execution-output-error);
+  color: var(--danger);
 }
 .executionTraceback {
-  overflow: hidden;
-  border-block-start: 1px solid var(--border);
-  background: var(--sc-execution-traceback);
-  color: var(--sc-execution-traceback-ink);
-  font-size: 0.75rem;
-  line-height: 1rem;
+  min-inline-size: 0;
 }
 .executionTracebackText {
   max-block-size: 16rem;
   overflow: auto;
+  scrollbar-width: thin;
   margin: 0;
-  padding: 0.5rem;
-  border-inline-start: 4px solid var(--sc-execution-traceback-edge);
-  color: inherit;
-  font: 0.75rem/1rem var(--font-mono, monospace);
-  white-space: pre;
+  color: color-mix(in srgb, var(--danger) 72%, var(--foreground));
+  font: 0.8125rem/1.5 var(--font-mono, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   outline: none;
 }
 .executionTracebackText:focus-visible {
@@ -614,7 +632,8 @@
 }
 
 @media (forced-colors: active) {
-  .workSnippetBody:focus-visible,
+  .workProse:focus-visible,
+  .workCodeBody:focus-visible,
   .workRawDialog button:is(:focus-visible, [data-focus-visible='true']),
   .executionOutputText:focus-visible,
   .executionTracebackText:focus-visible {

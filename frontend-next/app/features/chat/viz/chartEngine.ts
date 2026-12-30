@@ -23,6 +23,7 @@ import {
   VisualMapContinuousComponent,
 } from 'echarts/components';
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers';
+import { LabelLayout } from 'echarts/features';
 
 registerEcharts([
   CanvasRenderer,
@@ -46,6 +47,7 @@ registerEcharts([
   MarkPointComponent,
   VisualMapContinuousComponent,
   AriaComponent,
+  LabelLayout,
 ]);
 
 export { init };

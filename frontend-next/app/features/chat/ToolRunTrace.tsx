@@ -75,6 +75,9 @@ export function ExecutionPanel({ execution }: Readonly<{ execution: CodeExecutio
           {settled.map((item, index) =>
             item.kind === 'error' ? (
               <div className={styles.executionTraceback} key={`error:${index}`}>
+                <span className={styles.executionOutputLabel} data-tone="error">
+                  {t({ en: 'Error', zh: '错误' })}
+                </span>
                 <pre className={styles.executionTracebackText} dir="ltr" tabIndex={0}>
                   {item.text}
                 </pre>

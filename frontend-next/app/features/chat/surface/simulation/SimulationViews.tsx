@@ -1,3 +1,4 @@
+import { SurfaceMetric } from '../SurfaceControls';
 import { Typography } from '@heroui/react/typography';
 
 import { useMediaQuery } from '@mantine/hooks';
@@ -299,21 +300,7 @@ function MetricsView({ view, references }: { view: Metrics; references: Referenc
         {view.items.map((item, index) => {
           const formatted = formatMetricValue(item.value, item.digits);
           return (
-            <div key={index} className={styles.surfaceMetric}>
-              {item.label && (
-                <Typography.Paragraph className={styles.surfaceMetricLabel}>
-                  {item.label}
-                </Typography.Paragraph>
-              )}
-              <Typography.Paragraph className={styles.surfaceMetricValue}>
-                {formatted}
-                {item.unit ? (
-                  <>
-                    {' '}
-                    <span className={styles.surfaceMetricUnit}>{item.unit}</span>
-                  </>
-                ) : null}
-              </Typography.Paragraph>
+            <SurfaceMetric key={index} label={item.label} value={formatted} unit={item.unit}>
               {references.map(({ id, name, view: reference }) => {
                 const value = reference.items[index]?.value ?? null;
                 return (
@@ -325,7 +312,7 @@ function MetricsView({ view, references }: { view: Metrics; references: Referenc
                   </Typography.Paragraph>
                 );
               })}
-            </div>
+            </SurfaceMetric>
           );
         })}
       </div>

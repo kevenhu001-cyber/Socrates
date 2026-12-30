@@ -13,7 +13,6 @@ import { FigureCard, FigureFailure, FigureStatus } from '../../viz/FigureCard';
 import SurfaceSlider from '../SurfaceSlider';
 import { SimulationView } from './SimulationViews';
 import SimulationPlayback from './SimulationPlayback';
-import SimulationParameterInput from './SimulationParameterInput';
 import SimulationSettings from './SimulationSettings';
 import { Modal } from '../../../../ui/Modal';
 import ExperimentTools from './ExperimentTools';
@@ -41,7 +40,7 @@ import type {
 } from './protocol';
 import { MAX_COMPARISONS } from './protocol';
 import { simulationContextDetails } from './contextDetails';
-import { changeDigits, formatMetricValue, formatSliderValue, formatValue } from './valueFormat';
+import { changeDigits, formatMetricValue, formatValue } from './valueFormat';
 import { publishWidgetContext, unpublishWidgetContext } from '../widgetContext';
 import { LiveSessionPin } from '../LiveSessionPin';
 
@@ -678,15 +677,12 @@ function SimulationCard({
     const value = values[parameter.id] ?? parameter.value;
     const update = (next: number) =>
       setValues((previous) => ({ ...previous, [parameter.id]: next }));
-    const unitSuffix = parameter.unit ? ` ${parameter.unit}` : '';
     return (
       <SurfaceSlider
         key={parameter.id}
         label={parameter.label || parameter.id}
-        readout={`${formatSliderValue(value, step)}${unitSuffix}`}
-        readoutControl={
-          <SimulationParameterInput parameter={parameter} value={value} step={step} onCommit={update} />
-        }
+        unit={parameter.unit}
+        input="continuous"
         min={parameter.min}
         max={parameter.max}
         step={step}

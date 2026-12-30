@@ -10,7 +10,6 @@ export type WorkOutputBlock =
       type: 'snippet';
       language: 'plaintext' | 'json';
       text: string;
-      title?: string;
     }
   | {
       type: 'image';
@@ -170,12 +169,10 @@ function contentBlock(value: unknown): WorkOutputBlock | undefined {
 }
 
 function jsonSnippet(textValue: string): WorkOutputBlock {
-  const language = workJsonLanguage(textValue);
   return {
     type: 'snippet',
-    language,
+    language: workJsonLanguage(textValue),
     text: textValue,
-    ...(language === 'plaintext' ? { title: 'json' } : {}),
   };
 }
 

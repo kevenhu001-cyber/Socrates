@@ -256,3 +256,64 @@ test('few-shot block: renders sui fences or nothing', () => {
   assert.ok(block.includes('```sui'));
   assert.ok(block.includes('[Server turn context]'));
 });
+
+test('a bound series and its readout agree through progressive compilation and local changes', async () => {
+  const { resolveIntelligentUiValue } = await import('@socrates/core/intelligentUi');
+  const { source } = retrieveInlineUiExamples('弹球反弹的等比数列')[0];
+  for (const chunkSize of [1, 7, 4096]) {
+    const events = runStream(fence(source), { chunkSize });
+    const { nodes } = outcome(events);
+    assert.deepEqual(
+      events.filter((e) => e.type === 'ui.add').map((e) => e.node.id),
+      nodes.map((n) => n.id),
+    );
+    const [panel, choice, slider, metric, , chart] = nodes;
+    assert.equal(choice.options[2].value, 0.9);
+    assert.equal(metric.highlight, true);
+    assert.equal(metric.suffix, ' m');
+    assert.equal(chart.kind, 'line');
+    for (const state of [panel.state, { r: choice.options[0].value, h: 12.5 }]) {
+      const read = (value) => resolveIntelligentUiValue(value, { state, tools: [] });
+      assert.equal(read(metric.value), state.h * state.r ** 5);
+      assert.equal(read(chart.points.at(-1).value), read(metric.value));
+      assert.equal(read(slider.displayValue), state.h + ' m');
+    }
+  }
+  assert.deepEqual(
+    retrieveInlineUiExamples('physics').map((entry) => entry.id),
+    ['physics-exploration'],
+  );
+});
+
+test('compact choices and conditional detail respect declared state', async () => {
+  const { resolveIntelligentUiValue } = await import('@socrates/core/intelligentUi');
+  const nodes = compileUiSource(
+    'const [s,setS]=useState("A")\n<panel>\n<choice label="Size" bind={s} options={["A","B"]}/>\n<text when={s==="B"}>Extra</text>\n</panel>',
+  );
+  assert.deepEqual(nodes[1].options, [
+    { label: 'A', value: 'A' },
+    { label: 'B', value: 'B' },
+  ]);
+  assert.equal(resolveIntelligentUiValue(nodes[2].when, { state: { s: 'A' } }), false);
+  assert.equal(resolveIntelligentUiValue(nodes[2].when, { state: { s: 'B' } }), true);
+});
+
+test('choice and chart arrays cannot escape the declarative value grammar', () => {
+  for (const leaf of [
+    '<choice bind={n} options={[2,3]}/>',
+    '<choice bind={n} options={[1,"2"]}/>',
+    '<choice bind={n} options={[1,1]}/>',
+    '<choice bind={n} options={[1,2,3,4,5,6,7,8,9]}/>',
+    '<choice bind={n} options={[["One",1],["Other",n]]}/>',
+    '<choice bind={n} options={[...n]}/>',
+    '<chart kind="svg" points={[["A",1]]}/>',
+    '<chart points={[]}/>',
+    '<chart points={[["A",n.toString()]]}/>',
+    '<chart points={[["A",true]]}/>',
+    '<chart points={[' + Array(51).fill('["A",n]').join(',') + ']}/>',
+    '<metric value={[1,2]}/>',
+    '<text when={window.location}>No</text>',
+  ]) {
+    assert.throws(() => compileUiSource('const [n,setN] = useState(1)\n' + leaf), undefined, leaf);
+  }
+});

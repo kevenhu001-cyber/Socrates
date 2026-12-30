@@ -4,6 +4,7 @@ import { downloadFile as downloadFigure, downloadCsvRows } from '../../../lib/do
 import { Table } from '@heroui/react/table';
 import { useResolvedAppearance } from '../../../lib/display';
 import { Menu } from '../../../ui/Menu';
+import { SurfaceSegments } from '../surface/SurfaceControls';
 
 import { useMediaQuery } from '@mantine/hooks';
 import {
@@ -93,6 +94,7 @@ type Props = {
   showTitle?: boolean;
   embedded?: boolean;
   chartHeight?: number;
+  live?: boolean;
 };
 
 function serializedKey(value: unknown, prefix: string) {
@@ -147,8 +149,9 @@ function ChartAnnouncement({
 function Chart({
   spec,
   height,
+  live,
   onFailure,
-}: Readonly<{ spec: VizSpec; height?: number; onFailure?: () => void }>) {
+}: Readonly<{ spec: VizSpec; height?: number; live?: boolean; onFailure?: () => void }>) {
   const t = useLanguage();
   if (!hasChartData(spec)) {
     return (
@@ -158,7 +161,14 @@ function Chart({
     );
   }
   return (
-    <ChartStage key={spec.template} spec={spec} height={height} onFailure={onFailure} keyboard />
+    <ChartStage
+      key={spec.template}
+      spec={spec}
+      height={height}
+      live={live}
+      onFailure={onFailure}
+      keyboard
+    />
   );
 }
 
@@ -228,12 +238,14 @@ export function ChartStage({
   spec,
   height,
   onFailure,
+  live = false,
   keyboard = false,
   selectionReadout = false,
 }: Readonly<{
   spec: VizSpec;
   height?: number;
   onFailure?: () => void;
+  live?: boolean;
   keyboard?: boolean;
   /** Show the selection announcement as a visible row under the chart. */
   selectionReadout?: boolean;
@@ -301,11 +313,14 @@ export function ChartStage({
     // the viewport. Keep it mounted on scroll to preserve zoom and selection.
     if (typeof IntersectionObserver === 'undefined') void mount();
     else {
-      visibility = new IntersectionObserver((entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        visibility?.disconnect();
-        void mount();
-      }, { rootMargin: '480px 0px' });
+      visibility = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          visibility?.disconnect();
+          void mount();
+        },
+        { rootMargin: '480px 0px' },
+      );
       visibility.observe(element);
     }
     return () => {
@@ -325,15 +340,16 @@ export function ChartStage({
          Live simulation frames re-derive their series on every tick; like the
          function figure they merge series+legend and skip animation so the
          svg root, camera and zoom survive each update. */
-      const isSimulation = spec.template === 'demonstrationPlot';
+      const continuous = live || spec.template === 'demonstrationPlot';
       if (spec.template === 'function' && functionPlot === null)
         throw new Error('Invalid function plot');
       const option = optionForChart(
         spec,
         palette,
-        painted.current && !staticMotion && !isSimulation,
+        painted.current && !staticMotion && !continuous,
         undefined,
         spec.template === 'function' ? (functionPlot ?? undefined) : undefined,
+        live,
       );
       series.current = Array.isArray(option.series) ? option.series : [];
       /* Any fresh option install invalidates the highlighted point — same
@@ -346,10 +362,11 @@ export function ChartStage({
           dataIndex: selected.current.point,
         });
         chart.dispatchAction({ type: 'hideTip' });
+        chart.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
         selected.current = null;
         setAnnouncement('');
       }
-      const updateSeries = painted.current && (spec.template === 'function' || isSimulation);
+      const updateSeries = painted.current && (spec.template === 'function' || continuous);
       chart.setOption(
         option,
         updateSeries ? { replaceMerge: ['series', 'legend'] } : { notMerge: true },
@@ -361,7 +378,7 @@ export function ChartStage({
       painted.current = false;
       setPhase('error');
     }
-  }, [chart, palette, functionPlot, spec, staticMotion]);
+  }, [chart, palette, functionPlot, spec, staticMotion, live]);
 
   useEffect(() => {
     if (phase === 'error') onFailure?.();
@@ -383,6 +400,7 @@ export function ChartStage({
         selected.current = null;
         setAnnouncement('');
         chart.dispatchAction({ type: 'hideTip' });
+        chart.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
         return;
       }
       const entry = series.current[selection.series];
@@ -455,9 +473,7 @@ export function ChartStage({
       if (!best) return;
       const hit: NavSelection = best;
       const prior = selected.current;
-      applySelection(
-        prior?.series === hit.series && prior?.point === hit.point ? null : hit,
-      );
+      applySelection(prior?.series === hit.series && prior?.point === hit.point ? null : hit);
     };
     const zr = chart.getZr();
     zr.on('click', tap);
@@ -702,7 +718,8 @@ function handleSandboxMessage(
     )
       return;
     const html = labelMathHtml(data.source, 'mathml');
-    frame.current?.contentWindow?.postMessage( // NOSONAR: an opaque sandbox origin has no serialized target origin; this exact contentWindow is the only recipient.
+    frame.current?.contentWindow?.postMessage(
+      // NOSONAR: an opaque sandbox origin has no serialized target origin; this exact contentWindow is the only recipient.
       { type: 'socrates-viz-math-result', id: data.id, html: html ?? '' },
       '*',
     );
@@ -1070,6 +1087,7 @@ type VisualizationBodyOptions = Readonly<{
   kind: VisualizationRendererKind;
   spec: VizSpec;
   chartHeight?: number;
+  live?: boolean;
   onFailure?: () => void;
   engineFallback: ReactNode;
 }>;
@@ -1078,11 +1096,12 @@ function visualizationBody({
   kind,
   spec,
   chartHeight,
+  live,
   onFailure,
   engineFallback,
 }: VisualizationBodyOptions): ReactNode {
   if (kind === 'echarts') {
-    return <Chart spec={spec} height={chartHeight} onFailure={onFailure} />;
+    return <Chart spec={spec} height={chartHeight} live={live} onFailure={onFailure} />;
   }
   if (kind === 'mermaid') return <Diagram spec={spec} />;
   if (kind === 'extension') return <SandboxedArt spec={spec} />;
@@ -1256,6 +1275,7 @@ function VisualizationCard({
   showTitle,
   embedded,
   chartHeight,
+  live,
 }: Readonly<Props>) {
   const t = useLanguage();
   const stage = useRef<HTMLDivElement>(null);
@@ -1315,6 +1335,7 @@ function VisualizationCard({
       kind,
       spec,
       chartHeight,
+      live,
       onFailure: handleFailure,
       engineFallback,
     });
@@ -1373,6 +1394,20 @@ function VisualizationCard({
       title={cardTitle}
       label={name}
       caption={captionContent}
+      viewControl={
+        live &&
+        canShowData && (
+          <SurfaceSegments
+            aria-label={t({ en: 'Chart view', zh: '图表视图' })}
+            value={showData ? 'data' : 'chart'}
+            onChange={(view) => setShowData(view === 'data')}
+            options={[
+              { value: 'chart', label: t({ en: 'Chart', zh: '图表' }) },
+              { value: 'data', label: t({ en: 'Data', zh: '数据' }) },
+            ]}
+          />
+        )
+      }
       actions={
         showActions && (
           <>

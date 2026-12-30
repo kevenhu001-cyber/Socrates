@@ -22,7 +22,6 @@ interface ActiveTurn {
   targetOffset: number;
   target: number;
   reserve: number;
-  hadReserve: boolean;
   align: boolean;
   gliding: boolean;
   ready: boolean;
@@ -111,10 +110,9 @@ export function useSendAnchor({
       detach(turn);
       active.current = null;
       setHolding(false);
-      const behavior: ScrollBehavior = reducedMotion() ? 'auto' : 'smooth';
-      requestAnimationFrame(() => {
-        scrollToBottom.current?.(behavior);
-      });
+      // Growth can retarget a smooth scroll on every token. Align once
+      // synchronously so a later reader gesture always wins.
+      scrollToBottom.current?.('instant');
     },
     [detach, scrollToBottom, setHolding],
   );
@@ -158,7 +156,6 @@ export function useSendAnchor({
       const baseScrollHeight = viewportEl.scrollHeight - turn.reserve;
       const desiredHeight = target + viewportEl.clientHeight;
       const nextReserve = Math.max(0, Math.ceil(desiredHeight - baseScrollHeight));
-      if (nextReserve > 0) turn.hadReserve = true;
       if (Math.abs(nextReserve - turn.reserve) >= 1) {
         turn.reserve = nextReserve;
         turn.transcript.style.paddingBottom =
@@ -170,7 +167,9 @@ export function useSendAnchor({
         viewportEl.scrollTop = target;
       }
 
-      if (!turn.gliding && nextReserve <= 0 && turn.hadReserve) {
+      // The first prompt may already be at the top with no spacer at all.
+      // Hand off as soon as there is nothing left for the anchor to hold.
+      if (!turn.gliding && nextReserve <= 0) {
         if (turn.align && runningRef.current) {
           followBottom(turn);
           return;
@@ -201,7 +200,6 @@ export function useSendAnchor({
         syncTurn(turn);
         if (active.current === turn) {
           if (!runningRef.current) settle(turn);
-          else if (turn.reserve <= 0 && turn.hadReserve) syncTurn(turn);
         }
         return;
       }
@@ -294,7 +292,6 @@ export function useSendAnchor({
           targetOffset,
           target,
           reserve: 0,
-          hadReserve: false,
           align: true,
           gliding: false,
           ready: false,
@@ -306,7 +303,6 @@ export function useSendAnchor({
         };
         active.current = turn;
         turn.reserve = reserve;
-        turn.hadReserve = reserve > 0;
         transcript.style.paddingBottom = `${basePadding + reserve}px`;
         setHolding(true);
 

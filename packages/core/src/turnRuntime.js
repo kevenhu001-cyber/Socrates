@@ -379,6 +379,7 @@ export function normalizeTurnRuntime(value) {
       id: surface.id,
       toolCallId: surface.toolCallId,
       textOffset: surface.textOffset,
+      ...(surface.origin === 'inline' || surface.origin === 'tool' ? { origin: surface.origin } : {}),
       phase: surface.phase,
       nodes: surface.phase === 'aborted' ? [] : surface.nodes,
       ...(surface.revision !== undefined ? { revision: surface.revision } : {}),

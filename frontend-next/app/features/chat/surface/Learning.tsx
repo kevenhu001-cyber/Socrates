@@ -1,3 +1,4 @@
+import { SurfaceAction } from './SurfaceControls';
 import { Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
 
@@ -263,15 +264,13 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
       </fieldset>
       {!answered && (key.length > 0 || multi) && (
         <div className={styles.surfaceLearnActions}>
-          <HeroButton
+          <SurfaceAction
             variant="primary"
-            size="sm"
-            className={styles.surfaceLearnAction}
             isDisabled={!state.selected.length}
             onClick={(event) => settle(event as MouseEvent<HTMLButtonElement>)}
           >
             {strings.quizSubmit}
-          </HeroButton>
+          </SurfaceAction>
         </div>
       )}
       {answered && (
@@ -295,17 +294,15 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
                 </Typography.Paragraph>
               </output>
               {state.verdict === 'incorrect' && (
-                <HeroButton
-                  size="sm"
+                <SurfaceAction
                   variant="secondary"
-                  className={styles.surfaceLearnAction}
                   onClick={(event) => {
                     keepKeyboardFocus(event, 'choices');
                     dispatch({ type: 'retry' });
                   }}
                 >
                   {strings.quizRetry}
-                </HeroButton>
+                </SurfaceAction>
               )}
             </div>
           )}
@@ -336,14 +333,12 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
               <Typography.Paragraph size="xs" color="muted">
                 {tSaveLabel('failed')}
               </Typography.Paragraph>
-              <HeroButton
+              <SurfaceAction
                 variant="ghost"
-                size="sm"
-                className={styles.surfaceLearnAction}
                 onPress={() => void saveIncorrectAnswer(state.selected)}
               >
                 {tSaveLabel('retry')}
-              </HeroButton>
+              </SurfaceAction>
             </output>
           )}
         </fieldset>
@@ -391,13 +386,11 @@ function Flashcard({ card }: Readonly<{ card: LearningUiNode }>) {
         </div>
       </div>
       <div className={styles.surfaceLearnActions}>
-        <HeroButton
-          size="sm"
-          className={`${styles.surfaceLearnFlip} ${styles.surfaceLearnAction}`}
+        <SurfaceAction variant="primary"
           onPress={() => setTurns((value) => value + 1)}
         >
           {action}
-        </HeroButton>
+        </SurfaceAction>
       </div>
     </Frame>
   );
@@ -426,10 +419,8 @@ function Practice({ card }: Readonly<{ card: LearningUiNode }>) {
       {(shown < hints.length || card.solution) && (
         <div className={styles.surfaceLearnActions}>
           {shown < hints.length && (
-            <HeroButton
+            <SurfaceAction
               variant="secondary"
-              size="sm"
-              className={styles.surfaceLearnAction}
               onPress={() => setShown((value) => value + 1)}
             >
               {shown
@@ -437,18 +428,16 @@ function Practice({ card }: Readonly<{ card: LearningUiNode }>) {
                     .replace('{n}', String(shown + 1))
                     .replace('{total}', String(hints.length))
                 : strings.hintShow}
-            </HeroButton>
+            </SurfaceAction>
           )}
           {card.solution && (
-            <HeroButton
+            <SurfaceAction
               variant="secondary"
-              size="sm"
-              className={styles.surfaceLearnAction}
               aria-expanded={solutionOpen}
               onPress={() => setSolutionOpen((value) => !value)}
             >
               {solutionOpen ? strings.solutionHide : strings.solutionShow}
-            </HeroButton>
+            </SurfaceAction>
           )}
         </div>
       )}
@@ -483,15 +472,13 @@ function Example({ card }: Readonly<{ card: LearningUiNode }>) {
       {card.solution && (
         <>
           <div className={styles.surfaceLearnActions}>
-            <HeroButton
+            <SurfaceAction
               variant="secondary"
-              size="sm"
-              className={styles.surfaceLearnAction}
               aria-expanded={solutionOpen}
               onPress={() => setSolutionOpen((value) => !value)}
             >
               {solutionOpen ? strings.solutionHide : strings.solutionShow}
-            </HeroButton>
+            </SurfaceAction>
           </div>
           {solutionOpen && (
             <div className={`${styles.surfaceLearnNote} ${styles.surfaceLearnBody}`}>
@@ -510,15 +497,13 @@ function Proof({ card }: Readonly<{ card: LearningUiNode }>) {
   return (
     <Frame kind="proof" label={strings.label.proof} title={card.title}>
       <div className={styles.surfaceLearnActions}>
-        <HeroButton
+        <SurfaceAction
           variant="secondary"
-          size="sm"
-          className={styles.surfaceLearnAction}
           aria-expanded={open}
           onPress={() => setOpen((value) => !value)}
         >
           {open ? strings.proofHide : strings.proofShow}
-        </HeroButton>
+        </SurfaceAction>
       </div>
       {open && (
         <div className={`${styles.surfaceLearnNote} ${styles.surfaceLearnBody}`}>

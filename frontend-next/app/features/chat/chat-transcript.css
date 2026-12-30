@@ -387,12 +387,17 @@
   font-size: 1rem;
   line-height: 22px;
 }
+/* list-style is inherited, and host layouts (the work rail, composer lists)
+   legitimately reset it on their own list primitives — markdown typography
+   must therefore re-establish its markers rather than rely on inheritance. */
 .markdown ul {
   padding-inline-start: 1.625rem;
+  list-style: disc;
 }
 .markdown ol {
   padding-inline-start: max(1.625rem, (var(--markdown-list-digits, 1) + 2) * 1ch);
   font-weight: 600;
+  list-style: decimal;
 }
 .markdown ol > li {
   font-weight: 400;

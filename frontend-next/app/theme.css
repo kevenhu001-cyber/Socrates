@@ -201,14 +201,6 @@
   --sc-code-name: #1f4e94;
   --sc-code-error: #ba2623;
   --sc-work-focus-ring: #0169cc;
-  /* Reference execution output: gray-50 paper in light, true black in dark. */
-  --sc-execution-output: #f9f9f9;
-  --sc-execution-output-ink: #000;
-  --sc-execution-output-label: #b4b4b4;
-  --sc-execution-output-error: #e02e2a;
-  --sc-execution-traceback: #000;
-  --sc-execution-traceback-ink: #fff;
-  --sc-execution-traceback-edge: #911e1b;
 }
 
 :root[data-theme='dark'] {
@@ -232,13 +224,6 @@
   --sc-code-name: #63a8f8;
   --sc-code-error: #ff8583;
   --sc-work-focus-ring: #0285ff;
-  --sc-execution-output: #000;
-  --sc-execution-output-ink: #fff;
-  --sc-execution-output-label: #b4b4b4;
-  --sc-execution-output-error: #e02e2a;
-  --sc-execution-traceback: #000;
-  --sc-execution-traceback-ink: #fff;
-  --sc-execution-traceback-edge: #e02e2a;
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {

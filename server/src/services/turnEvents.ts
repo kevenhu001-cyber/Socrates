@@ -21,7 +21,7 @@ import {
   normalizeIntelligentUiArgs,
   normalizeIntelligentUiNode,
 } from './intelligentUiNormalize.js';
-import { createIntelligentUiNodeStream } from './intelligentUiStream.js';
+import { createIntelligentUiNodeStream, createUiSourceStream } from './intelligentUiStream.js';
 
 /** All modern public events for one turn share identity, ordering and time. */
 export function createTurnEventController(
@@ -78,7 +78,7 @@ export function createTurnEventController(
   const beginSurface = (id: string, textOffset: number, origin?: 'inline' | 'tool') => {
     if (surfaces.has(id) || surfaces.size >= 20) return surfaces.get(id);
     const surface = {
-      parser: createIntelligentUiNodeStream(),
+      parser: origin === 'inline' ? createUiSourceStream() : createIntelligentUiNodeStream(),
       nodes: [] as TurnUiNode[],
       published: new Set<string>(),
       aborted: false,
@@ -117,6 +117,7 @@ export function createTurnEventController(
       surface.deferred = true;
       return;
     }
+    if (!result.nodes.length && !result.patches.length) return;
     for (const candidate of result.nodes) {
       /* Normalize before publishing: the live card renders this node while
          the arguments are still streaming, so it must not see an
@@ -178,11 +179,12 @@ export function createTurnEventController(
         next.parent !== existing.parent
       )
         continue;
-      const candidate = surface.nodes.map((entry, position) =>
-        position === index ? next : entry,
-      );
+      const candidate = surface.nodes.map((entry, position) => (position === index ? next : entry));
       const visible = candidate.filter((entry) => surface.published.has(entry.id));
-      if (!validateIntelligentUi({ version: 1, nodes: visible }).ok) {
+      if (
+        surface.published.has(next.id) &&
+        !validateIntelligentUi({ version: 1, nodes: visible }).ok
+      ) {
         surface.deferred = true;
         return;
       }
@@ -201,10 +203,7 @@ export function createTurnEventController(
     while (advanced) {
       advanced = false;
       for (const node of surface.nodes) {
-        if (
-          surface.published.has(node.id) ||
-          (node.parent && !surface.published.has(node.parent))
-        )
+        if (surface.published.has(node.id) || (node.parent && !surface.published.has(node.parent)))
           continue;
         const visible = surface.nodes.filter((entry) => surface.published.has(entry.id));
         if (!validateIntelligentUi({ version: 1, nodes: [...visible, node] }).ok) {
@@ -434,11 +433,9 @@ export function createTurnEventController(
       if (!surface || surface.aborted || surface.deferred) return;
       pushSurfaceNodes(delta.id, surface, surface.parser.push(delta.arguments), onPhoto);
     },
-    /* Inline single-pass generation (ADR 0031): the model writes a ```sui
-       fence directly in its prose. The pipeline scanner reports the body as it
-       grows; here it is fed to the same progressive parser as a synthetic
-       type-first jsx tool-argument snapshot, so inline composition and the
-       tool path share one compile/validate/publish pipeline. */
+    /* Inline bodies are already decoded. Feed only new source to the same
+       compiler that consumes decoded tool strings. Keep the full snapshot
+       for final validation, including after a deferred preview (e.g. JSON). */
     inlineUiOpen(id: string, textOffset: number) {
       beginSurface(id, textOffset, 'inline');
     },
@@ -448,20 +445,15 @@ export function createTurnEventController(
       onPhoto?: (node: TurnUiNode, patch: (images: unknown[]) => void) => void,
     ) {
       const surface = surfaces.get(id);
-      if (!surface || surface.aborted || surface.deferred) return;
-      if (!body.startsWith(surface.inlineBody)) {
+      if (!surface || body === surface.inlineBody) return;
+      const previous = surface.inlineBody;
+      surface.inlineBody = body;
+      if (surface.aborted || surface.deferred) return;
+      if (!body.startsWith(previous) || body.trimStart().startsWith('{')) {
         surface.deferred = true;
         return;
       }
-      if (body.length === surface.inlineBody.length) return;
-      surface.inlineBody = body;
-      // The progressive parser reads a JSON argument snapshot; wrap the raw
-      // fence body as the encoded source string of a type-first jsx node.
-      // JSON string encoding is positional, so snapshots stay prefix-stable —
-      // but only with the closing quote stripped, since the string is still open.
-      const snapshot =
-        '{"nodes":[{"type":"jsx","source":"' + JSON.stringify(body).slice(1, -1);
-      pushSurfaceNodes(id, surface, surface.parser.push(snapshot), onPhoto);
+      pushSurfaceNodes(id, surface, surface.parser.push(body.slice(previous.length)), onPhoto);
     },
     /* Returns the committed nodes so the pipeline can stamp a synthetic
        tool record for replay/shares/Android, or null when nothing valid
@@ -508,45 +500,46 @@ export function createTurnEventController(
         abortSurface(id);
         return null;
       }
-      const commit = (nodes: TurnUiNode[]) => {
-        const validation = validateIntelligentUi({ version: 1, nodes });
-        publish({
-          type: 'ui.commit',
-          surfaceId: id,
-          nodes: validation.ok ? nodes : committedNodes,
-        });
-        return validation.ok ? nodes : committedNodes;
+      // A timed-out or failed query must settle, too. Otherwise a saved
+      // answer displays "Finding images…" forever. Preserve earlier hits if
+      // another lookup is still in flight when the deadline expires.
+      const commit = (resolved?: TurnUiNode[]) => {
+        const live = runtime?.uiSurfaces.find((entry) => entry.id === id);
+        const settle = (nodes: TurnUiNode[]) =>
+          nodes.map((node) => {
+            if (!node.photoQuery || node.photoDone) return node;
+            const hit = live?.nodes.find((entry) => entry.id === node.id);
+            return hit?.photoDone && hit.photoQuery === node.photoQuery
+              ? { ...node, images: hit.images, photoDone: true }
+              : { ...node, photoDone: true };
+          });
+        let nodes = settle(resolved ?? committedNodes);
+        if (!validateIntelligentUi({ version: 1, nodes }).ok) {
+          const fallback = settle(committedNodes);
+          nodes = validateIntelligentUi({ version: 1, nodes: fallback }).ok
+            ? fallback
+            : committedNodes;
+        }
+        publish({ type: 'ui.commit', surfaceId: id, nodes });
+        return nodes;
       };
-      const hasPhotoQuery = committedNodes.some((node) => node.photoQuery);
-      if (!resolvePhotos || !hasPhotoQuery) {
-        return { nodes: commit(committedNodes) };
+      if (!resolvePhotos || !committedNodes.some((node) => node.photoQuery)) {
+        return { nodes: commit() };
       }
-      // Mirror the tool path: image lookups merge into the committed document
-      // for replay. The wait is bounded so a slow search never stalls the turn;
-      // a miss commits the query-only nodes exactly as the tool path does.
-      /* Resolvers merge images by mutating nodes in place; hand them a copy
-         so a validation failure can still fall back to the pristine
-         query-only document instead of a half-mutated one. */
-      const pristine = JSON.parse(JSON.stringify(committedNodes)) as TurnUiNode[];
-      const resolvable = JSON.parse(JSON.stringify(committedNodes)) as TurnUiNode[];
-      const commitWithFallback = (nodes: TurnUiNode[]) => {
-        const validation = validateIntelligentUi({ version: 1, nodes });
-        publish({
-          type: 'ui.commit',
-          surfaceId: id,
-          nodes: validation.ok ? nodes : pristine,
-        });
-        return validation.ok ? nodes : pristine;
-      };
+      // Resolvers mutate their input. Never expose the published document
+      // to a late completion after the bounded wait.
+      const resolvable = structuredClone(committedNodes);
+      let timer: ReturnType<typeof setTimeout>;
+      const deadline = new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), 2000);
+        timer.unref?.();
+      });
       const pending = Promise.race([
-        resolvePhotos(resolvable).catch(() => pristine),
-        new Promise<TurnUiNode[]>((resolve) => {
-          const timer = setTimeout(() => resolve(pristine), 2000);
-          timer.unref?.();
-        }),
+        Promise.resolve().then(() => resolvePhotos(resolvable)),
+        deadline,
       ])
-        .then((nodes) => commitWithFallback(nodes))
-        .catch(() => pristine);
+        .then(commit, () => commit())
+        .finally(() => clearTimeout(timer));
       return { nodes: committedNodes, pending };
     },
     toolResult(id: string, ok: boolean, input?: unknown, textOffset = 0) {

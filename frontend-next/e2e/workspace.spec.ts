@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { OPENUI_DASHBOARD_EXAMPLE } from '../../server/src/services/openUiDashboard';
+import { INLINE_UI_EXAMPLES } from '../../server/src/services/intelligentUiInlineExamples';
 import { diffractionNodes } from './diffraction';
 
 /* Chromium can serialize a 44px hit area as 43.99999px on fractional mobile
@@ -2035,11 +2036,20 @@ test('provider-independent summaries preserve the source, formulas and independe
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expectTouchTarget(await trigger.boundingBox());
-  const formulaColor = await detail
-    .locator('.katex')
-    .last()
-    .evaluate((el) => getComputedStyle(el).color);
-  await expect(detail.locator('p').first()).toHaveCSS('color', formulaColor);
+  // Theme switching repaints ink over several frames; read both inks in one
+  // atomic step and poll past the repaint window rather than comparing
+  // measurements taken at different instants.
+  await expect
+    .poll(async () => {
+      return detail.locator('p').first().evaluate((p) => {
+        const scope = p.closest('[data-turn-summary]');
+        const katex = scope ? [...scope.querySelectorAll('.katex')].pop() : undefined;
+        if (!katex) return 'missing';
+        const prose = getComputedStyle(p).color;
+        return prose === getComputedStyle(katex).color ? 'match' : 'split';
+      });
+    })
+    .toBe('match');
   await page.screenshot({
     path: testInfo.outputPath('answer-outline-phone.png'),
     animations: 'disabled',
@@ -2051,6 +2061,58 @@ test('provider-independent summaries preserve the source, formulas and independe
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await expect(code).toHaveAttribute('aria-expanded', 'true');
   expect(errors).toEqual([]);
+});
+
+test('first reply follows overflow, pauses for reading and resumes at the bottom', async ({ page }) => {
+  await fixture(page);
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        start(controller) {
+          let line = 0;
+          const append = () => {
+            const delta = Array.from({ length: 18 }, () => 'Line ' + ++line + '\n\n').join('');
+            controller.enqueue(encoder.encode('data: ' + JSON.stringify({ delta }) + '\n\n'));
+          };
+          window.addEventListener('append-answer', append);
+        },
+      });
+      return Promise.resolve(new Response(stream, { headers: { 'content-type': 'text/event-stream' } }));
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
+  await page.getByRole('textbox', { name: 'Ask anything' }).fill('Give me a long answer');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.locator('[data-author="assistant"]')).toBeVisible();
+  const viewport = page.locator('[data-chat-viewport]');
+  const gap = () => viewport.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+  const append = async (last: number) => {
+    await page.evaluate(() => window.dispatchEvent(new Event('append-answer')));
+    await expect(page.getByText('Line ' + last, { exact: true })).toBeAttached();
+  };
+  await append(18);
+  await append(36);
+  await expect.poll(() => viewport.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100);
+  await expect.poll(gap).toBeLessThanOrEqual(2);
+  // Even a short scroll back (less than the sticky composer's height)
+  // means the reader is inspecting an earlier line.
+  await viewport.evaluate((el) => {
+    el.scrollTop -= 64;
+  });
+  const latest = page.getByLabel('Scroll to bottom');
+  await expect(latest).toBeEnabled();
+  const reading = await viewport.evaluate((el) => el.scrollTop);
+  await append(54);
+  expect(await viewport.evaluate((el) => el.scrollTop)).toBe(reading);
+  await latest.click();
+  await expect.poll(gap).toBeLessThanOrEqual(2);
+  await append(72);
+  await expect.poll(gap).toBeLessThanOrEqual(2);
 });
 
 test('long thinking follows new lines until the reader scrolls back', async ({ page }, testInfo) => {
@@ -7606,11 +7668,13 @@ test('inline results scroll by item and keep pickup choices in one list', async 
 
 test('OpenUI number fields update valid stepped values live and commit snapped edits', async ({
   page,
-}) => {
+}, testInfo) => {
   const { errors } = await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
   const source = [
-    'root = Col([NumberField($hours,"Hours",0,12,0.25), Metric("Current hours",$hours)])',
+    'root = Col([NumberField($hours,"Hours",0,12,0.25), Metric("Current hours",$hours), NumberField($position,"起始位置",-10,10,0.5), Metric("距终点（米）",10 - $position)])',
     '$hours = 4',
+    '$position = 2',
   ].join('\n');
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
     route.fulfill({
@@ -7663,6 +7727,38 @@ test('OpenUI number fields update valid stepped values live and commit snapped e
   await input.blur();
   await expect(input).toHaveValue('1.25');
   await expect(metricValue).toHaveText('1.25');
+  const position = page.getByLabel('起始位置', { exact: true });
+  const distance = page
+    .getByText('距终点（米）', { exact: true })
+    .locator('xpath=following-sibling::*[1]');
+  const field = page.locator('[data-slot="number-field"]').filter({ has: position });
+  const group = field.locator('[data-slot="number-field-group"]');
+  const up = group.locator('[slot="increment"]');
+  const down = group.locator('[slot="decrement"]');
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const theme = width === 1280 ? 'light' : 'dark';
+    await page.emulateMedia({ colorScheme: theme });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(position).toHaveValue('2');
+    expect((await group.boundingBox())!.width).toBeLessThanOrEqual(width === 1280 ? 120 : 144);
+    if (width === 390) {
+      expectTouchTarget(await up.boundingBox());
+      expectTouchTarget(await down.boundingBox());
+      expectTouchTarget(await position.boundingBox());
+    }
+    await up.click();
+    await expect(position).toHaveValue('2.5');
+    await expect(distance).toHaveText('7.5');
+    await down.click();
+    await expect(position).toHaveValue('2');
+    await expect(distance).toHaveText('8');
+    await page.mouse.move(0, 0);
+    await field.screenshot({
+      path: testInfo.outputPath('position-' + width + '.png'),
+      animations: 'disabled',
+    });
+  }
   expect(errors).toEqual([]);
 });
 
@@ -12940,5 +13036,260 @@ test('local UI stays interactive from the first streamed control through commit'
   }
   await slider.press('ArrowRight');
   await expect(page.getByText('Flour 375 g')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('inline exploration keeps controls, focus and live chart through commit', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  const source = INLINE_UI_EXAMPLES.find((example) => example.id === 'bounce-height')!.source.replace(
+    '</panel>',
+    '<button when={h>10} followUp="推导反弹高度公式">推导反弹高度公式</button>\n</panel>',
+  );
+  const h = { state: 'h' };
+  const r = { state: 'r' };
+  const height = (i: number) => ({
+    op: 'mul',
+    args: [h, { op: 'pow', args: [r, i] }],
+  });
+  const nodes = [
+    {
+      type: 'panel',
+      title: '弹球的反弹高度',
+      state: { h: 10, r: 0.75 },
+      description: '每次反弹都回到上一次高度的固定比例。',
+    },
+    {
+      type: 'choice',
+      label: '反弹比例',
+      bind: 'r',
+      options: [50, 75, 90].map((percent) => ({ label: percent + '%', value: percent / 100 })),
+    },
+    { type: 'slider', label: '起始高度', min: 1, max: 20, step: 0.5, bind: 'h', unit: 'm' },
+    { type: 'metric', label: '第 5 次反弹', value: height(5), unit: 'm', highlight: true },
+    { type: 'metric', label: '累计下降', value: { op: 'sub', args: [h, height(5)] }, unit: 'm' },
+    {
+      type: 'chart',
+      title: '每次反弹的最高点（米）',
+      kind: 'line',
+      points: Array.from({ length: 6 }, (_, i) => ({
+        label: i ? String(i) : '起点',
+        value: height(i),
+      })),
+    },
+    {
+      type: 'button',
+      label: '推导反弹高度公式',
+      when: { op: 'gt', args: [h, 10] },
+      action: { type: 'follow_up', text: '推导反弹高度公式' },
+    },
+  ].map((node, i) => ({ ...node, id: 'jsx_' + i, ...(i ? { parent: 'jsx_0' } : {}) }));
+  await page.setViewportSize({ width: 1280, height: 920 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(
+    ({ source, nodes }) => {
+      localStorage.setItem(
+        'socrates-web-preferences',
+        JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+      );
+      localStorage.setItem('mantine-color-scheme-value', 'auto');
+      const original = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
+        return Promise.resolve(
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                let seq = 0;
+                const encoder = new TextEncoder();
+                const send = (data: unknown, name?: string) =>
+                  controller.enqueue(
+                    encoder.encode(
+                      (name ? 'event: ' + name + '\n' : '') +
+                        'data: ' +
+                        JSON.stringify(data) +
+                        '\n\n',
+                    ),
+                  );
+                const surfaceId = 'inline-bounce-1';
+                const turn = (type: string, fields: object) =>
+                  send(
+                    { version: 1, turnId: 'bounce', at: 1, seq: ++seq, type, surfaceId, ...fields },
+                    'turn_event',
+                  );
+                const split = source.indexOf('<metric');
+                send({ delta: '```sui\n' + source.slice(0, split) });
+                turn('ui.begin', { toolCallId: surfaceId, origin: 'inline', textOffset: 0 });
+                for (const node of nodes.slice(0, 3)) turn('ui.add', { node });
+                window.addEventListener(
+                  'add-plot',
+                  () => {
+                    send({ delta: source.slice(split) });
+                    for (const node of nodes.slice(3)) turn('ui.add', { node });
+                  },
+                  { once: true },
+                );
+                window.addEventListener(
+                  'commit-plot',
+                  () => {
+                    send({ delta: '\n```\n' });
+                    turn('ui.commit', { nodes });
+                    send({ delta: '固定起始高度，试试把反弹比例从 50% 调到 90%。' });
+                    controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+                    controller.close();
+                  },
+                  { once: true },
+                );
+              },
+            }),
+            { headers: { 'content-type': 'text/event-stream' } },
+          ),
+        );
+      };
+    },
+    { source, nodes },
+  );
+  await page.goto('/');
+  await expect(page).toHaveTitle(/Socrates/i);
+  await page.getByRole('button', { name: '临时对话', exact: true }).click();
+  const composer = page.getByRole('textbox', { name: '有什么想问的？' });
+  await composer.fill('小球反弹 5 次后有多高？让我试试不同的反弹比例。');
+  await composer.press('Enter');
+  const surface = page.locator('[data-surface]');
+  const slider = surface.getByRole('slider', { name: '起始高度' });
+  const exact = surface.getByRole('textbox', { name: '起始高度精确值' });
+  const followUp = surface.getByRole('button', { name: '推导反弹高度公式' });
+  await expect(surface).toHaveCount(1);
+  await slider.press('ArrowRight');
+  await page.evaluate(() => window.dispatchEvent(new Event('add-plot')));
+  await expect(surface.getByText('第 5 次反弹')).toBeVisible();
+  await expect(followUp).toHaveCount(0);
+  await expect(slider).toBeFocused();
+  await expect(exact).toHaveValue('10.5');
+  await exact.fill('26');
+  await exact.press('Enter');
+  await expect(surface.getByRole('alert')).toContainText('1 到 20');
+  await exact.press('Escape');
+  await expect(exact).toHaveValue('10.5');
+  await exact.fill('12.6');
+  await exact.press('Enter');
+  await expect(exact).toHaveValue('12.5');
+  const plot = surface.locator('[role="img"] svg');
+  await expect(plot).toContainText('2.97');
+  const original = await plot.elementHandle();
+  await surface.screenshot({
+    path: testInfo.outputPath('bounce-preview.png'),
+    animations: 'disabled',
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event('commit-plot')));
+  await expect(followUp).toBeVisible();
+  await expect(exact).toBeFocused();
+  await expect(exact).toHaveValue('12.5');
+  await expect(surface).toHaveCount(1);
+  await expect(page.getByText('弹球的反弹高度', { exact: true })).toHaveCount(1);
+  await expect(page.locator('[data-author="assistant"]')).not.toContainText('useState');
+  await expect(page.getByText('已生成交互视图')).toHaveCount(0);
+  const chart = surface.getByRole('img', { name: '每次反弹的最高点（米）' });
+  await chart.press('ArrowRight');
+  await expect(surface.locator('[aria-live="polite"]')).toContainText('12.5');
+  await chart.press('Escape');
+  await surface.getByRole('radio', { name: '50%' }).click();
+  await expect(surface).toContainText('0.39');
+  await surface.getByRole('radio', { name: '数据', exact: true }).click();
+  const data = surface.getByRole('region', { name: '图形数据' });
+  await expect(data).toContainText('6.25');
+  await surface.getByRole('radio', { name: '90%' }).click();
+  await expect(data).toContainText('11.25');
+  await surface.screenshot({
+    path: testInfo.outputPath('bounce-data.png'),
+    animations: 'disabled',
+  });
+  await surface.getByRole('radio', { name: '图表', exact: true }).click();
+  await expect(plot).toBeVisible();
+  expect(await plot.evaluate((element, prev) => element === prev, original)).toBe(true);
+  await surface.getByRole('button', { name: '重置交互结果' }).click();
+  await expect(followUp).toHaveCount(0);
+  await expect(exact).toHaveValue('10');
+  await expect(plot).toContainText('2.37');
+  const track = surface.locator('[data-slot="slider-track"]');
+  const thumb = surface.locator('[data-slot="slider-thumb"]');
+  const handle = (await thumb.boundingBox())!;
+  const rail = (await track.boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(rail.x + rail.width, rail.y + rail.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await expect(exact).toHaveValue('20');
+  await expect(plot).toContainText('4.75');
+  await surface.getByRole('button', { name: '重置交互结果' }).click();
+  await expect(plot).toContainText('2.37');
+  await surface.getByRole('button', { name: '展开交互结果' }).click();
+  await expect(surface.getByRole('button', { name: '收起交互结果' })).toBeVisible();
+  await surface.getByRole('button', { name: '收起交互结果' }).click();
+  expect(await plot.evaluate((element, prev) => element === prev, original)).toBe(true);
+  await page.mouse.move(0, 0);
+  for (const width of [1280, 390, 320]) {
+    if (width !== 1280) {
+      await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height: 844 });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      expectTouchTarget(await exact.boundingBox());
+      expectTouchTarget(await surface.getByRole('radio', { name: '75%' }).boundingBox());
+    }
+    const selected = surface.getByRole('radio', { name: '75%' });
+    await expect(selected).toBeChecked();
+    const fill = await selected.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return {
+        height:
+          rect.height - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth),
+        width: rect.width - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth),
+      };
+    });
+    expect(fill.height).toBeLessThanOrEqual(28);
+    expect(fill.width).toBeLessThan(50);
+    const readout = await exact.evaluate((input) => {
+      const style = getComputedStyle(input);
+      const rect = input.getBoundingClientRect();
+      return {
+        height:
+          rect.height - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth),
+        width: rect.width,
+      };
+    });
+    expect(readout.height).toBeLessThanOrEqual(28);
+    expect(readout.width).toBeLessThanOrEqual(58);
+    await surface.evaluate((element) =>
+      element.scrollIntoView({ block: 'start', behavior: 'instant' }),
+    );
+    await expect
+      .poll(() => surface.evaluate((element) => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
+    await surface.screenshot({
+      path: testInfo.outputPath('bounce-' + width + '.png'),
+      animations: 'disabled',
+    });
+    await page.screenshot({
+      path: testInfo.outputPath('thread-' + width + '.png'),
+      animations: 'disabled',
+    });
+  }
+  await page.emulateMedia({ forcedColors: 'active' });
+  const selectedFill = await surface
+    .getByRole('radio', { name: '75%' })
+    .evaluate((button) => getComputedStyle(button).backgroundColor);
+  await expect(surface.getByRole('radio', { name: '50%' })).not.toHaveCSS(
+    'background-color',
+    selectedFill,
+  );
+  await slider.press('ArrowLeft');
+  await expect(exact).toHaveValue('9.5');
+  await expect(plot).toContainText('2.25');
+  await surface.screenshot({
+    path: testInfo.outputPath('bounce-contrast.png'),
+    animations: 'disabled',
+  });
   expect(errors).toEqual([]);
 });

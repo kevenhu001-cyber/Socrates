@@ -1,0 +1,339 @@
+/* Interactive answers share one density across native nodes, sandbox
+   programs, OpenUI, simulations and learning cards. The transparent inset
+   keeps HeroUI's paint inside the full pointer target. */
+.surfaceSegments > button,
+.surfaceAction,
+.surfaceIconAction[data-compact],
+.surfaceNumberInput,
+.surfaceStepper [data-slot='number-field-group'] {
+  --surface-hit: 2rem;
+  --surface-fill: 1.625rem;
+  --surface-inset: calc((var(--surface-hit) - var(--surface-fill)) / 2);
+  min-block-size: var(--surface-hit);
+  max-inline-size: 100%;
+  border: 0 solid transparent;
+  border-block-width: var(--surface-inset);
+  background-clip: padding-box;
+}
+
+.surfaceAction,
+.surfaceIconAction[data-compact],
+.surfaceStepper [data-slot='number-field-group'] {
+  --surface-fill: 1.75rem;
+}
+
+.surfaceIconAction[data-compact] {
+  block-size: var(--surface-hit);
+  inline-size: var(--surface-hit);
+  border-inline-width: var(--surface-inset);
+}
+
+.surfaceSegments {
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+}
+.surfaceSegments > button,
+.surfaceAction {
+  --surface-side-inset: 0.125rem;
+  block-size: auto;
+  padding: 0 calc(var(--spacing) * 2);
+  border-inline-width: var(--surface-side-inset);
+  border-radius: calc(var(--surface-fill) / 2 + var(--surface-side-inset)) /
+    calc(var(--surface-hit) / 2);
+  line-height: 1.25rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.surfaceAction {
+  padding-inline: calc(var(--spacing) * 2.5);
+}
+
+.surfaceNumberInput,
+.surfaceStepper [data-slot='number-field-group'] {
+  block-size: var(--surface-hit);
+  border-radius: var(--radius-md) / calc(var(--radius-md) + var(--surface-inset));
+}
+.surfaceNumberInput,
+.surfaceStepper [data-slot='number-field-input'] {
+  min-inline-size: 2.75rem;
+  padding: 0 var(--spacing);
+  text-align: center;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.surfaceNumberInput:focus-visible,
+.surfaceStepper [data-slot='number-field-group']:has([data-focus-visible='true']) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.surfaceNumberInput[aria-invalid='true'] {
+  outline: 1px solid var(--danger);
+}
+.surfaceStepper {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing) calc(var(--spacing) * 3);
+  min-inline-size: 0;
+}
+.surfaceStepper > [data-slot='label'] {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.surfaceStepper [data-slot='number-field-group'] {
+  grid-template-columns: var(--surface-hit) minmax(0, 1fr) var(--surface-hit);
+  grid-template-rows: minmax(0, 1fr);
+  inline-size: calc(2 * var(--surface-hit) + 3.5rem);
+  overflow: visible;
+}
+.surfaceStepper [data-slot='number-field-group'] > button {
+  inline-size: var(--surface-hit);
+  block-size: var(--surface-hit);
+  border: 0 solid transparent;
+  border-block-width: var(--surface-inset);
+  background-clip: padding-box;
+}
+.surfaceStepper [data-slot='number-field-input'] {
+  block-size: var(--surface-hit);
+}
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .surfaceSegments > button,
+  .surfaceAction,
+  .surfaceIconAction[data-compact],
+  .surfaceNumberInput,
+  .surfaceStepper [data-slot='number-field-group'] {
+    --surface-hit: var(--sc-control-touch);
+    --surface-fill: 1.75rem;
+    min-inline-size: var(--sc-control-touch);
+  }
+  .surfaceNumberInput,
+  .surfaceStepper [data-slot='number-field-input'] {
+    font-size: var(--text-base);
+  }
+  .surfaceToggle {
+    min-block-size: var(--sc-control-touch);
+    min-inline-size: var(--sc-control-touch);
+  }
+}
+
+.surfaceAuthoredAction {
+  max-inline-size: 100%;
+  block-size: auto;
+  padding-block: 0.375rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 48em) and (pointer: fine) {
+  .surfaceAuthoredAction {
+    min-block-size: var(--sc-command-height);
+  }
+  .surfaceAuthoredAction:global(.button--sm) {
+    min-block-size: 2rem;
+  }
+  .surfaceAuthoredAction:global(.button--lg) {
+    min-block-size: 2.5rem;
+  }
+}
+
+:is(.surfaceAuthoredAction, .surfaceAction)[data-tone='success'] {
+  --button-bg: var(--success);
+  --button-bg-hover: var(--success-hover);
+  --button-bg-pressed: var(--success-hover);
+  --button-fg: var(--success-foreground);
+}
+
+.surfaceControl {
+  width: 100%;
+}
+
+.surfaceControlRow {
+  display: grid;
+  grid-template-areas: 'label readout' 'track track';
+  grid-template-columns: minmax(0, 1fr) fit-content(55%);
+  align-items: center;
+  column-gap: calc(var(--spacing) * 3);
+  min-inline-size: 0;
+}
+
+.surfaceControlLabelBox {
+  grid-area: label;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.surfaceControlSliderLine {
+  grid-area: track;
+  min-inline-size: 0;
+}
+
+.surfaceControlSliderLine > [data-slot='slider'] {
+  inline-size: 100%;
+  row-gap: 0;
+}
+
+/* A compact rail lets the thumb stand out against the fill. Extend the
+   actual drag targets into the reserved space above and below the rail. */
+.surfaceControlSliderLine [data-slot='slider-track'] {
+  --surface-track-hit: 2rem;
+  block-size: 0.5rem;
+  margin-block: calc((var(--surface-track-hit) - 0.5rem) / 2);
+}
+.surfaceControlSliderLine [data-slot='slider-thumb'] {
+  block-size: 1.25rem;
+}
+.surfaceControlSliderLine :is([data-slot='slider-track'], [data-slot='slider-thumb'])::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  block-size: var(--surface-track-hit);
+  translate: 0 -50%;
+}
+.surfaceControlSliderLine [data-slot='slider-thumb']::before {
+  inline-size: var(--surface-track-hit);
+  inset-inline-start: calc(50% - var(--surface-track-hit) / 2);
+}
+
+/* Keep the track steady as values cross a decimal or change sign. */
+@container (min-width: 32rem) {
+  .surfaceControlRow {
+    grid-template-areas: 'label track readout';
+    grid-template-columns: minmax(6rem, 19%) minmax(0, 1fr) minmax(5.5rem, 13%);
+  }
+  .surfaceControlRow:has(.surfaceControlBounds)
+    :is(.surfaceControlLabelBox, .surfaceControlReadout) {
+    padding-block-end: calc(var(--text-xs) * 1.5);
+  }
+}
+
+.surfaceControlBounds {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .surfaceControlSliderLine [data-slot='slider-track'] {
+    --surface-track-hit: var(--sc-control-touch);
+  }
+}
+
+.surfaceControlReadout {
+  grid-area: readout;
+  display: flex;
+  max-inline-size: 100%;
+  align-items: center;
+  justify-content: flex-end;
+  min-block-size: 1.25rem;
+  min-inline-size: 0;
+}
+
+.surfaceControlLabel {
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.surfaceControlValue {
+  min-inline-size: 0;
+  color: var(--sc-chart-primary);
+  font-size: 1.125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.surfaceNumber {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  min-inline-size: 0;
+  gap: var(--spacing) calc(var(--spacing) * 1.5);
+}
+.surfaceNumberUnit {
+  font-size: var(--text-sm);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.surfaceNumberError {
+  flex-basis: 100%;
+  font-size: var(--text-xs);
+  color: var(--danger);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.surfaceChoice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+}
+.surfaceToggle {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+}
+@container (min-width: 32rem) {
+  .surfaceChoice > .surfaceControlLabel,
+  .surfaceStepper > [data-slot='label'] {
+    flex: 0 0 19%;
+  }
+}
+.surfaceControl[data-continuous] {
+  padding: 0;
+}
+.surfaceControl[data-continuous] .surfaceControlValue {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+@media (forced-colors: active) {
+  .surfaceNumberInput,
+  .surfaceStepper [data-slot='number-field-group'] {
+    forced-color-adjust: none;
+    background-color: Field;
+    color: FieldText;
+    outline: 1px solid FieldText;
+  }
+  .surfaceNumberInput:focus,
+  .surfaceStepper [data-slot='number-field-group']:focus-within {
+    outline: 2px solid Highlight;
+  }
+  .surfaceSegments > button,
+  .surfaceAction,
+  .surfaceIconAction {
+    forced-color-adjust: none;
+    background-color: ButtonFace;
+    color: ButtonText;
+  }
+  .surfaceSegments > button[aria-checked='true'] {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+  .surfaceControlSliderLine [data-slot='slider-track'] {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+    --accent: Highlight;
+    --accent-foreground: HighlightText;
+  }
+  .surfaceControlSliderLine [data-slot='slider-thumb'] {
+    outline: 2px solid ButtonText;
+  }
+}

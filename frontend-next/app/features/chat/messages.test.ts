@@ -37,7 +37,12 @@ describe('toThreadMessage reasoning', () => {
       {
         type: 'data',
         name: 'turn-activity',
-        data: { kind: 'thinking', phase: 'done', durationMs: 1200, text: 'Check both cases first.' },
+        data: {
+          kind: 'thinking',
+          phase: 'done',
+          durationMs: 1200,
+          text: 'Check both cases first.',
+        },
       },
       { type: 'tool-call' },
       { type: 'text' },
@@ -346,5 +351,68 @@ describe('inline intelligent UI fences (ADR 0031)', () => {
       .map((part) => part.text);
     expect(texts.join('')).not.toContain('<panel');
     expect(texts.join('')).toContain('Intro.');
+  });
+
+  it('anchors the first widget at zero and preserves later UTF-16 citation ranges', () => {
+    const quote = '第二段有依据。';
+    const first = fence.replaceAll('\n', '\r\n');
+    const middle = '🌙 观察曲线。\n';
+    const start = first.length + middle.length;
+    const rawText = first + middle + fence + quote;
+    const message = toThreadMessage({
+      id: 'inline-twice',
+      role: 'assistant',
+      rawText,
+      turnRuntime: {
+        uiSurfaces: [
+          surface('committed', { textOffset: 0 }),
+          surface('committed', { id: 'inline-2', toolCallId: 'inline-2', textOffset: start }),
+        ],
+        sources: [{ id: 'source', url: 'https://example.org/', title: 'Example', snippet: '' }],
+        citations: [{ id: 'citation', sourceId: 'source' }],
+        claims: [
+          {
+            id: 'claim',
+            start: rawText.indexOf(quote),
+            end: rawText.length,
+            quote,
+            citationIds: ['citation'],
+          },
+        ],
+      },
+    });
+    expect(message.content).toMatchObject([
+      { type: 'tool-call', toolCallId: 'inline-1' },
+      { type: 'text', text: middle },
+      { type: 'tool-call', toolCallId: 'inline-2' },
+      { type: 'text', text: quote },
+    ]);
+    expect(message.metadata?.custom?.citationParts).toMatchObject([
+      { text: quote, ranges: [{ start: 0, end: quote.length, quote }] },
+    ]);
+  });
+
+  it('deduplicates a completed inline share and keeps failed or unrelated source visible', () => {
+    const call = {
+      id: 'inline-1',
+      name: 'render_intelligent_ui',
+      textOffset: 0,
+      status: 'completed',
+      input: { nodes: [{ type: 'text', id: 'label', text: 'hi' }] },
+    };
+    const replay = (tool: typeof call) =>
+      toThreadMessage({
+        id: 'shared',
+        role: 'assistant',
+        rawText: fence + 'End',
+        toolCalls: [tool],
+      }).content;
+    expect(replay(call)).toMatchObject([{ type: 'tool-call' }, { type: 'text', text: 'End' }]);
+    for (const tool of [
+      { ...call, status: 'failed' },
+      { ...call, id: 'call-regular' },
+    ]) {
+      expect(replay(tool)).toContainEqual({ type: 'text', text: fence + 'End' });
+    }
   });
 });

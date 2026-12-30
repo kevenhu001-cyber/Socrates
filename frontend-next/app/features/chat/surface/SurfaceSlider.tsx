@@ -4,12 +4,15 @@ import { Slider } from '@heroui/react/slider';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useLanguage } from '../../../lib/language';
 import { RichText } from '../RichText';
+import SurfaceNumberInput from './SurfaceNumberInput';
+import { formatSliderValue } from './simulation/valueFormat';
 import styles from '../chat.module.css';
 
 export default function SurfaceSlider({
   label,
-  readout,
-  readoutControl,
+  readout: display,
+  unit,
+  input = 'stepped',
   min,
   max,
   step,
@@ -20,8 +23,10 @@ export default function SurfaceSlider({
   continuous = marks?.length === 0,
 }: Readonly<{
   label: string;
-  readout: string;
-  readoutControl?: ReactNode;
+  /** A custom readout (e.g. a time counter) replaces the editable value. */
+  readout?: string;
+  unit?: string;
+  input?: 'stepped' | 'continuous';
   min: number;
   max: number;
   step: number;
@@ -32,6 +37,8 @@ export default function SurfaceSlider({
   continuous?: boolean;
 }>) {
   const t = useLanguage();
+  const name = label || t({ en: 'Value', zh: '数值' });
+  const readout = display || [formatSliderValue(value, step), unit].filter(Boolean).join(' ');
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const input = inputRef.current;
@@ -50,10 +57,20 @@ export default function SurfaceSlider({
           </Typography.Paragraph>
         </div>
         <div className={styles.surfaceControlReadout}>
-          {readoutControl ?? (
+          {display || min >= max ? (
             <Typography.Paragraph className={styles.surfaceControlValue}>
               {plainText ? readout : <RichText inline text={readout} />}
             </Typography.Paragraph>
+          ) : (
+            <SurfaceNumberInput
+              label={name}
+              unit={unit}
+              min={min}
+              max={max}
+              step={input === 'stepped' ? step : undefined}
+              value={value}
+              onCommit={onChange}
+            />
           )}
         </div>
         <div className={styles.surfaceControlSliderLine}>
@@ -62,7 +79,7 @@ export default function SurfaceSlider({
             maxValue={max}
             step={step}
             value={value}
-            aria-label={label || t({ en: 'Value', zh: '数值' })}
+            aria-label={name}
             onChange={(next) => {
               if (typeof next === 'number') onChange(next);
             }}

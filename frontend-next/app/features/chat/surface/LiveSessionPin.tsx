@@ -1,4 +1,4 @@
-import { Button as HeroButton } from '@heroui/react/button';
+import { SurfaceIconAction } from './SurfaceControls';
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useLanguage } from '../../../lib/language';
@@ -282,13 +282,8 @@ export function LiveSessionPin({
       >
         {pinned && (
           <div className={styles.liveSessionChrome}>
-            <HeroButton
-              variant="ghost"
-              size="sm"
-              isIconOnly
-              type="button"
-              className={styles.surfaceIconAction}
-              aria-label={t(
+            <SurfaceIconAction
+              label={t(
                 label
                   ? {
                       en: `Unpin and pause ${label}`,
@@ -299,7 +294,7 @@ export function LiveSessionPin({
               onPress={dismiss}
             >
               <UnpinIcon size={16} />
-            </HeroButton>
+            </SurfaceIconAction>
           </div>
         )}
         {typeof children === 'function' ? children(pinned) : children}

@@ -33,6 +33,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import type { Components } from 'react-markdown';
 
 import { Drawer } from '../../ui/Drawer';
 import { Menu } from '../../ui/Menu';
@@ -809,7 +810,8 @@ function completedWorkTitle({
  * update that slot in place. The answer and its figures keep their own slots. */
 function useTurnWorkModel() {
   const t = useLanguage();
-  const { content, id, status } = useAuiState((state) => state.message);
+  const { content, id, status, metadata } = useAuiState((state) => state.message);
+  const inlineUiCalls = metadata?.custom?.inlineUiCalls;
   const steps = useContext(ToolTraceContext);
   const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
   const surfaces = useContext(SurfaceIndexContext);
@@ -866,6 +868,16 @@ function useTurnWorkModel() {
       if (part.type !== 'tool-call') continue;
       const name = part.toolName;
       const key = stepKey(id, part.toolCallId);
+      // A matched inline fence is part of the answer. Its synthetic replay
+      // record positions the widget but never represents a tool invocation.
+      if (
+        Array.isArray(inlineUiCalls) &&
+        inlineUiCalls.includes(part.toolCallId) &&
+        surfaces.has(key)
+      ) {
+        anchor = index + 1;
+        continue;
+      }
       const timing = steps.get(key);
       const state = displayedToolState(
         name,
@@ -979,7 +991,7 @@ function useTurnWorkModel() {
       hasProse,
       durationMs: groups.size === 1 ? runtime?.durationMs : undefined,
     };
-  }, [content, id, previews, records, runtime, status, steps, surfaces, t]);
+  }, [content, id, inlineUiCalls, previews, records, runtime, status, steps, surfaces, t]);
 }
 
 type MessageContent = ThreadMessage['content'];
@@ -1077,22 +1089,46 @@ function liveActivityTitle({
   return title;
 }
 
+/* Links in tool-authored prose open externally: following one inside the
+   conversation tab would discard the workspace the evidence belongs to. */
+const workProseComponents: Components = {
+  a: function WorkProseLink({ children, href, title }) {
+    const external = typeof href === 'string' && /^https?:\/\//i.test(href);
+    return (
+      <a
+        href={href}
+        title={title}
+        {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+      >
+        {children}
+      </a>
+    );
+  },
+};
+
+/* Tool text output is model-facing prose, so it renders through the same
+   markdown/KaTeX pipeline as the answer — formulas, tables and lists read as
+   document content instead of raw source. Machine-shaped JSON keeps the
+   quiet surface of a prose code fence. */
 function WorkSnippetCard({
   language,
   text,
-  title,
-}: Readonly<{ language: 'plaintext' | 'json'; text: string; title?: string }>) {
+}: Readonly<{ language: 'plaintext' | 'json'; text: string }>) {
+  if (language === 'plaintext') {
+    return (
+      <div className={activityStyles.workProse} tabIndex={0} dir="auto">
+        <Suspense fallback={<pre className={activityStyles.consoleText}>{text}</pre>}>
+          <ThinkingBlock text={text} components={workProseComponents} />
+        </Suspense>
+      </div>
+    );
+  }
   return (
-    <div className={activityStyles.workSnippet} data-language={language}>
-      <div className={activityStyles.workSnippetHeader}>{title ?? language}</div>
-      <div className={activityStyles.workSnippetBody} tabIndex={0}>
-        {language === 'json' ? (
-          <Suspense fallback={<code>{text}</code>}>
-            <HighlightedWorkCode language={language} code={text} />
-          </Suspense>
-        ) : (
-          <code>{text}</code>
-        )}
+    <div className={activityStyles.workCode} data-language={language}>
+      <div className={activityStyles.workCodeBody} tabIndex={0}>
+        <Suspense fallback={<code>{text}</code>}>
+          <HighlightedWorkCode language={language} code={text} />
+        </Suspense>
       </div>
     </div>
   );
@@ -1132,7 +1168,7 @@ function WorkOutputBlockView({ block }: Readonly<{ block: WorkOutputBlock }>) {
     );
   }
   if (block.type === 'snippet') {
-    return <WorkSnippetCard language={block.language} text={block.text} title={block.title} />;
+    return <WorkSnippetCard language={block.language} text={block.text} />;
   }
   if (block.type === 'image') {
     return (
@@ -1184,11 +1220,7 @@ function WorkOutputBlockView({ block }: Readonly<{ block: WorkOutputBlock }>) {
       )}
       <WorkAnnotation text={block.annotations} />
       {block.text && (
-        <WorkSnippetCard
-          language="plaintext"
-          text={block.text}
-          title={t({ en: 'Content', zh: '内容' })}
-        />
+        <WorkSnippetCard language="plaintext" text={block.text} />
       )}
     </>
   );
@@ -1252,17 +1284,18 @@ function ConnectorOutput({ call }: Readonly<{ call: NonNullable<WorkRow['result'
           <WorkOutputBlockView block={block} key={index} />
         ))}
       </div>
-      <IconButton
+      <button
         ref={rawTriggerRef}
-        compact
-        label={label}
-        tooltip={label}
+        type="button"
+        className={activityStyles.workRawTrigger}
         aria-haspopup="dialog"
         aria-expanded={rawOpen}
+        aria-label={label}
         onClick={() => setRawOpen(true)}
       >
-        <RawOutputIcon size={16} />
-      </IconButton>
+        <RawOutputIcon size={13} aria-hidden />
+        {t({ en: 'Raw output', zh: '原始输出' })}
+      </button>
       <Modal
         opened={rawOpen}
         onClose={() => {
@@ -1335,12 +1368,20 @@ function ThinkingBody({ text, live }: Readonly<{ text: string; live: boolean }>)
       setEdges(above ? (below ? 'both' : 'top') : below ? 'bottom' : '');
       return !below;
     };
+    let lastTop = box.scrollTop;
     const onScroll = () => {
-      follow.current = measure();
+      // A queued scroll event can arrive after the next token grew the box.
+      // Only an actual move up should turn following off.
+      if (measure()) follow.current = true;
+      else if (box.scrollTop < lastTop) follow.current = false;
+      lastTop = box.scrollTop;
     };
     // Markdown, math and line wrapping can change height after the text arrives.
     const observer = new ResizeObserver(() => {
-      if (live && follow.current) box.scrollTop = box.scrollHeight;
+      if (live && follow.current && box.scrollTop >= lastTop) {
+        box.scrollTop = box.scrollHeight;
+        lastTop = box.scrollTop;
+      }
       measure();
     });
     observer.observe(box);
@@ -1658,11 +1699,26 @@ function localPreviewNode(value: unknown) {
       })
     );
   }
+  // Point lists render only native bars/lines. The plot itself stays
+  // inert until commit, without freezing the local controls driving it.
+  if (node?.type === 'chart')
+    return (
+      (node.kind === 'line' || node.kind === 'bar') &&
+      Array.isArray(node.points) &&
+      !node.payload &&
+      !node.template
+    );
   if (node?.type !== 'button') {
     return typeof node?.type === 'string' && localPreviewTypes.has(node.type);
   }
   const action = inputOf(node.action);
-  return action?.type === 'set' || action?.type === 'increment';
+  // The read-only preview omits conversation actions from the DOM.
+  return (
+    action?.type === 'set' ||
+    action?.type === 'increment' ||
+    action?.type === 'prompt' ||
+    action?.type === 'follow_up'
+  );
 }
 
 function nodesHaveChart(nodes: unknown[]) {
@@ -1675,11 +1731,13 @@ function nodesHaveChart(nodes: unknown[]) {
 }
 
 function ToolVisualDetails({
+  preview,
   nodes,
   toolRecords,
   visualization,
   t,
 }: Readonly<{
+  preview: boolean;
   nodes: unknown[] | undefined;
   toolRecords: unknown[];
   visualization: NonNullable<ReturnType<typeof visualizationOf>> | null;
@@ -1696,7 +1754,7 @@ function ToolVisualDetails({
             />
           }
         >
-          <Surface source={surfaceSource(nodes)} tools={toolRecords} />
+          <Surface source={surfaceSource(nodes)} tools={toolRecords} preview={preview} />
         </Suspense>
       )}
       {visualization && (
@@ -1776,6 +1834,7 @@ function VisualToolResult({
     <div className={styles.inlineResult} inert={locked} aria-busy={locked || undefined}>
       <TranscriptReadOnlyContext.Provider value={readOnly || streamingSurface}>
         <ToolVisualDetails
+          preview={streamingSurface}
           nodes={nodes}
           toolRecords={toolRecords}
           visualization={streamingSurface ? null : visualization}

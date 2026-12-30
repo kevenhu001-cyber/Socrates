@@ -97,6 +97,7 @@ export function FigureCard({
   title,
   label = title,
   caption,
+  viewControl,
   actions,
   language,
   stageRef,
@@ -105,6 +106,7 @@ export function FigureCard({
   title?: string;
   label?: string;
   caption?: ReactNode;
+  viewControl?: ReactNode;
   actions?: ReactNode;
   language?: string;
   stageRef?: Ref<HTMLDivElement>;
@@ -197,6 +199,11 @@ export function FigureCard({
       {children}
     </div>
   );
+  const heading = title && (
+    <Typography.Paragraph className={styles.figureTitle}>
+      <RichText inline text={title} />
+    </Typography.Paragraph>
+  );
   return (
     <section
       className={styles.figureCard}
@@ -204,10 +211,13 @@ export function FigureCard({
       data-figure-kind={language ? 'document' : 'native'}
       data-viz-language={language}
     >
-      {title && (
-        <Typography.Paragraph className={styles.figureTitle}>
-          <RichText inline text={title} />
-        </Typography.Paragraph>
+      {viewControl ? (
+        <div className={styles.figureViewHeader}>
+          {heading}
+          {viewControl}
+        </div>
+      ) : (
+        heading
       )}
       {/* The virtual anchor is outside the key event path. Keep outside clicks
         mouse/touch-only; keyboard dismissal is owned by the stage or dropdown. */}

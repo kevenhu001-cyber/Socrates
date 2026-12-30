@@ -418,3 +418,35 @@ describe('function analysis rendering', () => {
     );
   });
 });
+
+describe('inline point series', () => {
+  const seriesFor = (kind: string, data: number[], live = true) => {
+    const view = spec(kind, {
+      categories: data.map((_, index) => String(index)),
+      series: [{ data }],
+    });
+    return axes(optionForChart(view, palette(), false, undefined, undefined, live)).series[0];
+  };
+
+  it('labels short sequences consistently with the readout and retains full data', () => {
+    for (const kind of ['bar', 'line']) {
+      const data = [10, 7.5, 2.373046875];
+      const series = seriesFor(kind, data);
+      expect(series.data).toEqual(data);
+      const label = series.label as { formatter: (point: { value: number }) => string };
+      expect(label.formatter({ value: data[2] })).toBe('2.37');
+      expect(label.formatter({ value: 0.00001 })).toBe('1.0e-5');
+    }
+    expect(seriesFor('line', [1, 2]).showSymbol).toBe(true);
+  });
+
+  it('does not clutter larger or standalone plots', () => {
+    expect(
+      seriesFor(
+        'line',
+        Array.from({ length: 18 }, (_, i) => i),
+      ).label,
+    ).toBeUndefined();
+    expect(seriesFor('bar', [1, 2], false).label).toBeUndefined();
+  });
+});

@@ -248,14 +248,25 @@ export async function prepareChatRequest(
 
   validateThinkingMode(provider.model, effectiveEffort, safeExtraBody);
 
-  /* The effort rule is a wire statement, so it may only speak when the
-     wire carries an effort at all: the adapter drops the field for any
-     model whose capability is not 'supported', and a high-effort
-     instruction with no high effort behind it is a false promise. */
-  const promptEffort =
-    effectiveEffort && resolveModelCapability(provider.model).effort === 'supported'
+  /* The prompt rule is the one effort lever every thinking model shares.
+     Wire effort is dropped for any model whose capability is not
+     'supported' — MiniMax-M3 ignores the field entirely — so gating the
+     instruction on wire support made Low/Medium/High decorative exactly
+     where no wire knob exists. Adaptive thinkers modulate how long they
+     deliberate from instructions, which makes the prompt rule real control
+     rather than a false promise. The medium posture is the default rather
+     than a pick: an undeclared turn gets proportional reasoning instead of
+     the provider's maximum, matching the registry's defaultEffort policy.
+     Models that never think need no rule, and Instant needs none either —
+     the wire already silences deliberation where the model allows it. */
+  const canThink = resolveModelCapability(provider.model).thinking !== 'not_applicable';
+  const promptEffort = !canThink
+    ? undefined
+    : effectiveEffort && effectiveEffort !== 'none'
       ? effectiveEffort
-      : undefined;
+      : effectiveEffort === 'none'
+        ? undefined
+        : 'medium';
   /* Retrieval-based few-shot compensation (ADR 0031 phase 4). Channel
      choices, both load-bearing:
      - serverTurn (not recall): recall content is wrapped in untrusted

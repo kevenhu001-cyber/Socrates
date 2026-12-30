@@ -461,6 +461,45 @@ function thinkingObservation(message: StoredMessage): TurnObservationPart | unde
   };
 }
 
+function inlineFenceSpan(
+  text: string,
+  id: string,
+  tool: Record<string, unknown>,
+  surface: UiSurface | undefined,
+  working: boolean,
+) {
+  const live =
+    surface && (surface.phase === 'committed' || (working && surface.phase === 'streaming'));
+  if (surface?.origin === 'tool') return;
+  const marked = surface?.origin === 'inline' || tool.uiInline || id.startsWith('inline-');
+  if (!marked || (tool.name ?? tool.tool ?? tool.toolName) !== 'render_intelligent_ui') return;
+  if (!live || !surface.nodes?.length) {
+    const nodes = record(tool.input ?? tool.args).nodes;
+    if (
+      tool.isError ||
+      tool.ok === false ||
+      !(tool.status === 'completed' || tool.ok === true) ||
+      !Array.isArray(nodes) ||
+      !nodes.length
+    )
+      return;
+  }
+  const start = surface?.textOffset ?? tool.textOffset;
+  if (
+    typeof start !== 'number' ||
+    !Number.isInteger(start) ||
+    start < 0 ||
+    (start > 0 && text[start - 1] !== '\n')
+  )
+    return;
+  const opening = /```(?:sui|socrates-ui)[ \t]*\r?\n/y;
+  opening.lastIndex = start;
+  if (!opening.test(text)) return;
+  const closing = /^ {0,3}`{3,}[ \t]*\r?(?:\n|$)/gm;
+  closing.lastIndex = opening.lastIndex;
+  return { start, end: closing.test(text) ? closing.lastIndex : text.length };
+}
+
 export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const id = messageId(message);
   const messageStatus = messageState(message);
@@ -481,47 +520,12 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const verified = verifiedCitationRanges(message.turnRuntime);
   const citationParts: CitationPart[] = [];
   const filter = /dsml/i.test(text) ? createToolMarkupFilter() : undefined;
-  /* Inline single-pass surfaces (ADR 0031): the server parsed a ```sui fence
-     in the prose into a live surface anchored at the fence's text offset. The
-     fence source must not render again as a code block — strip its span from
-     the visible prose. Aborted surfaces keep the source visible as fallback. */
-  const inlineStripSpans: Array<[number, number]> = [];
-  for (const surface of message.turnRuntime?.uiSurfaces ?? []) {
-    if (surface.phase === 'aborted') continue;
-    const start = surface.textOffset;
-    if (!start || start >= text.length) continue;
-    if (!/^```(?:sui|socrates-ui)[ \t]*\r?\n/.test(text.slice(start, start + 48))) continue;
-    const bodyStart = start + text.slice(start).indexOf('\n') + 1;
-    const closeRe = /^```[ \t]*\r?$/gm;
-    closeRe.lastIndex = bodyStart;
-    const closeMatch = closeRe.exec(text);
-    const end = closeMatch ? closeRe.lastIndex + (text[closeRe.lastIndex] === '\n' ? 1 : 0) : text.length;
-    inlineStripSpans.push([start, end]);
-  }
-  inlineStripSpans.sort((a, b) => a[0] - b[0]);
-  const stripInlineFences = (start: number, end: number) => {
-    if (!inlineStripSpans.length) return { value: text.slice(start, end), stripped: false };
-    let value = '';
-    let cursor = start;
-    let stripped = false;
-    for (const [spanStart, spanEnd] of inlineStripSpans) {
-      if (spanEnd <= start || spanStart >= end) continue;
-      if (spanStart > cursor) value += text.slice(cursor, Math.min(spanStart, end));
-      cursor = Math.max(cursor, Math.min(spanEnd, end));
-      stripped = true;
-    }
-    if (cursor < end) value += text.slice(cursor, end);
-    return { value, stripped };
-  };
   const appendText = (start: number, end: number) => {
-    const slice = stripInlineFences(start, end);
-    const raw = slice.value;
+    const raw = text.slice(start, end);
     const part = filter ? filter.push(raw) + (end === text.length ? filter.finish() : '') : raw;
     if (!part.trim()) return;
     content.push({ type: 'text', text: part });
-    // Stripped spans shift every later offset; dropping the citation for a
-    // segment that lost a fence beats anchoring it to the wrong words.
-    if (verified.length && raw === part && !slice.stripped) {
+    if (verified.length && raw === part) {
       const ranges = verified
         .filter((claim) => claim.start >= start && claim.end <= end)
         .map((claim) => ({ ...claim, start: claim.start - start, end: claim.end - start }));
@@ -562,14 +566,33 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const callIds = calls.map((item, index) => toolId(item) || `${id}-tool-${index}`);
   const thinking = thinkingObservation(message);
   if (thinking) content.push(thinking);
-  const placements = toolPlacement(text, calls);
+  // Inline programs already have an exact Markdown boundary, including
+  // position zero. Skip their source in the original coordinate system so
+  // subsequent citations and tools keep their offsets. A replay can carry
+  // only the synthetic, completed tool record.
+  const surfaces = new Map(
+    message.turnRuntime?.uiSurfaces?.map((surface) => [surface.toolCallId, surface]),
+  );
+  const spans = calls.map((item, index) =>
+    inlineFenceSpan(
+      text,
+      callIds[index],
+      record(item),
+      surfaces.get(callIds[index]),
+      messageStatus === 'working',
+    ),
+  );
+  const placements = toolPlacement(
+    text,
+    calls.map((call, index) => (spans[index] ? null : call)),
+  );
   const order = placements
-    .map((offset, index) => ({ offset, index }))
+    .map((offset, index) => ({ offset: spans[index]?.start ?? offset, index }))
     .sort((a, b) => a.offset - b.offset);
   let cursor = 0;
   for (const { offset, index } of order) {
-    appendText(cursor, offset);
-    cursor = offset;
+    if (cursor < offset) appendText(cursor, offset);
+    cursor = Math.max(cursor, spans[index]?.end ?? offset);
     const item = calls[index];
     const tool = record(item);
     const callId = callIds[index]!;
@@ -633,6 +656,8 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
       content.filter((entry) => entry.type === 'text' && entry.text === part).length === 1,
   );
   if (unambiguous.length) custom.citationParts = unambiguous;
+  const inlineUiCalls = callIds.filter((_, index) => spans[index]);
+  if (inlineUiCalls.length) custom.inlineUiCalls = inlineUiCalls;
   if (message.feedback === 'up' || message.feedback === 'down') custom.feedback = message.feedback;
   /* reasoningContent renders in the collapsible thinking block; it is never
      replayed — buildProviderHistory only sends the visible text. */

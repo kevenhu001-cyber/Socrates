@@ -1060,7 +1060,9 @@ function ConversationBody({
                 shownMessages={new Set(conversation.visibleMessages.map(messageId))}
               />
             )}
-            <ThreadPrimitive.ViewportFooter
+            {/* The sticky composer occupies its full height in the scroll flow.
+                Registering a second viewport inset hides the last lines early. */}
+            <div
               className={styles.footer}
               data-chat-footer
               data-empty={home || undefined}
@@ -1096,7 +1098,7 @@ function ConversationBody({
                   onWorkspace={openWorkspace}
                 />
               </div>
-            </ThreadPrimitive.ViewportFooter>
+            </div>
           </ThreadPrimitive.Viewport>
         </ThreadPrimitive.Root>
         <ConversationSidePanel

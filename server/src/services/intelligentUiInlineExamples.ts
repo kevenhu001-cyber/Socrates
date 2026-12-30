@@ -30,10 +30,25 @@ export const INLINE_UI_EXAMPLES: readonly InlineUiExample[] = [
       '牛顿', 'newton', '加速度', 'acceleration', '运动学', 'kinematics', '摩擦力', 'friction',
     ],
     source: `const [r, setR] = useState(10)
-<panel title="欧姆定律 · 亲手调一调">
-<slider label="电阻 R (Ω)" bind={r} min={1} max={100}/>
-<metric label="电流 I" value={220 / r} unit="A"/>
-<text>电压固定 220 V。电阻加倍时电流减半——拖动滑块验证。</text>
+const [v, setV] = useState(6)
+<panel title="欧姆定律" description="电压不变时，把电阻调到原来的两倍，观察电流。">
+<choice label="电压" bind={v} options={[["3 V",3],["6 V",6],["12 V",12]]}/>
+<slider label="电阻" bind={r} min={1} max={100} unit="Ω"/>
+<metric label="电流" value={v / r} unit="A" highlight={true}/>
+<metric label="功率" value={v * v / r} unit="W"/>
+</panel>`,
+  },
+  {
+    id: 'bounce-height',
+    keywords: ['反弹', '弹跳', '弹球', '等比', '指数衰减', 'bounce', 'bouncing', 'geometric sequence'],
+    source: `const [h,setH] = useState(10)
+const [r,setR] = useState(0.75)
+<panel title="弹球的反弹高度" description="每次反弹都回到上一次高度的固定比例。">
+<choice label="反弹比例" bind={r} options={[["50%",0.5],["75%",0.75],["90%",0.9]]}/>
+<slider label="起始高度" bind={h} min={1} max={20} step={0.5} unit="m"/>
+<metric label="第 5 次反弹" value={h*r**5} unit="m" highlight={true}/>
+<metric label="累计下降" value={h-h*r**5} unit="m"/>
+<chart title="每次反弹的最高点（米）" kind="line" points={[["起点",h],["1",h*r],["2",h*r**2],["3",h*r**3],["4",h*r**4],["5",h*r**5]]}/>
 </panel>`,
   },
   {
@@ -110,34 +125,34 @@ const [done2, setDone2] = useState(false)
       '对比', 'compare', '区别', 'difference', '优缺点', 'pros', 'cons',
       '方案', 'option', '选择', 'choose', 'vs',
     ],
-    source: `<grid columns={2}>
-<panel title="方案 A">
-<text>成本低、上手快，适合验证阶段。</text>
-</panel>
-<panel title="方案 B">
-<text>可扩展性强，适合长期投入。</text>
-</panel>
-</grid>`,
+    source: `const [n,setN] = useState(8)
+<panel title="游泳月卡划算吗？" description="示例票价为单次 20 元，月卡 200 元。">
+<slider label="每月游泳" bind={n} min={1} max={30} unit="次"/>
+<chart title="每月支出（元）" kind="bar" points={[["按次",n*20],["月卡",200]]}/>
+<text when={n===10}>这时两种方式价格相同。</text>
+<text when={n!==10}>{n>10 ? "月卡" : "按次"}每月省 {n>10 ? n*20-200 : 200-n*20} 元。</text>
+</panel>`,
   },
 ];
 
 /** Score the user message against the library and return up to `limit`
- * best-matching examples, best first. Substring matching is deliberately
- * naive: the tags are hand-picked to be unambiguous in both languages, and a
- * false positive costs one small example beside the message — a false
- * negative costs the teaching moment entirely. Returns [] for no match, so
- * irrelevant turns pay zero tokens. */
+ * best-matching examples, best first. Match English words so a short
+ * keyword such as "ph" doesn't inject a chemistry example for "physics". */
 export function retrieveInlineUiExamples(
   userText: string,
   limit = 2,
 ): InlineUiExample[] {
   const text = (userText || '').toLowerCase();
   if (!text.trim()) return [];
+  const words = new Set(text.match(/[a-z]+/g));
   const scored: Array<{ example: InlineUiExample; score: number }> = [];
   for (const example of INLINE_UI_EXAMPLES) {
     let score = 0;
     for (const keyword of example.keywords) {
-      if (keyword.length >= 2 && text.includes(keyword.toLowerCase())) score += 1;
+      const matches = /^[a-z]+$/.test(keyword)
+        ? words.has(keyword) || words.has(keyword + 's')
+        : text.includes(keyword);
+      if (matches) score += 1;
     }
     if (score) scored.push({ example, score });
   }

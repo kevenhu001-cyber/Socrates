@@ -497,3 +497,25 @@ test('JSX rejects undeclared effects and malformed layouts', () => {
     assert.equal(f.runtime().uiSurfaces[0].phase, 'aborted');
   }
 });
+
+test('escaped and partial JSX strings publish the same stable leaves at every split', () => {
+  const source =
+    '<panel title="Bread">\n<text>分量 "A" 🍞</text>\n<image query="bagels"/>\n</panel>';
+  const encoded = JSON.stringify({ nodes: [{ type: 'jsx', source }] }).replace('分', '\\u5206');
+  for (let i = 1; i <= encoded.length; i++) {
+    const parser = createIntelligentUiNodeStream();
+    const rows = new Map();
+    for (const chunk of [encoded.slice(0, i), encoded]) {
+      const frame = parser.push(chunk);
+      assert.equal(frame.failed, false, 'split ' + i);
+      for (const node of frame.nodes) {
+        assert.equal(rows.has(node.id), false);
+        rows.set(node.id, node);
+      }
+      for (const { nodeId, props } of frame.patches) Object.assign(rows.get(nodeId), props);
+    }
+    assert.equal(rows.size, 3);
+    assert.equal(rows.get('jsx_1').text, '分量 "A" 🍞');
+    assert.equal(rows.get('jsx_2').photoQuery, 'bagels');
+  }
+});

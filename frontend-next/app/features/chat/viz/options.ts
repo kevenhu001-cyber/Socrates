@@ -11,6 +11,7 @@ import {
 import { sampleFunction, type FunctionPoint } from '@socrates/core/visualizationMath';
 import { categoryAxisLayout, formatCategoryLabel, truncateLabel } from './labels';
 import type { Point, SampledView } from '../surface/simulation/protocol';
+import { formatMetricValue } from '../surface/simulation/valueFormat';
 import type { VizSpec } from './spec';
 
 /** Concrete colours resolved from CSS variables at mount time. */
@@ -835,6 +836,7 @@ function cartesianChartOption(
   textStyle: ChartOption,
   tooltipBase: ChartOption,
   chartType: string,
+  inlineSeries: boolean,
 ): ChartOption {
   const payload = spec.payload;
   const x = numericLineAxis(spec.template, payload);
@@ -849,6 +851,9 @@ function cartesianChartOption(
     categories = Array.from({ length: categoryCount }, (_, index) => String(index + 1));
     axisLayout = categoryAxisLayout(categories);
   }
+  // Small linked plots should be readable on a phone without a hover.
+  // Keep the original values for the tooltip, table and screen reader.
+  const directLabels = inlineSeries && categories.length <= 8;
   const isStacked = chartType === 'stacked_bar' || payload.stacked === true;
   const valueFormatter = chartValueFormatter(payload);
   return {
@@ -865,7 +870,7 @@ function cartesianChartOption(
     grid: {
       left: 10,
       right: 12,
-      top: (seriesInput.length > 1 ? 28 : 0) + (payload.yLabel ? 32 : 12),
+      top: (seriesInput.length > 1 ? 28 : 0) + (payload.yLabel ? 32 : directLabels ? 30 : 12),
       bottom: payload.xLabel ? 30 : 10,
       outerBoundsMode: 'same',
       outerBoundsContain: 'axisLabel',
@@ -920,7 +925,10 @@ function cartesianChartOption(
       axisLine: { lineStyle: { color: colors.line } },
       splitLine: { lineStyle: { color: colors.grid, type: 'dashed' } },
     },
-    dataZoom: chartType !== 'boxplot' ? [{ type: 'inside', zoomOnMouseWheel: 'shift' }] : undefined,
+    dataZoom:
+      !directLabels && chartType !== 'boxplot'
+        ? [{ type: 'inside', zoomOnMouseWheel: 'shift' }]
+        : undefined,
     series: seriesInput.map((series, index) => {
       const kind = chartType === 'combo' ? series.kind : spec.template;
       const type = (kind && SERIES_TYPE_BY_CHART[kind]) || 'line';
@@ -931,11 +939,36 @@ function cartesianChartOption(
       const hasIsolated = type === 'line' && series.data.some((_, i) => isolated(i));
       return {
         ...(index === 0 ? chartAnnotations(spec, colors, fontFamily) : {}),
-        name: series.name || 'Series ' + (index + 1),
+        name: series.name || (inlineSeries ? '' : 'Series ' + (index + 1)),
         type,
         data: x ? x.map((value, i) => [value, series.data[i]]) : series.data,
         stack: isStacked ? 'total' : undefined,
         showSymbol: hasIsolated,
+        ...(directLabels && {
+          label: {
+            show: true,
+            distance: 6,
+            position: 'top',
+            color: colors.text,
+            fontFamily,
+            fontSize: 12,
+            fontWeight: 500,
+            formatter: ({ value }: { value: number }) => {
+              const label = formatMetricValue(value);
+              return label.length <= 6 ? label : formatNumericTick(value);
+            },
+          },
+          labelLayout: { hideOverlap: true },
+        }),
+        ...(inlineSeries &&
+          type === 'line' &&
+          categories.length <= 16 && {
+            showSymbol: true,
+            showAllSymbol: true,
+            symbol: 'circle',
+            symbolSize: 7,
+            lineStyle: { width: 2.5 },
+          }),
         ...(hasIsolated && {
           connectNulls: false,
           showAllSymbol: true,
@@ -1322,6 +1355,7 @@ export function optionForChart(
   animate: boolean,
   durations: ChartDurations = DEFAULT_CHART_DURATIONS,
   prepared?: FunctionPlot,
+  inlineSeries = false,
 ): ChartOption {
   const chartType = spec.template === 'area' ? 'line' : spec.template;
   const fontFamily = VIZ_FONT_FAMILY;
@@ -1341,7 +1375,15 @@ export function optionForChart(
   else if (spec.template === 'demonstrationPlot')
     baseOption = demonstrationPlotOption(spec, colors, fontFamily, textStyle, tooltipBase);
   else
-    baseOption = cartesianChartOption(spec, colors, fontFamily, textStyle, tooltipBase, chartType);
+    baseOption = cartesianChartOption(
+      spec,
+      colors,
+      fontFamily,
+      textStyle,
+      tooltipBase,
+      chartType,
+      inlineSeries,
+    );
 
   return {
     ...chartAnimationOptions(animate, durations),

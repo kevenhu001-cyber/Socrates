@@ -2,9 +2,10 @@ import { Select as HeroSelectField } from '../../../../ui/Select';
 import { Separator } from '@heroui/react/separator';
 import { Typography } from '@heroui/react/typography';
 
-import { NumberInput } from '../../../../ui/NumberInput';
+import { SurfaceAction, SurfaceMetric, SurfaceSegments } from '../SurfaceControls';
+import { SurfaceStepper } from '../SurfaceNumberInput';
 import { Button } from '@heroui/react/button';
-import { Checkbox, Radio, SegmentedControl } from '../../../../ui/ChoiceControls';
+import { Checkbox, Radio } from '../../../../ui/ChoiceControls';
 import { TextInput } from '../../../../ui/Fields';
 
 import { Children, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -170,7 +171,7 @@ function SliderView({ props, statementId }: ComponentRenderProps) {
   return (
     <SurfaceSlider
       label={label}
-      readout={`${value}${str(props.unit)}`}
+      unit={str(props.unit).trim()}
       min={min}
       max={max}
       step={step > 0 ? step : 1}
@@ -208,11 +209,11 @@ function ButtonView({ props }: ComponentRenderProps) {
             : kind === 'solid' || kind === 'primary'
               ? 'primary'
               : 'tertiary';
+  const size = props.size === 'md' || props.size === 'lg' ? props.size : 'sm';
   return (
-    <Button
-      size={props.size === 'md' || props.size === 'lg' ? props.size : 'sm'}
+    <SurfaceAction
+      size={size}
       variant={variant}
-      className={styles.openUiButton}
       data-tone={props.color === 'danger' || props.color === 'success' ? props.color : undefined}
       fullWidth={props.block === true}
       style={{ alignSelf: props.block === true ? undefined : 'flex-start' }}
@@ -221,76 +222,38 @@ function ButtonView({ props }: ComponentRenderProps) {
     >
       {Icon ? <Icon size={16} aria-hidden /> : undefined}
       <MathLabel value={label} />
-    </Button>
+    </SurfaceAction>
   );
 }
 
-function TextInputView({ props, statementId }: ComponentRenderProps) {
+function InputView({ props, statementId, stepped }: ComponentRenderProps & { stepped?: boolean }) {
   const id = useId();
+  const t = useLanguage();
   const label = str(props.label);
   const field = useStateField(label || statementId || id, props.value);
-  const [draft, setDraft] = useState<string | null>(null);
-  const numeric = props.type === 'number';
-  const current =
-    typeof field.value === 'number' ? field.value : field.value == null ? '' : str(field.value);
-  const shown = draft ?? current;
-  const commit = (value: number | string) => {
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      setDraft(null);
-      field.setValue(value);
-    } else {
-      setDraft(value == null ? '' : String(value));
-    }
-  };
-  if (numeric) {
+  const caption = label ? <MathLabel value={label} /> : undefined;
+  const name = label || statementId || t({ en: 'Value', zh: '数值' });
+  if (stepped || props.type === 'number') {
+    const step = number(props.step, 1);
     return (
-      <NumberInput
-        label={label ? <MathLabel value={label} /> : undefined}
-        aria-label={label || statementId || 'Value'}
-        value={shown}
-        onChange={commit}
-        onBlur={() => setDraft(null)}
+      <SurfaceStepper
+        label={caption}
+        aria-label={name}
+        value={typeof field.value === 'number' ? field.value : str(field.value)}
+        min={stepped && typeof props.min === 'number' && Number.isFinite(props.min) ? props.min : undefined}
+        max={stepped && typeof props.max === 'number' && Number.isFinite(props.max) ? props.max : undefined}
+        step={stepped ? (step > 0 ? step : 1) : undefined}
+        onChange={field.setValue}
       />
     );
   }
   return (
     <TextInput
-      label={label ? <MathLabel value={label} /> : undefined}
-      aria-label={label || statementId || 'Value'}
+      label={caption}
+      aria-label={name}
       placeholder={str(props.placeholder)}
       value={str(field.value)}
-      onChange={(e) => field.setValue(e.currentTarget.value)}
-    />
-  );
-}
-
-function NumberInputView({ props, statementId }: ComponentRenderProps) {
-  const id = useId();
-  const label = str(props.label);
-  const field = useStateField(label || statementId || id, props.value);
-  const [draft, setDraft] = useState<string | null>(null);
-  const min = typeof props.min === 'number' && Number.isFinite(props.min) ? props.min : undefined;
-  const max = typeof props.max === 'number' && Number.isFinite(props.max) ? props.max : undefined;
-  const step = number(props.step, 1);
-  const current =
-    typeof field.value === 'number' ? field.value : field.value == null ? '' : str(field.value);
-  return (
-    <NumberInput
-      label={label ? <MathLabel value={label} /> : undefined}
-      aria-label={label || statementId || 'Value'}
-      value={draft ?? current}
-      min={min}
-      max={max}
-      step={step > 0 ? step : 1}
-      onChange={(value) => {
-        if (typeof value === 'number' && Number.isFinite(value)) {
-          setDraft(null);
-          field.setValue(value);
-        } else {
-          setDraft(value == null ? '' : String(value));
-        }
-      }}
-      onBlur={() => setDraft(null)}
+      onChange={(event) => field.setValue(event.currentTarget.value)}
     />
   );
 }
@@ -354,25 +317,8 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
       />
     );
   }
-  if (kind === 'radio') {
+  if (kind === 'radio' && props.variant !== 'pills') {
     const variant = str(props.variant);
-    if (variant === 'pills') {
-      return (
-        <SegmentedControl
-          size="sm"
-          className={styles.openUiSegmented}
-          aria-label={accessibleLabel}
-          value={value}
-          onChange={(next) => field.setValue(next)}
-        >
-          {options.map((option) => (
-            <SegmentedControl.Option key={option.value} value={option.value}>
-              <MathLabel value={option.label} />
-            </SegmentedControl.Option>
-          ))}
-        </SegmentedControl>
-      );
-    }
     if (variant === 'cards') {
       return (
         <div
@@ -454,20 +400,16 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
     );
   }
   return (
-    <SegmentedControl
-      size="sm"
-      className={styles.openUiSegmented}
+    <SurfaceSegments
       block={props.block === true}
       aria-label={accessibleLabel}
       value={value}
       onChange={(next) => field.setValue(next)}
-    >
-      {options.map((option) => (
-        <SegmentedControl.Option key={option.value} value={option.value}>
-          <MathLabel value={option.label} />
-        </SegmentedControl.Option>
-      ))}
-    </SegmentedControl>
+      options={options.map((option) => ({
+        value: option.value,
+        label: <MathLabel value={option.label} />,
+      }))}
+    />
   );
 }
 
@@ -788,22 +730,17 @@ const components: Parameters<typeof createLibrary>[0]['components'] = [
     </span>
   )),
   component('Metric', ({ props }) => (
-    <div className={styles.surfaceMetric}>
-      <Typography.Paragraph className={styles.surfaceMetricLabel}>
-        <MathLabel value={props.label} />
-      </Typography.Paragraph>
-      <Typography.Paragraph
-        className={styles.surfaceMetricValue}
-        data-highlight={props.highlight === true || undefined}
-      >
-        <MathLabel value={props.value} />
-      </Typography.Paragraph>
+    <SurfaceMetric
+      label={<MathLabel value={props.label} />}
+      value={<MathLabel value={props.value} />}
+      highlight={props.highlight === true}
+    >
       {str(props.detail) && (
         <Typography.Paragraph size="xs" color="muted">
           <MathLabel value={props.detail} />
         </Typography.Paragraph>
       )}
-    </div>
+    </SurfaceMetric>
   )),
   component('Visualization', ({ props }) => (
     <Visualization
@@ -818,8 +755,8 @@ const components: Parameters<typeof createLibrary>[0]['components'] = [
   component('Chart', ChartView),
   component('Button', ButtonView),
   binding('Slider', 'value', SliderView),
-  binding('Input', 'value', TextInputView),
-  binding('NumberField', 'value', NumberInputView),
+  binding('Input', 'value', InputView),
+  binding('NumberField', 'value', (props) => <InputView {...props} stepped />),
   binding('Checkbox', 'checked', ToggleView),
   binding('Select', 'value', (props) => <ChoiceView {...props} kind="select" />),
   binding('RadioGroup', 'value', (props) => <ChoiceView {...props} kind="radio" />),
