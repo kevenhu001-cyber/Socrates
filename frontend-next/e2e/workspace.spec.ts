@@ -1063,7 +1063,7 @@ test('streaming keeps inspected work and completed math stable while prose grows
                       '\n\n',
                   ),
                 );
-              send({ reasoning: 'private scratchpad' });
+              send({ reasoning: '正在核对示例中的单位。' });
               window.addEventListener('work', () => {
                 send(
                   { summary: '**计算平均速度**\n\n先统一距离和时间的单位，再核对计算结果。' },
@@ -1118,10 +1118,11 @@ test('streaming keeps inspected work and completed math stable while prose grows
     page.evaluate((event) => window.dispatchEvent(new Event(event)), name);
   await expect(answer.locator('[data-activity-id]')).toHaveText('正在思考');
   await emit('work');
-  const toggle = answer.locator('[data-turn-disclosure-button]');
-  await expect(toggle).toContainText('正在运行代码');
-  await toggle.press('Enter');
-  await expect(answer.getByText('先统一距离和时间的单位，再核对计算结果。')).toBeVisible();
+  await expect(answer.locator('[data-activity-id]')).toHaveText('正在运行代码');
+  const thinking = answer.locator('[data-turn-summary] [data-turn-disclosure-button]');
+  await expect(thinking).toHaveAttribute('aria-expanded', 'false');
+  await thinking.press('Enter');
+  await expect(answer.getByText('正在核对示例中的单位。')).toBeVisible();
   await emit('prose');
   await expect(answer.locator('strong').last()).toHaveText('换算成千米');
   await expect(answer.locator('[data-typesetting]').first()).toBeVisible();
@@ -1129,12 +1130,13 @@ test('streaming keeps inspected work and completed math stable while prose grows
   const math = answer.locator('.katex-display .katex');
   await expect(math).toBeVisible();
   await math.evaluate((node) => node.setAttribute('data-persisted', 'true'));
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await answer.getByRole('button', { name: /已运行代码/ }).click();
+  await expect(thinking).toHaveAttribute('aria-expanded', 'true');
+  const toggle = answer.getByRole('button', { name: /已运行代码/ });
+  await toggle.click();
   await expect(answer.locator('[data-execution-panel]')).toContainText('print(180 / 12)');
   await emit('next');
   await expect(answer.getByText(/所以结果是 ⋯/)).toBeVisible();
-  await expect(answer).not.toContainText('private scratchpad');
+  await expect(answer.locator('[data-execution-panel]')).toContainText('print(180 / 12)');
   await emit('finish');
   await expect(answer.locator('.katex')).toHaveCount(5);
   await expect(math).toHaveAttribute('data-persisted', 'true');
@@ -8827,6 +8829,8 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   ).toBeVisible();
   const sharedDemo = page.getByRole('region', { name: 'Shared parabola', exact: true });
   await expect(page.getByRole('region', { name: 'Failed simulation', exact: true })).toHaveCount(0);
+  // Shared pages scroll the document; activate the lazy plot before inspecting its rendered data.
+  await sharedDemo.getByText('Gain curve', { exact: true }).scrollIntoViewIfNeeded();
   await expect(sharedDemo.getByRole('img', { name: 'Gain curve', exact: true })).toBeVisible();
   await expect(sharedDemo.getByRole('img', { name: 'Scalar field', exact: true })).toBeVisible();
   await expect(sharedDemo.getByRole('img', { name: 'Spatial field', exact: true })).toBeVisible();

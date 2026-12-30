@@ -89,6 +89,23 @@ describe('toThreadMessage reasoning', () => {
     });
   });
 
+  it('settles legacy reasoning when a tool starts before prose arrives', () => {
+    const message = toThreadMessage({
+      id: 'assistant-tool',
+      role: 'assistant',
+      rawText: '',
+      reasoningContent: 'Checking units.',
+      reasoningActive: false,
+      state: 'working',
+      toolCalls: [{ id: 'calc', name: 'code_interpreter', input: { code: 'print(180 / 12)' } }],
+    });
+    expect(message.content[0]).toMatchObject({
+      type: 'data',
+      data: { kind: 'thinking', phase: 'done' },
+    });
+    expect(message.content[1]).toMatchObject({ type: 'tool-call', toolCallId: 'calc' });
+  });
+
   it('signals live reasoning from an open interval even before text lands', () => {
     const message = toThreadMessage({
       id: 'assistant-pending',
