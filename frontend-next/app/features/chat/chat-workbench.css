@@ -62,7 +62,7 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .chatFrame {
-    transition: grid-template-columns 240ms var(--ease-out-quart);
+    transition: grid-template-columns 240ms var(--ease-out-fluid);
   }
   .chatFrame .thread {
     transition: opacity 160ms var(--ease-out-quart);
@@ -407,5 +407,15 @@
 
   .viewport[data-empty][data-expanded-composer] .home {
     display: none;
+  }
+}
+
+@supports not (view-transition-name: none) {
+  @media (min-width: 48em) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    /* Fallback beside the composer height morph: keep its bottom anchor
+       from jumping while the invitation layout gives way. */
+    .viewport[data-empty] {
+      transition: padding-block 300ms var(--ease-out-expo);
+    }
   }
 }

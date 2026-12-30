@@ -1306,7 +1306,7 @@
   border-block-end: 1px solid currentColor;
   color: var(--muted);
   transform: rotate(-45deg);
-  transition: transform 150ms var(--ease-out);
+  transition: transform 200ms var(--ease-out-fluid);
 }
 
 .surfaceAccordionItem[open] > summary::after {

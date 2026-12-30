@@ -4857,7 +4857,11 @@ test('verified source appears beside its claim, while unmatched links stay in So
   const cite = paragraph.getByRole('link', { name: 'NASA Moon Facts · science.nasa.gov' });
   await expect(cite).toHaveAttribute('href', first.url);
   await expect(cite.locator('[data-citation-mark] svg')).toBeVisible();
-  await expect(answer.getByRole('button', { name: '2 sources' }).locator('svg')).toHaveCount(2);
+  // Both favicon requests fail in this fixture. The compact trigger falls
+  // back to a single globe, but the list must retain both independent links.
+  const sources = answer.getByRole('button', { name: '2 sources' });
+  await expect(sources.locator('svg')).toHaveCount(1);
+  await expect(sources.locator('img')).toHaveCount(0);
   await expect(paragraph).not.toContainText('Referenced pages');
   await expect(cite.locator('[data-citation-label]')).toHaveText('science.nasa.gov');
   await cite.focus();
@@ -4876,7 +4880,10 @@ test('verified source appears beside its claim, while unmatched links stay in So
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(cite).toBeVisible();
-  await answer.getByRole('button', { name: '2 sources' }).click();
+  await sources.click();
+  const verifiedSource = page.getByRole('link', { name: /NASA Moon Facts —/ });
+  await expect(verifiedSource).toHaveAttribute('href', first.url);
+  await expect(verifiedSource.locator('span > svg')).toBeVisible();
   const otherSource = page.getByRole('link', { name: /Other result/ });
   await expect(otherSource).toHaveAttribute('href', extra.url);
   await expect(otherSource.locator('span > svg')).toBeVisible();
@@ -11196,7 +11203,9 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
       await expect(async () => {
         const bounds = (await inline.boundingBox())!;
         const preceding = (await heading.boundingBox())!;
-        if (width === 390) expect(bounds.width).toBeCloseTo(width - 32, 0);
+        // Mobile reading measure uses 20px transcript gutters; the composer
+        // has its own 16px gutter. Figures should align with the prose.
+        if (width === 390) expect(bounds.width).toBeCloseTo(width - 40, 0);
         expect(bounds.width).toBeCloseTo(preceding.width, 0);
         expect(bounds.y).toBeGreaterThan(preceding.y + preceding.height);
         expect(bounds.y + bounds.height).toBeLessThan((await after.boundingBox())!.y);

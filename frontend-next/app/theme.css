@@ -262,6 +262,22 @@
   }
 }
 
+/* One expand/collapse rhythm for every HeroUI disclosure (learning answers,
+   mind-map history, queued prompts): the measured height keeps React Aria's
+   behaviour, while the spatial ease matches the app's other panels. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .disclosure__content {
+    transition:
+      height 240ms var(--ease-out-fluid),
+      opacity 160ms var(--ease-out);
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .disclosure__content {
+    transition: none;
+  }
+}
+
 /* Chat and composer changes use named elements; theme changes retain the root fade. */
 html[data-chat-motion]::view-transition {
   pointer-events: none;
@@ -295,12 +311,12 @@ html[data-chat-motion]::view-transition-new(chat-input) {
 html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-old(chat-greeting),
 html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-old(chat-learning),
 html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-old(chat-directory) {
-  animation: mode-leave 150ms var(--ease-out) both;
+  animation: mode-leave 160ms var(--ease-out-fluid) both;
 }
 html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-new(chat-greeting),
 html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-new(chat-learning),
 html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-new(chat-directory) {
-  animation: mode-enter 200ms var(--ease-out) 35ms
+  animation: mode-enter 220ms var(--ease-out-fluid) 30ms
     both;
 }
 @keyframes mode-enter {
@@ -339,7 +355,7 @@ html:not([data-chat-motion])::view-transition {
   animation: none;
 }
 ::view-transition-new(route-stage) {
-  animation: sc-view-rise-in 220ms var(--ease-out-quart) both;
+  animation: sc-view-rise-in 220ms var(--ease-out-fluid) both;
 }
 /* Settings brings its own rail, so its stage only fades. */
 html:has([data-settings-stage])::view-transition-new(route-stage) {
