@@ -17,7 +17,7 @@ import {
   checkBeagleMonthlyLimit,
   estimateContextMessageTokens,
 } from '../../../services/core/usageTracker.js';
-import { resolveContextBudget, resolveModelCapability } from '../../../lib/modelCapabilities.js';
+import { resolveContextBudget } from '../../../lib/modelCapabilities.js';
 import { isMultimodalProvider } from '../../../lib/multimodal.js';
 import { getBeagleSystemPrompt, getTeacherModePrompt } from '../../../lib/prompts.js';
 import {
@@ -33,7 +33,7 @@ import {
   renderInlineUiExamplesBlock,
   retrieveInlineUiExamples,
 } from '../../../services/intelligentUiInlineExamples.js';
-import { inferAutoReasoningEffort } from './autoEffort.js';
+import { inferAutoReasoningEffort, resolvePromptReasoningEffort } from './autoEffort.js';
 import {
   buildLearningModeTurn,
   buildReplyLanguageTurn,
@@ -259,14 +259,7 @@ export async function prepareChatRequest(
      the provider's maximum, matching the registry's defaultEffort policy.
      Models that never think need no rule, and Instant needs none either —
      the wire already silences deliberation where the model allows it. */
-  const canThink = resolveModelCapability(provider.model).thinking !== 'not_applicable';
-  const promptEffort = !canThink
-    ? undefined
-    : effectiveEffort && effectiveEffort !== 'none'
-      ? effectiveEffort
-      : effectiveEffort === 'none'
-        ? undefined
-        : 'medium';
+  const promptEffort = resolvePromptReasoningEffort(provider.model, effectiveEffort);
   /* Retrieval-based few-shot compensation (ADR 0031 phase 4). Channel
      choices, both load-bearing:
      - serverTurn (not recall): recall content is wrapped in untrusted
