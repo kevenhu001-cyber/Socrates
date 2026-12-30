@@ -194,7 +194,7 @@ class Boundary extends Component<
   }
 }
 
-function Program({ source, expandable }: { source: string; expandable: boolean }) {
+function Program({ source }: { source: string }) {
   const readOnly = useContext(TranscriptReadOnlyContext);
   const t = useLanguage();
   const [errors, setErrors] = useState<OpenUIError[]>([]);
@@ -220,7 +220,7 @@ function Program({ source, expandable }: { source: string; expandable: boolean }
     publishCurrent();
   };
   return (
-    <ExpandableSurface label={label} expandable={expandable} data-openui>
+    <ExpandableSurface label={label} expandable={false} data-openui>
       <Renderer
         key={rendererRun}
         response={source}
@@ -269,13 +269,7 @@ function Program({ source, expandable }: { source: string; expandable: boolean }
   );
 }
 
-export default function OpenUiBlock({
-  source,
-  expandable = true,
-}: {
-  source: string;
-  expandable?: boolean;
-}) {
+export default function OpenUiBlock({ source }: { source: string }) {
   const [retryNonce, setRetryNonce] = useState(0);
   const program = useMemo(() => inspectProgram(source), [source]);
   if (!program.ok) return <OpenUiFallback source={source} issues={program.issues} />;
@@ -285,7 +279,7 @@ export default function OpenUiBlock({
       key={`${retryNonce}:${source}`}
       fallback={<OpenUiFallback source={source} kind="render" onRetry={retryBoundary} />}
     >
-      <Program source={source} expandable={expandable} />
+      <Program source={source} />
     </Boundary>
   );
 }

@@ -6,15 +6,7 @@ import { Table } from '@heroui/react/table';
 import { Progress } from '../../../ui/Status';
 import { Switch } from '../../../ui/ChoiceControls';
 
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  CodeIcon,
-  CopyIcon,
-  ExternalLinkIcon,
-  UndoIcon,
-} from '../../../ui/icons';
-import { useCopyFeedback } from '../../../lib/clipboard';
+import { ChevronDownIcon, ExternalLinkIcon } from '../../../ui/icons';
 import { Modal } from '../../../ui/Modal';
 import {
   Component,
@@ -39,7 +31,6 @@ import {
   parseIntelligentUiRecords,
   resolveIntelligentUiValue,
   type IntelligentUiNode,
-  type IntelligentUiNodeType,
   type IntelligentUiState,
 } from '@socrates/core/intelligentUi';
 import { bindFunctionExpression, bindingKey } from '@socrates/core/visualizationNormalize';
@@ -51,7 +42,7 @@ import Visualization from '../viz/Visualization';
 import Learning from './Learning';
 import { ResultTable } from './ResultTable';
 import SurfaceSlider from './SurfaceSlider';
-import { SurfaceAction, SurfaceIconAction, SurfaceMetric, SurfaceSegments } from './SurfaceControls';
+import { SurfaceAction, SurfaceMetric, SurfaceSegments } from './SurfaceControls';
 import { formatMetricValue } from './simulation/valueFormat';
 import { ExpandableSurface } from './ExpandableSurface';
 import OpenUiView from './openui/OpenUiView';
@@ -90,17 +81,6 @@ import { RichText } from '../RichText';
 const Program = lazy(() => import('./Program'));
 const Simulation = lazy(() => import('./simulation/Simulation'));
 const NO_TOOLS: ReadonlyArray<unknown> = [];
-const EXPANDABLE_NODE_TYPES = new Set<IntelligentUiNodeType>([
-  'chart',
-  'demonstration',
-  'entity',
-  'image-gallery',
-  'openui',
-  'physics',
-  'table',
-  'tabs',
-  'visualization',
-]);
 
 function surfaceNodes(source: string): IntelligentUiNode[] {
   const text = String(source || '').trim();
@@ -1298,7 +1278,7 @@ function PendingOutput({ children }: Readonly<{ children: ReactNode }>) {
 
 function OpenUiNode({ node }: Readonly<{ node: IntelligentUiNode }>) {
   if (typeof node.source !== 'string') return <Unsupported node={node} />;
-  return <OpenUiView source={node.source} expandable={false} />;
+  return <OpenUiView source={node.source} />;
 }
 
 function simulationSource(node: IntelligentUiNode) {
@@ -1507,23 +1487,11 @@ function Surface({ source, title, preview = false, tools = NO_TOOLS }: SurfacePr
       ? contextText(resolveIntelligentUiValue(titled.title, { state, tools }), 80)
       : undefined;
   }, [title, nodes, state, tools]);
-  const expandable = nodes.some((node) => {
-    if (
-      (node.type === 'visualization' || node.type === 'chart') &&
-      visualizationTemplate(node, false) === 'svg_illustration'
-    )
-      return false;
-    return nodes.length >= 8 || EXPANDABLE_NODE_TYPES.has(node.type);
-  });
   useEffect(() => {
     publishWidgetContext(widgetId, documentTitle, details);
     return () => unpublishWidgetContext(widgetId);
   }, [widgetId, documentTitle, details]);
   const roots = nodes.filter((node) => !node.parent);
-  const resettable = nodes.some((node) => typeof node.bind === 'string');
-  const changed = Object.keys(state).some((key) => !Object.is(defaults[key], state[key]));
-  const [defining, setDefining] = useState(false);
-  const definitionLabel = t({ en: 'View definition', zh: '查看定义' });
   if (!roots.length)
     return (
       <output className={styles.surfaceUnsupported}>
@@ -1531,126 +1499,46 @@ function Surface({ source, title, preview = false, tools = NO_TOOLS }: SurfacePr
       </output>
     );
   return (
-    <>
-      <ExpandableSurface
-        label={t({ en: 'Interactive result', zh: '交互结果' })}
-        expandable={expandable}
-        objectActions={
-          <>
-            {resettable && (
-              <SurfaceIconAction
-                isDisabled={!changed}
-                label={t({ en: 'Reset interactive result', zh: '重置交互结果' })}
-                onPress={() => setState(defaults)}
-              >
-                <UndoIcon size={16} />
-              </SurfaceIconAction>
-            )}
-            <SurfaceIconAction label={definitionLabel} onPress={() => setDefining(true)}>
-              <CodeIcon size={16} />
-            </SurfaceIconAction>
-          </>
-        }
-        data-surface
-        data-panel-heading={
-          (roots.length === 1 &&
-            roots[0].type === 'panel' &&
-            !!roots[0].title &&
-            !nodes.some((node) => node.type === 'badge' && node.parent === roots[0].id)) ||
-          undefined
-        }
-      >
-        {(expanded) => (
-          <ProgramContext.Provider value={programState}>
-            <div className={styles.surfaceRoots}>
-              {roots.map((node) => (
-                <Node
-                  key={node.id}
-                  node={node}
-                  context={{
-                    state,
-                    setState,
-                    viewState,
-                    setViewState: (key, value) =>
-                      setViewState((previous) =>
-                        Object.is(previous[key], value) ? previous : { ...previous, [key]: value },
-                      ),
-                    children,
-                    nodesById,
-                    tools,
-                    readOnly,
-                    preview,
-                    expanded,
-                  }}
-                />
-              ))}
-            </div>
-          </ProgramContext.Provider>
-        )}
-      </ExpandableSurface>
-      {/* Stay mounted across the close transition: unmounting on close would
-          drop the modal before it can return focus to the opener. */}
-      <SurfaceDefinition
-        opened={defining}
-        source={source}
-        title={documentTitle}
-        onClose={() => setDefining(false)}
-      />
-    </>
-  );
-}
-
-/* The view-definition escape hatch (ADR 0031 phase 3): the surface reads as
- * part of the answer, so the document that produced it stays one click away
- * rather than framing the widget as a tool artifact. */
-function SurfaceDefinition({
-  opened,
-  source,
-  title,
-  onClose,
-}: Readonly<{ opened: boolean; source: string; title?: string; onClose: () => void }>) {
-  const t = useLanguage();
-  const { copy, status } = useCopyFeedback();
-  const pretty = useMemo(() => {
-    if (!opened) return '';
-    try {
-      return JSON.stringify(JSON.parse(source), null, 2);
-    } catch {
-      return source;
-    }
-  }, [opened, source]);
-  const copyLabel =
-    status === 'copied'
-      ? t({ en: 'Copied', zh: '已复制' })
-      : status === 'failed'
-        ? t({ en: 'Copy failed', zh: '复制失败' })
-        : t({ en: 'Copy definition', zh: '复制定义' });
-  return (
-    <Modal
-      opened={opened}
-      onClose={onClose}
-      size="lg"
-      title={
-        <span className={styles.surfaceDefinitionTitle}>
-          {t({ en: 'Surface definition', zh: '组件定义' })}
-          {title ? ` · ${title}` : ''}
-        </span>
+    <ExpandableSurface
+      label={t({ en: 'Interactive result', zh: '交互结果' })}
+      expandable={false}
+      data-surface
+      data-panel-heading={
+        (roots.length === 1 &&
+          roots[0].type === 'panel' &&
+          !!roots[0].title &&
+          !nodes.some((node) => node.type === 'badge' && node.parent === roots[0].id)) ||
+        undefined
       }
     >
-      <div className={styles.surfaceDefinitionBar}>
-        <HeroButton variant="secondary" size="sm" onPress={() => void copy(pretty)}>
-          {status === 'copied' ? (
-            <CheckIcon size={14} data-no-autosize />
-          ) : (
-            <CopyIcon size={14} data-no-autosize />
-          )}
-          {copyLabel}
-        </HeroButton>
-      </div>
-      <pre className={styles.surfaceDefinitionCode} tabIndex={0}>
-        {pretty}
-      </pre>
-    </Modal>
+      {(expanded) => (
+        <ProgramContext.Provider value={programState}>
+          <div className={styles.surfaceRoots}>
+            {roots.map((node) => (
+              <Node
+                key={node.id}
+                node={node}
+                context={{
+                  state,
+                  setState,
+                  viewState,
+                  setViewState: (key, value) =>
+                    setViewState((previous) =>
+                      Object.is(previous[key], value) ? previous : { ...previous, [key]: value },
+                    ),
+                  children,
+                  nodesById,
+                  tools,
+                  readOnly,
+                  preview,
+                  expanded,
+                }}
+              />
+            ))}
+          </div>
+        </ProgramContext.Provider>
+      )}
+    </ExpandableSurface>
   );
 }
 

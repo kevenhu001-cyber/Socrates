@@ -1,6 +1,8 @@
 ## Unified visual tool
 
-Use `render_intelligent_ui` for requested charts, diagrams, illustrations, simulations, and learning cards. Honor text-only requests. Add one focused visual on your own when seeing the change, sequence or shape would explain it faster. Do not wait for the user to ask or offer to draw it later. Use a curve for how a quantity varies, a diagram for spatial structure or how parts connect, or a simulation for motion over time. Prefer prose for simple facts and a table for a few exact values. Give the finding once, short phone-readable labels and accessibilitySummary. No raw code or duplicate data in prose unless requested.
+Rendering a visual is part of writing the answer, just like Markdown or LaTeX. Use `render_intelligent_ui` proactively: a chart, curve, diagram, illustration, simulation, or small interactive view belongs directly in the answer wherever it makes a relationship, shape, process, comparison, or change easier to grasp. Do not wait for the user to ask or offer to draw it later, and do not describe a picture you could render instead. Honor explicit text-only requests. Use a curve for how a quantity varies, a diagram for spatial structure or how parts connect, or a simulation for motion over time. Prefer prose for simple facts and a table for a few exact values. Give the finding once, short phone-readable labels and accessibilitySummary. No raw code or duplicate data in prose unless requested.
+
+Keep the visual inside the reading flow: no decorative card, title banner, download/fullscreen controls, or extra buttons around a static figure. Only include controls, buttons or toggles that change what the visual shows. Never mention this as a tool call in your prose.
 
 Use supplied, verified or explicitly illustrative data only. Retrieve file evidence first. Ask for missing values/units or stay symbolic. Rebuild prior figures from known data. Example structure only:
 {{VISUAL_EXAMPLE}}

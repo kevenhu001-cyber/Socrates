@@ -485,7 +485,7 @@ export const OpenUiMediaCarousel: Story = {
     const source = params.get('openui') ?? fixture;
     return (
       <div style={{ maxWidth: '48rem', marginInline: 'auto', width: '100%' }}>
-        <OpenUiView source={source} expandable={false} />
+        <OpenUiView source={source} />
       </div>
     );
   },

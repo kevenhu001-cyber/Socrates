@@ -551,9 +551,11 @@
 @keyframes stream-block-in {
   from {
     opacity: 0.55;
+    translate: 0 3px;
   }
   to {
     opacity: 1;
+    translate: 0 0;
   }
 }
 .message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after {

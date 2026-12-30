@@ -118,6 +118,7 @@ import { MessageFiles, TranscriptFilesProvider, TurnFilesProvider, useViewedImag
 import { AnswerOutline } from './AnswerOutline';
 import { FindInConversation } from './FindInConversation';
 import { visualizationRendererKind } from './viz/rendererKind';
+import { FigureStatus } from './viz/FigureCard';
 import { ExecutionPanel, ToolRunTrace, WorkDisclosure, type CodeExecution } from './ToolRunTrace';
 import { isCodeExecutionTool, normalizeExecutionOutputItems } from './executionResult';
 import {
@@ -649,12 +650,20 @@ function glyphForTool(toolName: string, web: boolean, visualTool: boolean): { Gl
   return { Glyph: ActivityWrenchIcon };
 }
 
+// Rich-text renderers are part of the answer, not tool activity. They keep
+// their inline position in the prose and never become a trace row.
+const RENDER_TOOLS = new Set([
+  'render_intelligent_ui',
+  'render_visualization',
+  'patch_intelligent_ui',
+]);
 // Invisible lookups do not interrupt a sequence of visible steps.
 const INTERNAL_TOOLS = new Set([
   'get_connector_spec',
   'get_ui_contract',
   'search_connectors',
   'read_tool_result',
+  ...RENDER_TOOLS,
 ]);
 
 function hasMcpWorkResult(result: unknown) {
@@ -895,27 +904,16 @@ function useTurnWorkModel() {
         status,
         committed,
       );
-      if (INTERNAL_TOOLS.has(name) && !(name === 'get_ui_contract' && state === 'running'))
-        continue;
       const input = inputOf(part.args);
-      // A successful committed view is the result itself, not another activity
-      // line. Keep failed and interrupted calls inspectable.
-      if (name === 'render_intelligent_ui' && state === 'done' && committed) {
+      // A rich-text render is the answer itself, not a tool step. The inline
+      // part path still renders it in place; it just never joins the activity
+      // trace (including its streaming, failed or patched states).
+      if (RENDER_TOOLS.has(name)) {
         anchor = index + 1;
         continue;
       }
-      if (name === 'patch_intelligent_ui' && state === 'done' && typeof input?.revision === 'number') {
-        const target = runtime?.uiSurfaces?.find(
-          (surface) => surface.id === input.surfaceId && surface.phase === 'committed',
-        );
-        if (
-          target &&
-          (target.revision ?? 0) > input.revision &&
-          surfaces.has(stepKey(id, target.toolCallId))
-        ) {
-          continue;
-        }
-      }
+      if (INTERNAL_TOOLS.has(name) && !(name === 'get_ui_contract' && state === 'running'))
+        continue;
       const previous = groups.get(anchor)?.at(-1);
       if (
         previous &&
@@ -1851,12 +1849,14 @@ function codeExecution(
 
 function PendingDrawing({
   input,
-}: Readonly<{ input: Record<string, JsonValue> | undefined }>) {
+  label,
+}: Readonly<{ input: Record<string, JsonValue> | undefined; label?: string }>) {
   const drawing = input?.drawing;
-  if (typeof drawing !== 'string') return null;
-  if (!drawing && input?.exercise !== true) return null;
   const pending = <PendingFigure exercise={input?.exercise === true} />;
-  if (!drawing) return pending;
+  if (typeof drawing !== 'string') {
+    return label ? <FigureStatus>{label}</FigureStatus> : null;
+  }
+  if (!drawing) return input?.exercise === true ? pending : label ? <FigureStatus>{label}</FigureStatus> : null;
   return (
     <Suspense fallback={pending}>
       <Visualization template="svg_illustration" title="" payload={{ source: drawing }} streaming />
@@ -1933,7 +1933,18 @@ function ToolResultBody({
     );
   }
   if (site) return <SiteResult site={site} />;
-  if (showPendingDrawing) return <PendingDrawing input={input} />;
+  if (showPendingDrawing) {
+    return (
+      <PendingDrawing
+        input={input}
+        label={
+          toolName === 'render_visualization'
+            ? t({ en: 'Drawing the figure', zh: '正在绘制图形' })
+            : t({ en: 'Creating interactive view', zh: '正在生成交互视图' })
+        }
+      />
+    );
+  }
   if (showVisual) {
     return (
       <VisualToolResult
