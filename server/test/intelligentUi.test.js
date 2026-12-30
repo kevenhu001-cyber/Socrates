@@ -255,10 +255,8 @@ test('the Visualization envelope misuse is reported as the argument shape it is'
 test('the assembled server prompt routes static and interactive visuals through Intelligent UI', async () => {
   const base = [{ role: 'system', content: SERVER_SYSTEM_POLICY }];
   const [system] = await appendToolRoutingHints(base, ['render_intelligent_ui']);
-  assert.match(
-    system.content,
-    /render_intelligent_ui` for requested charts, diagrams, illustrations, simulations, and learning cards/,
-  );
+  assert.match(system.content, /Rendering a visual is part of writing the answer/);
+  assert.match(system.content, /Use `render_intelligent_ui` proactively/);
   assert.match(system.content, /"type":"visualization"/);
   assert.match(system.content, /native node of type "learning"/);
   assert.match(system.content, /demonstration node with a scene view/);

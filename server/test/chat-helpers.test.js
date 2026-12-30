@@ -1036,12 +1036,13 @@ describe('appendToolRoutingHints', () => {
       [{ role: 'system', content: 'base' }],
       ['render_intelligent_ui'],
     );
-    assert.match(out[0].content, /Use `render_intelligent_ui` for requested charts, diagrams/);
-    assert.match(out[0].content, /Add one focused visual on your own/);
+    assert.match(out[0].content, /Rendering a visual is part of writing the answer/);
+    assert.match(out[0].content, /Use `render_intelligent_ui` proactively/);
     assert.match(out[0].content, /Prefer native nodes to OpenUI/);
     assert.match(out[0].content, /categories \+ series/);
     assert.doesNotMatch(out[0].content, /"template":"bar"|Example structure only:/);
-    assert.match(out[0].content, /Honor explicit text-only requests/);
+    assert.match(out[0].content, /Honor text-only requests/);
+    assert.match(out[0].content, /whenever charts, curves, diagrams, illustrations, simulations or learning cards are requested/);
     const chart = await appendToolRoutingHints(
       [{ role: 'system', content: 'base' }],
       ['render_intelligent_ui'],

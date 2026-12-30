@@ -4723,9 +4723,19 @@ test('completed tool work settles into one quiet inline trace', async ({ page },
   expect(errors).toEqual([]);
 });
 
-async function openCitationAnswer(page: Page, grouped = false) {
+async function openCitationAnswer(page: Page, grouped = false, withIcon = false) {
   await fixture(page);
-  await page.route('**/api/v2/favicons?*', (route) => route.fulfill({ status: 404 }));
+  await page.route('**/api/v2/favicons?*', (route) => {
+    const origin = new URL(route.request().url()).searchParams.get('url');
+    if (withIcon && origin === 'https://science.nasa.gov') {
+      // A valid local 16x16 PNG; no third-party requests or credentials.
+      return route.fulfill({
+        contentType: 'image/png',
+        body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGPQyDtBEmIY1TCqYfhqAAByaV4QpyrdnAAAAABJRU5ErkJggg==', 'base64'),
+      });
+    }
+    return route.fulfill({ status: 404 });
+  });
   const quote = 'The Moon is an average of **384,400 kilometers** from Earth.';
   const first = {
     id: 'source-1',
@@ -4894,6 +4904,37 @@ test('verified source appears beside its claim, while unmatched links stay in So
     path: testInfo.outputPath('inline-citation-phone.png'),
     animations: 'disabled',
   });
+});
+
+test('available source favicon decodes and missing site keeps its source link', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { first, extra } = await openCitationAnswer(page, false, true);
+  const answer = page.locator('[data-message-id="citation-answer"]');
+  const cite = answer.getByRole('link', { name: 'NASA Moon Facts · science.nasa.gov' });
+  const sources = answer.getByRole('button', { name: '2 sources' });
+  const loaded = async (locator: Locator) => {
+    const img = locator.locator('img');
+    await expect(img).toHaveCount(1);
+    await expect.poll(() => img.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(16);
+    expect(new URL((await img.getAttribute('src'))!, page.url()).searchParams.get('url')).toBe(
+      'https://science.nasa.gov',
+    );
+  };
+  await loaded(cite);
+  await loaded(sources);
+  await expect(sources.locator('svg')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sources.click();
+  const nasa = page.getByRole('link', { name: /NASA Moon Facts —/ });
+  await expect(nasa).toHaveAttribute('href', first.url);
+  await loaded(nasa);
+  const missing = page.getByRole('link', { name: /Other result/ });
+  await expect(missing).toHaveAttribute('href', extra.url);
+  await expect(missing.locator('span > svg')).toBeVisible();
+  await expect(missing.locator('img')).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('source-icons-mixed-phone.png'), animations: 'disabled' });
 });
 
 test('a completed quick lookup has one sources entry, while stopped sources stay available', async ({
