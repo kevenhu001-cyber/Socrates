@@ -111,11 +111,11 @@
       color 150ms var(--ease-out);
   }
   .chevron {
-    transition: rotate 200ms var(--ease-out-quart);
+    transition: rotate 220ms var(--ease-out-fluid);
   }
   .panel {
     transition:
-      height 240ms var(--ease-out-quart),
-      opacity 180ms var(--ease-out);
+      height 240ms var(--ease-out-fluid),
+      opacity 160ms var(--ease-out);
   }
 }

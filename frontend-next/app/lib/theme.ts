@@ -7,4 +7,5 @@ export const motion = {
   panel: duration.base,
   drawer: duration.large,
   dock: duration.slow,
+  route: 220,
 } as const;

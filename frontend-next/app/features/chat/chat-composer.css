@@ -21,6 +21,21 @@
     box-shadow var(--sc-composer-morph-duration) var(--sc-composer-morph-ease);
 }
 
+/* Browsers without named view transitions still get a height morph when the
+   composer expands to the focus card. Chromium uses the named-element view
+   transition instead, so a CSS transition here would race its snapshots. */
+@supports not (view-transition-name: none) {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    .composer {
+      interpolate-size: allow-keywords;
+      transition:
+        background-color 200ms var(--ease-out),
+        box-shadow var(--sc-composer-morph-duration) var(--sc-composer-morph-ease),
+        height 300ms var(--ease-out-expo);
+    }
+  }
+}
+
 .composer:focus-within {
   box-shadow: var(--sc-composer-edge-focus);
 }
@@ -159,7 +174,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .composer :is(.sendButton, [data-dictation-trigger]) > svg {
+  .composer :is(.sendButton, [data-dictation-trigger], .composerExpand) > svg {
     animation: composer-action-in 200ms var(--sc-composer-morph-ease) both;
   }
 }

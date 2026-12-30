@@ -65,7 +65,7 @@
 }
 
 .queueChevron {
-  transition: transform 150ms var(--ease-out);
+  transition: transform 200ms var(--ease-out-fluid);
 }
 .queueTrigger[aria-expanded='true'] .queueChevron {
   transform: rotate(180deg);

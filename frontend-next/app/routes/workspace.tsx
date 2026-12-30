@@ -526,12 +526,14 @@ export interface WorkspaceOutletContext {
    Detail links that request a native crossfade skip this animation below. */
 function enterPage(el: HTMLElement, restoring: boolean) {
   if (shouldReduceMotion() || document.documentElement.dataset.chatMotion) return;
-  const easing = getComputedStyle(el).getPropertyValue('--ease-out-quart').trim() || 'ease-out';
+  const style = getComputedStyle(el);
+  const easing = style.getPropertyValue('--ease-out-fluid').trim() || 'ease-out';
+  const rise = style.getPropertyValue('--sc-enter-rise').trim() || '4px';
   // History restores an exact reading position. Only forward navigation
   // gets a slight lift, and the rail stays outside the animated stage.
-  const start = restoring ? { opacity: 0.84 } : { opacity: 0.76, translate: '0 3px' };
+  const start = restoring ? { opacity: 0.84 } : { opacity: 0.78, translate: `0 ${rise}` };
   return el.animate?.([start, { opacity: 1, translate: 'none' }], {
-    duration: motion.base,
+    duration: motion.route,
     easing,
   });
 }

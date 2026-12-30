@@ -179,6 +179,25 @@ mark[data-find-mark][data-find-active='1'] {
     animation: sc-draw 200ms var(--ease-out) both;
   }
 }
+
+/* Native <details> disclosures grow and collapse with the same height
+   animation as the HeroUI panels instead of snapping. Surfaces with their
+   own (class-scoped) details transition keep that specialized styling. */
+@supports selector(details::details-content) {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    details::details-content {
+      block-size: 0;
+      overflow: clip;
+      interpolate-size: allow-keywords;
+      transition:
+        block-size 240ms var(--ease-out-fluid),
+        content-visibility 240ms allow-discrete;
+    }
+    details[open]::details-content {
+      block-size: auto;
+    }
+  }
+}
 @keyframes sc-draw {
   from {
     clip-path: inset(0 100% 0 0);

@@ -153,7 +153,7 @@ html[data-show-grid='true'] .main {
 }
 @media (min-width: 48em) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .shell:not([data-settings-shell]) {
-    transition: grid-template-columns 220ms var(--ease-out-quart);
+    transition: grid-template-columns 240ms var(--ease-out-fluid);
   }
   .rail .navScroll {
     transition: opacity 160ms var(--ease-out-quart);
