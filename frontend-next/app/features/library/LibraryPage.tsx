@@ -1860,7 +1860,15 @@ function LibraryScreen() {
   }
 
   const uploadMutation = useMutation({
-    mutationFn: (files: File[]) => Promise.all(files.map((file) => uploadFile(file))),
+    mutationFn: async (files: File[]) => {
+      // Refresh only after every transfer settles, even if a sibling failed
+      // early. Otherwise a late successful upload is absent from the list.
+      const results = await Promise.allSettled(files.map((file) => uploadFile(file)));
+      return results.map((result) => {
+        if (result.status === 'rejected') throw result.reason;
+        return result.value;
+      });
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY });
     },

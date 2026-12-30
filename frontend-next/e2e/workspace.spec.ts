@@ -470,8 +470,9 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
   await expect(page.getByText('The slope is')).toBeVisible();
   await expect(page.getByRole('button', { name: 'View activity' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Thinking summary' }).click();
-  await expect(page.getByText('Applied the power rule.')).toBeVisible();
+  // This fixture sends only a legacy terminal summary, not a thinking interval.
+  await expect(page.getByText('The derivative is', { exact: false })).toBeVisible();
+  await expect(page.locator('[data-author="assistant"]').last().locator('[data-turn-work]')).toHaveCount(0);
   expect(wasSent()).toBe(true);
   await page.reload();
   await expect(page.getByText('The slope is')).toBeVisible();
@@ -709,15 +710,14 @@ test('library first use keeps direct upload visible across phone and desktop', a
     await page.goto('/library');
     const upload = page.getByRole('button', { name: 'Upload files' });
     await expect(upload).toBeVisible();
-    const card = page.locator('[data-slot="library-first-use-card"]');
+    const firstUse = page.getByRole('region', { name: 'Your library is ready' });
+    await expect(firstUse.getByRole('button', { name: 'Upload files' })).toBeInViewport({ ratio: 1 });
     if (width < 768) {
       const create = await page.getByRole('button', { name: 'Create', exact: true }).boundingBox();
       expectTouchTarget(create);
       const title = await page.getByRole('heading', { name: 'Library', exact: true }).boundingBox();
       expect(Math.abs(title!.y + title!.height / 2 - create!.y - create!.height / 2)).toBeLessThan(1);
-      await expect(card).toBeVisible();
-      const box = await card.boundingBox();
-      expect(box!.height / box!.width).toBeCloseTo(5 / 7, 1);
+      expectTouchTarget(await upload.boundingBox());
     }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -726,10 +726,60 @@ test('library first use keeps direct upload visible across phone and desktop', a
       path: testInfo.outputPath(`library-first-use-${width}.png`),
       animations: 'disabled',
     });
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), upload.click()]);
+    expect(chooser.isMultiple()).toBe(true);
   }
+  expect(errors).toEqual([]);
+});
+
+test('library refreshes after the last file in a partially failed batch finishes', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let releaseFailure!: () => void;
+  const failedUpload = new Promise<void>((resolve) => { releaseFailure = resolve; });
+  let releaseSlow!: () => void;
+  const slowUpload = new Promise<void>((resolve) => { releaseSlow = resolve; });
+  const file = { id: 'late-upload', name: 'late.txt', mimeType: 'text/plain', size: 4, kind: 'file' };
+  let stored = false;
+  let rejected = false;
+  let started = false;
+  await page.route('**/api/v2/files?*', (route) =>
+    route.fulfill({ json: { files: stored ? [file] : [] } }),
+  );
+  await page.route('**/api/v2/files', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    if (route.request().postData()?.includes('filename="failed.txt"')) {
+      await route.fulfill({ status: 413, json: { message: 'File too large' } });
+      rejected = true;
+      releaseFailure();
+      return;
+    }
+    started = true;
+    await failedUpload;
+    // Model a slower sibling transfer after the server has rejected the first.
+    await Promise.all([slowUpload, new Promise((resolve) => setTimeout(resolve, 750))]);
+    stored = true;
+    await route.fulfill({ json: file });
+  });
+  await page.goto('/library');
   const upload = page.getByRole('button', { name: 'Upload files' });
+  await expect(upload).toBeVisible();
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), upload.click()]);
-  expect(chooser.isMultiple()).toBe(true);
+  try {
+    await chooser.setFiles([
+      { name: 'failed.txt', mimeType: 'text/plain', buffer: Buffer.from('fail') },
+      { name: 'late.txt', mimeType: 'text/plain', buffer: Buffer.from('done') },
+    ]);
+    await expect.poll(() => rejected && started).toBe(true);
+    await expect(upload).toHaveAttribute('data-pending', 'true');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  } finally {
+    releaseSlow();
+  }
+  await expect(page.getByText('Upload failed', { exact: true })).toBeVisible();
+  await expect(page.getByText('File too large', { exact: true })).toBeVisible();
+  await expect(page.getByText('late.txt', { exact: true })).toBeVisible();
+  await expect(page.getByText('failed.txt', { exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -2705,11 +2755,11 @@ test('settling a reply keeps its action row and does not pull the reader from hi
     const waiting = reply.getByRole('status', { name: 'Waiting for a response' });
     await expect(waiting).toBeVisible();
     expect(
-      await waiting
-        .locator('svg')
-        .first()
-        .evaluate((element) => getComputedStyle(element).animationName),
-    ).toBe('none');
+      await waiting.evaluate((element) => [
+        getComputedStyle(element).animationName,
+        getComputedStyle(element, '::after').animationName,
+      ]),
+    ).toEqual(['none', 'none']);
     await expect(actions).toHaveAttribute('inert', '');
     await expect(reply.getByRole('button', { name: 'Copy message' })).toHaveCount(0);
     actionHeight = (await actions.boundingBox())!.height;
