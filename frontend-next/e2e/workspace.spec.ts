@@ -7643,11 +7643,11 @@ test('a slow or failed OpenUI viewer never blocks prose and the input bar', asyn
   }
 });
 
-test('inline results scroll by item and keep pickup choices in one list', async ({ page }) => {
+test('inline results scroll by item and keep pickup choices in one list', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { errors } = await fixture(page);
   const source = [
-    'root = Col([Carousel([Box([Text("Monday")],"col",0,0,"canvas",0,false,256),Box([Text("Tuesday")],"col",0,0,"canvas",0,false,256)]),RadioGroup($time,["Morning","Evening"],"Pickup","list"),Text($time)])',
+    'root = Col([Carousel([Box([Text("Monday")],"col",0,0,"canvas",0,false,256),Box([Text("Tuesday")],"col",0,0,"canvas",0,false,256),Box([Text("Wednesday")],"col",0,0,"canvas",0,false,256),Box([Text("Thursday")],"col",0,0,"canvas",0,false,256)]),RadioGroup($time,["Morning","Evening"],"Pickup","list"),Text($time)])',
     '$time = "Morning"',
   ].join('\n');
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
@@ -7680,6 +7680,28 @@ test('inline results scroll by item and keep pickup choices in one list', async 
   await result.getByText('Evening', { exact: true }).click();
   await expect(evening).toBeChecked();
   await expect(morning).not.toBeChecked();
+
+  for (const width of [800, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(evening).toBeChecked();
+    const desktopBefore = await first.boundingBox();
+    const next = result.getByRole('button', { name: 'Next item' });
+    await expect(next).toBeVisible();
+    await next.click({ timeout: 5000 });
+    await expect.poll(async () => (await first.boundingBox())!.x).toBeLessThan(desktopBefore!.x - 80);
+    const previous = result.getByRole('button', { name: 'Previous item' });
+    await previous.click({ timeout: 5000 });
+    await expect.poll(async () => (await first.boundingBox())!.x).toBeCloseTo(desktopBefore!.x, 0);
+    const expand = result.getByRole('button', { name: /(?:Expand|Collapse) interactive result/ });
+    await expand.click({ timeout: 5000 });
+    await expect(expand).toHaveAttribute('aria-expanded', 'true');
+    await expect(evening).toBeChecked();
+    await expect(expand).toBeFocused();
+    await expand.click({ timeout: 5000 });
+    await expect(expand).toHaveAttribute('aria-expanded', 'false');
+    await expect(evening).toBeChecked();
+    await result.screenshot({ path: testInfo.outputPath('carousel-' + width + '.png'), animations: 'disabled' });
+  }
   expect(errors).toEqual([]);
 });
 
