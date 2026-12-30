@@ -24,6 +24,8 @@ import {
   useRef,
   useState,
   type ComponentPropsWithoutRef,
+  type ComponentType,
+  type RefAttributes,
   type CSSProperties,
   type KeyboardEvent,
   type ReactElement,
@@ -47,6 +49,7 @@ import { isSearchTool } from './messages';
 import { mathText } from '../../lib/mathText';
 import { MATH_HINT, loadedFormulaRenderer, preloadKatexPlugins } from '../../lib/mathHint';
 import { closeMarkdownTail } from './streamMarkdown';
+import { shouldReduceMotion } from '../../lib/motionPreference';
 import { EvidenceCitation } from '../../ui/ai/EvidenceCitation';
 import { IconButton } from '../../ui/IconButton';
 import { Modal } from '../../ui/Modal';
@@ -61,6 +64,12 @@ const Surface = lazy(() => import('./surface/Surface'));
 const PdfCitation = lazy(() =>
   import('../library/FilePreviewModal').then(({ PdfCitation }) => ({ default: PdfCitation })),
 );
+
+// The installed primitive forwards its root ref, but its public JSX type
+// loses RefAttributes through the library's smooth context wrapper.
+const MarkdownWithRoot = MarkdownTextPrimitive as ComponentType<
+  ComponentPropsWithoutRef<typeof MarkdownTextPrimitive> & RefAttributes<HTMLDivElement>
+>;
 
 const mathRemarkPlugins = [remarkGfm, remarkMath];
 
@@ -796,6 +805,35 @@ export default function Markdown({ assistant }: Readonly<{ assistant: boolean }>
     [retrievedKeyText],
   );
   const partText = useAuiState((state) => (state.part.type === 'text' ? state.part.text : ''));
+  const hostRef = useRef<HTMLDivElement>(null);
+  /* Frame-coalesced streaming arrives in whole chunks. Fade the active prose
+     block on each painted change instead of typing characters into it. The
+     mutation observer sees the rendered markdown update regardless of the
+     deferred parse, and only ever touches the trailing block so settled text
+     is never re-animated. */
+  useEffect(() => {
+    if (!streaming || shouldReduceMotion()) return undefined;
+    const root = hostRef.current;
+    if (!(root instanceof HTMLElement)) return undefined;
+    let lastPulse = 0;
+    let pulse: Animation | undefined;
+    const observer = new MutationObserver(() => {
+      const now = performance.now();
+      if (now - lastPulse < 90) return;
+      const tail = root.lastElementChild;
+      if (!(tail instanceof HTMLElement)) return;
+      if (!/^(P|H[1-6]|BLOCKQUOTE|UL|OL|TABLE)$/.test(tail.tagName)) return;
+      lastPulse = now;
+      pulse?.cancel();
+      const easing = getComputedStyle(root).getPropertyValue('--ease-out-fluid').trim() || 'ease-out';
+      pulse = tail.animate([{ opacity: 0.66 }, { opacity: 1 }], { duration: 240, easing });
+    });
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => {
+      observer.disconnect();
+      pulse?.cancel();
+    };
+  }, [streaming]);
   const wantsMath =
     showMath && (MATH_HINT.test(partText) || /(?:`{3,}|~{3,})math\b/.test(partText));
   const prepare = useCallback(
@@ -831,10 +869,11 @@ export default function Markdown({ assistant }: Readonly<{ assistant: boolean }>
       plugins = [...plugins, [remarkRedundantSourceList, retrievedSourceKeys]];
     return plugins;
   }, [assistant, part, wantsMath, streaming, prepare, retrievedSourceKeys]);
-  /* Reveal pacing lives upstream in streamPaint (adaptive backlog drain);
-     assistant-ui's own smoothing would double-meter the text. */
+  /* Streaming is coalesced per frame upstream in streamPaint; the active
+     block fades in here instead of per-character reveal pacing. */
   return (
-    <MarkdownTextPrimitive
+    <MarkdownWithRoot
+      ref={hostRef}
       className={styles.markdown}
       containerProps={{ 'aria-busy': streaming || undefined }}
       preprocess={prepare}

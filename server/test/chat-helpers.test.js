@@ -1040,7 +1040,18 @@ describe('appendToolRoutingHints', () => {
     assert.match(out[0].content, /Add one focused visual on your own/);
     assert.match(out[0].content, /Prefer native nodes to OpenUI/);
     assert.match(out[0].content, /categories \+ series/);
-    assert.doesNotMatch(out[0].content, /"template":"bar"/);
+    assert.doesNotMatch(out[0].content, /"template":"bar"|Example structure only:/);
+    assert.match(out[0].content, /Honor explicit text-only requests/);
+    const chart = await appendToolRoutingHints(
+      [{ role: 'system', content: 'base' }],
+      ['render_intelligent_ui'],
+      'bar',
+    );
+    assert.match(
+      chart[0].content,
+      /Example structure only:\s*\{"nodes":\[\{"type":"visualization","template":"bar"/,
+    );
+    assert.doesNotMatch(chart[0].content, /## Additional visual formats|```sui/);
     assert.doesNotMatch(out[0].content, /declare \$step = 0|Table\(columns, rows, caption, true\)/);
     /* Advanced docs are no longer shipped on every ordinary visual call.
        The lookup tool is referenced only when it is available. */

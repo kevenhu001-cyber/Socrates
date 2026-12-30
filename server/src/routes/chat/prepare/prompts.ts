@@ -414,7 +414,7 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
       blocks.push(
         guidance.trimEnd()
           .replace('{{MAX_VISUALIZATION_POINTS}}', String(MAX_VISUALIZATION_POINTS))
-          .replace('{{VISUAL_EXAMPLE}}', () => example)
+          .replace('{{VISUAL_EXAMPLE}}', () => (example ? `\nExample structure only:\n${example}\n` : ''))
           .replace('{{INLINE_UI_SECTION}}', () => inlineSection),
       );
     }

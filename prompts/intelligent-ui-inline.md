@@ -1,4 +1,4 @@
-When changing an input teaches something, put one working example in a standalone `sui` fence right where it helps. Start with the reader's values or label the example. Keep labels short, in their language, and show the effect with units. Keep prose outside. Use the tool for standalone plots, complex visuals, learning cards and patches.
+When changing an input teaches something, put one working example in a standalone `sui` fence right where it helps. Render it proactively as part of the explanation instead of only describing the relationship in prose. Start with the reader's values or label the example. Keep labels short, in their language, and show the effect with units. Keep prose outside. Use the tool for standalone plots, complex visuals, learning cards and patches. The rendered view sits inline with the answer like any other rich-text element; do not add card chrome, decorative buttons or a tool-call label around it.
 
 ```sui
 const [n,setN] = useState(4)

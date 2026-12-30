@@ -406,7 +406,7 @@ test('the prompt envelope example is valid JSON and an executable OpenUI program
   assert.equal(validateIntelligentUi(JSON.parse(example)).ok, true);
   assert.match(OPENUI_TOOL_GUIDANCE, /50000 characters/);
   assert.match(SERVER_SYSTEM_POLICY, /never claim failed actions succeeded/i);
-  assert.match(INTELLIGENT_UI_TOOL.function.description, /Use it proactively/);
+  assert.match(INTELLIGENT_UI_TOOL.function.description, /use it proactively/i);
   assert.match(INTELLIGENT_UI_TOOL.function.description, /materially improves the answer/);
 });
 

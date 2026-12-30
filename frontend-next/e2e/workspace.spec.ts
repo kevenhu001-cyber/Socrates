@@ -3257,10 +3257,12 @@ test('composer expansion preserves field continuity through view transitions', a
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   const composer = page.locator('[data-composer-root]');
   await input.fill('one\ntwo\nthree');
+  const originalInput = await input.elementHandle();
 
   await page.getByRole('button', { name: 'Expand', exact: true }).click();
   await expect(composer).toHaveAttribute('data-expanded', 'true');
   await expect(input).toBeFocused();
+  expect(await input.evaluate((element, original) => element === original, originalInput)).toBe(true);
   await expect
     .poll(() =>
       page.evaluate(
@@ -3304,7 +3306,7 @@ test('composer expansion preserves field continuity through view transitions', a
             observation.field === 'chat-field' &&
             observation.duration === '300' &&
             observation.pseudos.includes('::view-transition-group(chat-field)') &&
-            observation.pseudos.includes('::view-transition-group(chat-greeting)'),
+            observation.pseudos.includes('::view-transition-old(chat-greeting)'),
         ),
       ),
     )
@@ -3313,6 +3315,7 @@ test('composer expansion preserves field continuity through view transitions', a
   await page.getByRole('button', { name: 'Collapse', exact: true }).click();
   await expect(composer).not.toHaveAttribute('data-expanded');
   await expect(input).toBeFocused();
+  expect(await input.evaluate((element, original) => element === original, originalInput)).toBe(true);
   await expect
     .poll(() =>
       page.evaluate(
@@ -3329,7 +3332,7 @@ test('composer expansion preserves field continuity through view transitions', a
             (observation) =>
               observation.motion === 'layout-collapse' &&
               observation.duration === '240' &&
-              observation.pseudos.includes('::view-transition-group(chat-greeting)'),
+              observation.pseudos.includes('::view-transition-new(chat-greeting)'),
           ).length ?? 0,
       ),
     )
@@ -7273,17 +7276,7 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
   await surfaceRow.getByRole('tab', { name: 'Details' }).press('Home');
   await expect(surfaceRow.getByRole('tab', { name: 'Overview' })).toBeFocused();
   await expect(draft).toHaveValue('42');
-  const expand = surfaceRow.getByRole('button', {
-    name: /^(Expand|Collapse) interactive result$/,
-  });
-  await expect(expand).toHaveAttribute('aria-expanded', 'false');
-  await expand.click();
-  await expect(expand).toHaveAttribute('aria-expanded', 'true');
-  await expect(draft).toHaveValue('42');
-  await expand.press('Enter');
-  await expect(expand).toHaveAttribute('aria-expanded', 'false');
-  await expect(expand).toBeFocused();
-  await expect(draft).toHaveValue('42');
+  await expect(surfaceRow.locator('[data-surface-chrome]')).toHaveCount(0);
   await surfaceRow.getByRole('tab', { name: 'Details' }).click();
 
   await expect(surfaceRow.getByText('Hidden copy', { exact: true })).toHaveCount(0);
@@ -7536,23 +7529,13 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   const explorerSurface = page
     .locator('[data-surface]')
     .filter({ has: page.getByRole('slider', { name: 'Frequency' }) });
-  const expandToggle = explorerSurface.locator('button[aria-expanded]');
-  await expect(expandToggle).toHaveAttribute('aria-expanded', 'false');
-  const expandBox = await expandToggle.boundingBox();
-  expect(expandBox?.height).toBeGreaterThanOrEqual(44);
-  await expandToggle.click();
-  await expect(expandToggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('dialog', { name: 'Interactive result' })).toHaveCount(0);
+  await expect(explorerSurface.locator('[data-surface-chrome]')).toHaveCount(0);
   await expect(explorerSurface.getByText('Function explorer', { exact: true })).toBeVisible();
   await expect(explorerSurface.getByRole('slider', { name: 'Frequency' })).toBeVisible();
-  await expect(expandToggle).toBeFocused();
   const expandedBox = await explorerSurface.boundingBox();
   expect(expandedBox?.width).toBeLessThanOrEqual(390);
   const expandedComposer = page.getByRole('textbox', { name: 'Follow up' });
   await expect(expandedComposer).toBeVisible();
-  await expandToggle.press('Enter');
-  await expect(expandToggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(expandToggle).toBeFocused();
   await expect(figure.getByText('Amplitude 1')).toBeVisible();
 
   const slider = page.getByRole('slider', { name: 'Frequency' });
@@ -7563,7 +7546,6 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await slider.press('ArrowRight');
   await expect(slider).toBeFocused();
   await expect(figure.getByText('Amplitude 2')).toBeVisible();
-  await expect(explorerSurface.getByRole('button', { name: 'Reset interactive result' })).toBeEnabled();
   expect(await oldSvg!.evaluate((node) => node.isConnected)).toBe(true);
   await figure.evaluate((node) => node.scrollIntoView({ block: 'center' }));
   await page.screenshot({
@@ -7903,13 +7885,7 @@ test('inline results scroll by item and keep pickup choices in one list', async 
     const previous = result.getByRole('button', { name: 'Previous item' });
     await previous.click({ timeout: 5000 });
     await expect.poll(async () => (await first.boundingBox())!.x).toBeCloseTo(desktopBefore!.x, 0);
-    const expand = result.getByRole('button', { name: /(?:Expand|Collapse) interactive result/ });
-    await expand.click({ timeout: 5000 });
-    await expect(expand).toHaveAttribute('aria-expanded', 'true');
-    await expect(evening).toBeChecked();
-    await expect(expand).toBeFocused();
-    await expand.click({ timeout: 5000 });
-    await expect(expand).toHaveAttribute('aria-expanded', 'false');
+    await expect(result.locator('[data-surface-chrome]')).toHaveCount(0);
     await expect(evening).toBeChecked();
     await result.screenshot({ path: testInfo.outputPath('carousel-' + width + '.png'), animations: 'disabled' });
   }
@@ -8059,30 +8035,15 @@ test('OpenUI dashboard filters the summary, chart and table together', async ({
   expect(sessionsBox!.y).toBeCloseTo(hoursBox!.y, 0);
   expect(sessionsBox!.x + sessionsBox!.width).toBeLessThan(hoursBox!.x);
 
-  const expandDashboard = page.getByRole('button', {
-    name: /^(Expand|Collapse) interactive result$/,
-  });
-  await expect(expandDashboard).toHaveCount(1);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const originalWidth = (await subject.boundingBox())!.width;
   const chartGraphic = chart.locator('[role="img"] svg');
   await expect(chartGraphic).toBeVisible();
-  const originalChartHeight = (await chartGraphic.boundingBox())!.height;
-  expectTouchTarget(await expandDashboard.boundingBox());
-  await expandDashboard.click();
-  await expect(expandDashboard).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('dialog', { name: 'Interactive result' })).toHaveCount(0);
   await expect(subject).toBeVisible();
   expect((await subject.boundingBox())!.width).toBeCloseTo(originalWidth, 0);
-  await expect.poll(async () => (await chartGraphic.boundingBox())?.height ?? 0)
-    .toBeGreaterThan(originalChartHeight);
-  const toolbar = await page.locator('[data-surface] [data-surface-chrome]').boundingBox();
-  const dashboardTitle = await page.getByText('Study hours', { exact: true }).boundingBox();
-  expect(toolbar!.y + toolbar!.height).toBeLessThanOrEqual(dashboardTitle!.y);
+  await expect(page.locator('[data-surface-chrome]')).toHaveCount(0);
   expect(await page.locator('[data-surface]').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('openui-expanded-mobile.png'), animations: 'disabled' });
-  await expandDashboard.press('Enter');
-  await expect(expandDashboard).toHaveAttribute('aria-expanded', 'false');
   await chooseSelect(page, subject, 'Physics');
   await expect(hours).toContainText('6');
   await expect(chart.locator('[role="img"] svg')).toContainText('Optics');
@@ -8309,13 +8270,8 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(modeMetric).toContainText('Sine');
   await block.getByText('Cosine', { exact: true }).first().click();
   await expect(modeMetric).toContainText('Cosine');
-  await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(2);
-  const openUiToggle = block.locator('button[aria-expanded]');
-  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'false');
-  await openUiToggle.click();
-  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('dialog', { name: 'Interactive OpenUI result' })).toHaveCount(0);
-  await expect(openUiToggle).toBeFocused();
+  await expect(page.locator('[data-surface-chrome]')).toHaveCount(0);
+  await expect(block.getByRole('button', { name: /interactive result/i })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('openui-expanded.png') });
   await chartStage.press('Shift+F10');
   const expandedData = page.getByRole('menuitem', { name: 'Data', exact: true });
@@ -8323,7 +8279,6 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(expandedData).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(expandedData).toBeHidden();
-  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(chartStage).toBeFocused();
   await slider.press('ArrowRight');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
@@ -8334,7 +8289,6 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(page.getByText('What is the current chart state?', { exact: true })).toBeVisible();
   finishResponse();
   await expect(page.getByText('The slope is')).toBeVisible();
-  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'true');
   await page.screenshot({ path: testInfo.outputPath('openui-expanded-response.png') });
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -8351,9 +8305,6 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
     path: testInfo.outputPath('openui-expanded-mobile.png'),
     animations: 'disabled',
   });
-  await openUiToggle.press('Enter');
-  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(openUiToggle).toBeFocused();
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
   await expect(page.getByText('The slope is')).toBeVisible();
   const liveOpenUiContext = request()?.messages.find(
@@ -10159,7 +10110,7 @@ test('committed cards stay inline when edited', async ({ page }) => {
   await composer.press('Enter');
   const reply = page.locator('[data-author="assistant"]').last();
   await expect(reply.getByText('Creating interactive view', { exact: true }).first()).toBeVisible();
-  await expect(reply.getByText('Creating interactive view', { exact: true })).toHaveCount(1);
+  await expect(reply.getByRole('button', { name: 'Creating interactive view', exact: true })).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-commit')));
   await expect(reply.getByText('Created interactive view', { exact: true })).toHaveCount(0);
   await expect(reply.getByText('Question on the front')).toBeVisible();
@@ -11277,7 +11228,10 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
   await send('{"nodes":[{"type":"learning"');
   await expect(pendingFigure).toBeVisible();
   await send(source.slice(0, source.indexOf('<use')));
-  await expect(liveAnswer.locator('[data-activity-id]')).toHaveText('Drawing the diagram');
+  await expect(liveAnswer.locator('[data-activity-id]')).toHaveCount(0);
+  await expect(
+    liveAnswer.getByRole('button', { name: 'Creating interactive view', exact: true }),
+  ).toHaveCount(0);
   const live = page.frameLocator('iframe[title="Diagram"],iframe[title="示意图"]');
   await expect(live.locator('g path')).toHaveCount(1);
   await expect(live.locator('use')).toHaveCount(0);
@@ -12183,17 +12137,7 @@ test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({
   await expect(values).toHaveText(['10', '2', '1.2', '1.15', '0', '-2', '-10', '', '']);
   await page.getByRole('button', { name: 'Show fewer rows' }).press('Enter');
   await expect(allRows).toBeFocused();
-  const expand = page.getByRole('button', {
-    name: /^(Expand|Collapse) interactive result$/,
-  });
-  await expect(expand).toHaveAttribute('aria-expanded', 'false');
-  await expand.click();
-  await expect(expand).toHaveAttribute('aria-expanded', 'true');
-  await expect(values).toHaveCount(9);
-  await expect(allRows).toBeHidden();
-  await expand.press('Enter');
-  await expect(expand).toHaveAttribute('aria-expanded', 'false');
-  await expect(expand).toBeFocused();
+  await expect(page.locator('[data-surface-chrome]')).toHaveCount(0);
   await expect(values).toHaveText(['10', '2', '1.2', '1.15', '0', '-2']);
   expect(wasSent()).toBe(false);
   expect(errors).toEqual([]);
@@ -13486,7 +13430,13 @@ test('inline exploration keeps controls, focus and live chart through commit', a
   await surface.getByRole('radio', { name: '图表', exact: true }).click();
   await expect(plot).toBeVisible();
   expect(await plot.evaluate((element, prev) => element === prev, original)).toBe(true);
-  await surface.getByRole('button', { name: '重置交互结果' }).click();
+  // Inline results no longer add global reset/expand controls. Use the
+  // actual authored inputs and keep the original chart instance.
+  await expect(surface.getByRole('button', { name: '重置交互结果' })).toHaveCount(0);
+  await expect(surface.getByRole('button', { name: '展开交互结果' })).toHaveCount(0);
+  await surface.getByRole('radio', { name: '75%' }).click();
+  await exact.fill('10');
+  await exact.press('Enter');
   await expect(followUp).toHaveCount(0);
   await expect(exact).toHaveValue('10');
   await expect(plot).toContainText('2.37');
@@ -13500,11 +13450,11 @@ test('inline exploration keeps controls, focus and live chart through commit', a
   await page.mouse.up();
   await expect(exact).toHaveValue('20');
   await expect(plot).toContainText('4.75');
-  await surface.getByRole('button', { name: '重置交互结果' }).click();
+  await exact.fill('10');
+  await exact.press('Enter');
+  await expect(exact).toHaveValue('10');
   await expect(plot).toContainText('2.37');
-  await surface.getByRole('button', { name: '展开交互结果' }).click();
-  await expect(surface.getByRole('button', { name: '收起交互结果' })).toBeVisible();
-  await surface.getByRole('button', { name: '收起交互结果' }).click();
+  await expect(followUp).toHaveCount(0);
   expect(await plot.evaluate((element, prev) => element === prev, original)).toBe(true);
   await page.mouse.move(0, 0);
   for (const width of [1280, 390, 320]) {
