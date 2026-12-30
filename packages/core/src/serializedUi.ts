@@ -8,15 +8,14 @@ export interface SerializedUiBlock {
   start: number;
   end: number;
   source: string;
-  format?: 'openui';
   open: boolean;
 }
 
 const PROVIDER_SEPARATOR = /\]<\]minimax\[>\[/g;
 const MAX_SERIALIZED_LENGTH = 100_000;
 
-function recoveredProgram(body: string): Pick<SerializedUiBlock, 'source' | 'format'> {
-  if (body.length > MAX_SERIALIZED_LENGTH) return { format: 'openui', source: '' };
+function recoveredProgram(body: string): Pick<SerializedUiBlock, 'source'> {
+  if (body.length > MAX_SERIALIZED_LENGTH) return { source: '' };
   const clean = body.replace(PROVIDER_SEPARATOR, '');
   const nodes: string[] = [];
   for (const match of clean.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
@@ -27,9 +26,11 @@ function recoveredProgram(body: string): Pick<SerializedUiBlock, 'source' | 'for
     const source = /<source>([\s\S]*?)<\/source>/.exec(item)?.[1];
     // Only recover the declarative program we understand. Other XML is not
     // guessed into tool arguments or converted into executable operations.
-    if (id && type === 'openui' && source?.trim()) nodes.push(JSON.stringify({ id, type, source }));
+    void type;
+    void source;
+    void id;
   }
-  return nodes.length ? { source: nodes.join('\n') } : { format: 'openui', source: '' };
+  return nodes.length ? { source: nodes.join('\n') } : { source: '' };
 }
 
 /** Skip fenced/inline code examples; consume an incomplete call to EOF so

@@ -53,7 +53,6 @@ import { Modal } from '../../ui/Modal';
 import { AlertIcon, CodeCopiedIcon, CodeCopyIcon, ExpandIcon } from '../../ui/icons';
 import { emptyToolRecords, MessageToolRecordsContext } from './sessionContext';
 import { PendingFigure } from './PendingFigure';
-import OpenUiView from './surface/openui/OpenUiView';
 import { isFileReference, TranscriptFileLink, TranscriptImage } from './ExecutionArtifacts';
 
 const VizCard = lazy(() => import('./VizCard'));
@@ -151,7 +150,7 @@ const CARD_LANGUAGES = new Set(['plot', 'html', 'viz', 'mermaid', 'pendingfigure
 /* Assistant fences in the legacy socrates-ui/sui dialects render through the
    same committed Surface renderer as tool outputs; every other message keeps
    the plain highlighted source. */
-const SURFACE_LANGUAGES = new Set(['socrates-ui', 'sui', 'openui', 'svg']);
+const SURFACE_LANGUAGES = new Set(['socrates-ui', 'sui', 'svg']);
 
 function CodeHeader({ language, code }: Readonly<{ language?: string; code: string }>) {
   const assistant = useAuiState((state) => state.message.role === 'assistant');
@@ -177,7 +176,6 @@ function SurfaceSyntax(props: Readonly<SyntaxHighlighterProps>) {
   const messageId = useAuiState((state) => state.message.id);
   const tools = useContext(MessageToolRecordsContext).get(messageId) ?? emptyToolRecords;
   if (!assistant) return <CodeSyntax {...props} />;
-  if (props.language === 'openui') return <OpenUiView source={props.code} streaming={streaming} />;
   const pending = (
     <output data-typesetting={!streaming || undefined} className={styles.inlineSurfacePending}>
       {t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}
@@ -744,7 +742,6 @@ const componentsByLanguage = {
   svg: { SyntaxHighlighter: SurfaceSyntax },
   'socrates-ui': { SyntaxHighlighter: SurfaceSyntax },
   sui: { SyntaxHighlighter: SurfaceSyntax },
-  openui: { SyntaxHighlighter: SurfaceSyntax },
 };
 
 function retrievedSourceKeyText(content: unknown): string {

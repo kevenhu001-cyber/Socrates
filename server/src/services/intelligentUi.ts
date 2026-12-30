@@ -1,4 +1,4 @@
-import { LEARNING_KINDS, openUiLearningMisuse } from '@socrates/core/learningUi';
+import { LEARNING_KINDS } from '@socrates/core/learningUi';
 import {
   DEMONSTRATION_PROGRAM_SCHEMA,
   COMPACT_DEMONSTRATION_PROGRAM_SCHEMA,
@@ -8,7 +8,6 @@ import { VISUALIZATION_TEMPLATES, validateVisualizationSpec } from './visualizat
 import { validateIntelligentUi as validateEnvelope } from '@socrates/core/intelligentUiValidation';
 import { probeDemonstrationRuntime } from '@socrates/core/demonstration';
 import { initialStateForNodes, normalizeIntelligentUiArgs } from './intelligentUiNormalize.js';
-import { inspectOpenUiProgram } from './openUiProgram.js';
 import type { IntelligentUiFailure } from './intelligentUiFeedback.js';
 import { TOOL_NAMES } from './tools/toolNames.js';
 const TYPES = [
@@ -38,14 +37,13 @@ const TYPES = [
   'demonstration',
   'learning',
   'visualization',
-  'openui',
 ];
 export const INTELLIGENT_UI_TOOL = {
   type: 'function' as const,
   function: {
     name: TOOL_NAMES.renderIntelligentUi,
     description:
-      'Render charts, diagrams, learning cards, physics simulations and interactive UI inline as part of the answer, like Markdown or LaTeX. This is a rich-text renderer, not a separate action: use it proactively whenever a comparison, spatial structure, process, trend or interaction materially improves the answer; never ask permission or wait for the user to name it. Keep the output directly in the reading flow with no decorative card chrome, extra buttons or tool labels. Smallest valid call: {"nodes":[{"type":"visualization","template":"bar","payload":{"categories":["A"],"series":[{"data":[1]}]}}]}. The server supplies version=1 and stable node IDs when omitted. Use explicit IDs for parent references or state bindings. For uncommon visualizations and advanced physics or OpenUI, query get_ui_contract. For simulations query kind demonstration with a focused section; do not retrieve the whole guide. Keep the mathematical and physical data precise; only omit redundant envelope metadata. Accepts native visualization, learning, physics, demonstration, openui, layout, controls and media nodes. Strict JSON only. For a local calculator or checklist use a single jsx node with local bindings or isolated script blocks. HTML only inside interactive_simulation; keep essential conclusions in prose. For an interactive explainer, compose one panel card: the visualization, slider/choice controls bound to state keys (initial values on the root node state), and bound metric/badge readouts ({state:key} or {op,args} expressions; ops include sqrt/pow/abs), so the chart, its payload.annotations callouts and the numbers move together; function expressions may embed {key} placeholders substituted from bound state at render.',
+      'Render charts, diagrams, learning cards, physics simulations and interactive UI inline as part of the answer, like Markdown or LaTeX. This is a rich-text renderer, not a separate action: use it proactively whenever a comparison, spatial structure, process, trend or interaction materially improves the answer; never ask permission or wait for the user to name it. Keep the output directly in the reading flow with no decorative card chrome, extra buttons or tool labels. Smallest valid call: {"nodes":[{"type":"visualization","template":"bar","payload":{"categories":["A"],"series":[{"data":[1]}]}}]}. The server supplies version=1 and stable node IDs when omitted. Use explicit IDs for parent references or state bindings. For uncommon visualizations and advanced physics, query get_ui_contract. For simulations query kind demonstration with a focused section; do not retrieve the whole guide. Keep the mathematical and physical data precise; only omit redundant envelope metadata. Accepts native visualization, learning, physics, demonstration, layout, controls and media nodes. Strict JSON only. For a local calculator or checklist use a single jsx node with local bindings or isolated script blocks. HTML only inside interactive_simulation; keep essential conclusions in prose. For an interactive explainer, compose one panel card: the visualization, slider/choice controls bound to state keys (initial values on the root node state), and bound metric/badge readouts ({state:key} or {op,args} expressions; ops include sqrt/pow/abs), so the chart, its payload.annotations callouts and the numbers move together; function expressions may embed {key} placeholders substituted from bound state at render.',
 
     parameters: {
       type: 'object',
@@ -58,12 +56,12 @@ export const INTELLIGENT_UI_TOOL = {
           minItems: 1,
           maxItems: 80,
           description:
-            'Keep the whole serialized nodes array under 60000 characters; a single openui source counts toward that cap.',
+            'Keep the whole serialized nodes array under 60000 characters.',
           items: {
             type: 'object',
             required: ['type'],
             description:
-              'id optional unless referenced by parent/state; version and IDs are supplied by the server. Visualization uses template+payload; title and accessibilitySummary default. Learning uses kind; physics uses scene; demonstration uses program; openui uses source. Advanced syntax: get_ui_contract.',
+              'id optional unless referenced by parent/state; version and IDs are supplied by the server. Visualization uses template+payload; title and accessibilitySummary default. Learning uses kind; physics uses scene; demonstration uses program. Advanced syntax: get_ui_contract.',
             properties: {
               id: { type: 'string', minLength: 1, maxLength: 80, pattern: '^[A-Za-z0-9._:-]+$' },
               type: { type: 'string', enum: TYPES },
@@ -166,7 +164,7 @@ export const INTELLIGENT_UI_TOOL = {
                 type: 'string',
                 maxLength: 50000,
                 description:
-                  'For jsx: one component per line. Use isolated <script> blocks with render(JSX) for custom logic. Static <image query="..."/> tags outside scripts require image_search. For openui: declarative OpenUI source with root = Col([...]). Use StepPlayer for local staged playback, ViewSwitcher for alternate views, Table with sortable=true for local sorting, and NumberField or Slider for bound inputs. For linked metrics, charts and tables use get_ui_contract({kind:"openui",section:"dashboard"}). For other signatures request kind openui with page:1, then read further pages as needed.',
+                  'For jsx: one component per line. Use isolated <script> blocks with render(JSX) for custom logic. Static <image query="..."/> tags outside scripts require image_search. For advanced syntax, query get_ui_contract.',
               },
               title: { description: 'Plain text or local value expression.' },
               description: { description: 'Plain text or local value expression.' },
@@ -328,10 +326,9 @@ export type IntelligentUiValidation =
   | { ok: false; error: string; failure: IntelligentUiFailure };
 
 /**
- * Validate the envelope, actions and every OpenUI program. Accepted
+ * Validate the envelope, actions and every visualization. Accepted
  * visualizations are returned NORMALIZED (the exact spec the client renders)
- * and tagged with the node they came from, so the client can prefer them
- * over re-deriving the spec from raw program props.
+ * and tagged with the node they came from.
  */
 export function validateIntelligentUi(value: unknown): IntelligentUiValidation {
   const document = normalizeIntelligentUiArgs(value);
@@ -513,50 +510,6 @@ export function validateIntelligentUi(value: unknown): IntelligentUiValidation {
         );
       }
     }
-    if (node.type !== 'openui') continue;
-    const inspected = inspectOpenUiProgram(node.source!);
-    if (inspected.issues.length) {
-      /* A hallucinated learning component is a learning-card mistake, not a
-         chart mistake: it must be repaired with the learning contract, or the
-         model pivots into payload advice and repeats the same mistake. The
-         component name comes from the issue itself, so `QuestionCard` and
-         `QuizCard` are caught too. */
-      const misuseComponents = openUiLearningMisuse(inspected.issues);
-      const learningMisuse = misuseComponents.length > 0;
-      const stage: IntelligentUiFailure['stage'] = inspected.incomplete
-        ? 'openui_truncated'
-        : learningMisuse
-          ? 'learning'
-          : inspected.failures.length
-            ? 'visualization'
-            : inspected.unparseable
-              ? 'openui_syntax'
-              : 'openui_program';
-      return fail(`OpenUI ${node.id}: ${inspected.issues.join('; ')}`, stage, node.id, {
-        failures: inspected.failures,
-        sourceChars: node.source!.length,
-        ...(learningMisuse
-          ? {
-              issues: [
-                ...inspected.issues.map((message) => ({
-                  path: `nodes.${node.id}.source`,
-                  message,
-                })),
-                {
-                  path: `nodes.${node.id}.source`,
-                  message: `${misuseComponents.join(', ')} is not an OpenUI component. Use a native learning node instead: {id,type:"learning",kind:"quiz",q:"Question",options:[{letter:"A",text:"First",explanation:"Why"},{letter:"B",text:"Second",explanation:"Why"}],correct:"A"}.`,
-                },
-              ],
-            }
-          : {}),
-      });
-    }
-    let index = 0;
-    for (const spec of inspected.visualizations) {
-      if (visualizations.length >= 8) break;
-      visualizations.push({ ...spec, nodeId: node.id, index: index++ });
-    }
-    warnings.push(...inspected.warnings);
   }
   return { ok: true, visualizations, warnings: [...new Set(warnings)].slice(0, 8) };
 }

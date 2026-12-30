@@ -1,5 +1,5 @@
 /* Interactive answers share one density across native nodes, sandbox
-   programs, OpenUI, simulations and learning cards. The transparent inset
+   programs, simulations and learning cards. The transparent inset
    keeps HeroUI's paint inside the full pointer target. */
 .surfaceSegments > button,
 .surfaceAction,

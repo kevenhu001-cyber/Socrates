@@ -10,7 +10,7 @@ const MAX_NODES = 80;
 const MAX_ID_LENGTH = 80;
 const MAX_EXTERNAL_URL_LENGTH = 2048;
 const SAFE_ID = /^[A-Za-z0-9._:-]+$/;
-const BLOCK_START = /^```(socrates-ui|sui|openui)[ \t]*\r?$/gm;
+const BLOCK_START = /^```(socrates-ui|sui)[ \t]*\r?$/gm;
 const BLOCK_END = /^```[ \t]*\r?$/gm;
 const FORBIDDEN_PATH_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
@@ -40,8 +40,7 @@ export type IntelligentUiNodeType =
   | 'physics'
   | 'learning'
   | 'visualization'
-  | 'ui-program'
-  | 'openui';
+  | 'ui-program';
 
 const NODE_TYPES = new Set<IntelligentUiNodeType>([
   'panel',
@@ -70,7 +69,6 @@ const NODE_TYPES = new Set<IntelligentUiNodeType>([
   'learning',
   'visualization',
   'ui-program',
-  'openui',
 ]);
 
 export type IntelligentUiState = Record<string, unknown>;
@@ -163,7 +161,6 @@ export interface IntelligentUiNode {
 
 export interface IntelligentUiBlockSegment {
   kind: 'ui';
-  format?: 'openui';
   source: string;
   start: number;
   end: number;
@@ -331,7 +328,6 @@ function splitFencedUiText(text: string): IntelligentUiSegment[] {
   for (;;) {
     const startMatch = BLOCK_START.exec(source);
     if (!startMatch) break;
-    const format = startMatch[1] === 'openui' ? { format: 'openui' as const } : {};
     const fenceStart = startMatch.index;
     if (fenceStart > cursor) {
       segments.push({
@@ -348,8 +344,7 @@ function splitFencedUiText(text: string): IntelligentUiSegment[] {
     if (!endMatch) {
       segments.push({
         kind: 'ui',
-        ...format,
-        source: source.slice(bodyStart),
+          source: source.slice(bodyStart),
         start: fenceStart,
         end: source.length,
         open: true,
@@ -362,7 +357,6 @@ function splitFencedUiText(text: string): IntelligentUiSegment[] {
     const bodyEnd = endMatch.index;
     segments.push({
       kind: 'ui',
-      ...format,
       source: source.slice(bodyStart, bodyEnd),
       start: fenceStart,
       end: BLOCK_END.lastIndex,

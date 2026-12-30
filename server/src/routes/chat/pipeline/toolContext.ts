@@ -138,7 +138,7 @@ const VISUAL_NOUN =
   /(?:图|图表|示意图|曲线|函数图像|流程图|关系图|对比图|可视化|交互演示|演示|仿真|动画|\bsvg\b|chart|diagram|graph|plot|visual|simulation|animation)/i;
 
 const INTERACTIVE_NOUN =
-  /(?:计算器|小组件|交互(?:式)?(?:组件|界面|页面|仪表盘)|\b(?:calculator|widget|openui|interactive\s+(?:component|page|dashboard|form))\b)/i;
+  /(?:计算器|小组件|交互(?:式)?(?:组件|界面|页面|仪表盘)|\b(?:calculator|widget|interactive\s+(?:component|page|dashboard|form))\b)/i;
 
 /* Visual-first topics are deliberately concrete structures, not generic
  * verbs such as "explain" or nouns such as "chart". They make the native

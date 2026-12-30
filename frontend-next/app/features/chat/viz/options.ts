@@ -70,7 +70,7 @@ function escapeTooltip(value: unknown): string {
   });
 }
 
-/* Declarative chart inputs (OpenUI `Chart`, surface payloads) may ask for a
+/* Declarative chart inputs (surface payloads) may ask for a
    currency or percent readout. Everything else keeps the engine default. */
 function chartValueFormatter(payload: VizSpec['payload']) {
   if (payload.valueFormat === 'percent')

@@ -329,9 +329,3 @@ samp {
   }
 }
 
-/* OpenUI's development launcher otherwise covers the phone send button. */
-@media (max-width: 47.999em) {
-  [data-openui-devtools-root] {
-    display: none;
-  }
-}

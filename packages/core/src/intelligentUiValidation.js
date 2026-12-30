@@ -39,7 +39,6 @@ const TYPES = [
   'learning',
   'visualization',
   'ui-program',
-  'openui',
 ];
 
 /** Bound complexity and reject unsafe data before it is stored or rendered. */
@@ -203,17 +202,6 @@ export function validateIntelligentUi(value) {
           issues: [{ path: `nodes.${id}.payload`, message: 'needs an object payload' }],
         };
       }
-    }
-    if (
-      node.type === 'openui' &&
-      (typeof node.source !== 'string' || !node.source.trim() || node.source.length > 50000)
-    ) {
-      return {
-        ok: false,
-        error: `OpenUI node "${id}" needs 1–50000 characters of source`,
-        nodeId: id,
-        kind: 'openui',
-      };
     }
     if (node.type === 'learning') {
       const issues = learningUiIssues(node).map((issue) => ({

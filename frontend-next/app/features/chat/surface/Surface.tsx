@@ -45,7 +45,6 @@ import SurfaceSlider from './SurfaceSlider';
 import { SurfaceAction, SurfaceMetric, SurfaceSegments } from './SurfaceControls';
 import { formatMetricValue } from './simulation/valueFormat';
 import { ExpandableSurface } from './ExpandableSurface';
-import OpenUiView from './openui/OpenUiView';
 import { publishWidgetContext, unpublishWidgetContext } from './widgetContext';
 import {
   asNumber,
@@ -72,7 +71,7 @@ import { RichText } from '../RichText';
  * component set covers the server-exposed primitives: control panels,
  * metrics, tables, steps, tabbed content, entity and gallery media, prose,
  * learning cards, the native `visualization` card and bounded declarative
- * `openui` programs — plus the `physics`/`demonstration` simulations, whose
+ * plus the `physics`/`demonstration` simulations, whose
  * shared compiler runs in a dedicated worker so the main thread only lays
  * out pre-sampled frames. Unsupported future node types still render an
  * explicit placeholder: a surface never silently disappears.
@@ -1276,11 +1275,6 @@ function PendingOutput({ children }: Readonly<{ children: ReactNode }>) {
   );
 }
 
-function OpenUiNode({ node }: Readonly<{ node: IntelligentUiNode }>) {
-  if (typeof node.source !== 'string') return <Unsupported node={node} />;
-  return <OpenUiView source={node.source} />;
-}
-
 function simulationSource(node: IntelligentUiNode) {
   if (node.type === 'demonstration')
     return { kind: 'demonstration' as const, program: node.program };
@@ -1358,7 +1352,6 @@ const renderers = new Map<string, (props: NodeProps) => ReactNode>([
   ['chart', DeferredChart],
   ['learning', Learning],
   ['ui-program', ({ node }) => <Program source={String(node.source)} />],
-  ['openui', OpenUiNode],
   ['physics', SimulationNode],
   ['demonstration', SimulationNode],
 ]);

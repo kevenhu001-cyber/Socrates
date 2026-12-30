@@ -63,7 +63,7 @@ export const executeIntelligentUi: ToolExecutor = async (
     toolResult = {
       status: 'failed',
       errorCode:
-        validation.failure.stage === 'openui_truncated'
+        false
           ? 'arguments_truncated'
           : 'invalid_tool_arguments',
       error: validation.error,

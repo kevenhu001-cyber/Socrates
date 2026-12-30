@@ -32,7 +32,7 @@ test('new conversations receive Chinese prose punctuation without changing code 
   assert.match(prompt, /prose and UI labels/);
   assert.match(prompt, /Keep English passages in normal English punctuation/);
   assert.match(prompt, /Preserve exact quotations and required syntax.*ASCII Markdown/);
-  for (const literal of ['code', 'JSON', 'OpenUI', 'URLs', 'paths', 'numbers', 'tool data']) {
+  for (const literal of ['code', 'JSON', 'URLs', 'paths', 'numbers', 'tool data']) {
     assert.ok(prompt.includes(literal), literal);
   }
   assert.ok(prompt.endsWith(FINAL_OUTPUT_CONSTRAINTS));
