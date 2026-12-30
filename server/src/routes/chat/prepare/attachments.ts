@@ -8,6 +8,7 @@ import { isUuid } from '../../../lib/validate.js';
 import { estimateContextTokens } from '../../../services/core/usageTracker.js';
 import {
   pdfTextUnavailableNote,
+  pdfPartialPageNote,
   readAttachedTextForUser,
   requestedPdfPage,
   searchExtractedText,
@@ -166,17 +167,19 @@ function excerpt(source: Source, question: string, tokens: number) {
         unavailable +
         ' Do not guess or cite missing text. If OCR is unavailable, ask for a searchable PDF or an image of the relevant page with a vision-capable model.',
       pages: [],
-      availabilityOnly: true,
+      keepPointer: true,
     };
   }
   let start = 0;
   let end = text.length;
   let label = '';
+  let partialPageNote: string | undefined;
   if (requested !== undefined) {
     const page = source.extracted.pdfPages?.find(({ page }) => page === requested);
     if (!page) return;
     ({ start, end } = page);
     label = '[Page ' + page.page + ']';
+    if (page.partial) partialPageNote = pdfPartialPageNote(page.page);
   } else if (question && text.length <= MAX_SEARCH_CHARS && estimateContextTokens(text) > tokens) {
     const passage = passageStart(source, question, tokens);
     start = passage.start;
@@ -220,6 +223,7 @@ function excerpt(source: Source, question: string, tokens: number) {
     start > 0 ||
     chunk.length < text.length ||
     source.extracted.truncated ||
+    partialPageNote ||
     meta.pagesWithoutText ||
     meta.omittedPages ||
     meta.scanned;
@@ -227,17 +231,17 @@ function excerpt(source: Source, question: string, tokens: number) {
   const block = [
     `[Attachment: ${JSON.stringify(source.name)}, fileId: ${source.id}, ${scope}, ` +
       `chars ${start}–${start + chunk.length} of ${text.length}]`,
-    source.extracted.note,
+    partialPageNote || source.extracted.note,
     label,
     chunk,
   ]
     .filter(Boolean)
     .join('\n');
-  const pages = (source.extracted.pdfPages ?? []).filter(({ start: from, end: to, ocr }) =>
-    !ocr && Math.max(start, from) < Math.min(start + chunk.length, to) &&
+  const pages = (source.extracted.pdfPages ?? []).filter(({ start: from, end: to, ocr, partial }) =>
+    !ocr && !partial && Math.max(start, from) < Math.min(start + chunk.length, to) &&
     text.slice(Math.max(start, from), Math.min(start + chunk.length, to)).trim(),
   ).map(({ page }) => page);
-  return { block, pages, firstRecord: firstCsvRecord(source, start) };
+  return { block, pages, keepPointer: Boolean(partialPageNote), firstRecord: firstCsvRecord(source, start) };
 }
 
 /** Budget the whole addition (including metadata) against available space.
@@ -284,7 +288,7 @@ export function addAttachedText(
       }
     }
     blocks.push(block);
-    if (part.availabilityOnly) continue;
+    if (part.keepPointer) continue;
     const suffix = ` — fileId: ${source.id}`;
     const clean = (text: string) => {
       const pointer = suffix + POINTER_HINT + ']';

@@ -91,7 +91,14 @@ export function applyOcrOutcome(
   const stillMissing = missing.filter((n) => !ocr.pageTexts.has(n));
   if (ocr.pageTexts.size && result.pages) {
     const bodies = result.pages.slice();
-    for (const [pageNumber, text] of ocr.pageTexts) bodies[pageNumber - 1] = text;
+    for (const [pageNumber, text] of ocr.pageTexts) {
+      const native = bodies[pageNumber - 1];
+      // OCR is an additional transcription, not a replacement for known
+      // native text on mixed pages. Keep their provenance distinct.
+      bodies[pageNumber - 1] = native
+        ? '[Embedded text]\n' + native + '\n\n[OCR transcription]\n' + text
+        : text;
+    }
     result.pages = bodies;
     result.pagesMissingText = stillMissing;
     result.text = formatPdfPages(bodies);

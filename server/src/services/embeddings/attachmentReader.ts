@@ -315,7 +315,7 @@ export interface AttachmentPage {
 }
 
 interface Extracted {
-  pdfPages?: Array<{ page: number; start: number; end: number; ocr?: true }>;
+  pdfPages?: Array<{ page: number; start: number; end: number; ocr?: true; partial?: true }>;
   pdfMissingPages?: number[];
   readable: boolean;
   text: string;
@@ -470,12 +470,13 @@ export function pdfPageBodyRanges(
     const header = `[Page ${page}]\n`;
     const chunk = cleanExtractedText(header + (body || '(no extractable text on this page)'));
     if (!text.startsWith(chunk, cursor)) return [];
-    if (body && !unavailable.has(page))
+    if (body)
       spans.push({
         page,
         start: cursor + header.length,
         end: cursor + chunk.length,
         ...(ocrPages?.has(page) && { ocr: true }),
+        ...(unavailable.has(page) && { partial: true }),
       });
     cursor += chunk.length;
     if (page < pages.length) {
@@ -506,12 +507,19 @@ export function pdfTextUnavailableNote(extracted: Extracted, page?: number) {
   if (extracted.meta.scanned) {
     return 'This PDF has no text layer; its contents are unavailable as text.';
   }
-  if (page !== undefined && extracted.pdfMissingPages?.includes(page)) {
+  if (page !== undefined && extracted.pdfMissingPages?.includes(page) &&
+      !extracted.pdfPages?.some((span) => span.page === page)) {
     return 'PDF page ' + page + ' has no extractable body text. Do not substitute another page.';
   }
   if (page !== undefined && !extracted.pdfPages?.some((span) => span.page === page)) {
     return 'No verified text is available for PDF page ' + page + '. Do not substitute another page.';
   }
+}
+
+/** Native captions and headers can be read, but say nothing about a raster body. */
+export function pdfPartialPageNote(page: number) {
+  return 'PDF page ' + page + ' contains partial embedded text only; image content has not been read. ' +
+    'Do not infer missing content or substitute another page. OCR or a page image is needed for the raster content.';
 }
 
 async function extractFile(
@@ -831,7 +839,7 @@ export async function readAttachmentForUser(input: {
         returnedChars: end - start,
         hasMore: end < span.end,
         text: extracted.text.slice(start, end),
-        note: extracted.note,
+        note: span.partial ? pdfPartialPageNote(span.page) : extracted.note,
       };
     }
   }

@@ -59,6 +59,17 @@ describe('applyOcrOutcome', () => {
     assert.equal(result.meta.ocrFailedPages, '3');
   });
 
+  test('retains native text distinctly when OCR transcribes a mixed page', () => {
+    const result = pdfResult({ pages: ['chapter one text', 'Northern ridge, east trail.', ''] });
+    applyOcrOutcome(result, {
+      pageTexts: new Map([[2, 'Image label: ridge elevation 300 m.']]),
+      engine: 'vlm', failedPages: [3], skippedPages: [],
+    });
+    assert.match(result.pages[1], /\[Embedded text\]\nNorthern ridge, east trail\.\n\n\[OCR transcription\]\nImage label: ridge elevation 300 m\./);
+    assert.deepEqual(result.pagesMissingText, [3]);
+    assert.match(result.text, /\[Page 2\]\n\[Embedded text\]/);
+  });
+
   test('empty outcome leaves text and markers untouched, only reports skips', () => {
     const result = pdfResult();
     const before = result.text;
