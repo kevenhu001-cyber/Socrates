@@ -73,7 +73,8 @@ test('an owned scan or unavailable target yields only availability; OCR does not
     '. Call read_attachment with this fileId to read its contents.]';
   for (const [pages, missing, meta, ocrPages, expected] of [
     [[''], [1], { scanned: true }, new Map(), /has no text layer/],
-    [[body, ''], [2], { pagesWithoutText: '2' }, new Map(), /PDF page 2 has no extractable text/],
+    [[body, ''], [2], { pagesWithoutText: '2' }, new Map(), /PDF page 2 has no extractable body text/],
+    [[body, 'Worksheet header only'], [2], { pagesWithoutText: '2' }, new Map(), /PDF page 2 has no extractable body text/],
     [[body, 'Target transcription 217 Hz.'], [], { ocrPages: '2' },
       new Map([[2, 'Target transcription 217 Hz.']]), /Target transcription 217 Hz/],
   ]) {
@@ -88,7 +89,7 @@ test('an owned scan or unavailable target yields only availability; OCR does not
         extracted: { readable: true, text, meta, truncated: false, pdfPages, pdfMissingPages: missing } }],
     }, 1200, { owner, sources });
     assert.match(output[0].content, expected);
-    assert.doesNotMatch(output[0].content, /128 Hz|Verified PDF page/);
+    assert.doesNotMatch(output[0].content, /128 Hz|Worksheet header only|Verified PDF page/);
     assert.deepEqual(sources, []);
     if (missing.length) assert.match(output[0].content, /Call read_attachment/);
   }

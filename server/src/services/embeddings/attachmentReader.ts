@@ -507,7 +507,7 @@ export function pdfTextUnavailableNote(extracted: Extracted, page?: number) {
     return 'This PDF has no text layer; its contents are unavailable as text.';
   }
   if (page !== undefined && extracted.pdfMissingPages?.includes(page)) {
-    return 'PDF page ' + page + ' has no extractable text. Do not substitute another page.';
+    return 'PDF page ' + page + ' has no extractable body text. Do not substitute another page.';
   }
   if (page !== undefined && !extracted.pdfPages?.some((span) => span.page === page)) {
     return 'No verified text is available for PDF page ' + page + '. Do not substitute another page.';
@@ -553,9 +553,9 @@ async function extractFile(
              same control-char cleanup the worker applies to parser output */
           result.text = cleanExtractedText(result.text);
           note = stillMissing.length
-            ? `Pages ${String(meta.pagesWithoutText)} remain image-only (OCR could not read them); ` +
+            ? `Pages ${String(meta.pagesWithoutText)} still lack readable body text (OCR could not read them); ` +
               `other scanned pages were transcribed with OCR (${ocr.engine}), verify critical values.`
-            : `This PDF has no embedded text layer; its pages were transcribed with OCR (${ocr.engine}). ` +
+            : `Pages without readable body text were transcribed with OCR (${ocr.engine}). ` +
               'OCR output may contain errors; verify figures and critical values against the source.';
         }
       }
@@ -566,7 +566,7 @@ async function extractFile(
             'Its content cannot be read from this tool. Tell the user, and ask them to upload the pages as images ' +
             '(photos or screenshots, which are read with vision) or a text-based PDF.';
         } else if (meta.pagesWithoutText) {
-          note = `Pages ${String(meta.pagesWithoutText)} have no text layer (scanned images); their content is not included.`;
+          note = `Pages ${String(meta.pagesWithoutText)} lack readable body text; their full content is not available.`;
         }
       }
       const text = normalizeText(result?.text);

@@ -211,7 +211,14 @@ test('PDF worker reads Chinese CMaps and inline scripts without mistaking short 
   const doc = new mupdf.PDFDocument();
   const pathToPdf = path.join(dir, 'exercise.pdf');
   try {
+    const raster = new mupdf.Pixmap(mupdf.ColorSpace.DeviceGray, [0, 0, 900, 1250], false);
+    raster.clear(255);
+    const image = new mupdf.Image(raster);
+    const imageRef = doc.addImage(image);
+    image.destroy();
+    raster.destroy();
     const resources = doc.addObject({
+      XObject: { Scan: imageRef },
       Font: {
         F1: doc.addSimpleFont(new mupdf.Font('Helvetica')),
         F2: doc.addCJKFont(new mupdf.Font('zh-Hans'), 'zh-Hans'),
@@ -225,15 +232,25 @@ test('PDF worker reads Chinese CMaps and inline scripts without mistaking short 
       // Image with a page number: unlike a short equation, this still needs OCR.
       'q 550 0 0 750 30 30 cm BI /W 1 /H 1 /CS /G /BPC 8 /F /AHx ID FF> EI Q ' +
         'BT /F1 12 Tf 40 20 Td (5) Tj ET',
+      // Header and footer are embedded, but the page body is raster-only.
+      'q 545 0 0 735 25 55 cm /Scan Do Q ' +
+        'BT /F1 12 Tf 33 810 Td (Thermal diffusion worksheet 7) Tj ET ' +
+        'BT /F1 12 Tf 33 25 Td (Department of Engineering) Tj ET',
+      // A small illustration is not proof that the readable page is a scan.
+      'q 150 0 0 180 25 450 cm /Scan Do Q ' +
+        'BT /F1 12 Tf 33 810 Td (A readable lesson with a diagram) Tj ET',
+      // A dominant raster with an embedded text layer over the body is readable.
+      'q 545 0 0 735 25 55 cm /Scan Do Q ' +
+        'BT /F1 12 Tf 33 600 Td (Embedded body text beneath the image layer) Tj ET',
     ]) {
       doc.insertPage(-1, doc.addPage([0, 0, 595, 842], 0, resources, content));
     }
     await fs.writeFile(pathToPdf, doc.saveToBuffer('compress').asUint8Array());
     const pdf = await extractText('application/pdf', pathToPdf);
-    assert.deepEqual(pdf.pages, ['电动机转速', 'P = I^{2}R', 'H_{2}O', '', '5']);
-    assert.deepEqual(pdf.pagesMissingText, [4, 5]);
+    assert.deepEqual(pdf.pages, ['电动机转速', 'P = I^{2}R', 'H_{2}O', '', '5', 'Thermal diffusion worksheet 7\n\nDepartment of Engineering', 'A readable lesson with a diagram', 'Embedded body text beneath the image layer']);
+    assert.deepEqual(pdf.pagesMissingText, [4, 5, 6]);
     assert.match(pdf.text, /\[Page 2\]\nP = I\^\{2\}R/);
-    assert.equal(pdf.meta.pagesWithoutText, '4,5');
+    assert.equal(pdf.meta.pagesWithoutText, '4,5,6');
     const encrypted = doc.saveToBuffer('encrypt=aes-256,user-password=test,owner-password=owner');
     await fs.writeFile(pathToPdf, encrypted.asUint8Array());
     await assert.rejects(extractText('application/pdf', pathToPdf), { code: 'ENCRYPTED' });

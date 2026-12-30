@@ -4,12 +4,13 @@
  * without a ToUnicode table. Never rasterize a page just to read its text.
  */
 import fs from 'node:fs/promises';
-import type { Document, Page, StructuredText } from 'mupdf';
+import type { Document, Page, Rect, StructuredText } from 'mupdf';
 import { parseError } from './text.js';
 
 const PDF_MAX_PAGES = 300;
 const PDF_PARSE_TIMEOUT_MS = 60_000;
 const MIN_CHARS_ON_IMAGE_PAGE = 20;
+const MAX_HEADER_FOOTER_CHARS = 240;
 
 export function formatPdfPages(pages: string[]): string {
   return pages
@@ -17,19 +18,37 @@ export function formatPdfPages(pages: string[]): string {
     .join('\n\n');
 }
 
-// Only sparse, non-empty pages need an image check: a page number on a
-// scan should not block OCR, but a short equation is valid embedded text.
-function hasImage(page: Page): boolean {
+// A scanned page may have an embedded header and footer but no actual body
+// text. Do not let those lines suppress OCR of a dominant raster body.
+// Inspect only text-light pages; dense text pages do not need image decoding.
+function imageNeedsText(page: Page, chars: number): boolean {
   const blocks = page.toStructuredText('preserve-images');
   try {
+    const pageBox = page.getBounds();
+    const pageArea = (pageBox[2] - pageBox[0]) * (pageBox[3] - pageBox[1]);
+    const lines: Rect[] = [];
+    const bodies: Rect[] = [];
     let found = false;
     blocks.walk({
-      onImageBlock(_box, _matrix, image) {
+      beginLine(box) {
+        lines.push(box);
+      },
+      onImageBlock(box, _matrix, image) {
         found = true;
+        const width = Math.max(0, Math.min(box[2], pageBox[2]) - Math.max(box[0], pageBox[0]));
+        const height = Math.max(0, Math.min(box[3], pageBox[3]) - Math.max(box[1], pageBox[1]));
+        // Exclude stretched backgrounds/tiles and small illustrated figures.
+        if (width * height >= pageArea * 0.65 && image.getWidth() >= 300 && image.getHeight() >= 300)
+          bodies.push(box);
         image.destroy();
       },
     });
-    return found;
+    if (chars < MIN_CHARS_ON_IMAGE_PAGE) return found;
+    return bodies.some((box) => !lines.some((line) => {
+      const x = (line[0] + line[2]) / 2;
+      const y = (line[1] + line[3]) / 2;
+      return x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3];
+    }));
   } finally {
     blocks.destroy();
   }
@@ -115,8 +134,9 @@ export async function extract(filepath: string) {
         } finally {
           text.destroy();
         }
-        const sparse = plain.replace(/\s+/g, '').length < MIN_CHARS_ON_IMAGE_PAGE;
-        if (!plain || (sparse && hasImage(page))) pagesMissingText.push(i + 1);
+        const chars = plain.replace(/\s+/g, '').length;
+        if (!plain || (chars < MAX_HEADER_FOOTER_CHARS && imageNeedsText(page, chars)))
+          pagesMissingText.push(i + 1);
       } finally {
         page.destroy();
       }
