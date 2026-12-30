@@ -181,10 +181,10 @@ export default function TasksPage() {
   return (
     <div className={directory.page} data-task-starters={showStarters || undefined}>
       <div className="flex flex-col" style={{ gap: "1.25rem" }}>
-        {!showStarters && <DirectoryHeader
+        <DirectoryHeader
           title={t({ en: 'Scheduled tasks', zh: '定时任务' })}
           action={createButton}
-        />}
+        />
 
         {banner ? (
           <Alert
@@ -231,7 +231,7 @@ export default function TasksPage() {
           <div className="flex flex-col" style={{ gap: 0, maxWidth: 560, width: "100%", marginInline: "auto" }}>
             <EmptyState
               size={showStarters ? 'page' : 'panel'}
-              headingLevel={showStarters ? 1 : 2}
+              headingLevel={2}
               icon={showStarters ? <CalendarCheckIcon size={46} /> : <ScheduledIcon size={24} />}
               title={t({ en: 'Plan a recurring task', zh: showStarters ? '安排任务' : '安排周期任务' })}
               description={showStarters
@@ -258,7 +258,6 @@ export default function TasksPage() {
                 </HeroButton>;
               })}
             </div>
-            {showStarters && <div className="flex items-center flex-wrap gap-4" style={{ marginTop: "1.25rem", justifyContent: "center" }}>{createButton}</div>}
           </div>
         ) : visibleTasks.length === 0 ? (
           <DirectoryEmpty

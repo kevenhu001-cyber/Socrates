@@ -803,6 +803,13 @@
   }
 }
 @media (max-width: 26em) {
+  .preference:has(.selectQuiet) .preferenceCopy {
+    flex-basis: 100%;
+  }
+  .preference:has(.selectQuiet) .preferenceControl {
+    margin-inline-start: 0;
+    inline-size: 100%;
+  }
   .preferenceControl:has(.segments),
   .segments {
     inline-size: 100%;

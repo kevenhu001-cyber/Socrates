@@ -178,8 +178,24 @@ if [[ "$*" == *"status.topodrive.top"* ]]; then
   exit 0
 fi
 if [[ "$*" == *"topodrive.top"* && "$*" != *"app.topodrive.top"* && "$*" != *"status.topodrive.top"* ]]; then
-  # The marketing-site gate reads the published pages back from the origin and
-  # greps them for a marker. Serve every marker the five site checks look for.
+  # The experimental routes must read the fixture's published files, not
+  # fabricated success markers. A missing copy must fail the health gate.
+  if [[ "$*" == *"https://topodrive.top/test/zh/"* ]]; then
+    published="$SITE_WEB_ROOT/test/zh/index.html"
+  elif [[ "$*" == *"https://topodrive.top/test/"* ]]; then
+    published="$SITE_WEB_ROOT/test/index.html"
+  else
+    published=""
+  fi
+  if [[ -n "$published" ]]; then
+    if [[ "$*" == *"-w"* ]]; then
+      if [[ -f "$published" ]]; then printf '200'; else printf '404'; fi
+    elif [[ -f "$published" ]]; then
+      cat "$published"
+    fi
+    exit 0
+  fi
+  # Existing top-level and research checks use the original fixture markers.
   if [[ "$*" == *"-w"* ]]; then
     printf '200'
   else
@@ -570,7 +586,7 @@ grep -q 'another Socrates deploy is already in progress' "$lock_base/output.log"
 # state file came out as `"worktreeDirtyFiles": 0` followed by a bare `0,`,
 # which no JSON parser accepts.
 site_state_base=$(make_fixture site-only-state)
-mkdir -p "$site_state_base/site/zh" "$site_state_base/site/media/downloads"
+mkdir -p "$site_state_base/site/zh" "$site_state_base/site/media/downloads" "$site_state_base/site/test/zh"
 cat > "$site_state_base/site/index.html" <<'HTML'
 <!doctype html>
 <html lang="en"><head><title>Socrates</title></head>
@@ -583,6 +599,8 @@ printf '<a href="/media/downloads/fixture.apk" download>Download</a>\n' > "$site
 cp "$site_state_base/site/download.html" "$site_state_base/site/zh/download.html"
 printf 'APK fixture\n' > "$site_state_base/site/media/downloads/fixture.apk"
 printf '/* fixture */\n' > "$site_state_base/site/inner.css"
+printf '<html><h1>The AI tutor that asks</h1></html>\n' > "$site_state_base/site/test/index.html"
+printf '<html lang="zh"><h1>先提问</h1></html>\n' > "$site_state_base/site/test/zh/index.html"
 # Ignore everything so the fixture worktree reads as clean. The dirty-file
 # count is only zero there, and only a zero count took the broken fallback
 # branch (`grep -c` exits 1 on a zero count, and `|| echo 0` appended a
@@ -594,9 +612,9 @@ if ! jq -e '.lastSuccessfulSiteDeploy.worktreeDirtyFiles == 0' "$site_state_base
   cat "$site_state_base/deploy-state.site.json" >&2
   exit 1
 fi
-jq -e '.lastSuccessfulSiteDeploy.htmlPages == 6' "$site_state_base/deploy-state.site.json" >/dev/null
+jq -e '.lastSuccessfulSiteDeploy.htmlPages == 8' "$site_state_base/deploy-state.site.json" >/dev/null
 test ! -e "$site_state_base/site-root/.previous"
-for file in download.html zh/download.html media/downloads/fixture.apk; do
+for file in download.html zh/download.html media/downloads/fixture.apk test/index.html test/zh/index.html; do
   cmp "$site_state_base/site/$file" "$site_state_base/site-root/$file"
 done
 

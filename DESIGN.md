@@ -23,8 +23,8 @@ group.
 `frontend-next/app/heroui.css` is the only global HeroUI theme customization.
 It keeps HeroUI's semantic model while recalibrating the neutral ramp for the
 product's true-black dark canvas and quiet paper-like light canvas, and appends
-the bundled Chinese fallback to the system font stack. Saturated accent and
-status colors remain HeroUI's own unless a future ADR changes them. Any further
+the bundled Chinese fallback to the system font stack. The product accent is neutral and inverts with the canvas; status colors retain
+their semantic hue and links retain a distinct readable link color. Any further
 global customization belongs in that file, uses HeroUI tokens or exposed
 component custom properties, and must work in both schemes.
 
@@ -77,10 +77,14 @@ on phones. All rows share a full-width hit area and matching icon alignment.
 
 - **Chat.** Share one reading measure across the transcript and composer. The
   empty first run centers the greeting and composer without competing prompt or
-  recommendation chrome. Align user messages to the end on the reference
-  accent-tinted bubble (`#e8f3fe` light / `#173e76` dark), and set assistant
+  recommendation chrome. Align user messages to the end on the neutral
+  HeroUI default surface, and set assistant
   prose directly on the canvas. Keep inline figures,
   sources, documents and interactive results in their reading position.
+  Tool actions use readable 14px text with subordinate 12px timing metadata.
+  Generated file rows use a compact 52px baseline: keep the filename, file-kind
+  glyph and download/preview controls; do not repeat its extension as metadata.
+  Code uses 14px text with 22px line height, with the toolbar on the same surface.
 - **Composer.** Treat the composer as one field with one visual owner. Keep
   attachment, model, dictation and send controls available as their state
   permits. Stack the editor above its controls on phones and for multiline
@@ -92,7 +96,12 @@ on phones. All rows share a full-width hit area and matching icon alignment.
   keyboard and touch users. Give the mobile drawer its own scrollable history
   area.
 - **Settings and workspaces.** Use stable headings, quiet row directories,
-  hairline grouping and a readable content measure. Follow the shared directory
+  hairline grouping and a readable content measure. Directory titles live in
+  the page content (24px/28px) rather than moving into the shared phone chrome.
+  Search and creation controls sit in or immediately below the page header.
+  The top application bar is reserved for navigation and chat controls.
+  Use a tonal fill for selection at rest; keyboard focus and forced colors
+  keep a visible outline. Follow the shared directory
   frame for search, filters and empty states. Preserve drafts, focus and scroll
   context when a workflow changes views.
 - **Menus and overlays.** Prefer direct HeroUI Dropdown, Popover, Modal, Drawer,

@@ -89,7 +89,7 @@
     --surface-tertiary: #e8e8e8;
     --overlay: #ffffff;
     --muted: #5d5d5d;
-    --field-placeholder: #8f8f8f;
+    --field-placeholder: #707070;
     --default: #f3f3f3;
     --default-foreground: #0d0d0d;
     --field-background: #ffffff;
@@ -98,7 +98,7 @@
     --field-border: rgb(0 0 0 / 15%);
     --border: rgb(0 0 0 / 10%);
     --separator: rgb(0 0 0 / 5%);
-    --accent: #0285ff;
+    --accent: #212121;
     --accent-foreground: #ffffff;
     --success: #008635;
     --success-foreground: #ffffff;
@@ -107,7 +107,7 @@
     --danger: #e02e2a;
     --danger-foreground: #ffffff;
     --focus: var(--muted);
-    --link: #0285ff;
+    --link: #0966c2;
     --radius-sm: 4px;
     --radius-md: 6px;
     --radius-lg: 8px;
@@ -139,8 +139,8 @@
     --segment: #414141;
     --border: rgb(255 255 255 / 15%);
     --separator: rgb(255 255 255 / 5%);
-    --accent: #0285ff;
-    --accent-foreground: #ffffff;
+    --accent: #f5f5f5;
+    --accent-foreground: #212121;
     --success: #40c977;
     --success-foreground: #212121;
     --warning: #ff9e6c;
@@ -262,7 +262,7 @@
   }
 
   :is(.button--sm, .toggle-button--sm) {
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
 
   :is(.button, .toggle-button):not(

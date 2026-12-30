@@ -391,6 +391,9 @@ function PdfPageFrame({
           }
         }}
         className={styles.frame}
+        role="region"
+        aria-label={t({ en: 'PDF page', zh: 'PDF 页面' })}
+        tabIndex={0}
         aria-busy={busy}
       >
         {busy && (

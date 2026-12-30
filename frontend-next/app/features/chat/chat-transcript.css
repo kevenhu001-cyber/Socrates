@@ -134,16 +134,10 @@
   padding: 0.625rem 1rem;
   line-height: 1.625;
   border-radius: 22px;
-  /* Reference accent-tinted user bubble (light #e8f3fe, dark #173e76). */
-  background: #e8f3fe;
-  color: #0c274a;
+  background: var(--default);
+  color: var(--default-foreground);
   font-size: 1rem;
   white-space: pre-wrap;
-}
-
-:global([data-theme='dark']) .userMessage {
-  background: rgb(23 62 118);
-  color: rgb(246 250 254);
 }
 
 /* Ignore Markdown's inter-block whitespace while preserving typed line breaks. */
@@ -356,7 +350,7 @@
 /* Transcript markdown: H2 20/28 at 600, 16/26 body
    headings below it, lists 26px from the reading edge with no marker dimming. */
 .markdown :where(h1, h2, h3, h4, h5, h6) {
-  margin-block: 1rem 0;
+  margin-block: 1.25rem 0.375rem;
   color: var(--foreground);
   font-weight: 600;
   letter-spacing: normal;
@@ -509,7 +503,7 @@
   height: 0;
   margin-block: 1.75rem;
   border: 0;
-  border-top: 1px solid var(--focus);
+  border-top: 1px solid var(--separator);
 }
 .markdown hr + * {
   margin-block-start: 0;
@@ -1319,7 +1313,7 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1.375;

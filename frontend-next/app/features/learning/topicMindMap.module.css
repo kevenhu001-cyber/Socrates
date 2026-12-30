@@ -124,8 +124,7 @@
 
 .branch[aria-current='true'] {
   background: var(--default);
-  outline: 1px solid var(--muted);
-  outline-offset: -1px;
+  border-color: transparent;
 }
 
 .branch:focus-visible,

@@ -34,7 +34,7 @@
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: normal;
   line-height: 1.4;
 }
 .desktopToolsList .menuGroupLabel:first-child,
@@ -152,13 +152,18 @@
   padding-inline: 0.75rem;
 }
 .modelDrawerBody .modelChoices + .modelManageRow {
-  border-block-start: 1px solid var(--border);
-  border-radius: 0;
+  margin-block-start: 0.25rem;
 }
 .modelDrawerBody .modelManageRow,
 .modelDrawerBody .modelMenuTrail {
   font-size: 0.875rem;
   font-weight: 400;
+}
+.modelSettingsPanel .modelManageRow[data-picker-choice] {
+  color: var(--picker-ink);
+}
+.modelSettingsPanel .modelManageRow:not([data-picker-choice]) {
+  color: var(--picker-muted);
 }
 .modelDrawerBody > button {
   flex: none;
@@ -307,8 +312,8 @@
    drop the horizontal padding so "Balanced" fits without ellipsis. */
 .effortGroup button {
   min-width: 0;
-  padding-inline: 0.25rem;
-  font-size: 0.8125rem;
+  padding-inline: 0.125rem;
+  font-size: 0.875rem;
 }
 .modelIdentity > svg:last-child {
   color: var(--picker-muted);
@@ -374,7 +379,7 @@
 /* Tools menu: compact desktop command surface / phone-width sheet. */
 .composerMenu.toolsMenu {
   container: tools / inline-size;
-  max-height: min(var(--tool-menu-available, 23.625rem), 23.625rem);
+  max-height: min(var(--tool-menu-available, 64dvh), 30rem);
 }
 .composerMenu.toolsMenu :is([role='group'], [data-slot='menu-section']) {
   inline-size: 100%;

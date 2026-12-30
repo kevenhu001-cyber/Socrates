@@ -70,33 +70,6 @@
   color: var(--muted);
 }
 
-.searchDock {
-  display: none;
-}
-
-.searchPill {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: var(--sc-control-touch);
-  padding-inline: 1rem;
-  border: 0;
-  border-radius: 999px;
-  background: var(--default);
-  color: var(--muted);
-  font: inherit;
-  font-size: 1rem;
-  cursor: pointer;
-}
-
-.searchPill svg {
-  position: absolute;
-  inset-inline-start: 1.1rem;
-  color: var(--foreground);
-}
-
 @media (hover: hover) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .chevron {
     transition: translate 150ms var(--ease-out);
@@ -134,15 +107,6 @@
     padding: 1rem var(--sc-view-gutter) 1rem;
   }
 
-  .heading {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   .list {
     margin-block-start: 0;
   }
@@ -156,9 +120,4 @@
     display: none;
   }
 
-  .searchDock {
-    display: block;
-    margin-block-start: auto;
-    padding-block-start: 1rem;
-  }
 }

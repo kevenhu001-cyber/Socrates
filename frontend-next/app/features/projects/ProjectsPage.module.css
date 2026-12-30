@@ -1,34 +1,3 @@
-.indexHeader {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 2.25rem;
-  padding-block-end: 13px;
-}
-
-.titleGroup {
-  display: flex;
-  flex: 999 1 max-content;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  min-width: 0;
-  min-height: 36px;
-}
-
-.title {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: 36px;
-  margin: 0;
-  color: var(--foreground);
-  font-size: 1.5rem;
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-}
-
 .subtitle {
   color: var(--muted);
   font-size: 1rem;
@@ -48,32 +17,6 @@
   inline-size: 15rem;
   max-inline-size: 15rem;
   margin-inline-start: auto;
-}
-
-.mobileTopbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  min-width: 0;
-  height: 36px;
-}
-
-.mobileTitle {
-  display: flex;
-  align-items: center;
-  margin: 0;
-  min-width: 0;
-  min-height: 36px;
-  color: var(--foreground);
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 28px;
-}
-
-.mobileSearch {
-  padding-block-end: 13px;
 }
 
 .tableHeader,
@@ -275,13 +218,12 @@
 }
 
 @media (max-width: 47.999em) {
-  .page.page {
-    padding: 12px 20px var(--sc-page-bottom);
+  .headerActions {
+    width: 100%;
+    gap: 0.5rem;
   }
-
-  .mobileTopbar {
-    height: var(--sc-control-touch);
-    padding-inline-end: 4px;
+  .headerActions > [role='search'] {
+    flex: 1;
   }
 
   .headerSearch {
@@ -293,11 +235,6 @@
   .page input[type='search'] {
     font-size: 1rem;
     line-height: 1.5;
-  }
-
-  .title {
-    font-size: 1.125rem;
-    line-height: 28px;
   }
 
   .tableHeader,

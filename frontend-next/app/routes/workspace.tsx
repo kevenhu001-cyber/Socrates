@@ -588,8 +588,6 @@ export default function Workspace() {
   const accountTheme = account.data?.preferences?.theme;
   const activeThread = location.pathname.startsWith('/chat/');
   const homePage = location.pathname === '/';
-  const pluginsPage = location.pathname === '/plugins';
-  const projectsIndexPage = location.pathname === '/projects';
   const morePage = location.pathname === '/more';
 
   const settingsPage =
@@ -683,10 +681,7 @@ export default function Workspace() {
             </IconButton>
             <MobileHeaderContent
               showSlot={
-                activeThread ||
-                pluginsPage ||
-                projectsIndexPage ||
-                Boolean(account.data && homePage)
+                activeThread || Boolean(account.data && homePage)
               }
               account={account.data}
               pending={account.isPending}

@@ -1,3 +1,4 @@
+import { resolveModelCapability } from '../../../lib/modelCapabilities.js';
 import type { ProviderMessage } from '../../../lib/providerMessageSchema.js';
 
 /*
@@ -103,4 +104,14 @@ export function inferAutoReasoningEffort(input: {
     return 'low';
   }
   return undefined;
+}
+
+/** Use the same effective effort in every chat transport's outbound prompt. */
+export function resolvePromptReasoningEffort(
+  model: string,
+  effort?: 'none' | 'low' | 'medium' | 'high',
+): 'low' | 'medium' | 'high' | undefined {
+  if (resolveModelCapability(model).thinking === 'not_applicable' || effort === 'none')
+    return undefined;
+  return effort ?? 'medium';
 }

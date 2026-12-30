@@ -223,7 +223,7 @@ function FileTile({ file, alt }: { file: ConversationFile; alt?: string }) {
   const onOpen = useOpenFile(file);
   const { entry } = file;
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const { Icon, metadata, color } = filePresentation(entry, t);
+  const { Icon, metadata, compactMetadata, color } = filePresentation(entry, t);
   const image = isImageEntry(entry) && status !== 'error';
   const previewable =
     (file.generated ? getExecutionPreviewKind(entry) : getPreviewKind(entry)) !== 'unsupported';
@@ -246,7 +246,7 @@ function FileTile({ file, alt }: { file: ConversationFile; alt?: string }) {
     />
   ) : (
     <OutcomeHeading icon={Icon} color={color} title={entry.name}>
-      {metadata}
+      {file.generated ? compactMetadata : metadata}
     </OutcomeHeading>
   );
   return (
