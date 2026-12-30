@@ -539,12 +539,10 @@
 @keyframes stream-caret-pulse {
   0%,
   100% {
-    opacity: 0.72;
-    transform: scale(1);
+    opacity: 0.75;
   }
   50% {
     opacity: 0.3;
-    transform: scale(0.85);
   }
 }
 
@@ -558,18 +556,19 @@
     translate: 0 0;
   }
 }
+/* The typing caret is a text-high bar, not a status dot: it sits on the
+   baseline right where the next character lands while streamPaint meters
+   the reveal. */
 .message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after {
   content: '';
   display: inline-block;
-  vertical-align: middle;
-  width: 0.42em;
-  height: 0.42em;
-  margin-inline-start: 0.28em;
-  margin-block-start: -0.12em;
-  border-radius: 50%;
+  vertical-align: -0.12em;
+  width: 2px;
+  height: 0.95em;
+  margin-inline-start: 0.12em;
+  border-radius: 1px;
   background: currentColor;
   opacity: 0;
-  transform-origin: center;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after {
@@ -579,7 +578,7 @@
 .message[data-author='assistant']
   .markdown[aria-busy='true']
   > :is(p, h1, h2, h3):last-child::after {
-  opacity: 0.6;
+  opacity: 0.75;
 }
 .markdown :is(pre, .tableScroll, :global(.katex-display)) {
   max-width: 100%;

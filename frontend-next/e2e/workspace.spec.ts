@@ -10416,7 +10416,11 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
       await expect(async () => {
         const bounds = (await inline.boundingBox())!;
         const preceding = (await heading.boundingBox())!;
-        if (width === 390) expect(bounds.width).toBeCloseTo(width - 32, 0);
+        /* Same column as the surrounding paragraphs: identical x and width.
+           The phone column discounts the scrollbar gutter that
+           `scrollbar-gutter: stable both-edges` reserves, so the width cannot
+           be hardcoded to viewport - 2 * view-gutter. */
+        expect(bounds.x).toBeCloseTo(preceding.x, 0);
         expect(bounds.width).toBeCloseTo(preceding.width, 0);
         expect(bounds.y).toBeGreaterThan(preceding.y + preceding.height);
         expect(bounds.y + bounds.height).toBeLessThan((await after.boundingBox())!.y);

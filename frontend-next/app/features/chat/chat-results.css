@@ -2229,8 +2229,9 @@
   opacity: 0;
   transition: opacity 200ms var(--ease-out);
 }
-/* Keep authored SVG labels near their intended size in wide transcripts. */
-.inlineResult .liveFigure .drawing {
+/* Keep authored SVG labels near their intended size in wide transcripts.
+   LiveFigure measures each drawing so its labels land at reading size. */
+.liveFigure .drawing {
   max-inline-size: var(--drawing-measure, 100%);
 }
 .surfacePanelWidget .liveFigure .drawing {

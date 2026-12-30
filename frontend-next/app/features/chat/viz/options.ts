@@ -358,6 +358,17 @@ function chartTooltipBase(colors: VizColors, fontFamily: string): ChartOption {
   };
 }
 
+/* The hover crosshair borrows the muted rung and drops the default value
+   badge — the tooltip already reads out the axis value, so a second label
+   pinned to the axis only duplicated it. */
+function axisPointerOptions(colors: VizColors): ChartOption {
+  return {
+    snap: true,
+    lineStyle: { color: colors.muted, width: 1 },
+    label: { show: false },
+  };
+}
+
 function functionChartOption(
   spec: VizSpec,
   colors: VizColors,
@@ -397,6 +408,7 @@ function functionChartOption(
     color: normalized.series.map((item, index) => colorFor(item.role, index, colors)),
     tooltip: {
       trigger: 'axis',
+      axisPointer: axisPointerOptions(colors),
       valueFormatter: (value: unknown) =>
         typeof value === 'number' && Number.isFinite(value)
           ? String(Number(value.toPrecision(5)))
@@ -862,7 +874,7 @@ function cartesianChartOption(
     color: seriesInput.map((item, index) => colorFor(item.role, index, colors)),
     tooltip: {
       trigger: 'axis',
-      ...(x && { axisPointer: { snap: true } }),
+      ...(x && { axisPointer: axisPointerOptions(colors) }),
       valueFormatter,
       ...tooltipBase,
     },

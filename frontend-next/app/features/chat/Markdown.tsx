@@ -828,9 +828,9 @@ export default function Markdown({ assistant }: Readonly<{ assistant: boolean }>
       plugins = [...plugins, [remarkRedundantSourceList, retrievedSourceKeys]];
     return plugins;
   }, [assistant, part, wantsMath, streaming, prepare, retrievedSourceKeys]);
-  /* Streaming is coalesced per frame upstream in streamPaint; a newly created
-     prose block gets one short entrance fade from CSS instead of a repeated
-     opacity pulse that would flicker as text appends. */
+  /* Streaming is metered character-by-character upstream in streamPaint; a
+     newly created prose block gets one short entrance fade from CSS instead
+     of a repeated opacity pulse that would flicker as text appends. */
   return (
     <MarkdownTextPrimitive
       className={styles.markdown}

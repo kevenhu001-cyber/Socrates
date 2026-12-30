@@ -642,10 +642,31 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
     : '';
   /* Content-sized frame: report the document height so the parent can size
      the iframe to the widget instead of a fixed tall stage. The SVG case
-     centers in a fixed stage and does not report. */
+     reports its own aspect ratio — the drawing then stands at its natural
+     proportions rather than letterboxing inside a fixed-height stage. */
   const sizer =
     template === 'svg_illustration'
-      ? ''
+      ? `<script>(function(){
+      function aspect() {
+        var svg = document.querySelector("svg");
+        if (!svg) return 0;
+        var box = svg.viewBox && svg.viewBox.baseVal;
+        function units(name) {
+          var raw = svg.getAttribute(name) || "";
+          return /%$/.test(raw) ? 0 : parseFloat(raw) || 0;
+        }
+        var w = (box && box.width) || units("width");
+        var h = (box && box.height) || units("height");
+        return w > 0 && h > 0 ? h / w : 0;
+      }
+      function report() {
+        var ratio = aspect();
+        if (ratio > 0)
+          parent.postMessage({type:"socrates-viz-size",height:Math.max(1,Math.round(window.innerWidth*ratio))},"*");
+      }
+      addEventListener("load", report);
+      if (window.ResizeObserver) new ResizeObserver(report).observe(document.documentElement);
+    })()</script>`
       : `<script>(function(){
       function report(type) {
         var height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
@@ -793,7 +814,7 @@ function SandboxedArt({ spec }: Readonly<{ spec: VizSpec }>) {
           data-render-pending={pending || undefined}
           aria-hidden={pending || undefined}
           tabIndex={pending ? -1 : undefined}
-          style={height && !isSvg ? { height } : undefined}
+          style={height ? { height } : undefined}
         />
         {pending && !error && (
           <FigureStatus className={styles.chartStageStatus}>
