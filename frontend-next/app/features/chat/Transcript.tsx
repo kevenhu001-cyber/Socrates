@@ -93,6 +93,7 @@ import {
 import { hasScaffoldMarkup } from '@socrates/core/learn';
 import type { JsonValue } from '@socrates/contracts';
 import { useCopyFeedback } from '../../lib/clipboard';
+import { toast } from '../../ui/toast';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { useMotionSuppressed } from '../../lib/motionPreference';
 import { toolMark, toolMarkIsMono } from '../plugins/connectorMarks';
@@ -2083,7 +2084,18 @@ function useReadAloud(text: string) {
       setPlaying(false);
     };
     utterance.onend = settle;
-    utterance.onerror = settle;
+    utterance.onerror = (event) => {
+      if (activeReading?.utterance !== utterance) return;
+      settle();
+      if (event.error === 'canceled' || event.error === 'interrupted') return;
+      toast({
+        tone: 'error',
+        message: t({
+          en: 'Read aloud is unavailable. Check your device speech settings and try again.',
+          zh: '暂时无法朗读，请检查设备语音设置后重试。',
+        }),
+      });
+    };
     activeReading = { utterance, settle };
     ownUtterance.current = utterance;
     setPlaying(true);

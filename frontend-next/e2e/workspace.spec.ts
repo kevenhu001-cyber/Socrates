@@ -5159,6 +5159,32 @@ test('chat header and settled actions stay aligned through quick changes', async
     if (!localStorage.getItem('mantine-color-scheme-value'))
       localStorage.setItem('mantine-color-scheme-value', 'dark');
   });
+  // CI's headless browser exposes speechSynthesis but has no installed voices.
+  // Exercise the platform error and successful retry without assuming audio hardware.
+  await page.addInitScript(() => {
+    let attempts = 0;
+    let active: SpeechSynthesisUtterance | undefined;
+    window.speechSynthesis.speak = (utterance) => {
+      active = utterance;
+      if (++attempts === 1) {
+        queueMicrotask(() =>
+          utterance.dispatchEvent(new SpeechSynthesisErrorEvent('error', {
+            error: 'synthesis-failed',
+            utterance,
+          })),
+        );
+      }
+    };
+    window.speechSynthesis.cancel = () => {
+      if (active) {
+        active.dispatchEvent(new SpeechSynthesisErrorEvent('error', {
+          error: 'canceled',
+          utterance: active,
+        }));
+        active = undefined;
+      }
+    };
+  });
   const { errors, shareVisibility } = await fixture(page);
   const richText = [
     '导数衡量函数在某一点附近变化的快慢。对于 $f(x)=x^2$，导数是 $f′(x)=2x$。',
@@ -5245,10 +5271,10 @@ test('chat header and settled actions stay aligned through quick changes', async
   const bottom = assistant.locator('[data-turn-actions]');
   await expect(bottom.getByRole('button', { name: 'Copy message' })).toBeVisible();
   const moreAction = bottom.getByRole('button', { name: 'More actions' });
-  /* The settled row keeps only copy, feedback and overflow in the persistent
-     hierarchy. Lower-frequency speech and sharing live in that overflow. */
-  await expect(bottom.getByRole('button', { name: 'Share conversation' })).toHaveCount(0);
-  await expect(bottom.getByRole('button', { name: 'Read aloud' })).toHaveCount(0);
+  const shareAction = bottom.getByRole('button', { name: 'Share conversation' });
+  const readAction = bottom.getByRole('button', { name: 'Read aloud' });
+  await expect(shareAction).toBeVisible();
+  await expect(readAction).toBeVisible();
   await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
   await expect(bottom).toBeVisible();
@@ -5286,17 +5312,17 @@ test('chat header and settled actions stay aligned through quick changes', async
   const replyMenu = page.getByRole('menu', { name: 'More actions' });
   await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
   await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeVisible();
-  const readItem = replyMenu.getByRole('menuitem', { name: 'Read aloud' });
-  const shareItem = replyMenu.getByRole('menuitem', { name: 'Share conversation' });
-  await expect(readItem).toBeVisible();
-  await expect(shareItem).toBeVisible();
-  await readItem.click();
+  await page.keyboard.press('Escape');
+  await expect(moreAction).toBeFocused();
+  await readAction.click();
+  await expect(page.getByText(/Read aloud is unavailable/)).toBeVisible();
+  await expect(readAction).toBeVisible();
+  await readAction.click();
   const stopReading = bottom.getByRole('button', { name: 'Stop reading' });
   await expect(stopReading).toBeVisible();
   await stopReading.click();
   await expect(stopReading).toHaveCount(0);
-  await moreAction.click();
-  await shareItem.click();
+  await shareAction.click();
   const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
   await expect(shareDialog).toBeVisible();
   expect(shareVisibility()).toBeNull();
@@ -5525,22 +5551,34 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
     await input.fill('Draft');
     const form = page.locator('[data-composer-root]');
     await expect
-      .poll(() => form.evaluate((element) => element.getAnimations({ subtree: true }).length))
+      .poll(() =>
+        form.evaluate((element) =>
+          element.getAnimations({ subtree: true }).filter(
+            (animation) => animation.playState === 'running' || animation.pending,
+          ).length,
+        ),
+      )
       .toBe(0);
     const initial = await form.boundingBox();
+    await input.evaluate((element) => element.setAttribute('data-editor-continuity', 'true'));
     for (const name of ['Tutor', 'Chat']) {
       if (width > 768) {
         await page.getByRole('button', { name: 'More', exact: true }).click();
       }
-      /* The phone switches inline and the desktop also supports the More menu. */
+      /* The desktop uses the More menu; the phone switches in the model picker. */
       let option: Locator;
       const inlineMode = page.getByRole('radiogroup', { name: 'Conversation mode' });
       if (width > 768) {
         option = page.getByRole('menuitemradio', { name, exact: true });
       } else {
+        await page.getByRole('button', { name: /Model selection:/ }).click();
         option = inlineMode.getByRole('radio', { name, exact: true });
       }
       await option.click();
+      if (width <= 768) {
+        await expect(option).toBeChecked();
+        await page.keyboard.press('Escape');
+      }
       if (name === 'Tutor') {
         if (width > 768) {
           /* The pseudo-elements can finish before a polled getAnimations()
@@ -5572,10 +5610,14 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
         ).toBeVisible();
       } else {
         await expect(
-          page.getByRole('heading', { name: /What would you like to talk about\?/ }),
+          page.getByRole('heading', { name: /What's on your mind today\?/ }),
         ).toBeVisible();
       }
-      await expect(inlineMode.getByRole('radio', { name, exact: true })).toBeChecked();
+      if (width > 768) {
+        await page.getByRole('button', { name: 'More', exact: true }).click();
+        await expect(option).toBeChecked();
+        await page.keyboard.press('Escape');
+      }
       await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
       // Inspect the live nodes after the transition layer has gone away.
       // Waiting for visibility alone would miss a second fade from opacity 0.
@@ -5591,6 +5633,7 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
       );
       expect(replay.filter((animation) => /greeting-in|chip-slot-in/.test(animation))).toEqual([]);
       await expect(input).toHaveValue('Draft');
+      await expect(input).toHaveAttribute('data-editor-continuity', 'true');
       if (width > 768)
         await expect(page.getByRole('link', { name: 'Learning', exact: true })).toBeVisible();
     }
@@ -5678,6 +5721,13 @@ test('pressing navigation and composer controls keeps their hit boxes stationary
     expect(await control.boundingBox()).toEqual(before);
     await page.mouse.move(1, 1);
     await page.mouse.up();
+    if (control === tools) {
+      // The menu opens on pointer down, so release and dismiss it before testing the rail.
+      await expect(tools).toHaveAttribute('aria-expanded', 'true');
+      await page.keyboard.press('Escape');
+      await expect(tools).toHaveAttribute('aria-expanded', 'false');
+      await expect(tools).toBeFocused();
+    }
   }
   await library.click();
   await expect(library).toHaveAttribute('aria-current', 'page');
