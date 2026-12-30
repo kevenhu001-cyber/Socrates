@@ -288,20 +288,6 @@ test('model-authored UI transactions validate revisions, remove subtrees and rol
   assert.deepEqual(f.ctl.registerSources([{ url: 'https://example.test/late' }]), []);
 });
 
-test('invalid OpenUI source patches are rejected atomically without changing the revision', () => {
-  const f = fixture();
-  const node = { id: 'app', type: 'openui', source: 'root = Col([Calculator("Calculator")])' };
-  f.ctl.toolResult('ui', true, { version: 1, nodes: [node] });
-  const before = f.runtime();
-  const result = f.ctl.patchUi({
-    surfaceId: 'ui',
-    revision: 0,
-    operations: [{ op: 'patch', nodeId: 'app', props: { source: 'root = Col([Button("=")])' } }],
-  });
-  assert.equal(result.ok, false);
-  assert.match(result.error, /explicit action/);
-  assert.deepEqual(f.runtime(), before);
-});
 
 test('streamed demonstration nodes are normalized before the live preview', () => {
   const f = fixture();

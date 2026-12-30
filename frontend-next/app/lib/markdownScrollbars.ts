@@ -5,7 +5,7 @@
    that attribute while scroll events arrive and clears it shortly after they
    stop. Scroll events do not bubble, so the listener must run in the capture
    phase to see them — one delegated listener covers every markdown surface
-   (chat transcript, rich text, OpenUI blocks, library file preview).
+   (chat transcript, rich text, library file preview).
 
    The matcher stays structural (element names, global KaTeX classes and the
    markdown-table slot) so this module carries no CSS-module import and the

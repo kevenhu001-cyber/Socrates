@@ -651,7 +651,7 @@ function ModelPicker({
       }}
       onShowEffort={() => show('effort')}
       onClose={() => toggle(false)}
-      showMode={header}
+      showMode={header || (composer && mobile && !docked)}
     />
   ) : (
     <EffortViewPanel

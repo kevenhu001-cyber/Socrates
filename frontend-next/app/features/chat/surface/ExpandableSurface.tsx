@@ -10,7 +10,7 @@ import { useLanguage } from '../../../lib/language';
 import { CollapseIcon, ExpandIcon } from '../../../ui/icons';
 import styles from '../chat.module.css';
 
-// Nested OpenUI blocks can be inside an already expanded parent surface.
+// Nested surfaces can be inside an already expanded parent surface.
 export const ExpandedSurfaceContext = createContext(false);
 
 type SectionProps = Omit<ComponentPropsWithoutRef<'section'>, 'children' | 'className' | 'role'>;

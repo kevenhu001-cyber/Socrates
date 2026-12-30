@@ -50,7 +50,6 @@ import { SurfaceStepper } from '../app/features/chat/surface/SurfaceNumberInput'
 import SurfaceSlider from '../app/features/chat/surface/SurfaceSlider';
 import chat from '../app/features/chat/chat.module.css';
 import { LiveSessionPin } from '../app/features/chat/surface/LiveSessionPin';
-import OpenUiView from '../app/features/chat/surface/openui/OpenUiView';
 import Surface from '../app/features/chat/surface/Surface';
 
 const meta = { title: 'Socrates/Component catalog' } satisfies Meta;
@@ -443,53 +442,6 @@ function StudyControlsExample() {
 }
 
 export const StudyControls: Story = { render: () => <StudyControlsExample /> };
-
-const mediaCard = (image: string, name: string, score: string, place: string, notes: string) =>
-  `Col([Image("https://picsum.photos/seed/${image}/640/640","${name}"),` +
-  `Row([Title("${name}","sm"),Badge("${score}","warning")]),` +
-  `Caption("${place}"),Caption("${notes}")])`;
-
-export const OpenUiMediaCarousel: Story = {
-  render: () => {
-    const fixture = `root = Carousel([${[
-      mediaCard(
-        'pizza1',
-        'Little Nona',
-        '9.2',
-        'Italian · North Beach',
-        'Wood-fired pies and a quiet patio.',
-      ),
-      mediaCard(
-        'pizza2',
-        'Golden Slice',
-        '9.0',
-        'Pizza · Mission',
-        'Thin crust, late hours, natural wine.',
-      ),
-      mediaCard(
-        'pizza3',
-        "Tony's Pizza Napoletana",
-        '8.8',
-        'Pizza · North Beach',
-        'Classic Neapolitan since 2009.',
-      ),
-      mediaCard(
-        'pizza4',
-        'Del Popolo',
-        '8.7',
-        'Pizza · Nob Hill',
-        'Mobile oven turned brick and mortar.',
-      ),
-    ].join(',')}])`;
-    const params = new URLSearchParams(window.location.search);
-    const source = params.get('openui') ?? fixture;
-    return (
-      <div style={{ maxWidth: '48rem', marginInline: 'auto', width: '100%' }}>
-        <OpenUiView source={source} />
-      </div>
-    );
-  },
-};
 
 const entityFixture = JSON.stringify({
   version: 1,

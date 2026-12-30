@@ -221,49 +221,7 @@ export function learningUiIssues(input) {
   return issues;
 }
 
-/**
- * OpenUI component names that only exist because the model wanted a learning
- * card. They are not in the OpenUI catalog, so every call fails — but the
- * failure must be repaired with the learning contract, not chart advice.
- * Names are compared without separators, so `QuestionCard` and
- * `question-card` both match.
- */
-export const LEARNING_UI_MISUSE_COMPONENTS = [
-  'quiz',
-  'quizcard',
-  'question',
-  'questioncard',
-  'knowledgecard',
-  'mcq',
-  'multiplechoice',
-  'multiplechoicequestion',
-  'questionanswer',
-];
-
-/** The learning component names an OpenUI inspection complained about. */
-export function openUiLearningMisuse(issues) {
-  const found = new Set();
-  for (const issue of Array.isArray(issues) ? issues : []) {
-    if (typeof issue !== 'string') continue;
-    let name = null;
-    try {
-      const parsed = JSON.parse(issue);
-      if (parsed && typeof parsed.component === 'string') name = parsed.component;
-    } catch {
-      /* empty-catch: intentional — the issue is not JSON; the regex fallback below handles it */
-    }
-    if (!name) {
-      const match = issue.match(/component\s+"([A-Za-z0-9_-]{1,40})"/i);
-      if (match) name = match[1];
-    }
-    if (!name) continue;
-    if (LEARNING_UI_MISUSE_COMPONENTS.includes(name.toLowerCase().replace(/[^a-z0-9]/g, '')))
-      found.add(name);
-  }
-  return [...found];
-}
-
-export const LEARNING_UI_GUIDANCE = `Learning cards use render_intelligent_ui with JSON nodes, never OpenUI learning-card functions (Quiz, QuizCard, Question, QuestionCard, KnowledgeCard, MCQ) or nested XML. Every card is {id,type:"learning",kind,...}; text fields are Markdown/LaTeX strings, not objects or XML attributes. Escape backslashes once for JSON. Keep essential explanation in prose and use cards only when they serve the learner.
+export const LEARNING_UI_GUIDANCE = `Learning cards use render_intelligent_ui with JSON nodes, never nested XML. Every card is {id,type:"learning",kind,...}; text fields are Markdown/LaTeX strings, not objects or XML attributes. Escape backslashes once for JSON. Keep essential explanation in prose and use cards only when they serve the learner.
 Required fields by kind:
 - quiz: q and 2-8 options [{letter:"A",text:"...",explanation:"..."},...]. Unique A-H letters. correct:"A" or correct:"AC" for multiple answers (multi:true). Include a specific explanation per option, hidden until submission. Never use numeric indexes, the answer text, or a letter absent from the options. If no correct answer is established, set graded:false and omit correct; the answer is recorded without grading. Never infer or invent an answer just to fill a required field.
 - practice: problem; optional title, hint, hints (at most five strings), solution and correct. Use only for explicitly requested written/free-response exercises. A worked answer goes in solution, not inside the question text.

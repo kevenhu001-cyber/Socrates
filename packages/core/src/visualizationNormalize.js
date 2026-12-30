@@ -25,7 +25,7 @@ import {
 } from './visualizationTemplates.js';
 export { VISUALIZATION_TEMPLATES, CATEGORY_TEMPLATES, GRAPH_TEMPLATES };
 
-/** One limit for every path (direct tool, OpenUI program, prompt text). */
+/** One limit for every path (direct tool, intelligent UI node, prompt text). */
 export const MAX_VISUALIZATION_POINTS = 5000;
 
 /** [min, max] item counts for list-shaped teaching templates. */

@@ -112,11 +112,6 @@ sandboxed frame that stays 320px below the viewport for 45s is parked: its
 and restored when it scrolls back (never while the tab is hidden or the frame
 is fullscreen).
 
-The OpenUI reader uses the same 53-component catalog and 59 custom functions
-advertised by the server. It renders calculators, sortable tables, step players,
-charts, form controls, SVG diagrams and simulation adapters. Remote photos and maps
-use the existing same-origin media endpoints and their authentication. MapLibre
-loads when a map is rendered and preserves the place list when tiles are unavailable.
 
 Structured chart and diagram templates use ECharts, Plotly, Mermaid, Three.js,
 native SVG or a sandboxed HTML frame. ECharts registers the chart families the app

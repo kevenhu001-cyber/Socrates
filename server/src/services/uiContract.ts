@@ -13,8 +13,6 @@ import {
   demonstrationSectionIndex,
   type DemonstrationSection,
 } from './demonstrationSections.js';
-import { OPENUI_DASHBOARD_GUIDANCE } from './openUiDashboard.js';
-import { OPENUI_TOOL_GUIDANCE } from './openUiPrompt.generated.js';
 import { VISUALIZATION_TEMPLATES, VISUALIZATION_TEMPLATE_CONTRACTS } from './visualization.js';
 import { TOOL_NAMES } from './tools/toolNames.js';
 import { getPromptContractSections } from '../lib/prompts.js';
@@ -25,7 +23,6 @@ const KINDS = [
   'learning',
   'physics',
   'demonstration',
-  'openui',
   'controls',
   'prompt',
 ] as const;
@@ -35,7 +32,7 @@ export const GET_UI_CONTRACT_TOOL = {
   function: {
     name: TOOL_NAMES.getUiContract,
     description:
-      'Get the exact advanced Intelligent UI contract only when render_intelligent_ui compact schema is insufficient. Use kind; for a visualization also provide its template for a validated example. For demonstration, use section (index lists available sections; basics, expressions, ode, events, electrical, pde, chemistry, algebra, analysis, plots, geometry3d, scenes, examples, teaching). For a linked dashboard request kind openui, section dashboard for a compact runnable recipe. Server-owned prompt contracts live under kind prompt (section index lists them, e.g. interactive-bindings). Long contracts are paginated: request page 2, 3, etc as needed. Common bar/line/pie/function charts do not need this lookup.',
+      'Get the exact advanced Intelligent UI contract only when render_intelligent_ui compact schema is insufficient. Use kind; for a visualization also provide its template for a validated example. For demonstration, use section (index lists available sections; basics, expressions, ode, events, electrical, pde, chemistry, algebra, analysis, plots, geometry3d, scenes, examples, teaching). Server-owned prompt contracts live under kind prompt (section index lists them, e.g. interactive-bindings). Long contracts are paginated: request page 2, 3, etc as needed. Common bar/line/pie/function charts do not need this lookup.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -60,15 +57,10 @@ export async function uiContractContent(
   const kind = args.kind;
   if (typeof kind !== 'string' || !(KINDS as readonly string[]).includes(kind))
     return { ok: false, error: 'Choose a kind from the get_ui_contract schema.' };
-  if (
-    args.section !== undefined &&
-    kind !== 'demonstration' &&
-    kind !== 'prompt' &&
-    !(kind === 'openui' && args.section === 'dashboard')
-  )
+  if (args.section !== undefined && kind !== 'demonstration' && kind !== 'prompt')
     return {
       ok: false,
-      error: 'Use a demonstration or prompt section, or the OpenUI dashboard section.',
+      error: 'Use a demonstration or prompt section.',
     };
   let content: string;
   if (kind === 'visualization') {
@@ -137,8 +129,6 @@ export async function uiContractContent(
     else if (typeof section === 'string' && Object.hasOwn(sections, section))
       content = sections[section];
     else return { ok: false, error: 'Unknown prompt contract section; request section index.' };
-  } else if (kind === 'openui') {
-    content = args.section === 'dashboard' ? OPENUI_DASHBOARD_GUIDANCE : OPENUI_TOOL_GUIDANCE;
   } else {
     content = INTELLIGENT_UI_CONTROL_GUIDANCE;
   }

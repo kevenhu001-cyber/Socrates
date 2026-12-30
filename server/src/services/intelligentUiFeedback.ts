@@ -7,34 +7,36 @@ import { intelligentUiExample } from './intelligentUiExamples.js';
  * repeated the same mistake until the per-tool retry budget ran out and the
  * card vanished. This module turns the structured validation result into:
  *   - a model-facing correction naming the failing template, its exact
- *     payload contract and a complete working OpenUI line;
+ *     payload contract and a complete working example;
  *   - a specific instruction when the program was cut off mid-stream
  *     (send fewer points) instead of "fix the syntax";
  *   - a short user-facing reason and a machine-readable `detail` the client
  *     failure card reads (stage, template, title, issue paths).
  */
-import { MAX_VISUALIZATION_POINTS } from '@socrates/core/visualizationNormalize';
-import type { OpenUiVisualizationFailure } from './openUiProgram.js';
 import { VISUALIZATION_TEMPLATE_CONTRACTS } from './visualization.js';
 
 export type IntelligentUiFailureStage =
   | 'control'
   | 'envelope'
   | 'action'
-  | 'openui_syntax'
-  | 'openui_truncated'
-  | 'openui_program'
   | 'demonstration'
   | 'physics'
   | 'learning'
   | 'visualization';
+
+export interface VisualizationFailure {
+  stage: string;
+  template: string | null;
+  title: string | null;
+  issues: Array<{ path: string; message: string }>;
+}
 
 export interface IntelligentUiFailure {
   componentType?: string;
   componentKind?: string;
   stage: IntelligentUiFailureStage;
   nodeId: string | null;
-  failures: OpenUiVisualizationFailure[];
+  failures: VisualizationFailure[];
   sourceChars: number;
   /** Aggregated shape issues, e.g. every missing view field in one pass. */
   issues?: Array<{ path: string; message: string }>;
@@ -58,25 +60,23 @@ export interface IntelligentUiFeedback {
   };
 }
 
-function exampleLine(template: string, native = false): string | null {
+function exampleLine(template: string): string | null {
   const contract =
     VISUALIZATION_TEMPLATE_CONTRACTS[template as keyof typeof VISUALIZATION_TEMPLATE_CONTRACTS];
   if (!contract) return null;
-  if (native)
-    return JSON.stringify({
-      version: 1,
-      nodes: [
-        {
-          id: 'chart',
-          type: 'visualization',
-          template,
-          title: 'Short title',
-          payload: contract.payload,
-          accessibilitySummary: 'One sentence describing the visual.',
-        },
-      ],
-    });
-  return `v = Visualization(${JSON.stringify(template)}, "Short title", ${JSON.stringify(contract.payload)}, "One sentence describing the visual.")`;
+  return JSON.stringify({
+    version: 1,
+    nodes: [
+      {
+        id: 'chart',
+        type: 'visualization',
+        template,
+        title: 'Short title',
+        payload: contract.payload,
+        accessibilitySummary: 'One sentence describing the visual.',
+      },
+    ],
+  });
 }
 
 const NUMBER_HINT =
@@ -84,11 +84,6 @@ const NUMBER_HINT =
 
 function userMessageFor(failure: IntelligentUiFailure, error = ''): string {
   switch (failure.stage) {
-    case 'openui_truncated':
-      return '可视化内容在生成时被截断（数据量过大），已请模型减少数据点后重新生成。';
-    case 'openui_syntax':
-    case 'openui_program':
-      return '可视化程序有语法问题，已附上正确写法请模型重新生成。';
     case 'visualization': {
       const first = failure.failures[0];
       const what = first?.template ? `「${first.template}」图表` : '图表';
@@ -157,11 +152,6 @@ export function intelligentUiFeedback(
     lines.push(
       `Minimal example for this component (illustrative data only; preserve the user task): ${JSON.stringify(example)}`,
     );
-  if (failure.stage === 'openui_truncated') {
-    lines.push(
-      `The OpenUI source (${failure.sourceChars} characters) ends mid-string or mid-statement: it was cut off while being written, most likely by the output limit. Do not resend the same program. Send fewer data points (about 200 per series is plenty for reading; never more than ${MAX_VISUALIZATION_POINTS}), shorter labels, or split it into several smaller visuals.`,
-    );
-  }
   const templates = [
     ...new Set(
       failure.failures.map((item) => item.template).filter((item): item is string => !!item),
@@ -177,7 +167,7 @@ export function intelligentUiFeedback(
       continue;
     }
     lines.push(`Visualization "${template}" contract: ${contract.guidance}`);
-    const line = exampleLine(template, failure.componentType !== 'openui');
+    const line = exampleLine(template);
     if (line) lines.push(`A valid call: ${line}`);
   }
   if (
@@ -200,14 +190,14 @@ export function intelligentUiFeedback(
     )
   )
     lines.push(NUMBER_HINT);
-  if (failure.stage === 'visualization' && failure.componentType !== 'openui') {
+  if (failure.stage === 'visualization') {
     if (failure.failures.some((item) => item.template === 'function')) {
       lines.push(
         'For "function" template: write ONLY the right-hand math expression (e.g. "sin(x)", "x^2 - 4*x + 4", not "y = ..."), use lowercase x as the variable (convert t or r to x), use explicit * for multiplication (2*x, not 2x), and use plain ASCII math without LaTeX formatting.',
       );
     }
     lines.push(
-      'Keep a native visualization node inside render_intelligent_ui: {id:"chart", type:"visualization", template:"<template>", title:"<Title>", payload:{...}, accessibilitySummary:"<Summary>"}. Follow the selected template contract above: function uses functions:[{expression,domain?}], category charts use series:[{name,data}], graph templates use nodes/edges, geometry uses shapes, and teaching diagrams use items. Write numeric measurements as JSON numbers and use null only for missing measurements. Do not wrap static visualizations in OpenUI source strings.',
+      'Keep a native visualization node inside render_intelligent_ui: {id:"chart", type:"visualization", template:"<template>", title:"<Title>", payload:{...}, accessibilitySummary:"<Summary>"}. Follow the selected template contract above: function uses functions:[{expression,domain?}], category charts use series:[{name,data}], graph templates use nodes/edges, geometry uses shapes, and teaching diagrams use items. Write numeric measurements as JSON numbers and use null only for missing measurements.',
     );
   }
   if (failure.stage === 'demonstration') {
@@ -221,7 +211,7 @@ export function intelligentUiFeedback(
   }
   if (failure.stage === 'learning') {
     lines.push(
-      'Keep a native learning node inside render_intelligent_ui: {id,type:"learning",kind:"quiz",q:"Question",options:[{letter:"A",text:"First",explanation:"Why"},{letter:"B",text:"Second",explanation:"Why"}],correct:"A"}. Fix every located field in one retry. correct uses existing letters only, never numeric indexes or answer text. Multiple answers use correct:"AC" and multi:true. Unknown answers require graded:false with no key; never invent an answer. Other kinds: practice needs problem; definition needs body (term optional); flashcard needs front/back. Do not switch to OpenUI learning-card functions (Quiz, QuizCard, Question, QuestionCard, KnowledgeCard, MCQ) or XML tags.',
+      'Keep a native learning node inside render_intelligent_ui: {id,type:"learning",kind:"quiz",q:"Question",options:[{letter:"A",text:"First",explanation:"Why"},{letter:"B",text:"Second",explanation:"Why"}],correct:"A"}. Fix every located field in one retry. correct uses existing letters only, never numeric indexes or answer text. Multiple answers use correct:"AC" and multi:true. Unknown answers require graded:false with no key; never invent an answer. Other kinds: practice needs problem; definition needs body (term optional); flashcard needs front/back.',
     );
   }
   if (failure.stage === 'physics') {
@@ -232,11 +222,6 @@ export function intelligentUiFeedback(
   if (failure.stage === 'envelope') {
     lines.push(
       'The call envelope is {version:1, nodes:[...]}. Node ids must match ^[A-Za-z0-9._:-]+$ and be unique, every parent must name a node in the same call, and only the documented node types are accepted. Keep the whole document under 60000 characters.',
-    );
-  }
-  if (failure.stage === 'openui_syntax' || failure.stage === 'openui_program') {
-    lines.push(
-      'Write one statement per line as name = Component(...), define root = Col([...]) first, close every string, bracket and parenthesis, and pass Visualization arguments in order: template, title, payload, accessibilitySummary.',
     );
   }
   lines.push(
@@ -256,7 +241,7 @@ export function intelligentUiFeedback(
         issues: item.issues.map((issue) => `${issue.path}: ${issue.message}`).slice(0, 6),
       })),
       issues: (failure.issues ?? []).slice(0, 8),
-      truncated: failure.stage === 'openui_truncated',
+      truncated: false,
     },
   };
 }

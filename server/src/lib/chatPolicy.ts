@@ -68,7 +68,7 @@ export function appendFinalOutputConstraints(messages: ProviderMessage[]): Provi
 export const RESPONSE_TYPOGRAPHY_MARKER = '[Server policy: response-typography]';
 const RESPONSE_TYPOGRAPHY = `Use the language's punctuation in prose and UI labels. In Chinese prose, use full-width Chinese punctuation: ，。！？；：（） and paired quotes “…” ‘…’ without added spaces. Keep English passages in normal English punctuation. Prefer complete sentences to strings of labels, colons or dashes. Quote actual wording.
 
-Preserve exact quotations and required syntax, including ASCII Markdown like a standalone \`---\` horizontal rule, citations, code, JSON, XML, OpenUI, identifiers, URLs, paths, numbers and tool data. Use language-labelled fences for code. For reader-facing math in prose, tables and cards, use LaTeX: \`$...$\` inline and \`$$...$$\` for display.`;
+Preserve exact quotations and required syntax, including ASCII Markdown like a standalone \`---\` horizontal rule, citations, code, JSON, XML, identifiers, URLs, paths, numbers and tool data. Use language-labelled fences for code. For reader-facing math in prose, tables and cards, use LaTeX: \`$...$\` inline and \`$$...$$\` for display.`;
 
 /** Apply current typography and response defaults to outbound prompts: existing
  * sessions keep their frozen prefix, but must receive this correction without

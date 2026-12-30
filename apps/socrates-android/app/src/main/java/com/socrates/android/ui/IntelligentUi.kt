@@ -667,7 +667,7 @@ internal fun intelligentUiDocumentTitle(nodes: List<JSONObject>, state: Map<Stri
 
 private val intelligentUiHeaderlessRootTypes = setOf(
     "text", "metric", "progress", "divider", "callout", "badge", "slider", "choice", "toggle", "button",
-    "table", "steps", "accordion", "tabs", "visualization", "chart", "learning", "openui", "ui-program", "physics", "demonstration",
+    "table", "steps", "accordion", "tabs", "visualization", "chart", "learning", "ui-program", "physics", "demonstration",
     "stack", "grid",
 )
 
@@ -857,7 +857,6 @@ internal fun IntelligentUiNodeView(
         }
         "learning" -> IntelligentLearning(node, state)
         "ui-program" -> key(node.optString("id")) { IsolatedProgram(node.optString("source")) }
-        "openui" -> UnsupportedSurfaceCard("交互式 OpenUI 内容暂以源码形式显示", node.optString("source"))
         "physics", "demonstration" -> {
             val title = resolveText(node.opt("title") ?: node.opt("label"), state).ifBlank { "交互演示" }
             ExpandableIntelligentNode(title) { expanded -> IntelligentSimulation(node, state, expanded, onPrompt) }

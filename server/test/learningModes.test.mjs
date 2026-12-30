@@ -41,7 +41,7 @@ describe('RN-6 learning-mode prompts', () => {
     const prompt = await getLearningModePrompt('recall');
     assert.match(prompt, /three to five flashcards/);
     assert.match(prompt, /kind "flashcard" and nonempty front and back fields/);
-    assert.match(prompt, /Without the tool, present question\/answer pairs in Markdown/);
+    assert.match(prompt, /If the tool is unavailable, present Markdown question\/answer pairs with answers separated/);
   });
 
   test('section parser ignores the preamble and unknown headings', () => {
