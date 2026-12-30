@@ -13351,3 +13351,47 @@ test('reply overflow offers one regenerate action and invokes the current turn',
   await expect.poll(() => requests).toBe(1);
   expect(errors).toEqual([]);
 });
+
+test.describe('phone header touch targets', () => {
+  test.use({ hasTouch: true });
+  test('phone header icon actions keep reachable edges without overlapping', async ({ page }, testInfo) => {
+    await fixture(page);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const route of ['/', '/chat/' + richId]) {
+        await page.goto(route);
+        const header = page.locator('header[data-chat-header]:visible');
+        const nav = header.getByRole('button', { name: 'Open navigation' });
+        await expect(nav).toBeVisible();
+        await expect(page.locator('[data-composer-root]')).toBeVisible();
+        const actions = header.getByRole('button');
+        for (const action of await actions.all()) {
+          const name = await action.getAttribute('aria-label');
+          const rect = await action.boundingBox();
+          expectTouchTarget(rect);
+          const reached = await action.evaluate((node) => {
+            const { x, y, width, height } = node.getBoundingClientRect();
+            const cx = x + width / 2;
+            const cy = y + height / 2;
+            return [[cx - 21, cy], [cx + 21, cy], [cx, cy - 21], [cx, cy + 21]].every(
+              ([px, py]) => node.contains(document.elementFromPoint(px!, py!)),
+            );
+          });
+          expect(reached, name ?? 'header action').toBe(true);
+        }
+        if (width === 320) {
+          await header.screenshot({
+            path: testInfo.outputPath(route === '/' ? 'home-320.png' : 'thread-320.png'),
+            animations: 'disabled',
+          });
+        }
+        const box = (await nav.boundingBox())!;
+        await page.touchscreen.tap(box.x + box.width / 2 - 21, box.y + box.height / 2);
+        const drawer = page.getByRole('dialog', { name: 'Navigation' });
+        await expect(drawer).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(drawer).toBeHidden();
+      }
+    }
+  });
+});

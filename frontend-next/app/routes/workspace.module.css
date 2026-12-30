@@ -1128,19 +1128,11 @@ html[data-show-grid='true'] .main {
     border-block-end: 0;
   }
 
-  .header[data-chat-header] .chromeButton {
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
-    border-radius: 9999px;
-  }
-
   .header .chromeButton {
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     border-radius: 50%;
   }
 
@@ -1521,13 +1513,6 @@ html[data-show-grid='true'] .main {
     min-height: var(--sc-control-touch);
     background: var(--surface-secondary);
   }
-  /* Phone chat chrome follows the reference's 36px bare glyphs. */
-  .shell[data-phone-chat] .header .chromeButton {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
-  }
   .shell:is([data-phone-chat], [data-quiet-chrome]) {
     --sc-topbar-height: 52px;
     --surface: var(--background);
@@ -1597,13 +1582,13 @@ html[data-show-grid='true'] .main {
   .shell[data-phone-chat] .headerSlot > [data-thread-actions] {
     pointer-events: auto;
   }
-  /* Mobile chrome uses a quiet glyph inside the 36px touch target. The
+  /* Keep the 36px painted circle inside the real 44px touch target. The
      empty home wears the reference-like charcoal discs; conversation headers
      stay bare so their denser actions do not turn into a row of buttons. */
   .shell .header[data-chat-header] .chromeButton {
     border-radius: 50%;
     border: 0;
-    background: transparent;
+    background-color: transparent;
     box-shadow: none;
     color: var(--sc-text-tertiary);
     --button-fg: var(--sc-text-tertiary);
@@ -1611,17 +1596,17 @@ html[data-show-grid='true'] .main {
   }
   .shell[data-quiet-chrome][data-phone-chat] .header[data-chat-header] .chromeButton,
   .shell[data-quiet-chrome][data-phone-chat] .headerSlot > button {
-    background: var(--surface);
+    background-color: var(--surface);
     color: var(--sc-text-tertiary);
   }
   .shell .header[data-chat-header] .chromeButton:is(:hover, :focus-visible, :active) {
-    background: var(--fill-hover);
+    background-color: var(--fill-hover);
   }
   .shell[data-quiet-chrome][data-phone-chat]
     .header[data-chat-header]
     .chromeButton:is(:hover, :focus-visible, :active),
   .shell[data-quiet-chrome][data-phone-chat] .headerSlot > button:is(:hover, :focus-visible, :active) {
-    background: var(--default);
+    background-color: var(--default);
   }
   .shell[data-phone-chat] .header:has([data-thread-actions]) .chromeButton svg {
     width: 24px;
@@ -1633,18 +1618,16 @@ html[data-show-grid='true'] .main {
   /* Direct icon children only — the segmented control inside the slot has
      its own option buttons, which these circle metrics would crush. */
   .shell[data-phone-chat] .headerSlot > button {
-    width: 2.25rem;
-    height: 2.25rem;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     flex: none;
     color: inherit;
     border-radius: 50%;
   }
   .shell[data-phone-chat] .header[data-chat-header][data-thread] .chromeButton {
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
-    background: transparent;
+    background-color: transparent;
     color: var(--foreground);
   }
   .shell[data-phone-chat] .headerSlot > button svg {
@@ -1655,10 +1638,15 @@ html[data-show-grid='true'] .main {
     color: var(--accent);
   }
   .shell[data-tabbed] .header .chromeButton:active {
-    background: var(--default-hover);
+    background-color: var(--default-hover);
   }
   .shell[data-tabbed] .header .chromeButton[aria-pressed='true'] {
-    background: var(--foreground);
+    background-color: var(--foreground);
+  }
+  .shell[data-phone-chat] .header[data-chat-header] .chromeButton,
+  .shell[data-phone-chat] .headerSlot > button {
+    padding: calc((var(--sc-control-touch) - 2.25rem) / 2);
+    background-clip: content-box;
   }
 }
 
@@ -2212,16 +2200,12 @@ html[data-show-grid='true'] .main {
   }
   .shell[data-quiet-chrome][data-phone-chat] .header[data-chat-header] .chromeButton,
   .shell[data-quiet-chrome][data-phone-chat] .headerSlot > button {
-    background: transparent;
+    background-color: transparent;
     border: 0;
     box-shadow: none;
     color: var(--sc-text-tertiary);
   }
   .shell[data-phone-chat] .header[data-chat-header] .chromeButton {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
     border-radius: 9999px;
   }
   .shell[data-phone-chat] .header[data-chat-header] .chromeButton svg {
