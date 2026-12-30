@@ -960,7 +960,12 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
             : {}),
           ...(persistedResults.length ? { results: persistedResults } : {}),
           ...(artifacts.length ? { artifacts } : {}),
-          output: displayOutputs.get(prepCall.call.id) ?? (toolMsg?.content || null),
+          // The site card consumes the same JSON returned by the live result.
+          // Only the model-facing tool message should carry the untrusted-data envelope.
+          output:
+            prepCall.toolName === TOOL_NAMES.createSite && execution?.status === 'completed'
+              ? execution.output ?? null
+              : displayOutputs.get(prepCall.call.id) ?? (toolMsg?.content || null),
           status: execution?.status,
           errorCode: execution?.errorCode,
           isError: execution
