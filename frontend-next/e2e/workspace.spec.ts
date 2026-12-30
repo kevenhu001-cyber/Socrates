@@ -861,8 +861,8 @@ test('incognito streams ephemeral requests without creating a session or durable
   await page.setViewportSize({ width: 1440, height: 900 });
   const { errors, wasSent, request, sessionCreates } = await fixture(page, undefined, null);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
-  await expect(page.getByRole('button', { name: 'Incognito chat' })).toHaveAttribute(
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
+  await expect(page.getByRole('button', { name: 'Temporary chat' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -1510,7 +1510,7 @@ test('mobile chat header centers the mode switch between reachable controls', as
   await expect(mode.getByRole('radio')).toHaveCount(2);
   await expect(mode.getByRole('radio', { name: 'Chat', exact: true })).toBeChecked();
   await expect(header.getByRole('link', { name: 'Socrates', exact: true })).toHaveCount(0);
-  const incognito = header.getByRole('button', { name: 'Incognito chat' });
+  const incognito = header.getByRole('button', { name: 'Temporary chat' });
   await expect(incognito).toBeVisible();
   const incognitoBox = await incognito.boundingBox();
   expectTouchTarget(incognitoBox);
@@ -9902,7 +9902,7 @@ test('committed cards stay inline when edited', async ({ page }) => {
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Show interactive results.');
   await composer.press('Enter');
@@ -10161,7 +10161,7 @@ test('generated site previews return focus to their preview action', async ({ pa
   );
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Build a product tour.');
   await composer.press('Enter');
