@@ -3421,7 +3421,7 @@ test('tool discovery and rejection leave only the explanation', async ({ page },
   expect(errors).toEqual([]);
 });
 
-test('a failed lookup keeps the completion summary visible', async ({ page }, testInfo) => {
+test('a failed lookup keeps the public limitation and retry visible', async ({ page }, testInfo) => {
   const { errors } = await fixture(page);
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
     route.fulfill({
@@ -3453,10 +3453,11 @@ test('a failed lookup keeps the completion summary visible', async ({ page }, te
   await page.goto('/chat/' + richId);
   const answer = page.locator('[data-author="assistant"]').last();
   await expect(answer.getByText('I could not verify the current notes')).toBeVisible();
-  const summary = answer.getByText('Search failed; answered with limitations.');
+  const summary = answer.getByText('Lookup incomplete. Sources could not be verified.');
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(summary).toBeVisible();
+    await expect(answer.getByRole('button', { name: 'Retry reply' })).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath(`failed-lookup-summary-${width}.png`),
       animations: 'disabled',
@@ -4030,7 +4031,8 @@ test('running commands keep inspected results open when a later command fails', 
   const result = answer.getByText('Converted 12 rows');
   await expect(result).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('finish-batch')));
-  await expect(answer.getByRole('button', { name: /思路摘要/ })).toContainText('根据回答整理');
+  await expect(answer.getByText('已转换 12 行数据。校验时发现缺少日期列。', { exact: true })).toBeVisible();
+  await expect(answer.getByRole('button', { name: /思路摘要/ })).toHaveCount(0);
   await expect(toggle).toContainText('已运行 3 条命令');
   await expect(toggle).toContainText('1 次失败');
   await expect(first).toHaveAttribute('aria-expanded', 'true');
@@ -7618,9 +7620,18 @@ test('a slow or failed OpenUI viewer never blocks prose and the input bar', asyn
     ).toHaveCount(2);
     await expect(composer).toHaveValue('My draft is still here.');
     await expect(page.getByRole('button', { name: 'Fix with AI' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'View source', exact: true }).first().click();
-    await expect(page.getByRole('dialog', { name: 'View source' }).locator('code')).toContainText(program);
-    await page.keyboard.press('Escape');
+    const sourceButtons = page.getByRole('button', { name: 'View source', exact: true });
+    await expect(sourceButtons).toHaveCount(2);
+    const sources: string[] = [];
+    for (const trigger of await sourceButtons.all()) {
+      await trigger.click();
+      const sourceDialog = page.getByRole('dialog', { name: 'View source' });
+      await expect(sourceDialog).toBeVisible();
+      sources.push((await sourceDialog.locator('code').innerText()).trimEnd());
+      await page.keyboard.press('Escape');
+      await expect(sourceDialog).toBeHidden();
+    }
+    expect(sources.sort()).toEqual([program, 'root = Col([Text("Ready tool widget")])'].sort());
     await page.screenshot({ path: testInfo.outputPath('local-widget-fallback.png') });
     await page.unroute(chunk);
     await page.reload();
@@ -7653,11 +7664,16 @@ test('inline results scroll by item and keep pickup choices in one list', async 
   await expect(result).toHaveCSS('border-top-width', '0px');
   await expect(result).not.toContainText('OpenUI');
   const first = result.getByText('Monday');
+  const track = result.getByRole('region', { name: 'Scrollable items' });
+  await expect(track).toBeVisible();
   const before = await first.boundingBox();
-  await result.getByRole('button', { name: 'Next item' }).click();
+  await track.hover();
+  await page.mouse.wheel(280, 0);
   await expect.poll(async () => (await first.boundingBox())!.x).toBeLessThan(before!.x - 80);
-  await result.getByRole('button', { name: 'Previous item' }).click();
+  await page.mouse.wheel(-280, 0);
   await expect.poll(async () => (await first.boundingBox())!.x).toBeCloseTo(before!.x, 0);
+  await track.focus();
+  await expect(track).toBeFocused();
   const morning = result.getByRole('radio', { name: 'Morning' });
   const evening = result.getByRole('radio', { name: 'Evening' });
   expect((await evening.boundingBox())!.y).toBeGreaterThan((await morning.boundingBox())!.y);
@@ -7704,7 +7720,7 @@ test('OpenUI number fields update valid stepped values live and commit snapped e
     }),
   );
   await page.goto(`/chat/${richId}`);
-  const input = page.getByLabel('Hours', { exact: true });
+  const input = page.getByRole('textbox', { name: 'Hours', exact: true });
   const metricValue = page
     .getByText('Current hours', { exact: true })
     .locator('xpath=following-sibling::*[1]');
@@ -7728,7 +7744,7 @@ test('OpenUI number fields update valid stepped values live and commit snapped e
   await input.blur();
   await expect(input).toHaveValue('1.25');
   await expect(metricValue).toHaveText('1.25');
-  const position = page.getByLabel('起始位置', { exact: true });
+  const position = page.getByRole('textbox', { name: '起始位置', exact: true });
   const distance = page
     .getByText('距终点（米）', { exact: true })
     .locator('xpath=following-sibling::*[1]');
@@ -8035,12 +8051,12 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
 
   const slider = page.getByRole('slider', { name: 'OpenUI scale' });
   await expect(slider).toHaveAttribute('aria-valuenow', '1');
-  const scaleLabel = block.getByText('OpenUI scale', { exact: true });
+  const scaleInput = block.getByRole('textbox', { name: 'OpenUI scale exact value' });
   const oldSvg = await curve.locator('[role="img"] svg').elementHandle();
   expect(oldSvg).toBeTruthy();
   await slider.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuenow', '2');
-  await expect(scaleLabel.locator('xpath=following-sibling::*[1]')).toHaveText('2');
+  await expect(scaleInput).toHaveValue('2');
   await expect(block.getByText('Multiplier', { exact: true }).locator('xpath=..')).toContainText(
     '2',
   );
@@ -8054,7 +8070,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(slider).toHaveAttribute('aria-valuenow', '1');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 1');
   const multiplierMetric = block.getByText('Multiplier', { exact: true }).locator('xpath=..');
-  await expect(multiplierMetric.locator('[data-highlight="true"]')).toHaveCSS('font-size', '26px');
+  await expect(multiplierMetric.locator('[data-highlight="true"]')).toHaveCSS('font-size', '30px');
   const modeMetric = block.getByText('Mode', { exact: true }).locator('xpath=..');
   await expect(modeMetric.locator('[data-highlight]')).toHaveCount(0);
   await expect(modeMetric).toContainText('Sine');

@@ -606,7 +606,13 @@ function CarouselView({ props, renderNode }: ComponentRenderProps) {
   };
   return (
     <div className={styles.carouselRegion}>
-      <div ref={track} className={styles.openUiCarousel} tabIndex={0}>
+      <div
+        ref={track}
+        className={styles.openUiCarousel}
+        role="region"
+        aria-label={t({ en: 'Scrollable items', zh: '横向滚动内容' })}
+        tabIndex={0}
+      >
         {Children.toArray(renderNode(props.children)).map((child, index) => (
           <div key={index} className={styles.openUiCarouselItem}>
             {child}
