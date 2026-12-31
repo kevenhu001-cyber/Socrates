@@ -338,17 +338,37 @@ function repairMathCommands(source: string) {
     .replace(/\\tag\*?\s*\{([^{}]*)\}/g, (_match, tag: string) => `\\qquad(${tag})`);
 }
 
+function repairProseMath(source: string) {
+  return source.replace(
+    /(?<!\\)\$\$([\s\S]*?)(?<!\\)\$\$|(?<!\\)\$(?!\$)([^\n$]*?)(?<!\\)\$/g,
+    (_match, display: string | undefined, inline: string | undefined) =>
+      display != null
+        ? '$$' + repairMathCommands(display) + '$$'
+        : '$' + repairMathCommands(inline ?? '') + '$',
+  );
+}
+
 /** Normalize common model-authored LaTeX before KaTeX sees it. */
 export function repairMathEnvironments(source: string, streaming = false) {
-  return outsideCodeFences(source, (prose, tail) =>
-    prepareDisplayBlocks(prose, streaming && tail).replace(
-      /(?<!\\)\$\$([\s\S]*?)(?<!\\)\$\$|(?<!\\)\$(?!\$)([^\n$]*?)(?<!\\)\$/g,
-      (_match, display: string | undefined, inline: string | undefined) =>
-        display != null
-          ? '$$' + repairMathCommands(display) + '$$'
-          : '$' + repairMathCommands(inline ?? '') + '$',
-    ),
-  );
+  return outsideCodeFences(source, (prose, tail) => {
+    const prepared = prepareDisplayBlocks(prose, streaming && tail);
+    // Recompute ranges after inserting display fences. A dollar inside a
+    // literal code example must not pair with a dollar in the surrounding prose.
+    const lines = prepared.split('\n');
+    const ranges = codeSpanRanges(lines);
+    let offset = 0;
+    let copied = 0;
+    let result = '';
+    for (const [index, line] of lines.entries()) {
+      for (const [from, to] of ranges[index] ?? []) {
+        result += repairProseMath(prepared.slice(copied, offset + from));
+        result += line.slice(from, to);
+        copied = offset + to;
+      }
+      offset += line.length + 1;
+    }
+    return result + repairProseMath(prepared.slice(copied));
+  });
 }
 
 export function mathText(raw: string, streaming = false) {

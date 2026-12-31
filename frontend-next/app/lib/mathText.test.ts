@@ -146,6 +146,25 @@ describe('smart LaTeX normalization', () => {
     expect(mathText(source, true)).toBe('1. $$\n   x=1\n   $$\n\n$y$');
   });
 
+  it('preserves literal LaTeX source in inline code without skipping neighboring math', () => {
+    const example = String.raw`$\begin{align}x&=1\end{align}\label{eq:x}\tag{1}$`;
+    const formula = String.raw`$y\label{eq:y}\tag{2}$`;
+    for (const code of [example, '$unclosed', example.replace('x&=1', 'x&=1\n+2')]) {
+      const source = '示例 `' + code + '`，结果 ' + formula;
+      for (const streaming of [true, false]) {
+        const expected = '示例 `' + code + '`，结果 ' + String.raw`$y\qquad(2)$`;
+        expect(mathText(source, streaming)).toBe(expected);
+      }
+      const tree = parseMarkdown(source);
+      expect(collect(tree, 'inlineCode')[0]!.value).toBe(code);
+      const math = collect(tree, 'inlineMath');
+      expect(math).toHaveLength(1);
+      expect(math[0]!.value).toBe(String.raw`y\qquad(2)`);
+      expect(() => katex.renderToString(math[0]!.value!, { throwOnError: true })).not.toThrow();
+    }
+    expect(mathText('\\`not code ' + formula)).toBe('\\`not code ' + String.raw`$y\qquad(2)$`);
+  });
+
   it('keeps fenced examples byte-for-byte intact', () => {
     const source = '```tex\n$\\begin{align} a &= b \\end{align}\\label{x}$\n```';
     expect(repairMathEnvironments(source)).toBe(source);
