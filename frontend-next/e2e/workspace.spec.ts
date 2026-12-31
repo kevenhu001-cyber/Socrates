@@ -10626,7 +10626,10 @@ test('shared appearance and chat controls adapt across desktop and phone', async
         bounds.x + bounds.width <= viewportWidth &&
         Math.abs(bounds.x - composerBounds.x) < 1 &&
         Math.abs(bounds.width - composerBounds.width) < 1 &&
-        bounds.height <= 432,
+        bounds.y >= 0 &&
+        bounds.y + bounds.height <= (page.viewportSize()?.height ?? 0) &&
+        bounds.y + bounds.height <= composerBounds.y &&
+        bounds.height <= 480,
       );
     })
     .toBe(true);

@@ -135,14 +135,14 @@ export async function extract(filepath: string, requestedPage?: number) {
     const pageCount = doc.countPages();
     if (!doc.isPDF() || !pageCount) throw parseError('PARSE_FAILED', 'pdf_parse_failed: no pages');
 
-    const targeted = requestedPage !== undefined && Number.isSafeInteger(requestedPage) && requestedPage > PDF_MAX_PAGES;
+    const targeted = requestedPage !== undefined && Number.isSafeInteger(requestedPage) && requestedPage > 0;
     const firstPage = targeted ? requestedPage : 1;
     const lastPage = targeted ? Math.min(firstPage, pageCount) : Math.min(pageCount, PDF_MAX_PAGES);
     const pages: string[] = [];
     const pagesMissingText: number[] = [];
     const deadline = Date.now() + PDF_PARSE_TIMEOUT_MS;
     // The worker has its own hard timeout. Keep an upper bound between
-    // pages for the inline fallback too. A late explicit read loads exactly
+    // pages for the inline fallback too. An explicit page read loads exactly
     // its physical page, not the intervening pages.
     for (let i = firstPage - 1; i < lastPage; i++) {
       if (Date.now() >= deadline) throw parseError('PARSE_TIMEOUT', 'pdf_timeout');

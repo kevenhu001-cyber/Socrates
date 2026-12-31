@@ -270,6 +270,13 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
   await read();
   assert.equal(images.length, 20);
   assert.ok(!images.includes(expectedImage));
+  const warmOcr = await read({ question: 'Read page 1' });
+  assert.equal(warmOcr.text, '[Page 1]\nEarlier scanned page.');
+  assert.equal(warmOcr.offset, 0);
+  assert.equal(warmOcr.meta.textLayer, 'ocr');
+  assert.equal(warmOcr.meta.pagesWithoutText, undefined);
+  assert.match(warmOcr.note, /OCR/);
+  assert.equal(images.length, 20);
   const target = await read({ question: '请读第二十二页' });
   assert.equal(target.readable, true);
   assert.equal(target.pdfPage, 22);
@@ -367,11 +374,42 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
   const lateRead = (opts = {}) => readAttachmentForUser({
     fileId: longUpload.body.id, userId: f.owner.id, ...opts,
   });
+  // Cold explicit reads below the ordinary parser cap must use the same
+  // page-local offsets as a read served from a warmed whole-file cache.
+  const middleQuestion = 'Read page 150';
+  const middlePointer = '[Attached file: "long.pdf" (application/pdf) — fileId: ' + longUpload.body.id +
+    '. Call read_attachment with this fileId to read its contents.]';
+  const middleMessages = [{role: 'user', content: middleQuestion + '\n' + middlePointer,
+    attachments: [{fileId: longUpload.body.id}]}];
+  const { resolveAttachedText, addAttachedText } = await import('../src/routes/chat/prepare/attachments.js');
+  const middleContext = await resolveAttachedText(middleMessages, f.owner.id);
+  assert.equal(middleContext.sources[0].extracted.text, '[Page 150]\nEarlier page 150');
+  assert.equal(middleContext.sources[0].extracted.meta.pageCount, 302);
+  const middleSources = [];
+  const middlePrompt = addAttachedText(middleMessages, middleContext, 1200, {owner: f.owner.id, sources: middleSources});
+  assert.match(middlePrompt[0].content, /chars 11–27 of 27/);
+  assert.deepEqual(middleSources.map((source) => source.page), [150]);
+  assert.equal((await f.request(endpoint + '/citation/pdf-bytes', {headers: {'X-Pdf-Reference': middleSources[0].reference, 'X-Pdf-Page': '150', Range: 'bytes=0-31'}})).status, 206);
+  const middleFirst = await lateRead({question: middleQuestion, limit: 14});
+  assert.equal(middleFirst.offset, 0);
+  assert.equal(middleFirst.totalChars, middleContext.sources[0].extracted.text.length);
+  assert.equal(middleFirst.hasMore, true);
+  const broad = await lateRead();
+  assert.equal(broad.meta.pagesParsed, 300);
+  const middleRest = await lateRead({question: middleQuestion, offset: middleFirst.offset + middleFirst.returnedChars});
+  assert.equal(middleFirst.text + middleRest.text, middleContext.sources[0].extracted.text);
+  const warmPage = await lateRead({question: 'Read page 151'});
+  assert.equal(warmPage.offset, 0);
+  assert.equal(warmPage.text, '[Page 151]\nEarlier page 151');
+  assert.equal(warmPage.totalChars, warmPage.text.length);
+  assert.equal(warmPage.meta.requestedPage, 151);
+  assert.equal(warmPage.truncated, false);
+  assert.equal(warmPage.meta.omittedPages, undefined);
+  assert.equal(images.length, 22);
   const question = 'Read page 301';
   const pointer = '[Attached file: "long.pdf" (application/pdf) — fileId: ' + longUpload.body.id +
     '. Call read_attachment with this fileId to read its contents.]';
   const messages = [{role: 'user', content: question + '\n' + pointer, attachments: [{fileId: longUpload.body.id}]}];
-  const { resolveAttachedText, addAttachedText } = await import('../src/routes/chat/prepare/attachments.js');
   const context = await resolveAttachedText(messages, f.owner.id);
   const sources = [];
   const prompt = addAttachedText(messages, context, 1200, {owner: f.owner.id, sources});

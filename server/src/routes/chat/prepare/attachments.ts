@@ -229,7 +229,7 @@ function excerpt(source: Source, question: string, tokens: number) {
   const scope = partial ? 'partial extract' : 'complete extract';
   const block = [
     `[Attachment: ${JSON.stringify(source.name)}, fileId: ${source.id}, ${scope}, ` +
-      `chars ${start}–${start + chunk.length} of ${text.length}]`,
+      `${requested !== undefined && meta.requestedPage === requested ? 'page-local ' : ''}chars ${start}–${start + chunk.length} of ${text.length}]`,
     partialPageNote || source.extracted.note,
     label,
     chunk,

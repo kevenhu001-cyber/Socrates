@@ -39,7 +39,6 @@ import { TOOL_NAMES } from '../tools/toolNames.js';
 import { cleanExtractedText, readTextFile } from '../fileParsers/text.js';
 import { displayFileName } from '../../lib/fileName.js';
 import { describeImageFile } from './vision.js';
-import { PDF_MAX_PAGES } from '../fileParsers/pdf.js';
 import { applyOcrOutcome, ocrPdfPages } from './pdfOcr.js';
 import { buildRagIndex, chunkText, searchRagIndex, tokenize, type RagChunk } from './rag.js';
 
@@ -763,12 +762,29 @@ async function extractCached(
   // miss nor replace the general extraction used for document-wide offsets.
   const key = targetPdfPage === undefined ? baseKey : `${baseKey}|page:${targetPdfPage}`;
   const general = targetPdfPage === undefined ? undefined : EXTRACT_CACHE.get(baseKey);
-  const generalHasPage = general?.pdfPages?.some((span) => span.page === targetPdfPage && !span.partial);
-  const hitKey = EXTRACT_CACHE.has(key) || !generalHasPage ? key : baseKey;
+  const generalPage = general?.pdfPages?.find((span) => span.page === targetPdfPage && !span.partial);
+  const hitKey = EXTRACT_CACHE.has(key) || !generalPage ? key : baseKey;
   const hit = EXTRACT_CACHE.get(hitKey);
   if (hit) {
     EXTRACT_CACHE.delete(hitKey);
     EXTRACT_CACHE.set(hitKey, hit);
+    // A targeted continuation has page-local offsets, whether the page
+    // was parsed on demand or came from the whole-document cache. Do not
+    // expose unrelated scan warnings or the whole-document parse cap.
+    if (hitKey === baseKey && generalPage && targetPdfPage !== undefined) {
+      const start = generalPage.start - ('[Page ' + targetPdfPage + ']\n').length;
+      const text = hit.text.slice(start, generalPage.end);
+      const { pageCount, title, ocrEngine } = hit.meta;
+      return {
+        readable: true,
+        text,
+        truncated: false,
+        meta: { pageCount, ...(typeof title === 'string' && { title }), requestedPage: targetPdfPage,
+          ...(generalPage.ocr && { ocrPages: String(targetPdfPage), ocrEngine, textLayer: 'ocr' }) },
+        pdfPages: [{ ...generalPage, start: generalPage.start - start, end: text.length }],
+        ...(generalPage.ocr && { note: 'This page was transcribed with OCR. Verify figures and critical values against the source.' }),
+      };
+    }
     return hit;
   }
   const extracted = await extractFile(file, question, localOnly, targetPdfPage);
@@ -823,7 +839,7 @@ export async function readAttachedTextForUser(fileId: string, userId: string, si
     !(PARSER_MIMES.has(mime) || isTextReadable(mime, file.name, file.kind))
   )
     return null;
-  const extracted = mime === 'application/pdf' && targetPdfPage !== undefined && targetPdfPage > PDF_MAX_PAGES
+  const extracted = mime === 'application/pdf' && targetPdfPage !== undefined
     ? await extractCached(file, undefined, true, targetPdfPage)
     : await localText(file);
   if (signal.aborted || (!extracted.text.trim() && !extracted.meta.pageCount)) return null;
@@ -1024,7 +1040,9 @@ function structureHint(page: AttachmentPage): string {
   const mime = String(page.mimeType || '').toLowerCase();
   const kind = String(page.kind || '').toLowerCase();
   if (mime === 'application/pdf') {
-    return '[layout: each page starts with a "[Page N]" marker line]\n';
+    return page.pdfPage !== undefined
+      ? '[layout: requested physical page; offsets are relative to this page, including its [Page N] marker]\n'
+      : '[layout: each page starts with a "[Page N]" marker line]\n';
   }
   if (
     ['xlsx', 'xls', 'ods'].includes(kind) ||
