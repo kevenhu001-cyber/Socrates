@@ -1017,6 +1017,7 @@
   object-fit: contain;
 }
 .sourcesPopover.sourcesPopover {
+  max-width: calc(100vw - 24px);
   padding: 0.375rem;
   border: 0;
   border-radius: var(--radius-xl);

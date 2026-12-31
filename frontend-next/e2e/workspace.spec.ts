@@ -5028,6 +5028,19 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
             rawText: 'A finished answer.',
             toolCalls: [lookup],
           },
+          { id: 'paper-question', role: 'user', rawText: 'Find the paper abstract.' },
+          {
+            id: 'paper-done',
+            role: 'assistant',
+            rawText: 'The abstract is available.',
+            toolCalls: [{
+              id: 'paper-lookup',
+              name: 'arxiv_search',
+              status: 'completed',
+              input: { query: 'synthetic paper' },
+              results: [{ url: 'https://arxiv.org/abs/2601.00001v1', title: 'Synthetic paper' }],
+            }],
+          },
           { id: 'lookup-stop-question', role: 'user', rawText: 'Try a different source.' },
           {
             id: 'lookup-stopped',
@@ -5068,6 +5081,14 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
     'href',
     'https://example.org/moon',
   );
+  await expect(sources).toHaveAttribute('aria-expanded', 'true');
+  const paperSources = page.locator('[data-message-id="paper-done"]').getByRole('button', { name: '1 source' });
+  await paperSources.click();
+  await expect(paperSources).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('link', { name: /Synthetic paper/ })).toHaveAttribute(
+    'href', 'https://arxiv.org/abs/2601.00001v1',
+  );
+  await expect(sources).toHaveAttribute('aria-expanded', 'false');
   const stopped = page.locator('[data-message-id="lookup-stopped"]');
   await expect(
     stopped.getByRole('button', { name: 'Searched 1 website', exact: true }),
@@ -5079,11 +5100,25 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
   await stoppedSources.click();
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
   await expect(stoppedSources).toHaveAttribute('aria-expanded', 'true');
+  await expect(paperSources).toHaveAttribute('aria-expanded', 'false');
   // The previous popover exits through a transition. Only the stopped result should remain.
   const reference = page.getByRole('link', { name: /Lunar geology reference/ });
   await expect(reference).toHaveCount(1);
   await expect(reference).toBeVisible();
   await expect(reference).toHaveAttribute('href', 'https://example.org/moon');
+  // Later reader scrolling still closes the nonmodal popover.
+  const viewport = page.locator('[data-chat-viewport]');
+  const top = await viewport.evaluate((el) => el.scrollTop);
+  const bounds = (await viewport.boundingBox())!;
+  await page.mouse.move(bounds.x + 8, bounds.y + bounds.height / 2);
+  await page.mouse.wheel(0, top > 100 ? -100 : 100);
+  await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).not.toBe(top);
+  await expect(stoppedSources).toHaveAttribute('aria-expanded', 'false');
+  await stoppedSources.press('Enter');
+  await expect(stoppedSources).toHaveAttribute('aria-expanded', 'true');
+  await stoppedSources.press('Escape');
+  await expect(stoppedSources).toHaveAttribute('aria-expanded', 'false');
+  await expect(stoppedSources).toBeFocused();
   await expect(
     page
       .locator('[data-message-id="lookup-failed"]')
@@ -5092,7 +5127,7 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
 });
 
 test('saved arXiv search exposes the abstract source, not an invented full-text citation', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 820 });
+  await page.setViewportSize({ width: 320, height: 820 });
   await fixture(page);
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
     id: richId,
@@ -5117,6 +5152,11 @@ test('saved arXiv search exposes the abstract source, not an invented full-text 
   await expect(page.getByRole('link', { name: /Synthetic paper/ })).toHaveAttribute(
     'href', 'https://arxiv.org/abs/2601.00001v1',
   );
+  const popover = page.getByRole('dialog', { name: '1 source' });
+  await expect(popover).toBeVisible();
+  const box = (await popover.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
   await sources.press('Escape');
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
 });

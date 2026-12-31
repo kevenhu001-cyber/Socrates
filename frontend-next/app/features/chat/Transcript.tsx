@@ -423,6 +423,32 @@ function ResponseSources({
   const panelMode = phone && pages.length > 4;
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const openFrame = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (openFrame.current !== null) cancelAnimationFrame(openFrame.current);
+  }, []);
+
+  function changePopover(opened: boolean) {
+    if (openFrame.current !== null) {
+      cancelAnimationFrame(openFrame.current);
+      openFrame.current = null;
+    }
+    if (!opened) {
+      setOrigin(null);
+      return;
+    }
+    const target = trigger.current;
+    const focused = document.activeElement;
+    // Scrolling a source button into view can dispatch its scroll event after
+    // the press. Let that frame settle before React Aria starts dismissing on
+    // ancestor scroll. Actual scrolling after opening still dismisses it.
+    openFrame.current = requestAnimationFrame(() => {
+      openFrame.current = null;
+      if (!target?.isConnected || trigger.current !== target || document.activeElement !== focused) return;
+      setOrigin('trigger');
+    });
+  }
 
   useEffect(() => {
     if (origin !== 'trigger' || panelMode) return;
@@ -507,7 +533,7 @@ function ResponseSources({
     <Popover
       position="top-end"
       opened={origin !== null}
-      onChange={(opened) => setOrigin(opened ? 'trigger' : null)}
+      onChange={changePopover}
       width={320}
       offset={8}
     >
