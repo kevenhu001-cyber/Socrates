@@ -217,11 +217,21 @@ test('PDF worker reads Chinese CMaps and inline scripts without mistaking short 
     const imageRef = doc.addImage(image);
     image.destroy();
     raster.destroy();
+    // A mathematical alphabet character encoded through a real ToUnicode
+    // CMap, with the same physical superscript geometry as Latin formulas.
+    const mathFont = doc.addSimpleFont(new mupdf.Font('Times-Roman'));
+    mathFont.put('ToUnicode', doc.addStream([
+      '/CIDInit /ProcSet findresource begin', '12 dict begin', 'begincmap',
+      '/CMapType 2 def', '1 begincodespacerange', '<00> <FF>', 'endcodespacerange',
+      '1 beginbfchar', '<78> <D835DC65>', 'endbfchar',
+      'endcmap', 'CMapName currentdict /CMap defineresource pop', 'end end',
+    ].join('\n'), {}));
     const resources = doc.addObject({
       XObject: { Scan: imageRef },
       Font: {
         F1: doc.addSimpleFont(new mupdf.Font('Helvetica')),
         F2: doc.addCJKFont(new mupdf.Font('zh-Hans'), 'zh-Hans'),
+        F3: mathFont,
       },
     });
     for (const content of [
@@ -242,6 +252,9 @@ test('PDF worker reads Chinese CMaps and inline scripts without mistaking short 
       // A dominant raster with an embedded text layer over the body is readable.
       'q 545 0 0 735 25 55 cm /Scan Do Q ' +
         'BT /F1 12 Tf 33 600 Td (Embedded body text beneath the image layer) Tj ET',
+      'BT /F3 12 Tf 50 700 Td (x) Tj /F3 8 Tf 5 Ts (2) Tj /F3 12 Tf 0 Ts (+1) Tj ET ' +
+        'BT /F2 16 Tf 50 650 Td <753552a8673a8f6c901f> Tj ET ' +
+        'BT /F1 12 Tf 50 600 Td (P = I) Tj /F1 8 Tf 5 Ts (2) Tj /F1 12 Tf 0 Ts (R) Tj ET',
       // All-Greek formula: no Latin letters, digits or ASCII equals sign.
       'BT /F2 16 Tf 50 700 Td <03c6> Tj /F2 10 Tf 6 Ts <03b1> Tj /F2 16 Tf 0 Ts <03b8> Tj /F2 10 Tf -4 Ts <03b2> Tj ET',
     ]) {
@@ -249,7 +262,7 @@ test('PDF worker reads Chinese CMaps and inline scripts without mistaking short 
     }
     await fs.writeFile(pathToPdf, doc.saveToBuffer('compress').asUint8Array());
     const pdf = await extractText('application/pdf', pathToPdf);
-    assert.deepEqual(pdf.pages, ['电动机转速', 'P = I^{2}R', 'H_{2}O', '', '5', 'Thermal diffusion worksheet 7\n\nDepartment of Engineering', 'A readable lesson with a diagram', 'Embedded body text beneath the image layer', 'φ^{α}θ_{β}']);
+    assert.deepEqual(pdf.pages, ['电动机转速', 'P = I^{2}R', 'H_{2}O', '', '5', 'Thermal diffusion worksheet 7\n\nDepartment of Engineering', 'A readable lesson with a diagram', 'Embedded body text beneath the image layer', '𝑥^{2}+1\n\n电动机转速\n\nP = I^{2}R', 'φ^{α}θ_{β}']);
     assert.deepEqual(pdf.pagesMissingText, [4, 5, 6]);
     assert.match(pdf.text, /\[Page 2\]\nP = I\^\{2\}R/);
     assert.equal(pdf.meta.pagesWithoutText, '4,5,6');

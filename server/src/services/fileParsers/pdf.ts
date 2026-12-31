@@ -58,12 +58,21 @@ function imageNeedsText(page: Page, chars: number): boolean {
    becomes I2R. Only mark smaller, vertically offset runs within the same
    horizontal line. Do not guess at fractions or reconstruct equations. */
 function markScripts(text: StructuredText, plain: string): string {
-  // The JS character walker only emits BMP code points. Use MuPDF's UTF-8
-  // text directly when the sheet includes supplementary characters.
-  // Greek-only formulas also carry script geometry (e.g. φ raised to α).
-  const inspectScripts = /[A-Za-z0-9=\p{Script=Greek}]/u.test(plain) && !/[\u{10000}-\u{10FFFF}]/u.test(plain);
-  if (!inspectScripts) return plain;
+  // Greek and mathematical alphabet symbols also carry script geometry.
+  if (!/[A-Za-z0-9=\p{Script=Greek}\u{1D400}-\u{1D7FF}]/u.test(plain)) return plain;
 
+  // MuPDF's JS walker narrows supplementary code points to 16 bits. Its
+  // JSON lines preserve the original UTF-8 characters. Pair each rune with
+  // the walker's geometry, and keep native plain text if the streams differ.
+  const unicodeLines = /[\u{10000}-\u{10FFFF}]/u.test(plain)
+    ? (JSON.parse(text.asJSON()) as { blocks: { lines?: { text: string }[] }[] }).blocks
+        .flatMap((block) => block.lines ?? [])
+        .map((line) => Array.from(line.text))
+    : null;
+  let lineIndex = 0;
+  let runeIndex = 0;
+  let runes: string[] | undefined;
+  let aligned = true;
   let horizontal = false;
   let baseY = 0;
   let baseSize = 0;
@@ -73,11 +82,18 @@ function markScripts(text: StructuredText, plain: string): string {
 
   text.walk({
     beginLine(_box, mode, direction) {
+      runes = unicodeLines?.[lineIndex++];
+      runeIndex = 0;
       horizontal = mode === 0 && Math.abs(direction[1]) < 0.01;
       baseSize = 0;
     },
     onChar(c, origin, font, size) {
       font.destroy();
+      if (unicodeLines) {
+        const rune = runes?.[runeIndex++];
+        if (rune && String.fromCharCode(rune.codePointAt(0)!) === c) c = rune;
+        else aligned = false;
+      }
       const shift = baseY - origin[1];
       const raisedOrLowered =
         horizontal && size < baseSize * 0.9 && Math.abs(shift) >= baseSize * 0.15 && c.trim();
@@ -95,6 +111,7 @@ function markScripts(text: StructuredText, plain: string): string {
       body += c;
     },
     endLine() {
+      if (unicodeLines && runeIndex !== runes?.length) aligned = false;
       if (script) body += '}';
       script = '';
       body += '\n';
@@ -103,7 +120,7 @@ function markScripts(text: StructuredText, plain: string): string {
       body += '\n';
     },
   });
-  return marked ? body.trim() : plain;
+  return marked && aligned && (!unicodeLines || lineIndex === unicodeLines.length) ? body.trim() : plain;
 }
 
 export async function extract(filepath: string) {
