@@ -81,21 +81,27 @@ function pptxBytes(): Uint8Array {
   });
 }
 
-function pdfBytes() {
+function pdfBytes(pageCount = 2) {
   const pageText = (text: string) => "BT /F1 8 Tf 40 750 Td (" + text + ") Tj ET";
   const pageStream = (text: string) => "<< /Length " + pageText(text).length +
     " >>\nstream\n" + pageText(text) + "\nendstream";
   const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>", pageStream("Fine print at eight points: 1+2=3."),
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 7 0 R >>",
-    pageStream("Second page")
+    "<< /Type /Catalog /Pages 2 0 R >>", "",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
   ];
+  const kids = [];
+  for (let page = 1; page <= pageCount; page++) {
+    const id = objects.length + 1;
+    kids.push(id + " 0 R");
+    objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents " + (id + 1) + " 0 R >>");
+    objects.push(pageStream(page === 1 ? "Fine print at eight points: 1+2=3." : page === 2 ? "Second page" : "Page " + page + " evidence"));
+  }
+  objects[1] = "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + pageCount + " >>";
   let pdf = "%PDF-1.7\n";
   const offsets = objects.map((obj, i) => {const off=pdf.length;pdf+=(i+1)+" 0 obj\n"+obj+"\nendobj\n";return off;});
   const xref = pdf.length;
-  pdf+="xref\n0 8\n0000000000 65535 f \n"+offsets.map((o)=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF";
+  const size = objects.length + 1;
+  pdf+="xref\n0 "+size+"\n0000000000 65535 f \n"+offsets.map((o)=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+size+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF";
   return Buffer.from(pdf,"ascii");
 }
 
@@ -388,7 +394,10 @@ for (const width of [390, 1280]) {
     await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
     const errors = await fixture(page);
     const sessionId = 'dafaaace-4212-4e79-9355-c910c6cf6ee8';
-    const quote = 'The second page is the evidence.';
+    const citationPage = width === 390 ? 301 : 2;
+    const pageText = citationPage === 301 ? 'Page 301 evidence' : 'Second page';
+    const previousText = citationPage === 301 ? 'Page 300 evidence' : 'Fine print at eight points';
+    const quote = 'The selected page is the evidence.';
     const reference = 'fixture-private-pdf-reference';
     await page.route((url) => url.pathname === `/api/v2/sessions/${sessionId}`, (route) =>
       route.fulfill({
@@ -402,7 +411,7 @@ for (const width of [390, 1280]) {
               role: 'assistant',
               rawText: quote,
               turnRuntime: {
-                sources: [{ id: 'pdf-source', kind: 'pdf-page', title: 'Evidence PDF', page: 2, reference }],
+                sources: [{ id: 'pdf-source', kind: 'pdf-page', title: 'Evidence PDF', page: citationPage, reference }],
                 citations: [{ id: 'pdf-citation', sourceId: 'pdf-source' }],
                 claims: [{ id: 'pdf-claim', quote, start: 0, end: quote.length, citationIds: ['pdf-citation'] }],
               },
@@ -416,15 +425,15 @@ for (const width of [390, 1280]) {
       const request = route.request();
       expect(request.method()).toBe('GET');
       expect(request.headers()['x-pdf-reference']).toBe(reference);
-      expect(request.headers()['x-pdf-page']).toBe('2');
+      expect(request.headers()['x-pdf-page']).toBe(String(citationPage));
       const status = [404, 503][attempts.length] ?? 200;
       attempts.push(status);
-      if (status === 200) return route.fulfill({ contentType: 'application/pdf', body: pdfBytes() });
+      if (status === 200) return route.fulfill({ contentType: 'application/pdf', body: pdfBytes(citationPage === 301 ? 302 : 2) });
       return route.fulfill({ status, json: { code: status === 404 ? 'NOT_FOUND' : 'PDF_UNAVAILABLE' } });
     });
 
     await page.goto(`/chat/${sessionId}`);
-    const citation = page.getByRole('button', { name: 'Evidence PDF · page 2' });
+    const citation = page.getByRole('button', { name: 'Evidence PDF · page ' + citationPage });
     const preview = page.getByRole('dialog', { name: 'Evidence PDF preview' });
     await citation.click();
     await expect(preview.getByText('PDF source unavailable', { exact: true })).toBeVisible();
@@ -442,21 +451,21 @@ for (const width of [390, 1280]) {
     await preview.getByRole('button', { name: 'Retry', exact: true }).click();
     const reader = preview.getByRole('region', { name: 'PDF page' });
     await expect(reader).toHaveAttribute('aria-busy', 'false');
-    await expect(reader).toContainText('Second page');
+    await expect(reader).toContainText(pageText);
     const jump = preview.getByRole('textbox', { name: 'Go to page' });
-    await expect(jump).toHaveValue('2');
+    await expect(jump).toHaveValue(String(citationPage));
     const canvas = reader.locator('canvas');
     const fitted = await canvas.evaluate((element) => element.clientWidth);
     await preview.getByRole('button', { name: 'Zoom in' }).click();
     await expect.poll(() => canvas.evaluate((element) => element.clientWidth)).toBeGreaterThan(fitted);
     await preview.getByRole('button', { name: 'Previous page' }).click();
-    await expect(reader).toContainText('Fine print at eight points');
+    await expect(reader).toContainText(previousText);
     await preview.getByRole('button', { name: 'Close preview' }).click();
     await expect(citation).toBeFocused();
 
     await citation.press('Enter');
-    await expect(reader).toContainText('Second page');
-    await expect(jump).toHaveValue('2');
+    await expect(reader).toContainText(pageText);
+    await expect(jump).toHaveValue(String(citationPage));
     await expect(preview.getByText('100%', { exact: true })).toBeVisible();
     const close = preview.getByRole('button', { name: 'Close preview' });
     await close.focus();

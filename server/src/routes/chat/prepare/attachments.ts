@@ -72,7 +72,7 @@ export async function resolveAttachedText(
   const sources = await Promise.all(
     [...request.ids].map((id) =>
       withTimeBudget(
-        (s) => readAttachedTextForUser(id, userId, s),
+        (s) => readAttachedTextForUser(id, userId, s, request.ids.size === 1 ? requestedPdfPage(request.question) : undefined),
         { timeoutMs: 3000, signal },
         () => null,
       ).catch(() => null),
@@ -166,7 +166,7 @@ function excerpt(source: Source, question: string, tokens: number) {
         '[Attachment: ' + JSON.stringify(source.name) + ', fileId: ' + source.id + ', availability only]\n' +
         unavailable.note + ' Do not guess or cite missing text.',
       pages: [],
-      keepPointer: unavailable.code === 'pdf_text_unavailable',
+      keepPointer: unavailable.code !== 'pdf_page_out_of_range',
     };
   }
   let start = 0;

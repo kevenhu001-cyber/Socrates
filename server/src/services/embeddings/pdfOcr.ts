@@ -84,6 +84,7 @@ export function applyOcrOutcome(
     meta: Record<string, unknown>;
     pages?: string[];
     pagesMissingText?: number[];
+    pdfFirstPage?: number;
   },
   ocr: PdfOcrOutcome,
 ): { stillMissing: number[] } {
@@ -91,17 +92,20 @@ export function applyOcrOutcome(
   const stillMissing = missing.filter((n) => !ocr.pageTexts.has(n));
   if (ocr.pageTexts.size && result.pages) {
     const bodies = result.pages.slice();
+    const firstPage = result.pdfFirstPage ?? 1;
     for (const [pageNumber, text] of ocr.pageTexts) {
-      const native = bodies[pageNumber - 1];
+      const index = pageNumber - firstPage;
+      if (index < 0 || index >= bodies.length) continue;
+      const native = bodies[index];
       // OCR is an additional transcription, not a replacement for known
       // native text on mixed pages. Keep their provenance distinct.
-      bodies[pageNumber - 1] = native
+      bodies[index] = native
         ? '[Embedded text]\n' + native + '\n\n[OCR transcription]\n' + text
         : text;
     }
     result.pages = bodies;
     result.pagesMissingText = stillMissing;
-    result.text = formatPdfPages(bodies);
+    result.text = formatPdfPages(bodies, firstPage);
     result.meta.ocrPages = compressPageList([...ocr.pageTexts.keys()]);
     result.meta.ocrEngine = ocr.engine;
     if (!stillMissing.length) {

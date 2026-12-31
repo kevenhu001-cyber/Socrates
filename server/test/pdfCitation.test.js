@@ -107,7 +107,7 @@ test('PDF availability guidance distinguishes invalid pages from pages past the 
   };
   for (const [page, expected, recover] of [
     [303, /PDF has 302 pages; page 303 does not exist/, /Confirm the page number/],
-    [301, /PDF page 301 exists but is beyond the first 300 parsed pages/, /smaller PDF/],
+    [301, /PDF page 301 exists but is beyond the first 300 parsed pages/, /Use read_attachment with question="page 301"/],
   ]) {
     const question = 'Read page ' + page;
     const sources = [];
@@ -116,7 +116,9 @@ test('PDF availability guidance distinguishes invalid pages from pages past the 
     }, 1200, { owner, sources });
     assert.match(result[0].content, expected);
     assert.match(result[0].content, recover);
-    assert.doesNotMatch(result[0].content, /Call read_attachment|Verified PDF page|has no text layer/);
+    assert.doesNotMatch(result[0].content, /Verified PDF page|has no text layer/);
+    if (page === 301) assert.match(result[0].content, /Call read_attachment/);
+    else assert.doesNotMatch(result[0].content, /Call read_attachment/);
     assert.deepEqual(sources, []);
     if (page === 303) assert.doesNotMatch(result[0].content, /image of the page|smaller PDF|searchable PDF/);
   }

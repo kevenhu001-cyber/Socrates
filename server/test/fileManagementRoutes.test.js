@@ -212,6 +212,7 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
   const doc = new mupdf.PDFDocument();
   let bytes;
   let expectedImage;
+  let lateImage;
   try {
     for (let i = 1; i <= 22; i++) {
       const pixmap = new mupdf.Pixmap(mupdf.ColorSpace.DeviceGray, [0, 0, 350, 350], false);
@@ -258,7 +259,8 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
     const image = parts.find((part) => part.type === 'image_url').image_url.url;
     images.push(image);
     return Response.json({ choices: [{ message: {
-      content: noText ? '' : image === expectedImage ? 'Target page: resistance = 47 ohms.' : 'Earlier scanned page.',
+      content: noText ? '' : image === expectedImage ? 'Target page: resistance = 47 ohms.' :
+        image === lateImage ? 'LATE SCAN 302 unique proof' : 'Earlier scanned page.',
     } }] });
   });
   const read = (opts = {}) => readAttachmentForUser({
@@ -333,31 +335,77 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
   assert.equal(blankScan.result.errorCode, 'pdf_text_unavailable');
   assert.match(formatToolResultContent('read_attachment', blankScan.result), /Ask for a searchable PDF/);
   assert.equal(images.length, 22);
-  // An existing page beyond the parser's cap is different from a page
-  // beyond the document. No vision call should be spent on either.
+  // Direct reads of late physical pages must not broaden the regular parse.
   const longPdf = new mupdf.PDFDocument();
   let longBytes;
   try {
-    const resources = longPdf.addObject({});
-    for (let i = 0; i < 302; i++)
-      longPdf.insertPage(-1, longPdf.addPage([0, 0, 72, 72], 0, resources, ''));
+    const font = new mupdf.Font('Helvetica');
+    const resources = longPdf.addObject({Font: {F1: longPdf.addSimpleFont(font)}});
+    font.destroy();
+    for (let i = 1; i <= 301; i++)
+      longPdf.insertPage(-1, longPdf.addPage([0, 0, 350, 350], 0, resources,
+        'BT /F1 12 Tf 25 250 Td (' + (i === 301 ? 'LATE NATIVE 301 unique proof' : 'Earlier page ' + i) + ') Tj ET'));
+    const pixmap = new mupdf.Pixmap(mupdf.ColorSpace.DeviceGray, [0, 0, 350, 350], false);
+    pixmap.clear(117);
+    const image = new mupdf.Image(pixmap);
+    const scanResources = longPdf.addObject({ XObject: { Scan: longPdf.addImage(image) } });
+    longPdf.insertPage(-1, longPdf.addPage([0, 0, 350, 350], 0, scanResources, 'q 350 0 0 350 0 0 cm /Scan Do Q'));
+    image.destroy();
+    pixmap.destroy();
     longBytes = longPdf.saveToBuffer('compress').asUint8Array();
-  } finally {
-    longPdf.destroy();
-  }
+    const saved = mupdf.Document.openDocument(longBytes, 'application/pdf');
+    try {
+      const page = saved.loadPage(301);
+      const raster = page.toPixmap(mupdf.Matrix.scale(2, 2), mupdf.ColorSpace.DeviceRGB, false);
+      lateImage = 'data:image/png;base64,' + Buffer.from(raster.asPNG()).toString('base64');
+      page.destroy();
+      raster.destroy();
+    } finally { saved.destroy(); }
+  } finally { longPdf.destroy(); }
   const longUpload = await multipart(endpoint, f.owner, longBytes, 'long.pdf', 'application/pdf');
   assert.equal(longUpload.status, 201);
-  const capped = await executeReadAttachment(
-    { fileId: longUpload.body.id, question: 'Read page 301' },
-    { id: 'read-capped', name: 'read_attachment' },
-    { req: { userId: f.owner.id, body: { messages: [] } }, emitter: { event: (name, data) => events.push({ name, data }) } },
-  );
-  assert.equal(capped.result.status, 'failed');
-  assert.equal(capped.result.errorCode, 'pdf_page_not_parsed');
-  const cappedFeedback = formatToolResultContent('read_attachment', capped.result);
-  assert.match(cappedFeedback, /PDF page 301 exists but is beyond the first 300 parsed pages/);
-  assert.match(cappedFeedback, /smaller PDF/);
-  assert.doesNotMatch(cappedFeedback, /does not exist/);
+  const lateRead = (opts = {}) => readAttachmentForUser({
+    fileId: longUpload.body.id, userId: f.owner.id, ...opts,
+  });
+  const question = 'Read page 301';
+  const pointer = '[Attached file: "long.pdf" (application/pdf) — fileId: ' + longUpload.body.id +
+    '. Call read_attachment with this fileId to read its contents.]';
+  const messages = [{role: 'user', content: question + '\n' + pointer, attachments: [{fileId: longUpload.body.id}]}];
+  const { resolveAttachedText, addAttachedText } = await import('../src/routes/chat/prepare/attachments.js');
+  const context = await resolveAttachedText(messages, f.owner.id);
+  const sources = [];
+  const prompt = addAttachedText(messages, context, 1200, {owner: f.owner.id, sources});
+  assert.match(prompt[0].content, /LATE NATIVE 301 unique proof/);
+  assert.doesNotMatch(prompt[0].content, /Earlier page|Call read_attachment/);
+  assert.deepEqual(sources.map((source) => source.page), [301]);
+  const { normalizeTurnSource } = await import('@socrates/core/turnEvidence');
+  assert.equal(normalizeTurnSource(sources[0]).page, 301);
+  const headers = {'X-Pdf-Reference': sources[0].reference, 'X-Pdf-Page': '301', Range: 'bytes=0-31'};
+  assert.equal((await f.request(endpoint + '/citation/pdf-bytes', {headers})).status, 206);
+  assert.equal((await f.request(endpoint + '/citation/pdf-bytes', {headers, as: f.other})).status, 404);
+  assert.equal((await f.request(endpoint + '/citation/pdf-bytes', {headers: {...headers, 'X-Pdf-Page': '302'}})).status, 404);
+  const first = await lateRead({question, limit: 15});
+  assert.equal(first.readable, true);
+  assert.equal(first.pdfPage, 301);
+  const second = await lateRead({question: 'Read page 301', offset: first.offset + first.returnedChars});
+  assert.equal(first.text + second.text, '[Page 301]\nLATE NATIVE 301 unique proof');
+  assert.equal(second.hasMore, false);
+  const regular = await lateRead();
+  assert.equal(regular.meta.pagesParsed, 300);
+  assert.equal(regular.truncated, true);
+  assert.doesNotMatch(regular.text, /LATE NATIVE/);
   assert.equal(images.length, 22);
+  noText = false;
+  const lateOcr = await lateRead({question: 'Read page 302'});
+  assert.equal(lateOcr.pdfPage, 302);
+  assert.equal(lateOcr.text, '[Page 302]\nLATE SCAN 302 unique proof');
+  assert.equal(images.length, 23);
+  assert.equal(images[22], lateImage);
+  await lateRead({question: 'Read page 302'});
+  assert.equal(images.length, 23);
+  const nonexisting = await lateRead({question: 'Read page 303'});
+  assert.equal(nonexisting.pdfReadFailure, 'pdf_page_out_of_range');
+  assert.equal(images.length, 23);
+
 
 });

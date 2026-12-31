@@ -7,14 +7,14 @@ import fs from 'node:fs/promises';
 import type { Document, Page, Rect, StructuredText } from 'mupdf';
 import { parseError } from './text.js';
 
-const PDF_MAX_PAGES = 300;
+export const PDF_MAX_PAGES = 300;
 const PDF_PARSE_TIMEOUT_MS = 60_000;
 const MIN_CHARS_ON_IMAGE_PAGE = 20;
 const MAX_HEADER_FOOTER_CHARS = 240;
 
-export function formatPdfPages(pages: string[]): string {
+export function formatPdfPages(pages: string[], firstPage = 1): string {
   return pages
-    .map((body, i) => `[Page ${i + 1}]\n${body || '(no extractable text on this page)'}`)
+    .map((body, i) => `[Page ${i + firstPage}]\n${body || '(no extractable text on this page)'}`)
     .join('\n\n');
 }
 
@@ -123,7 +123,7 @@ function markScripts(text: StructuredText, plain: string): string {
   return marked && aligned && (!unicodeLines || lineIndex === unicodeLines.length) ? body.trim() : plain;
 }
 
-export async function extract(filepath: string) {
+export async function extract(filepath: string, requestedPage?: number) {
   const data = await fs.readFile(filepath);
   const mupdf = await import('mupdf');
   let doc: Document | undefined;
@@ -135,12 +135,16 @@ export async function extract(filepath: string) {
     const pageCount = doc.countPages();
     if (!doc.isPDF() || !pageCount) throw parseError('PARSE_FAILED', 'pdf_parse_failed: no pages');
 
+    const targeted = requestedPage !== undefined && Number.isSafeInteger(requestedPage) && requestedPage > PDF_MAX_PAGES;
+    const firstPage = targeted ? requestedPage : 1;
+    const lastPage = targeted ? Math.min(firstPage, pageCount) : Math.min(pageCount, PDF_MAX_PAGES);
     const pages: string[] = [];
     const pagesMissingText: number[] = [];
     const deadline = Date.now() + PDF_PARSE_TIMEOUT_MS;
     // The worker has its own hard timeout. Keep an upper bound between
-    // pages for the inline fallback too, and never schedule OCR past the cap.
-    for (let i = 0; i < Math.min(pageCount, PDF_MAX_PAGES); i++) {
+    // pages for the inline fallback too. A late explicit read loads exactly
+    // its physical page, not the intervening pages.
+    for (let i = firstPage - 1; i < lastPage; i++) {
       if (Date.now() >= deadline) throw parseError('PARSE_TIMEOUT', 'pdf_timeout');
       const page = doc.loadPage(i);
       try {
@@ -163,13 +167,14 @@ export async function extract(filepath: string) {
     const meta: Record<string, unknown> = { pageCount };
     const title = doc.getMetaData(mupdf.Document.META_INFO_TITLE)?.trim();
     if (title) meta.title = title;
-    const truncated = pages.length < pageCount;
+    const truncated = !targeted && pages.length < pageCount;
+    if (targeted) meta.requestedPage = firstPage;
     if (truncated) {
       meta.pagesParsed = pages.length;
       meta.omittedPages = pageCount - pages.length;
       meta.omitted = `pages ${pages.length + 1}–${pageCount}`;
     }
-    if (!pages.some(Boolean)) {
+    if (pages.length && !pages.some(Boolean)) {
       meta.scanned = true;
       meta.textLayer = 'none';
     } else if (pagesMissingText.length) {
@@ -178,7 +183,8 @@ export async function extract(filepath: string) {
           ? `${pagesMissingText.slice(0, 20).join(',')},… (${pagesMissingText.length} pages)`
           : pagesMissingText.join(',');
     }
-    return { text: formatPdfPages(pages), truncated, meta, pages, pagesMissingText };
+    return { text: formatPdfPages(pages, firstPage), truncated, meta, pages, pagesMissingText,
+      ...(targeted && { pdfFirstPage: firstPage }) };
   } catch (err) {
     if (err instanceof Error && 'code' in err) throw err;
     throw parseError('PARSE_FAILED', 'pdf_parse_failed: ' + String(err));

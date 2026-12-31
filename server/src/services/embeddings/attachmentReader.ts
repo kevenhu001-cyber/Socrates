@@ -39,6 +39,7 @@ import { TOOL_NAMES } from '../tools/toolNames.js';
 import { cleanExtractedText, readTextFile } from '../fileParsers/text.js';
 import { displayFileName } from '../../lib/fileName.js';
 import { describeImageFile } from './vision.js';
+import { PDF_MAX_PAGES } from '../fileParsers/pdf.js';
 import { applyOcrOutcome, ocrPdfPages } from './pdfOcr.js';
 import { buildRagIndex, chunkText, searchRagIndex, tokenize, type RagChunk } from './rag.js';
 
@@ -461,12 +462,13 @@ export function pdfPageBodyRanges(
   missing: number[],
   text: string,
   ocrPages?: ReadonlyMap<number, string>,
+  firstPage = 1,
 ) {
   const spans: NonNullable<Extracted['pdfPages']> = [];
   const unavailable = new Set(missing);
   let cursor = 0;
   for (const [index, body] of pages.entries()) {
-    const page = index + 1;
+    const page = index + firstPage;
     const header = `[Page ${page}]\n`;
     const chunk = cleanExtractedText(header + (body || '(no extractable text on this page)'));
     if (!text.startsWith(chunk, cursor)) return [];
@@ -479,7 +481,7 @@ export function pdfPageBodyRanges(
         ...(unavailable.has(page) && { partial: true }),
       });
     cursor += chunk.length;
-    if (page < pages.length) {
+    if (index < pages.length - 1) {
       if (!text.startsWith('\n\n', cursor)) return [];
       cursor += 2;
     }
@@ -556,12 +558,14 @@ export function pdfReadLimitation(extracted: Extracted, page?: number):
       typeof pageCount === 'number' && Number.isSafeInteger(pageCount) && page <= pageCount) {
     return {
       code: 'pdf_page_not_parsed',
-      note: `PDF page ${page} exists but is beyond the first ${pagesParsed} parsed pages. Ask for a smaller PDF containing the requested page, or an image of that page with a vision-capable model. Do not substitute another page.`,
+      note: `PDF page ${page} exists but is beyond the first ${pagesParsed} parsed pages. Use read_attachment with question="page ${page}" to read it directly. Do not substitute another page.`,
     };
   }
   let reason: string | undefined;
   if (extracted.meta.scanned) {
-    reason = 'This PDF has no text layer; its contents are unavailable as text.';
+    reason = extracted.meta.requestedPage === page && page !== undefined
+      ? 'PDF page ' + page + ' has no extractable body text. Do not substitute another page.'
+      : 'This PDF has no text layer; its contents are unavailable as text.';
   } else if (page !== undefined && extracted.pdfMissingPages?.includes(page) &&
       !extracted.pdfPages?.some((span) => span.page === page)) {
     reason = 'PDF page ' + page + ' has no extractable body text. Do not substitute another page.';
@@ -594,7 +598,7 @@ async function extractFile(
        markdown tables, DOCX markdown headings/lists/tables, PPTX slide
        titles/bullets/tables/notes. */
     if (PARSER_MIMES.has(mime)) {
-      const result = await extractDocumentText(mime, file.storagePath);
+      const result = await extractDocumentText(mime, file.storagePath, targetPdfPage);
       const meta = (result && result.meta) || {};
       let note: string | undefined;
       let ocrPages: ReadonlyMap<number, string> | undefined;
@@ -633,7 +637,9 @@ async function extractFile(
       if (!note) {
         if (meta.scanned) {
           note =
-            'This PDF has no text layer — it looks scanned or image-only, so only page markers could be extracted. ' +
+            (meta.requestedPage !== undefined
+              ? 'The requested PDF page has no text layer. '
+              : 'This PDF has no text layer — it looks scanned or image-only, so only page markers could be extracted. ') +
             'Its content cannot be read from this tool. Tell the user, and ask them to upload the pages as images ' +
             '(photos or screenshots, which are read with vision) or a text-based PDF.';
         } else if (meta.pagesWithoutText) {
@@ -646,7 +652,7 @@ async function extractFile(
         readable: true,
         text,
         ...(mime === 'application/pdf' && result?.pages?.length && {
-          pdfPages: pdfPageBodyRanges(result.pages, result.pagesMissingText || [], text, ocrPages),
+          pdfPages: pdfPageBodyRanges(result.pages, result.pagesMissingText || [], text, ocrPages, result.pdfFirstPage),
           pdfMissingPages: result.pagesMissingText,
         }),
         meta,
@@ -808,7 +814,7 @@ function localText(file: FileRow): Promise<Extracted> {
   return job;
 }
 
-export async function readAttachedTextForUser(fileId: string, userId: string, signal: AbortSignal) {
+export async function readAttachedTextForUser(fileId: string, userId: string, signal: AbortSignal, targetPdfPage?: number) {
   const file = await ownedFile(fileId, userId);
   const mime = file.mimeType.toLowerCase();
   if (
@@ -817,8 +823,10 @@ export async function readAttachedTextForUser(fileId: string, userId: string, si
     !(PARSER_MIMES.has(mime) || isTextReadable(mime, file.name, file.kind))
   )
     return null;
-  const extracted = await localText(file);
-  if (signal.aborted || !extracted.text.trim()) return null;
+  const extracted = mime === 'application/pdf' && targetPdfPage !== undefined && targetPdfPage > PDF_MAX_PAGES
+    ? await extractCached(file, undefined, true, targetPdfPage)
+    : await localText(file);
+  if (signal.aborted || (!extracted.text.trim() && !extracted.meta.pageCount)) return null;
   return { id: file.id, sha256: file.sha256, name: displayFileName(file.name), mimeType: mime, extracted };
 }
 
