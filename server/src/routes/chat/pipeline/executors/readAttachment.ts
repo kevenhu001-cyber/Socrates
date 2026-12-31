@@ -73,7 +73,7 @@ export const executeReadAttachment: ToolExecutor = async (
       offset: Number(args.offset) || 0,
       limit: Number(args.limit) || 0,
       question: typeof args.question === 'string' ? args.question : undefined,
-      targetPdfPage: attachedPdfPage(requestMessages(req.body), fileId),
+      targetPdfPage: await attachedPdfPage(requestMessages(req.body), fileId, req.userId),
     });
     const output = formatAttachmentReadOutput(page);
     // A missing PDF body is not a successful read. Keep the parser-owned

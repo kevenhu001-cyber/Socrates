@@ -175,7 +175,7 @@ test('a large illustrated page retains its selectable caption without claiming t
   }
 });
 
-test('only one explicit page on the attached file narrows a tool read', () => {
+test('only one explicit page on the attached file narrows a tool read', async () => {
   const { id } = ownership;
   const other = '218eb329-47b2-456f-8bc1-726bf43563be';
   const pointer = (fileId) => '[Attached file: "lab.pdf" (application/pdf, 92 bytes) — fileId: ' +
@@ -184,16 +184,15 @@ test('only one explicit page on the attached file narrows a tool read', () => {
     role: 'user', content: [question, ...ids.map(pointer)].join('\n'),
     attachments: ids.map((fileId) => ({ fileId })),
   }];
-  assert.equal(attachedPdfPage(turn('第 2 页'), id), 2);
+  assert.equal(await attachedPdfPage(turn('第 2 页'), id, ownership.owner), 2);
   for (const [text, page] of [
     ['读第二页', 2], ['请读第二十二页', 22], ['第十页', 10],
     ['第一百零三页', 103], ['第二百三十六页', 236], ['第两百页', 200],
     ['第二〇二页', 202], ['第２２页', 22], ['第22页（第二十二页）', 22],
-  ]) assert.equal(attachedPdfPage(turn(text), id), page, text);
-  assert.equal(attachedPdfPage(turn('page 2, 159 Hz'), id), 2);
-  assert.equal(attachedPdfPage(turn('page 2'), other), undefined);
-  assert.equal(attachedPdfPage(turn('page 2', [id, other]), id), undefined);
+  ]) assert.equal(await attachedPdfPage(turn(text), id, ownership.owner), page, text);
+  assert.equal(await attachedPdfPage(turn('page 2, 159 Hz'), id, ownership.owner), 2);
+  assert.equal(await attachedPdfPage(turn('page 2'), other, ownership.owner), undefined);
   for (const text of ['page 2–3', 'page 2 and 3', 'page 2, 3', '第2页和3页', '第2页到第3页', '第二页和第三页', '第二页和3页', '第2页到三页', '第二至第三页', '第二页、三页', '第二页，第三页', '第二页和第十百页', '第一百二页', '第一千二页']) {
-    assert.equal(attachedPdfPage(turn(text), id), undefined, text);
+    assert.equal(await attachedPdfPage(turn(text), id, ownership.owner), undefined, text);
   }
 });

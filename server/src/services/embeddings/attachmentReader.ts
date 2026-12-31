@@ -27,7 +27,7 @@
  */
 
 import path from 'node:path';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, inArray } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
 import { files } from '../../db/schema/index.js';
 import {
@@ -816,6 +816,16 @@ async function ownedFile(fileId: string, userId: string) {
     );
   }
   return file;
+}
+
+/** Resolve attachment names against stored owner-scoped metadata, not the
+ * client pointer's display label. No document extraction or OCR here. */
+export async function ownedAttachmentNames(fileIds: readonly string[], userId: string) {
+  const rows = await getDb()
+    .select({ id: files.id, name: files.name, mimeType: files.mimeType })
+    .from(files)
+    .where(and(eq(files.userId, userId), inArray(files.id, [...fileIds])));
+  return rows.map((file) => ({ ...file, name: displayFileName(file.name) }));
 }
 
 // Sending immediately after upload may race the background parse. Join the

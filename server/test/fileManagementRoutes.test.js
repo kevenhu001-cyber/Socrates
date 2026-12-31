@@ -447,3 +447,81 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
 
 
 });
+
+test('explicit PDF page evidence belongs to the named attachment, not every uploaded file', async () => {
+  const mupdf = await import('mupdf');
+  const { resolveAttachedText, addAttachedText } = await import('../src/routes/chat/prepare/attachments.js');
+  const { executeReadAttachment } = await import('../src/routes/chat/pipeline/executors/readAttachment.js');
+  async function upload(name, marker) {
+    const doc = new mupdf.PDFDocument();
+    try {
+      const font = new mupdf.Font('Helvetica');
+      const resources = doc.addObject({ Font: { F1: doc.addSimpleFont(font) } });
+      font.destroy();
+      for (let i = 1; i <= 3; i++) {
+        doc.insertPage(-1, doc.addPage([0, 0, 350, 350], 0, resources,
+          'BT /F1 12 Tf 25 250 Td (' + marker + ' page ' + i + ') Tj ET'));
+      }
+      const result = await multipart(endpoint, f.owner, doc.saveToBuffer('compress').asUint8Array(), name, 'application/pdf');
+      assert.equal(result.status, 201);
+      return result.body;
+    } finally { doc.destroy(); }
+  }
+  const alpha = await upload('Alpha.pdf', 'ALPHA UNIQUE');
+  const beta = await upload('Beta.pdf', 'BETA DISTINCT');
+  const pointer = (file) => '[Attached file: "' + file.name + '" (application/pdf) — fileId: ' +
+    file.id + '. Call read_attachment with this fileId to read its contents.]';
+  const turn = (question, attachments = [alpha, beta]) => [{role: 'user',
+    content: [question, ...attachments.map(pointer)].join('\n'), attachments: attachments.map((file) => ({fileId: file.id}))}];
+  const prepare = async (messages) => {
+    const context = await resolveAttachedText(messages, f.owner.id);
+    const sources = [];
+    return {context, sources, content: addAttachedText(messages, context, 2400, {owner: f.owner.id, sources})[0].content};
+  };
+  const named = turn('Read page 2 of Alpha.pdf');
+  const explicit = await prepare(named);
+  assert.match(explicit.content, /ALPHA UNIQUE page 2/);
+  assert.doesNotMatch(explicit.content, /BETA DISTINCT|ALPHA UNIQUE page 1/);
+  assert.deepEqual(explicit.sources.map((source) => [source.title, source.page]), [['Alpha.pdf', 2]]);
+  assert.match(explicit.content, /page-local chars/);
+  assert.equal(explicit.context.sources[0].extracted.text, '[Page 2]\nALPHA UNIQUE page 2');
+  const ambiguous = await prepare(turn('Read page 2'));
+  assert.doesNotMatch(ambiguous.content, /ALPHA UNIQUE|BETA DISTINCT|Verified PDF page/);
+  assert.deepEqual(ambiguous.sources, []);
+  assert.match(ambiguous.content, /clarify/i);
+  const comparison = await prepare(turn('Compare the contents of Alpha.pdf and Beta.pdf'));
+  assert.match(comparison.content, /ALPHA UNIQUE/);
+  assert.match(comparison.content, /BETA DISTINCT/);
+  const both = await prepare(turn('Compare page 2 of Alpha.pdf and Beta.pdf'));
+  assert.doesNotMatch(both.content, /ALPHA UNIQUE|BETA DISTINCT/);
+  assert.match(both.content, /read_attachment/);
+  const single = await prepare(turn('Read page 2', [beta]));
+  assert.match(single.content, /BETA DISTINCT page 2/);
+  assert.deepEqual(single.sources.map((source) => [source.title, source.page]), [['Beta.pdf', 2]]);
+  const events = [];
+  const native = await executeReadAttachment({fileId: alpha.id, limit: 100},
+    {id: 'named-page',name: 'read_attachment'},
+    {req: {userId: f.owner.id, body: {messages: named}}, emitter: {event: (name, data) => events.push({name,data})}});
+  assert.match(native.result.output, /ALPHA UNIQUE page 2/);
+  assert.doesNotMatch(native.result.output, /ALPHA UNIQUE page 1/);
+  assert.equal(events.find(({name}) => name === 'tool_result')?.data.offset, 0);
+
+  // A comparison requests explicit fileId + page calls instead of
+  // inheriting a named file's page from an ambiguous turn.
+  const comparisonTool = await executeReadAttachment({fileId: beta.id, question: 'page 2', limit: 100},
+    {id: 'comparison-page',name: 'read_attachment'},
+    {req: {userId: f.owner.id, body: {messages: turn('Compare page 2 of Alpha.pdf and Beta.pdf')}}, emitter: {event: () => {}}});
+  assert.match(comparisonTool.result.output, /BETA DISTINCT page 2/);
+  assert.doesNotMatch(comparisonTool.result.output, /BETA DISTINCT page 1/);
+
+  // A client-provided pointer name must not override metadata in storage.
+  const mismatched = await prepare(turn('Read page 2 of Alpha.pdf', [
+    {...beta, name: 'Alpha.pdf'}, {...alpha, name: 'Beta.pdf'},
+  ]));
+  assert.deepEqual(mismatched.sources.map((source) => [source.title, source.page]), [['Alpha.pdf', 2]]);
+  assert.doesNotMatch(mismatched.content, /BETA DISTINCT/);
+  const duplicate = await upload('Alpha.pdf', 'DUPLICATE');
+  const duplicates = await prepare(turn('Read page 2 of Alpha.pdf', [alpha, duplicate]));
+  assert.deepEqual(duplicates.sources, []);
+  assert.match(duplicates.content, /clarify/i);
+});
