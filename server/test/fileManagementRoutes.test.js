@@ -267,13 +267,19 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
   await read();
   assert.equal(images.length, 20);
   assert.ok(!images.includes(expectedImage));
-  const target = await read({ question: 'Read page 22' });
+  const target = await read({ question: '请读第二十二页' });
   assert.equal(target.readable, true);
   assert.equal(target.pdfPage, 22);
   assert.match(target.text, /Target page: resistance = 47 ohms/);
   assert.doesNotMatch(target.text, /Earlier scanned page/);
   assert.equal(images.length, 21);
   assert.equal(images[20], expectedImage);
+  for (const question of ['Read page 22', '请读第２２页']) {
+    const equivalent = await read({ question });
+    assert.equal(equivalent.pdfPage, 22);
+    assert.equal(equivalent.text, target.text);
+    assert.equal(images.length, 21);
+  }
   const again = await read({ targetPdfPage: 22, limit: 18 });
   assert.equal(again.pdfPage, 22);
   assert.equal(images.length, 21);

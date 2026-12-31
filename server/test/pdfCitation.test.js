@@ -157,10 +157,15 @@ test('only one explicit page on the attached file narrows a tool read', () => {
     attachments: ids.map((fileId) => ({ fileId })),
   }];
   assert.equal(attachedPdfPage(turn('第 2 页'), id), 2);
+  for (const [text, page] of [
+    ['读第二页', 2], ['请读第二十二页', 22], ['第十页', 10],
+    ['第一百零三页', 103], ['第二百三十六页', 236], ['第两百页', 200],
+    ['第二〇二页', 202], ['第２２页', 22], ['第22页（第二十二页）', 22],
+  ]) assert.equal(attachedPdfPage(turn(text), id), page, text);
   assert.equal(attachedPdfPage(turn('page 2, 159 Hz'), id), 2);
   assert.equal(attachedPdfPage(turn('page 2'), other), undefined);
   assert.equal(attachedPdfPage(turn('page 2', [id, other]), id), undefined);
-  for (const text of ['page 2–3', 'page 2 and 3', 'page 2, 3', '第2页和3页', '第2页到第3页']) {
+  for (const text of ['page 2–3', 'page 2 and 3', 'page 2, 3', '第2页和3页', '第2页到第3页', '第二页和第三页', '第二页和3页', '第2页到三页', '第二至第三页', '第二页、三页', '第二页，第三页', '第二页和第十百页', '第一百二页', '第一千二页']) {
     assert.equal(attachedPdfPage(turn(text), id), undefined, text);
   }
 });

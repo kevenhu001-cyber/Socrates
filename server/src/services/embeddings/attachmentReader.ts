@@ -487,18 +487,53 @@ export function pdfPageBodyRanges(
   return cursor === text.length ? spans : [];
 }
 
+// PDF page numbers in Chinese questions are often written as ordinals, not
+// Arabic digits. Accept conventional numerals (up to thousands) rather than
+// guessing page numbers from arbitrary words or quantities.
+const chinesePageDigits = '零一二三四五六七八九';
+function parsePageNumber(value: string) {
+  const normalized = value.replace(/两/g, '二').replace(/〇/g, '零');
+  if (/^\d+$/.test(normalized)) return Number(normalized);
+  const digit = (c?: string) => c ? chinesePageDigits.indexOf(c) : 0;
+  if (/^[零一二三四五六七八九]+$/.test(normalized)) {
+    return Number(Array.from(normalized, (c) => digit(c)).join(''));
+  }
+  const match = normalized.match(
+    /^(?:([一二三四五六七八九])千)?(?:零?([一二三四五六七八九])百)?(?:零?([一二三四五六七八九])?(十))?(?:零?([一二三四五六七八九]))?$/,
+  );
+  if (!match) return NaN;
+  const page = digit(match[1]) * 1000 + digit(match[2]) * 100 +
+    (match[4] ? (match[3] ? digit(match[3]) : 1) * 10 : 0) + digit(match[5]);
+  const places = String(page);
+  const conventional = Array.from(places, (c, i) => c === '0' ? '零' :
+    chinesePageDigits[Number(c)] + ['', '十', '百', '千'][places.length - i - 1])
+    .join('').replace(/零+/g, '零').replace(/零$/, '');
+  // A shortened number such as 一百二 can mean 120; do not assume 102.
+  return normalized === conventional || normalized === conventional.replace(/^一十/, '十')
+    ? page : NaN;
+}
+
 /** Only ask for a physical page when there is one unambiguous numeric target. */
 export function requestedPdfPage(question: string) {
-  // A shared prefix ("page 2–3", "第2页和3页") does not identify one target.
-  const range = /(?:\bp(?:age)?\.?\s*\d+\b|第\s*\d+\s*页)\s*(?:[-–—~、]|and\b|to\b|和|与|到|至)\s*第?\s*\d+/i;
+  question = question.replace(/[０-９]/g, (c) => String(c.charCodeAt(0) - 0xff10));
+  // Reject shared-prefix ranges/lists in both numeral systems, including a
+  // missing first 页 (第二至第三页). Ordinary quantities are not page lists.
+  const range = /\bp(?:age)?\.?\s*\d+\b\s*(?:[-–—~、]|and\b|to\b|和|与|到|至)\s*第?\s*\d+/i;
   const list = /\bp(?:age)?\.?\s*\d+\s*[,，]\s*\d+\s*(?:$|[,，;；?!]|and\b)/i;
-  if (range.test(question) || list.test(question)) return;
-  const pages = new Set(
-    Array.from(
-      question.matchAll(/第\s*(\d+)\s*页|\bp(?:age)?\.?\s*(\d+)\b|\b(\d+)(?:st|nd|rd|th)\s+page\b/gi),
-      ([, zh, en, ordinal]) => Number(zh || en || ordinal),
-    ).filter((page) => Number.isSafeInteger(page) && page > 0),
+  const cnNumber = '[0-9零〇一二两三四五六七八九十百千万亿]+';
+  const cnRange = new RegExp(
+    `第\\s*${cnNumber}\\s*页\\s*(?:[-–—~～、]|和|与|到|至)\\s*第?\\s*${cnNumber}|第\\s*${cnNumber}\\s*(?:[-–—~～、]|和|与|到|至|[,，])\\s*第?\\s*${cnNumber}\\s*页`,
   );
+  const cnList = new RegExp(`第\\s*${cnNumber}\\s*页\\s*[,，]\\s*第?\\s*${cnNumber}\\s*页`);
+  if (range.test(question) || list.test(question) || cnRange.test(question) || cnList.test(question)) return;
+  const pages = new Set<number>();
+  for (const [, zh, en, ordinal] of question.matchAll(
+    new RegExp(`第\\s*(${cnNumber})\\s*页|\\bp(?:age)?\\.?\\s*(\\d+)\\b|\\b(\\d+)(?:st|nd|rd|th)\\s+page\\b`, 'gi'),
+  )) {
+    const page = zh ? parsePageNumber(zh) : Number(en || ordinal);
+    if (!Number.isSafeInteger(page) || page <= 0) return;
+    pages.add(page);
+  }
   if (pages.size === 1) return pages.values().next().value;
 }
 
