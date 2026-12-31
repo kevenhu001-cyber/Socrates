@@ -47,6 +47,7 @@ import {
   renderTurnNote,
 } from '../prepare/prompts.js';
 import { SseEmitter } from './sseEmitter.js';
+import { resolveErrorLocale } from '../../../lib/errorMessages.js';
 import { createToolRunner } from './toolRunner.js';
 import { summarizeToolRun } from '../../../services/tools/toolRunSummary.js';
 import type { StreamToolContext } from './toolContext.js';
@@ -61,6 +62,7 @@ import type {
 } from './types.js';
 import {
   hasVisibleAnswer,
+  backgroundActionReceipt,
   imageSearchResultsForRecord,
   executionArtifactsForRecord,
   type ExecutedToolCall,
@@ -77,7 +79,7 @@ export interface ToolLoopInput {
   sessionIdFromQuery: string | null;
   projectIdFromBody: string | null;
   provider: ChatStreamPipelineContext['prep']['payload']['provider'];
-  /* The user's message — read only for the generated tool-row caption's language. */
+  /* The user's message — used for localized tool captions and action receipts. */
   userPrompt?: string;
   finalMessages: StreamMessage[];
   safeExtraBody: Record<string, unknown> | undefined;
@@ -960,10 +962,12 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
             : {}),
           ...(persistedResults.length ? { results: persistedResults } : {}),
           ...(artifacts.length ? { artifacts } : {}),
-          // The site card consumes the same JSON returned by the live result.
-          // Only the model-facing tool message should carry the untrusted-data envelope.
+          // Keep the executor JSON used by the site card and verified action receipts.
+          // The model-facing tool message keeps its untrusted-data envelope.
           output:
-            prepCall.toolName === TOOL_NAMES.createSite && execution?.status === 'completed'
+            (prepCall.toolName === TOOL_NAMES.createSite ||
+              prepCall.toolName === TOOL_NAMES.scheduleTask ||
+              prepCall.toolName === TOOL_NAMES.startDeepResearch) && execution?.status === 'completed'
               ? execution.output ?? null
               : displayOutputs.get(prepCall.call.id) ?? (toolMsg?.content || null),
           status: execution?.status,
@@ -994,6 +998,22 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
 
       // A hop whose calls all fail can still write the answer on the next
       // hop, so no terminal error is emitted here.
+    }
+    // Bounded model recovery can still end silently after an action was saved.
+    // Only acknowledge the verified single action; never replay the operation
+    // or manufacture a complete answer to a mixed/evidence-gathering request.
+    if (!abortController.signal.aborted &&
+        !hasVisibleAnswer({ fullText, turnRuntime: state.turnRuntime, executedToolCalls })) {
+      const locale = /[\u3400-\u9fff]/.test(userPrompt ?? '') ? 'zh' : resolveErrorLocale(req.headers);
+      const receipt = backgroundActionReceipt(executedToolCalls, locale);
+      if (receipt) {
+        const chunk = (fullText.trim() ? '\n\n' : '') + receipt;
+        fullText += chunk;
+        state.fullText = fullText;
+        turnEvents.generation();
+        emitter.content(chunk);
+        reportTtfb('content');
+      }
     }
   } finally {
     /* End of the answer stream: an unclosed inline fence auto-closes so its

@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { OPEN_CONNECTOR_CHAT_TOOLS } from '../src/services/integrations/openConnectorChatToolCatalog.js';
-import { hasVisibleAnswer } from '../src/routes/chat/pipeline/turnState.js';
+import { hasVisibleAnswer, backgroundActionReceipt } from '../src/routes/chat/pipeline/turnState.js';
 
 const surface = (phase) => ({ id: 's1', nodes: [], phase });
 
@@ -113,4 +113,25 @@ test('photo-only replies count only when they carry an actual renderable result'
   assert.equal(reply('generate_image', { artifacts: [{ ...generated[0], id: '../bad' }] }), false);
   assert.equal(reply('generate_image', { artifacts: generated }, true), false);
   assert.equal(reply('code_interpreter', { artifacts: generated }), false);
+});
+
+
+test('a silent turn can acknowledge only one confirmed durable background action', () => {
+  const id = '92ce2b16-e5ef-4bac-8821-3920ad741df5';
+  const schedule = {
+    name: 'schedule_task', status: 'completed',
+    output: JSON.stringify({ id, status: 'active', frequency: 'daily', nextRunAt: '2027-01-02T08:00:00+08:00' }),
+  };
+  const research = {
+    name: 'start_deep_research', status: 'completed',
+    output: JSON.stringify({ id, status: 'queued' }),
+  };
+  assert.equal(backgroundActionReceipt([schedule], 'zh'), '定时任务已保存。频率：每天；下次运行：2027-01-02 00:00 UTC。');
+  assert.equal(backgroundActionReceipt([research], 'en'), 'Research request submitted. The report is not ready yet.');
+  for (const calls of [
+    [schedule, research], [schedule, { name: 'web_search', status: 'completed' }],
+    [{ ...schedule, status: 'failed' }], [{ ...schedule, isError: true }],
+    [{ ...schedule, output: '{}' }], [{ ...research, output: 'untrusted model text' }],
+    [{ ...research, output: JSON.stringify({ id, status: 'failed' }) }],
+  ]) assert.equal(backgroundActionReceipt(calls, 'en'), null);
 });

@@ -8,6 +8,8 @@
 import { CONNECTOR_TOOL_NAMES } from '../../../services/integrations/connectorTools.js';
 import { PROJECT_CONNECTOR_TOOL_NAMES } from '../../../services/integrations/projectConnectorTools.js';
 import { getOpenConnectorChatTool } from '../../../services/integrations/openConnectorChatToolCatalog.js';
+import { isUuid } from '../../../lib/validate.js';
+import type { ErrorLocale } from '../../../lib/errorMessages.js';
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import type { TurnRuntime } from '@socrates/contracts';
 import { normalizeProviderUsage } from '../../../services/core/usageTracker.js';
@@ -223,4 +225,44 @@ export function hasVisibleAnswer(input: {
             /^image\//i.test(file.mimeType || ''),
           ))),
   );
+}
+
+
+/** A receipt for a single verified background action, not a substitute for
+ * answering a search, a document, or a mixed task. The executor's saved JSON
+ * is the only source of facts; never read model-authored arguments or prose. */
+export function backgroundActionReceipt(
+  calls: ReadonlyArray<Pick<ExecutedToolCall, 'name' | 'status' | 'isError' | 'output'>>,
+  locale: ErrorLocale,
+): string | null {
+  if (calls.length !== 1) return null;
+  const [call] = calls;
+  if (call.status !== 'completed' || call.isError || typeof call.output !== 'string') return null;
+  if (call.name !== TOOL_NAMES.scheduleTask && call.name !== TOOL_NAMES.startDeepResearch) return null;
+  let result: Record<string, unknown>;
+  try {
+    result = JSON.parse(call.output);
+  } catch {
+    return null;
+  }
+  if (!result || typeof result !== 'object' || !isUuid(result.id)) return null;
+  const zh = locale === 'zh';
+  if (call.name === TOOL_NAMES.startDeepResearch) {
+    if (result.status !== 'queued' && result.status !== 'running') return null;
+    return zh ? '深度调研任务已提交，报告尚未生成。' : 'Research request submitted. The report is not ready yet.';
+  }
+  if (result.status !== 'active' || typeof result.nextRunAt !== 'string') return null;
+  const frequencies = {
+    once: ['once', '仅一次'],
+    hourly: ['hourly', '每小时'],
+    daily: ['daily', '每天'],
+    weekly: ['weekly', '每周'],
+    monthly: ['monthly', '每月'],
+  } as const;
+  if (typeof result.frequency !== 'string' || !Object.hasOwn(frequencies, result.frequency)) return null;
+  const time = new Date(result.nextRunAt);
+  if (!Number.isFinite(time.getTime())) return null;
+  const date = time.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  const frequency = frequencies[result.frequency as keyof typeof frequencies][zh ? 1 : 0];
+  return zh ? `定时任务已保存。频率：${frequency}；下次运行：${date}。` : `Task saved. Frequency: ${frequency}. Next run: ${date}.`;
 }
