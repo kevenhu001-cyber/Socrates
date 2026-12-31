@@ -208,9 +208,26 @@ function inCodeSpan(ranges: Array<readonly [number, number]> | undefined, col: n
   return ranges?.some(([from, to]) => col >= from && col < to) ?? false;
 }
 
-/** Unescaped TeX bars inside a GFM cell would be consumed as column
- * separators before remark-math sees them. Use the equivalent one-bar
- * TeX delimiter, not \\| (which means a double bar to KaTeX). */
+/** GFM consumes bare pipes before math parsing. Preserve a single bar in
+ * math mode and use KaTeX's text-mode symbol inside text/font groups.
+ * Empty braces terminate the text command without swallowing nearby spaces. */
+function escapeMathCellBars(body: string, lineOffset: number, ranges: Array<readonly [number, number]> | undefined) {
+  const textGroups: boolean[] = [];
+  return body.replace(/\\(?:text(?:rm|sf|tt|normal|bf|md|it|up)?|emph)\s*\{|\\[a-zA-Z]+|\\.|[{}|]/g, (token, column: number) => {
+    if (inCodeSpan(ranges, lineOffset + column)) return token;
+    if (token.startsWith('\\') && token.endsWith('{') && token.length > 2) {
+      textGroups.push(true);
+    } else if (token === '{') {
+      textGroups.push(textGroups.at(-1) ?? false);
+    } else if (token === '}') {
+      textGroups.pop();
+    } else if (token === '|') {
+      return textGroups.at(-1) ? '\\textbar{}' : '\\vert ';
+    }
+    return token;
+  });
+}
+
 function protectTableMathBars(line: string, ranges: Array<readonly [number, number]> | undefined) {
   let open = -1;
   let width = 0;
@@ -224,9 +241,7 @@ function protectTableMathBars(line: string, ranges: Array<readonly [number, numb
       width = match[0].length;
     } else if (match[0].length === width) {
       const body = line.slice(open, index);
-      result += line.slice(copied, open) + body.replace(/\|/g, (bar, column: number) =>
-        isEscaped(body, column) || inCodeSpan(ranges, open + column) ? bar : '\\vert ',
-      );
+      result += line.slice(copied, open) + escapeMathCellBars(body, open, ranges);
       copied = index;
       open = -1;
     }

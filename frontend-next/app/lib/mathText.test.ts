@@ -206,6 +206,28 @@ describe('smart LaTeX normalization', () => {
     expect(collect(table, 'text').some(node => node.value === 'conditional probability')).toBe(true);
   });
 
+  it('preserves text-mode pipes, nested font groups, and subsequent math bars in tables', () => {
+    const source = String.raw`| Formula | Meaning |
+| --- | --- |
+| $\text{a| b}$ | literal text |
+| $\text{a {b|c} \textbf{d|e}} + P(A|B)$ | mixed modes |
+| $\textrm{a|b}\,\texttt{x|y}\,\left|z\right|$ | fonts |
+| $\text{escaped \{a|b\}}+\|v\|$ | escaped braces |`;
+    const table = collect(parseMarkdown(source), 'table')[0]!;
+    for (const row of table.children!) expect(row.children).toHaveLength(2);
+    const formulas = collect(table, 'inlineMath');
+    const original = [...source.matchAll(/\$([^$]+)\$/g)].map(match => match[1]!);
+    expect(formulas).toHaveLength(original.length);
+    for (const [index, formula] of formulas.entries()) {
+      const render = (tex: string) => katex.renderToString(tex, { throwOnError: true, output: 'mathml' });
+      // Compare actual visible character content rather than the equivalent TeX spelling.
+      const content = (html: string) => html.replace(/<annotation[\s\S]*?<\/annotation>/g, '').replace(/<[^>]+>/g, '');
+      expect(content(render(formula.value!))).toBe(content(render(original[index]!)));
+    }
+    expect(formulas[1]!.value).toContain(String.raw`P(A\vert B)`);
+    expect(mathText(String.raw`$\text{a|b}$ outside a table`)).toBe(String.raw`$\text{a|b}$ outside a table`);
+  });
+
   it('preserves deliberate double bars, code samples and prose outside tables', () => {
     const content = String.raw`| $\left|x\right|$ | notation |
 | --- | --- |
