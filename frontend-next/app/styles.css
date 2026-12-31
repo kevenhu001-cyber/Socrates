@@ -10,7 +10,7 @@
   padding: 0.75rem 1rem;
   border-radius: 999px;
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   animation: sc-boot-reload 260ms var(--ease-out-quart, ease-out) 12s both;
 }
 @keyframes sc-boot-reload {
@@ -276,7 +276,7 @@ samp {
   border-radius: var(--radius-xl);
   background: var(--overlay);
   box-shadow: var(--overlay-shadow);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   animation: sc-enter-lg 200ms var(--ease-out) both;
 }
 
@@ -285,13 +285,13 @@ samp {
 }
 
 .cookieConsent > strong {
-  font-size: 1rem;
+  font-size: 1.0625rem;
   font-weight: 500;
 }
 
 .cookieConsent p {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.55;
 }
 
@@ -305,6 +305,15 @@ samp {
 
 .cookieConsentActions > * {
   min-height: var(--sc-control-touch);
+}
+
+/* On the sign-in page the right column carries the form and its links, so
+   anchor the first-visit consent over the decorative scene instead. */
+@media (min-width: 48em) {
+  body:has([data-auth-page]) .cookieConsent {
+    right: auto;
+    left: max(16px, env(safe-area-inset-left));
+  }
 }
 
 @media (max-width: 47.999em) {

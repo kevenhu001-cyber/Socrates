@@ -222,7 +222,7 @@
   background: var(--surface);
   color: var(--muted);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   cursor: pointer;
   text-align: start;
   overflow: hidden;
@@ -265,7 +265,7 @@
     padding-block-start: 0.5rem;
   }
   .threadHeader .threadTitle {
-    font-size: 0.9375rem;
+    font-size: 1rem;
     line-height: 1.3333;
     font-weight: 510;
   }

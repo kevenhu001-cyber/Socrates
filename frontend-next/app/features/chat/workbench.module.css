@@ -241,7 +241,7 @@
   margin: 0;
   padding: 0.25rem 0.5rem;
   color: var(--sc-text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.5;
 }
@@ -276,7 +276,7 @@
 .fileType {
   flex: none;
   align-self: center;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 .action[aria-pressed='true'] {
@@ -345,7 +345,7 @@
 }
 .live[data-idle] .address {
   height: 3rem;
-  font-size: 0.9375rem;
+  font-size: 1rem;
 }
 .browserBar {
   flex: none;
@@ -364,7 +364,7 @@
   border-radius: 999px;
   height: 2rem;
   padding-inline: 0.75rem;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 .browserTools {
   flex: none;
@@ -491,7 +491,7 @@
   }
   .search input,
   .address {
-    font-size: 1rem;
+    font-size: 1.0625rem;
   }
 }
 @media (forced-colors: active) {

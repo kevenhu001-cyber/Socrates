@@ -204,10 +204,10 @@ button.scrollToBottom svg {
   .userMessage {
     padding-block: 0.625rem;
     border-radius: 22px;
-    font-size: 1rem;
+    font-size: 1.0625rem;
   }
   .assistantMessage .markdown:not([data-rich-text]) {
-    font-size: 1rem;
+    font-size: 1.0625rem;
   }
   .message[data-author='user'] .bottom {
     margin-block-start: 0.25rem;
@@ -230,7 +230,7 @@ button.scrollToBottom svg {
   }
   .composerChip {
     min-height: var(--sc-control-touch);
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
   }
   /* One rung and one type size across the phone control row: the compact
      desktop learning chip joins the same 44px/14px standard. */

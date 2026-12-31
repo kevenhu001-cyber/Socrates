@@ -19,7 +19,7 @@
   max-inline-size: 100%;
   margin-block-end: 0.5rem;
   font-weight: 500;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.375;
   text-align: start;
   cursor: pointer;
@@ -39,7 +39,7 @@
 }
 .number {
   min-inline-size: 1rem;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
@@ -98,7 +98,7 @@
   overflow-y: auto;
   scrollbar-width: thin;
   color: color-mix(in srgb, var(--foreground) 78%, var(--background));
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.625;
   overflow-wrap: anywhere;
 }
@@ -138,7 +138,7 @@
   padding: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   overflow-wrap: anywhere;
   border: 0;
   border-radius: var(--radius-xl);
@@ -206,7 +206,7 @@
 .runTrace .runHeader .runDetail,
 .runStepMeta {
   margin-inline-start: 0;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 400;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -293,7 +293,7 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 /* Inside the row title the target continues the action phrase on the same
    line — the reference scans 'Searched the web for …' as one sentence. */
@@ -351,7 +351,7 @@
   scrollbar-width: thin;
   min-inline-size: 0;
   color: color-mix(in srgb, var(--foreground) 82%, var(--background));
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.625;
   overflow-wrap: anywhere;
   outline: none;
@@ -373,7 +373,7 @@
 }
 .workCodeBody code {
   font-family: var(--font-mono, monospace);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 .workCodeBody:focus-visible {
@@ -402,7 +402,7 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.25;
   cursor: pointer;
   transition:
@@ -464,7 +464,7 @@
   align-items: start;
   min-block-size: 2rem;
   padding-block: 0.25rem;
-  line-height: 1.25rem;
+  line-height: 1.3125rem;
 }
 @container (min-width: 24rem) {
   .workResourceMetaRow {
@@ -508,9 +508,9 @@
 .workRawDialogTitle {
   padding-inline-end: 2rem;
   color: var(--foreground);
-  font-size: 1.25rem;
+  font-size: 1.3125rem;
   font-weight: 600;
-  line-height: 1.75rem;
+  line-height: 1.8125rem;
   overflow-wrap: anywhere;
 }
 .workRawDialog .workRawDialogBody {
@@ -586,7 +586,7 @@
   display: block;
   margin-block-end: 0.125rem;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 400;
   line-height: 1.25;
   user-select: none;
@@ -654,7 +654,7 @@
   gap: 0.5rem;
   margin-block-start: 0.5rem;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 .notice {
   display: flex;
@@ -665,7 +665,7 @@
   max-inline-size: 100%;
   padding-block: 2px;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.375;
 }
 .noticeIcon {
@@ -676,7 +676,7 @@
   flex: 0 1 auto;
   min-width: 0;
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.375;
   text-wrap: pretty;
   overflow-wrap: anywhere;

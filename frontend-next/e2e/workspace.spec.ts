@@ -1436,10 +1436,10 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   expect(mobileBubbleType).toBeGreaterThanOrEqual(1.375);
   expect(mobileBubbleType).toBeLessThanOrEqual(1.7);
   await expect(userBubble).toHaveCSS('max-width', '70%');
-  await expect(assistant.locator('p').first()).toHaveCSS('font-size', '16px');
-  await expect(assistant.locator('p').first()).toHaveCSS('line-height', '26px');
-  await expect(assistant.locator('h2').first()).toHaveCSS('font-size', '20px');
-  await expect(assistant.locator('h2').first()).toHaveCSS('line-height', '28px');
+  await expect(assistant.locator('p').first()).toHaveCSS('font-size', '17px');
+  await expect(assistant.locator('p').first()).toHaveCSS('line-height', '27.625px');
+  await expect(assistant.locator('h2').first()).toHaveCSS('font-size', '21px');
+  await expect(assistant.locator('h2').first()).toHaveCSS('line-height', '29px');
   const quote = assistant.locator('blockquote').first();
   await expect(quote).toHaveCSS('border-left-width', '0px');
   await expect(quote).toHaveCSS('color', await cssVarColor(page, '--foreground'));
@@ -1452,7 +1452,7 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
     )
     .toBe(`4px ${await cssVarColor(page, '--border')} 2px`);
   await expect(assistant.locator('pre').first()).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
-  await expect(assistant.locator('pre').first()).toHaveCSS('font-size', '14px');
+  await expect(assistant.locator('pre').first()).toHaveCSS('font-size', '15px');
   await expect(assistant.locator('pre').first()).toHaveCSS('line-height', '22px');
   const codeHeader = assistant.locator('[data-slot="code-block-header"]').first();
   await expect(codeHeader).toHaveCSS('height', '49px');
@@ -1689,7 +1689,7 @@ test('conversation prose and message actions use the production reading system',
   expect(await contrastRatio(page, bubbleFill, bubbleInk)).toBeGreaterThanOrEqual(4.5);
   await expect(bubble).toHaveCSS('border-radius', '22px');
   await expect(bubble).toHaveCSS('padding', '10px 16px');
-  await expect(bubble).toHaveCSS('font-size', '16px');
+  await expect(bubble).toHaveCSS('font-size', '17px');
   const bubbleType = await bubble.evaluate((element) => {
     const style = getComputedStyle(element);
     return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
@@ -1717,12 +1717,12 @@ test('conversation prose and message actions use the production reading system',
   await expect(userActions.getByRole('button', { name: 'More actions' })).toHaveCount(0);
   /* Prose and markdown surfaces. */
   const paragraph = assistant.locator('p').first();
-  await expect(paragraph).toHaveCSS('font-size', '16px');
-  await expect(paragraph).toHaveCSS('line-height', '26px');
+  await expect(paragraph).toHaveCSS('font-size', '17px');
+  await expect(paragraph).toHaveCSS('line-height', '27.625px');
   await expect(paragraph.locator('strong')).toHaveCSS('font-weight', '600');
   const heading = assistant.getByRole('heading', { name: 'Sample Heading' });
-  await expect(heading).toHaveCSS('font-size', '20px');
-  await expect(heading).toHaveCSS('line-height', '28px');
+  await expect(heading).toHaveCSS('font-size', '21px');
+  await expect(heading).toHaveCSS('line-height', '29px');
   await expect(heading).toHaveCSS('font-weight', '600');
   const inlineLink = paragraph.getByRole('link', { name: 'linked text' });
   await expect(inlineLink).toHaveCSS('color', await cssVarColor(page, '--accent-soft-foreground'));
@@ -1740,8 +1740,8 @@ test('conversation prose and message actions use the production reading system',
     await cssVarColor(page, '--fill'),
   );
   await expect(inlineCode).toHaveCSS('color', await cssVarColor(page, '--foreground'));
-  await expect(inlineCode).toHaveCSS('font-size', '14.72px');
-  await expect(inlineCode).toHaveCSS('line-height', '26px');
+  await expect(inlineCode).toHaveCSS('font-size', '15.64px');
+  await expect(inlineCode).toHaveCSS('line-height', '27px');
   await expect(inlineCode).toHaveCSS('font-weight', '400');
   await expect(inlineCode).toHaveCSS('padding', '1px 6px');
   await expect(inlineCode).toHaveCSS('border-radius', '6px');
@@ -1768,7 +1768,7 @@ test('conversation prose and message actions use the production reading system',
   await expect(uncheckedTask).toHaveAttribute('aria-label', 'Task unchecked');
   const quote = assistant.locator('blockquote');
   await expect(quote).toHaveCSS('color', await cssVarColor(page, '--foreground'));
-  await expect(quote).toHaveCSS('line-height', '24px');
+  await expect(quote).toHaveCSS('line-height', '25px');
   await expect(quote.locator('p').first()).toHaveCSS('line-height', '26px');
   await expect(quote).toHaveCSS('padding', '8px 0px 8px 24px');
   expect(Math.round((await quote.boundingBox())!.height)).toBe(42);
@@ -1786,7 +1786,7 @@ test('conversation prose and message actions use the production reading system',
   await expect(codeHeader).toHaveCSS('height', '49px');
   await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(codeHeader).toHaveCSS('border-top-left-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
-  await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS('font-size', '14px');
+  await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS('font-size', '15px');
   await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS(
     'color',
     await cssVarColor(page, '--foreground'),
@@ -1805,7 +1805,7 @@ test('conversation prose and message actions use the production reading system',
   const pre = assistant.locator('pre');
   await expect(pre).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(pre).toHaveCSS('color', await cssVarColor(page, '--foreground'));
-  await expect(pre).toHaveCSS('font-size', '14px');
+  await expect(pre).toHaveCSS('font-size', '15px');
   await expect(pre).toHaveCSS('line-height', '22px');
   await expect(pre).toHaveCSS('padding', '0px 20px 12px');
   await expect(pre).toHaveCSS('border-bottom-left-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
@@ -1829,9 +1829,9 @@ test('conversation prose and message actions use the production reading system',
   await expect(mathDisplay).toHaveCSS('padding', '16px 0px');
   await expect(mathDisplay).toHaveCSS('overflow-x', 'auto');
   await expect(mathDisplay).toHaveCSS('overflow-y', 'hidden');
-  await expect(mathDisplay).toHaveCSS('font-size', '16px');
-  await expect(mathDisplay).toHaveCSS('line-height', '26px');
-  await expect(mathDisplay.locator('.katex').first()).toHaveCSS('font-size', '19.36px');
+  await expect(mathDisplay).toHaveCSS('font-size', '17px');
+  await expect(mathDisplay).toHaveCSS('line-height', '27.625px');
+  await expect(mathDisplay.locator('.katex').first()).toHaveCSS('font-size', '20.57px');
   /* The horizontal rule is a 1px weak border with 28px of air on both sides. */
   const rule = assistant.locator('hr');
   await expect(rule).toHaveCSS('margin', '28px 0px');
@@ -1846,8 +1846,8 @@ test('conversation prose and message actions use the production reading system',
     await cssVarColor(page, '--separator'),
   );
   const table = assistant.locator('table');
-  await expect(table).toHaveCSS('font-size', '14px');
-  await expect(table).toHaveCSS('line-height', '26px');
+  await expect(table).toHaveCSS('font-size', '15px');
+  await expect(table).toHaveCSS('line-height', '27px');
   const cells = table.locator('th, td');
   await expect(cells.first()).toHaveCSS('padding', '8px 24px 8px 0px');
   await expect(cells.first()).toHaveAttribute('data-col-size', 'sm');
@@ -5735,7 +5735,7 @@ test('desktop tools align to the field and settings previews change the theme', 
   expect(uploadBox!.height).toBeLessThanOrEqual(44);
   expect(Math.abs(uploadBox!.height - libraryBox!.height)).toBeLessThanOrEqual(1);
   expect(libraryBox!.y).toBeGreaterThan(uploadBox!.y);
-  await expect(upload).toHaveCSS('font-size', '14px');
+  await expect(upload).toHaveCSS('font-size', '15px');
   const uploadPadding = await upload.evaluate((element) =>
     parseFloat(getComputedStyle(element).paddingLeft),
   );
@@ -6335,9 +6335,9 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
       backdropFilter: style.backdropFilter,
     };
   });
-  /* Unified dark frosted glass composer matches the conversation benchmark. */
+  /* The composer uses a solid surface raised off the canvas. */
   expect(emptyEditorSurface.rgba.slice(0, 3)).toEqual([30, 30, 32]);
-  expect(emptyEditorSurface.backdropFilter).toContain('blur(');
+  expect(emptyEditorSurface.backdropFilter).toBe('none');
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
@@ -6408,7 +6408,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     .poll(async () => (await firstRow.boundingBox())?.height ?? 0)
     .toBeGreaterThanOrEqual(44);
   expectTouchTarget(await firstRow.boundingBox());
-  await expect(firstRow).toHaveCSS('font-size', '14px');
+  await expect(firstRow).toHaveCSS('font-size', '15px');
   const iconWell = firstRow.locator('span[aria-hidden="true"]').first();
   await expect(iconWell).toHaveCSS('width', '20px');
   await expect(iconWell).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -6514,7 +6514,7 @@ test('mobile light mode separates the composer from the canvas', async ({ page }
   const composer = page.locator('[data-composer-root]');
   const expectedSurface = await page.evaluate(() => {
     const probe = document.createElement('span');
-    probe.style.backgroundColor = 'var(--sc-composer-glass-bg)';
+    probe.style.backgroundColor = 'var(--sc-composer-bg)';
     probe.style.boxShadow = 'var(--sc-composer-edge)';
     document.body.append(probe);
     const style = getComputedStyle(probe);
@@ -7473,7 +7473,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   );
   await page.goto(`/chat/${richId}`);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '16px');
+  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '17px');
   await expect(page.getByText('Between the two surfaces.')).toBeVisible();
   await expect(page.getByText('After the interactive widget.')).toBeVisible();
   await expect(page.getByText('The sui alias renders the same live surface.')).toBeVisible();
@@ -11896,7 +11896,7 @@ test('surface walkthrough', async ({ page }, testInfo) => {
           exact: true,
         });
         await expect(heading).toBeVisible();
-        await expect(heading).toHaveCSS('font-size', '24px');
+        await expect(heading).toHaveCSS('font-size', '25px');
       }
 
       expect(

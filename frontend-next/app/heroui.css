@@ -66,6 +66,16 @@
   --font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
     'Noto Sans SC', monospace;
+  /* One step larger than Tailwind's default ladder to match the reference
+     front-end's reading text; ratios stay the same. */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.3125rem;
+  --text-2xl: 1.5625rem;
+  --text-3xl: 1.9375rem;
+  --text-4xl: 2.3125rem;
 }
 
 /* Figma's two neutral ramps and semantic accents are the shared product
@@ -396,9 +406,11 @@
   }
 
   /* Selection is neutral across the product — the accent is reserved for
-     primary actions, links and focus. HeroUI defaults a selected toggle to
-     --accent-soft; the raised --segment chip matches the reference instead. */
-  [data-pill-segments] .toggle-button {
+     primary actions, links and focus. Every segmented control shares one
+     transparent track and one raised neutral chip for the selected option;
+     HeroUI otherwise leaves unselected detached pills filled and, in the
+     light scheme, paints the selected pill whiter than the track. */
+  .toggle-button {
     --toggle-button-bg: transparent;
     --toggle-button-bg-hover: var(--fill-hover);
     --toggle-button-bg-pressed: var(--default-hover);
@@ -408,19 +420,10 @@
     --toggle-button-fg: var(--muted);
     --toggle-button-fg-selected: var(--foreground);
   }
-  .toggle-button {
-    --toggle-button-bg-selected: var(--segment);
-    --toggle-button-bg-selected-hover: color-mix(
-      in srgb,
-      var(--segment) 92%,
-      var(--foreground)
-    );
-    --toggle-button-bg-selected-pressed: color-mix(
-      in srgb,
-      var(--segment) 88%,
-      var(--foreground)
-    );
-    --toggle-button-fg-selected: var(--segment-foreground);
+  :root[data-theme='light'] .toggle-button {
+    --toggle-button-bg-selected: color-mix(in srgb, var(--foreground) 9%, var(--surface));
+    --toggle-button-bg-selected-hover: color-mix(in srgb, var(--foreground) 13%, var(--surface));
+    --toggle-button-bg-selected-pressed: color-mix(in srgb, var(--foreground) 17%, var(--surface));
   }
 
   /* Floating surfaces share one hairline ring and the theme's overlay lift,
@@ -439,5 +442,11 @@
     box-shadow:
       inset 0 0 0 0.5px var(--border),
       var(--overlay-shadow);
+  }
+
+  /* An unchecked switch still needs a readable track on the paper canvas:
+     HeroUI's default off fill is nearly the same value as the light surface. */
+  :root[data-theme='light'] .switch {
+    --switch-control-bg: color-mix(in srgb, var(--foreground) 16%, transparent);
   }
 }

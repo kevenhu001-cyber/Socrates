@@ -23,7 +23,7 @@
   margin: 0.375rem 0 0;
   max-inline-size: 60ch;
   color: var(--muted);
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.5;
 }
 /* The heading is focused after navigation, not an interactive control. */
@@ -93,14 +93,14 @@
   display: block;
   margin-block-start: 0.125rem;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 400;
 }
 .category h2 {
   margin: 0;
   padding: 0 10px 6px;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
   font-weight: 500;
   letter-spacing: 0.01em;
@@ -114,7 +114,7 @@
   padding: 6px 10px;
   border-radius: var(--field-radius);
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.45;
   text-decoration: none;
   transition:
@@ -175,7 +175,7 @@
   color: var(--muted);
   padding: 0.5rem;
   text-align: center;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 .panel {
   grid-area: panel;
@@ -272,7 +272,7 @@
   gap: 5px;
   flex: none;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.25;
   white-space: nowrap;
@@ -297,7 +297,7 @@
 .providerFlag {
   flex: none;
   color: var(--danger);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.25;
   white-space: nowrap;
@@ -306,7 +306,7 @@
   display: block;
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -317,13 +317,13 @@
 }
 .scopeList {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .countLabel {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
 .providerActions {
@@ -373,7 +373,7 @@
 }
 .sectionIntro h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.5;
   font-weight: 600;
 }
@@ -381,7 +381,7 @@
 .preferenceCopy p {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.9375rem;
   line-height: 20px;
 }
 .sectionIntro p {
@@ -407,7 +407,7 @@
   flex: 1 1 9rem;
   min-inline-size: 0;
   padding-block: 2px;
-  font-size: 14px;
+  font-size: 0.9375rem;
   line-height: 20px;
 }
 .preferenceTitle {
@@ -524,7 +524,7 @@
 .detailValue {
   min-inline-size: 0;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   text-align: end;
 }
 .nameDisplay {
@@ -556,7 +556,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   color: var(--muted);
   cursor: pointer;
 }
@@ -603,7 +603,7 @@
   gap: 0.5rem;
   align-items: center;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
 }
 .status[data-error] {
@@ -628,7 +628,7 @@
 }
 .readingPreview figcaption {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 .readingSample {
@@ -636,7 +636,7 @@
   gap: 0.875rem;
   inline-size: 82%;
   margin: 1rem auto 0;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.6;
   text-align: start;
 }
@@ -664,7 +664,7 @@
   gap: 0.5rem;
   min-height: 44px;
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   list-style: none;
 }
 .advanced > summary::-webkit-details-marker {
@@ -682,11 +682,11 @@
 .field {
   display: grid;
   gap: 0.375rem;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 @media (min-width: 48em) {
   .sectionIntro h2 {
-    font-size: 16px;
+    font-size: 1.0625rem;
     font-weight: 500;
   }
   .preference {
@@ -719,7 +719,7 @@
   .topbar h1 {
     margin: 0;
     text-align: center;
-    font-size: 1rem;
+    font-size: 1.0625rem;
     font-weight: 600;
   }
   .back {
@@ -754,7 +754,7 @@
     position: relative;
     min-height: var(--sc-control-touch);
     padding-inline: 0.875rem;
-    font-size: 1rem;
+    font-size: 1.0625rem;
   }
   .categoryChevron {
     display: block;
@@ -772,7 +772,7 @@
   }
   .preferenceCopy {
     flex: 1 1 0;
-    font-size: 14px;
+    font-size: 0.9375rem;
     line-height: 20px;
   }
   .preferenceGroup > .preference:has(+ .preference)::after {
@@ -785,7 +785,7 @@
   }
   .preferenceCopy p {
     margin-block-start: 4px;
-    font-size: 14px;
+    font-size: 0.9375rem;
     line-height: 20px;
   }
   .preferenceTitle {

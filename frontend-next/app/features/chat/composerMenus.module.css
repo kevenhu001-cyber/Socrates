@@ -32,7 +32,7 @@
   margin: 0;
   padding: 8px 10px 2px;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: normal;
   line-height: 1.4;
@@ -58,7 +58,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -88,14 +88,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 .modelMenuTrail {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 .modelDrawer {
   max-block-size: min(72dvh, 34rem);
@@ -130,7 +130,7 @@
   flex: none;
   margin: 0;
   padding-block: 0.25rem;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.5;
   font-weight: 600;
   text-align: center;
@@ -156,7 +156,7 @@
 }
 .modelDrawerBody .modelManageRow,
 .modelDrawerBody .modelMenuTrail {
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 400;
 }
 .modelSettingsPanel .modelManageRow[data-picker-choice] {
@@ -170,7 +170,7 @@
   align-self: center;
   inline-size: calc(100% - 1.5rem);
   min-block-size: var(--sc-control-touch);
-  font-size: 1rem;
+  font-size: 1.0625rem;
 }
 
 /* Model, effort and speed use the same row geometry. */
@@ -183,7 +183,7 @@
   max-inline-size: calc(100vw - 2 * var(--sc-view-gutter));
   padding: 0.25rem;
   color: var(--picker-ink);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 .modelSettingsPanel > :not(.modelChoices) {
   flex: none;
@@ -261,10 +261,10 @@
 @media (max-width: 47.999em), (pointer: coarse) {
   .modelSettingsPanel {
     --picker-row: var(--sc-control-touch);
-    font-size: 1rem;
+    font-size: 1.0625rem;
   }
   .modelSearch input[type='search'] {
-    font-size: 1rem;
+    font-size: 1.0625rem;
   }
 }
 .toolsMenu .menuChecked {
@@ -301,7 +301,7 @@
   padding-inline: 0.5rem;
   border-radius: var(--radius);
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   transition: background-color 150ms var(--ease-out);
 }
@@ -313,7 +313,7 @@
 .effortGroup button {
   min-width: 0;
   padding-inline: 0.125rem;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 .modelIdentity > svg:last-child {
   color: var(--picker-muted);
@@ -409,7 +409,7 @@
 .composerMenu.toolsMenu .menuRowHint {
   flex: 1 1 auto;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 400;
   line-height: 1.4286;
 }

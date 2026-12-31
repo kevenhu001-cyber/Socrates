@@ -49,28 +49,28 @@
 }
 
 .title {
-  font-size: 1.125rem;
+  font-size: 1.1875rem;
   font-weight: 600;
   letter-spacing: -0.018em;
   text-wrap: balance;
 }
 
 .root[data-size='panel'] > .title {
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 500;
 }
 
 .hint {
   max-inline-size: 38ch;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
   text-wrap: pretty;
 }
 
 .root[data-size='panel'] > .hint {
   max-inline-size: 34ch;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 
 .root > :is(button, a) {

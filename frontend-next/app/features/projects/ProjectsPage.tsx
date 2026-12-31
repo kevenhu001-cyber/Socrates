@@ -5,6 +5,7 @@ import { Typography } from '@heroui/react/typography';
 import { Surface } from '@heroui/react/surface';
 
 import { Alert } from '../../ui/Alert';
+import { EmptyState } from '../../ui/EmptyState';
 import {
   DirectoryEmpty,
   DirectoryHeader,
@@ -596,7 +597,7 @@ function ProjectListBody({
   onStartChat: (project: Project) => void;
   startChatPending: boolean;
   startChatProjectId: string | undefined;
-  emptyDescription: ReactNode;
+  emptyDescription: string;
 }>) {
   let body: ReactNode;
   if (pending) {
@@ -623,18 +624,22 @@ function ProjectListBody({
     );
   } else if (projects.length === 0) {
     body = (
-      <div className={projectStyles.emptyArea}>
-        {emptyDescription}
-        <HeroButton
-          variant="primary"
-          size="md"
-          className={projectStyles.createButton}
-          onPress={onCreate}
-        >
-          <PlusIcon size={16} />
-          {t({ en: 'New project', zh: '新建项目' })}
-        </HeroButton>
-      </div>
+      <EmptyState
+        icon={<ProjectsIcon size={24} />}
+        title={t({ en: 'No projects yet', zh: '还没有项目' })}
+        description={emptyDescription}
+        action={
+          <HeroButton
+            variant="primary"
+            size="md"
+            className={projectStyles.createButton}
+            onPress={onCreate}
+          >
+            <PlusIcon size={16} />
+            {t({ en: 'New project', zh: '新建项目' })}
+          </HeroButton>
+        }
+      />
     );
   } else if (sortedVisibleProjects.length === 0) {
     body = (
@@ -699,7 +704,7 @@ function ProjectsIndex({
   t,
   ...listProps
 }: Readonly<{
-  emptyDescription: ReactNode;
+  emptyDescription: string;
   searchControl: ReactNode;
   createControl: ReactNode;
   query: string;
@@ -941,14 +946,10 @@ export default function ProjectsPage({
       className={projectStyles.headerSearch}
     />
   ) : null;
-  const emptyDescription = (
-    <Typography.Paragraph className={projectStyles.subtitle}>
-      {t({
-        en: 'Create a project to keep related chats, files, and instructions together',
-        zh: '创建项目，把相关对话、文件和指令整理在一起',
-      })}
-    </Typography.Paragraph>
-  );
+  const emptyDescription = t({
+    en: 'Create a project to keep related chats, files, and instructions together',
+    zh: '创建项目，把相关对话、文件和指令整理在一起',
+  });
 
   return (
     <div

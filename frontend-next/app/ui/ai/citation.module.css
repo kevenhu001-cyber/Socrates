@@ -1,7 +1,7 @@
 button[data-slot='citation-trigger'] {
   border: 0;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   text-align: start;
   cursor: pointer;
 }
@@ -15,7 +15,7 @@ button[data-slot='citation-trigger'] {
   background: var(--surface-secondary);
   border-radius: 50%;
   overflow: hidden;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1;
 }
@@ -41,10 +41,10 @@ button[data-slot='citation-trigger'] {
 }
 .domain {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 .label {
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.375;
   overflow-wrap: anywhere;
@@ -52,7 +52,7 @@ button[data-slot='citation-trigger'] {
 .snippet {
   margin: 0;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -62,7 +62,7 @@ button[data-slot='citation-trigger'] {
   align-items: center;
   gap: 0.25rem;
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   text-decoration: none;
   text-underline-offset: 0.18em;

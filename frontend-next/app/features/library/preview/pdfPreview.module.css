@@ -28,7 +28,7 @@
 .counter {
   min-inline-size: 3.25rem;
   text-align: center;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -46,7 +46,7 @@
 }
 .pageTotal {
   white-space: nowrap;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -142,6 +142,6 @@
   .pageNumber input {
     min-width: var(--sc-control-touch);
     min-height: var(--sc-control-touch);
-    font-size: 1rem;
+    font-size: 1.0625rem;
   }
 }

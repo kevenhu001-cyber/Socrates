@@ -35,8 +35,8 @@
   justify-self: start;
   min-width: 0;
   margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.25rem;
+  font-size: 1rem;
+  line-height: 1.3125rem;
   font-weight: 510;
 }
 .threadTitleButton {
@@ -102,9 +102,9 @@
   border-radius: 8px;
   background: transparent;
   color: var(--foreground);
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 510;
-  line-height: 1.25rem;
+  line-height: 1.3125rem;
   cursor: pointer;
 }
 .mobileThreadTitleText {
@@ -170,7 +170,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   margin: 0;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   font-weight: 600;
   line-height: 1.375;
   letter-spacing: 0;
@@ -269,7 +269,7 @@
   max-width: 100%;
   margin: 0;
   text-align: center;
-  font-size: 1.5rem;
+  font-size: 1.5625rem;
   line-height: 1.2;
   letter-spacing: normal;
   font-family: var(--font-sans);
@@ -288,7 +288,7 @@
   background: transparent;
   box-shadow: none;
   color: var(--foreground);
-  font-size: 18px;
+  font-size: 1.1875rem;
   font-weight: 500;
   line-height: 20px;
 }

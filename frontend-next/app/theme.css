@@ -132,12 +132,15 @@
 /* Secondary and tertiary ink for navigation and inactive controls. */
 :root[data-theme='light'] {
   --sc-text-secondary: #5d5d5d;
-  --sc-text-tertiary: #8f8f8f;
+  /* Keep informative tertiary ink at AA contrast on the paper canvas. */
+  --sc-text-tertiary: #737373;
   /* Sidebar row fills from the reference's alpha ramp. */
   --sc-row-fill: rgb(0 0 0 / 5%);
   --sc-row-fill-hover: rgb(0 0 0 / 8%);
   /* Reference sidebar ink: oklab-emphasis at 80%. */
   --sc-nav-ink: oklab(0.159065 0.00000723451 0.00000317395 / 0.8);
+  /* Ink for the particle sign-in scene; mirrors the scheme's foreground. */
+  --sc-scene-ink: 30 30 30;
   /* Unified frosted composer surface across home, thread, edit and studio. */
   --sc-composer-bg: var(--field-background);
   --sc-composer-glass-bg: color-mix(in srgb, var(--field-background) 82%, transparent);
@@ -162,8 +165,9 @@
   --sc-text-secondary: #cdcdcd;
   --sc-text-tertiary: #afafaf;
   --sc-row-fill: rgb(255 255 255 / 10%);
-  --sc-row-fill-hover: rgb(255 255 255 / 10%);
+  --sc-row-fill-hover: rgb(255 255 255 / 15%);
   --sc-nav-ink: oklab(0.946099 0.0000428557 0.0000189543 / 0.8);
+  --sc-scene-ink: 236 238 242;
   /* Dark frosted glass benchmarked to the mobile conversation screenshot. */
   --sc-composer-bg: #1e1e20;
   --sc-composer-glass-bg: rgb(30 30 32 / 74%);

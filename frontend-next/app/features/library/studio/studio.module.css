@@ -38,7 +38,7 @@
   padding: 0.3rem 0.65rem;
   border-radius: 999px;
   background: var(--surface);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 .fileTitle > svg {
   flex: none;
@@ -74,7 +74,7 @@
   overflow-y: auto;
 }
 .status {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--muted);
   flex: none;
 }
@@ -156,7 +156,7 @@
 }
 .deckStatus {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
 .deckStatus > svg {
@@ -175,7 +175,7 @@
     display: none;
   }
   .deckStatus {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
   }
 }
 @media (pointer: coarse) {

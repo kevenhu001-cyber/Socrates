@@ -359,7 +359,7 @@ button.object:active {
 }
 .formatLabel {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   padding: 2px 3px;
 }
 .alignGroup,
@@ -418,7 +418,7 @@ button.object:active {
   .fontSearch,
   .fontSize,
   .hexInput {
-    font-size: 1rem;
+    font-size: 1.0625rem;
   }
   .swatches button.swatch {
     inline-size: 36px;

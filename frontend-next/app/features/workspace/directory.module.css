@@ -72,6 +72,15 @@
   width: 15rem;
   max-width: 100%;
 }
+/* Let the directory search give up width before the trailing controls wrap
+   onto an orphaned second row. */
+@media (max-width: 60em) {
+  .headerSearch {
+    flex: 1 1 8rem;
+    width: auto;
+    min-width: 0;
+  }
+}
 .toolbar > .search {
   flex: 1 1 10rem;
 }
@@ -109,7 +118,7 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   cursor: pointer;
   transition:
     color 150ms var(--ease-out),
@@ -237,7 +246,7 @@
     padding: 1rem var(--sc-view-gutter) 12px;
   }
   .page[data-phone-directory] .title {
-    font-size: 1.5rem;
+    font-size: 1.5625rem;
     font-weight: 500;
   }
   .page[data-phone-directory] .phoneSheet {
@@ -280,7 +289,7 @@
     min-block-size: var(--sc-control-touch);
   }
   .search input {
-    font-size: 1rem;
+    font-size: 1.0625rem;
   }
   .headerSearch {
     width: 100%;
