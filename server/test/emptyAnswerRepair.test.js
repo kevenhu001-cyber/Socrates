@@ -18,6 +18,7 @@ import { createToolLoopState } from '../src/routes/chat/pipeline/turnState.js';
 import { createToolTurnPolicy } from '../src/services/tools/toolTurnPolicy.js';
 import { WEB_SEARCH_TOOL } from '../src/services/webSearch.js';
 import { codeInterpreter, CODE_INTERPRETER_TOOL } from '../src/services/codeInterpreter/index.js';
+import { ARXIV_TOOL } from '../src/services/integrations/connectorTools.js';
 import { DOCUMENT_TOOL } from '../src/services/core/planning.js';
 import { GET_UI_CONTRACT_TOOL } from '../src/services/uiContract.js';
 import { createChatTiming } from '../src/lib/chatTiming.js';
@@ -50,13 +51,15 @@ function createEmitter() {
   const content = [];
   /** @type {string[]} */
   const errors = [];
+  const events = [];
   return {
     /** @param {string} chunk */
     content: (chunk) => {
       content.push(chunk);
     },
     reasoning: () => {},
-    event: () => {},
+    event: (name, value) => events.push({ name, value }),
+    events,
     toolCallDelta: () => {},
     /** @param {Error} error */
     fatal: (error) => {
@@ -69,7 +72,7 @@ function createEmitter() {
 
 /** @param {boolean | string} visual */
 function createToolContext(visual = false) {
-  const defs = visual === 'document' ? [DOCUMENT_TOOL] : visual === 'code'
+  const defs = visual === 'arxiv' ? [ARXIV_TOOL] : visual === 'document' ? [DOCUMENT_TOOL] : visual === 'code'
     ? [CODE_INTERPRETER_TOOL]
     : visual === 'web'
       ? [WEB_SEARCH_TOOL]
@@ -103,10 +106,14 @@ async function runTurn(replies, visual = false, body = {}) {
   process.env.CHAT_TOOL_SUMMARY = '0';
   /** @type {Record<string, any>[]} */
   const bodies = [];
+  const registeredSources = [];
   globalThis.fetch = async (
     /** @type {string | URL | Request} */ _url,
     /** @type {{ body?: unknown } | undefined} */ options,
   ) => {
+    if (visual === 'arxiv' && String(_url).startsWith('https://export.arxiv.org/api/query?')) {
+      return new Response('<feed><entry><id>http://arxiv.org/abs/2601.00001v1</id><title>Synthetic paper</title><summary>Mock metadata only.</summary><author><name>Test Author</name></author></entry></feed>');
+    }
     bodies.push(JSON.parse(String(options?.body)));
     const body = replies[Math.min(bodies.length - 1, replies.length - 1)];
     if (body === 'reject-choice') return new Response('unsupported tool_choice', { status: 400 });
@@ -141,7 +148,11 @@ async function runTurn(replies, visual = false, body = {}) {
       generation: () => {},
       reasoning: () => {},
       toolArguments: () => {},
-      registerSources: () => {},
+      registerSources: (results) => {
+        const sources = results.map((result, index) => ({ ...result, id: 'source-' + (index + 1) }));
+        registeredSources.push(...sources);
+        return sources;
+      },
       patchUi: () => {},
       citeSources: () => ({ ok: true }),
     }),
@@ -157,7 +168,7 @@ async function runTurn(replies, visual = false, body = {}) {
     checkpointTurn: () => {},
     clearTurnTimer: () => {},
   });
-  return { outcome, bodies, emitter, state };
+  return { outcome, bodies, emitter, state, registeredSources };
 }
 
 const leaked =
@@ -408,4 +419,23 @@ test('structured document still needs a readable answer after drafting', async (
   assert.equal(bodies[2].tool_choice, 'none');
   assert.match(JSON.stringify(bodies[2].messages), /Read notes/);
   assert.ok(state.fullText.endsWith(answer));
+});
+
+
+test('arXiv metadata keeps real abstract links in the live and saved search evidence', async () => {
+  const call = {
+    index: 0, id: 'arxiv-fixture', type: 'function',
+    function: { name: 'arxiv_search', arguments: JSON.stringify({ query: 'synthetic evidence replay', limit: 1 }) },
+  };
+  const native = frame({ choices: [{ delta: {tool_calls: [call]}, finish_reason: 'tool_calls' }] }) + 'data: [DONE]\n\n';
+  const { bodies, emitter, state, registeredSources } = await runTurn([native, stopFrame('The paper abstract is available.')], 'arxiv');
+  const link = 'https://arxiv.org/abs/2601.00001v1';
+  assert.equal(state.executedToolCalls.length, 1);
+  assert.equal(state.executedToolCalls[0].status, 'completed');
+  assert.deepEqual(state.executedToolCalls[0].results, [{ url: link, title: 'Synthetic paper' }]);
+  assert.equal(registeredSources[0]?.url, link);
+  const event = emitter.events.find(entry => entry.name === 'tool_result' && entry.value.id === call.id);
+  assert.equal(event?.value.results?.[0]?.url, link);
+  assert.match(JSON.stringify(bodies[1].messages), /source-1/);
+  assert.equal(bodies.length, 2);
 });

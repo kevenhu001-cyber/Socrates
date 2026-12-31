@@ -274,7 +274,14 @@ export async function executeConnectorTool(
           const date = p.publishedAt ? new Date(p.publishedAt).getFullYear() : '';
           return `[${i + 1}] ${p.title}\n   Authors: ${authors}\n   Categories: ${cats}\n   Published: ${date}\n   Abstract: ${(p.summary || '').slice(0, 500)}${p.summary && p.summary.length > 500 ? '…' : ''}\n   URL: ${p.abstractUrl || ''}\n   PDF: ${p.pdfUrl || ''}`;
         });
-        return { status: 'completed', output: blocks.join('\n\n') };
+        const results = sliced.flatMap((paper) =>
+          paper.abstractUrl ? [{
+            url: paper.abstractUrl,
+            title: paper.title,
+            snippet: paper.summary.slice(0, 500),
+          }] : [],
+        );
+        return { status: 'completed', output: blocks.join('\n\n'), results };
       } catch (err) {
         const msg =
           err instanceof ArxivConnectorError

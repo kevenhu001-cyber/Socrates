@@ -18,6 +18,7 @@ import {
 } from '../../../lib/prompts.js';
 import { createUiPhotos } from '../../../services/intelligentUiPhotos.js';
 import { createInlineUiFenceScanner } from '../../../services/intelligentUiFenceScanner.js';
+import { CONNECTOR_TOOL_NAMES } from '../../../services/integrations/connectorTools.js';
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import {
   estimateTokens,
@@ -926,7 +927,8 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         const execution = executionResults.get(prepCall.call.id);
         const sourcePages =
           (prepCall.toolName === TOOL_NAMES.webSearch ||
-            prepCall.toolName === TOOL_NAMES.webFetch) &&
+            prepCall.toolName === TOOL_NAMES.webFetch ||
+            prepCall.toolName === CONNECTOR_TOOL_NAMES.ARXIV) &&
           Array.isArray(execution?.results)
             ? execution.results.slice(0, 80).flatMap((item) => {
                 const source = normalizeTurnSource({

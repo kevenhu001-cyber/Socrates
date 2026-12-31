@@ -42,11 +42,24 @@ export const executePersonalConnector: ToolExecutor = async (
     ? recordToolResultAndBoundRetryability(toolName, rawResult, toolPolicy)
     : normalizeToolResultRetryability(rawResult);
   const ok = result.status === 'completed';
+  // arXiv returns public abstract metadata, not the full paper. Register only
+  // the actual result URLs and keep the same evidence in the live tool frame.
+  const abstracts = ok && toolName === CONNECTOR_TOOL_NAMES.ARXIV && Array.isArray(result.results)
+    ? result.results
+    : [];
+  if (abstracts.length) {
+    const sources = ctx.publicRuntime?.registerSources(abstracts) ?? [];
+    if (sources.length) {
+      result.output = (result.output || '') + '\n\nAbstract source IDs:\n' +
+        sources.map((source) => `${source.id}: ${source.url}`).join('\n');
+    }
+  }
   emitter.event('tool_result', {
     id: call.id,
     ok,
     status: result.status,
     output: result.output || '',
+    ...(toolName === CONNECTOR_TOOL_NAMES.ARXIV ? { results: abstracts } : {}),
     error: result.error || null,
     errorCode: result.errorCode || null,
     retryable: result.retryable,

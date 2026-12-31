@@ -3574,6 +3574,7 @@ test('image search renders saved proxy images with sources inline', async ({ pag
   );
   await page.goto(`/chat/${richId}`);
   await expect(page.getByText('Image search', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Searched for images: Logo', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Image source' })).toHaveAttribute(
     'href',
     'https://example.org/source',
@@ -5089,6 +5090,37 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
       .getByRole('button', { name: /Search failed|\d+ sources?/ }),
   ).toHaveCount(0);
 });
+
+test('saved arXiv search exposes the abstract source, not an invented full-text citation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId,
+    title: 'Paper lookup',
+    messages: [
+      { id: 'paper-question', role: 'user', rawText: 'Find the paper abstract.' },
+      {
+        id: 'paper-done', role: 'assistant', rawText: 'The abstract is available.',
+        toolCalls: [{
+          id: 'paper-lookup', name: 'arxiv_search', status: 'completed',
+          input: { query: 'synthetic paper' },
+          results: [{ url: 'https://arxiv.org/abs/2601.00001v1', title: 'Synthetic paper' }],
+        }],
+      },
+    ],
+  }}));
+  await page.goto('/chat/' + richId);
+  const paper = page.locator('[data-message-id="paper-done"]');
+  await expect(paper.getByText('Searched arXiv', { exact: true })).toBeVisible();
+  const sources = paper.getByRole('button', { name: '1 source' });
+  await sources.click();
+  await expect(page.getByRole('link', { name: /Synthetic paper/ })).toHaveAttribute(
+    'href', 'https://arxiv.org/abs/2601.00001v1',
+  );
+  await sources.press('Escape');
+  await expect(sources).toHaveAttribute('aria-expanded', 'false');
+});
+
 
 test('sources open on the first click after search progress disappears', async ({ page }) => {
   const { errors } = await fixture(page);
@@ -10300,6 +10332,7 @@ test('deep research can be stopped without opening its plan', async ({ page }) =
   await page.getByRole('textbox', { name: 'Follow up' }).fill('How should I learn calculus?');
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.getByText('Deep research has started.', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Submitted deep research/)).toBeVisible();
   const timeline = page.locator('[data-research-timeline]');
   const detail = timeline.getByRole('button', { name: /How should I learn calculus/ });
   const stop = timeline.getByRole('button', { name: 'Stop research' });

@@ -689,6 +689,10 @@ function pastVerbForTool(name: string, t: Translate) {
   if (name === 'github_list_repos') return t({ en: 'Searched GitHub', zh: '已搜索 GitHub' });
   if (name === 'gitee_list_repos') return t({ en: 'Searched Gitee', zh: '已搜索 Gitee' });
   if (name === 'arxiv_search') return t({ en: 'Searched arXiv', zh: '已检索论文' });
+  if (name === 'notion_search_pages') return t({ en: 'Searched Notion', zh: '已搜索 Notion' });
+  if (name === 'zotero_search') return t({ en: 'Searched Zotero', zh: '已检索 Zotero 文献' });
+  if (name === 'start_deep_research') return t({ en: 'Submitted deep research', zh: '已提交深度调研' });
+  if (name === 'image_search') return t({ en: 'Searched for images', zh: '已搜索图片' });
   const key = toolVerbOf(name).key;
   if (key === 'tool.verb.search') return t({ en: 'Searched the web', zh: '已搜索网页' });
   if (key === 'tool.verb.fetch') return t({ en: 'Read a web page', zh: '已阅读网页' });
@@ -832,6 +836,11 @@ function completedWorkTitle({
       : t({ en: 'Created visualization', zh: '已创建可视化' });
   }
   if (isCodeExecutionTool(name) || webActivityKind(name)) return pastVerbForTool(name, t);
+  if (name === 'start_deep_research' || name === 'image_search' ||
+      name === 'notion_search_pages' || name === 'zotero_search') {
+    const base = pastVerbForTool(name, t);
+    return target ? t({ en: `${base}: ${target}`, zh: `${base}：${target}` }) : base;
+  }
   if (name === 'github_list_repos' || name === 'gitee_list_repos') {
     const base = pastVerbForTool(name, t);
     return target ? t({ en: `${base} for ${target}`, zh: `${base}：${target}` }) : base;
