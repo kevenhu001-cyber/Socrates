@@ -208,6 +208,32 @@ function inCodeSpan(ranges: Array<readonly [number, number]> | undefined, col: n
   return ranges?.some(([from, to]) => col >= from && col < to) ?? false;
 }
 
+/** Unescaped TeX bars inside a GFM cell would be consumed as column
+ * separators before remark-math sees them. Use the equivalent one-bar
+ * TeX delimiter, not \\| (which means a double bar to KaTeX). */
+function protectTableMathBars(line: string, ranges: Array<readonly [number, number]> | undefined) {
+  let open = -1;
+  let width = 0;
+  let copied = 0;
+  let result = '';
+  for (const match of line.matchAll(/\$+/g)) {
+    const index = match.index;
+    if (isEscaped(line, index) || inCodeSpan(ranges, index)) continue;
+    if (open < 0) {
+      open = index + match[0].length;
+      width = match[0].length;
+    } else if (match[0].length === width) {
+      const body = line.slice(open, index);
+      result += line.slice(copied, open) + body.replace(/\|/g, (bar, column: number) =>
+        isEscaped(body, column) || inCodeSpan(ranges, open + column) ? bar : '\\vert ',
+      );
+      copied = index;
+      open = -1;
+    }
+  }
+  return result + line.slice(copied);
+}
+
 /** Only wrap genuinely bare AMS environments. Bracket displays have already
  * been normalized; remark-math needs both fences on their own lines. */
 function prepareDisplayBlocks(prose: string, streaming: boolean) {
@@ -295,7 +321,8 @@ function prepareDisplayBlocks(prose: string, streaming: boolean) {
       }
     }
     const tail = streaming && index === lines.length - 1;
-    output.push(tail ? streamingTail(line, codeRanges[index]) : line);
+    const ready = tail ? streamingTail(line, codeRanges[index]) : line;
+    output.push(tableRow ? protectTableMathBars(ready, codeRanges[index]) : ready);
   }
   if (streaming && display) output.splice(display.start, output.length, display.indent + '⋯');
   return output.join('\n');

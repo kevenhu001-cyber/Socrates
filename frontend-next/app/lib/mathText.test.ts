@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import katex from 'katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import remarkParse from 'remark-parse';
@@ -163,5 +164,45 @@ describe('smart LaTeX normalization', () => {
   it('does not typeset a half-streamed formula', () => {
     expect(mathText('答案是 $x +', true)).not.toContain('$');
     expect(mathText('答案是 $x +', true)).toContain('⋯');
+  });
+
+  it('keeps conditional probability and absolute values inside their table cells', () => {
+    const text = String.raw`| Formula | Meaning |
+| --- | --- |
+| $P(A|B)$ | conditional probability |
+| $\left|x\right|$ | absolute value |
+| $\{x|x>0\}$ | set builder |
+| $x^2$ | ordinary equation |`;
+    const tree = parseMarkdown(text);
+    const table = collect(tree, 'table')[0]!;
+    expect(table.children).toHaveLength(5);
+    for (const row of table.children!) expect(row.children).toHaveLength(2);
+    const formulas = collect(table, 'inlineMath');
+    expect(formulas).toHaveLength(4);
+    for (const formula of formulas) expect(() => katex.renderToString(formula.value!, { throwOnError: true })).not.toThrow();
+    expect(formulas[0].value).toMatch(/P\(A(?:\||\\vert\s*|\\mid\s*)B\)/);
+    expect(formulas[1].value).toMatch(/\\left(?:\||\\vert\s*)x\\right(?:\||\\vert\s*)/);
+    expect(formulas[2].value).toMatch(/x(?:\||\\vert\s*|\\mid\s*)x>0/);
+    expect(formulas[3].value).toBe('x^2');
+    expect(collect(table, 'text').some(node => node.value === 'conditional probability')).toBe(true);
+  });
+
+  it('preserves deliberate double bars, code samples and prose outside tables', () => {
+    const content = String.raw`| $\left|x\right|$ | notation |
+| --- | --- |
+| $\|v\|$ | vector norm |
+| $\left\{x\middle|x>0\right\}$ | set builder |
+| ` + '`$a\\|b$`' + String.raw` | code example |
+
+$P(A|B)$ outside the table`;
+    const normalized = mathText(content);
+    expect(normalized).toContain(String.raw`$\|v\|$`);
+    expect(normalized).toContain('`$a\\|b$`');
+    expect(normalized).toContain('$P(A|B)$ outside the table');
+    const table = collect(parseMarkdown(content), 'table')[0]!;
+    for (const row of table.children!) expect(row.children).toHaveLength(2);
+    for (const formula of collect(table, 'inlineMath')) {
+      expect(() => katex.renderToString(formula.value!, { throwOnError: true })).not.toThrow();
+    }
   });
 });
