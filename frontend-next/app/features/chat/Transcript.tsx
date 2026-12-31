@@ -825,6 +825,14 @@ function recordText(record: Record<string, JsonValue> | undefined, ...keys: stri
   return '';
 }
 
+function pdfReadLimitationTitle(name: string, code: string, t: Translate) {
+  if (name !== 'read_attachment') return '';
+  if (code === 'pdf_page_out_of_range') return t({ en: 'Page not in PDF', zh: 'PDF 中不存在此页' });
+  if (code === 'pdf_page_not_parsed') return t({ en: 'PDF page beyond reading limit', zh: 'PDF 页面超出读取范围' });
+  if (code === 'pdf_text_unavailable') return t({ en: 'PDF text unavailable', zh: '未能读取 PDF 文本' });
+  return '';
+}
+
 function completedWorkTitle({
   name,
   input,
@@ -845,8 +853,8 @@ function completedWorkTitle({
   if (state === 'stopped') return t({ en: 'Execution stopped', zh: '执行已停止' });
   if (state === 'unreturned') return t({ en: 'No result returned', zh: '未返回结果' });
   if (state === 'error') {
-    if (name === 'read_attachment' && failureCode === 'pdf_text_unavailable')
-      return t({ en: 'PDF text unavailable', zh: '未能读取 PDF 文本' });
+    const limitation = pdfReadLimitationTitle(name, failureCode, t);
+    if (limitation) return limitation;
     if (webActivityKind(name)) return t({ en: 'Lookup failed', zh: '检索失败' });
     if (isCodeExecutionTool(name)) return t({ en: 'Code failed', zh: '代码运行失败' });
     return t({ en: 'Tool failed', zh: '工具执行失败' });
@@ -1033,7 +1041,7 @@ function useTurnWorkModel() {
       // Expose public failure messages, never diagnostics or rejected URLs.
       let detail =
         state === 'error' && !execution &&
-        !(name === 'read_attachment' && failureCode === 'pdf_text_unavailable')
+        !pdfReadLimitationTitle(name, failureCode, t)
           ? recordText(record, 'userMessage') : '';
       if (web && (state === 'done' || state === 'running')) {
         detail = target;
@@ -2914,8 +2922,8 @@ function ExecutionHistory() {
     // The precise PDF limitation is already visible in the inline trace.
     // A completed textual answer does not need a second generic warning.
     // Interrupted/empty turns and every other unresolved tool keep their notice.
-    const inlineLimitation = completeWithProse && name === 'read_attachment' &&
-      state === 'error' && recordText(record, 'errorCode') === 'pdf_text_unavailable';
+    const inlineLimitation = completeWithProse && state === 'error' &&
+      Boolean(pdfReadLimitationTitle(name, recordText(record, 'errorCode'), t));
     return [{ outcome, web, recovered: recovered.has(part.toolCallId), inlineLimitation }];
   });
   if (!history.length) return null;

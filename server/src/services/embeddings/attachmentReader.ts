@@ -301,7 +301,7 @@ export interface AttachmentPage {
   readable: boolean;
   /** A physical page scope, not a search across other pages. */
   pdfPage?: number;
-  pdfTextUnavailable?: boolean;
+  pdfReadFailure?: PdfReadFailure;
   totalChars: number;
   offset: number;
   returnedChars: number;
@@ -537,18 +537,41 @@ export function requestedPdfPage(question: string) {
   if (pages.size === 1) return pages.values().next().value;
 }
 
-/** A known physical page with no usable text is not a citation or a search miss. */
-export function pdfTextUnavailableNote(extracted: Extracted, page?: number) {
+type PdfReadFailure = 'pdf_text_unavailable' | 'pdf_page_out_of_range' | 'pdf_page_not_parsed';
+
+/** Distinguish physical absence, parser limits, and unavailable text.
+ * Use only counts measured by the PDF parser, never document text. */
+export function pdfReadLimitation(extracted: Extracted, page?: number):
+  { code: PdfReadFailure; note: string } | undefined {
+  const { pageCount, pagesParsed } = extracted.meta;
+  if (page !== undefined && typeof pageCount === 'number' && Number.isSafeInteger(pageCount) &&
+      pageCount > 0 && page > pageCount) {
+    return {
+      code: 'pdf_page_out_of_range',
+      note: `PDF has ${pageCount} pages; page ${page} does not exist. Confirm the page number or ask for the correct PDF. Do not substitute another page.`,
+    };
+  }
+  if (page !== undefined && typeof pagesParsed === 'number' && Number.isSafeInteger(pagesParsed) &&
+      pagesParsed > 0 && page > pagesParsed && extracted.truncated &&
+      typeof pageCount === 'number' && Number.isSafeInteger(pageCount) && page <= pageCount) {
+    return {
+      code: 'pdf_page_not_parsed',
+      note: `PDF page ${page} exists but is beyond the first ${pagesParsed} parsed pages. Ask for a smaller PDF containing the requested page, or an image of that page with a vision-capable model. Do not substitute another page.`,
+    };
+  }
+  let reason: string | undefined;
   if (extracted.meta.scanned) {
-    return 'This PDF has no text layer; its contents are unavailable as text.';
-  }
-  if (page !== undefined && extracted.pdfMissingPages?.includes(page) &&
+    reason = 'This PDF has no text layer; its contents are unavailable as text.';
+  } else if (page !== undefined && extracted.pdfMissingPages?.includes(page) &&
       !extracted.pdfPages?.some((span) => span.page === page)) {
-    return 'PDF page ' + page + ' has no extractable body text. Do not substitute another page.';
+    reason = 'PDF page ' + page + ' has no extractable body text. Do not substitute another page.';
+  } else if (page !== undefined && !extracted.pdfPages?.some((span) => span.page === page)) {
+    reason = 'No verified text is available for PDF page ' + page + '. Do not substitute another page.';
   }
-  if (page !== undefined && !extracted.pdfPages?.some((span) => span.page === page)) {
-    return 'No verified text is available for PDF page ' + page + '. Do not substitute another page.';
-  }
+  if (reason) return {
+    code: 'pdf_text_unavailable',
+    note: reason + ' Ask for a searchable PDF or, with a vision-capable model, an image of the page.',
+  };
 }
 
 /** Native captions and headers can be read, but say nothing about a raster body. */
@@ -861,18 +884,18 @@ export async function readAttachmentForUser(input: {
     meta: extracted.meta,
   };
   if (file.mimeType.toLowerCase() === 'application/pdf') {
-    const unavailable = pdfTextUnavailableNote(extracted, pdfPage);
+    const unavailable = pdfReadLimitation(extracted, pdfPage);
     if (unavailable) {
       return {
         ...base,
         readable: false,
-        pdfTextUnavailable: true,
+        pdfReadFailure: unavailable.code,
         totalChars: 0,
         offset: 0,
         returnedChars: 0,
         hasMore: false,
         text: '',
-        note: unavailable + ' Ask for a searchable PDF or, with a vision-capable model, an image of the page.',
+        note: unavailable.note,
       };
     }
     const span = extracted.pdfPages?.find(({ page }) => page === pdfPage);
@@ -947,7 +970,7 @@ export function formatAttachmentReadOutput(page: AttachmentPage): string {
     : '';
   if (!page.readable) {
     const note = page.note || 'This file has no readable text representation.';
-    return header + '\n' + (page.pdfTextUnavailable ? metaLine : '') + note;
+    return header + '\n' + (page.pdfReadFailure ? metaLine : '') + note;
   }
   if (page.search) {
     const query = page.search.query.replace(/\s+/g, ' ').slice(0, 120);

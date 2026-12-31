@@ -13281,17 +13281,25 @@ test.describe('phone header touch targets', () => {
   });
 });
 
-for (const mode of ['live', 'saved'] as const) {
-  test(`unavailable PDF text is not reported as read (${mode})`, async ({ page }, testInfo) => {
+for (const { mode, pageNumber, errorCode, heading, answer } of [
+  { mode: 'live', pageNumber: 21, errorCode: 'pdf_text_unavailable',
+    heading: 'PDF text unavailable', answer: 'I could not read that page. Please provide a page image.' },
+  { mode: 'saved', pageNumber: 21, errorCode: 'pdf_text_unavailable',
+    heading: 'PDF text unavailable', answer: 'I could not read that page. Please provide a page image.' },
+  { mode: 'saved', pageNumber: 23, errorCode: 'pdf_page_out_of_range',
+    heading: 'Page not in PDF', answer: 'The PDF has 22 pages. Which page did you mean?' },
+  { mode: 'saved', pageNumber: 301, errorCode: 'pdf_page_not_parsed',
+    heading: 'PDF page beyond reading limit', answer: 'Please provide a smaller PDF containing page 301.' },
+]) {
+  test(`unavailable PDF text is not reported as read (${mode}, ${errorCode})`, async ({ page }, testInfo) => {
     const { errors } = await fixture(page);
     await page.setViewportSize({ width: mode === 'live' ? 390 : 1280, height: 844 });
     const outcome = {
-      ok: false, status: 'failed', errorCode: 'pdf_text_unavailable',
+      ok: false, status: 'failed', errorCode,
       userMessage: '未能提取所请求的 PDF 文本', returnedChars: 0, output: '',
     };
     const call = { id: 'pdf-read', name: 'read_attachment',
-      input: { fileId: '218eb329-47b2-456f-8bc1-726bf43563be', question: 'Read page 23' } };
-    const answer = 'I could not read that page. Please provide a page image.';
+      input: { fileId: '218eb329-47b2-456f-8bc1-726bf43563be', question: 'Read page ' + pageNumber } };
     if (mode === 'live') {
       await page.addInitScript(({ call, outcome, answer }) => {
         const fetch = window.fetch.bind(window);
@@ -13314,7 +13322,7 @@ for (const mode of ['live', 'saved'] as const) {
       }, { call, outcome, answer });
       await page.goto('/');
       await page.getByRole('button', { name: 'Temporary chat' }).click();
-      await page.getByRole('textbox', { name: 'Ask anything' }).fill('Read page 23');
+      await page.getByRole('textbox', { name: 'Ask anything' }).fill('Read page ' + pageNumber);
       await page.getByRole('button', { name: 'Send message' }).click();
       await expect(page.locator('[data-author="assistant"]').last()).toContainText('Reading file');
       await page.evaluate(() => window.dispatchEvent(new Event('fixture-read-unavailable')));
@@ -13323,11 +13331,11 @@ for (const mode of ['live', 'saved'] as const) {
       await page.route(`**/api/v2/sessions/${richId}?*`, route => route.fulfill({ json: {
         id: richId, title: 'PDF read',
         messages: [
-          { id: 'pdf-question', role: 'user', rawText: 'Read page 23' },
+          { id: 'pdf-question', role: 'user', rawText: 'Read page ' + pageNumber },
           { id: 'pdf-answer', role: 'assistant', rawText: answer, toolCalls: [
             { ...call, status: outcome.status, isError: !outcome.ok,
               errorCode: outcome.errorCode,
-              output: '[file: "scanned.pdf"]\nNo verified text is available for PDF page 23.' },
+              output: '[file: "scanned.pdf"]\nInternal PDF diagnostics not for display.' },
           ] },
         ],
       }}));
@@ -13336,12 +13344,12 @@ for (const mode of ['live', 'saved'] as const) {
     const reply = page.locator('[data-author="assistant"]').last();
     await expect(reply.getByText(answer, { exact: true })).toBeVisible();
     const trace = reply.locator('[data-tool-run-trace]');
-    await expect(trace).toContainText('PDF text unavailable');
+    await expect(trace).toContainText(heading);
     await expect(trace).not.toContainText('Read a file');
-    await expect(reply).not.toContainText('pdf_text_unavailable');
-    await expect(reply).not.toContainText('No verified text is available for PDF page 23.');
+    await expect(reply).not.toContainText(errorCode);
+    await expect(reply).not.toContainText('Internal PDF diagnostics not for display.');
     await expect(reply).not.toContainText('Tool execution incomplete. Check the result before retrying.');
-    await page.screenshot({ path: testInfo.outputPath(`pdf-unavailable-${mode}.png`) });
+    await page.screenshot({ path: testInfo.outputPath(`pdf-unavailable-${mode}-${pageNumber}.png`) });
     expect(errors).toEqual([]);
   });
 }

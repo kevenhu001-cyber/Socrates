@@ -7,7 +7,7 @@ import { withTimeBudget } from '../../../lib/timeBudget.js';
 import { isUuid } from '../../../lib/validate.js';
 import { estimateContextTokens } from '../../../services/core/usageTracker.js';
 import {
-  pdfTextUnavailableNote,
+  pdfReadLimitation,
   pdfPartialPageNote,
   readAttachedTextForUser,
   requestedPdfPage,
@@ -159,15 +159,14 @@ function excerpt(source: Source, question: string, tokens: number) {
   const { text, meta } = source.extracted;
   const isPdf = source.mimeType === 'application/pdf';
   const requested = isPdf ? requestedPdfPage(question) : undefined;
-  const unavailable = isPdf && pdfTextUnavailableNote(source.extracted, requested);
+  const unavailable = isPdf && pdfReadLimitation(source.extracted, requested);
   if (unavailable) {
     return {
       block:
         '[Attachment: ' + JSON.stringify(source.name) + ', fileId: ' + source.id + ', availability only]\n' +
-        unavailable +
-        ' Do not guess or cite missing text. If OCR is unavailable, ask for a searchable PDF or an image of the relevant page with a vision-capable model.',
+        unavailable.note + ' Do not guess or cite missing text.',
       pages: [],
-      keepPointer: true,
+      keepPointer: unavailable.code === 'pdf_text_unavailable',
     };
   }
   let start = 0;

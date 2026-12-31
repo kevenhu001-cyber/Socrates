@@ -5,7 +5,7 @@ import { test, before } from 'node:test';
 before(() => { process.env.SESSION_SECRET ||= randomBytes(32).toString('hex'); });
 import { openPdfPageProof, sealPdfPage } from '../src/lib/pdfCitation.js';
 import { addAttachedText, attachedPdfPage } from '../src/routes/chat/prepare/attachments.js';
-import { pdfPageBodyRanges, pdfTextUnavailableNote, pdfPartialPageNote } from '../src/services/embeddings/attachmentReader.js';
+import { pdfPageBodyRanges, pdfReadLimitation, pdfPartialPageNote } from '../src/services/embeddings/attachmentReader.js';
 import { createTurnEventController } from '../src/services/turnEvents.js';
 import { sharedCitationEvidence } from '../src/routes/content/publicShares.js';
 import { reduceTurnEvent } from '@socrates/core/turnRuntime';
@@ -96,6 +96,32 @@ test('scanned targets distinguish unavailable, partial native and OCR text witho
   }
 });
 
+test('PDF availability guidance distinguishes invalid pages from pages past the parse cap', () => {
+  const { owner, id, sha256 } = ownership;
+  const pointer = '[Attached file: "lab.pdf" (application/pdf, 92 bytes) — fileId: ' + id +
+    '. Call read_attachment with this fileId to read its contents.]';
+  const extracted = {
+    readable: true, text: '[Page 1]\n(no extractable text on this page)',
+    meta: { scanned: true, pageCount: 302, pagesParsed: 300 }, truncated: true,
+    pdfPages: [], pdfMissingPages: [1],
+  };
+  for (const [page, expected, recover] of [
+    [303, /PDF has 302 pages; page 303 does not exist/, /Confirm the page number/],
+    [301, /PDF page 301 exists but is beyond the first 300 parsed pages/, /smaller PDF/],
+  ]) {
+    const question = 'Read page ' + page;
+    const sources = [];
+    const result = addAttachedText([{ role: 'user', content: question + '\n' + pointer }], {
+      question, sources: [{ id, sha256, name: 'lab.pdf', mimeType: 'application/pdf', extracted }],
+    }, 1200, { owner, sources });
+    assert.match(result[0].content, expected);
+    assert.match(result[0].content, recover);
+    assert.doesNotMatch(result[0].content, /Call read_attachment|Verified PDF page|has no text layer/);
+    assert.deepEqual(sources, []);
+    if (page === 303) assert.doesNotMatch(result[0].content, /image of the page|smaller PDF|searchable PDF/);
+  }
+});
+
 test('a large illustrated page retains its selectable caption without claiming the image was read', async () => {
   const mupdf = await import('mupdf');
   const fs = await import('node:fs/promises');
@@ -125,7 +151,7 @@ test('a large illustrated page retains its selectable caption without claiming t
     assert.deepEqual(parsed.pagesMissingText, [2]);
     const pdfPages = pdfPageBodyRanges(parsed.pages, parsed.pagesMissingText, parsed.text);
     const extracted = { ...parsed, readable: true, pdfPages, pdfMissingPages: parsed.pagesMissingText };
-    assert.equal(pdfTextUnavailableNote(extracted, 2), undefined);
+    assert.equal(pdfReadLimitation(extracted, 2), undefined);
     assert.equal(pdfPages[1].partial, true);
     assert.match(pdfPartialPageNote(2), /image content has not been read/);
     const question = 'What is the caption on page 2?';

@@ -297,12 +297,12 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
     { req: { userId: f.owner.id, body: { messages: [] } }, emitter: { event: (name, data) => events.push({ name, data }) } },
   );
   const event = events.find(({name}) => name === 'tool_result')?.data;
-  assert.match(unreadable.result.output, /No verified text is available for PDF page 23|no text layer/);
+  assert.match(unreadable.result.output, /PDF has 22 pages; page 23 does not exist/);
   assert.equal(images.length, 21);
   assert.equal(unreadable.result.status, 'failed');
   assert.equal(event.status, 'failed');
   assert.equal(event.ok, false);
-  assert.equal(event.errorCode, 'pdf_text_unavailable');
+  assert.equal(event.errorCode, 'pdf_page_out_of_range');
   assert.equal(event.returnedChars, 0);
   assert.equal(event.retryable, false);
   assert.equal(event.output, '');
@@ -310,8 +310,9 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
   const feedback = formatToolResultContent('read_attachment', unreadable.result);
   assert.match(feedback, /\[status: failed\]/);
   assert.match(feedback, /\[retryable: no\]/);
-  assert.match(feedback, /No verified text is available for PDF page 23|no text layer/);
-  assert.match(feedback, /Ask for a searchable PDF/);
+  assert.match(feedback, /PDF has 22 pages; page 23 does not exist/);
+  assert.doesNotMatch(feedback, /Ask for a searchable PDF|image of the page/);
+  assert.match(feedback, /Confirm the page number/);
   assert.doesNotMatch(feedback, /Target page: resistance/);
   const successful = await executeReadAttachment(
     { fileId: uploaded.body.id, question: 'Read page 22' },
@@ -331,6 +332,32 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
   assert.equal(blankScan.result.status, 'failed');
   assert.equal(blankScan.result.errorCode, 'pdf_text_unavailable');
   assert.match(formatToolResultContent('read_attachment', blankScan.result), /Ask for a searchable PDF/);
+  assert.equal(images.length, 22);
+  // An existing page beyond the parser's cap is different from a page
+  // beyond the document. No vision call should be spent on either.
+  const longPdf = new mupdf.PDFDocument();
+  let longBytes;
+  try {
+    const resources = longPdf.addObject({});
+    for (let i = 0; i < 302; i++)
+      longPdf.insertPage(-1, longPdf.addPage([0, 0, 72, 72], 0, resources, ''));
+    longBytes = longPdf.saveToBuffer('compress').asUint8Array();
+  } finally {
+    longPdf.destroy();
+  }
+  const longUpload = await multipart(endpoint, f.owner, longBytes, 'long.pdf', 'application/pdf');
+  assert.equal(longUpload.status, 201);
+  const capped = await executeReadAttachment(
+    { fileId: longUpload.body.id, question: 'Read page 301' },
+    { id: 'read-capped', name: 'read_attachment' },
+    { req: { userId: f.owner.id, body: { messages: [] } }, emitter: { event: (name, data) => events.push({ name, data }) } },
+  );
+  assert.equal(capped.result.status, 'failed');
+  assert.equal(capped.result.errorCode, 'pdf_page_not_parsed');
+  const cappedFeedback = formatToolResultContent('read_attachment', capped.result);
+  assert.match(cappedFeedback, /PDF page 301 exists but is beyond the first 300 parsed pages/);
+  assert.match(cappedFeedback, /smaller PDF/);
+  assert.doesNotMatch(cappedFeedback, /does not exist/);
   assert.equal(images.length, 22);
 
 });

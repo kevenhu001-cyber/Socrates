@@ -80,10 +80,10 @@ export const executeReadAttachment: ToolExecutor = async (
     // explanation in the model's failure feedback, not a fabricated excerpt.
     // Partial text, a search with no hits, and metadata-only media retain
     // their existing semantics.
-    const unavailable = page.pdfTextUnavailable === true;
+    const unavailable = page.pdfReadFailure;
     const status = unavailable ? 'failed' : 'completed';
     const failure = unavailable
-      ? { error: 'pdf_text_unavailable', errorCode: 'pdf_text_unavailable' }
+      ? { error: unavailable, errorCode: unavailable }
       : {};
     result = {
       status,
@@ -107,9 +107,13 @@ export const executeReadAttachment: ToolExecutor = async (
       hasMore: page.hasMore,
       ...(page.search ? { searchQuery: page.search.query, searchHits: page.search.hitCount } : {}),
       retryable: false,
-      userMessage: unavailable
-        ? '未能提取所请求的 PDF 文本'
-        : '已读取附件 ' + page.name,
+      userMessage: unavailable === 'pdf_page_out_of_range'
+        ? '该 PDF 中不存在所请求的页面'
+        : unavailable === 'pdf_page_not_parsed'
+          ? '所请求的 PDF 页面超出本次读取范围'
+          : unavailable
+            ? '未能提取所请求的 PDF 文本'
+            : '已读取附件 ' + page.name,
     });
   } catch (err) {
     if (err instanceof AttachmentReadError) {
