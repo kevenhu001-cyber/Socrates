@@ -21,8 +21,8 @@
   min-width: 0;
 }
 .functionReadoutInput {
-  flex: 0 1 9rem;
-  min-width: 6.5rem;
+  width: 9rem;
+  max-width: 100%;
   input {
     min-height: var(--sc-control-touch);
     border-color: transparent;
@@ -32,15 +32,21 @@
     font-variant-numeric: tabular-nums;
   }
 }
-/* TextInput's field wrapper is a column flex container, so the same class on
-   the inner InputGroup would turn the width flex-basis into a tall row. Keep
-   the group in normal flow so it fills the sized wrapper at its content height. */
+/* The inner InputGroup is a flex item in the field's column wrapper: keep it
+   in normal flow so its width stays the compact measure instead of becoming a
+   tall, full-width row. */
 :global(.input-group).functionReadoutInput {
   flex: none;
   min-width: 0;
 }
 :global(.input-group).functionReadoutInput :global(.input-group__prefix) {
   align-self: stretch;
+  height: auto;
+}
+@media (min-width: 48em) and (pointer: fine) {
+  .functionReadoutInput input {
+    min-height: 2.25rem;
+  }
 }
 .functionReadoutEquals {
   color: var(--muted);
@@ -103,15 +109,6 @@
   font-variant-numeric: tabular-nums;
   padding-top: 0.25rem;
   overflow-wrap: anywhere;
-}
-
-@media (max-width: 47.999em) {
-  .functionReadoutInput {
-    flex: 1 1 8rem;
-  }
-  :global(.input-group).functionReadoutInput {
-    flex: none;
-  }
 }
 
 .semanticDiagram {
