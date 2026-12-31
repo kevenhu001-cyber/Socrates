@@ -202,3 +202,82 @@ test('uploads reject absent or active-content files and accept safe text; extrac
   assert.equal(octetImg.status, 201);
   assert.equal(octetImg.body.kind, 'image');
 });
+
+test('an explicit late scanned PDF page is read without repeating unrelated OCR', async (t) => {
+  const mupdf = await import('mupdf');
+  const { apiKeys } = await import('../src/db/schema/index.js');
+  const { encrypt, encryptionKey } = await import('../src/lib/crypto.js');
+  const { invalidateApiKeyCache } = await import('../src/services/core/apiKey.js');
+  const { readAttachmentForUser } = await import('../src/services/embeddings/attachmentReader.js');
+  const doc = new mupdf.PDFDocument();
+  let bytes;
+  let expectedImage;
+  try {
+    for (let i = 1; i <= 22; i++) {
+      const pixmap = new mupdf.Pixmap(mupdf.ColorSpace.DeviceGray, [0, 0, 350, 350], false);
+      pixmap.clear(i === 22 ? 80 : 220);
+      const image = new mupdf.Image(pixmap);
+      const resources = doc.addObject({ XObject: { Scan: doc.addImage(image) } });
+      doc.insertPage(-1, doc.addPage([0, 0, 350, 350], 0, resources, 'q 350 0 0 350 0 0 cm /Scan Do Q'));
+      image.destroy();
+      pixmap.destroy();
+    }
+    bytes = doc.saveToBuffer('compress').asUint8Array();
+    const saved = mupdf.Document.openDocument(bytes, 'application/pdf');
+    try {
+      const page = saved.loadPage(21);
+      const pixmap = page.toPixmap(mupdf.Matrix.scale(2, 2), mupdf.ColorSpace.DeviceRGB, false);
+      expectedImage = 'data:image/png;base64,' + Buffer.from(pixmap.asPNG()).toString('base64');
+      pixmap.destroy();
+      page.destroy();
+    } finally {
+      saved.destroy();
+    }
+  } finally {
+    doc.destroy();
+  }
+  const uploaded = await multipart(endpoint, f.owner, bytes, 'scanned.pdf', 'application/pdf');
+  assert.equal(uploaded.status, 201);
+  await f.db.insert(apiKeys).values({
+    userId: f.owner.id,
+    label: 'ocr-fixture',
+    url: 'https://api.openai.com/v1',
+    model: 'stub-vision',
+    isMultimodal: true,
+    isActive: true,
+    keyCiphertext: encrypt('synthetic-key', encryptionKey()),
+  });
+  invalidateApiKeyCache(f.owner.id);
+  const images = [];
+  const fetchBefore = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    if (typeof url === 'string' && url.startsWith(f.url + '/')) return fetchBefore(url, opts);
+    assert.equal(url, 'https://api.openai.com/v1/chat/completions');
+    const parts = JSON.parse(opts.body).messages[0].content;
+    const image = parts.find((part) => part.type === 'image_url').image_url.url;
+    images.push(image);
+    return Response.json({ choices: [{ message: {
+      content: image === expectedImage ? 'Target page: resistance = 47 ohms.' : 'Earlier scanned page.',
+    } }] });
+  });
+  const read = (opts = {}) => readAttachmentForUser({
+    fileId: uploaded.body.id, userId: f.owner.id, ...opts,
+  });
+  // A generic read has already consumed the existing twenty-page OCR cap.
+  await read();
+  assert.equal(images.length, 20);
+  assert.ok(!images.includes(expectedImage));
+  const target = await read({ question: 'Read page 22' });
+  assert.equal(target.readable, true);
+  assert.equal(target.pdfPage, 22);
+  assert.match(target.text, /Target page: resistance = 47 ohms/);
+  assert.doesNotMatch(target.text, /Earlier scanned page/);
+  assert.equal(images.length, 21);
+  assert.equal(images[20], expectedImage);
+  const again = await read({ targetPdfPage: 22, limit: 18 });
+  assert.equal(again.pdfPage, 22);
+  assert.equal(images.length, 21);
+  const rest = await read({ targetPdfPage: 22, offset: again.offset + again.returnedChars });
+  assert.match(again.text + rest.text, /Target page: resistance = 47 ohms/);
+  assert.equal(images.length, 21);
+});

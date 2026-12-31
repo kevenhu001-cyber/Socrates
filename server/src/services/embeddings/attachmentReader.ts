@@ -526,6 +526,7 @@ async function extractFile(
   file: FileRow,
   question?: string,
   localOnly = false,
+  targetPdfPage?: number,
 ): Promise<Extracted> {
   const mime = String(file.mimeType || '').toLowerCase();
   const displayName = displayFileName(file.name);
@@ -542,16 +543,20 @@ async function extractFile(
       /* Scanned/image-only PDF pages get an OCR pass through the user's
          own vision-capable provider — without it these documents were a
          dead end that could only ask the user to re-upload images. */
+      const missingPages = result?.pagesMissingText ?? [];
+      const ocrTargets = targetPdfPage === undefined
+        ? missingPages
+        : missingPages.filter((page) => page === targetPdfPage);
       if (
         !localOnly &&
         mime === 'application/pdf' &&
         result?.pages?.length &&
-        result.pagesMissingText?.length &&
+        ocrTargets.length &&
         file.userId
       ) {
         const ocr = await ocrPdfPages({
           pdfPath: file.storagePath,
-          pages: result.pagesMissingText,
+          pages: ocrTargets,
           userId: file.userId,
         }).catch(() => null);
         if (ocr && ocr.pageTexts.size) {
@@ -561,7 +566,7 @@ async function extractFile(
              same control-char cleanup the worker applies to parser output */
           result.text = cleanExtractedText(result.text);
           note = stillMissing.length
-            ? `Pages ${String(meta.pagesWithoutText)} still lack readable body text (OCR could not read them); ` +
+            ? `Pages ${String(meta.pagesWithoutText)} still lack readable body text (not transcribed in this read); ` +
               `other scanned pages were transcribed with OCR (${ocr.engine}), verify critical values.`
             : `Pages without readable body text were transcribed with OCR (${ocr.engine}). ` +
               'OCR output may contain errors; verify figures and critical values against the source.';
@@ -684,19 +689,28 @@ async function extractCached(
   file: FileRow,
   question?: string,
   localOnly = false,
+  targetPdfPage?: number,
 ): Promise<Extracted> {
   // The library replaces bytes under the same file ID. Key both prewarm
   // and reads by revision so a slow previous parse cannot win a later save.
-  const key = revisionKey(file) + (question ? `|q:${question}` : '');
-  const hit = EXTRACT_CACHE.get(key);
+  const baseKey = revisionKey(file) + (question ? `|q:${question}` : '');
+  // A broad extraction may have exhausted its OCR budget before reaching
+  // this page. Keep targeted reads independent so they neither inherit that
+  // miss nor replace the general extraction used for document-wide offsets.
+  const key = targetPdfPage === undefined ? baseKey : `${baseKey}|page:${targetPdfPage}`;
+  const general = targetPdfPage === undefined ? undefined : EXTRACT_CACHE.get(baseKey);
+  const generalHasPage = general?.pdfPages?.some((span) => span.page === targetPdfPage && !span.partial);
+  const hitKey = EXTRACT_CACHE.has(key) || !generalHasPage ? key : baseKey;
+  const hit = EXTRACT_CACHE.get(hitKey);
   if (hit) {
-    EXTRACT_CACHE.delete(key);
-    EXTRACT_CACHE.set(key, hit);
+    EXTRACT_CACHE.delete(hitKey);
+    EXTRACT_CACHE.set(hitKey, hit);
     return hit;
   }
-  const extracted = await extractFile(file, question, localOnly);
+  const extracted = await extractFile(file, question, localOnly, targetPdfPage);
   // A partial local read must not prevent OCR on a later explicit tool call.
   if (localOnly && (extracted.meta.scanned || extracted.meta.pagesWithoutText)) return extracted;
+  if (targetPdfPage !== undefined && extracted.pdfMissingPages?.includes(targetPdfPage)) return extracted;
   if (extracted.text.length <= EXTRACT_CACHE_TEXT_CAP) {
     EXTRACT_CACHE.set(key, extracted);
     if (EXTRACT_CACHE.size > EXTRACT_CACHE_MAX) {
@@ -793,13 +807,15 @@ export async function readAttachmentForUser(input: {
 
   const file = await ownedFile(fileId, userId);
 
-  /* The question shapes the extraction only for images (it focuses the
-     vision prompt); keying the cache by it for text files would store one
-     copy of the same extraction per query. */
+  /* Only image questions shape the vision prompt. Explicit PDF page targets
+     narrow OCR; other text-file questions search the existing extraction. */
   const isImage = String(file.mimeType || '')
     .toLowerCase()
     .startsWith('image/');
-  const extracted = await extractCached(file, isImage ? question : undefined);
+  const pdfPage = file.mimeType.toLowerCase() === 'application/pdf'
+    ? input.targetPdfPage ?? requestedPdfPage(question ?? '')
+    : undefined;
+  const extracted = await extractCached(file, isImage ? question : undefined, false, pdfPage);
   const base = {
     fileId: file.id,
     name: displayFileName(file.name),
@@ -810,7 +826,6 @@ export async function readAttachmentForUser(input: {
     meta: extracted.meta,
   };
   if (file.mimeType.toLowerCase() === 'application/pdf') {
-    const pdfPage = input.targetPdfPage ?? requestedPdfPage(question ?? '');
     const unavailable = pdfTextUnavailableNote(extracted, pdfPage);
     if (unavailable) {
       return {
