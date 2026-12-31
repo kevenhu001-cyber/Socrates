@@ -311,7 +311,7 @@ describe('inline intelligent UI fences (ADR 0031)', () => {
     textOffset: fenceStart,
     origin: 'inline',
     phase,
-    nodes: [{ id: 'jsx_0', type: 'panel' }],
+    nodes: [{ id: 'jsx_0', type: 'panel', title: 'RLC' }],
     ...extra,
   });
 
@@ -328,6 +328,20 @@ describe('inline intelligent UI fences (ADR 0031)', () => {
     expect(texts.join('')).not.toContain('<panel');
     expect(texts.join('')).toContain('Before the panel.');
     expect(texts.join('')).toContain('After the panel.');
+  });
+
+  it('omits a blank committed widget while preserving the surrounding prose', () => {
+    const message = toThreadMessage({
+      id: 'inline-empty',
+      role: 'assistant',
+      rawText: prose,
+      turnRuntime: { uiSurfaces: [surface('committed', { nodes: [{ id: 'empty', type: 'panel' }] })] },
+    });
+    expect(message.content).toMatchObject([
+      { type: 'text', text: expect.stringContaining('Before the panel.') },
+      { type: 'text', text: expect.stringContaining('After the panel.') },
+    ]);
+    expect(JSON.stringify(message.content)).not.toContain('<panel');
   });
 
   it('keeps the fence source as fallback when the surface aborted', () => {

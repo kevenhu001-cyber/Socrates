@@ -1,4 +1,5 @@
 import type { ExamData } from '@socrates/contracts';
+import { hasUiContent } from '@socrates/core/turnRuntime';
 import { createToolMarkupFilter } from '@socrates/core/turnRuntimeText';
 import type { AttachmentAdapter, CompleteAttachment, ThreadMessageLike } from '@assistant-ui/react';
 import { unified } from 'unified';
@@ -598,6 +599,10 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     const item = calls[index];
     const tool = record(item);
     const callId = callIds[index]!;
+    const surface = surfaces.get(callId);
+    // Keep anchor/fence offsets, but do not insert a zero-content tool block
+    // into a recovered answer (or restore one after reconnect).
+    if (surface?.phase === 'committed' && !hasUiContent(surface.nodes)) continue;
     let input = tool.draft
       ? { drawing: tool.drawing, exercise: tool.exercise }
       : (tool.input ?? tool.args);

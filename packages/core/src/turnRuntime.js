@@ -49,6 +49,39 @@ function activityOf(value) {
   };
 }
 
+/** A committed layout can still be empty. Check its document, not the fact
+ * that the render tool returned successfully. Only exclude known empty
+ * structure; dynamic expressions may acquire values in the client. */
+export function hasUiContent(nodes) {
+  if (!Array.isArray(nodes)) return false;
+  const children = new Map();
+  const ids = new Set();
+  for (const node of nodes) {
+    if (!record(node) || typeof node.id !== 'string' || typeof node.type !== 'string' || ids.has(node.id))
+      continue;
+    ids.add(node.id);
+    const siblings = children.get(node.parent) ?? [];
+    siblings.push(node);
+    children.set(node.parent, siblings);
+  }
+  const hasHeading = (value) =>
+    value != null && (typeof value !== 'string' || Boolean(value.trim()));
+  const content = (parent) =>
+    (children.get(parent) ?? []).some((node) => {
+      // A literally hidden parent hides its whole subtree. Leave state/tool
+      // expressions to the renderer rather than guessing their values here.
+      if (node.when === false || node.when === 0 || node.when === '' || node.when === null)
+        return false;
+      if (node.type === 'divider') return false;
+      if (node.type === 'panel' && (hasHeading(node.title) || hasHeading(node.description)))
+        return true;
+      if (node.type === 'panel' || node.type === 'stack' || node.type === 'grid')
+        return content(node.id);
+      return true;
+    });
+  return content();
+}
+
 export function createTurnRuntime(turnId) {
   return {
     version: 1,

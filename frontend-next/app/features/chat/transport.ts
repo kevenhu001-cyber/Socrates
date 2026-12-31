@@ -28,7 +28,7 @@
  */
 
 import type { TurnRuntime } from '@socrates/contracts';
-import { normalizeTurnRuntime, reduceTurnEvent } from '@socrates/core/turnRuntime';
+import { hasUiContent, normalizeTurnRuntime, reduceTurnEvent } from '@socrates/core/turnRuntime';
 import { summaryLine } from '@socrates/core/thinkingModel';
 import { consumeSseBuffer } from '@socrates/core/sse';
 import {
@@ -262,8 +262,8 @@ interface StreamState {
   finalEvent: string | null;
   semanticActivity: boolean;
   hasToolOutput: boolean;
-  hasVisibleArtifact: boolean;
-  artifactCalls: Set<string>;
+  visibleArtifactTools: Set<string>;
+  artifactCalls: Map<string, string>;
   streamError: ChatTransportError | null;
   summary: string | null;
   publicSummary?: string;
@@ -1213,8 +1213,8 @@ function createStreamState(
     finalEvent: null,
     semanticActivity: false,
     hasToolOutput: false,
-    hasVisibleArtifact: false,
-    artifactCalls: new Set<string>(),
+    visibleArtifactTools: new Set<string>(),
+    artifactCalls: new Map<string, string>(),
     streamError: null,
     summary: null,
     usage: null,
@@ -1575,17 +1575,18 @@ function noteArtifactToolUse(state: StreamState, payload: unknown): void {
     const name = typeof call.name === 'string' ? call.name : '';
     if (!id || !name || !VISIBLE_ARTIFACT_TOOLS.has(name)) continue;
     if (state.artifactCalls.size >= 64) state.artifactCalls.clear();
-    state.artifactCalls.add(id);
+    state.artifactCalls.set(id, name);
   }
 }
 
 function noteArtifactToolResult(state: StreamState, payload: unknown): void {
   if (!isRecord(payload)) return;
   const id = typeof payload.id === 'string' ? payload.id : '';
-  if (!id || !state.artifactCalls.has(id)) return;
+  const name = state.artifactCalls.get(id);
+  if (!name) return;
   if (payload.ok === false) return;
   if (['failed', 'error', 'stopped', 'cancelled'].includes(String(payload.status))) return;
-  state.hasVisibleArtifact = true;
+  state.visibleArtifactTools.add(name);
 }
 
 function isSuccessfulToolResult(payload: unknown): boolean {
@@ -1622,8 +1623,11 @@ function hasAnswer(state: StreamState): boolean {
   return Boolean(
     state.full.replace(/[\u200B\u2060\uFEFF]/g, '').trim() ||
     state.html?.trim() ||
-    state.hasVisibleArtifact ||
-    state.turnRuntime?.uiSurfaces?.some((surface) => surface.phase === 'committed'),
+    state.visibleArtifactTools.has('render_visualization') ||
+    (!state.turnRuntime && state.visibleArtifactTools.size > 0) ||
+    state.turnRuntime?.uiSurfaces?.some(
+      (surface) => surface.phase === 'committed' && hasUiContent(surface.nodes),
+    ),
   );
 }
 

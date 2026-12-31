@@ -125,6 +125,32 @@ describe('chat transport', () => {
     expect((await resume({ status: 'interrupted' })).status).toBe('cancelled');
   });
 
+  it('does not accept a blank modern surface as completion from replay or SSE', async () => {
+    const chart = { id: 'v', name: 'render_intelligent_ui', status: 'completed' };
+    const nodes = [{ id: 'empty', type: 'panel' }];
+    const turnRuntime = {
+      version: 1, turnId: 'saved', seq: 2, lifecycle: 'done', generation: 'done', activities: [],
+      uiSurfaces: [{ id: 'v', toolCallId: 'v', textOffset: 0, phase: 'committed', nodes }],
+    };
+    const resume = (runtime: object) => resumeChatTurn('saved', {
+      fetch: async () => jsonResponse({ turn: { status: 'completed', fullText: '', toolCalls: [chart], turnRuntime: runtime } }),
+    });
+    expect(await resume(turnRuntime)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await resume({
+      ...turnRuntime,
+      uiSurfaces: [{ ...turnRuntime.uiSurfaces[0], nodes: [{ id: 'title', type: 'panel', title: 'Result' }] }],
+    })).status).toBe('completed');
+    const event = (payload: object, seq: number) => sseEvent('turn_event', {version:1,turnId:'saved',seq,at:1,...payload});
+    const live = await streamChat(BASE_REQUEST, {fetch:async()=>sseResponse([
+      sseEvent('tool_use',[chart]),
+      event({type:'ui.begin',surfaceId:'v',toolCallId:'v',textOffset:0},1),
+      event({type:'ui.commit',surfaceId:'v',nodes},2),
+      sseEvent('tool_result',{id:'v',name:chart.name,ok:true,status:'completed'}),
+      'data: [DONE]\n\n',
+    ])});
+    expect(live).toMatchObject({status:'failed',error:{code:'NO_ANSWER'}});
+  });
+
   it('reassembles interleaved tool suffixes and recovers from a missing offset at final', async () => {
     const snapshots: string[] = [];
     const frame = (data: object) => sseEvent('tool_call_delta', data);
