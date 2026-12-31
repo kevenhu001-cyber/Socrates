@@ -76,12 +76,28 @@ export const executeReadAttachment: ToolExecutor = async (
       targetPdfPage: attachedPdfPage(requestMessages(req.body), fileId),
     });
     const output = formatAttachmentReadOutput(page);
-    result = { status: 'completed', output, retryable: false };
+    // A missing PDF body is not a successful read. Keep the parser-owned
+    // explanation in the model's failure feedback, not a fabricated excerpt.
+    // Partial text, a search with no hits, and metadata-only media retain
+    // their existing semantics.
+    const unavailable = page.pdfTextUnavailable === true;
+    const status = unavailable ? 'failed' : 'completed';
+    const failure = unavailable
+      ? { error: 'pdf_text_unavailable', errorCode: 'pdf_text_unavailable' }
+      : {};
+    result = {
+      status,
+      ...failure,
+      output,
+      ...(unavailable && { detail: page.note }),
+      retryable: false,
+    };
     emitter.event('tool_result', {
       id: call.id,
-      ok: true,
-      status: 'completed',
-      output,
+      ok: !unavailable,
+      status,
+      ...failure,
+      output: unavailable ? '' : output,
       fileId: page.fileId,
       fileName: page.name,
       mimeType: page.mimeType,
@@ -91,7 +107,7 @@ export const executeReadAttachment: ToolExecutor = async (
       hasMore: page.hasMore,
       ...(page.search ? { searchQuery: page.search.query, searchHits: page.search.hitCount } : {}),
       retryable: false,
-      userMessage: page.pdfTextUnavailable
+      userMessage: unavailable
         ? '未能提取所请求的 PDF 文本'
         : '已读取附件 ' + page.name,
     });

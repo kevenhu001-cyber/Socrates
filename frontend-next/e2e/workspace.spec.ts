@@ -4960,9 +4960,7 @@ test.describe('touch citations', () => {
     const { first } = await openCitationAnswer(page);
     const trigger = page.getByRole('button', { name: 'NASA Moon Facts · science.nasa.gov' });
     await expect(trigger).toBeVisible();
-    expect(
-      await trigger.evaluate((node) => node.getBoundingClientRect().height),
-    ).toBeGreaterThanOrEqual(44);
+    expectTouchTarget(await trigger.boundingBox());
     await trigger.tap();
     const preview = page.getByRole('dialog', { name: 'Source preview' });
     await expect(preview.getByRole('link', { name: 'Open source' })).toHaveAttribute(
@@ -13282,3 +13280,68 @@ test.describe('phone header touch targets', () => {
     }
   });
 });
+
+for (const mode of ['live', 'saved'] as const) {
+  test(`unavailable PDF text is not reported as read (${mode})`, async ({ page }, testInfo) => {
+    const { errors } = await fixture(page);
+    await page.setViewportSize({ width: mode === 'live' ? 390 : 1280, height: 844 });
+    const outcome = {
+      ok: false, status: 'failed', errorCode: 'pdf_text_unavailable',
+      userMessage: '未能提取所请求的 PDF 文本', returnedChars: 0, output: '',
+    };
+    const call = { id: 'pdf-read', name: 'read_attachment',
+      input: { fileId: '218eb329-47b2-456f-8bc1-726bf43563be', question: 'Read page 23' } };
+    const answer = 'I could not read that page. Please provide a page image.';
+    if (mode === 'live') {
+      await page.addInitScript(({ call, outcome, answer }) => {
+        const fetch = window.fetch.bind(window);
+        window.fetch = (input, init) => {
+          if (!String(input).endsWith('/api/v2/chat/stream')) return fetch(input, init);
+          const encoder = new TextEncoder();
+          return Promise.resolve(new Response(new ReadableStream({
+            start(controller) {
+              const emit = (name: string, value: unknown) => controller.enqueue(
+                encoder.encode('event: ' + name + '\ndata: ' + JSON.stringify(value) + '\n\n'));
+              emit('tool_use', [call]);
+              window.addEventListener('fixture-read-unavailable', () => {
+                emit('tool_result', { id: call.id, ...outcome });
+                controller.enqueue(encoder.encode('data: ' + JSON.stringify({ delta: answer }) + '\n\ndata: [DONE]\n\n'));
+                controller.close();
+              }, { once: true });
+            },
+          }), { headers: { 'Content-Type': 'text/event-stream' } }));
+        };
+      }, { call, outcome, answer });
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Temporary chat' }).click();
+      await page.getByRole('textbox', { name: 'Ask anything' }).fill('Read page 23');
+      await page.getByRole('button', { name: 'Send message' }).click();
+      await expect(page.locator('[data-author="assistant"]').last()).toContainText('Reading file');
+      await page.evaluate(() => window.dispatchEvent(new Event('fixture-read-unavailable')));
+    } else {
+      // Saved records keep status and the error code, not the provider's private detail.
+      await page.route(`**/api/v2/sessions/${richId}?*`, route => route.fulfill({ json: {
+        id: richId, title: 'PDF read',
+        messages: [
+          { id: 'pdf-question', role: 'user', rawText: 'Read page 23' },
+          { id: 'pdf-answer', role: 'assistant', rawText: answer, toolCalls: [
+            { ...call, status: outcome.status, isError: !outcome.ok,
+              errorCode: outcome.errorCode,
+              output: '[file: "scanned.pdf"]\nNo verified text is available for PDF page 23.' },
+          ] },
+        ],
+      }}));
+      await page.goto('/chat/' + richId);
+    }
+    const reply = page.locator('[data-author="assistant"]').last();
+    await expect(reply.getByText(answer, { exact: true })).toBeVisible();
+    const trace = reply.locator('[data-tool-run-trace]');
+    await expect(trace).toContainText('PDF text unavailable');
+    await expect(trace).not.toContainText('Read a file');
+    await expect(reply).not.toContainText('pdf_text_unavailable');
+    await expect(reply).not.toContainText('No verified text is available for PDF page 23.');
+    await expect(reply).not.toContainText('Tool execution incomplete. Check the result before retrying.');
+    await page.screenshot({ path: testInfo.outputPath(`pdf-unavailable-${mode}.png`) });
+    expect(errors).toEqual([]);
+  });
+}

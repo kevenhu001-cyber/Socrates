@@ -249,6 +249,7 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
   });
   invalidateApiKeyCache(f.owner.id);
   const images = [];
+  let noText = false;
   const fetchBefore = globalThis.fetch;
   t.mock.method(globalThis, 'fetch', async (url, opts) => {
     if (typeof url === 'string' && url.startsWith(f.url + '/')) return fetchBefore(url, opts);
@@ -257,7 +258,7 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
     const image = parts.find((part) => part.type === 'image_url').image_url.url;
     images.push(image);
     return Response.json({ choices: [{ message: {
-      content: image === expectedImage ? 'Target page: resistance = 47 ohms.' : 'Earlier scanned page.',
+      content: noText ? '' : image === expectedImage ? 'Target page: resistance = 47 ohms.' : 'Earlier scanned page.',
     } }] });
   });
   const read = (opts = {}) => readAttachmentForUser({
@@ -286,4 +287,50 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
   const rest = await read({ targetPdfPage: 22, offset: again.offset + again.returnedChars });
   assert.match(again.text + rest.text, /Target page: resistance = 47 ohms/);
   assert.equal(images.length, 21);
+  // A physical page beyond the real document cannot be read. Its failure
+  // must reach the model and live UI without a successful read receipt.
+  const { executeReadAttachment } = await import('../src/routes/chat/pipeline/executors/readAttachment.js');
+  const events = [];
+  const unreadable = await executeReadAttachment(
+    { fileId: uploaded.body.id, question: '请读第二十三页' },
+    { id: 'read-missing', name: 'read_attachment' },
+    { req: { userId: f.owner.id, body: { messages: [] } }, emitter: { event: (name, data) => events.push({ name, data }) } },
+  );
+  const event = events.find(({name}) => name === 'tool_result')?.data;
+  assert.match(unreadable.result.output, /No verified text is available for PDF page 23|no text layer/);
+  assert.equal(images.length, 21);
+  assert.equal(unreadable.result.status, 'failed');
+  assert.equal(event.status, 'failed');
+  assert.equal(event.ok, false);
+  assert.equal(event.errorCode, 'pdf_text_unavailable');
+  assert.equal(event.returnedChars, 0);
+  assert.equal(event.retryable, false);
+  assert.equal(event.output, '');
+  const { formatToolResultContent } = await import('../src/routes/chat/pipeline/toolResultMessage.js');
+  const feedback = formatToolResultContent('read_attachment', unreadable.result);
+  assert.match(feedback, /\[status: failed\]/);
+  assert.match(feedback, /\[retryable: no\]/);
+  assert.match(feedback, /No verified text is available for PDF page 23|no text layer/);
+  assert.match(feedback, /Ask for a searchable PDF/);
+  assert.doesNotMatch(feedback, /Target page: resistance/);
+  const successful = await executeReadAttachment(
+    { fileId: uploaded.body.id, question: 'Read page 22' },
+    { id: 'read-present', name: 'read_attachment' },
+    { req: { userId: f.owner.id, body: { messages: [] } }, emitter: { event: (name, data) => events.push({ name, data }) } },
+  );
+  assert.equal(successful.result.status, 'completed');
+  assert.match(formatToolResultContent('read_attachment', successful.result), /47 ohms/);
+  assert.equal(images.length, 21);
+  // An existing raster page with no successful OCR is unavailable too.
+  noText = true;
+  const blankScan = await executeReadAttachment(
+    { fileId: uploaded.body.id, question: 'Read page 21' },
+    { id: 'read-untranscribed', name: 'read_attachment' },
+    { req: { userId: f.owner.id, body: { messages: [] } }, emitter: { event: (name, data) => events.push({ name, data }) } },
+  );
+  assert.equal(blankScan.result.status, 'failed');
+  assert.equal(blankScan.result.errorCode, 'pdf_text_unavailable');
+  assert.match(formatToolResultContent('read_attachment', blankScan.result), /Ask for a searchable PDF/);
+  assert.equal(images.length, 22);
+
 });

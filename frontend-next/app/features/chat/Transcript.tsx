@@ -831,6 +831,7 @@ function completedWorkTitle({
   target,
   caption,
   state,
+  failureCode,
   t,
 }: Readonly<{
   name: string;
@@ -838,11 +839,14 @@ function completedWorkTitle({
   target: string;
   caption: string;
   state: ActivityState;
+  failureCode: string;
   t: Translate;
 }>) {
   if (state === 'stopped') return t({ en: 'Execution stopped', zh: '执行已停止' });
   if (state === 'unreturned') return t({ en: 'No result returned', zh: '未返回结果' });
   if (state === 'error') {
+    if (name === 'read_attachment' && failureCode === 'pdf_text_unavailable')
+      return t({ en: 'PDF text unavailable', zh: '未能读取 PDF 文本' });
     if (webActivityKind(name)) return t({ en: 'Lookup failed', zh: '检索失败' });
     if (isCodeExecutionTool(name)) return t({ en: 'Code failed', zh: '代码运行失败' });
     return t({ en: 'Tool failed', zh: '工具执行失败' });
@@ -988,6 +992,7 @@ function useTurnWorkModel() {
       }
       const record = recordsById.get(part.toolCallId);
       const caption = activityCaption(record);
+      const failureCode = recordText(record, 'errorCode');
       const web = webActivityKind(name);
       const visual =
         name === 'render_intelligent_ui' ||
@@ -1018,13 +1023,18 @@ function useTurnWorkModel() {
               records,
               t,
             })
-          : completedWorkTitle({ name, input, target, caption, state, t });
+          : completedWorkTitle({
+              name, input, target, caption, state, failureCode, t,
+            });
       const execution =
         isCodeExecutionTool(name) && (state === 'done' || state === 'error')
           ? codeExecution(name, input, part.result)
           : undefined;
       // Expose public failure messages, never diagnostics or rejected URLs.
-      let detail = state === 'error' && !execution ? recordText(record, 'userMessage') : '';
+      let detail =
+        state === 'error' && !execution &&
+        !(name === 'read_attachment' && failureCode === 'pdf_text_unavailable')
+          ? recordText(record, 'userMessage') : '';
       if (web && (state === 'done' || state === 'running')) {
         detail = target;
         if (web === 'search' && Array.isArray(input?.queries)) {
@@ -2866,10 +2876,13 @@ function ExecutionHistory() {
   if (status?.type === 'running') return null;
   const byId = new Map(records.map((record) => [toolId(record), inputOf(record)]));
   const recovered = recoveredSearchCalls(content, id, steps, status);
+  const completeWithProse = status?.type === 'complete' &&
+    content.some((part) => part.type === 'text' && part.text.trim());
   const history = content.flatMap<{
     outcome: ActivityState | 'empty' | 'partial';
     web: ReturnType<typeof webActivityKind>;
     recovered: boolean;
+    inlineLimitation: boolean;
   }>((part) => {
     if (part.type !== 'tool-call') return [];
     const name = part.toolName;
@@ -2898,11 +2911,16 @@ function ExecutionHistory() {
       web === 'read' && Array.isArray(pages) && received < Math.max(expected, pages.length);
     const empty = web === 'search' && state === 'done' && Array.isArray(result) && !result.length;
     const outcome = executionOutcome(state, Boolean(misses), received, Boolean(empty));
-    return [{ outcome, web, recovered: recovered.has(part.toolCallId) }];
+    // The precise PDF limitation is already visible in the inline trace.
+    // A completed textual answer does not need a second generic warning.
+    // Interrupted/empty turns and every other unresolved tool keep their notice.
+    const inlineLimitation = completeWithProse && name === 'read_attachment' &&
+      state === 'error' && recordText(record, 'errorCode') === 'pdf_text_unavailable';
+    return [{ outcome, web, recovered: recovered.has(part.toolCallId), inlineLimitation }];
   });
   if (!history.length) return null;
   const issues = history.filter(
-    (item) => item.outcome !== 'done' && item.outcome !== 'running' && !item.recovered,
+    (item) => item.outcome !== 'done' && item.outcome !== 'running' && !item.recovered && !item.inlineLimitation,
   );
   if (!issues.length) return null;
   const hasResults = history.some((item) => item.outcome === 'done' || item.outcome === 'partial');
