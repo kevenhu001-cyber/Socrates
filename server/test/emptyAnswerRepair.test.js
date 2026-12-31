@@ -373,11 +373,11 @@ test('explicit search requests retain native tools after a tool_choice rejection
   assert.equal(ordinary.bodies[0].tool_choice, 'auto');
 });
 
-/** @param {Array<Record<string, unknown>>} nodes */
-function renderFrame(nodes) {
+/** @param {Array<Record<string, unknown>>} nodes @param {string} [id] */
+function renderFrame(nodes, id = 'render-1') {
   const call = {
     index: 0,
-    id: 'render-1',
+    id,
     type: 'function',
     function: { name: 'render_intelligent_ui', arguments: JSON.stringify({ nodes }) },
   };
@@ -389,8 +389,8 @@ test('an empty native layout cannot end a turn without a reader-facing answer', 
   const {bodies, state, emitter} = await runTurn(
     [renderFrame([{ type: 'panel' }]), stopFrame(''), stopFrame(reply)], 'render',
   );
-  assert.equal(state.executedToolCalls[0].status, 'completed');
-  assert.equal(state.turnRuntime?.uiSurfaces[0]?.phase, 'committed');
+  assert.equal(state.executedToolCalls[0].status, 'failed');
+  assert.equal(state.turnRuntime?.uiSurfaces[0]?.phase, 'aborted');
   assert.equal(bodies.length, 3);
   assert.equal(bodies[2].tool_choice, 'none');
   assert.equal(state.fullText, reply);
@@ -411,4 +411,28 @@ test('a title-only panel or a substantive native learning card does not trigger 
     assert.equal(bodies.length, 2);
     assert.equal(state.fullText, '');
   }
+});
+
+test('a complete empty layout gets corrective feedback before a successful native retry', async () => {
+  const { bodies, state } = await runTurn(
+    [
+      renderFrame([{ id: 'root', type: 'panel' }, { type: 'divider', parent: 'root' }]),
+      renderFrame(
+        [{ type: 'learning', kind: 'flashcard', front: 'Unit of capacitance?', back: 'Farad' }],
+        'render-2',
+      ),
+      stopFrame(''),
+    ],
+    'render',
+  );
+  assert.equal(bodies.length, 3);
+  assert.equal(state.executedToolCalls[0].status, 'failed');
+  const messages = /** @type {Array<{role: string, content?: string}>} */ (bodies[1].messages);
+  const correction = messages.findLast((m) => m.role === 'tool')?.content ?? '';
+  assert.match(correction, /layout alone is not a result/i);
+  assert.notEqual(bodies[1].tool_choice, 'none');
+  assert.equal(state.executedToolCalls[1].status, 'completed');
+  assert.deepEqual(state.turnRuntime?.uiSurfaces.map((s) => s.phase), ['aborted', 'committed']);
+  assert.equal(hasVisibleAnswer(state), true);
+  assert.equal(state.fullText, '');
 });
