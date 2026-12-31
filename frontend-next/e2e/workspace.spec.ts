@@ -7495,8 +7495,10 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
   await expect(third).toBeFocused();
   await expect(third).toBeInViewport({ ratio: 0.95 });
   await third.press('Enter');
-  await expect(page.getByRole('dialog', { name: /第三张.*orientation/ })).toBeVisible();
+  const thirdDialog = page.getByRole('dialog', { name: /第三张.*orientation/ });
+  await expect(thirdDialog).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(thirdDialog).toHaveCount(0);
   await expect(third).toBeFocused();
   expect(await surface.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   expect(errors).toEqual([]);
