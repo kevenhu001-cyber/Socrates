@@ -867,8 +867,11 @@
 }
 .markdown th {
   padding-block: 0.5rem;
-  border-block-end: 1px solid var(--focus);
-  font-weight: 600;
+  border-block-end: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   line-height: 1rem;
 }
 .markdown td {
@@ -876,6 +879,14 @@
 }
 .markdown tbody tr:not(:last-child) td {
   border-block-end: 1px solid var(--separator);
+}
+@media (hover: hover) {
+  .markdown tbody tr {
+    transition: background-color 120ms var(--ease-out);
+  }
+  .markdown tbody tr:hover {
+    background: color-mix(in srgb, var(--foreground) 3%, transparent);
+  }
 }
 .markdown tbody tr:last-child td {
   border-block-end: 0;

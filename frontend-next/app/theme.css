@@ -28,6 +28,11 @@
   font-weight: 400;
 }
 
+::selection {
+  background: color-mix(in srgb, var(--foreground) 18%, transparent);
+  color: var(--foreground);
+}
+
 :root {
   --sc-font-cjk:
     'Noto Sans SC', 'Source Han Sans SC', 'PingFang SC', 'Noto Sans CJK SC',

@@ -76,7 +76,6 @@ import {
 } from './messages';
 import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import {
-  ChatModeSwitch,
   ComposerModelControls,
   ModelLookupNotice,
   transitionChatView,
@@ -287,14 +286,6 @@ export default function ChatPage() {
 // marker must not restart its CSS entrance once the snapshot disappears.
 function markModeEntrance(node: HTMLElement | null) {
   if (node && document.documentElement.dataset.chatMotion) node.dataset.modeEntrance = 'true';
-}
-
-/* The desktop home carries the mode switch inline above the greeting; on
-   phones the same control lives centered in the header chrome instead. */
-function HomeModeSwitch() {
-  const mobile = useMediaQuery('(max-width: 47.999em)');
-  if (mobile) return null;
-  return <ChatModeSwitch className={styles.homeModeSwitch} />;
 }
 
 function HomeTitle({ signedIn = false }: Readonly<{ signedIn?: boolean }>) {
@@ -1041,7 +1032,6 @@ function ConversationBody({
             {isEmpty ? (
               home && (
                 <div className={styles.home}>
-                  <HomeModeSwitch />
                   <HomeTitle signedIn />
                 </div>
               )

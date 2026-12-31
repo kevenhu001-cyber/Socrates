@@ -239,7 +239,7 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
   const sections = [
     NATIVE_TOOL_CONTRACT_MARKER,
     `The native tools available for this turn are exactly: ${availability}.`,
-    'Send one argument object matching the supplied schema exactly, including types, arrays and nesting. Never emit a legacy text marker, Markdown tool block or `{"tool":...}` object. Omit extra wrappers.',
+    'Every tool call is a native function call with the exact tool name and one argument object matching the supplied schema exactly, including types, arrays and nesting and all required fields. Put structured content inside that object. Never emit a legacy text marker, a Markdown tool block, the call JSON, a `{"tool":...}` object or an XML tag such as `<render_intelligent_ui>...</render_intelligent_ui>` as answer text. Omit extra wrappers.',
     'Reassess outstanding deliverables after every tool result. Treat tool errors as internal feedback. Retry only retryable failures with a material correction or change of source; do not repeat successful work.',
   ];
 

@@ -181,8 +181,10 @@ export function createToolRunner(deps: ToolRunnerDeps): ToolRunner {
          not a failure of the tool; counting it withdrew a healthy connector
          after three honest discovery nudges. */
       const recoverableDiscovery = code === 'tool_not_available' && retryable;
-      /* A duplicate rejection is not an executor failure. */
-      if (!recoverableDiscovery && code !== 'duplicate_tool_call') {
+      /* A repeated identical call must count against the tool's per-turn
+         budget: leaving it out let a model stuck on the same rejected call
+         loop forever, since nothing else in the loop ends that pattern. */
+      if (!recoverableDiscovery) {
         deps.toolPolicy.recordResult(toolName, false, code);
       }
       recordToolOutcome({

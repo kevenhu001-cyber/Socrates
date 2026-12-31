@@ -42,60 +42,6 @@ function mixColor(accent: string, base: string, amount: number) {
   return `rgb(${channels[0]}, ${channels[1]}, ${channels[2]})`;
 }
 
-function hslFor([red, green, blue]: [number, number, number]) {
-  const r = red / 255;
-  const g = green / 255;
-  const b = blue / 255;
-  const maximum = Math.max(r, g, b);
-  const minimum = Math.min(r, g, b);
-  const lightness = (maximum + minimum) / 2;
-  if (maximum === minimum) return [0, 0, lightness] as [number, number, number];
-  const delta = maximum - minimum;
-  const saturation =
-    lightness > 0.5 ? delta / (2 - maximum - minimum) : delta / (maximum + minimum);
-  let hue: number;
-  if (maximum === r) {
-    hue = ((g - b) / delta + (g < b ? 6 : 0)) * 60;
-  } else if (maximum === g) {
-    hue = ((b - r) / delta + 2) * 60;
-  } else {
-    hue = ((r - g) / delta + 4) * 60;
-  }
-  return [hue, saturation, lightness] as [number, number, number];
-}
-
-function hslColor(hue: number, saturation: number, lightness: number) {
-  if (!saturation) {
-    const gray = Math.round(lightness * 255);
-    return `rgb(${gray}, ${gray}, ${gray})`;
-  }
-  const q =
-    lightness < 0.5
-      ? lightness * (1 + saturation)
-      : lightness + saturation - lightness * saturation;
-  const p = 2 * lightness - q;
-  const channel = (offset: number) => {
-    let value = hue / 360 + offset;
-    if (value < 0) value += 1;
-    if (value > 1) value -= 1;
-    if (value < 1 / 6) return p + (q - p) * 6 * value;
-    if (value < 1 / 2) return q;
-    if (value < 2 / 3) return p + (q - p) * (2 / 3 - value) * 6;
-    return p;
-  };
-  const channels = [channel(1 / 3), channel(0), channel(-1 / 3)].map((value) =>
-    Math.round(value * 255),
-  );
-  return `rgb(${channels[0]}, ${channels[1]}, ${channels[2]})`;
-}
-
-function tonalColor(color: string, saturation: number, lightness: number) {
-  const channels = colorChannels(color);
-  if (!channels) return color;
-  const [hue] = hslFor(channels);
-  return hslColor(hue, saturation, lightness);
-}
-
 function fitDiagramBounds(diagram: SVGSVGElement) {
   const box = diagram.viewBox.baseVal;
   if (!box.width || !box.height) return;
@@ -146,15 +92,17 @@ export default function MermaidDiagram({
     document.body.appendChild(measurementHost);
     const dark = scheme === 'dark';
     const canvas = readThemeColor('--background', dark ? '#000000' : '#ffffff');
+    const foreground = readThemeColor('--foreground', dark ? '#ededed' : '#0d0d0d');
     const muted = readThemeColor('--muted', dark ? '#b3b3b3' : '#5c5c5c');
     const line = readThemeColor('--border', dark ? 'rgb(255 255 255 / 16%)' : 'rgb(0 0 0 / 12%)');
-    const primary = readThemeColor('--sc-chart-primary', '#3e66bf');
+    const surface = readThemeColor('--surface-secondary', dark ? '#2f2f2f' : '#f3f3f3');
+    const surfaceStrong = readThemeColor('--surface-tertiary', dark ? '#414141' : '#e8e8e8');
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',
       theme: 'base',
       htmlLabels: false,
-      flowchart: { useMaxWidth: false },
+      flowchart: { useMaxWidth: false, curve: 'basis', nodeSpacing: 36, rankSpacing: 48, padding: 12 },
       sequence: { useMaxWidth: false },
       class: { useMaxWidth: false },
       state: { useMaxWidth: false },
@@ -169,16 +117,27 @@ export default function MermaidDiagram({
       themeVariables: {
         fontFamily: VIZ_FONT_FAMILY,
         background: 'transparent',
-        primaryColor: tonalColor(primary, dark ? 0.72 : 0.64, dark ? 0.18 : 0.94),
-        primaryBorderColor: tonalColor(primary, dark ? 0.72 : 0.64, dark ? 0.18 : 0.94),
-        primaryTextColor: tonalColor(primary, 0.72, dark ? 0.82 : 0.38),
-        secondaryColor: tonalColor(primary, dark ? 0.58 : 0.52, dark ? 0.25 : 0.9),
-        tertiaryColor: tonalColor(primary, dark ? 0.48 : 0.42, dark ? 0.32 : 0.86),
+        /* Neutral surfaces keep the diagram in the product's monochrome
+           language: a quiet node fill, hairline border and ordinary ink.
+           The accent stays available for real data, not for boxes. */
+        primaryColor: surface,
+        primaryBorderColor: line,
+        primaryTextColor: foreground,
+        nodeTextColor: foreground,
+        titleColor: foreground,
+        secondaryColor: surfaceStrong,
+        tertiaryColor: canvas,
         lineColor: mixColor(muted, canvas, dark ? 0.52 : 0.62),
-        clusterBkg: mixColor(primary, canvas, dark ? 0.08 : 0.04),
-        clusterBorder: line,
         edgeLabelBackground: canvas,
+        clusterBkg: mixColor(surface, canvas, dark ? 0.35 : 0.25),
+        clusterBorder: line,
       },
+      themeCSS: `
+        .node rect, .node polygon, .node circle, .node ellipse { stroke-width: 1.3px; }
+        .edgePath path, .flowchart-link { stroke-width: 1.4px; }
+        .edgeLabel { font-size: 12px; }
+        .nodeLabel, .label { font-size: 13px; }
+      `,
     });
     mermaid
       .render(renderId, code, measurementHost)

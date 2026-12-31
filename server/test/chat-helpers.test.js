@@ -480,6 +480,7 @@ describe('refreshServerPrompt', () => {
 
     assert.match(HIGH_EFFORT_OUTPUT_RULE, /stop once the result is stable/i);
     assert.match(HIGH_EFFORT_OUTPUT_RULE, /a clear result on a routine question is enough/i);
+    assert.match(HIGH_EFFORT_OUTPUT_RULE, /check assumptions/i);
 
     const none = refreshServerPrompt(high, { reasoningEffort: 'none' });
     assert.equal(none.includes(REASONING_EFFORT_MARKER), false);

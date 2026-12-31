@@ -1509,7 +1509,7 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   expect(errors).toEqual([]);
 });
 
-test('mobile chat header centers the mode switch between reachable controls', async ({
+test('mobile chat header keeps only its navigation and thread controls', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1532,19 +1532,12 @@ test('mobile chat header centers the mode switch between reachable controls', as
   const navIcon = await openNav.locator('svg').boundingBox();
   expect(Math.round(navIcon!.width)).toBe(20);
   expect(Math.round(navIcon!.height)).toBe(20);
-  const mode = header.getByRole('radiogroup', { name: 'Conversation mode' });
-  await expect(mode).toBeVisible();
-  const modeBox = await mode.boundingBox();
-  expect(Math.abs(modeBox!.x + modeBox!.width / 2 - 195)).toBeLessThan(1.5);
-  await expect(mode.getByRole('radio')).toHaveCount(2);
-  await expect(mode.getByRole('radio', { name: 'Chat', exact: true })).toBeChecked();
+  await expect(header.getByRole('radiogroup', { name: 'Conversation mode' })).toHaveCount(0);
   await expect(header.getByRole('link', { name: 'Socrates', exact: true })).toHaveCount(0);
   const incognito = header.getByRole('button', { name: 'Temporary chat' });
   await expect(incognito).toBeVisible();
   const incognitoBox = await incognito.boundingBox();
   expectTouchTarget(incognitoBox);
-  expect(navBox!.x + navBox!.width).toBeLessThanOrEqual(modeBox!.x);
-  expect(modeBox!.x + modeBox!.width).toBeLessThanOrEqual(incognitoBox!.x);
   await expect(incognito).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const viewport = page.locator('[data-chat-viewport]');
   await expect(viewport).toHaveCSS('scrollbar-width', 'none');
@@ -1553,12 +1546,7 @@ test('mobile chat header centers the mode switch between reachable controls', as
     path: testInfo.outputPath('mobile-header-dark.png'),
     animations: 'disabled',
   });
-  /* Mode switches in the header; the drawer carries no mode controls. */
-  await mode.getByRole('radio', { name: 'Tutor', exact: true }).click();
-  await expect(mode.getByRole('radio', { name: 'Tutor', exact: true })).toBeChecked();
-  await expect(page.getByRole('heading', { name: /What would you like to learn\?/ })).toBeVisible();
-  await mode.getByRole('radio', { name: 'Chat', exact: true }).click();
-  await expect(mode.getByRole('radio', { name: 'Chat', exact: true })).toBeChecked();
+  await expect(page.getByRole('heading', { name: /What's on your mind today\?/ })).toBeVisible();
   await openNav.click();
   const drawer = page.getByRole('dialog', { name: 'Navigation' });
   await expect(drawer.getByRole('radiogroup')).toHaveCount(0);
@@ -1589,7 +1577,8 @@ test('mobile chat header centers the mode switch between reachable controls', as
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   const lightHeader = page.locator('header[data-chat-header]:visible');
-  await expect(lightHeader.getByRole('radiogroup', { name: 'Conversation mode' })).toBeVisible();
+  await expect(lightHeader.getByRole('radiogroup', { name: 'Conversation mode' })).toHaveCount(0);
+  await expect(lightHeader.getByRole('button', { name: 'Open navigation' })).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('mobile-header-light.png'),
     animations: 'disabled',
@@ -5428,17 +5417,13 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
       .toBe(0);
     const initial = await form.boundingBox();
     for (const name of ['Tutor', 'Chat']) {
-      if (width > 768) {
-        await page.getByRole('button', { name: 'More', exact: true }).click();
+      /* Mode lives in the More menu on both widths; phones reach it through
+         the navigation drawer. */
+      if (width <= 768) {
+        await page.getByRole('button', { name: 'Open navigation' }).click();
       }
-      /* The phone switches inline and the desktop also supports the More menu. */
-      let option: Locator;
-      const inlineMode = page.getByRole('radiogroup', { name: 'Conversation mode' });
-      if (width > 768) {
-        option = page.getByRole('menuitemradio', { name, exact: true });
-      } else {
-        option = inlineMode.getByRole('radio', { name, exact: true });
-      }
+      await page.getByRole('button', { name: 'More', exact: true }).click();
+      const option = page.getByRole('menuitemradio', { name, exact: true });
       await option.click();
       if (name === 'Tutor') {
         if (width > 768) {
@@ -5474,7 +5459,9 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
           page.getByRole('heading', { name: /What's on your mind today\?/ }),
         ).toBeVisible();
       }
-      await expect(inlineMode.getByRole('radio', { name, exact: true })).toBeChecked();
+      if (width <= 768) {
+        await page.keyboard.press('Escape');
+      }
       await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
       // Inspect the live nodes after the transition layer has gone away.
       // Waiting for visibility alone would miss a second fade from opacity 0.
@@ -5858,7 +5845,7 @@ test('desktop tools align to the field and settings previews change the theme', 
 test.describe('mobile sidebar account', () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 568 }, colorScheme: 'dark' });
 
-  test('long names keep both mode controls reachable and settings opens on tap', async ({
+  test('long names keep the header reachable and settings opens on tap', async ({
     page,
   }, testInfo) => {
     await fixture(page);
@@ -5875,9 +5862,7 @@ test.describe('mobile sidebar account', () => {
       }),
     );
     await page.goto('/');
-    const modes = page.getByRole('radiogroup', { name: 'Conversation mode' });
-    await expect(modes.getByRole('radio')).toHaveCount(2);
-    await expect(modes).toBeInViewport({ ratio: 0.99 });
+    await expect(page.getByRole('radiogroup', { name: 'Conversation mode' })).toHaveCount(0);
     expect(
       await page
         .locator('header[data-chat-header]:visible')
@@ -5885,6 +5870,7 @@ test.describe('mobile sidebar account', () => {
     ).toBe(true);
     await page.getByRole('button', { name: 'Open navigation' }).tap();
     const drawer = page.getByRole('dialog', { name: 'Navigation' });
+    await expect(drawer.getByRole('button', { name: 'More', exact: true })).toBeVisible();
     const account = drawer.getByRole('button', { name: 'Account and preferences' });
     await expect(account).toContainText('Alexandra Chen');
     expect(await drawer.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);

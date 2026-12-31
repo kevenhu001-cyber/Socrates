@@ -1040,9 +1040,11 @@
 }
 
 .surfaceTable th {
-  border-block-end-color: var(--focus);
-  color: var(--foreground);
+  border-block-end-color: var(--border);
+  color: var(--muted);
+  font-size: 0.8125rem;
   font-weight: 500;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
 

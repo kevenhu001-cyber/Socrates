@@ -44,7 +44,7 @@ const effortOptions = [
   {
     id: 'auto',
     label: { en: 'Auto', zh: '自动' },
-    hint: { en: 'Use the model default', zh: '跟随模型默认设置' },
+    hint: { en: 'Balanced depth by default', zh: '默认均衡深度' },
   },
   {
     id: 'fast',
@@ -395,63 +395,12 @@ export function transitionChatView(
   void transition.finished.then(finish, finish);
 }
 
-export function changeMode(next: 'chat' | 'tutor', source: 'menu' | 'inline') {
-  transitionChatView(
-    () => useChatOptions.getState().setMode(next),
-    source === 'inline' ? null : next,
-  );
-}
-
-export function ChatModeSwitch({
-  className,
-  onSelect,
-}: Readonly<{
-  className: string;
-  onSelect?: () => void;
-}>) {
-  const t = useLanguage();
-  const mode = useChatOptions((state) => state.mode);
-  function selectMode(next: 'chat' | 'tutor') {
-    if (next === mode) return;
-    changeMode(next, 'inline');
-    onSelect?.();
-  }
-  function handleModeKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    const next = mode === 'chat' ? 'tutor' : 'chat';
-    event.preventDefault();
-    event.stopPropagation();
-    selectMode(next);
-    event.currentTarget
-      .querySelector<HTMLButtonElement>(`[data-chat-mode-option="${next}"]`)
-      ?.focus();
-  }
-  return (
-    <ToggleButtonGroup
-      size="md"
-      fullWidth
-      isDetached
-      data-pill-segments
-      className={className}
-      data-chat-mode-switch
-      selectionMode="single"
-      disallowEmptySelection
-      selectedKeys={[mode]}
-      render={(attributes) => <div {...attributes} onKeyDownCapture={handleModeKey} />}
-      onSelectionChange={(keys) => {
-        const next = keys.values().next().value;
-        if (next === 'chat' || next === 'tutor') selectMode(next);
-      }}
-      aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
-    >
-      <ToggleButton id="chat" data-chat-mode-option="chat">
-        {t({ en: 'Chat', zh: '聊天' })}
-      </ToggleButton>
-      <ToggleButton id="tutor" data-chat-mode-option="tutor">
-        {t({ en: 'Tutor', zh: '辅导' })}
-      </ToggleButton>
-    </ToggleButtonGroup>
-  );
+export function changeMode(next: 'chat' | 'tutor') {
+  /* A mode change swaps the page body; the old cross-fade and translate
+     view-transition read as a flicker rather than a transition. Swap state
+     directly so the new home appears in one frame. */
+  delete document.documentElement.dataset.chatMotion;
+  useChatOptions.getState().setMode(next);
 }
 
 type PickerView = 'model' | 'effort';
@@ -651,7 +600,6 @@ function ModelPicker({
       }}
       onShowEffort={() => show('effort')}
       onClose={() => toggle(false)}
-      showMode={header}
     />
   ) : (
     <EffortViewPanel
@@ -811,7 +759,6 @@ function ModelViewPanel({
   onSelect,
   onShowEffort,
   onClose,
-  showMode,
 }: Readonly<{
   mobile: boolean;
   models: Model[];
@@ -824,7 +771,6 @@ function ModelViewPanel({
   onSelect: (id: string) => void;
   onShowEffort: () => void;
   onClose: () => void;
-  showMode: boolean;
 }>) {
   const t = useLanguage();
   return (
@@ -860,12 +806,6 @@ function ModelViewPanel({
       >
         {t({ en: 'Manage models', zh: '管理模型' })}
       </HeroLink>
-      {showMode && (
-        <div className={styles.headerModePicker}>
-          <span>{t({ en: 'Conversation mode', zh: '对话模式' })}</span>
-          <ChatModeSwitch className={styles.headerModeOptions} />
-        </div>
-      )}
     </>
   );
 }
