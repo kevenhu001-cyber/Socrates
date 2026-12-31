@@ -6164,9 +6164,22 @@ test.describe('mobile sidebar account', () => {
       }),
     );
     await page.goto('/');
-    const modes = page.getByRole('radiogroup', { name: 'Conversation mode' });
+    const picker = page.getByRole('button', { name: /Model selection:/ });
+    await picker.tap();
+    const sheet = page.getByRole('dialog', { name: 'Select model' });
+    const modes = sheet.getByRole('radiogroup', { name: 'Conversation mode' });
     await expect(modes.getByRole('radio')).toHaveCount(2);
+    await modes.scrollIntoViewIfNeeded();
     await expect(modes).toBeInViewport({ ratio: 0.99 });
+    for (const mode of ['Tutor', 'Chat']) {
+      const option = modes.getByRole('radio', { name: mode, exact: true });
+      expectTouchTarget(await option.boundingBox());
+      await option.tap();
+      await expect(option).toBeChecked();
+    }
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(picker).toBeFocused();
     expect(
       await page
         .locator('header[data-chat-header]:visible')
@@ -6529,7 +6542,12 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await expect(study).toBeVisible();
   expectTouchTarget(await study.boundingBox());
   expect((await study.boundingBox())!.width).toBeGreaterThanOrEqual(350);
-  expect((await sheet.boundingBox())!.height).toBeLessThan(385);
+  /* The model sheet now includes the conversation-mode controls. Keep the
+     entire panel inside the viewport rather than freezing its old height. */
+  await expect(sheet).toBeInViewport({ ratio: 0.99 });
+  const mode = sheet.getByRole('radiogroup', { name: 'Conversation mode' });
+  await expect(mode).toBeInViewport({ ratio: 0.99 });
+  await expect(mode.getByRole('radio')).toHaveCount(2);
   await study.click({ position: { x: 8, y: 22 } });
   await expect(study).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: testInfo.outputPath('mobile-models.png'), animations: 'disabled' });
