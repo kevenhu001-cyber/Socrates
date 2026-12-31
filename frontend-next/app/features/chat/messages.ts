@@ -131,6 +131,7 @@ const retrySafeTools = new Set([
   'search_connectors',
   'get_connector_spec',
   'get_ui_contract',
+  'create_document', // Validates and formats a draft; no external or durable write.
   'render_intelligent_ui',
   'patch_intelligent_ui',
   'cite_sources',

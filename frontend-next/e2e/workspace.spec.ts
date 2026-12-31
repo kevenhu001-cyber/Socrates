@@ -3724,6 +3724,55 @@ test('a failed lookup keeps the public limitation and retry visible', async ({ p
   expect(errors).toEqual([]);
 });
 
+test('a pure document draft can retry an incomplete reply without replaying saved actions', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  const draft = {
+    id: 'draft', name: 'create_document', status: 'completed',
+    input: { kind: 'plan', content: { title: 'Review', steps: [{ title: 'Read notes' }] } },
+  };
+  let mixed = false;
+  let recovered = false;
+  let requests = 0;
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Draft recovery',
+    messages: [
+      { id: 'draft-question', role: 'user', rawText: 'Draft a revision plan' },
+      {
+        id: 'draft-answer', role: 'assistant',
+        rawText: recovered ? 'Read notes, then solve exercises.' : 'I will draft the plan.',
+        ...(recovered ? {} : { turnRuntime: { lifecycle: 'failed' } }),
+        toolCalls: mixed ? [draft, { id: 'saved', name: 'schedule_task', status: 'completed' }] : [draft],
+      },
+    ],
+  }}));
+  await page.route('**/api/v2/chat/stream', (route) => {
+    requests++;
+    recovered = true;
+    return route.fulfill({
+      contentType: 'text/event-stream',
+      body: 'data: {"delta":"Read notes, then solve exercises."}\n\ndata: [DONE]\n\n',
+    });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/chat/' + richId);
+  const answer = page.locator('[data-author="assistant"]').last();
+  await expect(answer.getByText('I will draft the plan.')).toBeVisible();
+  const retry = answer.getByRole('button', { name: 'Try again', exact: true });
+  await expect(retry).toBeVisible();
+  await expect(answer.getByText('An action may have completed.', { exact: false })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('draft-retry-390.png'), animations: 'disabled' });
+  await retry.click();
+  await expect.poll(() => requests).toBe(1);
+  await expect(answer.getByText('Read notes, then solve exercises.')).toBeVisible();
+  mixed = true;
+  recovered = false;
+  await page.reload();
+  await expect(answer.getByText('An action may have completed.', { exact: false })).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  expect(requests).toBe(1);
+  expect(errors).toEqual([]);
+});
+
 test('short tool bursts replace the current action and preserve sources', async ({
   page,
 }, testInfo) => {

@@ -274,6 +274,11 @@ it('recovers terminal history without mistaking a completed chart or old reply f
   expect(rendered.content).toContainEqual(
     expect.objectContaining({ type: 'tool-call', toolName: 'web_search' }),
   );
+  const draft = { id: 'draft', name: 'create_document', status: 'completed' };
+  expect(toThreadMessage({ ...failed, toolCalls: [draft] }).metadata?.custom?.retryUnsafe)
+    .toBeUndefined();
+  expect(toThreadMessage({ ...failed, toolCalls: [draft, { name: 'schedule_task', status: 'completed' }] })
+    .metadata?.custom?.retryUnsafe).toBe(true);
   for (const name of ['save_memory', 'connector_unknown', undefined]) {
     const withUnknownEffect = toThreadMessage({
       ...failed,
