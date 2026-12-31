@@ -60,7 +60,8 @@ function imageNeedsText(page: Page, chars: number): boolean {
 function markScripts(text: StructuredText, plain: string): string {
   // The JS character walker only emits BMP code points. Use MuPDF's UTF-8
   // text directly when the sheet includes supplementary characters.
-  const inspectScripts = /[A-Za-z0-9=]/.test(plain) && !/[\u{10000}-\u{10FFFF}]/u.test(plain);
+  // Greek-only formulas also carry script geometry (e.g. φ raised to α).
+  const inspectScripts = /[A-Za-z0-9=\p{Script=Greek}]/u.test(plain) && !/[\u{10000}-\u{10FFFF}]/u.test(plain);
   if (!inspectScripts) return plain;
 
   let horizontal = false;

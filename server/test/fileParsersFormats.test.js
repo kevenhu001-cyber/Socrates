@@ -242,12 +242,14 @@ test('PDF worker reads Chinese CMaps and inline scripts without mistaking short 
       // A dominant raster with an embedded text layer over the body is readable.
       'q 545 0 0 735 25 55 cm /Scan Do Q ' +
         'BT /F1 12 Tf 33 600 Td (Embedded body text beneath the image layer) Tj ET',
+      // All-Greek formula: no Latin letters, digits or ASCII equals sign.
+      'BT /F2 16 Tf 50 700 Td <03c6> Tj /F2 10 Tf 6 Ts <03b1> Tj /F2 16 Tf 0 Ts <03b8> Tj /F2 10 Tf -4 Ts <03b2> Tj ET',
     ]) {
       doc.insertPage(-1, doc.addPage([0, 0, 595, 842], 0, resources, content));
     }
     await fs.writeFile(pathToPdf, doc.saveToBuffer('compress').asUint8Array());
     const pdf = await extractText('application/pdf', pathToPdf);
-    assert.deepEqual(pdf.pages, ['电动机转速', 'P = I^{2}R', 'H_{2}O', '', '5', 'Thermal diffusion worksheet 7\n\nDepartment of Engineering', 'A readable lesson with a diagram', 'Embedded body text beneath the image layer']);
+    assert.deepEqual(pdf.pages, ['电动机转速', 'P = I^{2}R', 'H_{2}O', '', '5', 'Thermal diffusion worksheet 7\n\nDepartment of Engineering', 'A readable lesson with a diagram', 'Embedded body text beneath the image layer', 'φ^{α}θ_{β}']);
     assert.deepEqual(pdf.pagesMissingText, [4, 5, 6]);
     assert.match(pdf.text, /\[Page 2\]\nP = I\^\{2\}R/);
     assert.equal(pdf.meta.pagesWithoutText, '4,5,6');
