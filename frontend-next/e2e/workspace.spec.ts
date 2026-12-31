@@ -2136,7 +2136,9 @@ test('first reply follows overflow, pauses for reading and resumes at the bottom
 
 test('long thinking follows new lines until the reader scrolls back', async ({ page }, testInfo) => {
   await fixture(page);
-  await page.addInitScript(() => {
+  const reasoning = '先看边界条件，再选择合适的方程。比较不同初始值下的解。'.repeat(24);
+  let chunks = 1;
+  await page.addInitScript((reasoning) => {
     const original = window.fetch.bind(window);
     window.fetch = (input, init) => {
       if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
@@ -2144,7 +2146,6 @@ test('long thinking follows new lines until the reader scrolls back', async ({ p
       return Promise.resolve(new Response(new ReadableStream({
         start(controller) {
           const append = () => {
-            const reasoning = '先看边界条件，再选择合适的方程。比较不同初始值下的解。'.repeat(24);
             controller.enqueue(encoder.encode(`data: ${JSON.stringify({ reasoning })}\n\n`));
           };
           append();
@@ -2152,7 +2153,7 @@ test('long thinking follows new lines until the reader scrolls back', async ({ p
         },
       }), { headers: { 'content-type': 'text/event-stream' } }));
     };
-  });
+  }, reasoning);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Temporary chat' }).click();
@@ -2172,12 +2173,18 @@ test('long thinking follows new lines until the reader scrolls back', async ({ p
     await expect(box).toHaveAttribute('data-fade', 'bottom');
     const before = await box.evaluate((node) => node.scrollHeight);
     await page.evaluate(() => window.dispatchEvent(new Event('more-lines')));
+    chunks += 1;
     await expect.poll(() => box.evaluate((node) => node.scrollHeight)).toBeGreaterThan(before);
     await expect(box).toHaveAttribute('data-fade', 'bottom');
     await box.press('PageDown');
     await expect(box).toHaveAttribute('data-fade', 'both');
     await page.screenshot({ path: testInfo.outputPath(`thinking-window-${width}.png`) });
     await box.press('End');
+    await expect(box).toHaveAttribute('data-fade', 'top');
+    await page.evaluate(() => window.dispatchEvent(new Event('more-lines')));
+    chunks += 1;
+    await expect.poll(() => box.evaluate(node => node.textContent?.length)).toBe(reasoning.length * chunks);
+    await expect.poll(() => box.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThanOrEqual(1);
     await expect(box).toHaveAttribute('data-fade', 'top');
   }
 });
