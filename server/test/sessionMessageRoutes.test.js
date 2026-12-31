@@ -663,6 +663,7 @@ test('session history preserves a tool-only failure, partial and stopped replies
     { key: 'partial', phase: 'failed', text: 'Checking the document.', tool: 'web_fetch' },
     { key: 'stopped', phase: 'stopped', text: 'A partial answer.', tool: 'web_search' },
     { key: 'chart', phase: 'done', text: '', tool: 'render_intelligent_ui' },
+    { key: 'receipt', phase: 'failed', text: 'Task saved. Next run: 2027-01-02 00:00 UTC.', tool: 'schedule_task' },
   ];
   for (const { key, phase, text, tool } of cases) {
     const [turn] = await f.db
@@ -706,7 +707,8 @@ test('session history preserves a tool-only failure, partial and stopped replies
       turnId: turn.id,
       sessionIdFromQuery: s.id,
       provider: /** @type {any} */ ({ model: 'test-model' }),
-      userPrompt: 'Check the documents',
+      userPrompt: key === 'receipt' ? 'Remind me tomorrow and explain the topic.' : 'Check the documents',
+      receiptOnly: key === 'receipt',
       fullText: text,
       fullReasoning: '',
       turnRuntime,
@@ -737,5 +739,8 @@ test('session history preserves a tool-only failure, partial and stopped replies
   assert.notEqual(rows.get('chart').turnRuntime.lifecycle, 'failed');
   assert.equal(rows.get('chart').turnRuntime.uiSurfaces[0].phase, 'committed');
   assert.equal(rows.get('old-session').turnRuntime, null);
+  assert.equal(rows.get('receipt').turnRuntime.lifecycle, 'failed');
+  assert.equal(rows.get('receipt').rawText, 'Task saved. Next run: 2027-01-02 00:00 UTC.');
+  assert.equal(rows.get('receipt').toolCalls[0].status, 'completed');
   assert.equal((await f.request(`/api/v2/sessions/${s.id}?tail=10`, { as: f.other })).status, 404);
 });

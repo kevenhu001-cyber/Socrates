@@ -48,6 +48,7 @@ export interface FinalizeTurnInput {
   userPrompt: string;
   fullText: string;
   fullReasoning: string;
+  receiptOnly?: boolean;
   turnRuntime: TurnRuntime | null | undefined;
   /* Activities emitted during finalize land on the reducer-owned runtime —
      this accessor returns the latest object so persistence does not lose
@@ -261,11 +262,13 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
   const failure = watchdogExpiry
     ? watchdogError(watchdogExpiry)
     : !abortController.signal.aborted &&
-        !hasVisibleAnswer({ fullText, turnRuntime, executedToolCalls })
+        (input.receiptOnly || !hasVisibleAnswer({ fullText, turnRuntime, executedToolCalls }))
       ? new ApiError(
           502,
           'CHAT_NO_ANSWER',
-          'The model ended without an answer. Try again or switch models.',
+          input.receiptOnly
+            ? 'The action was saved, but no further answer was generated.'
+            : 'The model ended without an answer. Try again or switch models.',
           null,
           false,
         )

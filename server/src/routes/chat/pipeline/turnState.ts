@@ -97,6 +97,7 @@ export interface ToolLoopState extends TurnUsageState {
   fullReasoning: string;
   turnRuntime: TurnRuntime | null | undefined;
   executedToolCalls: ExecutedToolCall[];
+  receiptOnly: boolean;
 }
 
 export function createToolLoopState(): ToolLoopState {
@@ -105,6 +106,7 @@ export function createToolLoopState(): ToolLoopState {
     fullReasoning: '',
     turnRuntime: null,
     executedToolCalls: [],
+    receiptOnly: false,
     completionTokens: 0,
     sawProviderUsage: false,
     usagePromptTotal: 0,

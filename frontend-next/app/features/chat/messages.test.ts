@@ -281,6 +281,17 @@ it('recovers terminal history without mistaking a completed chart or old reply f
     });
     expect(withUnknownEffect.metadata?.custom?.retryUnsafe).toBe(true);
   }
+  const savedAction = toThreadMessage({
+    ...reply,
+    rawText: 'Task saved. Next run: 2027-01-02 00:00 UTC.',
+    turnRuntime: { lifecycle: 'failed' },
+    toolCalls: [{ name: 'schedule_task', id: 'saved', status: 'completed' }],
+  });
+  expect(savedAction.status).toEqual({ type: 'incomplete', reason: 'error' });
+  expect(savedAction.metadata?.custom?.retryUnsafe).toBe(true);
+  expect(savedAction.content).toContainEqual(
+    expect.objectContaining({ type: 'text', text: 'Task saved. Next run: 2027-01-02 00:00 UTC.' }),
+  );
   const stopped = toThreadMessage({
     ...reply,
     rawText: 'A partial answer.',

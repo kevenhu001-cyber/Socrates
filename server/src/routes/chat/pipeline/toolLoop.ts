@@ -1002,13 +1002,15 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       // hop, so no terminal error is emitted here.
     }
     // Bounded model recovery can still end silently after an action was saved.
-    // Only acknowledge the verified single action; never replay the operation
-    // or manufacture a complete answer to a mixed/evidence-gathering request.
+    // A verified saved action deserves a receipt, but a single tool call is
+    // not proof that the user's whole request was action-only. Keep the
+    // incomplete synthesis state separate from the successful action.
     if (!abortController.signal.aborted &&
         !hasVisibleAnswer({ fullText, turnRuntime: state.turnRuntime, executedToolCalls })) {
       const locale = /[\u3400-\u9fff]/.test(userPrompt ?? '') ? 'zh' : resolveErrorLocale(req.headers);
       const receipt = backgroundActionReceipt(executedToolCalls, locale);
       if (receipt) {
+        state.receiptOnly = true;
         const chunk = (fullText.trim() ? '\n\n' : '') + receipt;
         fullText += chunk;
         state.fullText = fullText;
