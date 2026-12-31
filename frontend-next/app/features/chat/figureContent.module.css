@@ -32,6 +32,16 @@
     font-variant-numeric: tabular-nums;
   }
 }
+/* TextInput's field wrapper is a column flex container, so the same class on
+   the inner InputGroup would turn the width flex-basis into a tall row. Keep
+   the group in normal flow so it fills the sized wrapper at its content height. */
+:global(.input-group).functionReadoutInput {
+  flex: none;
+  min-width: 0;
+}
+:global(.input-group).functionReadoutInput :global(.input-group__prefix) {
+  align-self: stretch;
+}
 .functionReadoutEquals {
   color: var(--muted);
   font-size: 0.8125rem;
@@ -98,6 +108,9 @@
 @media (max-width: 47.999em) {
   .functionReadoutInput {
     flex: 1 1 8rem;
+  }
+  :global(.input-group).functionReadoutInput {
+    flex: none;
   }
 }
 
