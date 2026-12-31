@@ -130,6 +130,34 @@ html[data-show-grid='true'] .main {
   border-radius: 50%;
 }
 
+/* The home mode switch centers on the viewport rather than the flex row, so
+   it keeps the same optical center whether the trailing slot carries one
+   button or several. */
+.headerMode {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  inset-block: calc(env(safe-area-inset-top, 0px)) 0;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  width: 8.75rem;
+  max-width: calc(100vw - 11rem);
+  /* The phone chat chrome is click-through except for its controls. */
+  pointer-events: auto;
+}
+
+.headerModeControl {
+  width: 100%;
+  gap: 0;
+  padding: 2px;
+  border-radius: 999px;
+  /* The phone shell flattens --surface-secondary on chrome rows; the segmented
+     track is a control, not chrome, so it keeps the real filled surface. */
+  background: light-dark(#f3f3f3, #2f2f2f);
+  box-shadow: none;
+}
+
 .rail {
   --fill-hover: var(--sc-row-fill);
   --default-hover: var(--sc-row-fill);
@@ -1207,7 +1235,7 @@ html[data-show-grid='true'] .main {
   }
   .nav .phoneDirectory :is(.navLink, .newChat) {
     gap: 10px;
-    min-height: 40px;
+    min-height: var(--sc-control-touch);
     height: auto;
     margin-block-end: 0;
     padding: 8px 10px;
@@ -1513,6 +1541,14 @@ html[data-show-grid='true'] .main {
     --sc-topbar-height: 52px;
     --surface: var(--background);
     --surface-secondary: transparent;
+  }
+  /* The flattening exists for bare chrome glyphs in the header and rail. It
+     must not cascade into page content: prose code fences, citations, file
+     tiles and tool cards inside main were designed with the theme's real
+     secondary fill, so main restores it. The literals mirror the tokens in
+     heroui.css, the same pattern executionCode uses. */
+  .shell:is([data-phone-chat], [data-quiet-chrome], [data-flat-chrome]) .main {
+    --surface-secondary: light-dark(#f3f3f3, #2f2f2f);
   }
   .shell[data-quiet-chrome] .main {
     border-radius: 0;

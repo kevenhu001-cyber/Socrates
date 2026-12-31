@@ -1543,6 +1543,13 @@ function WorkActivityRow({ row, preview }: Readonly<{ row: WorkRow; preview: boo
   ) : (
     <span className={activityStyles.runStepTitle}>
       <bdi>{row.title}</bdi>
+      {/* The target scans inline with its action, as in the reference, instead
+          of dropping to a second line beneath the row. */}
+      {row.detail && (
+        <span className={activityStyles.runStepTarget} dir="auto">
+          {row.detail}
+        </span>
+      )}
       {row.state === 'done' && !!row.sources?.length && <SiteStack sources={row.sources} />}
       {!!row.durationMs && (
         <span className={activityStyles.runStepMeta}>{formatDurationMs(row.durationMs)}</span>
@@ -1562,7 +1569,7 @@ function WorkActivityRow({ row, preview }: Readonly<{ row: WorkRow; preview: boo
         ) : (
           title
         )}
-        {row.detail && (
+        {command && row.detail && (
           <div className={activityStyles.runStepTarget} dir="auto">
             {row.detail}
           </div>
@@ -2181,6 +2188,11 @@ function MessageMoreMenu({
   deleteLabel,
   hasResponseSources,
   hasRevisionActions,
+  reading,
+  speechLabel,
+  onReadAloud,
+  showShare,
+  shareLabel,
   onOpen,
   t,
 }: Readonly<{
@@ -2196,6 +2208,11 @@ function MessageMoreMenu({
   deleteLabel: string;
   hasResponseSources: boolean;
   hasRevisionActions: boolean;
+  reading: boolean;
+  speechLabel: string;
+  onReadAloud: () => void;
+  showShare: (() => void) | undefined;
+  shareLabel: string;
   onOpen: () => void;
   t: Translate;
 }>) {
@@ -2216,6 +2233,18 @@ function MessageMoreMenu({
       <Dropdown.Item key="explain" id="explain" onAction={() => actions.reExplain?.(id)} data-menu-item>
         <BulbIcon size={16} />
         <Label>{reExplainLabel}</Label>
+      </Dropdown.Item>
+    ),
+    reading && (
+      <Dropdown.Item key="read-aloud" id="read-aloud" onAction={onReadAloud} data-menu-item>
+        <ReadAloudIcon size={16} />
+        <Label>{speechLabel}</Label>
+      </Dropdown.Item>
+    ),
+    assistant && showShare && (
+      <Dropdown.Item key="share" id="share" onAction={showShare} data-menu-item>
+        <ShareIcon size={16} />
+        <Label>{shareLabel}</Label>
       </Dropdown.Item>
     ),
     !assistant && hasRevisionActions && actions?.branch && <Separator key="branch-separator" />,
@@ -2414,6 +2443,11 @@ function MessageActions({
       deleteLabel={deleteLabel}
       hasResponseSources={hasResponseSources}
       hasRevisionActions={hasRevisionActions}
+      reading={reading}
+      speechLabel={speech.label}
+      onReadAloud={speech.toggle}
+      showShare={assistant ? showShare : undefined}
+      shareLabel={share}
       onOpen={() => setSourcesOrigin(null)}
       t={t}
     />
@@ -2458,22 +2492,11 @@ function MessageActions({
         </output>
       )}
       {feedbackMenu}
-      {reading && (
-        <TurnActionButton
-          aria-label={speech.label}
-          aria-pressed={speech.playing || undefined}
-          onClick={speech.toggle}
-        >
-          {speech.playing ? (
-            <StopReadingIcon size={18} data-no-autosize />
-          ) : (
-            <ReadAloudIcon size={18} data-no-autosize />
-          )}
-        </TurnActionButton>
-      )}
-      {assistant && showShare && (
-        <TurnActionButton aria-label={share} onClick={showShare}>
-          <ShareIcon size={18} data-no-autosize />
+      {/* Speech and sharing live in the overflow menu; while a reading is
+          playing its stop control stays reachable in the persistent row. */}
+      {reading && speech.playing && (
+        <TurnActionButton aria-label={speech.label} onClick={speech.toggle}>
+          <StopReadingIcon size={18} data-no-autosize />
         </TurnActionButton>
       )}
       {!assistant && showShare && (
@@ -2977,6 +3000,21 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
               })()}
             </time>
           </div>
+        )}
+        {/* Screen-reader and print turn labels, after the reference: heading
+            navigation jumps turn to turn and printed output names each author.
+            A span with the heading role keeps markdown h2 selectors unpolluted. */}
+        {(role === 'user' || role === 'assistant') && (
+          <span
+            role="heading"
+            aria-level={2}
+            className={styles.roleLabel}
+            data-conversation-role={role}
+          >
+            {role === 'user'
+              ? t({ en: 'You said:', zh: '你说：' })
+              : t({ en: 'Socrates said:', zh: 'Socrates 说：' })}
+          </span>
         )}
         {role === 'user' && <MessageFiles id={id} />}
         {(role !== 'user' || !pending) && (

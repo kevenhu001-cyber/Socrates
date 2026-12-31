@@ -87,8 +87,9 @@ on phones. All rows share a full-width hit area and matching icon alignment.
   Code uses 14px text with 22px line height, with the toolbar on the same surface.
 - **Composer.** Treat the composer as one field with one visual owner. Keep
   attachment, model, dictation and send controls available as their state
-  permits. Stack the editor above its controls on phones and for multiline
-  drafts; this is a workflow layout, not a separate material. Pointer focus
+  permits. The editor rests on its own row above the control row at every
+  width; the card grows as the draft wraps rather than morphing between
+  layouts. This is a workflow layout, not a separate material. Pointer focus
   draws no ring or border — the caret carries it — while keyboard focus keeps
   a neutral outline; reserve space for controls as it expands.
 - **Navigation.** Use one neutral rail/drawer tone. Make the current destination

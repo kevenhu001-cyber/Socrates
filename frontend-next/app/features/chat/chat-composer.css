@@ -174,8 +174,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* No delay and the final frame matches the natural state, so a fill would
+     only strand finished animations on the timeline: every morph would keep
+     accumulating them and the composer would never report a settled frame. */
   .composer :is(.sendButton, [data-dictation-trigger], .composerExpand) > svg {
-    animation: composer-action-in 200ms var(--sc-composer-morph-ease) both;
+    animation: composer-action-in 200ms var(--sc-composer-morph-ease);
   }
 }
 

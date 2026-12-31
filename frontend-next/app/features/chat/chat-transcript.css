@@ -114,6 +114,38 @@
   isolation: isolate;
 }
 
+/* Turn authorship labels: visually hidden on screen, announced to screen
+   readers as turn headings, and printed like the reference's transcript. */
+.roleLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media print {
+  .roleLabel {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 1rem 0 0.25rem;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+    white-space: normal;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.25rem;
+  }
+}
+
 .message[data-author='user'] {
   align-self: stretch;
   width: 100%;
@@ -1219,7 +1251,8 @@
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .bottom {
-    --turn-action-size: 2.25rem;
+    /* The touch contract sizes the whole disc, not just the glyph. */
+    --turn-action-size: var(--sc-control-touch);
     --turn-action-glyph: 1.125rem;
     --turn-action-gap: 0;
   }

@@ -76,6 +76,7 @@ import {
 } from './messages';
 import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import {
+  ChatModeSwitch,
   ComposerModelControls,
   ModelLookupNotice,
   transitionChatView,
@@ -288,6 +289,14 @@ function markModeEntrance(node: HTMLElement | null) {
   if (node && document.documentElement.dataset.chatMotion) node.dataset.modeEntrance = 'true';
 }
 
+/* The desktop home carries the mode switch inline above the greeting; on
+   phones the same control lives centered in the header chrome instead. */
+function HomeModeSwitch() {
+  const mobile = useMediaQuery('(max-width: 47.999em)');
+  if (mobile) return null;
+  return <ChatModeSwitch className={styles.homeModeSwitch} />;
+}
+
 function HomeTitle({ signedIn = false }: Readonly<{ signedIn?: boolean }>) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
@@ -403,6 +412,18 @@ function ThreadHeader({
           {title}
         </Typography.Heading>
         <div className={styles.mobileThreadBar} data-thread-actions>
+          <IconButton
+            className={`${styles.threadNewChat} ${styles.mobileIconButton}`}
+            label={newChatLabel}
+            tooltip={newChatLabel}
+            onClick={() => {
+              void Promise.resolve(
+                navigate('/', { state: { newDraft: true }, viewTransition: true }),
+              );
+            }}
+          >
+            <NewChatIcon size={20} />
+          </IconButton>
           <Menu position="bottom-start" width={244}>
             <Menu.Target>
               <button
@@ -445,18 +466,6 @@ function ThreadHeader({
             </Menu.Dropdown>
           </Menu>
           <span className={styles.mobileThreadSpacer} aria-hidden />
-          <IconButton
-            className={`${styles.threadNewChat} ${styles.mobileIconButton}`}
-            label={newChatLabel}
-            tooltip={newChatLabel}
-            onClick={() => {
-              void Promise.resolve(
-                navigate('/', { state: { newDraft: true }, viewTransition: true }),
-              );
-            }}
-          >
-            <NewChatIcon size={20} />
-          </IconButton>
           {showShare && (
             <IconButton
               className={`${styles.mobileIconButton} ${styles.mobileShareButton}`}
@@ -1032,6 +1041,7 @@ function ConversationBody({
             {isEmpty ? (
               home && (
                 <div className={styles.home}>
+                  <HomeModeSwitch />
                   <HomeTitle signedIn />
                 </div>
               )

@@ -295,6 +295,12 @@
   color: var(--muted);
   font-size: 0.875rem;
 }
+/* Inside the row title the target continues the action phrase on the same
+   line — the reference scans 'Searched the web for …' as one sentence. */
+.runStepTitle .runStepTarget {
+  display: inline;
+  white-space: normal;
+}
 .stepDisclosure {
   min-inline-size: 0;
 }

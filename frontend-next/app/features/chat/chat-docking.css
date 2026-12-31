@@ -166,8 +166,10 @@ button.scrollToBottom svg {
   .thread {
     --chat-overlap: calc(var(--sc-chat-bar-height) + env(safe-area-inset-top));
   }
+  /* The reference phone transcript shares the composer's 16px gutters: prose,
+     bubbles and the input card all end on the same edges. */
   .transcript {
-    width: min(calc(100% - 40px), var(--sc-content-width));
+    width: min(calc(100% - 32px), var(--sc-content-width));
     padding-block-start: 1.25rem;
   }
   .footer {
@@ -184,9 +186,6 @@ button.scrollToBottom svg {
   .viewport[data-empty] {
     justify-content: flex-end;
     gap: 0;
-    /* The reference home keeps the thread scroller's 10px gutter reserved, so
-       centered content and the composer sit 10px inside the right edge. */
-    padding: 0 10px 0 0;
   }
   .composerIconButton[aria-expanded='true']::before {
     background: var(--default);

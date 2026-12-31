@@ -149,6 +149,33 @@ async function fixture(
     } catch {
       /* Sandboxed figure frames have no storage access. */
     }
+    /* Headless containers have no speech backend: utterances fail within
+       milliseconds, before the reading state can even paint. The read-aloud
+       contract is a user-intent toggle, so tests drive a queue that starts
+       speaking and stays up until the row cancels it. */
+    try {
+      const synth = {
+        paused: false,
+        pending: false,
+        speaking: false,
+        speak(utterance: SpeechSynthesisUtterance) {
+          synth.speaking = true;
+          window.setTimeout(() => utterance.onstart?.({} as SpeechSynthesisEvent), 0);
+        },
+        cancel() {
+          synth.speaking = false;
+          synth.pending = false;
+        },
+        pause() {},
+        resume() {},
+        getVoices() {
+          return [];
+        },
+      };
+      Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+    } catch {
+      /* Speech is optional in tests; leave the native queue when locked. */
+    }
   });
   let nextPage = 0;
   let userText = '';
@@ -1381,7 +1408,8 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   const create = threadActions.getByRole('button', { name: 'New chat', exact: true });
   await expect(create).toBeVisible();
   await expect(options).toBeVisible();
-  await expect(threadActions.getByRole('button', { name: 'Share this conversation' })).toHaveCount(0);
+  /* The reference phone header keeps share beside the other thread actions. */
+  await expect(threadActions.getByRole('button', { name: 'Share this conversation' })).toBeVisible();
   const [createBox, optionsBox] = await Promise.all([create.boundingBox(), options.boundingBox()]);
   expect(createBox!.x + createBox!.width).toBeLessThanOrEqual(optionsBox!.x);
   await options.click();
@@ -1400,7 +1428,7 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   await expect(userBubble).toHaveCSS('color', darkBubbleInk);
   expect(await contrastRatio(page, darkBubble, darkBubbleInk)).toBeGreaterThanOrEqual(4.5);
   await expect(userBubble).toHaveCSS('border-radius', '22px');
-  await expect(userBubble).toHaveCSS('padding', '14px 16px');
+  await expect(userBubble).toHaveCSS('padding', '10px 16px');
   const mobileBubbleType = await userBubble.evaluate((element) => {
     const style = getComputedStyle(element);
     return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
@@ -1494,7 +1522,7 @@ test('mobile chat header centers the mode switch between reachable controls', as
   const openNav = header.getByRole('button', { name: 'Open navigation' });
   const navBox = await openNav.boundingBox();
   expectTouchTarget(navBox);
-  await expect(openNav).toHaveCSS('border-radius', '50%');
+  await expect(openNav).toHaveCSS('border-radius', '9999px');
   await expect(openNav).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(openNav).toHaveCSS('box-shadow', 'none');
   const hairline = await openNav.evaluate((element) =>
@@ -1550,9 +1578,10 @@ test('mobile chat header centers the mode switch between reachable controls', as
   expect(threadNavBox!.x).toBeLessThanOrEqual(16);
   expectTouchTarget(threadNavBox);
   await expect(threadNav).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(threadNav).toHaveCSS('border-radius', '50%');
+  await expect(threadNav).toHaveCSS('border-radius', '9999px');
   await expect(threadHeader.getByRole('button', { name: 'Conversation options' })).toBeVisible();
-  await expect(threadHeader.getByRole('button', { name: 'Share this conversation' })).toHaveCount(0);
+  /* The reference phone header keeps share beside the other thread actions. */
+  await expect(threadHeader.getByRole('button', { name: 'Share this conversation' })).toBeVisible();
   /* Light scheme keeps the same bare geometry on the light canvas. */
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -2703,11 +2732,13 @@ test('settling a reply keeps its action row and does not pull the reader from hi
     await expect.poll(wasSent).toBe(true);
     const waiting = reply.getByRole('status', { name: 'Waiting for a response' });
     await expect(waiting).toBeVisible();
+    /* The waiting pulse is a pure CSS dot: reduced motion must still the
+       element and its halo pseudo-element alike. */
+    expect(await waiting.evaluate((element) => getComputedStyle(element).animationName)).toBe(
+      'none',
+    );
     expect(
-      await waiting
-        .locator('svg')
-        .first()
-        .evaluate((element) => getComputedStyle(element).animationName),
+      await waiting.evaluate((element) => getComputedStyle(element, '::after').animationName),
     ).toBe('none');
     await expect(actions).toHaveAttribute('inert', '');
     await expect(reply.getByRole('button', { name: 'Copy message' })).toHaveCount(0);
@@ -2977,6 +3008,11 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
   await input.fill('A draft');
   await expect(effortTrigger).toBeVisible();
   await effortTrigger.click();
+  /* The phone picker opens on model choices; the effort slider card is one
+     row deeper. */
+  const modelPanel = page.locator('[data-composer-popup][data-view="model"]');
+  await expect(modelPanel).toBeInViewport({ ratio: 1 });
+  await modelPanel.getByRole('button', { name: /Reasoning effort/ }).click();
   const panel = page.locator('[data-composer-popup][data-view="effort"]');
   await expect(panel).toBeInViewport({ ratio: 1 });
   /* The entry animation scales the panel up from 90%; wait it out. */
@@ -2984,8 +3020,13 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
     .poll(async () => (await panel.getByRole('radio', { name: 'Auto' }).boundingBox())!.height)
     .toBeGreaterThanOrEqual(44);
   expectTouchTarget(await panel.getByRole('radio', { name: 'Auto' }).boundingBox());
+  /* On phones the picker is a bottom drawer: it sheets over the composer by
+       design, so the geometry contract is viewport anchoring, not clearing the
+       field the way the desktop popover does. */
   const box = await panel.boundingBox();
-  expect(box!.y + box!.height).toBeLessThanOrEqual((await field.boundingBox())!.y);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  await expect(page.getByRole('dialog').last()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('home-effort.png') });
   expect(errors).toEqual([]);
 });
@@ -5430,7 +5471,7 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
         ).toBeVisible();
       } else {
         await expect(
-          page.getByRole('heading', { name: /What would you like to talk about\?/ }),
+          page.getByRole('heading', { name: /What's on your mind today\?/ }),
         ).toBeVisible();
       }
       await expect(inlineMode.getByRole('radio', { name, exact: true })).toBeChecked();
@@ -5536,6 +5577,13 @@ test('pressing navigation and composer controls keeps their hit boxes stationary
     expect(await control.boundingBox()).toEqual(before);
     await page.mouse.move(1, 1);
     await page.mouse.up();
+    /* Menu triggers open on press start: the cancelled release leaves the
+       tools menu up, and its modal layer would block the next control. */
+    const menu = page.getByRole('menu', { name: 'Tools and attachments' });
+    if (await menu.count()) {
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+    }
   }
   await library.click();
   await expect(library).toHaveAttribute('aria-current', 'page');
@@ -5977,10 +6025,11 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await expect(composer).toBeVisible();
   const shell = page.locator('[data-composer-root]');
-  await expect.poll(async () => Math.round((await shell.boundingBox())?.height ?? 0)).toBe(52);
-  /* The desktop home composer uses the shared reading measure: the editor,
-     model entry and tools trigger sit on the same line, with model selection
-     absent from the top bar. */
+  /* The desktop home composer is the settled two-row card on the shared
+     reading measure, with model selection absent from the top bar. */
+  await expect
+    .poll(async () => Math.round((await shell.boundingBox())?.height ?? 0))
+    .toBeGreaterThan(56);
   const shellBox = (await shell.boundingBox())!;
   expect(Math.round(shellBox.width)).toBe(Math.round(await cssVarPixels(page, '--sc-content-width')));
   const mainCenter = await page.locator('main').evaluate((element) => {
@@ -5999,15 +6048,14 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   await expect(shell.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   const inputBox = await composer.boundingBox();
   const toolsBox = await page.getByRole('button', { name: 'Tools and attachments' }).boundingBox();
-  expect(
-    Math.abs(inputBox!.y + inputBox!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)),
-  ).toBeLessThan(2);
+  /* Two rows at rest: the editor owns the top row and the control row sits
+     underneath it. */
+  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y + 1);
   /* The project shelf stays visible with zero projects, and Projects remains
      reachable from More as well. */
-  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toHaveAccessibleDescription(
-    'No projects',
-  );
+  const shelf = page.getByRole('navigation', { name: 'Projects' });
+  await expect(shelf).toBeVisible();
+  await expect(shelf.getByText('No projects', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'Projects', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
