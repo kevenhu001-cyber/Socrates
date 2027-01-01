@@ -135,7 +135,10 @@ async function readBoundedText(response: Response, maxBytes: number) {
   return { text, truncated };
 }
 
-export async function fetchBatch(urls: string[], options: { maxBytes?: number } = {}) {
+export async function fetchBatch(
+  urls: string[],
+  options: { maxBytes?: number; signal?: AbortSignal } = {},
+) {
   if (!Array.isArray(urls)) throw new Error('urls must be an array');
   const maxUrls = 10;
   const requestedMaxBytes = options.maxBytes;
@@ -152,6 +155,7 @@ export async function fetchBatch(urls: string[], options: { maxBytes?: number } 
 
   const results = await Promise.allSettled(
     urls.slice(0, maxUrls).map(async (url) => {
+      options.signal?.throwIfAborted();
       // Validate URL scheme and parse.
       let parsedUrl;
       try {
@@ -185,10 +189,14 @@ export async function fetchBatch(urls: string[], options: { maxBytes?: number } 
       } catch (err) {
         return { ok: false, url, code: 'dns_failure', reason: (err as Error).message };
       }
+      options.signal?.throwIfAborted();
       let dispatcher = createPinnedAgent(pinnedRecords);
 
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeout);
+      const signal = options.signal
+        ? AbortSignal.any([controller.signal, options.signal])
+        : controller.signal;
 
       try {
         // Manual redirect walk — validate each hop to prevent redirect-
@@ -201,7 +209,7 @@ export async function fetchBatch(urls: string[], options: { maxBytes?: number } 
         while (redirectCount <= maxRedirects) {
           const currentParsed = new URL(currentUrl);
           const response = await fetch(currentUrl, {
-            signal: controller.signal,
+            signal,
             headers,
             dispatcher,
             redirect: 'manual',
@@ -419,6 +427,9 @@ export async function fetchBatch(urls: string[], options: { maxBytes?: number } 
   return {
     results: results.map((r, i) => {
       if (r.status === 'fulfilled') return r.value;
+      if (options.signal?.aborted) {
+        return { ok: false, url: urls[i], code: 'fetch_cancelled', reason: 'Fetch cancelled' };
+      }
       return {
         ok: false,
         url: urls[i],

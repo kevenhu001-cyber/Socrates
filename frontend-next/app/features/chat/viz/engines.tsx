@@ -111,13 +111,14 @@ export function PlotlyChart({ spec }: Readonly<{ spec: VizSpec }>) {
             ...mode,
             name: textOf(series.name) || `Series ${index + 1}`,
             line: { width: 2.2, color },
-            marker: { color },
+            marker: { color, size: kind === 'scatter' ? 7 : 5 },
+            ...(kind === 'bar' ? { marker: { color, line: { width: 0 } } } : {}),
           };
         });
         layout = {
           xaxis: { title: { text: textOf(payload.xLabel) || 'x' }, automargin: true },
           yaxis: { title: { text: textOf(payload.yLabel) || 'y' }, automargin: true },
-          legend: { orientation: 'h', y: 1.08 },
+          legend: { orientation: 'h', y: 1.12 },
         };
       }
       const text = palette.text;
@@ -128,16 +129,45 @@ export function PlotlyChart({ spec }: Readonly<{ spec: VizSpec }>) {
       let tickangle = 0;
       if (categories.length > 10) tickangle = -40;
       else if (categories.length > 6 && longestCategory > 18) tickangle = -28;
+      const axisLabel = palette.axisLabel;
       const themed = {
         autosize: true,
-        margin: { l: 48, r: 16, t: 16, b: tickangle ? 76 : 44 },
+        margin: { l: 46, r: 16, t: 30, b: tickangle ? 78 : 46 },
         paper_bgcolor: 'transparent',
         plot_bgcolor: 'transparent',
-        font: { family: VIZ_FONT_FAMILY, color: text, size: 12 },
+        font: { family: VIZ_FONT_FAMILY, color: muted, size: 12 },
         hovermode: 'closest',
-        xaxis: { gridcolor: grid, zerolinecolor: muted, automargin: true, tickangle },
-        yaxis: { gridcolor: grid, zerolinecolor: muted, automargin: true },
-        legend: { orientation: 'h', y: 1.08 },
+        hoverlabel: {
+          bgcolor: palette.surface,
+          bordercolor: grid,
+          font: { family: VIZ_FONT_FAMILY, color: text, size: 13 },
+        },
+        xaxis: {
+          gridcolor: grid,
+          zeroline: false,
+          showline: true,
+          linecolor: grid,
+          linewidth: 1,
+          showgrid: false,
+          automargin: true,
+          tickangle,
+          tickfont: { size: 12, color: axisLabel },
+          title: { font: { size: 12, color: muted } },
+        },
+        yaxis: {
+          gridcolor: grid,
+          gridwidth: 1,
+          zeroline: false,
+          showline: false,
+          automargin: true,
+          tickfont: { size: 12, color: axisLabel },
+          title: { font: { size: 12, color: muted } },
+        },
+        legend: {
+          orientation: 'h',
+          y: 1.12,
+          font: { size: 12, color: muted },
+        },
       };
       await plotly.newPlot(
         element,
@@ -240,20 +270,36 @@ export function ThreeScene({ spec }: Readonly<{ spec: VizSpec }>) {
       renderer.setClearColor(0x000000, 0);
       renderer.domElement.style.cssText = 'display:block;width:100%;height:100%';
 
-      scene.add(new THREE.HemisphereLight(0xffffff, dark ? 0x273149 : 0xdbe2ea, dark ? 2.1 : 1.7));
-      const key = new THREE.DirectionalLight(0xffffff, 2.5);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      scene.add(new THREE.HemisphereLight(0xffffff, dark ? 0x2b3342 : 0xdbe2ea, dark ? 1.25 : 1.15));
+      const key = new THREE.DirectionalLight(0xffffff, 2);
       key.position.set(5, 8, 4);
       scene.add(key);
-      scene.add(
-        new THREE.GridHelper(12, 12, dark ? 0x8893a5 : 0xb8c0cc, dark ? 0x475569 : 0xd7dde6),
+      const fill = new THREE.DirectionalLight(0xbcd4ff, 0.55);
+      fill.position.set(-6, 2, -5);
+      scene.add(fill);
+      const gridHelper = new THREE.GridHelper(
+        12,
+        12,
+        dark ? 0x5b6678 : 0xb8c0cc,
+        dark ? 0x343d4c : 0xd7dde6,
       );
+      const gridMaterial = Array.isArray(gridHelper.material)
+        ? gridHelper.material[0]
+        : gridHelper.material;
+      if (gridMaterial) {
+        gridMaterial.transparent = true;
+        gridMaterial.opacity = dark ? 0.42 : 0.55;
+      }
+      scene.add(gridHelper);
 
       const material = new THREE.MeshStandardMaterial({
-        color: 0x4f78dd,
-        roughness: 0.42,
-        metalness: 0.05,
+        color: dark ? 0x6f8fe8 : 0x4f78dd,
+        roughness: 0.52,
+        metalness: 0.04,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.96,
       });
       const group = new THREE.Group();
       for (const raw of arrayOf(spec.payload.objects)) {

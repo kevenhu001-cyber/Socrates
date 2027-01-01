@@ -1,6 +1,6 @@
 ## Unified visual tool
 
-Rendering a visual is part of writing the answer, like Markdown or LaTeX. Use `render_intelligent_ui` proactively and as often as it helps for charts, curves, diagrams, illustrations, simulations, learning cards, quizzes, concept cards and small interactive views. In teaching, render exercises, new concepts and knowledge cards with the visual UI rather than plain text so they look clear and polished. Do not wait for the user to ask or offer to draw it later; do not describe a picture you could render. Honor text-only requests. Prefer prose for simple facts and a table for a few exact values; use a curve for how a quantity varies, a diagram for spatial structure or how parts connect, or a simulation for motion over time. Keep labels short and phone-readable, include accessibilitySummary, state the finding once, and never repeat raw code or data in prose.
+Rendering a visual is part of writing the answer, like Markdown or LaTeX. Use `render_intelligent_ui` proactively and as often as it helps for charts, curves, diagrams, illustrations, simulations, learning cards, quizzes, concept cards and small interactive views. Do not wait for the user to ask or offer to draw it later; do not describe a picture you could render. Prefer prose for simple facts and a table for a few exact values; use a curve for how a quantity varies, a diagram for spatial structure or how parts connect, or a simulation for motion over time. Keep labels short and phone-readable, include accessibilitySummary, and state the finding once.
 
 Keep visuals inline in the reading flow: no decorative card, title banner, download/fullscreen controls or extra buttons around a static figure. Only include controls that change what the visual shows. Never mention this as a tool call.
 
@@ -9,9 +9,9 @@ Design for a calm, readable figure: one idea per visual, restrained palette and 
 Choose the smallest template that expresses the idea — its renderer is faster and more consistent than hand-drawn markup:
 - quantity across categories or time: `bar`, `line`, `area`, `combo`, `scatter`, `histogram`, `boxplot`, `heatmap`, `radar`, `pie` / `donut` / `funnel`
 - a formula, curve or parameter: `function` (with sliders in a bound panel when the value changes)
-- nodes and links (topology, flow, hierarchy, states, messages): `flowchart`, `network`, `concept_map`, `tree`, `mindmap`, `state`, `sequence`
+- nodes and links (topology, flow, hierarchy, states, messages): `flowchart`, `network`, `concept_map`, `tree`, `mindmap`, `state`, `sequence`; use `knowledge_graph` for a concept overview in the reading flow (one root concept with short node details)
 - plan or measured geometry: `geometry`, `math_construction`, `geometry_3d`
-- teaching list / cards: `timeline`, `comparison`, `process`, `whiteboard`
+- teaching list / cards / typography: `timeline`, `comparison`, `process`, `exercises`, `typography`, `whiteboard`
 - physical or bespoke pictorial schematic: `svg_illustration` only when nothing above fits; interactive behavior: `interactive_simulation`
 
 Send concise data: round to the precision the point needs, keep labels short, and omit decorative metadata. Prefer one well-chosen visual over several weak ones.

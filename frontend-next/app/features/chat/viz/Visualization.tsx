@@ -909,6 +909,7 @@ function renderGeometryShape(
     const center = pointOf(shape.center);
     const radius = Number(shape.radius);
     if (!center || !Number.isFinite(radius) || radius <= 0) return null;
+    label(center[0], center[1] + radius + labelOffset * 1.1, shape.label, 'middle');
     return (
       <circle
         key={key}
@@ -923,7 +924,22 @@ function renderGeometryShape(
     const from = pointOf(shape.from);
     const to = pointOf(shape.to);
     if (!from || !to) return null;
-    label((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, shape.label, 'middle');
+    const dx = to[0] - from[0];
+    const dy = to[1] - from[1];
+    const length = Math.hypot(dx, dy) || 1;
+    let nx = -dy / length;
+    let ny = dx / length;
+    /* Prefer the side above the segment so its label never sits on the line. */
+    if (ny < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    label(
+      (from[0] + to[0]) / 2 + nx * labelOffset * 1.3,
+      (from[1] + to[1]) / 2 + ny * labelOffset * 1.3,
+      shape.label,
+      'middle',
+    );
     return (
       <line
         key={key}
@@ -940,6 +956,11 @@ function renderGeometryShape(
       .map(pointOf)
       .filter((point): point is GeometryPoint => Boolean(point));
     if (list.length < 3) return null;
+    if (shape.label) {
+      const cx = list.reduce((sum, point) => sum + point[0], 0) / list.length;
+      const cy = list.reduce((sum, point) => sum + point[1], 0) / list.length;
+      label(cx, cy, shape.label, 'middle');
+    }
     return (
       <polygon
         key={key}
@@ -994,7 +1015,7 @@ function Geometry({ spec }: Readonly<{ spec: VizSpec }>) {
   const viewBox = `${minX - pad} ${-(maxY + pad)} ${width} ${height}`;
   /* SVG text sizes are user units, so scale them to the drawing instead of
     pinning a px value that would dwarf a small plot. */
-  const fontSize = Math.min(width, height) * 0.05;
+  const fontSize = Math.min(width, height) * 0.045;
   const dotRadius = fontSize * 0.22;
   const labelOffset = fontSize * 0.5;
   const labels: GeometryLabel[] = [];

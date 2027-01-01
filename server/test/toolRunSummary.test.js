@@ -51,6 +51,30 @@ describe('summarizeToolRun', () => {
     assert.match(prompt, /imageCount/);
   });
 
+  it('omits generated captions that contain a URL, address, path, or code', async () => {
+    for (const text of [
+      'Read https://example.test/doc',
+      'Read the message for user@example.test',
+      'Read /tmp/notes',
+      'Ran `print(2)`',
+    ]) {
+      const summary = await summarizeToolRun(baseInput, { provider: null, complete: async () => text });
+      assert.equal(summary, null);
+    }
+  });
+
+  it('does not ask for a completed caption for an unfinished action', async () => {
+    let called = false;
+    for (const status of ['failed', 'cancelled', 'pending']) {
+      const summary = await summarizeToolRun({ ...baseInput, result: { status } }, {
+        provider: null,
+        complete: async () => { called = true; return 'found'; },
+      });
+      assert.equal(summary, null);
+    }
+    assert.equal(called, false);
+  });
+
   it('returns null without a provider and without the test seam', async () => {
     const summary = await summarizeToolRun(baseInput, { provider: null });
     assert.equal(summary, null);

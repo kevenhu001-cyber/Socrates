@@ -396,6 +396,20 @@ test('feedback upserts on the owned message, rejects invalid ratings, and messag
   assert.deepEqual(await f.db.select().from(feedback).where(eq(feedback.messageId, m.id)), []);
 });
 
+test('feedback resolves UUID-shaped client ids within their session', async () => {
+  const s = await session();
+  const clientId = '4facdaae-25cf-42a6-a781-4e09e93866dc';
+  const m = await message(s, { clientId, role: 'assistant', rawText: 'answer', content: 'answer' });
+  const response = await f.request(`/api/messages/${clientId}/feedback?sessionId=${s.id}`, {
+    method: 'PUT',
+    body: { rating: 'up' },
+  });
+  assert.equal(response.status, 200);
+  const rows = await f.db.select().from(feedback).where(eq(feedback.messageId, m.id));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].rating, 'up');
+});
+
 test('session purge removes related content and bulk clear preserves archived and foreign sessions', async () => {
   const s = await session();
   const [a] = await f.db

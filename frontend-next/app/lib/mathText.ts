@@ -270,7 +270,9 @@ function prepareDisplayBlocks(prose: string, streaming: boolean) {
         (match) => !isEscaped(line, match.index) && !inCodeSpan(codeRanges[index], match.index),
       );
       if (pending) {
-        output.push(line.slice(0, pending.index) + '⋯');
+        const prefix = line.slice(0, pending.index);
+        const block = pending[0] === '\\[' && /^ {0,3}(?:(?:[-+*]|\d{1,9}[.)]) {1,4})?$/.test(prefix);
+        output.push(prefix + (block ? '$$' : '⋯'));
         break;
       }
     }
@@ -290,14 +292,16 @@ function prepareDisplayBlocks(prose: string, streaming: boolean) {
       }
       if (closing === -1) continue;
       if (streaming && closing === lines.length) {
-        output.push('⋯');
+        output.push('$$');
         break;
       }
     }
     const tail = streaming && index === lines.length - 1;
     output.push(tail ? streamingTail(line, codeRanges[index]) : line);
   }
-  if (streaming && display) output.splice(display.start, output.length, display.indent + '⋯');
+  // Keep the opening fence (including a list marker) for the pending block.
+  // The streaming remark plugin reserves its display height without parsing TeX.
+  if (streaming && display) output.length = display.start + 1;
   return output.join('\n');
 }
 
@@ -338,5 +342,23 @@ export function mathText(raw: string, streaming = false) {
     spaced === normalized
       ? escaped
       : escaped.replace(priceGap, (_, price: string, gap: string) => price + gap.slice(1));
+  // The currency pass escapes an unfinished $2x or $2\pi as a price.
+  // Only reconsider its final, newly escaped dollar with evidence of math.
+  // Leave actual prices, explicit escapes and code examples untouched.
+  if (streaming && escaped !== spaced) {
+    const start = normalized.lastIndexOf('$');
+    const tail = normalized.slice(start);
+    if (
+      /^\$\d+(?:\.\d+)?(?:\s*[=^_\\]|[a-zA-Z](?![a-zA-Z]))/.test(tail) &&
+      !/[\n`]/.test(tail) &&
+      !isEscaped(normalized, start) &&
+      prose.endsWith('\\' + tail)
+    ) {
+      const preview = outsideCodeFences(prose, (text, last) =>
+        last && text.endsWith('\\' + tail) ? text.slice(0, -tail.length - 1) + '⋯' : text,
+      );
+      return repairMathEnvironments(preview, true);
+    }
+  }
   return repairMathEnvironments(prose, streaming);
 }

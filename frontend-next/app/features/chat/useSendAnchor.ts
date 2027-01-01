@@ -13,10 +13,10 @@ import { messageId, type StoredMessage } from './messages';
 const FALLBACK_TOP_OFFSET = 68;
 const PROMPT_SELECTOR = '[data-chat-transcript]';
 const GLIDE_MIN_MS = 160;
-const GLIDE_MAX_MS = 460;
+const GLIDE_MAX_MS = 500;
 const GLIDE_MS_PER_ROOT_PX = 8;
-const RETARGET_MIN_MS = 90;
-const RETARGET_MAX_MS = 300;
+const RETARGET_MIN_MS = 120;
+const RETARGET_MAX_MS = 320;
 const RETARGET_MS_PER_ROOT_PX = 6;
 /* Below this the prompt still lands instantly; above it an offset change
    reads as a snap, so it earns a short glide of its own. */
@@ -366,7 +366,7 @@ export function useSendAnchor({
         from = viewportEl.scrollTop;
         started = performance.now();
         duration = glideDuration(to - from, true);
-        ease = easeOutCubic;
+        ease = easeOutFluid;
         window.clearTimeout(timer);
         timer = window.setTimeout(finish, duration + 180);
       };
