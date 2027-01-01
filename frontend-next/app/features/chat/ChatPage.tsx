@@ -654,6 +654,7 @@ function overlayPanel(
 function ConversationSidePanel({
   previewFile,
   onClosePreview,
+  quotePdf,
   workspaceOpen,
   closeWorkspace,
   workspaceExpanded,
@@ -676,6 +677,7 @@ function ConversationSidePanel({
 }: Readonly<{
   previewFile: ConversationFile | null;
   onClosePreview: () => void;
+  quotePdf?: MessageActionHandlers['quotePdf'];
   workspaceOpen: boolean;
   closeWorkspace: () => void;
   workspaceExpanded: boolean;
@@ -697,7 +699,7 @@ function ConversationSidePanel({
   onSave: () => void;
 }>) {
   if (previewFile) {
-    return <ConversationFileDock file={previewFile} onClose={onClosePreview} />;
+    return <ConversationFileDock file={previewFile} onClose={onClosePreview} quotePdf={quotePdf} />;
   }
   if (workspaceOpen) {
     return (
@@ -720,6 +722,7 @@ function ConversationSidePanel({
               kind: file.kind,
             })
           }
+          quotePdf={quotePdf}
           cite={async (text, image) => {
             if (image) await aui.composer.addAttachment(image);
             const root = dock.current?.querySelector('[data-composer-root]') ?? null;
@@ -814,6 +817,26 @@ function ConversationBody({
   };
   /* Message-level actions: branch/re-explain fork a durable session, so they
      stay off in incognito where no session row exists to fork from. */
+  const t = useLanguage();
+  const quotePdf = useCallback<NonNullable<MessageActionHandlers['quotePdf']>>((title, page, text) => {
+    const root = dock.current?.querySelector('[data-composer-root]') ?? null;
+    const input = root?.querySelector('textarea');
+    if (!input || !text.trim()) return false;
+    const label = title.replace(/\s+/g, ' ').trim();
+    const heading = t({
+      en: `Selected passage from ${label} · PDF page ${page}`,
+      zh: `选自 ${label} · PDF 第 ${page} 页`,
+    });
+    const quote = text.split(/\r?\n/).map((line) => `> ${line}`).join('\n');
+    const next = composerPromptInsertion(input.value, `${heading}\n${quote}`);
+    setComposerText(root, next);
+    requestAnimationFrame(() => {
+      if (!input.isConnected) return;
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(next.length, next.length);
+    });
+    return true;
+  }, [t]);
   const { deleteMessage, branchAt, saveFeedback } = conversation;
   const messageActions = useMemo<MessageActionHandlers>(
     () => ({
@@ -822,11 +845,12 @@ function ConversationBody({
         ? {}
         : {
             saveFeedback,
+            quotePdf,
             branch: (id) => void branchAt(id),
             reExplain: (id) => void branchAt(id, { reExplain: true }),
           }),
     }),
-    [deleteMessage, branchAt, incognito, saveFeedback],
+    [deleteMessage, branchAt, incognito, saveFeedback, quotePdf],
   );
   /* Canvas: a per-conversation scratch document beside the chat. On desktop
      it docks as a side panel that pushes the transcript; on phones it stays
@@ -1111,6 +1135,7 @@ function ConversationBody({
         <ConversationSidePanel
           previewFile={previewFile}
           onClosePreview={closePreview}
+          quotePdf={incognito ? undefined : quotePdf}
           workspaceOpen={workspaceOpen}
           closeWorkspace={closeWorkspace}
           workspaceExpanded={workspaceExpanded}

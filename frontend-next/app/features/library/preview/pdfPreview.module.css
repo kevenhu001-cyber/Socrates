@@ -1,4 +1,5 @@
 .reader {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -193,5 +194,17 @@
     min-width: var(--sc-control-touch);
     min-height: var(--sc-control-touch);
     font-size: 1.0625rem;
+  }
+}
+
+.quoteAction {
+  position: absolute;
+  inset-inline-end: 1rem;
+  inset-block-end: 1rem;
+  z-index: 1;
+}
+@media (pointer: coarse) {
+  .quoteAction button {
+    min-height: var(--sc-control-touch);
   }
 }

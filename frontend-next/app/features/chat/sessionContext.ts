@@ -17,6 +17,7 @@ export const MessageToolRecordsContext = createContext<Map<string, unknown[]>>(n
 /** Conversation-level handlers behind the per-message "more" menu. Each is
  *  optional so read-only/incognito surfaces can expose only what applies. */
 export interface MessageActionHandlers {
+  quotePdf?: (title: string, page: number, text: string) => boolean;
   branch?: (messageId: string) => void;
   reExplain?: (messageId: string) => void;
   remove?: (messageId: string) => void;

@@ -25,6 +25,7 @@ type PdfProps = {
   revision?: string;
   t: Translate;
   onAnnotate?: (canvas: HTMLCanvasElement, page: number, origin: Element) => void;
+  onQuote?: (page: number, text: string) => void;
 } & (
   | { reference: string; onReturnToAnswer: () => void }
   | { reference?: undefined; onReturnToAnswer?: undefined }
@@ -425,6 +426,7 @@ function PdfReader({
   onRetry,
   onReturnToAnswer,
   onAnnotate,
+  onQuote,
 }: PdfProps & { onRetry: () => void }) {
   const client = useQueryClient();
   const place = useRef<ReadingPlace | null>(null);
@@ -441,6 +443,25 @@ function PdfReader({
   const [paintedPage, setPaintedPage] = useState(0);
   const [accessiblePage, setAccessiblePage] = useState({ page: 0, text: '' });
   const zoom = zoomSteps[zoomIndex];
+  const activeTextLayer = useRef<HTMLDivElement | null>(null);
+  const [selection, setSelection] = useState<{ layer: HTMLElement; page: number; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!onQuote) return;
+    const update = () => {
+      const layer = activeTextLayer.current;
+      const range = document.getSelection();
+      if (!layer || !range || range.isCollapsed ||
+          !layer.contains(range.anchorNode) || !layer.contains(range.focusNode)) {
+        setSelection(null);
+        return;
+      }
+      const text = range.toString();
+      setSelection(text.trim() ? { layer, page, text } : null);
+    };
+    document.addEventListener('selectionchange', update);
+    return () => document.removeEventListener('selectionchange', update);
+  }, [onQuote, page]);
 
   useEffect(() => {
     let disposed = false;
@@ -516,6 +537,8 @@ function PdfReader({
     const host = sheet.current;
     const viewport = frame.current;
     if (!doc || !host || !viewport || width <= 24) return;
+    activeTextLayer.current = null;
+    setSelection(null);
     let disposed = false;
     let render: RenderTask | undefined;
     let textRender: TextLayer | undefined;
@@ -588,11 +611,15 @@ function PdfReader({
         textRender = new TextLayer({ textContentSource: content, container: layer, viewport: box });
         // Match the unrounded paper dimensions, including rotated/user-unit
         // pages. PDF.js supplies the text transforms and rotation attribute.
-        layer.style.width = box.rawDims.pageWidth * totalScale + 'px';
-        layer.style.height = box.rawDims.pageHeight * totalScale + 'px';
+        const quarterTurn = box.rotation % 180 !== 0;
+        layer.style.width = (quarterTurn ? box.height : box.width) + 'px';
+        layer.style.height = (quarterTurn ? box.width : box.height) + 'px';
         await textRender.render();
         textRender = undefined;
-        if (!disposed) paper.append(layer);
+        if (!disposed) {
+          paper.append(layer);
+          activeTextLayer.current = layer;
+        }
       } catch {
         // Only use the screen-reader text when the positioned layer failed;
         // exposing both would read the page twice.
@@ -603,6 +630,7 @@ function PdfReader({
     });
     return () => {
       disposed = true;
+      activeTextLayer.current = null;
       render?.cancel();
       textRender?.cancel();
     };
@@ -653,6 +681,23 @@ function PdfReader({
         page={page}
         accessiblePage={accessiblePage}
       />
+      {onQuote && !busy && selection?.page === page && (
+        <div className={styles.quoteAction}>
+          <HeroButton
+            variant="secondary"
+            size="md"
+            onPointerDown={(event) => {
+              // Keep the browser's selection until the command is activated.
+              if (event.pointerType === 'mouse') event.preventDefault();
+            }}
+            onPress={() => {
+              if (activeTextLayer.current === selection.layer) onQuote(page, selection.text);
+            }}
+          >
+            {t({ en: 'Ask about selection', zh: '追问选中文本' })}
+          </HeroButton>
+        </div>
+      )}
     </section>
   );
 }

@@ -499,6 +499,36 @@ for (const width of [390, 1280]) {
     await expect(preview).toHaveCount(0);
     await expect(citation).toBeFocused();
     expect(attempts).toEqual([404, 503, 200, 200]);
+
+    // Reuse the authenticated source but quote the physical page actually read.
+    const draft = page.getByRole('textbox', { name: 'Follow up' });
+    await draft.fill('My draft question');
+    let sends = 0;
+    await page.route('**/api/v2/chat/stream', (route) => {
+      sends += 1;
+      return route.fulfill({ status: 409, body: 'Unexpected send' });
+    });
+    await citation.click();
+    await expect(reader.getByText('Second page', { exact: true })).toBeVisible();
+    await preview.getByRole('button', { name: 'Previous page' }).click();
+    const passage = 'Fine print at eight points: 1+2=3.';
+    const text = reader.getByText(passage, { exact: true });
+    await expect(text).toBeVisible();
+    await text.scrollIntoViewIfNeeded();
+    const bounds = (await text.boundingBox())!;
+    const y = bounds.y + bounds.height / 2;
+    await page.mouse.move(bounds.x + 1, y);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width - 1, y, { steps: 20 });
+    await page.mouse.up();
+    const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+    expect(selected).toContain('Fine print at eight points: 1+2=3');
+    await preview.getByRole('button', { name: 'Ask about selection' }).click();
+    await expect(preview).toHaveCount(0);
+    await expect(draft).toHaveValue(`My draft question\n\nSelected passage from Evidence PDF · PDF page 1\n> ${selected}`);
+    await expect(draft).toBeFocused();
+    expect(await draft.inputValue()).not.toContain(reference);
+    expect(sends).toBe(0);
     expect(errors).toEqual([]);
   });
 }
