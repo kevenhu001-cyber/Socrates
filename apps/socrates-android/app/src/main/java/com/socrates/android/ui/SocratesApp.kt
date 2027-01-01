@@ -195,13 +195,6 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     var reasoningMenu by remember(ui.composerDraft.key) { mutableStateOf(false) }
     var voiceMenu by remember(ui.composerDraft.key, ui.busy, ui.streaming) { mutableStateOf(false) }
     var composerFocusRequest by remember { mutableStateOf(0) }
-    val startMode = { preset: ChatModePreset ->
-        vm.cancelOrdinaryOpen()
-        vm.setComposerDirective(preset.instruction)
-        if (vm.state.value.composerDraft.currentText.isBlank()) vm.updateComposerDraft(preset.example)
-        composerFocusRequest++
-        Unit
-    }
     var projectPicker by remember { mutableStateOf(false) }
     var uploadedFiles by remember { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current
@@ -264,7 +257,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
             catch (e: Exception) { vm.cancelAttachmentPicker(ticket); filePickerTicket = null; vm.error("无法打开系统文件选择器，请重试。") }
         }
     }
-    fun attach() { if (!ui.busy && !ui.streaming && !voice.active) attachmentMenu = true }
+    fun attach() { if (!ui.busy && !ui.streaming && !voice.active) attachmentMenu = !attachmentMenu }
     fun record() {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) beginRecording() else {
             microphoneTicket = ui.composerDraft.key
@@ -463,7 +456,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                         focusRequest = composerFocusRequest,
                         reasoningOpen = reasoningMenu, onReasoning = { reasoningMenu = it },
                         onEffort = vm::setReasoningEffort,
-                        onModeStarter = startMode, onClearMode = { vm.setComposerDirective(null) },
+                        attachmentMenuOpen = attachmentMenu, onClearMode = { vm.setComposerDirective(null) },
                         onRemoveQueuedMessage = vm::removeQueuedMessage,
                         onBeginQueuedMessageEdit = vm::beginQueuedMessageEdit,
                         onFinishQueuedMessageEdit = vm::finishQueuedMessageEdit,
@@ -507,11 +500,14 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     }, onProjects = {
         attachmentMenu = false
         openResource("项目", "", "")
-    }, onPlugins = { attachmentMenu = false; openResource("插件", "", "") }, onReasoning = { attachmentMenu = false; reasoningMenu = true }, reasoning = ui.reasoningEffort,
+    }, onPlugins = { attachmentMenu = false; openResource("插件", "", "") }, onModels = {
+        attachmentMenu = false
+        if (ui.loggedIn) resource = "模型与服务商" else vm.showAuth(true)
+    }, onReasoning = { attachmentMenu = false; reasoningMenu = true }, reasoning = ui.reasoningEffort,
         directive = ui.composerDirective, incognito = ui.incognito, onIncognito = vm::toggleIncognito, onMode = { preset ->
             vm.toggleComposerMode(preset)
             if (vm.state.value.composerDirective != null) composerFocusRequest++
-        }, bottomClearance = composerBottomClearance)
+        }, bottomClearance = (composerBottomClearance - 36.dp).coerceAtLeast(0.dp))
     if (voiceMenu) {
         val reply = ui.messages.lastOrNull { it.role == "assistant" && it.content.isNotBlank() }
         VoiceActions(
@@ -1184,33 +1180,20 @@ private fun TurnIcon(glyph: ReferenceGlyph, label: String, enabled: Boolean = tr
     }
 }
 
+/** A selected mode is context, not a suggested prompt. Only the explicit selection
+ * and its remove action are displayed; selecting a mode never writes into the draft. */
 @Composable
-private fun ModeDirectiveBanner(preset: ChatModePreset, canUseExample: Boolean, onUseExample: () -> Unit, onClear: () -> Unit) {
+private fun ModeDirectiveBanner(preset: ChatModePreset, onClear: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = 7.dp).clip(RoundedCornerShape(20.dp))
-            .background(SocratesDesign.Selected)
-            .clickable(enabled = canUseExample, role = Role.Button, onClickLabel = "使用${preset.label}示例", onClick = onUseExample)
-            .padding(start = 12.dp, end = 3.dp),
+        Modifier.padding(bottom = 6.dp).clip(CircleShape).background(SocratesDesign.Selected)
+            .padding(start = 12.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ReferenceIcon(preset.icon, null, Modifier.size(17.dp), tint = SocratesDesign.Muted)
-        Spacer(Modifier.width(9.dp))
-        val detail = if (canUseExample) preset.example else preset.hint
-        val label = remember(preset, detail) {
-            AnnotatedString.Builder().apply {
-                pushStyle(SpanStyle(color = SocratesDesign.ChatInk, fontWeight = FontWeight.Medium))
-                append("${preset.label}模式")
-                pop()
-                pushStyle(SpanStyle(color = SocratesDesign.Faint))
-                append("  ·  ")
-                pop()
-                pushStyle(SpanStyle(color = SocratesDesign.Muted))
-                append(detail)
-                pop()
-            }.toAnnotatedString()
-        }
-        Text(label, Modifier.weight(1f), fontSize = 14.sp, lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        SocratesIconButton(onClick = onClear, modifier = Modifier.size(48.dp)) {
+        ReferenceIcon(preset.icon, null, Modifier.size(16.dp), tint = SocratesDesign.Muted)
+        Spacer(Modifier.width(7.dp))
+        Text("${preset.label}模式", fontSize = 14.sp, lineHeight = 20.sp,
+            color = SocratesDesign.ChatInk, fontWeight = FontWeight.Medium, maxLines = 1)
+        SocratesIconButton(onClick = onClear, modifier = Modifier.size(SocratesDesign.Touch)) {
             ReferenceIcon(ReferenceGlyph.Close, "关闭${preset.label}模式", Modifier.size(16.dp), SocratesDesign.Muted)
         }
     }
@@ -1303,13 +1286,13 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
     onMoveAttachment: (String, Int) -> Unit, onEditAttachment: (String, String, String) -> String?,
     focusRequest: Int = 0, reasoningOpen: Boolean, onReasoning: (Boolean) -> Unit,
     onEffort: (String) -> Unit,
-    onModeStarter: (ChatModePreset) -> Unit = {}, onClearMode: () -> Unit = {},
+    attachmentMenuOpen: Boolean = false, onClearMode: () -> Unit = {},
     onRemoveQueuedMessage: (String) -> Unit = {},
     onBeginQueuedMessageEdit: (String) -> String? = { null },
     onFinishQueuedMessageEdit: (String, String?) -> Unit = { _, _ -> },
     onResumeQueuedMessages: () -> Unit = {}) {
     Column(Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 720.dp)
-        .fillMaxWidth().padding(horizontal = 12.dp).padding(top = 6.dp, bottom = 12.dp)) {
+        .fillMaxWidth().padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 12.dp)) {
         QueuedMessagesPanel(ui.queuedMessages, ui.queuedMessagesPaused,
             onRemove = onRemoveQueuedMessage, onBeginEdit = onBeginQueuedMessageEdit,
             onFinishEdit = onFinishQueuedMessageEdit, onResume = onResumeQueuedMessages)
@@ -1320,7 +1303,7 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
             }
         }
         val modePreset = ChatModePresets.forDirective(ui.composerDirective)
-        if (modePreset != null) ModeDirectiveBanner(modePreset, draft.isBlank(), { onModeStarter(modePreset) }, onClearMode)
+        if (modePreset != null) ModeDirectiveBanner(modePreset, onClearMode)
         val recording = voice.active
         val focusRequester = remember { FocusRequester() }
         LaunchedEffect(ui.composerDraft.key) {
@@ -1349,9 +1332,26 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
             label = "composer focus border",
         )
         var expandedComposer by remember(ui.composerDraft.key) { mutableStateOf(false) }
-        // The visible shell is quieter than the action targets; key copy-affecting inputs
-        // to avoid a stale captured placeholder.
-        key(ui.composerDraft.key, ui.incognito, modePreset?.id) {
+        // Focus or a real IME session expands the same field. Dismissing the IME
+        // or leaving the editor returns a single-line draft to its compact capsule;
+        // a multiline draft, attached file or open effort menu still needs the full form.
+        val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        var imeWasVisible by remember(ui.composerDraft.key) { mutableStateOf(false) }
+        LaunchedEffect(imeVisible) {
+            if (imeVisible) {
+                imeWasVisible = true
+                expandedComposer = true
+            } else if (imeWasVisible) {
+                imeWasVisible = false
+                expandedComposer = false
+            }
+        }
+        LaunchedEffect(editing, attachmentMenuOpen, reasoningOpen) {
+            if (!editing && !attachmentMenuOpen && !reasoningOpen && !imeVisible) expandedComposer = false
+        }
+        // Scope the editor to the actual draft only; changing a mode or preview
+        // placeholder cannot remount the IME, selection or editor.
+        key(ui.composerDraft.key) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         val textMeasurer = rememberTextMeasurer()
         val compactTextWidth = with(LocalDensity.current) {
@@ -1367,10 +1367,10 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
                 constraints = Constraints(maxWidth = compactTextWidth),
             ).lineCount > 1
         }
-        val compactConversation = !recording && !expandedComposer && !draftWraps && ui.attachments.isEmpty()
+        val compactConversation = !recording && !expandedComposer && !draftWraps && ui.attachments.isEmpty() && !reasoningOpen
         val radius by animateDpAsState(
             if (compactConversation) SocratesDesign.ComposerCompactRadius else SocratesDesign.ComposerRadius,
-            SocratesMotion.enter(), label = "composer radius",
+            SocratesMotion.enter(320), label = "composer radius",
         )
         val shape = RoundedCornerShape(radius)
         val placeholder = if (ui.streaming || ui.queuedMessages.isNotEmpty()) "继续跟进" else if (ui.incognito) "隐秘聊天，不会被保存" else when (modePreset?.id) {
@@ -1387,8 +1387,8 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
                 val editor = measurable.measure(constraints)
                 layout(editor.width, if (recording) 0 else editor.height) { editor.placeRelative(0, 0) }
             }.shadow(if (isSystemInDarkTheme()) 0.dp else 4.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = .08f), spotColor = Color.Black.copy(alpha = .10f))
-                .animateContentSize(SocratesMotion.enter(), alignment = Alignment.BottomStart)
-                .clip(shape).background(SocratesDesign.ComposerSurface).background(SocratesDesign.ComposerMaterial)
+                .animateContentSize(SocratesMotion.enter(320), alignment = Alignment.BottomStart)
+                .clip(shape).background(SocratesDesign.ComposerGlassSurface).background(SocratesDesign.ComposerMaterial)
                 .border(androidx.compose.ui.unit.Dp.Hairline, composerBorder, shape),
             content = {
                 DraftField(input, ::updateInput, placeholder,
@@ -1403,9 +1403,26 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
                         .heightIn(min = if (compactConversation) 26.dp else 44.dp, max = 208.dp),
                     alignmentBias = if (compactConversation) 0f else -1f)
                 val ready = !recording && !ui.busy && !ui.streaming
-                SocratesIconButton(onClick = onAttach, enabled = ready, modifier = Modifier.size(SocratesDesign.Touch)) {
-                    ReferenceIcon(ReferenceGlyph.Plus, "聊天工具", Modifier.size(26.dp),
-                        tint = if (ready) SocratesDesign.ChatInk else SocratesDesign.Faint)
+                // The actual menu state drives the same action's morph; the
+                // 48dp hit area never moves or exposes duplicate accessibility nodes.
+                val menuRotation by animateFloatAsState(
+                    if (attachmentMenuOpen) 45f else 0f,
+                    SocratesMotion.enter(180), label = "composer tools morph",
+                )
+                SocratesIconButton(onClick = onAttach, enabled = ready,
+                    modifier = Modifier.size(SocratesDesign.Touch).semantics {
+                        contentDescription = "聊天工具"
+                        stateDescription = if (attachmentMenuOpen) "已展开" else "已收起"
+                    }) {
+                    Box(
+                        Modifier.size(SocratesDesign.ComposerActionVisual)
+                            .background(SocratesDesign.ComposerControlSurface, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ReferenceIcon(ReferenceGlyph.Plus, null,
+                            Modifier.size(20.dp).graphicsLayer { rotationZ = menuRotation },
+                            tint = if (ready) SocratesDesign.ChatInk else SocratesDesign.Faint)
+                    }
                 }
                 Box {
                     ReasoningControl(ui.reasoningEffort, enabled = ready, expanded = reasoningOpen,
@@ -1554,12 +1571,12 @@ private fun ComposerActions(draft: String, ui: ChatUiState, onRecord: () -> Unit
             }, contentAlignment = Alignment.Center, label = "composer action glyph") { current ->
                 // Keep both glyph frames decorative; only the persistent parent
                 // button exposes the current action to accessibility services.
-                val surface = if (current == ComposerAction.Record) Color.Transparent else SocratesDesign.ChatInk
+                val surface = if (current == ComposerAction.Record) SocratesDesign.ComposerControlSurface else SocratesDesign.ChatInk
                 Box(Modifier.size(SocratesDesign.ComposerActionVisual).background(surface, CircleShape), contentAlignment = Alignment.Center) {
                     when (current) {
                         ComposerAction.Stop -> ReferenceIcon(ReferenceGlyph.Stop, modifier = Modifier.size(18.dp), tint = SocratesDesign.ChatPage)
                         ComposerAction.Send -> ReferenceIcon(ReferenceGlyph.ArrowUp, null, Modifier.size(20.dp), SocratesDesign.ChatPage)
-                        ComposerAction.Record -> ReferenceIcon(ReferenceGlyph.Mic, null, Modifier.size(24.dp), SocratesDesign.ChatInk)
+                        ComposerAction.Record -> ReferenceIcon(ReferenceGlyph.Mic, null, Modifier.size(20.dp), SocratesDesign.ChatInk)
                         ComposerAction.Busy -> SocratesSpinner(Modifier.size(18.dp), color = SocratesDesign.ChatPage, strokeWidth = 2.dp)
                     }
                 }
@@ -1601,8 +1618,8 @@ private fun VoiceComposer(voice: VoiceInput, onStopReply: (() -> Unit)?, onInser
             }
         }
         if (voice.transcript.isNotBlank()) Text(voice.transcript, Modifier.padding(12.dp).heightIn(max = 100.dp).verticalScroll(rememberScrollState()), color = SocratesDesign.Muted, fontSize = 14.sp)
-        Row(Modifier.fillMaxWidth().height(SocratesDesign.Touch).clip(CircleShape)
-            .background(SocratesDesign.ComposerSurface).background(SocratesDesign.ComposerMaterial)
+        Row(Modifier.fillMaxWidth().height(56.dp).clip(CircleShape)
+            .background(SocratesDesign.ComposerGlassSurface).background(SocratesDesign.ComposerMaterial)
             .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             SocratesIconButton(onClick = voice::cancel) { ReferenceIcon(ReferenceGlyph.Close, "取消语音", Modifier.size(24.dp)) }
             Canvas(Modifier.weight(1f).height(28.dp).semantics { contentDescription = if (voice.listening) "录音音量波形" else "语音识别已停止" }) {

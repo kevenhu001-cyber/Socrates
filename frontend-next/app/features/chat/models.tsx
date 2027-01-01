@@ -15,7 +15,7 @@ import { flushSync } from 'react-dom';
 import { shouldReduceMotion } from '../../lib/motionPreference';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { CheckIcon } from '../../ui/icons';
+import { CheckIcon, ModelIcon } from '../../ui/icons';
 import { ProviderMark } from '../../ui/ProviderMark';
 import styles from './chat.module.css';
 import menuStyles from './composerMenus.module.css';
@@ -762,6 +762,7 @@ function ModelTrigger({
         data-selected-model={model?.id === selectedModelId || undefined}
         render={(attributes) => <button {...attributes} title={triggerTitle} />}
       >
+        <span className={styles.compactModelGlyph} aria-hidden="true"><ModelIcon size={18} /></span>
         <span className={styles.composerModelText}>
           <span className={styles.composerModelName}>{modelTitle}</span>
           <span className={styles.composerModelMode}>{triggerEffort}</span>

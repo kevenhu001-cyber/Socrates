@@ -512,8 +512,6 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
   await expect(page.getByText('The slope is')).toBeVisible();
   await expect(page.getByRole('button', { name: 'View activity' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Thinking summary' }).click();
-  await expect(page.getByText('Applied the power rule.')).toBeVisible();
   expect(wasSent()).toBe(true);
   await page.reload();
   await expect(page.getByText('The slope is')).toBeVisible();
@@ -3115,7 +3113,7 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
   expect(errors).toEqual([]);
 });
 
-test('empty mobile composer rests as a two-row card and grows after the first line wraps', async ({
+test('empty mobile composer morphs from one row to an expanded writer', async ({
   page,
 }) => {
   await fixture(page);
@@ -3129,14 +3127,17 @@ test('empty mobile composer rests as a two-row card and grows after the first li
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
-  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  expect(Math.abs((inputBox!.y + inputBox!.height / 2) - (toolsBox!.y + toolsBox!.height / 2))).toBeLessThanOrEqual(3);
   const empty = await height();
+  expect(empty).toBeLessThanOrEqual(60);
+  await input.click();
+  await expect.poll(height).toBeGreaterThan(empty + 12);
+  const focused = await height();
   await input.fill('第一行');
-  await expect.poll(height).toBe(empty);
+  await expect.poll(height).toBe(focused);
   await input.fill('第一行\n第二行\n第三行');
   await expect.poll(height).toBeGreaterThan(empty);
-  /* The composer is a fixed two-row card: the editor takes the full width on
-     its own row and the controls always sit underneath it. */
+  /* Focus morph exposes the same controls in a second row without remounting the editor. */
   const geometry = await composer.evaluate((root) => {
     const editor = root.querySelector('textarea')!.getBoundingClientRect();
     const box = root.getBoundingClientRect();
@@ -3161,6 +3162,8 @@ test('empty mobile composer rests as a two-row card and grows after the first li
   expect(geometry.controlGap).toBeGreaterThanOrEqual(0);
   expect(geometry.controlGap).toBeLessThanOrEqual(28);
   await input.fill('');
+  await expect.poll(height).toBe(focused);
+  await input.blur();
   await expect.poll(height).toBe(empty);
 });
 

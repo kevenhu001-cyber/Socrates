@@ -966,3 +966,46 @@
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .composerToolGlyph { transition: none; }
 }
+
+/* Known-inspired compact idle composition: a shared glass surface with a
+   tonal add action, not a second detached tray. The model remains discoverable
+   through the same accessible control, with an icon only in the idle row. */
+.compactModelGlyph { display: none; }
+@media (max-width: 47.999em) {
+  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) {
+    grid-template-columns: 44px minmax(0, 1fr) 44px auto;
+    grid-template-areas: 'add input model options';
+    align-items: center;
+    min-block-size: 56px;
+    padding: 4px 6px;
+    column-gap: 2px;
+    border-radius: 28px;
+  }
+  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) .input {
+    min-block-size: 26px;
+    align-self: center;
+    align-items: center;
+    padding: 0 4px;
+  }
+  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) .composerIconButton {
+    background-color: var(--default);
+    background-clip: padding-box;
+  }
+  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) .composerModelTrigger {
+    inline-size: 44px;
+    min-inline-size: 44px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) .composerModelText {
+    display: none;
+  }
+  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) .compactModelGlyph {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) .composerOptions {
+    gap: 0;
+  }
+}

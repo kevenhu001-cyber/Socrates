@@ -94,7 +94,7 @@ import { composerPromptInsertion } from './composerPrompt';
 import { TemplatesManager, useSlashTemplates } from './composerTools';
 import { ResearchTimeline } from './ResearchExperience';
 import { RESEARCH_MODE } from './researchMode';
-import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
+import { ComposerConnectorToken, ComposerConnectors } from './ComposerConnectors';
 import { useConversation, type QueuedPrompt } from './useConversation';
 import { useSendAnchor } from './useSendAnchor';
 import { useIncognito } from './incognito';
@@ -1661,7 +1661,7 @@ function ConversationComposer({
 }>) {
   const t = useLanguage();
   const aui = useAui();
-  const { addLibraryFile, selectedConnectors, toggleConnector } = conversation;
+  const { addLibraryFile, selectedConnectors, toggleConnector, replaceConnector, removeConnector } = conversation;
   const root = useRef<HTMLFormElement | null>(null);
   const incognito = useIncognito((state) => state.on);
   const sendBlocked = useAuiState((state) => state.thread.isSendDisabled);
@@ -1861,6 +1861,32 @@ function ConversationComposer({
   const [templatesOpened, templatesDisclosure] = useDisclosure(false);
   const [connectorsOpened, connectorsDisclosure] = useDisclosure(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [editorFocused, setEditorFocused] = useState(false);
+  const compactIdle = Boolean(
+    mobile && !editorFocused && !draft && !attachmentCount && !directive &&
+    !project && !selectedConnectors.length && !conversation.running && !preparingSend &&
+    !expandedComposer
+  );
+  // Keep the very same input and actions mounted through the compact/focus
+  // morph. Animate only a real change of the editor's local height, never the
+  // visual viewport or surrounding page. A new draft stays editable throughout.
+  const idleLayout = useRef<{ compact: boolean; height: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    const previous = idleLayout.current;
+    const current = { compact: compactIdle, height: element.offsetHeight, width: element.offsetWidth };
+    idleLayout.current = current;
+    if (!previous || previous.compact === current.compact || previous.width !== current.width ||
+        Math.abs(previous.height - current.height) < 12 || Math.abs(previous.height - current.height) > 80 ||
+        shouldReduceMotion()) return;
+    const animation = element.animate(
+      [{ height: previous.height + 'px' }, { height: current.height + 'px' }],
+      { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
+    return () => animation.cancel();
+  }, [compactIdle, draft, attachmentCount]);
+
   const slash = useSlashTemplates(slashQuery, {
     onPick: (template) => {
       setComposerText(root.current, template.body);
@@ -1951,6 +1977,13 @@ function ConversationComposer({
             data-draft={Boolean(draft.trim() || attachmentCount) || undefined}
             data-can-expand={multilineDraft || undefined}
             data-expanded={expandedComposer || undefined}
+            data-composer-compact={compactIdle || undefined}
+            onFocusCapture={(event) => {
+              if (event.target instanceof HTMLTextAreaElement) setEditorFocused(true);
+            }}
+            onBlurCapture={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setEditorFocused(false);
+            }}
             onClick={(event) => {
               // The blank part of the writing surface is also a target for the editor.
               const target = event.target;
@@ -2069,21 +2102,13 @@ function ConversationComposer({
           <div className={styles.composerContext}>
             <MemoryContextChip />
             {selectedConnectors.map((connector) => (
-              <HeroButton
-                variant="ghost"
-                size="sm"
+              <ComposerConnectorToken
                 key={connector.id}
-                className={`${styles.composerChip} ${styles.contextChip}`}
-                aria-label={t({
-                  en: `Remove ${connector.name} from next message`,
-                  zh: `不在下一条消息中使用 ${connector.name}`,
-                })}
-                onPress={() => toggleConnector(connector)}
-              >
-                {<ConnectorIcon id={connector.id} />}
-                {connector.name}
-                {<XmarkIcon size={12} />}
-              </HeroButton>
+                connector={connector}
+                selected={selectedConnectors}
+                onReplace={replaceConnector}
+                onRemove={removeConnector}
+              />
             ))}
           </div>
           <div className={styles.composerOptions}>

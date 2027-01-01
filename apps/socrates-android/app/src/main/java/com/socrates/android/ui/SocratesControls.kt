@@ -93,6 +93,10 @@ object SocratesDesign {
     var FloatSurface = Color.White; private set
     var CardSurface = Color.White; private set
     var ComposerSurface = Color.White; private set
+    // Only the chat editor uses this material; existing non-composer controls
+    // elsewhere still use their established ComposerSurface token.
+    var ComposerGlassSurface = Color(0xFFF7F7F7); private set
+    var ComposerControlSurface = Color(0xFFEDEDED); private set
     private var ComposerHighlight = Color(0x22FFFFFF)
     private var ComposerShade = Color(0x08000000)
     var ComposerPlaceholder = Color(0xFF6B6B6B); private set
@@ -145,9 +149,11 @@ object SocratesDesign {
             ChatMuted = Color(0xFFBEBEBE)
             Avatar = Color(0xFFAFAFAF); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
             CardSurface = Color(0xFF212121); ComposerSurface = Color(0xFF303030)
-            ComposerHighlight = Color(0x10FFFFFF); ComposerShade = Color(0x18000000)
-            ComposerPlaceholder = Color(0xFFBEBEBE)
-            ComposerBorder = Color(0x12FFFFFF); ComposerBorderFocus = Color(0x28FFFFFF)
+            ComposerGlassSurface = Color(0xFF252525)
+            ComposerControlSurface = Color(0xFF383838)
+            ComposerHighlight = Color(0x0FFFFFFF); ComposerShade = Color(0x0C000000)
+            ComposerPlaceholder = Color(0xFFA3A3A3)
+            ComposerBorder = Color(0x10FFFFFF); ComposerBorderFocus = Color(0x1AFFFFFF)
             // Socrates uses neutral user bubbles that sit with the quiet composer surface.
             UserBubble = Color(0xFF303030); OnUserBubble = Color.White
             SidebarSurface = Color(0xFF212121); PhoneBackdrop = Color(0xFF111110)
@@ -168,9 +174,11 @@ object SocratesDesign {
             ChatMuted = Color(0xFF5D5D5D)
             Avatar = Color(0xFF5D5D5D); Surface = Color.White; FloatSurface = Color.White
             CardSurface = Color(0xFFF3F3F3); ComposerSurface = Color.White
-            ComposerHighlight = Color(0x22FFFFFF); ComposerShade = Color(0x08000000)
-            ComposerPlaceholder = Color(0xFF6B6B6B)
-            ComposerBorder = Color(0x10000000); ComposerBorderFocus = Color(0x24000000)
+            ComposerGlassSurface = Color(0xFFF7F7F7)
+            ComposerControlSurface = Color(0xFFEDEDED)
+            ComposerHighlight = Color(0x22FFFFFF); ComposerShade = Color(0x05000000)
+            ComposerPlaceholder = Color(0xFF737373)
+            ComposerBorder = Color(0x10000000); ComposerBorderFocus = Color(0x1A000000)
             UserBubble = Color(0xFFF3F3F3); OnUserBubble = Color(0xFF0D0D0D)
             SidebarSurface = Color.White; PhoneBackdrop = Color.White
             PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF0D0D0D); PhoneEdge = Color(0x240D0D0D)

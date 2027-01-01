@@ -115,7 +115,7 @@ class NativeControlsParityTest {
         val app = uiSource("SocratesApp.kt")
         assertTrue(app.contains("if (compactConversation) SocratesDesign.ComposerCompactRadius else SocratesDesign.ComposerRadius"))
         assertTrue(app.contains("val shape = RoundedCornerShape(radius)"))
-        assertTrue(app.contains("background(SocratesDesign.ComposerSurface).background(SocratesDesign.ComposerMaterial)"))
+        assertTrue(app.contains("background(SocratesDesign.ComposerGlassSurface).background(SocratesDesign.ComposerMaterial)"))
         assertTrue(app.contains("border(androidx.compose.ui.unit.Dp.Hairline, composerBorder, shape)"))
         assertTrue(app.contains("fontSize = 16.sp, lineHeight = 24.sp"))
         assertTrue(app.contains("ReasoningControl("))

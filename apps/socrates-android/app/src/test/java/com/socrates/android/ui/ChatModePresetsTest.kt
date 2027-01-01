@@ -10,7 +10,7 @@ import org.junit.Test
 class ChatModePresetsTest {
     @Test fun presetsMirrorWebComposerModes() {
         assertEquals(listOf("image", "research", "site", "write", "analyze", "explore", "study"), ChatModePresets.all.map { it.id })
-        assertTrue(ChatModePresets.all.all { it.label.isNotBlank() && it.hint.isNotBlank() && it.example.isNotBlank() && it.instruction.isNotBlank() })
+        assertTrue(ChatModePresets.all.all { it.label.isNotBlank() && it.instruction.isNotBlank() })
         assertEquals(ChatModePresets.all.size, ChatModePresets.all.map { it.instruction }.toSet().size)
     }
 

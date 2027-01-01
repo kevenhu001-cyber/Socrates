@@ -259,6 +259,14 @@ export function useConversation({
         ? items.filter((item) => item.id !== connector.id)
         : [...items, connector],
     );
+  const replaceConnector = (previous: ComposeConnector, next: ComposeConnector) =>
+    setSelectedConnectors((items) =>
+      items.some((item) => item.id === next.id)
+        ? items
+        : items.map((item) => item.id === previous.id ? next : item),
+    );
+  const removeConnector = (connector: ComposeConnector) =>
+    setSelectedConnectors((items) => items.filter((item) => item.id !== connector.id));
   const [retryNotice, setRetryNotice] = useState<{ attempt: number; maxAttempts: number } | null>(
     null,
   );
@@ -1300,6 +1308,8 @@ export function useConversation({
     switchVariant,
     selectedConnectors,
     toggleConnector,
+    replaceConnector,
+    removeConnector,
     branchAt,
     deleteMessage,
     saveFeedback,
