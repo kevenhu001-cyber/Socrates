@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate';
 
@@ -551,8 +552,17 @@ test('the first spreadsheet edit is saved even immediately after opening', async
   await expect.poll(() => writes).toBe(2);
   await expect(studio.getByLabel('Saved', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('gridcell', { name: 'Saved without Enter' })).toBeVisible();
+  const savedCell = page.getByRole('gridcell', { name: 'Saved without Enter' });
+  await expect(savedCell).toBeVisible();
   await expect(save).toBeDisabled();
+  await savedCell.dblclick();
+  await entry.fill('Download without Enter');
+  const download = page.waitForEvent('download');
+  await studio.getByRole('button', { name: 'XLSX', exact: true }).click();
+  const exported = unzipSync(readFileSync(await (await download).path()));
+  expect(strFromU8(exported['xl/worksheets/sheet1.xml'])).toContain('Download without Enter');
+  expect(writes).toBe(2);
+  await expect(save).toBeEnabled();
 });
 
 test('spreadsheet edits retain original formulas, formatting and parts', async ({ page }) => {
@@ -804,4 +814,23 @@ test('conversation PDF fills the screen and keeps the reading start on resize', 
   await expect.poll(() => reader.evaluate((node) => node.scrollTop)).toBeLessThan(2);
   expect(await visibleInk()).toBeGreaterThan(100);
   expect(errors).toEqual([]);
+});
+
+test('invalid workbook can still download its original bytes', async ({ page }) => {
+  await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
+  const file = { id: 'xlsx-1', name: 'budget.xlsx', mimeType: XLSX_MIME, kind: 'document', size: 25 };
+  const invalid = Buffer.from('a broken workbook fixture');
+  await page.route('**/api/v2/studio/resolve/xlsx-1', (route) =>
+    route.fulfill({ json: { kind: 'file', file } }));
+  await page.route('**/api/v2/files/xlsx-1/raw', (route) =>
+    route.fulfill({ contentType: XLSX_MIME, body: invalid }));
+  await page.goto('/library/studio/xlsx-1');
+  const studio = page.locator('[data-studio-kind=office]');
+  await expect(studio.getByText('This workbook could not be parsed. Download the original file instead.')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await studio.getByRole('button', { name: 'XLSX', exact: true }).click();
+  const result = await download;
+  expect(result.suggestedFilename()).toBe('budget.xlsx');
+  expect(readFileSync(await result.path())).toEqual(invalid);
 });

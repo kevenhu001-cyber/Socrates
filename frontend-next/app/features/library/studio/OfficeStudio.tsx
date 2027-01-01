@@ -74,6 +74,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
   const hasChanges = dirty || pendingEdit;
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [downloadError, setDownloadError] = useState('');
   const [savedTick, setSavedTick] = useState(false);
   const editorRef = useRef<OfficeEditorHandle>(null);
   const readyAt = useRef(0);
@@ -166,21 +167,33 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
   }, [client, ext, file.id, file.mimeType, file.name, t]);
 
   const download = useCallback(async () => {
+    setDownloadError('');
+    const clean = !dirtyRef.current && !pendingEditRef.current;
     try {
-      editorRef.current?.commitPendingEdit?.();
-      const out = await editorRef.current?.save();
-      if (!out) return;
+      // A clean file can be downloaded without a working renderer. Reuse
+      // its loaded source, or fetch the persisted bytes after a save.
+      let out: Uint8Array | null | undefined;
+      if (clean) {
+        out = bytes && !savedTick ? bytes : await getOfficeFileBytes(file.id);
+      } else {
+        editorRef.current?.commitPendingEdit?.();
+        out = await editorRef.current?.save();
+      }
+      if (!out || (!clean && !out.byteLength)) throw new Error('Document unavailable');
       const blob = new Blob([out.buffer as ArrayBuffer], { type: file.mimeType });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
       anchor.download = (nameRef.current.trim() || 'document') + ext;
       anchor.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1_000);
     } catch {
-      /* empty-catch: intentional — download is best-effort */
+      // Never silently replace unsaved edits with a download of the old file.
+      setDownloadError(clean
+        ? t({ en: 'Could not download this file. Try again.', zh: '无法下载此文件，请重试。' })
+        : t({ en: 'Could not download the edited file. Save your changes and try again.', zh: '无法下载已编辑的文件。请保存修改后重试。' }));
     }
-  }, [ext, file.mimeType]);
+  }, [bytes, ext, file.id, file.mimeType, savedTick, t]);
 
   const askSocrates = useCallback(async () => {
     let text = '';
@@ -333,6 +346,11 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
       {saveError && (
         <Alert className={styles.notice} color="red" role="alert">
           {saveError}
+        </Alert>
+      )}
+      {downloadError && (
+        <Alert className={styles.notice} color="red" role="alert">
+          {downloadError}
         </Alert>
       )}
       {loadError && (
