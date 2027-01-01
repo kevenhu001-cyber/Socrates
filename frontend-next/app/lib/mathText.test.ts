@@ -246,4 +246,27 @@ $P(A|B)$ outside the table`;
       expect(() => katex.renderToString(formula.value!, { throwOnError: true })).not.toThrow();
     }
   });
+  it('preserves formulas in quoted tables without changing adjacent prose or quoted code', () => {
+    const table = String.raw`| Formula | Meaning |
+| --- | --- |
+| $P(A|B)$ | conditional probability |
+| $\left|x\right|$ | absolute value |`;
+    for (const prefix of ['> ', '> > ']) {
+      const quoted = table.split('\n').map(line => prefix + line).join('\n');
+      const code = prefix + '```md\n' + quoted + '\n' + prefix + '```';
+      const source = quoted + '\n\n' + code + '\n\n$P(A|B)$ outside the table';
+      const normalized = mathText(source);
+      expect(normalized).toContain(code);
+      expect(normalized).toContain('$P(A|B)$ outside the table');
+      const parsed = collect(parseMarkdown(source), 'table')[0]!;
+      expect(parsed.children).toHaveLength(3);
+      for (const row of parsed.children!) expect(row.children).toHaveLength(2);
+      const formulas = collect(parsed, 'inlineMath');
+      expect(formulas).toHaveLength(2);
+      for (const formula of formulas) {
+        expect(() => katex.renderToString(formula.value!, { throwOnError: true })).not.toThrow();
+      }
+    }
+  });
+
 });

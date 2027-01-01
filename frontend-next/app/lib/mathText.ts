@@ -141,6 +141,13 @@ function streamingTail(line: string, ranges: Array<readonly [number, number]> | 
   return line;
 }
 
+// A GFM table can be inside one or several blockquotes. Keep the quote
+// markers in the original line; only ignore them when recognizing the table.
+function tableContainer(line: string) {
+  const prefix = /^(?: {0,3}>[ \t]?)+/.exec(line)?.[0] ?? '';
+  return { depth: (prefix.match(/>/g) ?? []).length, content: line.slice(prefix.length) };
+}
+
 /** GFM delimiter rows look like `| --- | :-: |`; anything else is prose. */
 function isTableDelimiter(line: string) {
   if (/^(?: {4}|\t)/.test(line)) return false;
@@ -257,18 +264,25 @@ function prepareDisplayBlocks(prose: string, streaming: boolean) {
   const output: string[] = [];
   let display: { start: number; indent: string } | undefined;
   let table = false;
+  let tableDepth = 0;
   for (let index = 0; index < lines.length; index += 1) {
     let line = lines[index]!;
     const spanStart = inCodeSpan(codeRanges[index], 0);
     // GFM rows keep compact math inline: a display fence would end the table.
     let tableRow = false;
     if (!display) {
-      if (spanStart || /^(?: {4}|\t)/.test(line)) {
+      const current = tableContainer(line);
+      if (spanStart || /^(?: {4}|\t)/.test(current.content)) {
         table = false;
       } else {
-        const hasPipe = line.includes('|');
-        tableRow = table ? hasPipe : hasPipe && isTableDelimiter(lines[index + 1] ?? '');
+        const hasPipe = current.content.includes('|');
+        const next = tableContainer(lines[index + 1] ?? '');
+        tableRow = hasPipe && (
+          (table && tableDepth === current.depth) ||
+          (next.depth === current.depth && isTableDelimiter(next.content))
+        );
         table = tableRow;
+        tableDepth = current.depth;
       }
     }
     // Preserve list indentation added by normalizeMathDelimiters. The marker
