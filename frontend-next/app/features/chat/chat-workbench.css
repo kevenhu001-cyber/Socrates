@@ -444,3 +444,10 @@
     }
   }
 }
+
+/* Capture the backing tray separately from the live editor's named snapshot.
+   Its context rail follows the same home/dock motion without scaling text. */
+:global(html[data-chat-motion]) .footer[data-empty] .composerTray,
+:global(html[data-chat-motion^='layout']) .composerTray {
+  view-transition-name: chat-context-tray;
+}

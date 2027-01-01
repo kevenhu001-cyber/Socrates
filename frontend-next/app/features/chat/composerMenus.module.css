@@ -35,22 +35,17 @@
   display: flex;
   align-items: center;
   flex: 1;
-  gap: 0.5rem;
+  gap: 8px;
   min-width: 0;
 }
-.desktopToolsList .menuGroupLabel,
-.mobileToolsList .menuGroupLabel {
+.toolsMenu .menuGroupLabel {
   margin: 0;
-  padding: 8px 10px 2px;
+  padding: 5px 8px 4px;
   color: var(--muted);
   font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: normal;
   line-height: 1.4;
-}
-.desktopToolsList .menuGroupLabel:first-child,
-.mobileToolsList .menuGroupLabel:first-child {
-  padding-top: 2px;
 }
 .menuIcon {
   display: inline-grid;
@@ -64,22 +59,11 @@
   width: 18px;
   height: 18px;
 }
-.menuRowHint {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-inline-size: 48%;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .menuRowTitle {
-  flex: 1 1 auto;
+  flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
   font-weight: 400;
 }
 /* Two-line rows: title over a dimmed description, so each
@@ -330,45 +314,8 @@
 .modelIdentity > svg:last-child {
   color: var(--picker-muted);
 }
-@media (pointer: coarse) {
-  .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control-touch);
-  }
-}
-
 @media (max-width: 47.999em) {
-  .composerMenu.toolsMenu {
-    max-width: calc(100vw - 26px);
-  }
-  /* The phone menu spans the field. Hints yield to commands on narrow screens. */
-  .toolsMenu .mobileToolsList,
-  .toolsMenu .desktopToolsList {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    min-width: 0;
-  }
-  .toolsMenu
-    .mobileToolsList
-    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control-touch);
-  }
-  .toolsMenu .mobileToolsList .menuRow {
-    gap: 0.75rem;
-  }
-  .toolsMenu .mobileToolsList .menuIcon {
-    width: 20px;
-    height: 20px;
-    color: var(--foreground);
-  }
-  .toolsMenu .mobileToolsList .menuIcon svg {
-    width: 20px;
-    height: 20px;
-  }
-  .toolsMenu .mobileToolsList .menuRowTitle {
-    flex: 0 1 auto;
-    font-weight: 400;
-  }
+  .composerMenu.toolsMenu { max-width: calc(100vw - 26px); }
 }
 
 .slashMenu {
@@ -387,72 +334,6 @@
   animation: var(--sc-anim-enter) 200ms var(--ease-out) both;
 }
 
-/* Tools menu: compact desktop command surface / phone-width sheet. */
-.composerMenu.toolsMenu {
-  container: tools / inline-size;
-  max-height: min(var(--tool-menu-available, 64dvh), 30rem);
-  scrollbar-gutter: stable;
-  scrollbar-color: var(--border) transparent;
-  padding-block-end: 0.375rem;
-}
-@media (max-width: 47.999em) {
-  .composerMenu.toolsMenu {
-    max-height: min(var(--tool-menu-available, 60dvh), 27rem);
-  }
-}
-.composerMenu.toolsMenu :is([role='group'], [data-slot='menu-section']) {
-  inline-size: 100%;
-  min-inline-size: 0;
-}
-.composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-  inline-size: 100%;
-  padding-inline: 0.75rem;
-  border-radius: var(--radius-xl);
-}
-.composerMenu.toolsMenu :is([role='menuitemradio'], [role='menuitemcheckbox']) {
-  padding-inline-end: 2rem;
-}
-.composerMenu.toolsMenu [data-slot='label'] {
-  flex: 1;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-.composerMenu.toolsMenu .menuRow {
-  gap: 0.5rem;
-}
-.composerMenu.toolsMenu .menuRowTitle {
-  flex: 0 0 auto;
-  max-width: 80%;
-  font-weight: 400;
-}
-.composerMenu.toolsMenu .menuRowHint {
-  flex: 1 1 auto;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: 400;
-  line-height: 1.4286;
-}
-/* Compact phone commands are label-first. On desktop a short secondary
-   description survives unless the actual workbench leaves very little room. */
-.composerMenu.mobileToolsList .menuRowHint {
-  display: none;
-}
-.composerMenu.mobileToolsList .menuRowTitle {
-  flex: 0 1 auto;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-@container tools (max-width: 20rem) {
-  .toolsMenu .menuRowHint {
-    display: none;
-  }
-  .composerMenu.toolsMenu .menuRowTitle {
-    flex: 0 1 auto;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-
 .modelSettingsPanel[data-view='effort'] {
   padding: 0.5rem;
 }
@@ -463,8 +344,135 @@
   .modelSettingsPanel .effortGroup button {
     min-height: var(--sc-control-touch);
   }
-  .composerMenu.toolsMenu
-    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control-touch);
+}
+
+/* Extend the same tray along its actual width; HeroUI retains one real menu. */
+.toolsPopover {
+  container: composer-tools-tray / inline-size;
+  background: color-mix(in srgb, var(--foreground) 6%, var(--background));
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+    .toolsPopover { background: var(--sc-composer-sheen), color-mix(in srgb, var(--foreground) 6%, var(--background)); }
   }
 }
+.toolsPopover[data-placement^='bottom'] {
+  border-start-start-radius: 0; border-start-end-radius: 0;
+  transform-origin: top center;
+}
+.toolsPopover[data-placement^='top'] {
+  border-end-start-radius: 0; border-end-end-radius: 0;
+  transform-origin: bottom center;
+}
+/* A short, balanced command surface: attachment actions first, then a
+   regular grid of common actions. Advanced commands appear only on demand. */
+.composerMenu.toolsMenu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  align-items: start;
+  gap: 10px 18px;
+  padding: 10px 12px 12px;
+  scrollbar-gutter: auto;
+  scrollbar-color: var(--border) transparent;
+  max-height: min(var(--tool-menu-available, 70dvh), 35rem);
+}
+.composerMenu.toolsMenu > :is([role='group'], [data-slot='menu-section']) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 5px;
+  align-items: center;
+}
+.composerMenu.toolsMenu > :is([role='group'], [data-slot='menu-section']):first-child {
+  grid-template-columns: minmax(0, 1fr);
+}
+.composerMenu.toolsMenu > :is([role='group'], [data-slot='menu-section']):nth-child(3) {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--separator);
+  padding-block-start: 5px;
+}
+.composerMenu.toolsMenu .menuGroupLabel { grid-column: 1 / -1; }
+.composerMenu.toolsMenu :is([role='group'], [data-slot='menu-section']) {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.composerMenu.toolsMenu [data-slot='label'] {
+  flex: 1;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+  inline-size: 100%;
+  padding: 6px 9px;
+  min-block-size: 36px;
+  border-radius: 10px;
+}
+.composerMenu.toolsMenu :is([role='menuitemradio'], [role='menuitemcheckbox']) { padding-inline-end: 25px; }
+.composerMenu.toolsMenu [data-tool='more'] .menuRowTitle { flex: 0 1 auto; }
+.composerMenu.toolsMenu [data-tool='more'] .moreToolsChevron {
+  flex: none;
+  transition: transform var(--sc-motion-base) var(--ease-out-fluid);
+  color: var(--muted);
+}
+.composerMenu.toolsMenu [data-tool='more'][aria-expanded='true'] .moreToolsChevron { transform: rotate(180deg); }
+/* Only meaningful action families use chromatic glyphs. Text, panel and
+   selection stay neutral; no colorful button backplates or badges. */
+.toolsMenu {
+  --tool-image: #8056bd;
+  --tool-research: #167969;
+  --tool-writing: #ad6131;
+  --tool-study: #346db5;
+  --tool-canvas: #a45575;
+}
+:global(html[data-theme='dark']) .toolsMenu {
+  --tool-image: #bba0ef;
+  --tool-research: #69c6b1;
+  --tool-writing: #e6ab77;
+  --tool-study: #85b9f2;
+  --tool-canvas: #e2a0bc;
+}
+.toolsMenu [data-preset='image'] .menuIcon { color: var(--tool-image); }
+.toolsMenu [data-preset='research'] .menuIcon { color: var(--tool-research); }
+.toolsMenu [data-preset='write'] .menuIcon { color: var(--tool-writing); }
+.toolsMenu [data-preset='study'] .menuIcon,
+.toolsMenu [data-tool='exam'] .menuIcon { color: var(--tool-study); }
+.toolsMenu [data-tool='canvas'] .menuIcon { color: var(--tool-canvas); }
+@container composer-tools-tray (max-width: 38rem) {
+  .composerMenu.toolsMenu { display: flex; flex-direction: column; gap: 6px; }
+  .composerMenu.toolsMenu > :is([role='group'], [data-slot='menu-section']),
+  .composerMenu.toolsMenu > :is([role='group'], [data-slot='menu-section']):is(:first-child, :nth-child(3)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .composerMenu.toolsMenu { padding: 8px; gap: 5px; }
+  .composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+    min-block-size: var(--sc-control-touch);
+    padding-inline: 7px;
+  }
+  .composerMenu.toolsMenu :is([role='menuitemradio'], [role='menuitemcheckbox']) { padding-inline-end: 22px; }
+  .composerMenu.toolsMenu .menuRow { gap: 6px; }
+  .composerMenu.toolsMenu .menuIcon { inline-size: 18px; }
+}
+@media (forced-colors: active) {
+  .toolsMenu .menuIcon { color: currentColor !important; }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .toolsPopover[data-entering][data-placement^='bottom'] { animation: composer-tray-open-down 220ms var(--sc-composer-morph-ease) both; }
+  .toolsPopover[data-entering][data-placement^='top'] { animation: composer-tray-open-up 220ms var(--sc-composer-morph-ease) both; }
+}
+@keyframes composer-tray-open-down { from { clip-path: inset(0 0 98%); opacity: .2; } to { clip-path: inset(0); opacity: 1; } }
+@keyframes composer-tray-open-up { from { clip-path: inset(98% 0 0); opacity: .2; } to { clip-path: inset(0); opacity: 1; } }
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .toolsPopover[data-exiting][data-placement^='bottom'] {
+    animation: composer-tray-close-down 160ms var(--ease-out) both;
+  }
+  .toolsPopover[data-exiting][data-placement^='top'] {
+    animation: composer-tray-close-up 160ms var(--ease-out) both;
+  }
+}
+@keyframes composer-tray-close-down { from { clip-path: inset(0); opacity: 1; } to { clip-path: inset(0 0 98%); opacity: .15; } }
+@keyframes composer-tray-close-up { from { clip-path: inset(0); opacity: 1; } to { clip-path: inset(98% 0 0); opacity: .15; } }
+
+@media (prefers-reduced-motion: reduce) { .toolsMenu .moreToolsChevron { transition: none; } }

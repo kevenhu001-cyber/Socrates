@@ -6,7 +6,7 @@ import { SegmentedControl } from '../../ui/ChoiceControls';
 
 import { Select } from '@heroui/react/select';
 import { ListBox } from '@heroui/react/list-box';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useLanguage } from '../../lib/language';
 import { CheckIcon, ReloadIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
@@ -86,6 +86,11 @@ export function PreferenceSegments<T extends string>({
       onChange={onChange}
       size="md"
       className={styles.segments}
+      data-motion-track
+      style={{
+        '--segment-count': options.length,
+        '--segment-index': Math.max(0, options.findIndex((option) => option.value === value)),
+      } as CSSProperties}
     >
       {options.map((option) => (
         <SegmentedControl.Option key={option.value} value={option.value}>

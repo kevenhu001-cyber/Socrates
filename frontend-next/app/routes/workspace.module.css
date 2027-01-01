@@ -1312,12 +1312,12 @@ html[data-show-grid='true'] .main {
   .drawer .sectionHead .sectionActions .chromeButton {
     color: var(--foreground);
   }
-  .drawer .projectGroup > .recentLink {
+  .drawer .projectFolderRow > .recentLink {
     gap: 8px;
     margin-inline-end: 0;
     padding-inline-end: 10px;
   }
-  .drawer .projectGroup > .recentLink > svg {
+  .drawer .projectFolderRow > .recentLink > svg {
     width: 18px;
     height: 18px;
   }
@@ -2088,7 +2088,7 @@ html[data-show-grid='true'] .main {
     width: 14px;
     height: 14px;
   }
-  .rail .projectGroup > .recentLink {
+  .rail .projectFolderRow > .recentLink {
     gap: 8px;
     margin-inline-end: 0;
     padding-inline-end: var(--sc-side-pad);
@@ -2353,3 +2353,194 @@ html[data-show-grid='true'] .main {
     display: none;
   }
 }
+
+
+/* Reference-led navigation: named groups, a single command pair, and real
+   project disclosures rather than one undifferentiated list. */
+.navGroupLabel {
+  margin: 10px 10px 5px;
+  color: var(--sc-text-tertiary);
+  font-size: var(--text-xs);
+  line-height: 18px;
+  font-weight: 500;
+}
+.railCommands {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+}
+.rail .nav:not([data-collapsed]) .navRows .railCommands .newChat {
+  justify-content: center;
+  margin: 0;
+  padding-inline: 10px;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  font-weight: 500;
+}
+.rail .nav:not([data-collapsed]) .navRows .railCommands .newChat:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--foreground) 88%, var(--background));
+}
+.rail .nav:not([data-collapsed]) .navRows .railCommands .newChat .navRowBody {
+  justify-content: center;
+  gap: 6px;
+}
+.rail .nav:not([data-collapsed]) .navRows .railCommands [data-rail-search] {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--sc-row-fill);
+}
+.rail .nav:not([data-collapsed]) .navRows .railCommands [data-rail-search] .navRowBody > span {
+  display: none;
+}
+.rail .nav:not([data-collapsed]) .navRows .railCommands [data-rail-search] .navRowBody {
+  flex: none;
+}
+.nav[data-collapsed] .railCommands {
+  grid-template-columns: 1fr;
+  gap: 1px;
+}
+
+.projectFolderRow {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  border-radius: var(--radius-lg);
+}
+.projectFolderRow:is(:has(> [aria-current='page']), [data-contained-current]) {
+  background: var(--default-hover);
+}
+.projectFolderRow > .recentLink {
+  margin-inline-end: 0;
+  padding-inline-end: 0;
+  background: transparent;
+}
+.projectFolderRow > .recentLink[aria-current='page'] {
+  background: transparent;
+  color: var(--foreground);
+  font-weight: 500;
+}
+.projectDisclosure {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.projectDisclosure:is(:hover, :focus-visible) {
+  color: var(--foreground);
+  background: var(--fill-hover);
+}
+.projectDisclosure:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.projectDisclosure > svg {
+  transition: transform 180ms var(--ease-out-fluid);
+}
+.projectDisclosure[aria-expanded='false'] > svg {
+  transform: rotate(-90deg);
+}
+.projectChats[hidden] {
+  display: none;
+}
+.projectChats {
+  position: relative;
+}
+.projectChats::before {
+  content: '';
+  position: absolute;
+  inset-block: 5px;
+  inset-inline-start: 18px;
+  inline-size: 1px;
+  background: var(--separator);
+  pointer-events: none;
+}
+.rail .sectionLabel > svg {
+  opacity: 1;
+}
+.sectionLabel {
+  cursor: pointer;
+}
+
+.phoneCommandDock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 8px 14px 2px;
+  background: color-mix(in srgb, var(--background) 84%, transparent);
+}
+@supports (backdrop-filter: blur(18px)) {
+  .phoneCommandDock {
+    backdrop-filter: blur(18px);
+  }
+}
+.nav .phoneCommandDock .newChat {
+  gap: 8px;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: var(--sc-control-touch);
+  margin: 0;
+  padding-inline: 18px;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+.nav .phoneCommandDock .newChat:is(:hover, :focus-visible, :active) {
+  background: color-mix(in srgb, var(--foreground) 88%, var(--background));
+}
+.phoneCommandDock .dockSearch {
+  border-radius: 50%;
+  inline-size: var(--sc-control-touch);
+  block-size: var(--sc-control-touch);
+  background: var(--surface-secondary);
+}
+@media (max-width: 47.999em) {
+  .phoneDirectory .navGroupLabel {
+    margin-block: 2px 3px;
+  }
+  .drawer .navScroll > .phoneDirectory + .recents {
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+  .drawer .projectFolderRow > .recentLink {
+    margin-inline-end: 0;
+    padding-inline-end: 0;
+  }
+  .drawer .projectFolderRow > .recentLink > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .drawer .navFooter::before {
+    content: none;
+  }
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .projectDisclosure {
+    inline-size: var(--sc-control-touch);
+    block-size: var(--sc-control-touch);
+  }
+  .rail .nav:not([data-collapsed]) .navRows .railCommands [data-rail-search] {
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .projectDisclosure > svg { transition: none; }
+}
+/* The inverse command dock uses the button ink for the glyph as well. */
+.nav .phoneCommandDock .newChat > svg { color: inherit; }

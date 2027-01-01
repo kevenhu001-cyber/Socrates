@@ -69,9 +69,17 @@ for prominent standalone actions. Text commands, icon commands and detached
 segments share a full pill radius. Preserve 44px minimum touch targets on
 mobile and coarse pointers without enlarging the glyphs. Selection
 uses complete neutral pills (HeroUI detached toggle groups), not adjacent
-square fills or accent-colored borders. The tools picker keeps its usual
-actions and anchor: a compact panel up to 384px on desktop and composer width
-on phones. All rows share a full-width hit area and matching icon alignment.
+square fills or accent-colored borders. The composer owns one neutral backing
+tray with a raised glass editor and a real connected-app entry. Its
+tool picker extends from the same measured seam at full tray width, organized
+in balanced groups (attachments, common create/learn actions, optional more tools).
+The common commands form an equal desktop/phone grid with 44px touch targets on
+phones. The context rail is the single app entry when visible;
+compact chat retains it in the menu. Prompt templates are a lower-frequency
+command under More, never a permanent trailing entry. Selected functional
+glyphs use restrained semantic tints, not decorative color across labels or
+backgrounds. Low-frequency commands are disclosed on demand; only short
+workbenches require bounded internal scrolling.
 
 ## Composition
 

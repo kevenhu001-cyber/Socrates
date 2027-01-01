@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { SourceCardView } from '@socrates/core/toolCardModel';
 import { Drawer } from '../../ui/Drawer';
 import { Popover } from '../../ui/Popover';
-import { ArrowUpRightIcon, GlobeIcon } from '../../ui/icons';
+import { ArrowUpRightIcon, ChevronRightIcon, GlobeIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import styles from './chat.module.css';
 
@@ -84,13 +84,13 @@ function SourceFaviconStack({ pages }: Readonly<{ pages: LinkedSource[] }>) {
   );
 }
 
-function SourceList({ sources }: Readonly<{ sources: LinkedSource[] }>) {
+function SourceList({ sources, preview = false }: Readonly<{ sources: LinkedSource[]; preview?: boolean }>) {
   const listId = useId();
   return (
-    <ul className={styles.sourceList}>
+    <ul className={preview ? `${styles.sourceList} ${styles.sourcePreviewList}` : styles.sourceList}>
       {sources.map((source, index) => {
         const fullLabel = `${source.title} — ${source.host}`;
-        const description = source.snippet ? `${listId}-${index}` : undefined;
+        const description = !preview && source.snippet ? `${listId}-${index}` : undefined;
         return (
           <li key={source.url}>
             <a
@@ -106,7 +106,7 @@ function SourceList({ sources }: Readonly<{ sources: LinkedSource[] }>) {
               <span className={styles.sourceCopy}>
                 <span className={styles.sourceTitle}>{source.title}</span>
                 {source.host !== source.title && <span className={styles.sourceHost}>{source.host}</span>}
-                {source.snippet && <span id={description} className={styles.sourceSnippet}>{source.snippet}</span>}
+                {!preview && source.snippet && <span id={description} className={styles.sourceSnippet}>{source.snippet}</span>}
               </span>
               <ArrowUpRightIcon size={16} aria-hidden />
             </a>
@@ -144,12 +144,15 @@ export function ResponseSources({
   origin,
   setOrigin,
   compact = false,
+  inline = false,
 }: Readonly<{
   pages: LinkedSource[];
   origin: SourcesOrigin;
   setOrigin: (origin: SourcesOrigin) => void;
   /** Use an icon and count in the reply action bar. */
   compact?: boolean;
+  /** Show the cited-first compact reading strip with one complete-source control. */
+  inline?: boolean;
 }>) {
   const t = useLanguage();
   const phone = useMediaQuery('(max-width: 47.999em)');
@@ -193,15 +196,17 @@ export function ResponseSources({
       size="sm"
       className={styles.responseSourcesTrigger}
       aria-label={count}
-      onPress={panelMode ? () => setOrigin('trigger') : undefined}
+      onPress={() => setOrigin(origin === null ? 'trigger' : null)}
       aria-expanded={origin !== null}
     >
       <SourceFaviconStack pages={pages} />
-      <span aria-hidden>{compact ? pages.length : count}</span>
+      <span aria-hidden>
+        {inline ? t({ en: pages.length === 1 ? 'Details' : `All ${pages.length}`, zh: pages.length === 1 ? '详情' : `全部 ${pages.length} 个` }) : compact ? pages.length : count}
+      </span>
+      {inline && <ChevronRightIcon size={14} aria-hidden />}
     </HeroButton>
   );
-  if (panelMode)
-    return (
+  const sourceControl = panelMode ? (
       <>
         {sourceButton}
         <Drawer
@@ -215,8 +220,7 @@ export function ResponseSources({
           <SourceBrowser pages={pages} drawer />
         </Drawer>
       </>
-    );
-  return (
+    ) : (
     <Popover
       position="top-end"
       opened={origin !== null}
@@ -234,5 +238,22 @@ export function ResponseSources({
         <SourceBrowser pages={pages} />
       </Popover.Dropdown>
     </Popover>
+  );
+  if (!inline) return sourceControl;
+  const cited = pages.filter((page) => page.cited);
+  const preview = (cited.length ? cited : pages).slice(0, phone ? 2 : 4);
+  const heading = cited.length
+    ? t({ en: 'Cited sources', zh: '正文引用' })
+    : t({ en: 'Sources', zh: '来源' });
+  return (
+    <section className={styles.sourcePreview} aria-label={t({ en: 'Response sources preview', zh: '回答来源预览' })} data-source-preview>
+      <div className={styles.sourcePreviewHeader}>
+        <span aria-hidden>{heading}</span>
+        {sourceControl}
+      </div>
+      <div inert={origin !== null || undefined} aria-hidden={origin !== null || undefined}>
+        <SourceList sources={preview} preview />
+      </div>
+    </section>
   );
 }

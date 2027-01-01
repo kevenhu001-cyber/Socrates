@@ -1,5 +1,4 @@
 import { buttonVariants } from '@heroui/styles';
-import { Kbd } from '@heroui/react/kbd';
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Button as HeroButton } from '@heroui/react/button';
 import { Link as HeroLink } from '@heroui/react/link';
@@ -97,6 +96,8 @@ import { TemplatesManager, useSlashTemplates } from './composerTools';
 import { ResearchTimeline } from './ResearchExperience';
 import { RESEARCH_MODE } from './researchMode';
 import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
+import { CONNECTORS_QUERY_KEY, fetchConnectors } from '../plugins/api';
+import { dedupeConnectors, hasChatActions, isConnected } from '../plugins/utils';
 import { useConversation, type QueuedPrompt } from './useConversation';
 import { useSendAnchor } from './useSendAnchor';
 import { useIncognito } from './incognito';
@@ -1661,6 +1662,47 @@ function ComposerSendControls({
   );
 }
 
+/** One exposed tray beneath the unchanged glass writing surface. The marks
+ * come from real connected, chat-capable apps; the entry never claims an app
+ * is connected before the query succeeds, or changes app permissions. */
+function ComposerTrayRail({ userId, incognito, onOpenConnectors, t }: Readonly<{
+  userId?: string;
+  incognito: boolean;
+  onOpenConnectors: () => void;
+  t: Translate;
+}>) {
+  const connectors = useQuery({
+    queryKey: CONNECTORS_QUERY_KEY,
+    queryFn: fetchConnectors,
+    enabled: Boolean(userId) && !incognito,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const connected = dedupeConnectors(
+    Boolean(userId) && connectors.isSuccess && Array.isArray(connectors.data?.connectors) ? connectors.data.connectors : [],
+  ).filter(isConnected).filter(hasChatActions).slice(0, 3);
+  return (
+    <div className={styles.composerTrayRail} data-composer-tray-rail>
+      <HeroButton
+        type="button"
+        variant="ghost"
+        size="sm"
+        className={styles.composerTrayEntry}
+        aria-label={t({ en: 'Open connected apps', zh: '打开已连接的应用' })}
+        onPress={onOpenConnectors}
+      >
+        <span className={styles.composerTrayMarks} aria-hidden="true">
+          {connected.length ? connected.map(({ id }) => <ConnectorIcon key={id} id={id} />) : <PluginsIcon size={17} />}
+        </span>
+        <span className={styles.composerTrayLabel}>
+          {connected.length ? t({ en: 'Connected apps', zh: '已连接的应用' }) : t({ en: 'Connect apps', zh: '连接应用' })}
+        </span>
+        <ChevronDownIcon size={13} aria-hidden />
+      </HeroButton>
+    </div>
+  );
+}
+
 function ConversationComposer({
   disabled,
   modelLoadFailure,
@@ -1892,6 +1934,8 @@ function ConversationComposer({
   const setDirective = useChatOptions((state) => state.setDirective);
   const [templatesOpened, templatesDisclosure] = useDisclosure(false);
   const [connectorsOpened, connectorsDisclosure] = useDisclosure(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [toolsSide, setToolsSide] = useState<'top' | 'bottom'>('bottom');
   const slash = useSlashTemplates(slashQuery, {
     onPick: (template) => {
       setComposerText(root.current, template.body);
@@ -1973,7 +2017,14 @@ function ConversationComposer({
           addLibraryFile={addLibraryFile}
         />
       )}
-      <div>
+      <div
+        className={styles.composerTray}
+        data-composer-tray
+        data-home={home || undefined}
+        data-incognito={incognito || undefined}
+        data-tools-open={toolsOpen || undefined}
+        data-tools-side={toolsSide}
+      >
         <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
           <ComposerPrimitive.Root
             className={styles.composer}
@@ -2004,6 +2055,10 @@ function ConversationComposer({
               userId={userId}
               examContext={examContext}
               incognito={incognito}
+              toolsOpen={toolsOpen}
+              hasContextRail={!incognito && (!mobile || home) && !expandedComposer}
+              onToolsOpenChange={setToolsOpen}
+              onToolsSideChange={setToolsSide}
               onOpenConnectors={connectorsDisclosure.open}
               onOpenTemplates={templatesDisclosure.open}
               onOpenCanvas={onOpenCanvas}
@@ -2157,6 +2212,14 @@ function ConversationComposer({
           />
           </ComposerPrimitive.Root>
         </ComposerPrimitive.AttachmentDropzone>
+        {!incognito && (
+          <ComposerTrayRail
+            userId={userId}
+            incognito={incognito}
+            onOpenConnectors={connectorsDisclosure.open}
+            t={t}
+          />
+        )}
       </div>
       <ComposerStarterExample
         starter={starter}
@@ -2314,6 +2377,10 @@ function AttachmentMenu({
   userId,
   examContext,
   incognito,
+  toolsOpen,
+  hasContextRail,
+  onToolsOpenChange,
+  onToolsSideChange,
   onOpenTemplates,
   onOpenConnectors,
   onOpenCanvas,
@@ -2323,6 +2390,10 @@ function AttachmentMenu({
   userId?: string;
   examContext?: ExamContext;
   incognito: boolean;
+  toolsOpen: boolean;
+  hasContextRail: boolean;
+  onToolsOpenChange: (open: boolean) => void;
+  onToolsSideChange: (side: 'top' | 'bottom') => void;
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
   onWorkspace: () => void;
@@ -2336,7 +2407,11 @@ function AttachmentMenu({
   const aui = useAui();
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [moreTools, setMoreTools] = useState(false);
+  const setToolsOpen = (next: boolean) => {
+    if (!next) setMoreTools(false);
+    onToolsOpenChange(next);
+  };
   const modeCloseTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(modeCloseTimer.current), []);
   const [placement, setPlacement] = useState<{
@@ -2346,15 +2421,18 @@ function AttachmentMenu({
   }>();
   const measureMenuAnchor = useCallback(() => {
     const trigger = toolsTrigger.current;
-    const composer = trigger?.closest('[data-composer-root]');
+    const composer = trigger?.closest('[data-composer-tray]');
     if (!trigger || !composer) return;
     const button = trigger.getBoundingClientRect();
     const field = composer.getBoundingClientRect();
-    const width = mobile ? field.width : Math.min(field.width, 384);
+    // The real menu is a full-width extension of the tray, not a detached
+    // narrow popup. Choose the side with usable space and share its seam.
+    const width = field.width;
     const spaceBelow = document.documentElement.clientHeight - field.bottom;
-    const openBelow = !mobile && (spaceBelow >= 160 || spaceBelow >= field.top);
+    const openBelow = !mobile && (spaceBelow >= 240 || spaceBelow >= field.top);
     const position = openBelow ? 'bottom-start' : 'top-start';
-    const mainAxis = (openBelow ? field.bottom - button.bottom : button.top - field.top) + 4;
+    onToolsSideChange(openBelow ? 'bottom' : 'top');
+    const mainAxis = openBelow ? field.bottom - button.bottom : button.top - field.top;
     const crossAxis = field.left - button.left;
     const padding = mobile ? 24 : 12;
     const available = Math.max(
@@ -2372,9 +2450,9 @@ function AttachmentMenu({
         ? previous
         : { position, offset: { mainAxis, crossAxis }, width },
     );
-  }, [mobile]);
+  }, [mobile, onToolsSideChange]);
   useLayoutEffect(() => {
-    const composer = toolsTrigger.current?.closest('[data-composer-root]');
+    const composer = toolsTrigger.current?.closest('[data-composer-tray]');
     if (!toolsOpen || !composer) return undefined;
     measureMenuAnchor();
     const observer = new ResizeObserver(measureMenuAnchor);
@@ -2423,8 +2501,6 @@ function AttachmentMenu({
     ],
     [],
   );
-  const uploadShortcut =
-    typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent) ? '⌘U' : 'Ctrl+U';
   const menuRow = (icon: ReactNode, label: string, hint?: string, trailing?: ReactNode) => (
     <span className={menuStyles.menuRow}>
       <span className={menuStyles.menuIcon} aria-hidden="true">
@@ -2433,7 +2509,6 @@ function AttachmentMenu({
       <span className={menuStyles.menuRowTitle} title={hint}>
         {label}
       </span>
-      {hint && <span className={menuStyles.menuRowHint}>{hint}</span>}
       {trailing}
     </span>
   );
@@ -2611,7 +2686,9 @@ function AttachmentMenu({
             {/* The trigger wears the picked mode's glyph, as the reference
                 tools button does, so the active mode stays visible on the
                 composer after the menu has closed. */}
-            {activePreset ? <activePreset.Icon size={20} /> : <ComposerPlusIcon size={20} />}
+            <span className={styles.composerToolGlyph} data-open={toolsOpen || undefined}>
+              {activePreset ? <activePreset.Icon size={20} /> : <ComposerPlusIcon size={20} />}
+            </span>
           </HeroButton>
         </Menu.Target>
         <Menu.Dropdown
@@ -2620,9 +2697,7 @@ function AttachmentMenu({
           inert={!toolsOpen}
           data-composer-popup
           aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
-          menuClassName={`${menuStyles.composerMenu} ${menuStyles.toolsMenu} ${
-            mobile ? menuStyles.mobileToolsList : menuStyles.desktopToolsList
-          }`}
+          menuClassName={`${menuStyles.composerMenu} ${menuStyles.toolsMenu}`}
         >
           <Menu.Label className={menuStyles.menuGroupLabel}>
             {t({ en: 'Add to chat', zh: '添加到对话' })}
@@ -2640,37 +2715,50 @@ function AttachmentMenu({
               </Menu.Item>
             </>
           ) : (
-            <Menu.Item disabled={incognito} onClick={openFilePicker}>
+            <Menu.Item disabled={incognito} onClick={openFilePicker} aria-keyshortcuts="Control+U Meta+U">
               {menuRow(
                 <PaperclipIcon size={20} />,
                 t({ en: 'Add photos and files', zh: '添加照片和文件' }),
-                undefined,
-                <Kbd className={styles.menuKbd}>
-                  <Kbd.Content>{uploadShortcut}</Kbd.Content>
-                </Kbd>,
               )}
             </Menu.Item>
           )}
           {libraryItem}
-          {connectedAppsItem}
+          {!hasContextRail && connectedAppsItem}
           <Menu.Label className={menuStyles.menuGroupLabel}>
-            {t({ en: 'Modes', zh: '回答模式' })}
+            {t({ en: 'Create and learn', zh: '创作与学习' })}
           </Menu.Label>
           {preset('image')}
           {preset('research')}
           {preset('write')}
-          {preset('site')}
           {preset('study')}
-          {preset('analyze')}
-          {preset('explore')}
-          <Menu.Label className={menuStyles.menuGroupLabel}>
-            {t({ en: 'Tools', zh: '工具' })}
-          </Menu.Label>
-          {workProjectItem}
           {canvasItem}
-          {practiceExamItem}
-          {workspaceItem}
-          {templatesItem}
+          <Menu.Item
+            data-tool="more"
+            closeMenuOnClick={false}
+            aria-expanded={moreTools}
+            onClick={() => setMoreTools((previous) => !previous)}
+          >
+            {menuRow(
+              <MoreAppsIcon size={20} />,
+              moreTools ? t({ en: 'Fewer tools', zh: '收起更多' }) : t({ en: 'More tools', zh: '更多功能' }),
+              undefined,
+              <ChevronDownIcon className={menuStyles.moreToolsChevron} size={14} />,
+            )}
+          </Menu.Item>
+          {moreTools && (
+            <>
+              <Menu.Label className={menuStyles.menuGroupLabel}>
+                {t({ en: 'More tools', zh: '更多功能' })}
+              </Menu.Label>
+              {preset('site')}
+              {preset('analyze')}
+              {preset('explore')}
+              {workProjectItem}
+              {practiceExamItem}
+              {workspaceItem}
+              {templatesItem}
+            </>
+          )}
         </Menu.Dropdown>
       </Menu>
       <AttachmentLibraryPicker

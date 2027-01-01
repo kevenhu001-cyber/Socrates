@@ -1154,6 +1154,76 @@
   overflow: hidden;
   line-height: 1.5;
 }
+/* A small cited-first evidence strip in the answer itself, not a second bibliography.
+   All sources and snippets still open from the original source control. */
+.sourcePreview {
+  min-inline-size: 0;
+  margin-block: 1.125rem 0.25rem;
+  max-inline-size: 100%;
+}
+.sourcePreviewHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 0.25rem;
+  color: var(--sc-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.sourcePreviewHeader .responseSourcesTrigger {
+  flex: none;
+  gap: 0.375rem;
+  padding-inline: 0.625rem;
+}
+.sourcePreviewList {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 0.375rem;
+}
+.sourcePreview:has(.sourcePreviewList > li:only-child) {
+  max-inline-size: 24rem;
+}
+.sourcePreviewList .sourceLink {
+  min-block-size: 3.25rem;
+  align-items: center;
+  padding: 0.625rem 0.75rem;
+  background: var(--sc-row-fill);
+  border-radius: var(--radius-xl);
+}
+.sourcePreviewList .siteMark {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin: 0;
+  border-radius: var(--radius-md);
+}
+.sourcePreviewList .siteMark img {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.sourcePreviewList .sourceTitle {
+  -webkit-line-clamp: 1;
+  overflow-wrap: anywhere;
+}
+.sourcePreviewList .sourceHost {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-inline-size: 100%;
+}
+@media (hover: hover) {
+  .sourcePreviewList .sourceLink:hover {
+    background: var(--sc-row-fill-hover);
+  }
+}
+@media (forced-colors: active) {
+  .sourcePreviewList .sourceLink {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+  .sourcePreviewList .sourceLink:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
 .sourceLink:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;

@@ -989,3 +989,55 @@
     transition: none;
   }
 }
+
+/* The settings choice stays a native segmented group. One inset material
+   surface moves between equal cells while keyboard selection and focus
+   remain on the actual HeroUI buttons. */
+.segments[data-motion-track] {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--segment-count), minmax(0, 1fr));
+  gap: 0;
+  isolation: isolate;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--surface-secondary);
+}
+.segments[data-motion-track]::before {
+  content: '';
+  position: absolute;
+  inset-block: 3px;
+  inset-inline-start: 3px;
+  inline-size: calc((100% - 6px) / var(--segment-count));
+  transform: translateX(calc(100% * var(--segment-index)));
+  border-radius: 11px;
+  background: var(--segment, var(--surface));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  z-index: -1;
+  pointer-events: none;
+  transition: transform 220ms var(--ease-out-fluid);
+}
+.segments[data-motion-track]:dir(rtl)::before {
+  transform: translateX(calc(-100% * var(--segment-index)));
+}
+.segments[data-motion-track] button {
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+  padding-inline: 8px;
+  --toggle-button-bg: transparent;
+  --toggle-button-bg-selected: transparent;
+  --toggle-button-bg-selected-hover: transparent;
+  --toggle-button-bg-selected-pressed: transparent;
+}
+.segments[data-motion-track] button[data-selected='true'] {
+  background: transparent;
+  color: var(--foreground);
+}
+@media (prefers-reduced-motion: reduce) {
+  .segments[data-motion-track]::before { transition: none; }
+}
+@media (forced-colors: active) {
+  .segments[data-motion-track]::before { display: none; }
+  .segments[data-motion-track] button[data-selected='true'] { outline: 1px solid Highlight; }
+}

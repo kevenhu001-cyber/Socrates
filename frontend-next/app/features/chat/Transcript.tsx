@@ -43,7 +43,6 @@ import { Modal } from '../../ui/Modal';
 import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
 import { api } from '../../lib/api';
-import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
   AlertIcon,
@@ -1316,11 +1315,13 @@ function batchHeading(tools: WorkRow[], t: Translate) {
 function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
   const [viewed] = useViewedImages([row.fileId]);
   const panel = workPanel(row, viewed);
+  const repeatsCaption = row.caption && row.detail && row.state !== 'error' &&
+    row.title.toLocaleLowerCase().endsWith(row.detail.toLocaleLowerCase());
   const title = (
     <span className={activityStyles.runStepTitle}>
       <span className={activityStyles.runStepLabel}>
         <bdi>{row.title}</bdi>
-        {row.detail && (
+        {row.detail && !repeatsCaption && (
           <>
             {' '}
             <bdi className={activityStyles.runStepTarget}>{row.detail}</bdi>
@@ -1338,7 +1339,9 @@ function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
   return (
     <li className={activityStyles.runStep} data-state={row.state}>
       <span className={activityStyles.runStepIcon} aria-hidden>
-        <WorkIcon row={row} />
+        <span className={activityStyles.runStatusMark}>
+          {row.state === 'done' ? <CheckIcon size={12} /> : <WorkIcon row={row} />}
+        </span>
       </span>
       <div className={activityStyles.runStepText}>
         {panel ? (
@@ -1965,49 +1968,30 @@ const EditOriginContext = createContext<{
 function MessageMoreMenu({
   id,
   assistant,
-  canRegenerate,
-  retry,
   actions,
   reExplainLabel,
   branchLabel,
   deleteLabel,
-  rating,
   reading,
   speechLabel,
   onReadAloud,
   onOpen,
-  directActions,
   t,
 }: Readonly<{
   id: string;
   assistant: boolean;
-  canRegenerate: boolean;
-  retry: string;
   actions: MessageActionHandlers | null | undefined;
   reExplainLabel: string;
   branchLabel: string;
   deleteLabel: string;
-  rating?: ReturnType<typeof useMessageRating>;
   reading: boolean;
   speechLabel: string;
   onReadAloud: () => void;
   onOpen: () => void;
-  directActions: boolean;
   t: Translate;
 }>) {
   const more = t({ en: 'More actions', zh: '更多操作' });
-  const aui = useAui();
-  const reloadDisabled = useAuiState(
-    (s) => s.thread.isRunning || s.thread.isDisabled || s.thread.voice !== undefined || !s.thread.capabilities.reload,
-  );
   const items = [
-    canRegenerate && !directActions && (
-      <Dropdown.Item key="regenerate" id="regenerate" isDisabled={reloadDisabled}
-        onAction={() => aui.message.reload()} data-menu-item>
-        <ReloadIcon size={16} />
-        <Label>{retry}</Label>
-      </Dropdown.Item>
-    ),
     assistant && actions?.reExplain && (
       <Dropdown.Item key="explain" id="explain" onAction={() => actions.reExplain?.(id)} data-menu-item>
         <BulbIcon size={16} />
@@ -2025,26 +2009,6 @@ function MessageMoreMenu({
         <BranchIcon size={16} />
         <Label>{branchLabel}</Label>
       </Dropdown.Item>
-    ),
-    rating && !directActions && <Separator key="feedback-separator" />,
-    rating && !directActions && (
-      <Dropdown.Section
-        key="feedback"
-        aria-label={t({ en: 'Feedback', zh: '反馈' })}
-        selectionMode="single"
-        selectedKeys={rating.accepted === 'none' ? [] : [rating.accepted]}
-      >
-        <Dropdown.Item id="up" isDisabled={rating.pending} shouldCloseOnSelect onAction={() => void rating.vote('up')} data-menu-item>
-          <ThumbsUpIcon size={16} />
-          <Label>{rating.accepted === 'up' ? t({ en: 'Remove positive feedback', zh: '撤回有用评价' }) : t({ en: 'Helpful', zh: '有用' })}</Label>
-          <Dropdown.ItemIndicator />
-        </Dropdown.Item>
-        <Dropdown.Item id="down" isDisabled={rating.pending} shouldCloseOnSelect onAction={() => void rating.vote('down')} data-menu-item>
-          <ThumbsDownIcon size={16} />
-          <Label>{rating.accepted === 'down' ? t({ en: 'Remove negative feedback', zh: '撤回负面评价' }) : t({ en: 'Not helpful', zh: '没帮助' })}</Label>
-          <Dropdown.ItemIndicator />
-        </Dropdown.Item>
-      </Dropdown.Section>
     ),
     actions?.remove && <Separator key="delete-separator" />,
     actions?.remove && (
@@ -2110,13 +2074,11 @@ function MessageActions({
   const retryUnsafe = useAuiState((s) => s.message.metadata.custom?.retryUnsafe === true);
   const [sourcesOrigin, setSourcesOrigin] = useState<SourcesOrigin>(null);
   const hasResponseSources = assistant && responsePages.length > 0;
+  const inlineSources = hasResponseSources && Boolean(text.trim());
   const speech = useReadAloud(text);
   const incognito = useIncognito((state) => state.on);
   const rating = useMessageRating(id, actions?.saveFeedback);
   const { copy, status } = useCopyFeedback();
-  const touchActions = useMediaQuery('(max-width: 47.999em), (pointer: coarse)', undefined, {
-    getInitialValueInEffect: false,
-  });
   const aui = useAui();
   const reloadDisabled = useAuiState(
     (s) =>
@@ -2140,12 +2102,7 @@ function MessageActions({
   const canRegenerate = assistant && !recovery && !retryUnsafe && (!incognito || lastInThread);
   const hasMenu = assistant
     ? Boolean(
-        (!touchActions && canRegenerate) ||
-          actions?.branch ||
-          actions?.reExplain ||
-          actions?.remove ||
-          (!touchActions && showRating) ||
-          canReadFromMenu,
+        actions?.branch || actions?.reExplain || actions?.remove || canReadFromMenu,
       )
     : Boolean(actions?.remove);
   const retry = lastInThread
@@ -2176,22 +2133,22 @@ function MessageActions({
     <MessageMoreMenu
       id={id}
       assistant={assistant}
-      canRegenerate={canRegenerate}
-      retry={retry}
       actions={actions}
       reExplainLabel={reExplainLabel}
       branchLabel={branchLabel}
       deleteLabel={deleteLabel}
-      rating={showRating ? rating : undefined}
       reading={canReadFromMenu}
       speechLabel={speech.label}
       onReadAloud={speech.toggle}
       onOpen={() => setSourcesOrigin(null)}
-      directActions={touchActions}
       t={t}
     />
   );
   return (
+    <>
+    {inlineSources && (
+      <ResponseSources pages={responsePages} origin={sourcesOrigin} setOrigin={setSourcesOrigin} inline />
+    )}
     <ActionBarPrimitive.Root
       {...bar}
       data-speaking={speech.playing || undefined}
@@ -2231,7 +2188,7 @@ function MessageActions({
           <span className="sr-only">{status === 'idle' ? '' : copyLabel}</span>
         </output>
       )}
-      {assistant && touchActions && showRating && (
+      {assistant && showRating && (
         <>
           <TurnActionButton
             aria-label={helpful}
@@ -2251,7 +2208,7 @@ function MessageActions({
           </TurnActionButton>
         </>
       )}
-      {assistant && touchActions && canRegenerate && (
+      {assistant && canRegenerate && (
         <TurnActionButton
           aria-label={retry}
           isDisabled={reloadDisabled}
@@ -2285,7 +2242,7 @@ function MessageActions({
           <StopReadingIcon size={18} data-no-autosize />
         </TurnActionButton>
       )}
-      {hasResponseSources && (
+      {hasResponseSources && !inlineSources && (
         <ResponseSources
           pages={responsePages}
           origin={sourcesOrigin}
@@ -2300,6 +2257,7 @@ function MessageActions({
         </span>
       )}
     </ActionBarPrimitive.Root>
+    </>
   );
 }
 
@@ -2843,6 +2801,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
             pages={responsePages}
             origin={sharedOrigin}
             setOrigin={setSharedOrigin}
+            inline={Boolean(text.trim())}
           />
         )}
         {!readOnly && (

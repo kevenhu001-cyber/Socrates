@@ -459,6 +459,15 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(composer).toBeVisible();
   const form = page.locator('[data-composer-root]');
   const homeBox = await form.boundingBox();
+  const contextRail = page.locator('[data-composer-tray-rail]');
+  const connectedApps = contextRail.getByRole('button', { name: 'Open connected apps' });
+  await expect(connectedApps.locator('img')).toHaveCount(1);
+  await connectedApps.click();
+  const entryPicker = page.getByRole('dialog', { name: 'Connected apps' });
+  await expect(entryPicker.getByRole('checkbox', { name: 'Google Drive' })).toBeVisible();
+  await expect(entryPicker.getByRole('checkbox', { name: 'Notion' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(entryPicker).toBeHidden();
   await page.screenshot({ path: testInfo.outputPath('desktop-home.png'), animations: 'disabled' });
   await page.keyboard.press('Control+\\');
   const nav = page.getByRole('navigation', { name: 'Navigation' });
@@ -469,8 +478,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await chooseMediumEffort(page);
   await expect(page.getByRole('button', { name: 'Turn off web search' })).toHaveCount(0);
   const editor = await composer.elementHandle();
-  await page.getByRole('button', { name: 'Tools and attachments' }).click();
-  await page.getByRole('menuitem', { name: 'Connected apps' }).click();
+  await connectedApps.click();
   const picker = page.getByRole('dialog', { name: 'Connected apps' });
   const googleDrive = picker.getByRole('checkbox', { name: 'Google Drive' });
   await googleDrive.press('Space');
@@ -1978,15 +1986,12 @@ test('conversation prose and message actions use the production reading system',
   await tableContainer.hover();
   await expect(tableActionPill).toHaveCSS('opacity', '1');
   await copyTable.click();
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          (window as unknown as { __capturedClipboard: { types: string[] } | null })
-            .__capturedClipboard?.types.length,
-      ),
-    )
-    .toBeGreaterThan(0);
+  await expect.poll(() =>
+    page.evaluate(() =>
+      (window as unknown as { __capturedClipboard: { plainText: string } | null })
+        .__capturedClipboard?.plainText,
+    ),
+  ).toBe('| Name | Value |\n| --- | ---: |\n| Alice | 10.5% |');
   const copiedTable = await page.evaluate(
     () =>
       (window as unknown as {
@@ -2021,7 +2026,7 @@ test('conversation prose and message actions use the production reading system',
   const copyResponse = actions.getByRole('button', { name: 'Copy message' });
   const shareResponse = actions.getByRole('button', { name: 'Share conversation' });
   const replyMore = actions.getByRole('button', { name: 'More actions' });
-  await expect(actions.getByRole('button')).toHaveCount(3);
+  await expect(actions.getByRole('button')).toHaveCount(6);
   await expect(copyResponse).toHaveCSS('width', '32px');
   await expect(copyResponse).toHaveCSS('height', '32px');
   await expect(copyResponse).toHaveCSS('border-radius', '50%');
@@ -2032,8 +2037,8 @@ test('conversation prose and message actions use the production reading system',
   const actionCopyBox = await copyResponse.boundingBox();
   const shareResponseBox = await shareResponse.boundingBox();
   const replyMoreBox = await replyMore.boundingBox();
-  expect(shareResponseBox!.x - actionCopyBox!.x).toBeCloseTo(32, 0);
-  expect(replyMoreBox!.x - actionCopyBox!.x).toBeCloseTo(64, 0);
+  expect(shareResponseBox!.x - actionCopyBox!.x).toBeCloseTo(128, 0);
+  expect(replyMoreBox!.x - actionCopyBox!.x).toBeCloseTo(160, 0);
   await page.screenshot({
     path: testInfo.outputPath('transcript-dark.png'),
     animations: 'disabled',
@@ -2857,10 +2862,15 @@ test('tools open directly and preserve editable drafts', async ({ page }) => {
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('searchbox')).toHaveCount(0);
   await expect(menu).toHaveCSS('scrollbar-width', 'thin');
-  await expect(menu.getByRole('menuitem', { name: /More tools/ })).toHaveCount(0);
-  const templates = menu.getByText('Prompt templates', { exact: true });
-  await templates.scrollIntoViewIfNeeded();
-  await expect(templates).toBeInViewport();
+  const more = menu.getByRole('menuitem', { name: 'More tools', exact: true });
+  await expect(more).toBeVisible();
+  await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toHaveCount(0);
+  await more.click();
+  await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates', exact: true })).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Fewer tools', exact: true }).click();
+  await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toHaveCount(0);
   await menu.getByRole('menuitemradio', { name: 'Write' }).click();
   const example = page.getByRole('button', { name: /Draft a short invitation/ });
   await example.click();
@@ -2881,7 +2891,7 @@ test('open tools stay aligned with the composer when the workspace gets narrower
   await fixture(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const composer = page.locator('[data-composer-root]');
+  const composer = page.locator('[data-composer-tray]');
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const menu = page.getByRole('menu');
   await tools.click();
@@ -2895,8 +2905,8 @@ test('open tools stay aligned with the composer when the workspace gets narrower
         field &&
         panel &&
         Math.abs(field.x - panel.x) < 2 &&
-        Math.abs(Math.min(field.width, 384) - panel.width) < 2 &&
-        (panel.y >= field.y + field.height || panel.y + panel.height <= field.y)
+        Math.abs(field.width - panel.width) < 2 &&
+        (Math.abs(panel.y - field.y - field.height) < 3 || Math.abs(panel.y + panel.height - field.y) < 3)
       );
     })
     .toBe(true);
@@ -3252,6 +3262,8 @@ test('multiline composer expands into the tall focus card and collapses back', a
     await input.fill('one\ntwo\nthree');
     const expand = page.getByRole('button', { name: 'Expand', exact: true });
     await expect(expand).toBeVisible();
+    await expect.poll(async () => (await input.boundingBox())!.height).toBeGreaterThan(64);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const stacked = await composer.boundingBox();
     await expand.click();
     await expect(composer).toHaveAttribute('data-expanded', 'true');
@@ -4185,14 +4197,15 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   );
   await page.screenshot({ path: testInfo.outputPath('expanded.png') });
   await sources.click();
-  const mdn = page.getByRole('link', { name: 'MDN — developer.mozilla.org' });
+  const fullSources = page.getByRole('dialog', { name: /\d+ (?:sources|个来源)/ });
+  const mdn = fullSources.getByRole('link', { name: 'MDN — developer.mozilla.org' });
   await expect(mdn.getByText('MDN', { exact: true })).toBeVisible();
   await expect(mdn.getByText('developer.mozilla.org', { exact: true })).toBeVisible();
   await expect(mdn).toHaveAttribute('href', 'https://developer.mozilla.org/');
   expect((await mdn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(page.getByRole('link', { name: /Duplicate anchor|Invalid source/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Close sources' }).click();
-  await expect(mdn).toBeHidden();
+  await expect(fullSources).toBeHidden();
 
   /* Reload at the desktop width: switching the same message from the phone
      drawer to the anchored popover otherwise leaves the closing drawer mounted
@@ -4225,7 +4238,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
     /private failed attempt|private raw search error|Batch output|raw failure/,
   );
   await page.getByRole('button', { name: 'Close sources' }).click();
-  await expect(mdn).toBeHidden();
+  await expect(fullSources).toBeHidden();
   await expect(sources).toBeVisible();
   await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
@@ -4279,7 +4292,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await expect(answer.getByRole('button', { name: '查看活动记录' })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('drawer-zh.png'), animations: 'disabled' });
   await page.getByRole('button', { name: '关闭来源' }).click();
-  await expect(mdn).toBeHidden();
+  await expect(fullSources).toBeHidden();
   await expect(answer.locator('[data-activity-id]')).toHaveCount(0);
   await page.mouse.move(2, 400);
   await page.locator('[data-chat-viewport]').evaluate((element) => {
@@ -4592,7 +4605,7 @@ test('grouped work keeps searches, image previews and command details inline', a
   });
   await page.setViewportSize({ width: 390, height: 844 });
   expectTouchTarget(await command.boundingBox());
-  await expect(answer.getByRole('listitem')).toHaveCount(3);
+  await expect(answer.locator('[data-tool-run-trace]').getByRole('listitem')).toHaveCount(3);
   await expect(answer.locator('[data-execution-panel]')).toHaveCount(0);
   expect(await answer.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
     1,
@@ -5143,7 +5156,7 @@ test('verified source appears beside its claim, while unmatched links stay in So
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(cite).toBeVisible();
-  await expect(sourceMenu.getByText('2', { exact: true })).toBeVisible();
+  await expect(sourceMenu.getByText('All 2', { exact: true })).toBeVisible();
   await expect(sourceMenu.getByText('2 sources', { exact: true })).toBeHidden();
   expect((await sourceMenu.boundingBox())!.height).toBeCloseTo(44, 0);
   await sourceMenu.click();
@@ -5220,7 +5233,7 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
   );
   await expect(done.getByRole('button', { name: /Found 1 source|View activity/ })).toHaveCount(0);
   await sources.click();
-  await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toHaveAttribute(
+  await expect(page.getByRole('dialog', { name: '1 source' }).getByRole('link', { name: /Lunar geology reference/ })).toHaveAttribute(
     'href',
     'https://example.org/moon',
   );
@@ -5232,11 +5245,13 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
     0,
   );
   const stoppedSources = stopped.getByRole('button', { name: '1 source' });
+  // A real reader scrolls to the next reply before clicking its source control.
+  await stoppedSources.scrollIntoViewIfNeeded();
   await stoppedSources.click();
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
   await expect(stoppedSources).toHaveAttribute('aria-expanded', 'true');
   // The previous popover exits through a transition. Only the stopped result should remain.
-  const reference = page.getByRole('link', { name: /Lunar geology reference/ });
+  const reference = page.getByRole('dialog', { name: '1 source' }).getByRole('link', { name: /Lunar geology reference/ });
   await expect(reference).toHaveCount(1);
   await expect(reference).toBeVisible();
   await expect(reference).toHaveAttribute('href', 'https://example.org/moon');
@@ -5371,9 +5386,9 @@ test('sources open on the first click after search progress disappears', async (
   const sources = reply.getByRole('button', { name: '1 source' });
   await sources.click();
   await expect(sources).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '1 source' }).getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
   await sources.press('Tab');
-  await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toBeFocused();
+  await expect(page.getByRole('dialog', { name: '1 source' }).getByRole('link', { name: /Lunar geology reference/ })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(sources).toBeFocused();
   await sources.press('Enter');
@@ -5478,7 +5493,8 @@ test('chat header and settled actions stay aligned through quick changes', async
   await expect(bottom.getByRole('button', { name: 'Copy message' })).toBeVisible();
   const moreAction = bottom.getByRole('button', { name: 'More actions' });
   /* Touch rows surface the rating and retry controls directly. */
-  await expect(bottom.getByRole('button')).toHaveCount(7);
+  await expect(bottom.getByRole('button')).toHaveCount(6);
+  await expect(assistant.locator('[data-source-preview]').getByRole('button', { name: '3 sources' })).toHaveCount(1);
   await expect(bottom.getByRole('button', { name: 'Feedback' })).toHaveCount(0);
   const shareAction = bottom.getByRole('button', { name: 'Share conversation' });
   await expect(shareAction).toBeVisible();
@@ -6047,7 +6063,7 @@ test('desktop tools align to the field and settings previews change the theme', 
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   const { errors } = await fixture(page);
   await page.goto('/');
-  const field = page.locator('[data-composer-root]');
+  const field = page.locator('[data-composer-tray]');
   const plus = page.getByRole('button', { name: 'Tools and attachments' });
   await plus.click();
   const menu = page.getByRole('menu');
@@ -6059,12 +6075,12 @@ test('desktop tools align to the field and settings previews change the theme', 
     .poll(async () => Math.abs((await menu.boundingBox())!.x - fieldBox!.x))
     .toBeLessThanOrEqual(2);
   const menuBox = await menu.boundingBox();
-  /* Desktop uses a compact 384px panel anchored to the field's left edge. */
-  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 384))).toBeLessThanOrEqual(2);
-  expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
+  /* The expanded command tray shares the composer's full width and seam. */
+  expect(Math.abs(menuBox!.width - fieldBox!.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(menuBox!.y - fieldBox!.y - fieldBox!.height)).toBeLessThanOrEqual(2);
   /* The bounded panel scrolls internally instead of covering the page. */
-  expect(menuBox!.height).toBeGreaterThan(240);
-  expect(menuBox!.height).toBeLessThanOrEqual(400);
+  expect(menuBox!.height).toBeGreaterThan(100);
+  expect(menuBox!.height).toBeLessThanOrEqual(250);
   const overlay = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
   await expect(overlay).toHaveCSS('background-image', /linear-gradient/);
   await expect(overlay).toHaveCSS('backdrop-filter', /blur/);
@@ -6088,12 +6104,12 @@ test('desktop tools align to the field and settings previews change the theme', 
   );
   expect(uploadPadding).toBeGreaterThanOrEqual(6);
   expect(uploadPadding).toBeLessThanOrEqual(12);
-  /* Rows carry their inline description at rest like the reference panel. */
+  /* The compact command grid preserves labels without redundant descriptions. */
   const research = page.getByRole('menuitemradio', { name: /Deep research/ });
   const researchHint = research.getByText('Get a detailed report', { exact: true });
-  await expect(researchHint).toBeVisible();
+  await expect(researchHint).toBeHidden();
   await research.focus();
-  await expect(researchHint).toBeVisible();
+  await expect(researchHint).toBeHidden();
   await page.screenshot({
     path: testInfo.outputPath('desktop-tools-home.png'),
     animations: 'disabled',
@@ -6101,7 +6117,7 @@ test('desktop tools align to the field and settings previews change the theme', 
   await page.keyboard.press('Escape');
 
   await page.goto(`/chat/${richId}`);
-  const dockedField = page.locator('[data-composer-root]');
+  const dockedField = page.locator('[data-composer-tray]');
   await plus.click();
   const dockedMenu = page.getByRole('menu');
   await expect(dockedMenu).toBeVisible();
@@ -6113,7 +6129,7 @@ test('desktop tools align to the field and settings previews change the theme', 
     .toBeLessThanOrEqual(2);
   const dockedMenuBox = await dockedMenu.boundingBox();
   expect(
-    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 384)),
+    Math.abs(dockedMenuBox!.width - dockedFieldBox!.width),
   ).toBeLessThanOrEqual(2);
   expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
   await page.screenshot({
@@ -6292,6 +6308,11 @@ test('sidebar keeps project previews aligned and expands older chats', async ({
   );
   await expect(rail.getByText('暂无聊天')).toHaveCount(0);
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  const collapseFolder = rail.getByRole('button', { name: '收起项目对话: Socrates' });
+  await collapseFolder.click();
+  await expect(active).toBeHidden();
+  await rail.getByRole('button', { name: '展开项目对话: Socrates' }).click();
+  await expect(active).toBeVisible();
   await expect(rail.getByText(titles[5])).toHaveCount(0);
   const x = (row: Locator) =>
     row.locator('span[title]').evaluate((span) => span.getBoundingClientRect().left);
@@ -6364,7 +6385,7 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
     .poll(async () => Math.round((await shell.boundingBox())?.height ?? 0))
     .toBeGreaterThan(56);
   const shellBox = (await shell.boundingBox())!;
-  expect(Math.round(shellBox.width)).toBe(Math.round(await cssVarPixels(page, '--sc-content-width')));
+  expect(Math.round((await page.locator('[data-composer-tray]').boundingBox())!.width)).toBe(Math.round(await cssVarPixels(page, '--sc-content-width')));
   const mainCenter = await page.locator('main').evaluate((element) => {
     const style = getComputedStyle(element);
     const rect = element.getBoundingClientRect();
@@ -6750,21 +6771,20 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expectTouchTarget(await firstRow.boundingBox());
   await expect(firstRow).toHaveCSS('font-size', '14px');
   const iconWell = firstRow.locator('span[aria-hidden="true"]').first();
-  await expect(iconWell).toHaveCSS('width', '20px');
+  await expect(iconWell).toHaveCSS('width', '18px');
   await expect(iconWell).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect
     .poll(async () => {
       const bounds = await menu.boundingBox();
       if (!bounds) return false;
-      const gap = composer!.y - (bounds.y + bounds.height);
-      return bounds.x === composer!.x && bounds.width === composer!.width && Math.abs(gap - 4) < 1;
+      const tray = await page.locator('[data-composer-tray]').boundingBox();
+      if (!tray) return false;
+      return Math.abs(bounds.x - tray.x) < 2 && Math.abs(bounds.width - tray.width) < 2 && Math.abs(tray.y - (bounds.y + bounds.height)) < 2;
     })
     .toBe(true);
   await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toHaveCount(0);
-  const templateItem = menu.getByRole('menuitem', { name: 'Prompt templates' });
-  await expect(templateItem).toBeAttached();
-  await templateItem.scrollIntoViewIfNeeded();
-  await expect(templateItem).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeInViewport();
   await page.screenshot({ path: testInfo.outputPath('mobile-tools.png'), animations: 'disabled' });
   await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -6786,10 +6806,9 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.setViewportSize({ width: 390, height: 460 });
   await tools.click();
   await expect(menu).toBeInViewport();
-  const scrollable = await menu.evaluate((element) => element.scrollHeight > element.clientHeight);
-  expect(scrollable).toBe(true);
-  await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
-  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeInViewport();
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await menu.getByRole('menuitem', { name: 'Practice exam' }).scrollIntoViewIfNeeded();
+  await expect(menu.getByRole('menuitem', { name: 'Practice exam' })).toBeInViewport();
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
@@ -6827,7 +6846,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
   /* The phone composer's 16px gutters hold at every narrow width. */
-  expect(narrowComposer?.x).toBe(16);
+  expect((await page.locator('[data-composer-tray]').boundingBox())?.x).toBe(16);
+  expect(narrowComposer?.x).toBe(18);
   expect(narrowComposer?.height).toBe(composer!.height);
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
   for (const name of ['Tools and attachments', 'Dictate']) {
@@ -10491,6 +10511,7 @@ test('shared appearance and chat controls adapt across desktop and phone', async
     })
     .toBe(true);
   await page.screenshot({ path: testInfo.outputPath('tools-phone.png'), animations: 'disabled' });
+  await menu.getByRole('menuitem', { name: 'More tools', exact: true }).click();
   await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
 
@@ -13092,7 +13113,7 @@ test('inline exploration keeps controls, focus and live chart through commit', a
   expect(errors).toEqual([]);
 });
 
-test('reply overflow offers one regenerate action and invokes the current turn', async ({ page }) => {
+test('reply action strip offers one regenerate action and invokes the current turn', async ({ page }) => {
   const { errors } = await fixture(page);
   let requests = 0;
   await page.route('**/api/v2/chat/stream', (route) => {
@@ -13104,10 +13125,12 @@ test('reply overflow offers one regenerate action and invokes the current turn',
   });
   await page.goto(`/chat/${richId}`);
   const more = page.locator('[data-author="assistant"]').last().getByRole('button', { name: 'More actions' });
+  const regenerate = page.locator('[data-author="assistant"]').last().getByRole('button', { name: 'Regenerate', exact: true });
+  await expect(regenerate).toHaveCount(1);
   await more.click();
   const menu = page.getByRole('menu', { name: 'More actions' });
-  const regenerate = menu.getByRole('menuitem', { name: 'Regenerate', exact: true });
-  await expect(regenerate).toHaveCount(1);
+  await expect(menu.getByRole('menuitem', { name: 'Regenerate', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await regenerate.click();
   await expect.poll(() => requests).toBe(1);
   expect(errors).toEqual([]);
