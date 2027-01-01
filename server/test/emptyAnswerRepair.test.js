@@ -400,10 +400,35 @@ test('an empty native layout cannot end a turn without a reader-facing answer', 
   assert.equal(hasVisibleAnswer(silent.state), false, 'finalization must report no answer after one failed rescue');
 });
 
-test('a title-only panel or a substantive native learning card does not trigger an extra answer hop', async () => {
+test('native nodes without displayable content cannot complete an empty turn', async () => {
+  const answer = 'Capacitance measures stored charge per volt.';
+  for (const nodes of [
+    [{ type: 'image' }],
+    [{ type: 'steps', items: [] }],
+    [{ type: 'accordion', items: [] }],
+    [{ type: 'badge', label: ' ' }],
+    [{ type: 'text', text: '\u200b' }],
+  ]) {
+    const { bodies, state } = await runTurn(
+      [renderFrame(nodes), stopFrame(''), stopFrame(answer)], 'render',
+    );
+    assert.equal(state.executedToolCalls[0].status, 'failed', nodes[0].type);
+    assert.equal(bodies.length, 3);
+    assert.equal(state.fullText, answer);
+  }
+});
+
+test('meaningful native content does not trigger an extra answer hop', async () => {
   for (const nodes of [
     [{ type: 'panel', title: 'Stored charge' }],
     [{ type: 'learning', kind: 'flashcard', front: 'Unit of capacitance?', back: 'Farad' }],
+    [{ type: 'text', text: '0' }],
+    [{ type: 'badge', label: 0 }],
+    [{ type: 'steps', items: [{ title: 'Find the charge' }] }],
+    [{ type: 'accordion', items: [{ title: 'Formula', text: 'Q = CV' }] }],
+    [{ type: 'image', src: 'https://example.com/diagram.png' }],
+    [{ type: 'panel', state: { amount: 0 } }, { type: 'text', text: { state: 'amount' } }],
+
   ]) {
     const {bodies,state}=await runTurn([renderFrame(nodes),stopFrame('')], 'render');
     assert.equal(state.executedToolCalls[0].status, 'completed');

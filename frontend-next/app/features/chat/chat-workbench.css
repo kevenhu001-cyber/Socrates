@@ -59,16 +59,62 @@
 }
 .canvasStack {
   min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.canvasToolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  align-self: flex-start;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+.canvasActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  justify-content: end;
+}
+.canvasPreview {
+  min-height: 10rem;
+  color: var(--foreground);
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.canvasPreview :is(h1, h2, h3) {
+  margin-block: 1.1em 0.5em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.canvasPreview :is(p, ul, ol, blockquote, pre, table) {
+  margin-block: 0.7em;
+}
+.canvasPreview :is(ul, ol) {
+  padding-inline-start: 1.25rem;
+}
+.canvasPreview code {
+  padding: 0.12em 0.35em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  font-size: 0.875em;
+}
+.canvasPreview pre code {
+  padding: 0;
+  background: transparent;
+}
+.canvasPreviewEmpty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .chatFrame {
-    transition: grid-template-columns 240ms var(--ease-out-fluid);
-  }
-  .chatFrame .thread {
-    transition: opacity 160ms var(--ease-out-quart);
-  }
-  .chatFrame[data-canvas='workspace-expanded'] .thread {
-    transition: opacity 100ms var(--ease-out), visibility 100ms;
+    transition: grid-template-columns 280ms var(--sc-spring-soft);
   }
   .canvasTrack[inert] {
     transition: visibility 240ms;
@@ -113,7 +159,6 @@
   pointer-events: none;
 }
 .historyOverlay[aria-hidden='true'] {
-  opacity: 0;
   display: none;
 }
 .historySkeleton > div {
@@ -132,26 +177,6 @@
   width: min(18rem, 75%);
   height: 0.8em;
   margin-block: 0.35em;
-}
-
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .historyOverlay {
-    transition:
-      opacity 150ms var(--ease-out),
-      display 150ms allow-discrete;
-  }
-  /* A cached thread can settle just as the skeleton reveal delay expires.
-     Don't start fading its bars in while the overlay is fading out. */
-  .historyOverlay[aria-hidden='true'] .historySkeleton {
-    animation-play-state: paused;
-  }
-  .historyStage:has(.historyOverlay[aria-hidden='true']) > .historyContent {
-    animation: var(--sc-anim-enter) 240ms var(--ease-out-quart, ease-out);
-  }
-  .message[data-fresh] .markdown :global(.katex),
-  .message[data-fresh] .surface {
-    animation: rich-content-in 240ms var(--ease-out-quart, ease-out);
-  }
 }
 
 /* Hidden file inputs that still fire: display:none inputs never emit change

@@ -65,7 +65,7 @@ export function hasUiContent(nodes, includeUnavailablePhotos = false) {
     children.set(node.parent, siblings);
   }
   const hasHeading = (value) =>
-    value != null && (typeof value !== 'string' || Boolean(value.trim()));
+    value != null && (typeof value !== 'string' || Boolean(value.replace(/[\u200B\u2060\uFEFF]/g, '').trim()));
   const content = (parent) =>
     (children.get(parent) ?? []).some((node) => {
       // A literally hidden parent hides its whole subtree. Leave state/tool
@@ -73,6 +73,15 @@ export function hasUiContent(nodes, includeUnavailablePhotos = false) {
       if (node.when === false || node.when === 0 || node.when === '' || node.when === null)
         return false;
       if (node.type === 'divider') return false;
+      // These leaf renderers return no content without a literal source,
+      // a readable label, or at least one item. Keep dynamic expressions
+      // for the renderer, rather than evaluating model state here.
+      if (node.type === 'image') return hasHeading(node.src ?? node.url);
+      if (node.type === 'text') return hasHeading(node.text ?? node.value);
+      if (node.type === 'badge') return hasHeading(node.label ?? node.text);
+      if (node.type === 'steps' || node.type === 'accordion')
+        return Array.isArray(node.items) && node.items.some(record);
+
       // A settled photo search with no returned image is not an answer by
       // itself. Keep pending searches and useful siblings in the document.
       if (

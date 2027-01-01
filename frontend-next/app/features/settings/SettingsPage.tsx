@@ -82,7 +82,7 @@ const groups: { label: Localized; sections: Section[] }[] = [
           zh: '设置 Socrates 的外观和语言。',
         },
         search:
-          '常规 theme appearance language math latex light dark system 主题 外观 语言 数学 公式 浅色 深色 跟随系统',
+          '常规 theme appearance language math latex light dark system motion reduce animation 主题 外观 语言 数学 公式 浅色 深色 跟随系统 动效 动画 减少',
         Icon: GearIcon,
         View: GeneralSettingsSection,
       },
@@ -114,7 +114,7 @@ const groups: { label: Localized; sections: Section[] }[] = [
           zh: '管理模型提供商和语音设置。',
         },
         search:
-          'provider api keys image voice recognition microphone 提供商 服务商 密钥 图片 图片模型 语音 识别 麦克风',
+          'provider api keys image voice recognition microphone effort thinking temperature tokens length size 提供商 服务商 密钥 图片 图片模型 语音 识别 麦克风 思考强度 温度 长度 尺寸 默认',
         Icon: ModelIcon,
         View: ModelsSettingsSection,
       },

@@ -183,6 +183,13 @@
 .figureCard[data-figure-kind='document'] {
   margin-block: 1em;
 }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .surfaceObjectChrome {
+    transition:
+      opacity var(--sc-motion-base) var(--ease-out-fluid),
+      translate var(--sc-motion-base) var(--ease-out-fluid);
+  }
+}
 @media (forced-colors: active) {
   .surfaceIconAction {
     color: ButtonText;
@@ -359,10 +366,16 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .vizSource,
   .vizDiagram [data-mermaid],
+  .surfaceDiagram [data-mermaid],
   .vizBody[data-state='ready'] .vizFrame,
   .surfaceChartStage:not([data-render-pending]),
-  .figureData {
-    animation: rich-content-in 240ms var(--ease-out-quart, ease-out);
+  .figureData,
+  .surfaceGeometry svg,
+  .semanticDiagram svg,
+  .surfaceVizPlotly,
+  .surfaceVizThree,
+  .whiteboardViewport {
+    animation: rich-content-in var(--sc-motion-base) var(--ease-out-fluid) both;
   }
   .vizPendingDot {
     animation: breathe 1.6s var(--ease-in-out) infinite;
@@ -377,10 +390,17 @@
   from {
     opacity: 0.01;
     translate: 0 4px;
-    scale: 0.992;
   }
 }
-
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
 /* Intelligent UI surface (render_intelligent_ui). The node vocabulary and
    state live in @socrates/core; these rules only give the shared shapes the
    transcript's own spacing and colours. A surface draws directly on the
@@ -473,20 +493,22 @@
    the same way as message-level hover actions. */
 .surfaceObjectChrome {
   opacity: 0;
+  translate: 0 2px;
 }
 .surface:is(:hover, :focus-within) .surfaceObjectChrome {
   opacity: 1;
+  translate: 0 0;
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .surfaceObjectChrome {
+    translate: none;
+  }
 }
 /* On phones the action row can cover the title or the first readout. */
 @media (max-width: 47.999em), (pointer: coarse) {
   .surfaceObjectChrome {
     position: static;
     opacity: 1;
-  }
-}
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .surfaceObjectChrome {
-    transition: opacity 150ms var(--ease-out);
   }
 }
 .surfaceIconAction {
@@ -575,10 +597,9 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .liveSessionPinned {
-    animation: var(--sc-anim-enter) 150ms var(--ease-out);
+    animation: var(--sc-anim-enter) var(--sc-motion-fast) var(--ease-out-fluid);
   }
 }
-
 /* A fence-rendered surface sits in the markdown column like any other
    block; a committed tool card keeps the tighter surface rhythm instead. */
 .markdown .surface {
@@ -714,7 +735,7 @@
   color: var(--muted);
   font-size: 0.9375rem;
   line-height: 1.5;
-  animation: rich-content-in 200ms var(--ease-out);
+  animation: rich-content-in var(--sc-motion-base) var(--ease-out-fluid);
 }
 
 .surfaceErrorCopy {
@@ -1820,8 +1841,8 @@
   min-inline-size: min(100%, 10rem);
   max-inline-size: 100%;
   block-size: auto;
-  min-block-size: 2.25rem;
-  padding: 0.25rem 0.5rem;
+  min-block-size: var(--sc-control-touch);
+  padding: 0.375rem 0.5rem;
   border: 0;
   border-radius: var(--radius-lg);
   background: transparent;
@@ -1990,10 +2011,9 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .surfaceLearnFeedback {
-    animation: rich-content-in 240ms var(--ease-out-quart, ease-out);
+    animation: rich-content-in var(--sc-motion-base) var(--ease-out-fluid);
   }
 }
-
 .surfaceLearnSteps {
   display: grid;
   gap: 0.5rem;
@@ -2026,7 +2046,7 @@
 
 .surfaceChartStage {
   width: 100%;
-  height: var(--figure-stage-height, clamp(21rem, 65vw, 29rem));
+  height: var(--figure-stage-height, clamp(17rem, 50vw, 24rem));
   min-width: 0;
 }
 
@@ -2087,33 +2107,45 @@
 }
 
 .surfaceGeometryAxis {
-  stroke: var(--border);
+  stroke: color-mix(in srgb, var(--foreground) 16%, transparent);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
 
 .surfaceGeometryStroke {
   fill: none;
-  stroke: var(--muted);
+  stroke: color-mix(in srgb, var(--foreground) 72%, transparent);
   /* non-scaling-stroke makes the width a screen pixel value, not a user unit */
   stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 
 .surfaceGeometryShape {
-  fill: color-mix(in srgb, var(--accent) 10%, transparent);
-  stroke: var(--accent);
+  fill: color-mix(in srgb, var(--sc-chart-primary) 10%, transparent);
+  stroke: var(--sc-chart-primary);
   stroke-width: 1.5;
+  stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 
 .surfaceGeometryDot {
-  fill: var(--accent);
+  fill: var(--sc-chart-primary);
+  stroke: var(--background);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
 }
 
 .surfaceGeometryLabel {
   fill: var(--foreground);
   dominant-baseline: middle;
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 
 .surfaceVizPlotly {
@@ -2229,7 +2261,7 @@
   pointer-events: none;
   margin-inline: auto;
   opacity: 0;
-  transition: opacity 200ms var(--ease-out);
+  transition: opacity var(--sc-motion-base) var(--ease-out);
 }
 /* Keep authored SVG labels near their intended size in wide transcripts.
    LiveFigure measures each drawing so its labels land at reading size. */
@@ -2411,19 +2443,6 @@
 
 /* Image-first carousel items follow the native product-card structure:
    two-up below a 36rem container, three-up at or above it, no card chrome. */
-
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .message[data-author='user'][data-fresh] .userMessage {
-    animation: fresh-user-in 200ms var(--ease-out-quart);
-  }
-}
-
-@keyframes fresh-user-in {
-  from {
-    opacity: 0.5;
-    translate: 0 var(--sc-enter-rise);
-  }
-}
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .sendButton,

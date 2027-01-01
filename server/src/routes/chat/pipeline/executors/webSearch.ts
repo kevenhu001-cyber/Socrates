@@ -57,6 +57,8 @@ export const executeWebSearch: ToolExecutor = async (
   let searchError: WebSearchError | null = null;
   emitter.event('tool_progress', { id: call.id, phase: 'searching', elapsedMs: 0 });
   for (let attempt = 0; attempt < 2; attempt++) {
+    if (ctx.abortSignal.aborted) return { result: { status: 'cancelled', retryable: false } };
+    if (attempt > 0) emitter.event('tool_progress', { id: call.id, phase: 'retrying' });
     try {
       searchResults = await webSearch(searchQuery, searchCount, {
         userId: req.userId ?? undefined,
@@ -72,10 +74,12 @@ export const executeWebSearch: ToolExecutor = async (
          failures too — doubling the cost of hard failures. Don't repeat a
          successful first page just because its optional page failed. */
       if (err instanceof WebSearchUnavailableError && err.scope === 'optional_page') break;
-      if (attempt === 0 && err && (err as WebSearchError).retryable !== false) continue;
+      if (attempt === 0 && !ctx.abortSignal.aborted && searchError?.retryable === true) continue;
       break;
     }
   }
+
+  if (ctx.abortSignal.aborted) return { result: { status: 'cancelled', retryable: false } };
 
   if (searchError) {
     const detail =
@@ -85,7 +89,7 @@ export const executeWebSearch: ToolExecutor = async (
       status: 'failed',
       error: searchError.code || String((searchError && searchError.message) || searchError),
       errorCode: searchError.code || 'web_search_failed',
-      retryable: searchError.retryable !== false,
+      retryable: searchError.retryable === true,
       userMessage: diagnostic.startsWith('missing_tinyfish_api_key')
         ? '服务器尚未配置 TinyFish API Key，暂时无法搜索。'
         : diagnostic.startsWith('tinyfish_unauthorized')

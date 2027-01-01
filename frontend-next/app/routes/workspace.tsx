@@ -1857,6 +1857,79 @@ function RecentLoading() {
 
 const projectPreviewLimit = 5;
 
+/* Dragging a recent chat onto a project folder moves it there. A plain
+   DataTransfer MIME keeps the drag local to the sidebar and avoids colliding
+   with file or link drops. */
+const SESSION_DRAG_MIME = 'application/x-socrates-session';
+
+function useMoveSessionToProject(user: string) {
+  const t = useLanguage();
+  const client = useQueryClient();
+  const move = useMutation({
+    mutationFn: ({ sessionId, projectId }: { sessionId: string; projectId: string | null }) =>
+      api(`/api/v2/sessions/${encodeURIComponent(sessionId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ projectId }),
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['sessions', user] });
+      void client.invalidateQueries({ queryKey: ['sessions', 'recent'] });
+    },
+    onError: (error) => mutationErrorToast(error, t),
+  });
+  return move.mutate;
+}
+
+/* A chat opened from the sidebar morphs its title into the thread heading.
+   The sidebar row carries the shared view-transition name only in the
+   outgoing frame, and only when no thread title already owns it; navigating
+   between two chats pairs the old and new headings directly. */
+function startSessionTitleTransition(
+  event: {
+    defaultPrevented: boolean;
+    button: number;
+    metaKey: boolean;
+    altKey: boolean;
+    ctrlKey: boolean;
+    shiftKey: boolean;
+    currentTarget: EventTarget & HTMLElement;
+    preventDefault(): void;
+  },
+  href: string,
+  navigate: ReturnType<typeof useNavigate>,
+): boolean {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.shiftKey
+  ) {
+    return false;
+  }
+  if (typeof document === 'undefined' || typeof document.startViewTransition !== 'function') {
+    return false;
+  }
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  const source = event.currentTarget.querySelector<HTMLElement>('[data-session-title]');
+  if (!source) return false;
+  event.preventDefault();
+  if (document.querySelector('[data-thread-title]')) {
+    navigate(href, { viewTransition: true });
+    return true;
+  }
+  source.style.viewTransitionName = 'session-title';
+  const transition = document.startViewTransition(() => {
+    navigate(href, { flushSync: true });
+    source.style.viewTransitionName = '';
+  });
+  transition.finished.finally(() => {
+    source.style.viewTransitionName = '';
+  });
+  return true;
+}
+
 function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => void }>) {
   const t = useLanguage();
   const navigate = useNavigate();
@@ -1868,6 +1941,8 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
   const [byName, setByName] = useState(false);
   const [closed, setClosed] = useState(false);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const moveToProject = useMoveSessionToProject(user);
   const label = t(projectNavigation.title);
   const items = projects.data?.projects ?? [];
   const ordered = byName ? [...items].sort((a, b) => a.name.localeCompare(b.name)) : items;
@@ -1957,7 +2032,30 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
         const active = chats.find((row) => sessionHref(row) === location.pathname);
         if (active && !preview.includes(active)) preview[projectPreviewLimit - 1] = active;
         return (
-          <div key={project.id} className={styles.projectGroup}>
+          <div
+            key={project.id}
+            className={styles.projectGroup}
+            data-drop-target={dropTarget === project.id || undefined}
+            onDragOver={(event) => {
+              if (!event.dataTransfer.types.includes(SESSION_DRAG_MIME)) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'move';
+              setDropTarget(project.id);
+            }}
+            onDragLeave={(event) => {
+              const next = event.relatedTarget as Node | null;
+              if (!next || !event.currentTarget.contains(next)) {
+                setDropTarget((current) => (current === project.id ? null : current));
+              }
+            }}
+            onDrop={(event) => {
+              const sessionId = event.dataTransfer.getData(SESSION_DRAG_MIME);
+              setDropTarget(null);
+              if (!sessionId) return;
+              event.preventDefault();
+              moveToProject({ sessionId, projectId: project.id });
+            }}
+          >
             <NavLink
               className={styles.recentLink}
               to={`/projects/${encodeURIComponent(project.id)}`}
@@ -1999,10 +2097,14 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
                     className={styles.projectChat}
                     to={sessionHref(row)}
                     prefetch="intent"
-                    onClick={close}
+                    onClick={(event) => {
+                      startSessionTitleTransition(event, sessionHref(row), navigate);
+                      close();
+                    }}
                   >
                     <span
                       className={styles.recentTitle}
+                      data-session-title
                       title={row.title || row.topic || undefined}
                     >
                       {row.title ||
@@ -2539,6 +2641,11 @@ function RecentLink({
           ref={linkRef}
           to={href}
           prefetch="intent"
+          draggable
+          onDragStart={(event) => {
+            event.dataTransfer.setData(SESSION_DRAG_MIME, row.id);
+            event.dataTransfer.effectAllowed = 'move';
+          }}
           onClick={(event) => {
             if (holdFired.current) {
               holdFired.current = false;
@@ -2546,6 +2653,7 @@ function RecentLink({
               event.stopPropagation();
               return;
             }
+            startSessionTitleTransition(event, href, navigate);
             close();
           }}
           className={styles.recentLink}
@@ -2555,7 +2663,7 @@ function RecentLink({
           onFocus={prefetch}
         >
           {row.pinned && <PinIcon size={12} className={styles.pinMark} />}
-          <span key={baseTitle} className={styles.recentTitle}>
+          <span key={baseTitle} className={styles.recentTitle} data-session-title>
             {baseTitle}
           </span>
           {mobile && row.kind === 'exam' && <ExamsIcon size={16} />}

@@ -4470,6 +4470,10 @@ paths:
                 notifications: { type: boolean }
                 imageModel: { type: string, maxLength: 120 }
                 voiceLanguage: { type: string, enum: [auto, zh-CN, en-US] }
+                defaultEffort: { type: string, enum: [auto, fast, balanced, deep] }
+                chatTemperature: { type: number, minimum: 0, maximum: 2 }
+                maxOutputTokens: { type: integer, minimum: 0, maximum: 32000 }
+                imageSize: { type: string, enum: [1024x1024, 1536x1024, 1024x1536] }
       responses:
         '200': { description: Merged user preference object }
   /api/creations/items/{type}/{id}:

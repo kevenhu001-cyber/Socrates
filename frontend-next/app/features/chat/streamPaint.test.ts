@@ -66,6 +66,35 @@ describe('createStreamPaint smoothing', () => {
     expect(largeGain).toBeGreaterThan(smallGain * 4);
   });
 
+  it('clamps stalled frame gaps so the reveal stays smooth', () => {
+    let time = 0;
+    let nextHandle = 1;
+    const frames = new Map<number, (time: number) => void>();
+    const paints: StreamText[] = [];
+    const paint = createStreamPaint((change) => paints.push(change), {
+      now: () => time,
+      requestFrame: (callback) => {
+        const handle = nextHandle++;
+        frames.set(handle, callback);
+        return handle;
+      },
+      cancelFrame: (handle) => frames.delete(handle),
+      reducedMotion: () => false,
+    });
+    paint.queue('rawText', 'a'.repeat(1000));
+    expect(paints[paints.length - 1]?.rawText?.length).toBe(32);
+    // Simulate a 500ms layout stall on the next animation frame.
+    time = 500;
+    const due = [...frames.values()];
+    frames.clear();
+    for (const callback of due) callback(time);
+    const revealed = paints[paints.length - 1]?.rawText?.length ?? 0;
+    // Clamped to 50ms of backlog-proportional reveal (968 * 8 * 0.05 ≈ 387 chars),
+    // rather than dumping the entire 1000-character buffer in one frame.
+    expect(revealed).toBeLessThan(450);
+    expect(revealed).toBeGreaterThan(32);
+  });
+
   it('catches up within a bounded time after a burst', () => {
     const { paint, advance, shown } = harness();
     paint.queue('rawText', 'x');
@@ -100,6 +129,15 @@ describe('createStreamPaint smoothing', () => {
     const count = paints.length;
     advance(500);
     expect(paints.length).toBe(count);
+    expect(pendingFrames()).toBe(0);
+  });
+
+  it('flushes coalesced deltas before a tool event even with reduced motion', () => {
+    const { paint, shown, pendingFrames } = harness(true);
+    paint.queue('rawText', '由此得到 ');
+    paint.queue('rawText', '由此得到 $x=2$。');
+    paint.flush();
+    expect(shown()).toBe('由此得到 $x=2$。');
     expect(pendingFrames()).toBe(0);
   });
 

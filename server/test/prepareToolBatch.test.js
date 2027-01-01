@@ -122,3 +122,21 @@ test('code captions never become executable input, even when unsuitable for disp
   assert.equal(second.summary, undefined);
   assert.deepEqual(second.args, { code: 'print(3)' });
 });
+
+test('unsafe caption text falls back without preventing valid calls', () => {
+  const unsuitable = [
+    'Read /home/private/notes',
+    'Read C:\\Users\\private\\notes',
+    'Read notes for learner@example.test',
+    'Read www.example.test/notes',
+    'Compare \u202evalues',
+  ];
+  const entries = prepareToolBatch(unsuitable.map((activitySummary, index) =>
+    call(String(index), 'web_search', { query: `question ${index}`, activitySummary }),
+  ), makeContext(), ['web_search']);
+  for (const [index, entry] of entries.entries()) {
+    assert.equal(entry.rejection, null);
+    assert.equal(entry.summary, undefined);
+    assert.deepEqual(JSON.parse(entry.call.function.arguments), { query: `question ${index}` });
+  }
+});

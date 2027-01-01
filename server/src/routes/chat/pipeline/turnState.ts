@@ -29,6 +29,7 @@ export interface ExecutedToolCall {
   isError?: boolean;
   status?: string;
   errorCode?: string | null;
+  retryable?: boolean;
   /** Stamped record for an inline-composed surface — the model wrote a fence in
      its prose rather than invoking a tool. Positions the surface for replay,
      Android and shares, but must not read as a tool action in summaries. */

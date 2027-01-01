@@ -14,6 +14,7 @@ import remarkMath from 'remark-math';
 import { api, ApiError } from '../../lib/api';
 import type { Localized } from '../../lib/language';
 import { executionResultOf, isCodeExecutionTool } from './executionResult';
+import { prepareImageForUpload } from './imageAttachment';
 import type { ChatRequestMessage } from './transport';
 import { verifiedCitationRanges, type CitationPart, type TurnEvidenceView } from './citations';
 
@@ -142,7 +143,7 @@ const retrySafeTools = new Set([
   'cite_sources',
 ]);
 
-export function canRetryIncompleteTurn(message: StoredMessage) {
+function canReplayReplyTools(message: StoredMessage) {
   return (
     (message.toolCalls ?? []).every((call) => {
       const { name, tool, toolName } = record(call);
@@ -153,6 +154,26 @@ export function canRetryIncompleteTurn(message: StoredMessage) {
       (entry) => entry.kind !== 'tool' || retrySafeTools.has(entry.toolName ?? ''),
     )
   );
+}
+
+/** Guard both the recovery button and the ordinary Regenerate action. A
+ * finished answer can still contain an uncertain tool outcome. */
+export function canRegenerateReply(message: StoredMessage) {
+  const state = messageState(message);
+  const calls = message.toolCalls ?? [];
+  const incomplete = state === 'failed' || state === 'cancelled';
+  const toolIssue = calls.some((entry) => {
+    const call = record(entry);
+    if (call.isError === true || call.ok === false) return true;
+    if (['failed', 'cancelled', 'stopped', 'running', 'timeout'].includes(String(call.status))) {
+      return true;
+    }
+    return call.status !== 'completed' && call.ok !== true &&
+      call.output == null && call.result == null && !Array.isArray(call.results);
+  }) || (message.turnRuntime?.activities ?? []).some(
+    (entry) => entry.kind === 'tool' && (entry.phase === 'failed' || entry.phase === 'stopped'),
+  );
+  return !(incomplete || toolIssue) || canReplayReplyTools(message);
 }
 
 export function isVisibleMessage(message: StoredMessage) {
@@ -211,9 +232,10 @@ export function createAttachmentAdapter(
       upload: Promise<CompleteAttachment>;
     }
   >();
-  const upload = (pending: { id: string; file: File }, signal?: AbortSignal) => {
+  const upload = async (pending: { id: string; file: File }, signal?: AbortSignal) => {
+    const file = await prepareImageForUpload(pending.file);
     const form = new FormData();
-    form.append('file', pending.file);
+    form.append('file', file);
     if (sessionId) form.append('sessionId', sessionId);
     return api<{ id: string; name: string; kind: string; mimeType: string; size: number }>(
       '/api/v2/files',
@@ -522,7 +544,9 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     content.push({ type: 'text', text: part });
     if (verified.length && raw === part) {
       const ranges = verified
-        .filter((claim) => claim.start >= start && claim.end <= end)
+        .filter((claim) =>
+          claim.start >= start && claim.end <= end && text.slice(claim.start, claim.end) === claim.quote,
+        )
         .map((claim) => ({ ...claim, start: claim.start - start, end: claim.end - start }));
       if (ranges.length) citationParts.push({ text: part, ranges });
     }
@@ -658,7 +682,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
       if (Array.isArray(tool.results) && tool.results.length) result = { results: tool.results };
       else if (isError)
         result = tool.userMessage || tool.errorText || tool.detail || tool.error || result;
-      else if (result == null && (tool.ok === true || tool.status === 'completed')) result = [];
+      else if (tool.ok === true || tool.status === 'completed') result = [];
     }
     if (result === undefined && (tool.ok === true || tool.status === 'completed')) result = null;
     content.push({
@@ -693,11 +717,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   /* reasoningContent renders in the collapsible thinking block; it is never
      replayed — buildProviderHistory only sends the visible text. */
   if (messageStatus === 'failed' && message.failure) custom.failure = message.failure;
-  if (
-    (messageStatus === 'failed' || messageStatus === 'cancelled') &&
-    !canRetryIncompleteTurn(message)
-  )
-    custom.retryUnsafe = true;
+  if (!canRegenerateReply(message)) custom.retryUnsafe = true;
   if (filter?.detected) {
     custom.filteredToolMarkup = !content.some(
       (entry) => entry.type === 'text' && entry.text.trim(),
