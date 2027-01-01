@@ -1,5 +1,6 @@
 package com.socrates.android
 
+import android.content.res.Configuration
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,7 +24,8 @@ class NativeUiTest {
     @Test fun attachmentMenuActivatesWritingModeWithoutPresetDraft() {
         waitHome()
         compose.onNodeWithContentDescription("聊天工具").performClick()
-        capture("glass-tools-menu")
+        val dark = (compose.activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        capture(if (dark) "glass-tools-menu-dark" else "glass-tools-menu")
         clickAttachmentAction("写作")
         compose.waitUntil(2_000) { compose.onAllNodesWithText("写作模式", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("写作模式", substring = true).assertExists()

@@ -28,6 +28,7 @@ dark=(
   "$pkg.NativeReadingColorsUiTest#themeRolesSharePaletteAndNativeBodyListQuoteAndTableCellsUsePrimaryText"
   "$pkg.NativeReadingColorsUiTest#markdownSourcePreviewAndStreamingToFinalRevisionRemainStable"
   "$pkg.NativeUiTest#tappingTranscriptReturnsSingleLineDraftToCompactComposer"
+  "$pkg.NativeUiTest#attachmentMenuActivatesWritingModeWithoutPresetDraft"
 )
 run_suite() {
   local name=$1; shift

@@ -20,12 +20,14 @@ import androidx.compose.ui.unit.Dp
  */
 internal fun Modifier.nativeGlassSurface(base: Color, shape: Shape): Modifier {
     val dark = base.luminance() < .5f
+    // Native menus do not blur the backdrop; a nearly opaque base prevents
+    // underlying prose from appearing like duplicate menu labels.
     val highlight = Color.White.copy(alpha = if (dark) .065f else .32f)
     val shade = Color.Black.copy(alpha = if (dark) .10f else .025f)
     val topEdge = if (dark) Color.White.copy(alpha = .12f) else Color.Black.copy(alpha = .065f)
     val bottomEdge = if (dark) Color.White.copy(alpha = .035f) else Color.Black.copy(alpha = .035f)
     return clip(shape)
-        .background(base.copy(alpha = base.alpha * .97f))
+        .background(base.copy(alpha = base.alpha * .99f))
         .background(Brush.verticalGradient(0f to highlight, .36f to Color.Transparent, 1f to shade))
         .border(Dp.Hairline, Brush.verticalGradient(0f to topEdge, 1f to bottomEdge), shape)
 }

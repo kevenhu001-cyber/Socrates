@@ -776,6 +776,9 @@ function ConversationBody({
 }>) {
   const incognito = useIncognito((state) => state.on);
   const viewport = useRef<HTMLDivElement>(null);
+  // A shrinking composer changes scrollHeight while the reader is clicking
+  // earlier content. Do not mistake that shrink for following the latest turn.
+  const [readingHistory, setReadingHistory] = useState(false);
   const viewportScrollToBottom = useRef<((behavior?: ScrollBehavior) => void) | null>(null);
   const dock = useRef<HTMLDivElement>(null);
   const homeDockBottom = useRef<number | null>(null);
@@ -1045,7 +1048,23 @@ function ConversationBody({
               className={styles.viewport}
               data-chat-viewport
               data-empty={home || undefined}
-              autoScroll={sendAnchorHolding ? false : undefined}
+              autoScroll={sendAnchorHolding || readingHistory ? false : undefined}
+              onPointerDownCapture={(event) => {
+                const node = event.currentTarget;
+                if (
+                  event.target instanceof Element &&
+                  !event.target.closest('[data-chat-footer]') &&
+                  node.scrollHeight - node.clientHeight - node.scrollTop > 1
+                ) {
+                  setReadingHistory(true);
+                }
+              }}
+              onScroll={(event) => {
+                const node = event.currentTarget;
+                if (node.scrollHeight - node.clientHeight - node.scrollTop <= 1) {
+                  setReadingHistory(false);
+                }
+              }}
               scrollToBottomOnRunStart={false}
             >
               <ViewportScrollBridge target={viewportScrollToBottom} />
@@ -1789,7 +1808,9 @@ function ConversationComposer({
   /* Slash menu: a lone `/token` at the start of the draft offers prompt
      templates. Picking one replaces the draft with the template body. */
   const draft = useAuiState((state) => state.composer.text);
-  const mobile = useMediaQuery('(max-width: 47.999em)');
+  // The SPA composer should render in its actual responsive mode on mount.
+  // Waiting for the media effect animates a fictitious desktop-to-phone collapse.
+  const mobile = useMediaQuery('(max-width: 47.999em)', undefined, { getInitialValueInEffect: false });
   const directive = useChatOptions((state) => state.directive);
   const projects = useQuery({
     queryKey: ['projects'],
@@ -2291,7 +2312,7 @@ function AttachmentMenu({
   const setDirective = useChatOptions((state) => state.setDirective);
   const t = useLanguage();
   const [open, { open: show, close }] = useDisclosure(false);
-  const mobile = useMediaQuery('(max-width: 47.999em)');
+  const mobile = useMediaQuery('(max-width: 47.999em)', undefined, { getInitialValueInEffect: false });
   const aui = useAui();
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);

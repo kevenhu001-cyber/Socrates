@@ -335,6 +335,25 @@ function WorkspaceNavigationShell({
   navLabel: string;
   rail: ReactElement;
 }>) {
+  useEffect(() => {
+    if (!mobile || !drawerOpened) return;
+    const onEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || !ownsWorkspaceShortcut(event)) return;
+      const drawer = document.querySelector('[data-workspace-drawer]');
+      if (!drawer || drawer.closest('[aria-hidden="true"], [inert], [data-exiting]')) return;
+      // React Aria tooltips can consume Escape in document capture. Handle
+      // navigation first, but leave inline editors and nested overlays alone.
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target !== document.body && !drawer.contains(target)) return;
+      if (target.closest('input, textarea, select, [contenteditable="true"], [aria-haspopup][aria-expanded="true"]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    };
+    window.addEventListener('keydown', onEscape, true);
+    return () => window.removeEventListener('keydown', onEscape, true);
+  }, [mobile, drawerOpened, close]);
   if (!mobile) {
     return (
       <nav className={styles.rail} aria-label={navLabel}>
@@ -411,9 +430,7 @@ function useAccountColorScheme(
   }, [accountTheme, setColorScheme]);
 }
 
-// Native keydown reaches Mantine's window capture listener before an inline
-// editor can cancel Escape. Handle the drawer at bubble time instead; a
-// portalled menu, dialog, or search sheet consumes only its own shortcut.
+// A portalled menu, dialog, or search sheet owns its own shortcut.
 function ownsWorkspaceShortcut(event: globalThis.KeyboardEvent) {
   return (
     !event.defaultPrevented &&
@@ -451,15 +468,6 @@ function useWorkspaceHotkeys({
 }>) {
   useHotkeys(
     [
-      [
-        'Escape',
-        (event) => {
-          if (!mobile || !drawerOpened || !ownsWorkspaceShortcut(event)) return;
-          event.preventDefault();
-          close();
-        },
-        { preventDefault: false },
-      ],
       [
         'mod+,',
         (event) => {

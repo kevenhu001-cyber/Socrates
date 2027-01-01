@@ -110,10 +110,12 @@ fun LegacyActivityRow(name: String, label: String) {
 }
 
 @Composable
-fun WebActivityRunCard(kind: String, calls: List<JSONObject>, onPrompt: (String) -> Unit = {}, toolRecords: List<JSONObject> = emptyList(), baseUrl: String = ApiClient.DEFAULT_BASE_URL) {
+fun WebActivityRunCard(kind: String, calls: List<JSONObject>, onPrompt: (String) -> Unit = {}, toolRecords: List<JSONObject> = emptyList(),
+    baseUrl: String = ApiClient.DEFAULT_BASE_URL, expansion: MutableState<Boolean?>? = null) {
     if (calls.isEmpty()) return
-    val key = calls.joinToString("|") { it.optString("id") }
-    var expanded by remember(key) { mutableStateOf(false) }
+    val runExpansion = remember(kind, calls.first().optString("id")) { mutableStateOf<Boolean?>(null) }
+    val disclosure = expansion ?: runExpansion
+    val expanded = disclosure.value ?: false
     val phases = calls.map(::toolActivityPhase)
     val aggregate = when {
         phases.any { it == "awaiting_approval" } -> "awaiting_approval"
@@ -139,22 +141,23 @@ fun WebActivityRunCard(kind: String, calls: List<JSONObject>, onPrompt: (String)
     }
     val iconTint = if (failed) ink else SocratesDesign.Muted
     val stateTint = if (failed) ink else SocratesDesign.Muted
-    val pages = remember(key, calls.toString()) {
+    val pages = remember(calls.toString()) {
         calls.flatMap(::toolActivitySources).distinctBy { it.second.url }.take(8)
     }
-    val noun = if (kind == "read") "个网页" else "个网站"
+    // A call can return zero, one or many sources; only the actual operation
+    // count is known here. Sources retain their own favicon/title list below.
     val verb = if (kind == "read") "读取" else "搜索"
     val title = when (aggregate) {
-        "running" -> "正在$verb ${calls.size} $noun"
-        "completed" -> "已$verb ${calls.size} $noun"
-        else -> "$verb ${calls.size} $noun"
+        "running" -> "正在$verb · ${calls.size} 次"
+        "completed" -> "已$verb · ${calls.size} 次"
+        else -> "$verb · ${calls.size} 次"
     }
     val runningAlpha = if (running && android.animation.ValueAnimator.areAnimatorsEnabled()) {
         rememberInfiniteTransition(label = "web activity").animateFloat(.65f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "web activity alpha")
     } else null
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         SocratesTextButton(
-            onClick = { expanded = !expanded },
+            onClick = { disclosure.value = !expanded },
             modifier = Modifier.fillMaxWidth().semantics { stateDescription = if (expanded) "已展开" else "已折叠" },
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.Start,
@@ -237,12 +240,15 @@ private fun WebActivityDetailRows(kind: String, calls: List<JSONObject>, pages: 
 }
 
 @Composable
-fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyList(), onPrompt: (String) -> Unit = {}, toolRecords: List<JSONObject> = emptyList(), baseUrl: String = ApiClient.DEFAULT_BASE_URL) {
+fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyList(), onPrompt: (String) -> Unit = {}, toolRecords: List<JSONObject> = emptyList(),
+    baseUrl: String = ApiClient.DEFAULT_BASE_URL, expansion: MutableState<Boolean?>? = null) {
     // Match frontend-next: only live surfaces/visualizations open by default. Generic
     // artifacts stay behind the activity row so one tool result cannot push the answer
     // and public reasoning summary off a phone screen.
     val hasRichSurface = surfaceNodes.isNotEmpty() || toolOutputs(call).any { it.optString("kind") == "visualization" }
-    var expanded by remember(call.optString("id"), hasRichSurface) { mutableStateOf(hasRichSurface) }
+    val callExpansion = remember(call.optString("id"), hasRichSurface) { mutableStateOf<Boolean?>(null) }
+    val disclosure = expansion ?: callExpansion
+    val expanded = disclosure.value ?: hasRichSurface
     val phase = toolActivityPhase(call)
     val failed = phase in setOf("failed", "error", "timed_out")
     val state = when {
@@ -291,7 +297,7 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
     } else null
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         SocratesTextButton(
-            onClick = { expanded = !expanded },
+            onClick = { disclosure.value = !expanded },
             modifier = Modifier.fillMaxWidth().semantics {
                 stateDescription = if (expanded) "已展开" else "已折叠"
                 if (failed) liveRegion = LiveRegionMode.Polite

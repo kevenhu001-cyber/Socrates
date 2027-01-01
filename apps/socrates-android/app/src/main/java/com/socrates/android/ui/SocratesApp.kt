@@ -1081,7 +1081,7 @@ private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabl
             }
         } else {
             val publicSummary = remember(message.wire) { publicReasoningSummary(message.wire) }
-            val turnSegments = remember(message.content, message.wire) { AssistantTurnLayout.build(message.content, message.wire, streaming) }
+            val turnSegments = remember(message.content, message.wire, streaming) { AssistantTurnLayout.build(message.content, message.wire, streaming) }
             val surfaceNodes = remember(message.wire) { intelligentUiSurfaceMap(message.wire) }
             val toolRecords = remember(message.wire) { intelligentUiToolRecords(message.wire) }
             val publicDuration = remember(message.wire) { publicReasoningDurationMs(message.wire) }
@@ -1119,19 +1119,24 @@ private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabl
                         "text:$start"
                     }
                     is AssistantTurnSegment.Tool -> "tool:${segment.call.optString("id").ifBlank { index.toString() }}"
-                    is AssistantTurnSegment.ToolGroup -> "tool-group:${segment.calls.joinToString("-") { it.optString("id").ifBlank { "x" } }}"
+                    is AssistantTurnSegment.ToolGroup -> "tool:${segment.calls.first().optString("id")}"
                     is AssistantTurnSegment.LegacyActivity -> "legacy:${segment.position}:${segment.name}"
                 }
                 key(identity) {
                     // Keep the same composition when a stream settles; never replay old turns on scroll.
                     val arriving = remember { streaming }
+                    // The first web call identifies the run. Preserve an explicit disclosure
+                    // choice even when that single call grows into a grouped web activity.
+                    val activityExpansion = if (segment is AssistantTurnSegment.ToolGroup ||
+                        segment is AssistantTurnSegment.Tool && AssistantTurnLayout.webActivityKind(segment.call.optString("name")) != null)
+                        remember { mutableStateOf<Boolean?>(null) } else null
                     val body: @Composable () -> Unit = {
                         when (segment) {
                             is AssistantTurnSegment.Text -> if (segment.value.isNotBlank()) NativeMarkdown(
                                 segment.value, Modifier.fillMaxWidth(), streaming = AssistantTurnLayout.isLiveTextTail(turnSegments, index, streaming), onPrompt = onSurfacePrompt, toolRecords = toolRecords
                             )
-                            is AssistantTurnSegment.Tool -> ToolActivityCard(segment.call, surfaceNodes[segment.call.optString("id")].orEmpty(), onSurfacePrompt, toolRecords, baseUrl)
-                            is AssistantTurnSegment.ToolGroup -> WebActivityRunCard(segment.kind, segment.calls, onSurfacePrompt, toolRecords, baseUrl)
+                            is AssistantTurnSegment.Tool -> ToolActivityCard(segment.call, surfaceNodes[segment.call.optString("id")].orEmpty(), onSurfacePrompt, toolRecords, baseUrl, activityExpansion)
+                            is AssistantTurnSegment.ToolGroup -> WebActivityRunCard(segment.kind, segment.calls, onSurfacePrompt, toolRecords, baseUrl, activityExpansion)
                             is AssistantTurnSegment.LegacyActivity -> LegacyActivityRow(segment.name, segment.label)
                         }
                     }

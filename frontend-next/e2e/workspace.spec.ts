@@ -1432,13 +1432,15 @@ test('phone conversation keeps controls compact around a multiline draft', async
   const input = page.getByRole('textbox', { name: 'Follow up' });
   const composer = page.locator('[data-composer-root]');
   await expect(input).toBeVisible();
-  const resting = await composer.boundingBox();
-  expect(resting!.height).toBeGreaterThanOrEqual(84);
-  expect(resting!.height).toBeLessThanOrEqual(116);
+  await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(56);
+  const resting = (await composer.boundingBox())!;
   for (const button of await page.locator('[data-thread-actions] button:visible, [data-composer-root] button:visible').all()) {
     expectTouchTarget(await button.boundingBox());
   }
   await input.focus();
+  await expect(composer).not.toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(96);
   const picker = composer.getByRole('button', { name: /Reasoning effort:/ });
   await expect(picker).toBeVisible();
   expectTouchTarget(await picker.boundingBox());
@@ -1451,8 +1453,14 @@ test('phone conversation keeps controls compact around a multiline draft', async
   await expect(input).toBeFocused();
   await expect(picker).toBeVisible();
   await input.blur();
-  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(resting!.height);
+  // A nonempty unsent draft keeps its writer open, even after focus leaves.
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(96);
   await expect(input).toHaveValue('Short');
+  await input.clear();
+  await expect(input).toBeFocused();
+  await input.blur();
+  await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(resting.height);
 });
 
 test('mobile chrome keeps the title clear and the reading surface quiet', async ({
@@ -3069,12 +3077,18 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
   await page.setViewportSize({ width: 320, height: 410 });
   await expect(field).toBeInViewport({ ratio: 1 });
   await expect(suggestions).toHaveCount(0);
+  await expect(field).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await field.boundingBox())!.height).toBe(56);
   const before = await field.boundingBox();
   await field.click({ position: { x: 100, y: 28 } });
   await expect(input).toBeFocused();
   await input.fill('A draft');
   expectTouchTarget(await page.getByRole('button', { name: 'Send message' }).boundingBox());
   await input.clear();
+  // Clearing does not collapse the focused editor or dismiss the phone keyboard.
+  await expect(input).toBeFocused();
+  await expect.poll(async () => (await field.boundingBox())!.height).toBe(96);
+  await input.blur();
   await expect.poll(() => field.boundingBox()).toEqual(before);
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
   const tools = page.getByRole('menu', { name: 'Tools and attachments' });
@@ -3125,18 +3139,23 @@ test('empty mobile composer morphs from one row to an expanded writer', async ({
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(height).toBe(56);
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
   expect(Math.abs((inputBox!.y + inputBox!.height / 2) - (toolsBox!.y + toolsBox!.height / 2))).toBeLessThanOrEqual(3);
   const empty = await height();
   expect(empty).toBeLessThanOrEqual(60);
   await input.click();
-  await expect.poll(height).toBeGreaterThan(empty + 12);
+  await expect(composer).not.toHaveAttribute('data-composer-compact', 'true');
+  // Wait for the complete expanded row (36px input + 44px controls + 16px
+  // gap/insets), not the first frame before text/controls finish measuring.
+  await expect.poll(height).toBe(96);
   const focused = await height();
   await input.fill('第一行');
   await expect.poll(height).toBe(focused);
   await input.fill('第一行\n第二行\n第三行');
-  await expect.poll(height).toBeGreaterThan(empty);
+  await expect.poll(height).toBeGreaterThan(focused);
   /* Focus morph exposes the same controls in a second row without remounting the editor. */
   const geometry = await composer.evaluate((root) => {
     const editor = root.querySelector('textarea')!.getBoundingClientRect();
@@ -3384,12 +3403,21 @@ test('clearing a draft collapses the composer back to its resting card', async (
     const input = page.getByRole('textbox', { name: 'Ask anything' });
     const composer = page.locator('[data-composer-root]');
     await expect(input).toBeVisible();
+    if (width < 768) {
+      await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+      await expect.poll(async () => (await composer.boundingBox())!.height).toBe(56);
+    }
     const emptyHeight = (await composer.boundingBox())!.height;
+    await input.focus();
+    if (width < 768) await expect.poll(async () => (await composer.boundingBox())!.height).toBe(96);
+    const focusedHeight = (await composer.boundingBox())!.height;
     await input.fill('First line\nSecond line\nThird line\nFourth line');
-    await expect.poll(async () => (await composer.boundingBox())!.height).toBeGreaterThan(emptyHeight);
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBeGreaterThan(focusedHeight);
     await input.fill('');
-    await expect.poll(async () => (await composer.boundingBox())!.height).toBe(emptyHeight);
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBe(focusedHeight);
     await expect(input).toBeFocused();
+    await input.blur();
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBe(emptyHeight);
   }
 });
 
@@ -3503,12 +3531,20 @@ test('mobile attachment does not stretch the user bubble or collapse the compose
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   // A sent image is transcript content, not draft context. The phone composer
-  // keeps its two resting rows: editor above, controls below.
+  // returns to a compact idle row, but focusing it expands the same textarea.
+  const editor = page.locator('[data-composer-root]');
+  await expect(editor).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await editor.boundingBox())!.height).toBe(56);
   await expect(input).toBeInViewport();
   await expect(tools).toBeInViewport();
-  const inputBox = await input.boundingBox();
-  const toolsBox = await tools.boundingBox();
-  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  const inputBox = (await input.boundingBox())!;
+  const toolsBox = (await tools.boundingBox())!;
+  expect(Math.abs(inputBox.y + inputBox.height / 2 - toolsBox.y - toolsBox.height / 2)).toBeLessThanOrEqual(3);
+  await input.focus();
+  await expect.poll(async () => (await editor.boundingBox())!.height).toBe(96);
+  expect((await input.boundingBox())!.y + (await input.boundingBox())!.height).toBeLessThanOrEqual((await tools.boundingBox())!.y);
+  await input.blur();
+  await expect.poll(async () => (await editor.boundingBox())!.height).toBe(56);
   await page.screenshot({
     path: testInfo.outputPath('mobile-attachment-bubble-composer.png'),
     animations: 'disabled',
@@ -6065,13 +6101,15 @@ test('desktop tools align to the field and settings previews change the theme', 
     .toBeLessThanOrEqual(2);
   const menuBox = await menu.boundingBox();
   /* Desktop uses a compact panel anchored to the field's left edge. */
-  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 416))).toBeLessThanOrEqual(2);
-  expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
-  /* The bounded panel scrolls internally instead of covering the page. */
-  expect(menuBox!.height).toBeGreaterThan(240);
-  expect(menuBox!.height).toBeLessThanOrEqual(400);
+  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 440))).toBeLessThanOrEqual(2);
+  expect(Math.abs(menuBox!.y - fieldBox!.y - fieldBox!.height - 6)).toBeLessThanOrEqual(2);
+  /* The primary desktop panel contains four balanced, short paired rows. */
+  expect(menuBox!.height).toBeGreaterThanOrEqual(4 * 38);
+  expect(menuBox!.height).toBeLessThanOrEqual(210);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(8);
   const overlay = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
-  await expect(overlay).toHaveCSS('background-color', await cssVarColor(page, '--overlay'));
+  await expect(overlay).toHaveCSS('background-image', /linear-gradient/);
+  await expect(overlay).toHaveCSS('backdrop-filter', /blur/);
   await expect(overlay).not.toHaveCSS('box-shadow', 'none');
   expect(Math.round((await page.locator('nav').first().boundingBox())!.width)).toBe(
     await cssVarPixels(page, '--sc-rail-width'),
@@ -6082,22 +6120,28 @@ test('desktop tools align to the field and settings previews change the theme', 
   await expect(library).toBeVisible();
   const uploadBox = await upload.boundingBox();
   const libraryBox = await library.boundingBox();
-  expect(Math.abs(uploadBox!.x - libraryBox!.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(uploadBox!.y - libraryBox!.y)).toBeLessThanOrEqual(2);
+  expect(libraryBox!.x).toBeGreaterThan(uploadBox!.x + uploadBox!.width);
+  expect(uploadBox!.height).toBeGreaterThanOrEqual(38);
   expect(uploadBox!.height).toBeLessThanOrEqual(44);
   expect(Math.abs(uploadBox!.height - libraryBox!.height)).toBeLessThanOrEqual(1);
-  expect(libraryBox!.y).toBeGreaterThan(uploadBox!.y);
-  await expect(upload).toHaveCSS('font-size', '15px');
+  await expect(upload.getByText('Add photos and files')).toHaveCSS('font-size', '14px');
   const uploadPadding = await upload.evaluate((element) =>
     parseFloat(getComputedStyle(element).paddingLeft),
   );
   expect(uploadPadding).toBeGreaterThanOrEqual(6);
   expect(uploadPadding).toBeLessThanOrEqual(12);
-  /* Rows carry their inline description at rest like the reference panel. */
+  /* More tools preserves lower-frequency commands; the research hint remains
+     on the actual label without widening the compact primary grid. */
   const research = page.getByRole('menuitemradio', { name: /Deep research/ });
-  const researchHint = research.getByText('Get a detailed report', { exact: true });
-  await expect(researchHint).toBeVisible();
+  await expect(research.locator('[title]')).toHaveAttribute('title', 'Get a detailed report');
   await research.focus();
-  await expect(researchHint).toBeVisible();
+  await expect(research).toBeFocused();
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Connected apps' })).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Back' }).click();
+  await expect(research).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('desktop-tools-home.png'),
     animations: 'disabled',
@@ -6117,7 +6161,7 @@ test('desktop tools align to the field and settings previews change the theme', 
     .toBeLessThanOrEqual(2);
   const dockedMenuBox = await dockedMenu.boundingBox();
   expect(
-    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 416)),
+    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 440)),
   ).toBeLessThanOrEqual(2);
   expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
   await page.screenshot({
@@ -6566,12 +6610,16 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();
   const input = page.getByRole('textbox', { name: 'Ask anything' });
-  await input.focus();
   const trigger = page.getByRole('button', { name: /Reasoning effort: Auto/ });
   await expect(trigger).toBeVisible();
+  await expect(trigger.locator('svg:visible, img:visible')).toHaveCount(1);
+  expectTouchTarget(await trigger.boundingBox());
+  await input.focus();
   await input.fill('Choose a model');
   await expect(trigger).toBeVisible();
-  await expect(trigger.locator('svg, img')).toHaveCount(0);
+  // The idle model glyph stays mounted for the morph, hidden when the label is shown.
+  await expect(trigger.locator('svg:visible, img:visible')).toHaveCount(0);
+  await expect(trigger.getByText('Beagle', {exact: true})).toBeVisible();
   await trigger.click();
   const sheet = page.getByRole('dialog', { name: 'Select model' });
   await expect(sheet).toBeVisible();
@@ -6684,7 +6732,9 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const editorSurface = page.locator('[data-composer-root]');
   await expect(editorSurface).toHaveCSS('background-image', /linear-gradient/);
   await expect(editorSurface).toHaveCSS('backdrop-filter', /blur\(22px\)/);
-  const composer = await page.locator('[data-composer-root]').boundingBox();
+  await expect(editorSurface).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await editorSurface.boundingBox())!.height).toBe(56);
+  const composer = await editorSurface.boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
@@ -6705,7 +6755,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     expectTouchTarget(await control.boundingBox());
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
-  /* The phone composer keeps its two-row card while focus changes. */
+  /* The phone writer expands from the single idle row while focus remains. */
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   await input.click();
   await expect(input).toBeFocused();
@@ -6716,9 +6766,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await input.clear();
   await expect(send).toHaveCount(0);
   await expect(voice).toBeVisible();
-  await expect
-    .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
-    .toBe(composer!.height);
+  await expect(input).toBeFocused();
+  await expect.poll(async () => (await editorSurface.boundingBox())!.height).toBe(96);
   await expect(page.getByRole('button', { name: /Reasoning effort: Auto/ })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 520 });
   await page.screenshot({
@@ -6749,14 +6798,13 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(menu.getByRole('menuitem', { name: 'Camera' })).toHaveCount(0);
   await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(6);
   const firstRow = menu.getByRole('menuitem').first();
-  /* Rows are compact with bare glyphs — no filled icon wells — and the card
-     opens at the composer's full width. The anchored popover scales while it
-     enters, so measure the settled row. */
+  /* Rows have bare glyphs and 44px touch targets even in the short menu.
+     The anchored popover animates in; measure after it settles. */
   await expect
     .poll(async () => (await firstRow.boundingBox())?.height ?? 0)
     .toBeGreaterThanOrEqual(44);
   expectTouchTarget(await firstRow.boundingBox());
-  await expect(firstRow).toHaveCSS('font-size', '14px');
+  await expect(firstRow.getByText('Photos', { exact: true })).toHaveCSS('font-size', '14px');
   const iconWell = firstRow.locator('span[aria-hidden="true"]').first();
   await expect(iconWell).toHaveCSS('width', '20px');
   await expect(iconWell).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -6838,7 +6886,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
-  const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
+  await expect.poll(async () => (await editorSurface.boundingBox())!.height).toBe(56);
+  const narrowComposer = await editorSurface.boundingBox();
   /* The phone composer's 16px gutters hold at every narrow width. */
   expect(narrowComposer?.x).toBe(16);
   expect(narrowComposer?.height).toBe(composer!.height);
@@ -10582,7 +10631,8 @@ test('shared appearance and chat controls adapt across desktop and phone', async
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByRole('menuitem', { name: 'Photos' })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeVisible();
   await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toHaveCount(0);
   const menuPanel = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
   await expect
@@ -10596,12 +10646,14 @@ test('shared appearance and chat controls adapt across desktop and phone', async
         bounds.x >= 0 &&
         bounds.x + bounds.width <= viewportWidth &&
         Math.abs(bounds.x - composerBounds.x) < 1 &&
-        Math.abs(bounds.width - composerBounds.width) < 1 &&
+        Math.abs(bounds.width - Math.min(composerBounds.width, 296)) < 2 &&
         bounds.height <= 432,
       );
     })
     .toBe(true);
   await page.screenshot({ path: testInfo.outputPath('tools-phone.png'), animations: 'disabled' });
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
 
