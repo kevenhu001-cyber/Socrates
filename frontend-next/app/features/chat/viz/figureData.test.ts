@@ -19,6 +19,18 @@ describe('figureData', () => {
     ]);
   });
 
+  it('preserves represented measurement precision in chart data and CSV rows', () => {
+    const data = figureData(spec('line', {
+      categories: ['A', 'B', 'Small', 'Large', 'Zero', 'Missing', 'Reported'],
+      series: [{ data: [1.000000000001, 1.000000000002, 6.62607015e-34, 1e100, 0, null, '1.2300'] }],
+    }), labels);
+    expect(data?.rows).toEqual([
+      ['A', '1.000000000001'], ['B', '1.000000000002'],
+      ['Small', '6.62607015e-34'], ['Large', '1e+100'],
+      ['Zero', '0'], ['Missing', ''], ['Reported', '1.2300'],
+    ]);
+  });
+
   it('tabulates a radar payload by indicator and series', () => {
     const data = figureData(
       spec('radar', {
