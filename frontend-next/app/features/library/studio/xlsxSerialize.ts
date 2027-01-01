@@ -23,7 +23,23 @@ function element(parent: Element, name: string): Element {
   return parent.ownerDocument.createElementNS(parent.namespaceURI, parent.prefix ? `${parent.prefix}:${name}` : name);
 }
 
-const NUMERIC = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
+const NUMERIC = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+function isNumericValue(value: string): boolean {
+  if (!NUMERIC.test(value) || /^[+-]?0\d/.test(value)) return false;
+  // A long integer may be an identifier; preserve its digits as text.
+  if (/^[+-]?\d{16,}$/.test(value)) return false;
+  const significant = value.split(/[eE]/)[0].replace(/[+.-]/g, '').replace(/^0+|0+$/g, '');
+  const number = Number(value);
+  if (!Number.isFinite(number) || (significant && Math.abs(number) < 2.2250738585072014e-308)
+    || Math.abs(number) > 9.99999999999999e307) {
+    throw new Error('Number is outside the spreadsheet numeric range. Edit the cell and try again.');
+  }
+  if (significant.length > 15) {
+    throw new Error('Use at most 15 significant digits for numeric cells, or enter an identifier as text.');
+  }
+  return true;
+}
 
 function writeValue(cell: Element, value: string, sourceType: string) {
   // Retain cell style and other independent metadata; replace only the value.
@@ -39,7 +55,7 @@ function writeValue(cell: Element, value: string, sourceType: string) {
     const node = element(cell, 'v');
     node.textContent = value === 'TRUE' ? '1' : '0';
     cell.insertBefore(node, cell.firstElementChild);
-  } else if (!textTyped && NUMERIC.test(trimmed) && trimmed.length <= 15 && !/^-?0\d/.test(trimmed)) {
+  } else if (!textTyped && isNumericValue(trimmed)) {
     const node = element(cell, 'v');
     node.textContent = trimmed;
     cell.insertBefore(node, cell.firstElementChild);

@@ -98,6 +98,7 @@ import { useSendAnchor } from './useSendAnchor';
 import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
 import { fetchProjects } from '../projects/api';
+import { getOfficeFileText } from '../library/studio/officeApi';
 import { ShareConversationContext, type MessageActionHandlers } from './sessionContext';
 import {
   CopyIcon,
@@ -166,6 +167,7 @@ void import('./Markdown');
 
 type ChatRouteState = {
   composePrompt?: unknown;
+  composeDocumentId?: unknown;
   incognitoComposePrompt?: unknown;
   composeSend?: unknown;
   adoptedFrom?: unknown;
@@ -236,6 +238,49 @@ export default function ChatPage() {
       navigate(`${location.pathname}${location.search}`, { replace: true, state: null }),
     );
   }, [initialPrompt, location.pathname, location.search, navigate]);
+
+  const documentId =
+    typeof routeState?.composeDocumentId === 'string' ? routeState.composeDocumentId : undefined;
+  const userId = account.data?.id;
+  useEffect(() => {
+    if (!documentId || !userId) return;
+    const controller = new AbortController();
+    const isIncognito = useIncognito.getState().on;
+    const destination = location.pathname + location.search;
+    const finish = (prompt?: string) => {
+      if (controller.signal.aborted) return;
+      void navigate(destination, {
+        replace: true,
+        state: prompt && useIncognito.getState().on === isIncognito
+          ? { composePrompt: prompt }
+          : null,
+      });
+    };
+    void getOfficeFileText(documentId, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        if (result.ok === false || !result.text?.trim()) throw new Error('No readable document');
+        const text = result.text.length > 28000
+          ? result.text.slice(0, 28000) + '\n…'
+          : result.text;
+        finish(t({
+          en: 'Help me with this document. You can suggest edits, answer questions about it, or rewrite sections — I will apply changes in the editor.\n\nDocument text:\n',
+          zh: '请帮我处理这份文档。你可以给出修改建议、回答相关问题或改写段落——我会在编辑器里应用修改。\n\n文档内容：\n',
+        }) + text);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        toast({
+          tone: 'error',
+          message: t({
+            en: 'Could not read the document. Return to the editor and try again.',
+            zh: '无法读取文档，请返回编辑器重试。',
+          }),
+        });
+        finish();
+      });
+    return () => controller.abort();
+  }, [documentId, userId, location.key, location.pathname, location.search, navigate, t]);
 
   if (!account.data) {
     return (

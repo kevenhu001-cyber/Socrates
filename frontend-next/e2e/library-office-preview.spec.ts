@@ -588,7 +588,7 @@ test('spreadsheet edits retain original formulas, formatting and parts', async (
   original['xl/worksheets/custom.xml'] = strToU8(
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:C4"/><cols><col min="1" max="1" width="24" customWidth="1"/></cols><sheetData>' +
     '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" s="1" t="s"><v>1</v></c><c r="C1"><v>1</v></c></row>' +
-    '<row r="2"><c r="A2"><v>42</v></c><c r="B2"><v>7</v></c></row>' +
+    '<row r="2"><c r="A2"><v>42</v></c><c r="B2"><v>7</v></c><c r="C2"><v>3</v></c></row>' +
     '<row r="3"><c r="A3"><f>SUM(A2:B2)</f><v>49</v></c></row>' +
     '<row r="4"><c r="A4" t="inlineStr"><is><t>Summary</t></is></c></row>' +
     '</sheetData><mergeCells count="1"><mergeCell ref="A4:B4"/></mergeCells></worksheet>',
@@ -631,7 +631,8 @@ test('spreadsheet edits retain original formulas, formatting and parts', async (
   };
   await change('0:0', ' 单词 <&> ');
   await change('0:2', '007');
-  await change('1:0', '-2.5');
+  await change('1:0', '0.000000000000001');
+  await change('1:2', '1234567890123456');
   await change('1:1', '');
   await expect(save).toBeEnabled();
   await expect(formula).toHaveText('49');
@@ -652,13 +653,14 @@ test('spreadsheet edits retain original formulas, formatting and parts', async (
   expect(xml).toContain('ref="A4:B4"');
   expect(xml).toContain('xml:space="preserve"> 单词 &lt;&amp;&gt; </t>');
   expect(xml).toContain('<c r="C1" t="inlineStr"><is><t>007</t></is></c>');
-  expect(xml).toContain('<c r="A2"><v>-2.5</v></c>');
+  expect(xml).toContain('<c r="A2"><v>0.000000000000001</v></c>');
+  expect(xml).toContain('<c r="C2" t="inlineStr"><is><t>1234567890123456</t></is></c>');
   expect(xml).toMatch(/<c r="B2"\s*\/>|<c r="B2"><\/c>/);
   expect(strFromU8(output['xl/workbook.xml'])).toContain('fullCalcOnLoad="1"');
   await page.reload();
   await expect(page.getByRole('gridcell', { name: '单词 <&>' })).toBeVisible();
   await expect(page.getByRole('gridcell', { name: '007' })).toBeVisible();
-  await expect(page.getByRole('gridcell', { name: '-2.5' })).toBeVisible();
+  await expect(page.getByRole('gridcell', { name: '0.000000000000001' })).toBeVisible();
   await expect(page.getByRole('gridcell', { name: '49' })).toBeVisible();
   await page.getByRole('tab', { name: '复习' }).click();
   await expect(page.getByRole('gridcell', { name: '88' })).toBeVisible();
@@ -834,3 +836,96 @@ test('invalid workbook can still download its original bytes', async ({ page }) 
   expect(result.suggestedFilename()).toBe('budget.xlsx');
   expect(readFileSync(await result.path())).toEqual(invalid);
 });
+
+for (const choice of ['save', 'discard', 'clean', 'failure'] as const) {
+  test(`Ask Socrates uses persisted document after ${choice}`, async ({ page }) => {
+    await fixture(page);
+    await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
+    const file = { id: 'xlsx-1', name: 'budget.xlsx', mimeType: XLSX_MIME, kind: 'document', size: 100 };
+    let stored = Buffer.from(xlsxBytes());
+    let writes = 0;
+    let failSave = choice === 'save';
+    const sequence: string[] = [];
+    let releaseRead: () => void = () => {};
+    const readGate = new Promise<void>((resolve) => { releaseRead = resolve; });
+    await page.route('**/api/v2/studio/resolve/xlsx-1', (route) =>
+      route.fulfill({ json: { kind: 'file', file } }));
+    await page.route('**/api/v2/files/xlsx-1/raw', (route) =>
+      route.fulfill({ contentType: XLSX_MIME, body: stored }));
+    await page.route('**/api/v2/files/xlsx-1/content', async (route) => {
+      const request = route.request();
+      if (request.method() === 'GET') {
+        const xml = strFromU8(unzipSync(stored)['xl/worksheets/sheet1.xml']);
+        const text = xml.includes('First edit') ? 'First edit' : 'Alpha';
+        sequence.push('GET:' + text);
+        if (choice === 'failure') return route.fulfill({ status: 422, json: { error: 'Cannot read document' } });
+        // Allow the user to start typing before the context arrives.
+        if (choice === 'clean') await readGate;
+        return route.fulfill({ json: { ok: true, text } });
+      }
+      if (failSave) {
+        failSave = false;
+        return route.fulfill({ status: 500, json: { error: 'Save failed' } });
+      }
+      const body = request.postDataBuffer();
+      if (!body) return route.fulfill({ status: 400, json: { error: 'Missing body' } });
+      const parts = await new Response(new Uint8Array(body), {
+        headers: { 'content-type': request.headers()['content-type'] },
+      }).formData();
+      const snapshot = parts.get('file');
+      if (!(snapshot instanceof Blob)) return route.fulfill({ status: 400, json: { error: 'Missing file' } });
+      stored = Buffer.from(await snapshot.arrayBuffer());
+      writes += 1;
+      sequence.push('PUT');
+      return route.fulfill({ json: { ...file, size: stored.byteLength } });
+    });
+
+    if (choice === 'discard') await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/library/studio/xlsx-1');
+    const studio = page.locator('[data-studio-kind=office]');
+    const save = studio.locator('header').getByRole('button', { name: 'Save', exact: true });
+    await expect(save).toBeDisabled();
+    const ask = studio.getByRole('button', { name: 'Continue in chat' });
+    const edited = choice === 'save' || choice === 'discard';
+    if (edited) {
+      await page.getByRole('gridcell', { name: 'Alpha' }).dblclick();
+      const entry = page.getByRole('textbox', { name: 'Cell value' });
+      await entry.fill('First edit');
+      await entry.press('Enter');
+      await expect(page.getByRole('gridcell', { name: 'First edit' })).toBeVisible();
+      await expect(save).toBeEnabled();
+    }
+    await ask.click();
+    if (edited) {
+      const dialog = page.getByRole('dialog', { name: 'Unsaved changes' });
+      await expect(dialog).toBeVisible();
+      await page.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(dialog).toBeHidden();
+      expect(sequence).toEqual([]);
+      await ask.click();
+      if (choice === 'save') {
+        await page.getByRole('button', { name: 'Save and leave' }).click();
+        await expect(dialog).toContainText('Save failed');
+        expect(sequence).toEqual([]);
+        await page.getByRole('button', { name: 'Save and leave' }).click();
+        await expect.poll(() => writes).toBe(1);
+      } else {
+        await page.getByRole('button', { name: 'Leave without saving' }).click();
+      }
+    }
+    const composer = page.getByRole('textbox', { name: 'Ask anything' });
+    await expect(composer).toBeVisible({ timeout: 10000 });
+    if (choice === 'failure') {
+      await expect(page.getByText('Could not read the document. Return to the editor and try again.')).toBeVisible();
+      await expect(composer).toHaveValue('');
+    } else {
+      if (choice === 'clean') {
+        await composer.fill('My question');
+        releaseRead();
+      }
+      await expect(composer).toHaveValue(choice === 'save' ? /First edit/ : /Alpha/);
+      if (choice === 'clean') await expect(composer).toHaveValue(/^My question/);
+    }
+    expect(sequence).toEqual(choice === 'save' ? ['PUT', 'GET:First edit'] : ['GET:Alpha']);
+  });
+}

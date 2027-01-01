@@ -27,7 +27,6 @@ import {
   PPTX_MIME,
   XLSX_MIME,
   getOfficeFileBytes,
-  getOfficeFileText,
   isDocxMime,
   saveOfficeFile,
   type OfficeEditorHandle,
@@ -195,22 +194,11 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
     }
   }, [bytes, ext, file.id, file.mimeType, savedTick, t]);
 
-  const askSocrates = useCallback(async () => {
-    let text = '';
-    try {
-      const result = await getOfficeFileText(file.id);
-      text = result.text ?? '';
-    } catch {
-      /* empty-catch: intentional — document context is best-effort */
-    }
-    if (text.length > 28000) text = text.slice(0, 28000) + '\n…';
-    const prompt =
-      t({
-        en: 'Help me with this document. You can suggest edits, answer questions about it, or rewrite sections — I will apply changes in the editor.\n\nDocument text:\n',
-        zh: '请帮我处理这份文档。你可以给出修改建议、回答相关问题或改写段落——我会在编辑器里应用修改。\n\n文档内容：\n',
-      }) + text;
-    void navigate('/', { state: { composePrompt: prompt } });
-  }, [file.id, navigate, t]);
+  const askSocrates = useCallback(() => {
+    // The navigation may be blocked while the user saves or discards edits.
+    // Read the persisted document at the destination, not before that choice.
+    void navigate('/', { state: { composeDocumentId: file.id } });
+  }, [file.id, navigate]);
 
   const captureAi = useCallback(() => {
     if (!docx) {
