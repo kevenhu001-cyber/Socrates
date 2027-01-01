@@ -113,8 +113,10 @@ class NativeControlsParityTest {
 
     @Test fun composerAndBubbleMatchTheWebSurfaces() {
         val app = uiSource("SocratesApp.kt")
-        assertTrue(app.contains("val shape = RoundedCornerShape(if (compactConversation) 28.dp else SocratesDesign.ComposerRadius)"))
-        assertTrue(app.contains("border(1.dp, composerBorder, shape)"))
+        assertTrue(app.contains("if (compactConversation) SocratesDesign.ComposerCompactRadius else SocratesDesign.ComposerRadius"))
+        assertTrue(app.contains("val shape = RoundedCornerShape(radius)"))
+        assertTrue(app.contains("background(SocratesDesign.ComposerSurface).background(SocratesDesign.ComposerMaterial)"))
+        assertTrue(app.contains("border(androidx.compose.ui.unit.Dp.Hairline, composerBorder, shape)"))
         assertTrue(app.contains("fontSize = 16.sp, lineHeight = 24.sp"))
         assertTrue(app.contains("ReasoningControl("))
         assertTrue(app.contains("background(SocratesDesign.UserBubble, RoundedCornerShape(SocratesDesign.UserBubbleRadius))"))
@@ -123,7 +125,7 @@ class NativeControlsParityTest {
         assertTrue(app.contains("androidx.compose.ui.layout.Layout("))
         assertTrue(app.contains("showTrigger = !compactConversation"))
         assertTrue(app.contains("compactConversation"))
-        assertTrue(app.contains("val canDictate = action == ComposerAction.Record"))
+        assertTrue(app.contains("ComposerAction.Record -> onRecord()"))
         assertTrue(app.contains("VoiceComposer(voice, if (ui.streaming) onStop else null)"))
         assertTrue(app.contains("minWidth = fieldWidth, maxWidth = fieldWidth"))
         assertTrue(app.contains("if (compactConversation) input.placeRelative(inset + attach.width, (rowHeight - input.height) / 2)"))
