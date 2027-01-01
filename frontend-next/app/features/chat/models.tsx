@@ -447,6 +447,9 @@ function ModelPicker({
   const above = mobile && !header || (composer && docked);
   const initialView: PickerView = composer && !mobile ? 'effort' : 'model';
   const [view, setView] = useState<PickerView>(initialView);
+  /* Set only while moving between the pages of an open popover: the first
+     page arrives with the popover itself and does not slide. */
+  const [slide, setSlide] = useState<'forward' | 'back' | null>(null);
   const [opened, setOpened] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -475,7 +478,10 @@ function ModelPicker({
   const modelTitle = model ? modelName(model) : t({ en: 'Choose a model', zh: '选择模型' });
 
   function toggle(next: boolean) {
-    if (next) setView(initialView);
+    if (next) {
+      setView(initialView);
+      setSlide(null);
+    }
     if (next && !mobile) {
       // Clear the entire field, including a multiline draft above the trigger.
       const element = trigger.current;
@@ -510,8 +516,12 @@ function ModelPicker({
 
   function show(next: PickerView) {
     /* flushSync commits the next view before focus moves, so a fast keypress
-       can never land in the gap where the removed row still owned focus. */
-    flushSync(() => setView(next));
+       can never land in the gap where the removed row still owned focus. The
+       effort page is one level deeper than the model list. */
+    flushSync(() => {
+      setView(next);
+      setSlide(next === 'effort' ? 'forward' : 'back');
+    });
     const target =
       panel.current?.querySelector<HTMLElement>('[data-autofocus]') ??
       panel.current?.querySelector<HTMLElement>('input, button');
@@ -630,6 +640,12 @@ function ModelPicker({
       onKeyDownCapture={handleEffortKey}
     />
   );
+  // Keyed by page so a page reached while open plays its entrance once.
+  const pages = (
+    <div key={view} className={composerUi.pickerView} data-slide={slide ?? undefined}>
+      {choices}
+    </div>
+  );
 
   if (mobile) {
     const title = view === 'model' ? t({ en: 'Select model', zh: '选择模型' }) : effortLabel;
@@ -654,7 +670,7 @@ function ModelPicker({
             data-mobile
             onKeyDownCapture={handlePanelKey}
           >
-            {choices}
+            {pages}
           </div>
           <HeroButton fullWidth variant="primary" onPress={closeToTrigger}>
             {t({ en: 'Done', zh: '完成' })}
@@ -687,7 +703,7 @@ function ModelPicker({
         data-view={view}
         data-mobile={mobile || undefined}
       >
-        {choices}
+        {pages}
       </Popover.Dropdown>
     </Popover>
   );

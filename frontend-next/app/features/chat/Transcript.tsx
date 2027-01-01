@@ -1065,10 +1065,14 @@ function toolProgressTitle(name: string, phase: unknown, t: Translate): string |
   if (name === 'web_search' && phase === 'retrying') {
     return t({ en: 'Retrying web search', zh: '正在重试网页搜索' });
   }
+  // Stages the backend publishes for any tool, not only the interpreter.
+  if (phase === 'retrying') return t({ en: 'Retrying', zh: '正在重试' });
+  if (phase === 'timeout_warning') {
+    return t({ en: 'Taking longer than usual', zh: '耗时较长，仍在执行' });
+  }
   if (name !== 'code_interpreter') return undefined;
   if (phase === 'queued') return t({ en: 'Preparing to run code', zh: '正在准备运行环境' });
   if (phase === 'ready') return t({ en: 'Running code', zh: '正在运行代码' });
-  if (phase === 'timeout_warning') return t({ en: 'Code is taking longer than usual', zh: '代码运行时间较长' });
   if (phase === 'completed') return t({ en: 'Collecting results', zh: '正在整理计算结果' });
   return undefined;
 }
@@ -1657,11 +1661,15 @@ function TurnWork({
       )}
       icon={
         thoughtOnly ? (
-          <span className={activityStyles.runIcon} aria-hidden>
+          <span className={activityStyles.runIcon} aria-hidden data-state={active ? 'running' : undefined}>
             <BulbIcon size={16} />
           </span>
         ) : (
-          <span className={activityStyles.runIcon} aria-hidden>
+          <span
+            className={activityStyles.runIcon}
+            aria-hidden
+            data-state={active ? 'running' : undefined}
+          >
             {gallery ? (
               <PhotosIcon size={16} />
             ) : batch ? (
@@ -2893,6 +2901,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
     (state) => !state.message.content.some((part) => part.type !== 'text' || part.text.trim()),
   );
   const id = useAuiState((state) => state.message.id);
+  const entering = useTurnEntrance();
   const variant = useContext(VariantContext).info.get(id);
   const onSwitchVariant = useContext(VariantContext).onSwitch;
   const text = useAuiState((state) =>
@@ -2925,6 +2934,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
         data-align={role === 'user' ? 'end' : 'start'}
         data-author={role}
         data-message-id={id}
+        data-turn-enter={entering || undefined}
         data-running={running || undefined}
       >
         {divider && (
@@ -3041,6 +3051,41 @@ const sharedMessages = { Message: ReadOnlyMessage };
 const SurfaceIndexContext = createContext<Map<string, unknown[]>>(new Map());
 const StreamingSurfaceContext = createContext<ReadonlySet<string>>(new Set());
 const TurnRuntimeContext = createContext<Map<string, TurnRuntimeView | null>>(new Map());
+
+/** The turn the conversation already held when it opened. Rows after that
+ *  tail — sent, retried, branched — are live and rise in once; loaded history
+ *  never animates. A fresh conversation has no tail, so every row is live.
+ *  `claimed` remembers which live rows already played, so a virtualized row
+ *  re-mounting on scroll does not replay. Null (shared read-only views) never
+ *  animates. */
+export const LiveTurnContext = createContext<{ tailId: string | null; claimed: Set<string> } | null>(
+  null,
+);
+
+/** Whether this message is a live turn that has not played its entrance yet.
+ *  The selector reads only ids, so the row re-renders when a position changes,
+ *  not on every streamed chunk. The claim happens in a layout effect so the
+ *  first paint already carries the entrance and StrictMode's double render
+ *  cannot consume it. */
+function useTurnEntrance() {
+  const gate = useContext(LiveTurnContext);
+  const id = useAuiState((state) => state.message.id);
+  const live = useAuiState((state) => {
+    if (!gate) return false;
+    const rows = state.thread.messages;
+    const at = rows.findIndex((row) => row.id === state.message.id);
+    if (at < 0) return false;
+    if (gate.tailId === null) return true;
+    return at > rows.findIndex((row) => row.id === gate.tailId);
+  });
+  const [entered, setEntered] = useState(false);
+  useLayoutEffect(() => {
+    if (entered || !live || !gate || gate.claimed.has(id)) return;
+    gate.claimed.add(id);
+    setEntered(true);
+  }, [entered, gate, id, live]);
+  return entered;
+}
 
 /** In-session reply variants (legacy-authored sessions): the visible
  *  reply's position inside its sibling group plus the switch callback. */

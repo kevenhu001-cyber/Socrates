@@ -94,6 +94,13 @@
   outline: none;
 }
 
+/* A picked mode slides the draft aside instead of jumping it. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .input textarea {
+    transition: text-indent var(--sc-motion-base) var(--ease-out-fluid);
+  }
+}
+
 .addControl {
   grid-area: add;
 }
@@ -166,8 +173,17 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   /* No delay and the final frame matches the natural state, so a fill would
      only strand finished animations on the timeline: every morph would keep
-     accumulating them and the composer would never report a settled frame. */
-  .composer :is(.sendButton, [data-dictation-trigger], .composerExpand) > svg {
+     accumulating them and the composer would never report a settled frame.
+     The tools trigger joins when it wears a picked mode's glyph, which
+     replaces the plus on the same frame. */
+  .composer
+    :is(
+      .sendButton,
+      [data-dictation-trigger],
+      .composerExpand,
+      .composerIconButton[data-active-mode]
+    )
+    > svg {
     animation: composer-action-in 200ms var(--sc-composer-morph-ease);
   }
 }
@@ -402,6 +418,21 @@
   cursor: pointer;
   pointer-events: auto;
   transition: background-color 150ms var(--ease-out);
+}
+/* The chip settles in as it appears; the draft's indent transitions with it. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .directivePrefix {
+    transition:
+      background-color 150ms var(--ease-out),
+      opacity var(--sc-motion-fast) var(--ease-out),
+      scale var(--sc-motion-base) var(--sc-composer-morph-ease);
+  }
+  @starting-style {
+    .directivePrefix {
+      opacity: 0;
+      scale: 0.94;
+    }
+  }
 }
 .directivePrefix:hover {
   background: color-mix(in srgb, var(--foreground) 12%, transparent);

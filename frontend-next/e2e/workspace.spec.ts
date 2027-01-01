@@ -911,7 +911,7 @@ test('incognito streams ephemeral requests without creating a session or durable
   expect(errors).toEqual([]);
 });
 
-test('streaming shows prose at full opacity and keeps earlier paragraphs mounted', async ({ page }) => {
+test('streaming settles each block once at full opacity and keeps earlier paragraphs mounted', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const { errors } = await fixture(page);
   await page.addInitScript(() => {
@@ -992,8 +992,13 @@ test('streaming shows prose at full opacity and keeps earlier paragraphs mounted
   const first = reply.locator('p').first();
   await expect(first).toHaveText('First paragraph.');
   await expect(reply).toHaveAttribute('data-status', 'running');
+  /* Each block settles once as it opens. The entrance is a transition on the
+     block's first style, not an animation: the block keeps still while it
+     fills and nothing replays when the next block opens. */
   await expect(first).toHaveCSS('animation-name', 'none');
+  await expect(first).toHaveCSS('transition-duration', '0.22s, 0.22s');
   await expect(first).toHaveCSS('opacity', '1');
+  await expect(first).toHaveCSS('translate', 'none');
   await first.evaluate((element) => element.setAttribute('data-test-first-block', ''));
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-next')));
   const second = reply.locator('p').nth(1);
@@ -1001,6 +1006,7 @@ test('streaming shows prose at full opacity and keeps earlier paragraphs mounted
   await expect(second).toHaveText('Second paragraph.');
   await expect(second).toHaveCSS('animation-name', 'none');
   await expect(second).toHaveCSS('opacity', '1');
+  expect(await first.evaluate((element) => element.getAnimations().length)).toBe(0);
   await expect(first).toHaveAttribute('data-test-first-block', '');
   expect(await second.evaluate((element) => {
     const caret = getComputedStyle(element, '::after');
@@ -2829,7 +2835,8 @@ test('tools open directly and preserve editable drafts', async ({ page }) => {
   await input.fill('Keep this draft');
   await tools.click();
   await expect(menu.getByRole('menuitemradio', { name: /^Write/ })).toBeChecked();
-  await menu.getByRole('menuitemcheckbox', { name: /^Deep research/ }).click();
+  /* Modes share one directive slot, so deep research is a radio like the rest. */
+  await menu.getByRole('menuitemradio', { name: /^Deep research/ }).click();
   await expect(input).toHaveValue('Keep this draft');
   await expect(page).toHaveURL(/\/$/);
 });
@@ -3793,7 +3800,7 @@ test('tool phases stay readable and Stop keeps completed work and queued drafts'
   await expect(reply).not.toContainText('Do not show this chunk');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-progress-batch')));
   await expect(reply.getByText('1 of 2 finished')).toBeVisible();
-  await expect(reply).not.toContainText('Code is taking longer than usual');
+  await expect(reply).not.toContainText('Taking longer than usual');
   await page.screenshot({ path: testInfo.outputPath('tool-progress-phone.png'), animations: 'disabled' });
   await page.setViewportSize({ width: 1280, height: 860 });
   await expect(reply.getByText('1 of 2 finished')).toBeVisible();
@@ -5315,7 +5322,11 @@ test('sources open on the first click after search progress disappears', async (
   const activity = reply.locator('[data-activity-id]');
   await expect(activity).toHaveText('Find studies of lunar rock formations');
   await expect(reply.getByText('In progress', { exact: true })).toBeVisible();
-  await expect(activity.locator('bdi')).toHaveCSS('animation-name', 'none');
+  /* A running step stays visibly alive: its title carries the sheen until it
+     settles. CSS modules scope the keyframe name, so assert the running
+     animation by its cadence. */
+  await expect(activity.locator('bdi')).not.toHaveCSS('animation-name', 'none');
+  await expect(activity.locator('bdi')).toHaveCSS('animation-duration', '1.8s');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-finish-focused-search')));
   await expect(reply.locator('[data-activity-id]')).toHaveCount(0);
   await expect(reply.locator('[data-tool-run-trace]')).toContainText(
@@ -6042,7 +6053,7 @@ test('desktop tools align to the field and settings previews change the theme', 
   expect(uploadPadding).toBeGreaterThanOrEqual(6);
   expect(uploadPadding).toBeLessThanOrEqual(12);
   /* Rows carry their inline description at rest like the reference panel. */
-  const research = page.getByRole('menuitemcheckbox', { name: /Deep research/ });
+  const research = page.getByRole('menuitemradio', { name: /Deep research/ });
   const researchHint = research.getByText('Get a detailed report', { exact: true });
   await expect(researchHint).toBeVisible();
   await research.focus();
@@ -6688,7 +6699,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(tools).toHaveAttribute('aria-expanded', 'true');
   /* Hints are title tooltips on the compact card, not visible row text. */
-  await expect(menu.getByRole('menuitemcheckbox', { name: /Deep research/ })).toBeVisible();
+  await expect(menu.getByRole('menuitemradio', { name: /Deep research/ })).toBeVisible();
   /* Opening Tools from idle must not grow the composer behind the menu. */
   await expect
     .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
@@ -10251,7 +10262,7 @@ test('deep research can be stopped without opening its plan', async ({ page }) =
   await seedMediumEffort(page);
   await page.goto('/chat/' + richId);
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
-  await page.getByRole('menuitemcheckbox', { name: /Deep research/ }).click();
+  await page.getByRole('menuitemradio', { name: /Deep research/ }).click();
   await expect(page.getByRole('dialog', { name: 'Deep research' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Clear deep research mode' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Follow up' }).fill('How should I learn calculus?');
@@ -10381,7 +10392,7 @@ test('shared appearance and chat controls adapt across desktop and phone', async
 
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await tools.click();
-  await page.getByRole('menuitemcheckbox', { name: /Deep research/ }).click();
+  await page.getByRole('menuitemradio', { name: /Deep research/ }).click();
   await expect(page.getByRole('button', { name: 'Clear deep research mode' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Follow up' }).fill('How should I learn calculus?');
   await page.getByRole('button', { name: 'Send message' }).click();

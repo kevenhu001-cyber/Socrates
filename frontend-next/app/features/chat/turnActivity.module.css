@@ -194,11 +194,51 @@
   .runStep {
     animation: work-row-in var(--sc-motion-base) var(--ease-out-fluid) both;
   }
+  /* Live work stays visibly alive until it settles: the glyph pulses and the
+     title carries a slow sheen, so a running step never reads as a stalled
+     one. The title keeps its ink; only the passing band is dimmer. */
+  .runIcon[data-state='running'] > :is(svg, img),
+  .runStep[data-state='running'] .runStepIcon > :is(svg, img) {
+    animation: work-icon-pulse 1.4s var(--ease-in-out) infinite;
+  }
+  .runTitle[data-activity-id] > bdi,
+  .runStep[data-state='running'] .runStepTitle > bdi {
+    background: linear-gradient(
+      100deg,
+      currentColor 0%,
+      currentColor 44%,
+      color-mix(in srgb, currentColor 40%, transparent) 50%,
+      currentColor 56%,
+      currentColor 100%
+    );
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: work-title-sheen 1.8s linear infinite;
+  }
 }
 @keyframes work-row-in {
   from {
     opacity: 0;
     translate: 0 3px;
+  }
+}
+@keyframes work-icon-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes work-title-sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
   }
 }
 .runTrace .runHeader {

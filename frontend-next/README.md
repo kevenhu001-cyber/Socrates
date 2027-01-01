@@ -83,7 +83,9 @@ uses `MarkdownTextPrimitive` with `defer` and `remark-gfm`, with no math plugin 
 That is sample code, not the Claude web app; Anthropic’s [help article on equations](https://support.claude.com/en/articles/10366421-how-does-claude-handle-mathematical-equations-and-calculations)
 does not identify the app’s typesetting engine or buffering strategy.
 
-Socrates keeps the existing frame-paced prose stream and displays it at full opacity.
+Socrates keeps the existing frame-paced prose stream. Each new block settles in once as it
+opens (`@starting-style`, so a block never restarts while it fills) and then streams at full
+opacity; a live turn rises in once and loaded history never animates.
 Incomplete display equations reserve a centered line from the opening fence. Inline
 math keeps a small placeholder once the text can be distinguished from a price. Completed
 formulas use the existing memoized KaTeX renderer. Short display equations stay centered,
