@@ -2101,13 +2101,16 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
     state.message.status?.type === 'incomplete' ? state.message.status.reason : null,
   );
   const failure = useAuiState((state) => state.message.metadata.custom?.failure);
+  const recoveryPending = useAuiState((state) => state.message.metadata.custom?.recoveryPending === true);
+  const id = useAuiState((state) => state.message.id);
+  const reconnect = useContext(MessageActionsContext)?.reconnect;
   const retryUnsafe = useAuiState((state) => state.message.metadata.custom?.retryUnsafe === true);
   if (reason !== 'error' && reason !== 'cancelled') return null;
   const failed = reason === 'error';
   let notice = t({ en: 'Stopped generating', zh: '已停止生成' });
   if (failed) {
     notice =
-      !retryUnsafe && typeof failure === 'string' && failure
+      (!retryUnsafe || recoveryPending) && typeof failure === 'string' && failure
         ? failure
         : t({ en: 'The response did not finish.', zh: '未能完成回复。' });
   }
@@ -2116,7 +2119,12 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
       <Marker tone={failed ? 'error' : 'status'}>
         <MarkerContent>{notice}</MarkerContent>
       </Marker>
-      {!readOnly && retryUnsafe && (
+      {!readOnly && recoveryPending && reconnect && (
+        <HeroButton variant="secondary" size="sm" className={styles.turnRetry} onPress={() => reconnect(id)}>
+          {t({ en: 'Reconnect', zh: '重新连接' })}
+        </HeroButton>
+      )}
+      {!readOnly && retryUnsafe && !recoveryPending && (
         <Typography.Paragraph size="sm" color="muted">
           {t({
             en: 'An action may have completed. Check the result before trying again.',

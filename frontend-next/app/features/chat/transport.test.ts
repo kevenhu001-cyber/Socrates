@@ -474,6 +474,40 @@ describe('chat transport', () => {
     ]);
   });
 
+  it('marks only exhausted local recovery as pending and does not restart a bound turn', async () => {
+    const fetch = vi.fn<ChatFetch>(async (url) => url.endsWith('/chat/stream')
+      ? sseResponse([sseEvent('turn_bound', { turnId: 'saved' }), sseData({ delta: 'Partial' })])
+      : jsonResponse({ retryable: true, message: 'Network unavailable' }, 503));
+    const result = await streamChat(BASE_REQUEST, {
+      fetch, maxResumePolls: 1, sleep: async () => {},
+    });
+    expect(result).toMatchObject({
+      status: 'failed', recoveryPending: true, text: 'Partial', turnId: 'saved',
+      error: { code: 'RESUME_TIMEOUT', retryable: true },
+    });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v2/chat/stream', '/api/v2/chat-turns/saved', '/api/v2/chat-turns/saved/events?after=0',
+    ]);
+
+    const resume = (response: () => Response) => resumeChatTurn('saved', {
+      fetch: async () => response(), maxPolls: 1, sleep: async () => {},
+    });
+    expect(await resume(() => jsonResponse({ turn: { status: 'running' } }))).toMatchObject({
+      status: 'failed', recoveryPending: true,
+    });
+    for (const status of [401, 404]) {
+      const unavailable = await resume(() => jsonResponse({ message: 'Unavailable', retryable: true }, status));
+      expect(unavailable.status).toBe('failed');
+      expect(unavailable.recoveryPending).toBeUndefined();
+    }
+    const failed = await resume(() => jsonResponse({ turn: { status: 'failed', fullText: 'Partial' },
+      events: [{ sequence: 1, event: 'turn_failed', data: { error: 'Model failed', retryable: true } }],
+    }));
+    expect(failed).toMatchObject({ status: 'failed', text: 'Partial', error: { retryable: true } });
+    expect(failed.recoveryPending).toBeUndefined();
+    expect(await resume(() => jsonResponse({ turn: { status: 'interrupted' } }))).toMatchObject({ status: 'cancelled' });
+  });
+
   it('stops locally and requests the bound interruption once', async () => {
     const calls: string[] = [];
     let release!: () => void;
