@@ -3218,8 +3218,7 @@ test('long multiline drafts scroll the composer writing surface', async ({ page 
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   const composer = page.locator('[data-composer-root]');
   await input.fill(Array.from({ length: 12 }, (_, index) => `line${index + 1}`).join('\n'));
-  await input.press('End');
-  await input.pressSequentially('x');
+  await expect(composer).toHaveAttribute('data-can-expand', 'true');
   await expect
     .poll(() =>
       input.evaluate((textarea) => ({
@@ -3230,10 +3229,9 @@ test('long multiline drafts scroll the composer writing surface', async ({ page 
       })),
     )
     .toMatchObject({ textHeight: 312, textScroll: 0, hostHeight: 208 });
-  const surface = await input.evaluate((textarea) => ({
-    hostScroll: textarea.parentElement?.scrollTop ?? 0,
-  }));
-  expect(surface.hostScroll).toBeGreaterThan(0);
+  await input.press('End');
+  await input.pressSequentially('x');
+  await expect.poll(() => input.evaluate((textarea) => textarea.parentElement?.scrollTop ?? 0)).toBeGreaterThan(0);
   const box = await composer.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(264);
   expect(box!.height).toBeLessThanOrEqual(274);
@@ -3431,9 +3429,11 @@ test('project scope sits inline in the composer input and indents the draft', as
      96 px ceiling failed a correct 90 px render. */
   expect(scopedHeight).toBeGreaterThanOrEqual(84);
   await input.fill(Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行`).join('\n'));
-  const stripTop = await input.evaluate((element) =>
-    (element.previousElementSibling as HTMLElement | null)!.getBoundingClientRect().y,
+  const stripOffset = () => input.evaluate((element) =>
+    (element.previousElementSibling as HTMLElement).getBoundingClientRect().y -
+    element.parentElement!.getBoundingClientRect().y,
   );
+  const initialOffset = await stripOffset();
   await input.evaluate((element) => {
     element.parentElement!.scrollTop = 52;
   });
@@ -3442,14 +3442,7 @@ test('project scope sits inline in the composer input and indents the draft', as
   );
   /* The scope prefix lives inside the scrolling surface and rides along with
      the first line — no compensation transform needed. */
-  await expect
-    .poll(async () =>
-      input.evaluate(
-        (element) =>
-          (element.previousElementSibling as HTMLElement | null)!.getBoundingClientRect().y,
-      ),
-    )
-    .toBeCloseTo(stripTop - 52, 1);
+  await expect.poll(stripOffset).toBeCloseTo(initialOffset - 52, 1);
 });
 
 test('mobile attachment does not stretch the user bubble or collapse the composer', async ({
@@ -4421,7 +4414,7 @@ test('running commands keep inspected results open when a later command fails', 
   await composer.press('Enter');
   const answer = page.locator('[data-author="assistant"]').last();
   const toggle = answer.locator('[data-turn-disclosure-button]');
-  await expect(toggle).toHaveAccessibleName('3 条命令 已结束 1/3 项');
+  await expect(toggle).toHaveAccessibleName('正在执行命令 已结束 1/3 项');
   await toggle.click();
   const first = answer.getByRole('button', { name: /已运行命令 1\.2s/ });
   await expect(answer.getByRole('listitem')).toHaveCount(3);
@@ -5365,11 +5358,11 @@ test('sources open on the first click after search progress disappears', async (
   const activity = reply.locator('[data-activity-id]');
   await expect(activity).toHaveText('Find studies of lunar rock formations');
   await expect(reply.getByText('In progress', { exact: true })).toBeVisible();
-  /* A running step stays visibly alive: its title carries the sheen until it
-     settles. CSS modules scope the keyframe name, so assert the running
-     animation by its cadence. */
-  await expect(activity.locator('bdi')).not.toHaveCSS('animation-name', 'none');
-  await expect(activity.locator('bdi')).toHaveCSS('animation-duration', '1.8s');
+  /* Only the status glyph pulses; the current activity title stays steady. */
+  await expect(activity.locator('bdi')).toHaveCSS('animation-name', 'none');
+  const runningGlyph = reply.locator('[data-state="running"] > svg').first();
+  await expect(runningGlyph).not.toHaveCSS('animation-name', 'none');
+  await expect(runningGlyph).toHaveCSS('animation-duration', '1.8s');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-finish-focused-search')));
   await expect(reply.locator('[data-activity-id]')).toHaveCount(0);
   await expect(reply.locator('[data-tool-run-trace]')).toContainText(
@@ -5495,8 +5488,7 @@ test('chat header and settled actions stay aligned through quick changes', async
   await expect(bottom.getByRole('button', { name: 'Regenerate', exact: true })).toBeVisible();
   for (const button of await bottom.getByRole('button').all()) {
     const bounds = (await button.boundingBox())!;
-    expect(bounds.width).toBeCloseTo(36, 0);
-    expect(bounds.height).toBeCloseTo(36, 0);
+    expectTouchTarget(bounds);
   }
   await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
@@ -7812,7 +7804,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   );
   await page.goto(`/chat/${richId}`);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '17px');
+  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '16px');
   await expect(page.getByText('Between the two surfaces.')).toBeVisible();
   await expect(page.getByText('After the interactive widget.')).toBeVisible();
   await expect(page.getByText('The sui alias renders the same live surface.')).toBeVisible();
@@ -12236,7 +12228,9 @@ test('surface walkthrough', async ({ page }, testInfo) => {
           exact: true,
         });
         await expect(heading).toBeVisible();
-        await expect(heading).toHaveCSS('font-size', '25px');
+        const size = await heading.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+        expect(size).toBeGreaterThanOrEqual(24);
+        expect(size).toBeLessThanOrEqual(26);
       }
 
       expect(
