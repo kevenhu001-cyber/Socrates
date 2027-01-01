@@ -459,12 +459,18 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(composer).toBeVisible();
   const form = page.locator('[data-composer-root]');
   const homeBox = await form.boundingBox();
-  const contextRail = page.locator('[data-composer-tray-rail]');
-  const connectedApps = contextRail.getByRole('button', { name: 'Open connected apps' });
-  await expect(connectedApps.locator('img')).toHaveCount(1);
-  await connectedApps.click();
+  await expect(page.locator('[data-composer-tray-rail]')).toHaveCount(0);
+  const openConnectedApps = async () => {
+    await page.getByRole('button', { name: 'Tools and attachments' }).click();
+    const menu = page.getByRole('menu', { name: 'Tools and attachments' });
+    await expect(menu.getByRole('menuitem', { name: 'Connected apps' })).toHaveCount(0);
+    await menu.getByRole('menuitem', { name: 'More tools' }).click();
+    await menu.getByRole('menuitem', { name: 'Connected apps' }).click();
+  };
+  await openConnectedApps();
   const entryPicker = page.getByRole('dialog', { name: 'Connected apps' });
   await expect(entryPicker.getByRole('checkbox', { name: 'Google Drive' })).toBeVisible();
+  await expect(entryPicker.locator('img')).toHaveCount(1);
   await expect(entryPicker.getByRole('checkbox', { name: 'Notion' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(entryPicker).toBeHidden();
@@ -478,7 +484,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await chooseMediumEffort(page);
   await expect(page.getByRole('button', { name: 'Turn off web search' })).toHaveCount(0);
   const editor = await composer.elementHandle();
-  await connectedApps.click();
+  await openConnectedApps();
   const picker = page.getByRole('dialog', { name: 'Connected apps' });
   const googleDrive = picker.getByRole('checkbox', { name: 'Google Drive' });
   await googleDrive.press('Space');
@@ -2240,7 +2246,7 @@ test('first reply follows overflow, pauses for reading and resumes at the bottom
   await expect.poll(gap).toBeLessThanOrEqual(2);
 });
 
-test('live thinking keeps raw provider scratch out and reveals an explicit public summary', async ({ page }, testInfo) => {
+test('live thinking keeps raw provider scratch out and follows a public summary only at the bottom', async ({ page }, testInfo) => {
   await fixture(page);
   await page.addInitScript(() => {
     const original = window.fetch.bind(window);
@@ -2249,12 +2255,17 @@ test('live thinking keeps raw provider scratch out and reveals an explicit publi
       const encoder = new TextEncoder();
       return Promise.resolve(new Response(new ReadableStream({
         start(controller) {
-          const send = (event: string, data: unknown) =>
-            controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+          let seq = 0;
+          let observations = 8;
+          const send = (activity: object) =>
+            controller.enqueue(encoder.encode(`event: turn_event\ndata: ${JSON.stringify({ version: 1, turnId: 'thinking-fixture', at: ++seq * 10, seq, type: 'activity.upsert', activity })}\n\n`));
           controller.enqueue(encoder.encode(`data: ${JSON.stringify({ reasoning: 'RAW_PROVIDER_THOUGHT_SENTINEL' })}\n\n`));
-          send('turn_event', { version: 1, turnId: 'thinking-fixture', at: 10, seq: 1, type: 'activity.upsert', activity: { id: 'reasoning', kind: 'reasoning', phase: 'running', startedAt: 10 } });
-          window.addEventListener('public-summary', () =>
-            send('turn_event', { version: 1, turnId: 'thinking-fixture', at: 20, seq: 2, type: 'activity.upsert', activity: { id: 'public-summary', kind: 'reasoning_summary', phase: 'done', startedAt: 20, endedAt: 20, text: 'Compared the boundary conditions and verified the units.' } }), { once: true });
+          send({ id: 'reasoning', kind: 'reasoning', phase: 'running', startedAt: 10 });
+          const append = () => {
+            const text = ['Compared the boundary conditions and verified the units.', ...Array.from({ length: observations++ }, (_, i) => 'Public check ' + (i + 1))].join('\n\n');
+            send({ id: 'public-summary', kind: 'reasoning_summary', phase: 'done', startedAt: 20, endedAt: 20, text });
+          };
+          window.addEventListener('public-summary', append);
         },
       }), { headers: { 'content-type': 'text/event-stream' } }));
     };
@@ -2270,11 +2281,27 @@ test('live thinking keeps raw provider scratch out and reveals an explicit publi
   await expect(answer.getByText('RAW_PROVIDER_THOUGHT_SENTINEL')).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('public-summary')));
   await expect(answer.getByText('Compared the boundary conditions and verified the units.')).toBeVisible();
-  await expect(answer.getByText('RAW_PROVIDER_THOUGHT_SENTINEL')).toHaveCount(0);
+  const box = page.getByRole('region', { name: 'Thinking details' });
+  await expect(box).toHaveAttribute('data-fade', 'top');
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
-    await expect(answer.getByText('Compared the boundary conditions and verified the units.')).toBeVisible();
+    await expect(box).toHaveAttribute('data-fade', 'top');
+    await expect(answer.getByText('RAW_PROVIDER_THOUGHT_SENTINEL')).toHaveCount(0);
+    await box.press('Home');
+    await expect(box).toHaveAttribute('data-fade', 'bottom');
+    const before = await box.evaluate(node => node.scrollHeight);
+    await page.evaluate(() => window.dispatchEvent(new Event('public-summary')));
+    await expect.poll(() => box.evaluate(node => node.scrollHeight)).toBeGreaterThan(before);
+    await expect(box).toHaveAttribute('data-fade', 'bottom');
+    await box.press('PageDown');
+    await expect(box).toHaveAttribute('data-fade', 'both');
     await page.screenshot({ path: testInfo.outputPath(`thinking-public-${width}.png`) });
+    await box.press('End');
+    await expect(box).toHaveAttribute('data-fade', 'top');
+    await page.evaluate(() => window.dispatchEvent(new Event('public-summary')));
+    await expect.poll(() => box.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThanOrEqual(2);
+    await expect(box).toHaveAttribute('data-fade', 'top');
+    await expect(answer.getByText('RAW_PROVIDER_THOUGHT_SENTINEL')).toHaveCount(0);
   }
 });
 
@@ -2868,7 +2895,7 @@ test('tools open directly and preserve editable drafts', async ({ page }) => {
   await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toHaveCount(0);
   await more.click();
   await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toBeVisible();
-  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(4);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(5);
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates', exact: true })).toBeVisible();
   await expect(menu.getByRole('menuitemradio', { name: 'Analyze', exact: true })).toHaveCount(0);
   await expect(menu.getByRole('menuitem', { name: 'Work in a project', exact: true })).toHaveCount(0);
@@ -2876,9 +2903,8 @@ test('tools open directly and preserve editable drafts', async ({ page }) => {
   await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toHaveCount(0);
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toHaveCount(0);
   await menu.getByRole('menuitemradio', { name: 'Write' }).click();
-  const example = page.getByRole('button', { name: /Draft a short invitation/ });
-  await example.click();
-  await expect(input).toHaveValue(/book club/);
+  await expect(page.getByRole('button', { name: /Draft a short invitation/ })).toHaveCount(0);
+  await expect(input).toHaveValue('');
   await expect(input).toBeFocused();
   await input.fill('Keep this draft');
   await tools.click();
@@ -2895,7 +2921,7 @@ test('open tools stay aligned with the composer when the workspace gets narrower
   await fixture(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const composer = page.locator('[data-composer-tray]');
+  const composer = page.locator('[data-composer-root]');
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const menu = page.getByRole('menu');
   await tools.click();
@@ -6067,7 +6093,7 @@ test('desktop tools align to the field and settings previews change the theme', 
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   const { errors } = await fixture(page);
   await page.goto('/');
-  const field = page.locator('[data-composer-tray]');
+  const field = page.locator('[data-composer-root]');
   const plus = page.getByRole('button', { name: 'Tools and attachments' });
   await plus.click();
   const menu = page.getByRole('menu');
@@ -6122,7 +6148,7 @@ test('desktop tools align to the field and settings previews change the theme', 
   await page.keyboard.press('Escape');
 
   await page.goto(`/chat/${richId}`);
-  const dockedField = page.locator('[data-composer-tray]');
+  const dockedField = page.locator('[data-composer-root]');
   await plus.click();
   const dockedMenu = page.getByRole('menu');
   await expect(dockedMenu).toBeVisible();
@@ -6392,7 +6418,10 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
     .poll(async () => Math.round((await shell.boundingBox())?.height ?? 0))
     .toBeGreaterThan(56);
   const shellBox = (await shell.boundingBox())!;
-  expect(Math.round((await page.locator('[data-composer-tray]').boundingBox())!.width)).toBe(Math.round(await cssVarPixels(page, '--sc-content-width')));
+  await expect(page.getByRole('group', { name: 'Study starters' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Quiz me' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open connected apps' })).toHaveCount(0);
+  expect(Math.round((await page.locator('[data-composer-root]').boundingBox())!.width)).toBe(Math.round(await cssVarPixels(page, '--sc-content-width')));
   const mainCenter = await page.locator('main').evaluate((element) => {
     const style = getComputedStyle(element);
     const rect = element.getBoundingClientRect();
@@ -6785,7 +6814,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     .poll(async () => {
       const bounds = await menu.boundingBox();
       if (!bounds) return false;
-      const tray = await page.locator('[data-composer-tray]').boundingBox();
+      const tray = await page.locator('[data-composer-root]').boundingBox();
       if (!tray) return false;
       return Math.abs(bounds.x - tray.x) < 2 && Math.abs(bounds.width - Math.min(tray.width, 296)) < 2 && Math.abs(tray.y - (bounds.y + bounds.height) - 6) < 2;
     })
@@ -6819,9 +6848,11 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(menu).toBeInViewport();
   await menu.getByRole('menuitem', { name: 'More tools' }).click();
   await expect(menu.getByRole('menuitem', { name: 'Files', exact: true })).toHaveCount(0);
-  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(9);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(10);
   await menu.getByRole('menuitem', { name: 'Practice exam' }).scrollIntoViewIfNeeded();
   await expect(menu.getByRole('menuitem', { name: 'Practice exam' })).toBeInViewport();
+  await menu.getByRole('menuitem', { name: 'Connected apps' }).scrollIntoViewIfNeeded();
+  await expect(menu.getByRole('menuitem', { name: 'Connected apps' })).toBeInViewport();
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
@@ -6859,8 +6890,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
   /* The phone composer's 16px gutters hold at every narrow width. */
-  expect((await page.locator('[data-composer-tray]').boundingBox())?.x).toBe(16);
-  expect(narrowComposer?.x).toBe(18);
+  expect(narrowComposer?.x).toBe(16);
   expect(narrowComposer?.height).toBe(composer!.height);
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
   for (const name of ['Tools and attachments', 'Dictate']) {

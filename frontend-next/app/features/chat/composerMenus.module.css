@@ -377,7 +377,7 @@
 .composerMenu.toolsMenu :is([role='menuitemradio'], [role='menuitemcheckbox']) { padding-inline-end: 24px; }
 .composerMenu.toolsMenu .menuRowTitle { text-align: start; font-size: var(--text-sm); line-height: 1.3; }
 .composerMenu.toolsMenu [data-tool='more'] .moreToolsChevron { flex: none; color: var(--muted); }
-.toolsPopover[data-extra-apps] .toolsMenu [data-tool='back'] { grid-column: 1 / -1; }
+.toolsPopover[data-tools-page='more'] .toolsMenu [data-tool='back'] { grid-column: 1 / -1; }
 /* Only meaningful action families use chromatic glyphs. Text, panel and
    selection stay neutral; no colorful button backplates or badges. */
 .toolsMenu {

@@ -946,53 +946,6 @@
   }
 }
 
-/* Flo-inspired exposed context tray; the raised form retains the editor's
-   focus, dropzone, IME, text and send ownership. */
-.composerTray {
-  --composer-tray-surface: color-mix(in srgb, var(--foreground) 6%, var(--background));
-  position: relative;
-  min-inline-size: 0;
-  width: 100%;
-  padding: 2px 2px 0;
-  background: var(--composer-tray-surface);
-  border-radius: calc(var(--sc-composer-radius) + 2px);
-  transition: border-radius var(--sc-motion-base) var(--sc-composer-morph-ease);
-}
-.composerTray > .composer { position: relative; z-index: 1; }
-.composerTrayRail {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  min-inline-size: 0;
-  padding: 0 8px 2px;
-  min-block-size: 38px;
-}
-.composerTrayRail .composerTrayEntry {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 7px;
-  min-inline-size: 0;
-  min-block-size: 36px;
-  padding-inline: 8px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  border: 0;
-  box-shadow: none;
-  border-radius: var(--field-radius);
-  background: transparent;
-}
-.composerTrayRail .composerTrayEntry:is(:hover, :focus-visible) { background: var(--fill-hover); color: var(--foreground); }
-.composerTrayMarks {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  flex: none;
-}
-.composerTrayMarks :is(img, svg) { inline-size: 17px; block-size: 17px; }
-.composerTrayLabel { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.composerTrayEntry > svg { flex: none; }
 .composerToolGlyph {
   display: inline-grid;
   place-items: center;
@@ -1008,23 +961,6 @@
   padding: 3px 4px;
   background: color-mix(in srgb, var(--foreground) 3.5%, transparent);
 }
-.composerTray[data-incognito],
-.composerTray:has(> .composer[data-voice]) {
-  padding: 0;
-  background: transparent;
-  border-radius: var(--sc-composer-radius);
-}
-.composerTray:has(> .composer[data-expanded]) { padding-block: 0; background: transparent; }
-.composerTray:has(> .composer:is([data-expanded], [data-voice])) .composerTrayRail { display: none; }
-@media (max-width: 47.999em) {
-  .composerTray { border-radius: calc(var(--sc-composer-radius-card) + 2px); }
-  .composerTrayRail { padding: 0 6px 2px; gap: 3px; }
-  .composerTrayRail .composerTrayEntry { min-block-size: var(--sc-control-touch); padding-inline: 5px; gap: 5px; }
-  .composerTrayMarks { gap: 2px; }
-  .composerTray:not([data-home]) { padding: 0; background: transparent; }
-  .composerTray:not([data-home]) .composerTrayRail { display: none; }
-}
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .composerTray, .composerToolGlyph { transition: none; }
+  .composerToolGlyph { transition: none; }
 }
-@media (forced-colors: active) { .composerTray { background: Canvas; border: 1px solid ButtonBorder; } }

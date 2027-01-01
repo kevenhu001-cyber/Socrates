@@ -88,7 +88,6 @@ import { ConversationFileDock, ConversationOutputsMenu } from './ConversationFil
 import { conversationOutputs, type ConversationFile } from './conversationFiles';
 import { DictationButton, setComposerText } from './Dictation';
 import { VoiceModeButton } from './VoiceModeButton';
-import { StarterChips } from './StarterChips';
 import { MemoryContextChip } from './MemoryContextChip';
 import { CanvasPanel } from './CanvasPanel';
 import { composerPromptInsertion } from './composerPrompt';
@@ -96,8 +95,6 @@ import { TemplatesManager, useSlashTemplates } from './composerTools';
 import { ResearchTimeline } from './ResearchExperience';
 import { RESEARCH_MODE } from './researchMode';
 import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
-import { CONNECTORS_QUERY_KEY, fetchConnectors } from '../plugins/api';
-import { dedupeConnectors, hasChatActions, isConnected } from '../plugins/utils';
 import { useConversation, type QueuedPrompt } from './useConversation';
 import { useSendAnchor } from './useSendAnchor';
 import { useIncognito } from './incognito';
@@ -1056,14 +1053,6 @@ function ConversationBody({
                 home && (
                   <div className={styles.home}>
                     <HomeTitle signedIn />
-                    <StarterChips
-                      hidden={false}
-                      onPick={(prompt) => {
-                        const root = dock.current?.querySelector('[data-composer-root]') ?? null;
-                        setComposerText(root, prompt);
-                        root?.querySelector('textarea')?.focus({ preventScroll: true });
-                      }}
-                    />
                   </div>
                 )
               ) : (
@@ -1551,29 +1540,6 @@ function ComposerExpandButton({
   );
 }
 
-function ComposerStarterExample({
-  starter,
-  draft,
-  attachmentCount,
-  running,
-  onPick,
-  t,
-}: Readonly<{
-  starter: ReturnType<typeof presetForDirective>;
-  draft: string;
-  attachmentCount: number;
-  running: boolean;
-  onPick: () => void;
-  t: Translate;
-}>) {
-  if (!starter || draft.trim() || attachmentCount || running) return null;
-  return (
-    <HeroButton variant="ghost" size="sm" onPress={onPick}>
-      {t(starter.example)}
-    </HeroButton>
-  );
-}
-
 function ComposerModelNotice({
   modelLoadFailure,
   disabled,
@@ -1666,44 +1632,6 @@ function ComposerSendControls({
 /** One exposed tray beneath the unchanged glass writing surface. The marks
  * come from real connected, chat-capable apps; the entry never claims an app
  * is connected before the query succeeds, or changes app permissions. */
-function ComposerTrayRail({ userId, incognito, onOpenConnectors, t }: Readonly<{
-  userId?: string;
-  incognito: boolean;
-  onOpenConnectors: () => void;
-  t: Translate;
-}>) {
-  const connectors = useQuery({
-    queryKey: CONNECTORS_QUERY_KEY,
-    queryFn: fetchConnectors,
-    enabled: Boolean(userId) && !incognito,
-    staleTime: 60_000,
-    retry: false,
-  });
-  const connected = dedupeConnectors(
-    Boolean(userId) && connectors.isSuccess && Array.isArray(connectors.data?.connectors) ? connectors.data.connectors : [],
-  ).filter(isConnected).filter(hasChatActions).slice(0, 3);
-  return (
-    <div className={styles.composerTrayRail} data-composer-tray-rail>
-      <HeroButton
-        type="button"
-        variant="ghost"
-        size="sm"
-        className={styles.composerTrayEntry}
-        aria-label={t({ en: 'Open connected apps', zh: '打开已连接的应用' })}
-        onPress={onOpenConnectors}
-      >
-        <span className={styles.composerTrayMarks} aria-hidden="true">
-          {connected.length ? connected.map(({ id }) => <ConnectorIcon key={id} id={id} />) : <PluginsIcon size={17} />}
-        </span>
-        <span className={styles.composerTrayLabel}>
-          {connected.length ? t({ en: 'Connected apps', zh: '已连接的应用' }) : t({ en: 'Connect apps', zh: '连接应用' })}
-        </span>
-        <ChevronDownIcon size={13} aria-hidden />
-      </HeroButton>
-    </div>
-  );
-}
-
 function ConversationComposer({
   disabled,
   modelLoadFailure,
@@ -2017,12 +1945,6 @@ function ConversationComposer({
           addLibraryFile={addLibraryFile}
         />
       )}
-      <div
-        className={styles.composerTray}
-        data-composer-tray
-        data-home={home || undefined}
-        data-incognito={incognito || undefined}
-      >
         <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
           <ComposerPrimitive.Root
             className={styles.composer}
@@ -2054,7 +1976,6 @@ function ConversationComposer({
               examContext={examContext}
               incognito={incognito}
               toolsOpen={toolsOpen}
-              hasContextRail={!incognito && (!mobile || home) && !expandedComposer}
               onToolsOpenChange={setToolsOpen}
               onOpenConnectors={connectorsDisclosure.open}
               onOpenTemplates={templatesDisclosure.open}
@@ -2209,26 +2130,6 @@ function ConversationComposer({
           />
           </ComposerPrimitive.Root>
         </ComposerPrimitive.AttachmentDropzone>
-        {!incognito && (
-          <ComposerTrayRail
-            userId={userId}
-            incognito={incognito}
-            onOpenConnectors={connectorsDisclosure.open}
-            t={t}
-          />
-        )}
-      </div>
-      <ComposerStarterExample
-        starter={starter}
-        draft={draft}
-        attachmentCount={attachmentCount}
-        running={conversation.running}
-        onPick={() => {
-          setComposerText(root.current, t(starter!.example));
-          root.current?.querySelector('textarea')?.focus({ preventScroll: true });
-        }}
-        t={t}
-      />
       <ComposerConnectors
         opened={connectorsOpened}
         onClose={connectorsDisclosure.close}
@@ -2251,10 +2152,6 @@ function ConversationComposer({
 
 const MODE_PRESETS = [
   {
-    example: {
-      en: 'Compare the cost and lifespan of three home energy storage options',
-      zh: '比较三种家庭储能方案的成本与使用寿命',
-    },
     id: 'research',
     Icon: ResearchIcon,
     label: { en: 'Deep research', zh: '深度调研' },
@@ -2263,10 +2160,6 @@ const MODE_PRESETS = [
     instruction: RESEARCH_MODE,
   },
   {
-    example: {
-      en: 'Draft a short invitation to a book club for my team',
-      zh: '写一封邀请同事参加读书会的简短邮件',
-    },
     id: 'write',
     Icon: PencilIcon,
     label: { en: 'Write', zh: '写作' },
@@ -2275,10 +2168,6 @@ const MODE_PRESETS = [
     instruction: writingInstruction,
   },
   {
-    example: {
-      en: 'Explore different perspectives on free will',
-      zh: '从不同角度探讨自由意志是否存在',
-    },
     id: 'explore',
     Icon: DiagramIcon,
     label: { en: 'Explore', zh: '探索' },
@@ -2290,10 +2179,6 @@ const MODE_PRESETS = [
     },
   },
   {
-    example: {
-      en: 'How many cups must a café sell each day to break even?',
-      zh: '分析一家咖啡店每天卖多少杯才能收支平衡',
-    },
     id: 'analyze',
     Icon: ListIcon,
     label: { en: 'Analyze', zh: '分析' },
@@ -2305,10 +2190,6 @@ const MODE_PRESETS = [
     },
   },
   {
-    example: {
-      en: 'Plan my first week of studying probability',
-      zh: '为零基础学习概率论安排一周学习计划',
-    },
     id: 'study',
     Icon: NotebookIcon,
     label: { en: 'Study outline', zh: '学习提纲' },
@@ -2320,10 +2201,6 @@ const MODE_PRESETS = [
     },
   },
   {
-    example: {
-      en: 'Paint a watercolor of a seaside lighthouse at sunrise',
-      zh: '画一幅清晨海边灯塔的水彩画',
-    },
     id: 'image',
     Icon: ImageIcon,
     label: { en: 'Create image', zh: '创建图像' },
@@ -2335,10 +2212,6 @@ const MODE_PRESETS = [
     },
   },
   {
-    example: {
-      en: 'Build a minimal photography portfolio homepage',
-      zh: '创建一个简洁的摄影作品集首页',
-    },
     id: 'site',
     Icon: CodeIcon,
     label: { en: 'Create site', zh: '创建站点' },
@@ -2375,7 +2248,6 @@ function AttachmentMenu({
   examContext,
   incognito,
   toolsOpen,
-  hasContextRail,
   onToolsOpenChange,
   onOpenTemplates,
   onOpenConnectors,
@@ -2387,7 +2259,6 @@ function AttachmentMenu({
   examContext?: ExamContext;
   incognito: boolean;
   toolsOpen: boolean;
-  hasContextRail: boolean;
   onToolsOpenChange: (open: boolean) => void;
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
@@ -2422,7 +2293,7 @@ function AttachmentMenu({
   }>();
   const measureMenuAnchor = useCallback(() => {
     const trigger = toolsTrigger.current;
-    const composer = trigger?.closest('[data-composer-tray]');
+    const composer = trigger?.closest('[data-composer-root]');
     if (!trigger || !composer) return;
     const button = trigger.getBoundingClientRect();
     const field = composer.getBoundingClientRect();
@@ -2453,7 +2324,7 @@ function AttachmentMenu({
     );
   }, [mobile]);
   useLayoutEffect(() => {
-    const composer = toolsTrigger.current?.closest('[data-composer-tray]');
+    const composer = toolsTrigger.current?.closest('[data-composer-root]');
     if (!toolsOpen || !composer) return undefined;
     measureMenuAnchor();
     const observer = new ResizeObserver(measureMenuAnchor);
@@ -2683,7 +2554,6 @@ function AttachmentMenu({
           inert={!toolsOpen}
           data-composer-popup
           data-tools-page={moreTools ? 'more' : 'primary'}
-          data-extra-apps={moreTools && !hasContextRail || undefined}
           aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
           menuClassName={`${menuStyles.composerMenu} ${menuStyles.toolsMenu}`}
         >
@@ -2708,7 +2578,7 @@ function AttachmentMenu({
               {preset('site')}
               {practiceExamItem}
               {templatesItem}
-              {!hasContextRail && connectedAppsItem}
+              {connectedAppsItem}
             </>
           ) : (
             <>

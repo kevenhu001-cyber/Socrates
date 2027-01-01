@@ -69,9 +69,8 @@ for prominent standalone actions. Text commands, icon commands and detached
 segments share a full pill radius. Preserve 44px minimum touch targets on
 mobile and coarse pointers without enlarging the glyphs. Selection
 uses complete neutral pills (HeroUI detached toggle groups), not adjacent
-square fills or accent-colored borders. The composer owns one neutral backing tray with a raised glass editor and a
-real connected-app entry. The owner-approved tools surface is a separate,
-compact menu positioned 6px outside the tray: up to 440px on desktop with
+square fills or accent-colored borders. The composer is one self-contained glass writing surface, with no exposed backing tray or idle prompt presets. Connected apps remain under More. The owner-approved tools surface is a separate,
+compact menu positioned 6px outside the field: up to 440px on desktop with
 two equal columns of horizontal command rows; up to 296px on phones with a
 short single-column list. Desktop labels use 38px rows; mobile rows preserve
 44px minimum targets. Icon/label pairs align left with consistent spacing.

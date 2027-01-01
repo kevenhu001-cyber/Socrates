@@ -1211,6 +1211,21 @@ function ThinkingBody({ text, live }: Readonly<{ text: string; live: boolean }>)
       else if (box.scrollTop < lastTop) follow.current = false;
       lastTop = box.scrollTop;
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        !live || event.target !== box || event.defaultPrevented ||
+        (event.key !== 'Home' && event.key !== 'End') ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        box.scrollHeight <= box.clientHeight
+      ) return;
+      // During a native animated Home/End scroll, streamed height changes can
+      // interrupt the jump or leave it short. Set the reader's intent first.
+      event.preventDefault();
+      follow.current = event.key === 'End';
+      box.scrollTo({ top: follow.current ? box.scrollHeight : 0, behavior: 'instant' });
+      lastTop = box.scrollTop;
+      measure();
+    };
     // Markdown, math and line wrapping can change height after the text arrives.
     const observer = new ResizeObserver(() => {
       if (live && follow.current && box.scrollTop >= lastTop) {
@@ -1222,9 +1237,11 @@ function ThinkingBody({ text, live }: Readonly<{ text: string; live: boolean }>)
     observer.observe(box);
     observer.observe(content.current);
     box.addEventListener('scroll', onScroll);
+    box.addEventListener('keydown', onKeyDown);
     return () => {
       observer.disconnect();
       box.removeEventListener('scroll', onScroll);
+      box.removeEventListener('keydown', onKeyDown);
     };
   }, [live]);
 
