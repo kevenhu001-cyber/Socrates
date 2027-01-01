@@ -13124,3 +13124,78 @@ test.describe('phone header touch targets', () => {
     }
   });
 });
+
+test('ungraded practice reveals accessible feedback and retries without grading', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page, undefined, richId);
+  const surface = {
+    version: 1,
+    nodes: [
+      {
+        id: 'recorded-question',
+        type: 'learning',
+        kind: 'quiz',
+        graded: false,
+        q: 'Which learning method would you choose?',
+        options: [
+          {
+            letter: 'A',
+            text: 'Practice first',
+            explanation: 'Practice gives immediate feedback.',
+          },
+          { letter: 'B', text: 'Review first', explanation: 'Review connects concepts.' },
+        ],
+        explanation: 'Both methods can help you learn.',
+      },
+    ],
+  };
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Learning practice',
+        messages: [
+          { id: 'recorded-user', role: 'user', rawText: 'Give me practice.' },
+          {
+            id: 'recorded-reply',
+            role: 'assistant',
+            rawText: '```sui\n' + JSON.stringify(surface) + '\n```',
+          },
+        ],
+      },
+    }),
+  );
+  let mistakes = 0;
+  await page.route('**/api/mistakes', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    mistakes += 1;
+    return route.fulfill({ json: { id: 'unexpected' } });
+  });
+  await page.goto(`/chat/${richId}`);
+  const quiz = page.locator('[data-learn-kind="quiz"]');
+  const a = quiz.getByRole('button', { name: /Practice first/ });
+  const feedback = quiz.getByRole('group', { name: 'Answer feedback' });
+  const retry = feedback.getByRole('button', { name: 'Try again' });
+  await expect(quiz.getByRole('button', { name: 'Check answer' })).toHaveCount(0);
+  for (const [key, description] of [
+    ['Enter', 'Practice gives immediate feedback.'],
+    ['b', 'Review connects concepts.'],
+  ] as const) {
+    await a.press(key);
+    await expect(feedback).toBeFocused();
+    await expect(feedback).toHaveAccessibleDescription(description);
+    await expect(feedback.locator('output')).toHaveCount(1);
+    await expect(feedback.getByText('Answer selected (not graded)')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(retry).toBeFocused();
+    await retry.press('Enter');
+    await expect(feedback).toHaveCount(0);
+    await expect(a).toBeFocused();
+  }
+  await a.click();
+  await expect(feedback).toBeVisible();
+  await expect(a).toBeFocused();
+  expect(mistakes).toBe(0);
+});
