@@ -187,12 +187,14 @@ class FeatureScreensContractTest {
     @Test fun draftProtectionCoversQueuedFollowUps() {
         val app = source("SocratesApp.kt")
         assertTrue(app.contains("vm.state.value.queuedMessages.isNotEmpty()"))
-        assertTrue(app.contains("当前有未发送的文字、附件或排队追问"))
+        assertTrue(app.contains("vm.state.value.composerDraft.connectors.isNotEmpty()"))
+        assertTrue(app.contains("当前有未发送的文字、附件、应用上下文或排队追问"))
     }
 
     @Test fun leavingIncognitoConfirmsBeforeDiscardingItsDraft() {
         val app = source("SocratesApp.kt")
-        assertTrue(app.contains("\"incognito\" -> if (ui.incognito) protectDraft { vm.toggleIncognito() } else vm.toggleIncognito()"))
+        assertTrue(app.contains("\"incognito\" -> if (ui.incognito || ui.composerDraft.connectors.isNotEmpty()) protectDraft { vm.toggleIncognito() } else vm.toggleIncognito()"))
+        assertTrue(app.contains("onIncognito = { if (ui.incognito || ui.composerDraft.connectors.isNotEmpty()) protectDraft { vm.toggleIncognito() } else vm.toggleIncognito() }"))
         assertFalse(app.contains("\"incognito\" -> vm.toggleIncognito()"))
     }
 
