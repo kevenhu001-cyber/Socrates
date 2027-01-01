@@ -498,8 +498,9 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
   await expect(page.getByText('The slope is')).toBeVisible();
   await expect(page.getByRole('button', { name: 'View activity' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Thinking summary' }).click();
-  await expect(page.getByText('Applied the power rule.')).toBeVisible();
+  // This fixture has only a legacy answer-derived summary, not a reasoning interval.
+  // Actual public reasoning summaries are exercised separately below.
+  await expect(page.locator('[data-turn-summary]')).toHaveCount(0);
   expect(wasSent()).toBe(true);
   await page.reload();
   await expect(page.getByText('The slope is')).toBeVisible();
@@ -737,15 +738,14 @@ test('library first use keeps direct upload visible across phone and desktop', a
     await page.goto('/library');
     const upload = page.getByRole('button', { name: 'Upload files' });
     await expect(upload).toBeVisible();
-    const card = page.locator('[data-slot="library-first-use-card"]');
+    await expect(page.getByRole('heading', { name: 'Your library is ready' })).toBeVisible();
+    await expect(upload).toBeInViewport();
     if (width < 768) {
       const create = await page.getByRole('button', { name: 'Create', exact: true }).boundingBox();
       expectTouchTarget(create);
       const title = await page.getByRole('heading', { name: 'Library', exact: true }).boundingBox();
       expect(Math.abs(title!.y + title!.height / 2 - create!.y - create!.height / 2)).toBeLessThan(1);
-      await expect(card).toBeVisible();
-      const box = await card.boundingBox();
-      expect(box!.height / box!.width).toBeCloseTo(5 / 7, 1);
+      expectTouchTarget(await upload.boundingBox());
     }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -1395,7 +1395,12 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   const editor = page.getByRole('textbox', { name: 'Follow up' });
   await editor.focus();
   await expect(editor).toBeFocused();
-  await expect(editor).toHaveCSS('transition-duration', '0s');
+  await expect(editor).toHaveCSS('transition-property', 'height, text-indent');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => editor.evaluate((element) =>
+    Math.max(...getComputedStyle(element).transitionDuration.split(',').map(value => parseFloat(value))),
+  )).toBeLessThanOrEqual(0.001);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const shell = page.locator('[data-phone-chat]');
   await expect(shell).toBeVisible();
   const keyboard = await shell.evaluate((element) => {
@@ -1428,7 +1433,16 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
     path: testInfo.outputPath('mobile-dark-navigation.png'),
     animations: 'disabled',
   });
+  const account = drawer.getByRole('button', { name: 'Account and preferences' });
+  await account.click();
+  const settings = page.getByRole('menuitem', { name: 'Settings', exact: true });
+  await expect(settings).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(drawer).toBeVisible();
+  await expect(account).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
   await expect(openNav).toBeFocused();
   expect(errors).toEqual([]);
 });
@@ -1505,10 +1519,10 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   expect(mobileBubbleType).toBeGreaterThanOrEqual(1.375);
   expect(mobileBubbleType).toBeLessThanOrEqual(1.7);
   await expect(userBubble).toHaveCSS('max-width', '70%');
-  await expect(assistant.locator('p').first()).toHaveCSS('font-size', '17px');
-  await expect(assistant.locator('p').first()).toHaveCSS('line-height', '27.625px');
-  await expect(assistant.locator('h2').first()).toHaveCSS('font-size', '21px');
-  await expect(assistant.locator('h2').first()).toHaveCSS('line-height', '29px');
+  await expect(assistant.locator('p').first()).toHaveCSS('font-size', '16px');
+  await expect(assistant.locator('p').first()).toHaveCSS('line-height', '27.2px');
+  await expect(assistant.locator('h2').first()).toHaveCSS('font-size', '20px');
+  await expect(assistant.locator('h2').first()).toHaveCSS('line-height', '28px');
   const quote = assistant.locator('blockquote').first();
   await expect(quote).toHaveCSS('border-left-width', '0px');
   await expect(quote).toHaveCSS('color', await cssVarColor(page, '--foreground'));
@@ -1530,8 +1544,7 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   expectTouchTarget(await assistant.getByRole('button', { name: 'Copy table' }).boundingBox());
   for (const turn of [user, assistant]) {
     const copyBox = await turn.getByRole('button', { name: 'Copy message' }).boundingBox();
-    expect(Math.round(copyBox!.width)).toBe(36);
-    expect(Math.round(copyBox!.height)).toBe(36);
+    expectTouchTarget(copyBox);
   }
   const tableMetrics = await assistant
     .locator('[data-slot="markdown-table"]')
@@ -1560,8 +1573,8 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
     headerBackground: 'rgba(0, 0, 0, 0)',
     headerPosition: 'static',
     headerMinWidth: '128px',
-    fontSize: '14px',
-    lineHeight: '26px',
+    fontSize: '15px',
+    lineHeight: '27px',
     cellPadding: '10px 24px 10px 0px',
     cellBorder: `1px solid ${await cssVarColor(page, '--separator')}`,
   });
@@ -2682,8 +2695,8 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     expect(skeletonStyle.delay).toBe('0.16s');
     for (const bar of skeletonStyle.bars) {
       expect(bar.name).toContain('recent-loading-shimmer');
-      expect(bar.duration).toBe('3s');
-      expect(bar.timing).toBe('linear');
+      expect(bar.duration).toBe('2.4s');
+      expect(bar.timing).toBe('cubic-bezier(0.4, 0, 0.2, 1)');
       expect(bar.delay).toBe('0s');
     }
     expect(
@@ -2714,7 +2727,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     // The network and typesetting waits share a single delayed reveal.
     await expect(page.locator('[data-test-history]')).toBeAttached();
     await expect(detailLoader).toHaveCount(0);
-    /* The highlight and the rounded row live on the link itself, not its wrapper. */
+    /* The link's pseudo-element paints the entire rounded row without an extra wrapper fill. */
     await expect(richLink).toHaveAttribute('aria-current', 'page');
     const linkStyle = await richLink.evaluate((element) => {
       const style = getComputedStyle(element);
@@ -2722,12 +2735,14 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
       return {
         radius: style.borderRadius,
         background: style.backgroundColor,
+        selectedFill: getComputedStyle(element, '::before').backgroundColor,
         rowBackground: row.backgroundColor,
       };
     });
-    /* Navigation uses the shared control radius. */
-    expect(linkStyle.radius).toBe(`${await cssVarPixels(page, '--field-radius')}px`);
-    expect(linkStyle.background).not.toBe('rgba(0, 0, 0, 0)');
+    /* Navigation uses the compact sidebar row radius. */
+    expect(linkStyle.radius).toBe('8px');
+    expect(linkStyle.background).toBe('rgba(0, 0, 0, 0)');
+    expect(linkStyle.selectedFill).not.toBe('rgba(0, 0, 0, 0)');
     expect(linkStyle.rowBackground).toBe('rgba(0, 0, 0, 0)');
 
     /* Phone: reduced motion keeps the skeleton static, still centered in the
@@ -4763,6 +4778,9 @@ test('saved execution captions describe code and search without exposing code', 
   const group = trace.locator('[data-turn-disclosure-button]');
   await expect(group).toContainText('Used 2 tools');
   await expect(group).not.toContainText('根据远近地点距离计算轨道离心率');
+  await expect(page.locator('[aria-busy]').filter({ has: page.locator('[data-chat-viewport]') }).last()).toHaveAttribute('aria-busy', 'false');
+  await group.focus();
+  await expect(group).toBeFocused();
   await group.press('Enter');
   await expect(trace.getByRole('listitem').last()).toContainText('核对月球轨道参数');
   await expect(trace.getByRole('listitem').first()).toContainText('根据远近地点距离计算轨道离心率');
@@ -6207,7 +6225,7 @@ test.describe('mobile sidebar account', () => {
     ).toBe(true);
     await page.getByRole('button', { name: 'Open navigation' }).tap();
     const drawer = page.getByRole('dialog', { name: 'Navigation' });
-    await expect(drawer.getByRole('button', { name: 'More', exact: true })).toBeVisible();
+    await expect(drawer.getByRole('link', { name: 'More', exact: true })).toBeVisible();
     const account = drawer.getByRole('button', { name: 'Account and preferences' });
     await expect(account).toContainText('Alexandra Chen');
     expect(await drawer.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
@@ -6334,7 +6352,7 @@ test('sidebar keeps project previews aligned and expands older chats', async ({
     path: testInfo.outputPath('sidebar-narrow.png'),
     animations: 'disabled',
   });
-  await rail.getByRole('button', { name: '收起侧边栏' }).click();
+  await rail.getByRole('button', { name: '关闭导航' }).click();
   await expect(rail).toBeHidden();
 });
 
@@ -10107,7 +10125,8 @@ test('execution files preview from live and saved code tool output', async ({ pa
   const source = page.locator('[data-execution-panel] [data-slot="code-block-content"]');
   await expect(source).toHaveCount(1);
   await expect(source).toHaveText('print(1)');
-  await expect(page.getByText('First output One warning', { exact: true })).toHaveCount(1);
+  await expect(page.locator('[data-execution-panel]').getByText('First output', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-execution-panel]').getByText('One warning', { exact: true })).toBeVisible();
   await execution.click();
   await expect(source).toBeHidden();
   await expect(files).toContainText('report.html');
@@ -12449,7 +12468,7 @@ test('projects index aligns directory actions and starts project chats', async (
   await expect(page.getByRole('button', { name: 'Create project' })).toBeVisible();
   const mobileCreate = await page.getByRole('button', { name: 'Create project' }).boundingBox();
   expectTouchTarget(mobileCreate);
-  expect(390 - mobileCreate!.x - mobileCreate!.width).toBeCloseTo(20, 0);
+  expect(390 - mobileCreate!.x - mobileCreate!.width).toBeCloseTo(await cssVarPixels(page, '--sc-view-gutter'), 0);
   await expect(page.getByText('1w', { exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Start new chat in Research' })).toBeHidden();
 });

@@ -350,7 +350,6 @@ function WorkspaceNavigationShell({
       size="min(80vw, 20rem)"
       contentStyle={{ backgroundColor: 'var(--background)' }}
       withCloseButton={false}
-      closeOnEscape={false}
       data-workspace-drawer
       aria-label={navLabel}
       classNames={{
@@ -411,9 +410,8 @@ function useAccountColorScheme(
   }, [accountTheme, setColorScheme]);
 }
 
-// Native keydown reaches Mantine's window capture listener before an inline
-// editor can cancel Escape. Handle the drawer at bubble time instead; a
-// portalled menu, dialog, or search sheet consumes only its own shortcut.
+// A portalled menu, dialog, or search sheet owns its own shortcuts.
+// The mobile Drawer itself handles Escape and focus return.
 function ownsWorkspaceShortcut(event: globalThis.KeyboardEvent) {
   return (
     !event.defaultPrevented &&
@@ -451,15 +449,6 @@ function useWorkspaceHotkeys({
 }>) {
   useHotkeys(
     [
-      [
-        'Escape',
-        (event) => {
-          if (!mobile || !drawerOpened || !ownsWorkspaceShortcut(event)) return;
-          event.preventDefault();
-          close();
-        },
-        { preventDefault: false },
-      ],
       [
         'mod+,',
         (event) => {
