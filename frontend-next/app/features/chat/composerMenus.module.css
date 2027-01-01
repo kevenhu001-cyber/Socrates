@@ -2,6 +2,10 @@
 
 .toolsPopover {
   max-inline-size: calc(100vw - 2 * 0.5rem);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--overlay);
+  box-shadow: var(--overlay-shadow);
 }
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
@@ -38,15 +42,6 @@
   gap: 8px;
   min-width: 0;
 }
-.toolsMenu .menuGroupLabel {
-  margin: 0;
-  padding: 5px 8px 4px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: normal;
-  line-height: 1.4;
-}
 .menuIcon {
   display: inline-grid;
   place-items: center;
@@ -56,8 +51,8 @@
   color: inherit;
 }
 .menuIcon svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 .menuRowTitle {
   flex: 1;
@@ -346,75 +341,43 @@
   }
 }
 
-/* Extend the same tray along its actual width; HeroUI retains one real menu. */
-.toolsPopover {
-  container: composer-tools-tray / inline-size;
-  background: color-mix(in srgb, var(--foreground) 6%, var(--background));
-}
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
-    .toolsPopover { background: var(--sc-composer-sheen), color-mix(in srgb, var(--foreground) 6%, var(--background)); }
-  }
-}
-.toolsPopover[data-placement^='bottom'] {
-  border-start-start-radius: 0; border-start-end-radius: 0;
-  transform-origin: top center;
-}
-.toolsPopover[data-placement^='top'] {
-  border-end-start-radius: 0; border-end-end-radius: 0;
-  transform-origin: bottom center;
-}
-/* A short, balanced command surface: attachment actions first, then a
-   regular grid of common actions. Advanced commands appear only on demand. */
+/* The menu is a separate compact popover anchored to the composer:
+   balanced paired rows on desktop, a short conventional list on phone. */
+.toolsPopover[data-placement^='bottom'] { transform-origin: top left; }
+.toolsPopover[data-placement^='top'] { transform-origin: bottom left; }
 .composerMenu.toolsMenu {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
-  align-items: start;
-  gap: 10px 18px;
-  padding: 10px 12px 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(38px, auto);
+  align-items: stretch;
+  gap: 3px 6px;
+  padding: 6px;
   scrollbar-gutter: auto;
   scrollbar-color: var(--border) transparent;
-  max-height: min(var(--tool-menu-available, 70dvh), 35rem);
+  max-height: min(var(--tool-menu-available, 74dvh), 35rem);
 }
-.composerMenu.toolsMenu > :is([role='group'], [data-slot='menu-section']) {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3px 5px;
-  align-items: center;
-}
-.composerMenu.toolsMenu > :is([role='group'], [data-slot='menu-section']):first-child {
-  grid-template-columns: minmax(0, 1fr);
-}
-.composerMenu.toolsMenu > :is([role='group'], [data-slot='menu-section']):nth-child(3) {
-  grid-column: 1 / -1;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--separator);
-  padding-block-start: 5px;
-}
-.composerMenu.toolsMenu .menuGroupLabel { grid-column: 1 / -1; }
 .composerMenu.toolsMenu :is([role='group'], [data-slot='menu-section']) {
   inline-size: 100%;
   min-inline-size: 0;
 }
 .composerMenu.toolsMenu [data-slot='label'] {
+  display: flex;
   flex: 1;
   min-inline-size: 0;
   max-inline-size: 100%;
 }
 .composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+  position: relative;
   inline-size: 100%;
-  padding: 6px 9px;
-  min-block-size: 36px;
+  min-block-size: 38px;
+  block-size: 100%;
+  padding: 6px 10px;
   border-radius: 10px;
 }
-.composerMenu.toolsMenu :is([role='menuitemradio'], [role='menuitemcheckbox']) { padding-inline-end: 25px; }
-.composerMenu.toolsMenu [data-tool='more'] .menuRowTitle { flex: 0 1 auto; }
-.composerMenu.toolsMenu [data-tool='more'] .moreToolsChevron {
-  flex: none;
-  transition: transform var(--sc-motion-base) var(--ease-out-fluid);
-  color: var(--muted);
-}
-.composerMenu.toolsMenu [data-tool='more'][aria-expanded='true'] .moreToolsChevron { transform: rotate(180deg); }
+.composerMenu.toolsMenu :is([role='menuitemradio'], [role='menuitemcheckbox']) { padding-inline-end: 24px; }
+.composerMenu.toolsMenu .menuRowTitle { text-align: start; font-size: var(--text-sm); line-height: 1.3; }
+.composerMenu.toolsMenu [data-tool='more'] .moreToolsChevron { flex: none; color: var(--muted); }
+.toolsPopover[data-extra-apps] .toolsMenu [data-tool='back'] { grid-column: 1 / -1; }
 /* Only meaningful action families use chromatic glyphs. Text, panel and
    selection stay neutral; no colorful button backplates or badges. */
 .toolsMenu {
@@ -437,42 +400,25 @@
 .toolsMenu [data-preset='study'] .menuIcon,
 .toolsMenu [data-tool='exam'] .menuIcon { color: var(--tool-study); }
 .toolsMenu [data-tool='canvas'] .menuIcon { color: var(--tool-canvas); }
-@container composer-tools-tray (max-width: 38rem) {
-  .composerMenu.toolsMenu { display: flex; flex-direction: column; gap: 6px; }
-  .composerMenu.toolsMenu > :is([role='group'], [data-slot='menu-section']),
-  .composerMenu.toolsMenu > :is([role='group'], [data-slot='menu-section']):is(:first-child, :nth-child(3)) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+@media (max-width: 47.999em) {
+  .composerMenu.toolsMenu { display: flex; flex-direction: column; gap: 2px; }
+  .composerMenu.toolsMenu > :is([role='group'], [data-slot='menu-section']) { min-block-size: var(--sc-control-touch); }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .composerMenu.toolsMenu { padding: 8px; gap: 5px; }
   .composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
     min-block-size: var(--sc-control-touch);
-    padding-inline: 7px;
+    padding-inline: 10px;
   }
-  .composerMenu.toolsMenu :is([role='menuitemradio'], [role='menuitemcheckbox']) { padding-inline-end: 22px; }
-  .composerMenu.toolsMenu .menuRow { gap: 6px; }
-  .composerMenu.toolsMenu .menuIcon { inline-size: 18px; }
+  .composerMenu.toolsMenu :is([role='menuitemradio'], [role='menuitemcheckbox']) { padding-inline-end: 24px; }
 }
 @media (forced-colors: active) {
   .toolsMenu .menuIcon { color: currentColor !important; }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .toolsPopover[data-entering][data-placement^='bottom'] { animation: composer-tray-open-down 220ms var(--sc-composer-morph-ease) both; }
-  .toolsPopover[data-entering][data-placement^='top'] { animation: composer-tray-open-up 220ms var(--sc-composer-morph-ease) both; }
+  .toolsPopover[data-entering] { animation: compact-tools-enter 180ms var(--ease-out-fluid) both; }
+  .toolsPopover[data-exiting] { animation: compact-tools-exit 140ms var(--ease-out) both; }
+  .toolsPopover[data-tools-page='more'] .toolsMenu { animation: compact-tools-page 160ms var(--ease-out-fluid) both; }
 }
-@keyframes composer-tray-open-down { from { clip-path: inset(0 0 98%); opacity: .2; } to { clip-path: inset(0); opacity: 1; } }
-@keyframes composer-tray-open-up { from { clip-path: inset(98% 0 0); opacity: .2; } to { clip-path: inset(0); opacity: 1; } }
-
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .toolsPopover[data-exiting][data-placement^='bottom'] {
-    animation: composer-tray-close-down 160ms var(--ease-out) both;
-  }
-  .toolsPopover[data-exiting][data-placement^='top'] {
-    animation: composer-tray-close-up 160ms var(--ease-out) both;
-  }
-}
-@keyframes composer-tray-close-down { from { clip-path: inset(0); opacity: 1; } to { clip-path: inset(0 0 98%); opacity: .15; } }
-@keyframes composer-tray-close-up { from { clip-path: inset(0); opacity: 1; } to { clip-path: inset(98% 0 0); opacity: .15; } }
-
-@media (prefers-reduced-motion: reduce) { .toolsMenu .moreToolsChevron { transition: none; } }
+@keyframes compact-tools-enter { from { opacity: 0; scale: .98; } to { opacity: 1; scale: 1; } }
+@keyframes compact-tools-exit { to { opacity: 0; scale: .98; } }
+@keyframes compact-tools-page { from { opacity: .6; translate: 0 3px; } to { opacity: 1; translate: 0 0; } }

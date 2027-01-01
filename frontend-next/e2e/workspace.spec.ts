@@ -2863,12 +2863,16 @@ test('tools open directly and preserve editable drafts', async ({ page }) => {
   await expect(menu.getByRole('searchbox')).toHaveCount(0);
   await expect(menu).toHaveCSS('scrollbar-width', 'thin');
   const more = menu.getByRole('menuitem', { name: 'More tools', exact: true });
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(8);
   await expect(more).toBeVisible();
   await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toHaveCount(0);
   await more.click();
   await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toBeVisible();
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(4);
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates', exact: true })).toBeVisible();
-  await menu.getByRole('menuitem', { name: 'Fewer tools', exact: true }).click();
+  await expect(menu.getByRole('menuitemradio', { name: 'Analyze', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Work in a project', exact: true })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: 'Back', exact: true }).click();
   await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toHaveCount(0);
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toHaveCount(0);
   await menu.getByRole('menuitemradio', { name: 'Write' }).click();
@@ -2905,8 +2909,8 @@ test('open tools stay aligned with the composer when the workspace gets narrower
         field &&
         panel &&
         Math.abs(field.x - panel.x) < 2 &&
-        Math.abs(field.width - panel.width) < 2 &&
-        (Math.abs(panel.y - field.y - field.height) < 3 || Math.abs(panel.y + panel.height - field.y) < 3)
+        Math.abs(Math.min(field.width, 440) - panel.width) < 2 &&
+        (Math.abs(panel.y - field.y - field.height - 6) < 3 || Math.abs(panel.y + panel.height - field.y + 6) < 3)
       );
     })
     .toBe(true);
@@ -6075,9 +6079,9 @@ test('desktop tools align to the field and settings previews change the theme', 
     .poll(async () => Math.abs((await menu.boundingBox())!.x - fieldBox!.x))
     .toBeLessThanOrEqual(2);
   const menuBox = await menu.boundingBox();
-  /* The expanded command tray shares the composer's full width and seam. */
-  expect(Math.abs(menuBox!.width - fieldBox!.width)).toBeLessThanOrEqual(2);
-  expect(Math.abs(menuBox!.y - fieldBox!.y - fieldBox!.height)).toBeLessThanOrEqual(2);
+  /* The owner-approved compact menu sits just outside the composer. */
+  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 440))).toBeLessThanOrEqual(2);
+  expect(Math.abs(menuBox!.y - fieldBox!.y - fieldBox!.height - 6)).toBeLessThanOrEqual(2);
   /* The bounded panel scrolls internally instead of covering the page. */
   expect(menuBox!.height).toBeGreaterThan(100);
   expect(menuBox!.height).toBeLessThanOrEqual(250);
@@ -6094,10 +6098,11 @@ test('desktop tools align to the field and settings previews change the theme', 
   await expect(library).toBeVisible();
   const uploadBox = await upload.boundingBox();
   const libraryBox = await library.boundingBox();
-  expect(Math.abs(uploadBox!.x - libraryBox!.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(uploadBox!.y - libraryBox!.y)).toBeLessThanOrEqual(2);
+  expect(uploadBox!.height).toBeGreaterThanOrEqual(36);
   expect(uploadBox!.height).toBeLessThanOrEqual(44);
   expect(Math.abs(uploadBox!.height - libraryBox!.height)).toBeLessThanOrEqual(1);
-  expect(libraryBox!.y).toBeGreaterThan(uploadBox!.y);
+  expect(libraryBox!.x).toBeGreaterThan(uploadBox!.x);
   await expect(upload).toHaveCSS('font-size', '14px');
   const uploadPadding = await upload.evaluate((element) =>
     parseFloat(getComputedStyle(element).paddingLeft),
@@ -6129,7 +6134,7 @@ test('desktop tools align to the field and settings previews change the theme', 
     .toBeLessThanOrEqual(2);
   const dockedMenuBox = await dockedMenu.boundingBox();
   expect(
-    Math.abs(dockedMenuBox!.width - dockedFieldBox!.width),
+    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 440)),
   ).toBeLessThanOrEqual(2);
   expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
   await page.screenshot({
@@ -6760,7 +6765,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(overlay).not.toHaveCSS('box-shadow', 'none');
   await expect(menu.getByRole('menuitem').first()).toHaveText('Photos');
   await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Files');
-  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toHaveCount(0);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(6);
   const firstRow = menu.getByRole('menuitem').first();
   /* Rows are compact with bare glyphs — no filled icon wells — and the card
      opens at the composer's full width. The anchored popover scales while it
@@ -6771,7 +6777,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expectTouchTarget(await firstRow.boundingBox());
   await expect(firstRow).toHaveCSS('font-size', '14px');
   const iconWell = firstRow.locator('span[aria-hidden="true"]').first();
-  await expect(iconWell).toHaveCSS('width', '18px');
+  await expect(iconWell).toHaveCSS('width', '20px');
   await expect(iconWell).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect
     .poll(async () => {
@@ -6779,7 +6785,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
       if (!bounds) return false;
       const tray = await page.locator('[data-composer-tray]').boundingBox();
       if (!tray) return false;
-      return Math.abs(bounds.x - tray.x) < 2 && Math.abs(bounds.width - tray.width) < 2 && Math.abs(tray.y - (bounds.y + bounds.height)) < 2;
+      return Math.abs(bounds.x - tray.x) < 2 && Math.abs(bounds.width - Math.min(tray.width, 296)) < 2 && Math.abs(tray.y - (bounds.y + bounds.height) - 6) < 2;
     })
     .toBe(true);
   await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toHaveCount(0);
@@ -6791,12 +6797,15 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(menu).toBeHidden();
   await expect(tools).toBeFocused();
   await tools.click();
+  await menu.getByRole('menuitem', { name: 'More tools', exact: true }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: /Canvas/ })).toBeAttached();
   await menu.getByRole('menuitem', { name: 'Canvas' }).click();
   await expect(page.getByRole('dialog', { name: 'Canvas' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Canvas' })).toBeHidden();
   await tools.click();
+  await menu.getByRole('menuitem', { name: 'More tools', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Add from library' }).click();
   const libraryDialog = page.getByRole('dialog', { name: 'Add from library' });
   await expect(libraryDialog).toBeVisible();
@@ -6807,6 +6816,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await tools.click();
   await expect(menu).toBeInViewport();
   await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Files', exact: true })).toHaveCount(0);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(8);
   await menu.getByRole('menuitem', { name: 'Practice exam' }).scrollIntoViewIfNeeded();
   await expect(menu.getByRole('menuitem', { name: 'Practice exam' })).toBeInViewport();
   await page.keyboard.press('Escape');
@@ -10491,7 +10502,7 @@ test('shared appearance and chat controls adapt across desktop and phone', async
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByRole('menuitem', { name: 'Photos' })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toHaveCount(0);
   await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toHaveCount(0);
   const menuPanel = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
   await expect
@@ -10505,13 +10516,14 @@ test('shared appearance and chat controls adapt across desktop and phone', async
         bounds.x >= 0 &&
         bounds.x + bounds.width <= viewportWidth &&
         Math.abs(bounds.x - composerBounds.x) < 1 &&
-        Math.abs(bounds.width - composerBounds.width) < 1 &&
-        bounds.height <= 432,
+        Math.abs(bounds.width - Math.min(composerBounds.width, 296)) < 2 &&
+        bounds.height <= 292,
       );
     })
     .toBe(true);
   await page.screenshot({ path: testInfo.outputPath('tools-phone.png'), animations: 'disabled' });
   await menu.getByRole('menuitem', { name: 'More tools', exact: true }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
 
@@ -13178,4 +13190,58 @@ test.describe('phone header touch targets', () => {
       }
     }
   });
+});
+
+test('display preview honestly follows the canvas grid preference', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/settings/display');
+  const preview = page.getByText('Reading preview', { exact: true }).locator('..');
+  const grid = page.getByRole('switch', { name: 'Show grid' });
+  await expect(grid).not.toBeChecked();
+  await expect(preview).toHaveCSS('background-image', 'none');
+  await page.locator('label[for="settings-grid"]').click();
+  await expect(grid).toBeChecked();
+  await expect(preview).toHaveCSS('background-image', /radial-gradient/);
+  await expect(page.locator('html')).toHaveAttribute('data-show-grid', 'true');
+  await page.locator('label[for="settings-grid"]').click();
+  await expect(preview).toHaveCSS('background-image', 'none');
+  await expect(page.locator('html')).toHaveAttribute('data-show-grid', 'false');
+});
+
+test('active provider can be edited or deleted without switching models first', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const provider = {
+    id: 'active-fixture', label: 'Study model', url: 'https://api.openai.com/v1',
+    model: 'study-test', keyHint: 'demo', isActive: true, isBuiltIn: false,
+    isMultimodal: true, instantEncoding: null, hasKey: true, createdAt: '2026-12-01T00:00:00Z',
+    providerId: 'openai', capabilities: { isReasoning: false, supportsInstant: true, supportsEffort: false },
+  };
+  let mutations = 0;
+  await page.route('**/api/v2/api-keys', (route) => route.fulfill({
+    json: { providers: [provider, { ...provider, id: 'other-fixture', label: 'Other model', isActive: false }],
+      presets: [{ id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1' }], builtInCapabilities: null },
+  }));
+  await page.route('**/api/v2/api-keys/**', (route) => {
+    mutations++;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto('/settings/models');
+  const active = page.locator('[data-current]').filter({ hasText: 'Study model' });
+  await expect(active).toBeVisible();
+  await expect(active.locator('[data-tone="selected"]')).toHaveText('Active');
+  await active.getByRole('button', { name: 'Edit provider', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit model provider' });
+  await expect(editor).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(editor).toBeHidden();
+  await active.getByRole('button', { name: 'Delete provider', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete provider?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(confirm).toBeHidden();
+  expect(mutations).toBe(0);
+  await expect(active).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

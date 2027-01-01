@@ -325,6 +325,9 @@
   border-radius: 50%;
   background: var(--status-dot, var(--muted));
 }
+.statusTag[data-tone='selected']::before {
+  display: none;
+}
 .statusTag[data-tone='success'] {
   --status-dot: var(--color-green-600);
 }
@@ -706,15 +709,15 @@
   padding: 1rem 1.25rem 1.25rem;
   border: 1px solid color-mix(in srgb, var(--border) 68%, transparent);
   border-radius: var(--radius-xl);
-  background:
-    radial-gradient(
-        circle at 1px 1px,
-        color-mix(in srgb, var(--foreground) 4%, transparent) 1px,
-        transparent 0
-      )
-      0 0 / 18px 18px,
-    color-mix(in srgb, var(--surface-secondary) 40%, var(--background));
+  background-color: color-mix(in srgb, var(--surface-secondary) 40%, var(--background));
   box-shadow: 0 1px 2px rgb(0 0 0 / 3%);
+}
+.readingPreview[data-grid] {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--border) 30%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 28px 28px;
 }
 .readingPreview figcaption {
   display: flex;

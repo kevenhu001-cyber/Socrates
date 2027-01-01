@@ -69,17 +69,21 @@ for prominent standalone actions. Text commands, icon commands and detached
 segments share a full pill radius. Preserve 44px minimum touch targets on
 mobile and coarse pointers without enlarging the glyphs. Selection
 uses complete neutral pills (HeroUI detached toggle groups), not adjacent
-square fills or accent-colored borders. The composer owns one neutral backing
-tray with a raised glass editor and a real connected-app entry. Its
-tool picker extends from the same measured seam at full tray width, organized
-in balanced groups (attachments, common create/learn actions, optional more tools).
-The common commands form an equal desktop/phone grid with 44px touch targets on
-phones. The context rail is the single app entry when visible;
-compact chat retains it in the menu. Prompt templates are a lower-frequency
-command under More, never a permanent trailing entry. Selected functional
-glyphs use restrained semantic tints, not decorative color across labels or
-backgrounds. Low-frequency commands are disclosed on demand; only short
-workbenches require bounded internal scrolling.
+square fills or accent-colored borders. The composer owns one neutral backing tray with a raised glass editor and a
+real connected-app entry. The owner-approved tools surface is a separate,
+compact menu positioned 6px outside the tray: up to 440px on desktop with
+two equal columns of horizontal command rows; up to 296px on phones with a
+short single-column list. Desktop labels use 38px rows; mobile rows preserve
+44px minimum targets. Icon/label pairs align left with consistent spacing.
+Phones show six primary actions (photos, files, image creation, research,
+study outline, more); less-used camera, library, writing, canvas and other
+commands live on a secondary page with Back. Desktop uses the same established
+command identity and keeps its denser common actions directly accessible.
+Projects and workspace retain their own product entry points rather than
+duplicates in the composer. Templates never occupy primary chrome. A small
+number of functional glyphs carry restrained semantic tints; labels, focus,
+and selection remain neutral. No decorative icon tiles; do not use the
+withdrawn centered grid as a visual reference.
 
 ## Composition
 

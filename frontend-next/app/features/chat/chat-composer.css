@@ -993,8 +993,6 @@
 .composerTrayMarks :is(img, svg) { inline-size: 17px; block-size: 17px; }
 .composerTrayLabel { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composerTrayEntry > svg { flex: none; }
-.composerTray[data-tools-open][data-tools-side='bottom'] { border-end-start-radius: 0; border-end-end-radius: 0; }
-.composerTray[data-tools-open][data-tools-side='top'] { border-start-start-radius: 0; border-start-end-radius: 0; }
 .composerToolGlyph {
   display: inline-grid;
   place-items: center;
@@ -1025,7 +1023,6 @@
   .composerTrayMarks { gap: 2px; }
   .composerTray:not([data-home]) { padding: 0; background: transparent; }
   .composerTray:not([data-home]) .composerTrayRail { display: none; }
-  .composerTray:not([data-home])[data-tools-open][data-tools-side='top'] > .composer { border-start-start-radius: 0; border-start-end-radius: 0; }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .composerTray, .composerToolGlyph { transition: none; }

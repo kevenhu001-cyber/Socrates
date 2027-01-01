@@ -113,6 +113,8 @@ import {
   CameraIcon,
   CheckIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CodeIcon,
   CollapseArrowsIcon,
   DiagramIcon,
@@ -132,7 +134,6 @@ import {
   PhotosIcon,
   PluginsIcon,
   ComposerPlusIcon,
-  ProjectsIcon,
   ReloadIcon,
   ResearchIcon,
   SearchIcon,
@@ -1124,7 +1125,6 @@ function ConversationBody({
                     initialAutoSend={pendingInitialPrompt?.autoSend}
                     onInitialPromptConsumed={consumeInitialPrompt}
                     onOpenCanvas={openCanvas}
-                    onWorkspace={openWorkspace}
                   />
                 </div>
               </div>
@@ -1716,7 +1716,6 @@ function ConversationComposer({
   userId,
   projectId,
   onOpenCanvas,
-  onWorkspace,
 }: Readonly<{
   disabled: boolean;
   modelLoadFailure: ReturnType<typeof useModels>['loadFailure'];
@@ -1730,7 +1729,6 @@ function ConversationComposer({
   draftKey?: string;
   userId?: string;
   projectId?: string;
-  onWorkspace: () => void;
   onOpenCanvas: (origin?: HTMLElement | null) => void;
 }>) {
   const t = useLanguage();
@@ -1935,7 +1933,6 @@ function ConversationComposer({
   const [templatesOpened, templatesDisclosure] = useDisclosure(false);
   const [connectorsOpened, connectorsDisclosure] = useDisclosure(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [toolsSide, setToolsSide] = useState<'top' | 'bottom'>('bottom');
   const slash = useSlashTemplates(slashQuery, {
     onPick: (template) => {
       setComposerText(root.current, template.body);
@@ -2022,8 +2019,6 @@ function ConversationComposer({
         data-composer-tray
         data-home={home || undefined}
         data-incognito={incognito || undefined}
-        data-tools-open={toolsOpen || undefined}
-        data-tools-side={toolsSide}
       >
         <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
           <ComposerPrimitive.Root
@@ -2058,11 +2053,9 @@ function ConversationComposer({
               toolsOpen={toolsOpen}
               hasContextRail={!incognito && (!mobile || home) && !expandedComposer}
               onToolsOpenChange={setToolsOpen}
-              onToolsSideChange={setToolsSide}
               onOpenConnectors={connectorsDisclosure.open}
               onOpenTemplates={templatesDisclosure.open}
               onOpenCanvas={onOpenCanvas}
-              onWorkspace={onWorkspace}
             />
           </div>
           <div
@@ -2380,11 +2373,9 @@ function AttachmentMenu({
   toolsOpen,
   hasContextRail,
   onToolsOpenChange,
-  onToolsSideChange,
   onOpenTemplates,
   onOpenConnectors,
   onOpenCanvas,
-  onWorkspace,
 }: Readonly<{
   addLibraryFile: (file: StoredAttachment) => Promise<boolean>;
   userId?: string;
@@ -2393,10 +2384,8 @@ function AttachmentMenu({
   toolsOpen: boolean;
   hasContextRail: boolean;
   onToolsOpenChange: (open: boolean) => void;
-  onToolsSideChange: (side: 'top' | 'bottom') => void;
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
-  onWorkspace: () => void;
   onOpenCanvas: (origin?: HTMLElement | null) => void;
 }>) {
   const directive = useChatOptions((state) => state.directive);
@@ -2408,6 +2397,12 @@ function AttachmentMenu({
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [moreTools, setMoreTools] = useState(false);
+  const showToolPage = (next: boolean) => {
+    setMoreTools(next);
+    requestAnimationFrame(() =>
+      dropdownRef.current?.querySelector<HTMLElement>(`[data-tool="${next ? 'back' : 'more'}"]`)?.focus({ preventScroll: true }),
+    );
+  };
   const setToolsOpen = (next: boolean) => {
     if (!next) setMoreTools(false);
     onToolsOpenChange(next);
@@ -2425,16 +2420,16 @@ function AttachmentMenu({
     if (!trigger || !composer) return;
     const button = trigger.getBoundingClientRect();
     const field = composer.getBoundingClientRect();
-    // The real menu is a full-width extension of the tray, not a detached
-    // narrow popup. Choose the side with usable space and share its seam.
-    const width = field.width;
+    // Compact command surface: desktop uses balanced paired rows, phone a
+    // short single list. Anchor just outside the writing/context surface.
+    const width = Math.min(field.width, mobile ? 296 : 440);
+    const gap = 6;
     const spaceBelow = document.documentElement.clientHeight - field.bottom;
-    const openBelow = !mobile && (spaceBelow >= 240 || spaceBelow >= field.top);
+    const openBelow = !mobile && (spaceBelow >= 184 || spaceBelow >= field.top);
     const position = openBelow ? 'bottom-start' : 'top-start';
-    onToolsSideChange(openBelow ? 'bottom' : 'top');
-    const mainAxis = openBelow ? field.bottom - button.bottom : button.top - field.top;
+    const mainAxis = (openBelow ? field.bottom - button.bottom : button.top - field.top) + gap;
     const crossAxis = field.left - button.left;
-    const padding = mobile ? 24 : 12;
+    const padding = 12;
     const available = Math.max(
       0,
       openBelow
@@ -2450,7 +2445,7 @@ function AttachmentMenu({
         ? previous
         : { position, offset: { mainAxis, crossAxis }, width },
     );
-  }, [mobile, onToolsSideChange]);
+  }, [mobile]);
   useLayoutEffect(() => {
     const composer = toolsTrigger.current?.closest('[data-composer-tray]');
     if (!toolsOpen || !composer) return undefined;
@@ -2561,7 +2556,7 @@ function AttachmentMenu({
     );
   };
   const libraryItem = (
-    <Menu.Item onClick={show} disabled={incognito}>
+    <Menu.Item key="tool-library" id="tool-library" onClick={show} disabled={incognito}>
       {menuRow(
         <StackIcon size={20} />,
         mobile
@@ -2571,17 +2566,8 @@ function AttachmentMenu({
       )}
     </Menu.Item>
   );
-  const workProjectItem = (
-    <Menu.Item component={Link} to="/projects" disabled={incognito}>
-      {menuRow(
-        <ProjectsIcon size={20} />,
-        t({ en: 'Work in a project', zh: '在项目中工作' }),
-        t({ en: 'Start a chat in a project', zh: '在项目中开始聊天' }),
-      )}
-    </Menu.Item>
-  );
   const canvasItem = (
-    <Menu.Item data-tool="canvas" onClick={() => onOpenCanvas(toolsTrigger.current)}>
+    <Menu.Item key="tool-canvas" id="tool-canvas" data-tool="canvas" onClick={() => onOpenCanvas(toolsTrigger.current)}>
       {menuRow(
         <FileTextIcon size={20} />,
         t({ en: 'Canvas', zh: '草稿画布' }),
@@ -2591,6 +2577,8 @@ function AttachmentMenu({
   );
   const practiceExamItem = (
     <Menu.Item
+      key="tool-exam"
+      id="tool-exam"
       data-tool="exam"
       component={Link}
       to="/exam"
@@ -2604,7 +2592,7 @@ function AttachmentMenu({
     </Menu.Item>
   );
   const connectedAppsItem = (
-    <Menu.Item data-tool="apps" onClick={onOpenConnectors}>
+    <Menu.Item key="tool-apps" id="tool-apps" data-tool="apps" onClick={onOpenConnectors}>
       {menuRow(
         <PluginsIcon size={20} />,
         t({ en: 'Connected apps', zh: '已连接的应用' }),
@@ -2613,7 +2601,7 @@ function AttachmentMenu({
     </Menu.Item>
   );
   const templatesItem = (
-    <Menu.Item data-tool="templates" onClick={onOpenTemplates}>
+    <Menu.Item key="tool-templates" id="tool-templates" data-tool="templates" onClick={onOpenTemplates}>
       {menuRow(
         <TextIcon size={20} />,
         t({ en: 'Prompt templates', zh: '提示词模板' }),
@@ -2621,15 +2609,7 @@ function AttachmentMenu({
       )}
     </Menu.Item>
   );
-  const workspaceItem = (
-    <Menu.Item onClick={onWorkspace}>
-      {menuRow(
-        <MoreAppsIcon size={20} />,
-        t({ en: 'Files, web and plugins', zh: '文件、网页与插件' }),
-        mobile ? undefined : t({ en: 'Open the workspace', zh: '打开工作区' }),
-      )}
-    </Menu.Item>
-  );
+
 
   return (
     <>
@@ -2696,67 +2676,56 @@ function AttachmentMenu({
           shouldFlip={false}
           inert={!toolsOpen}
           data-composer-popup
+          data-tools-page={moreTools ? 'more' : 'primary'}
+          data-extra-apps={moreTools && !hasContextRail || undefined}
           aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
           menuClassName={`${menuStyles.composerMenu} ${menuStyles.toolsMenu}`}
         >
-          <Menu.Label className={menuStyles.menuGroupLabel}>
-            {t({ en: 'Add to chat', zh: '添加到对话' })}
-          </Menu.Label>
-          {mobile ? (
+          {moreTools ? (
             <>
-              <Menu.Item disabled={incognito} onClick={() => images.current?.click()}>
-                {menuRow(<PhotosIcon size={20} />, t({ en: 'Photos', zh: '照片' }))}
+              <Menu.Item key="tool-back" id="tool-back" data-tool="back" closeMenuOnClick={false} onClick={() => showToolPage(false)}>
+                {menuRow(<ChevronLeftIcon size={20} />, t({ en: 'Back', zh: '返回' }))}
               </Menu.Item>
-              <Menu.Item disabled={incognito} onClick={openFilePicker}>
-                {menuRow(<PaperclipIcon size={20} />, t({ en: 'Files', zh: '文件' }))}
-              </Menu.Item>
-              <Menu.Item disabled={incognito} onClick={() => camera.current?.click()}>
-                {menuRow(<CameraIcon size={20} />, t({ en: 'Camera', zh: '相机' }))}
-              </Menu.Item>
+              {mobile && (
+                <>
+                  <Menu.Item key="tool-camera" id="tool-camera" disabled={incognito} onClick={() => camera.current?.click()}>
+                    {menuRow(<CameraIcon size={20} />, t({ en: 'Camera', zh: '相机' }))}
+                  </Menu.Item>
+                  {libraryItem}
+                  {preset('write')}
+                  {canvasItem}
+                </>
+              )}
+              {preset('site')}
+              {practiceExamItem}
+              {templatesItem}
+              {!hasContextRail && connectedAppsItem}
             </>
           ) : (
-            <Menu.Item disabled={incognito} onClick={openFilePicker} aria-keyshortcuts="Control+U Meta+U">
-              {menuRow(
-                <PaperclipIcon size={20} />,
-                t({ en: 'Add photos and files', zh: '添加照片和文件' }),
-              )}
-            </Menu.Item>
-          )}
-          {libraryItem}
-          {!hasContextRail && connectedAppsItem}
-          <Menu.Label className={menuStyles.menuGroupLabel}>
-            {t({ en: 'Create and learn', zh: '创作与学习' })}
-          </Menu.Label>
-          {preset('image')}
-          {preset('research')}
-          {preset('write')}
-          {preset('study')}
-          {canvasItem}
-          <Menu.Item
-            data-tool="more"
-            closeMenuOnClick={false}
-            aria-expanded={moreTools}
-            onClick={() => setMoreTools((previous) => !previous)}
-          >
-            {menuRow(
-              <MoreAppsIcon size={20} />,
-              moreTools ? t({ en: 'Fewer tools', zh: '收起更多' }) : t({ en: 'More tools', zh: '更多功能' }),
-              undefined,
-              <ChevronDownIcon className={menuStyles.moreToolsChevron} size={14} />,
-            )}
-          </Menu.Item>
-          {moreTools && (
             <>
-              <Menu.Label className={menuStyles.menuGroupLabel}>
-                {t({ en: 'More tools', zh: '更多功能' })}
-              </Menu.Label>
-              {preset('site')}
-              {preset('analyze')}
-              {preset('explore')}
-              {workProjectItem}
-              {practiceExamItem}
-              {workspaceItem}
-              {templatesItem}
+              {mobile ? (
+                <>
+                  <Menu.Item key="tool-photos" id="tool-photos" disabled={incognito} onClick={() => images.current?.click()}>
+                    {menuRow(<PhotosIcon size={20} />, t({ en: 'Photos', zh: '照片' }))}
+                  </Menu.Item>
+                  <Menu.Item key="tool-files" id="tool-files" disabled={incognito} onClick={openFilePicker}>
+                    {menuRow(<PaperclipIcon size={20} />, t({ en: 'Files', zh: '文件' }))}
+                  </Menu.Item>
+                </>
+              ) : (
+                <Menu.Item key="tool-upload" id="tool-upload" disabled={incognito} onClick={openFilePicker} aria-keyshortcuts="Control+U Meta+U">
+                  {menuRow(<PaperclipIcon size={20} />, t({ en: 'Add photos and files', zh: '照片和文件' }))}
+                </Menu.Item>
+              )}
+              {!mobile && libraryItem}
+              {preset('image')}
+              {preset('research')}
+              {!mobile && preset('write')}
+              {preset('study')}
+              {!mobile && canvasItem}
+              <Menu.Item key="tool-more" id="tool-more" data-tool="more" closeMenuOnClick={false} onClick={() => showToolPage(true)}>
+                {menuRow(<MoreAppsIcon size={20} />, t({ en: 'More tools', zh: '更多功能' }), undefined, <ChevronRightIcon size={14} className={menuStyles.moreToolsChevron} />)}
+              </Menu.Item>
             </>
           )}
         </Menu.Dropdown>
