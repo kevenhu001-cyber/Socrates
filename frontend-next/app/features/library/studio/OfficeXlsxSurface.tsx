@@ -14,6 +14,7 @@ import {
   useState,
 } from 'react';
 
+import { flushSync } from 'react-dom';
 import { Alert } from '../../../ui/Alert';
 import { useLanguage } from '../../../lib/language';
 import { parseXlsx, readArchive, xlsxValueEditable, type XlsxSheet } from '../preview/ooxml';
@@ -37,7 +38,7 @@ interface Cell {
 }
 
 export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfaceProps>(
-  function OfficeXlsxSurface({ bytes, onChange, onRequestSave }, ref) {
+  function OfficeXlsxSurface({ bytes, onChange, onPendingChange, onRequestSave }, ref) {
     const t = useLanguage();
     const parsed = useMemo(() => {
       try {
@@ -108,12 +109,17 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
       [active, mutate, sheet],
     );
 
+    const updateEditing = useCallback((next: typeof editing) => {
+      setEditing(next);
+      onPendingChange?.(next !== null && next.value !== (sheet?.rows[next.row]?.[next.col] ?? ''));
+    }, [onPendingChange, sheet]);
+
     const commitEdit = useCallback(
       (move?: Cell) => {
         if (!editing) return;
         writeCell(editing.row, editing.col, editing.value);
         setSelected({ row: editing.row, col: editing.col });
-        setEditing(null);
+        updateEditing(null);
         if (move) {
           setSelected((cell) => {
             const next = {
@@ -125,7 +131,7 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
           });
         }
       },
-      [editing, writeCell],
+      [editing, updateEditing, writeCell],
     );
 
     useEffect(() => {
@@ -140,26 +146,31 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
     useImperativeHandle(
       ref,
       () => ({
+        commitPendingEdit: () => {
+          // This is an explicit save/export action. Commit the draft before
+          // the host captures the editor handle and its revision.
+          if (editing) flushSync(() => commitEdit());
+        },
         save: async () => parsed.archive && parsed.workbook
           ? serializeXlsx(parsed.archive, parsed.workbook.sheets, sheets) ?? bytes
           : null,
         getEditor: () => null,
       }),
-      [bytes, parsed, sheets],
+      [bytes, commitEdit, editing, parsed, sheets],
     );
 
     const startEdit = useCallback(
       (cell: Cell, initial?: string) => {
         if (!sheet || !xlsxValueEditable(sheet, cell.row, cell.col)) return;
         const current = sheet.rows[cell.row]?.[cell.col] ?? '';
-        setEditing({ ...cell, value: initial ?? current });
+        updateEditing({ ...cell, value: initial ?? current });
         requestAnimationFrame(() => {
           inputRef.current?.focus();
           const end = inputRef.current?.value.length ?? 0;
           inputRef.current?.setSelectionRange(end, end);
         });
       },
-      [sheet],
+      [sheet, updateEditing],
     );
 
     const onGridKey = useCallback(
@@ -341,11 +352,14 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
                             value={editing.value}
                             aria-label={t({ en: 'Cell value', zh: '单元格内容' })}
                             onChange={(event) =>
-                              setEditing({ ...editing, value: event.currentTarget.value })
+                              updateEditing({ ...editing, value: event.currentTarget.value })
                             }
                             onBlur={() => commitEdit()}
                             onKeyDown={(event) => {
-                              if (event.key === 'Enter') {
+                              if ((event.key === 's' || event.key === 'S') && (event.metaKey || event.ctrlKey)) {
+                                event.preventDefault();
+                                onRequestSave();
+                              } else if (event.key === 'Enter') {
                                 event.preventDefault();
                                 commitEdit({ row: 1, col: 0 });
                               } else if (event.key === 'Tab') {
@@ -353,7 +367,7 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
                                 commitEdit({ row: 0, col: event.shiftKey ? -1 : 1 });
                               } else if (event.key === 'Escape') {
                                 event.preventDefault();
-                                setEditing(null);
+                                updateEditing(null);
                               }
                               event.stopPropagation();
                             }}

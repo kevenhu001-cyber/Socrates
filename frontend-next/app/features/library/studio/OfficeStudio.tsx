@@ -70,6 +70,8 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
   const [loadError, setLoadError] = useState('');
   const [name, setName] = useState(stripExt(file.name));
   const [dirty, setDirty] = useState(false);
+  const [pendingEdit, setPendingEdit] = useState(false);
+  const hasChanges = dirty || pendingEdit;
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [savedTick, setSavedTick] = useState(false);
@@ -77,6 +79,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
   const readyAt = useRef(0);
   const nameRef = useRef(name);
   const dirtyRef = useRef(false);
+  const pendingEditRef = useRef(false);
   const revision = useRef(0);
   const saveInFlight = useRef(false);
 
@@ -85,6 +88,11 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
     dirtyRef.current = true;
     setDirty(true);
     setSavedTick(false);
+  }, []);
+
+  const notePendingEdit = useCallback((pending: boolean) => {
+    pendingEditRef.current = pending;
+    setPendingEdit(pending);
   }, []);
 
   const editName = useCallback(
@@ -122,8 +130,10 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
   }, [file.id]);
 
   const save = useCallback(async () => {
+    if (!editorRef.current || saveInFlight.current) return;
+    editorRef.current.commitPendingEdit?.();
     const handle = editorRef.current;
-    if (!handle || saveInFlight.current) return;
+    if (!handle) return;
     saveInFlight.current = true;
     const snapshotRevision = revision.current;
     const snapshotName = nameRef.current.trim() || stripExt(file.name) || 'Untitled';
@@ -157,6 +167,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
 
   const download = useCallback(async () => {
     try {
+      editorRef.current?.commitPendingEdit?.();
       const out = await editorRef.current?.save();
       if (!out) return;
       const blob = new Blob([out.buffer as ArrayBuffer], { type: file.mimeType });
@@ -238,15 +249,15 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
 
   useBeforeUnload(
     useCallback((event) => {
-      if (!dirtyRef.current) return;
+      if (!dirtyRef.current && !pendingEditRef.current) return;
       event.preventDefault();
       event.returnValue = '';
     }, []),
   );
-  const blocker = useBlocker(dirty);
+  const blocker = useBlocker(hasChanges);
   useEffect(() => {
-    if (!dirty && blocker.state === 'blocked') blocker.proceed();
-  }, [blocker, dirty]);
+    if (!hasChanges && blocker.state === 'blocked') blocker.proceed();
+  }, [blocker, hasChanges]);
 
   const title = name.trim() || t({ en: 'Untitled', zh: '未命名' });
   const fileType = docx ? 'DOCX' : xlsx ? 'XLSX' : 'PPTX';
@@ -254,7 +265,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
     ? t({ en: 'Saving…', zh: '正在保存…' })
     : saveError
       ? t({ en: 'Not saved', zh: '尚未保存' })
-      : dirty
+      : hasChanges
         ? t({ en: 'Unsaved changes', zh: '有未保存的修改' })
         : savedTick
           ? t({ en: 'Saved', zh: '已保存' })
@@ -282,8 +293,8 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
           />
         </span>
         <span className={styles.status} role="status">
-          {!saving && !saveError && (dirty || savedTick) ? (
-            dirty ? (
+          {!saving && !saveError && (hasChanges || savedTick) ? (
+            hasChanges ? (
               status
             ) : (
               <CheckCircleIcon size={15} aria-label={status} />
@@ -310,7 +321,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
           <HeroButton
             size="sm"
             isPending={saving}
-            isDisabled={!dirty && !saveError}
+            isDisabled={!hasChanges && !saveError}
             onPress={() => void save()}
           >
             {saving ? <HeroSpinner size="sm" color="current" /> : null}
@@ -356,6 +367,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
               colorMode={colorScheme === 'dark' ? 'dark' : 'light'}
               chinese={document.documentElement.lang.startsWith('zh')}
               onChange={noteEdit}
+              onPendingChange={notePendingEdit}
               onRequestSave={() => void save()}
             />
           ) : docx ? (

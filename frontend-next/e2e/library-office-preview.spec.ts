@@ -535,7 +535,23 @@ test('the first spreadsheet edit is saved even immediately after opening', async
   await expect.poll(() => writes).toBe(1);
   await expect(studio.getByLabel('Saved', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('gridcell', { name: 'First edit' })).toBeVisible();
+  const edited = page.getByRole('gridcell', { name: 'First edit' });
+  await expect(edited).toBeVisible();
+  await expect(save).toBeDisabled();
+  await edited.dblclick();
+  await entry.fill('Canceled');
+  await expect(save).toBeEnabled();
+  await entry.press('Escape');
+  await expect(edited).toBeVisible();
+  await expect(save).toBeDisabled();
+  await edited.dblclick();
+  await entry.fill('Saved without Enter');
+  await expect(save).toBeEnabled();
+  await entry.press('Control+s');
+  await expect.poll(() => writes).toBe(2);
+  await expect(studio.getByLabel('Saved', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('gridcell', { name: 'Saved without Enter' })).toBeVisible();
   await expect(save).toBeDisabled();
 });
 
