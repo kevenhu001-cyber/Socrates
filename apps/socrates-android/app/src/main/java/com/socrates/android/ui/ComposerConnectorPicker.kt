@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -104,6 +105,7 @@ internal fun ComposerConnectorTokens(
 
 /** Only authenticated, currently usable catalog entries can be picked. Unavailable
  * entries are informational; connection management remains in the existing app directory. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ComposerConnectorPicker(
     request: ComposerConnectorRequest,

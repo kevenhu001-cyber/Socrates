@@ -188,6 +188,11 @@ $$
                 formulas.any { it.drawable.destination == expected } &&
                 views.any { it.text.toString().contains("前文 \\($expected\\) 后文") }
         }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        val directory = java.io.File(instrumentation.targetContext.filesDir, "ui-evidence").apply { mkdirs() }
+        java.io.File(directory, "native-math.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
     }
 
     @Test fun markdownImagesAndLatexHaveIndependentCompletedDrawables() {

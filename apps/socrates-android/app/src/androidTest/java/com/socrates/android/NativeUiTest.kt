@@ -23,6 +23,7 @@ class NativeUiTest {
     @Test fun attachmentMenuActivatesWritingModeWithoutPresetDraft() {
         waitHome()
         compose.onNodeWithContentDescription("聊天工具").performClick()
+        capture("glass-tools-menu")
         clickAttachmentAction("写作")
         compose.waitUntil(2_000) { compose.onAllNodesWithText("写作模式", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("写作模式", substring = true).assertExists()
@@ -82,6 +83,7 @@ class NativeUiTest {
             org.junit.Assert.assertTrue(tools.right <= action.left + 1f)
         }
         compactRow()
+        capture("compact-composer")
         compose.onNodeWithContentDescription("消息输入框").performClick()
         compose.waitUntil(1_000) {
             val config = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().config
@@ -90,6 +92,7 @@ class NativeUiTest {
         }
         compose.waitForIdle()
         stackedRows("语音输入")
+        capture("focused-composer")
         val voiceSlot = compose.onNodeWithContentDescription("语音输入").fetchSemanticsNode().boundsInRoot
         compose.onNodeWithContentDescription("消息输入框").performTextInput("验收胶囊输入框")
         compose.waitForIdle()
@@ -129,6 +132,7 @@ class NativeUiTest {
         val send = compose.onNodeWithContentDescription("发送消息").fetchSemanticsNode().boundsInRoot
         org.junit.Assert.assertTrue(plus.right <= compact.left + 1f)
         org.junit.Assert.assertTrue(compact.right <= send.left + 1f)
+        capture("retained-dark-draft")
     }
 
 

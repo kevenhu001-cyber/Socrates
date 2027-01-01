@@ -18,6 +18,7 @@ light=(
   "$pkg.MarkdownRenderingTest#codePanelKeepsTrailingSpacesAndBlankLines"
   "$pkg.NativeReadingTypographyUiTest#streamingToFinalRetainsPolicyAndSoftBreaks"
   "$pkg.NativeUiTest#composerRestsAsOneCapsuleThenExpandsAfterFocus"
+  "$pkg.NativeUiTest#attachmentMenuActivatesWritingModeWithoutPresetDraft"
   "$pkg.NativeUiTest#reasoningPickerUsesRealSupportedValuesAndKeepsDraft"
   "$pkg.NativeUiTest#compactComposerConnectedAppsUsesTheExistingAccountGate"
   "$pkg.NavigationLayoutUiTest#animatedDrawerReleasesUnderlyingActionsOnlyAfterItCloses"
@@ -37,7 +38,13 @@ run_suite() {
   grep -Eq '^OK \([0-9]+ tests?\)' "native-runtime-results/$name.log"
   ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|shortMsg=' "native-runtime-results/$name.log"
 }
-trap 'adb exec-out screencap -p > native-runtime-results/emulator-last-screen.png || true' EXIT
+collect_evidence() {
+  adb exec-out screencap -p > native-runtime-results/emulator-last-screen.png || true
+  mkdir -p native-runtime-results/screenshots
+  # Debug app files contain only the explicit offline UI-test screenshots.
+  adb exec-out run-as "$pkg" tar -cf - files/ui-evidence | tar -xf - -C native-runtime-results/screenshots || true
+}
+trap collect_evidence EXIT
 adb shell cmd uimode night no
 run_suite light "${light[@]}"
 adb shell cmd uimode night yes
