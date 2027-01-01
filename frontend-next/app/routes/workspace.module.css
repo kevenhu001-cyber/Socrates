@@ -376,7 +376,31 @@ html[data-show-grid='true'] .main {
   flex: none;
   stroke-width: 1.6;
   color: currentColor;
-  transition: color 150ms var(--ease-out);
+  transition:
+    color 150ms var(--ease-out),
+    transform 200ms var(--ease-out-fluid);
+}
+@media (hover: hover) {
+  .navLink:hover > svg,
+  .newChat:hover > svg {
+    transform: translateY(-1px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .navLink[aria-current='page'] > svg,
+  .newChat[aria-current='page'] > svg {
+    animation: nav-icon-lit 320ms var(--ease-out-fluid) both;
+  }
+}
+@keyframes nav-icon-lit {
+  from {
+    opacity: 0.4;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .navLink:is(:hover, :focus-visible, [aria-current='page'], [data-active], [aria-expanded='true']),

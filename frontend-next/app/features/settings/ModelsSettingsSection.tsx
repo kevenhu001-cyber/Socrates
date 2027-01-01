@@ -11,6 +11,7 @@ import { Modal } from '../../ui/Modal';
 
 import { useLanguage } from '../../lib/language';
 import { ProviderEditorModal } from './ProviderEditorModal';
+import { ModelDefaultsSection } from './ModelDefaultsSection';
 import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
 import {
@@ -37,7 +38,12 @@ import {
   useUpdateApiKeyMutation,
 } from './settings.queries';
 import { preferenceString, readErrorMessage } from './settings.utils';
-import type { ApiKeyRow, ProviderCapabilities, ProviderPreset } from './settings.types';
+import type {
+  ApiKeyRow,
+  ImageSize,
+  ProviderCapabilities,
+  ProviderPreset,
+} from './settings.types';
 
 type Translate = (text: { en: string; zh: string }) => string;
 
@@ -218,6 +224,7 @@ function ImageVoiceSettings() {
   const account = useAccountQuery();
   const saveImage = usePatchPreferencesMutation();
   const saveVoice = usePatchPreferencesMutation();
+  const saveSize = usePatchPreferencesMutation();
   const [imageDraft, setImageDraft] = useState<string | null>(null);
   const preferences = account.data?.user.preferences;
   const savedImage = preferenceString(preferences, 'imageModel', '');
@@ -228,6 +235,9 @@ function ImageVoiceSettings() {
   const savedImageLabel = t({ en: 'Image model saved.', zh: '图片模型已保存。' });
   const voice = preferences?.voiceLanguage;
   const voiceLabel = t(settingFields.recognitionLanguage.label);
+  const savedSize = preferenceString(preferences, 'imageSize', '1024x1024');
+  const imageSize: ImageSize =
+    savedSize === '1536x1024' || savedSize === '1024x1536' ? savedSize : '1024x1024';
 
   const saveImageModel = () => {
     saveImage.mutate({ imageModel: imageModel.trim() }, { onSuccess: () => setImageDraft(null) });
@@ -268,12 +278,20 @@ function ImageVoiceSettings() {
                 <Input
                   id="settings-image-model"
                   variant="soft"
+                  list="settings-image-model-suggestions"
                   startAdornment={<ImageIcon size={15} />}
                   placeholder="gpt-image-1"
                   value={imageModel}
                   disabled={saveImage.isPending}
                   onChange={(event) => setImageDraft(event.currentTarget.value)}
                 />
+                <datalist id="settings-image-model-suggestions">
+                  <option value="gpt-image-1" />
+                  <option value="gpt-image-1-mini" />
+                  <option value="dall-e-3" />
+                  <option value="flux-1.1-pro" />
+                  <option value="imagen-4.0-generate-001" />
+                </datalist>
                 <SdkButton
                   size="sm"
                   variant={imageDirty ? 'primary' : 'ghost'}
@@ -299,6 +317,42 @@ function ImageVoiceSettings() {
                 savedLabel={savedImageLabel}
               />
             )}
+            <PreferenceRow
+              title={t(settingFields.imageSize.label)}
+              htmlFor="settings-image-size"
+              description={t({
+                en: 'Aspect ratio requested from the image endpoint. Providers that only support square images fall back to 1024×1024.',
+                zh: '向图片接口请求的画幅；仅支持方图的模型会使用 1024×1024。',
+              })}
+              feedback={
+                <MutationStatus
+                  {...saveSize}
+                  compact
+                  savedLabel={t({ en: 'Image size saved.', zh: '图片尺寸已保存。' })}
+                  onRetry={() => {
+                    if (saveSize.variables) saveSize.mutate(saveSize.variables);
+                  }}
+                />
+              }
+            >
+              <PreferenceSelect
+                id="settings-image-size"
+                label={t(settingFields.imageSize.label)}
+                value={imageSize}
+                options={[
+                  { value: '1024x1024', label: t({ en: 'Square · 1024×1024', zh: '方图 · 1024×1024' }) },
+                  {
+                    value: '1536x1024',
+                    label: t({ en: 'Landscape · 1536×1024', zh: '横图 · 1536×1024' }),
+                  },
+                  {
+                    value: '1024x1536',
+                    label: t({ en: 'Portrait · 1024×1536', zh: '竖图 · 1024×1536' }),
+                  },
+                ]}
+                onChange={(imageSize) => saveSize.mutate({ imageSize: imageSize as ImageSize })}
+              />
+            </PreferenceRow>
             <PreferenceRow title={voiceLabel} htmlFor="settings-voice-language">
               <PreferenceSelect
                 id="settings-voice-language"
@@ -478,6 +532,8 @@ export function ModelsSettingsSection() {
           </div>
         </SettingsSection>
       </QueryBoundary>
+
+      <ModelDefaultsSection />
 
       <ImageVoiceSettings />
 

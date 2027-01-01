@@ -449,4 +449,72 @@
   :root[data-theme='light'] .switch {
     --switch-control-bg: color-mix(in srgb, var(--foreground) 16%, transparent);
   }
+
+  /* One calm motion language for every floating layer: the scrim fades under
+     the panel and the panel settles by a few pixels instead of zooming in. */
+  @keyframes sc-overlay-enter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 6px, 0) scale(0.985);
+    }
+  }
+
+  @keyframes sc-overlay-exit {
+    from {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translate3d(0, 4px, 0) scale(0.99);
+    }
+  }
+
+  .modal__backdrop[data-entering='true'] {
+    animation: heroui-overlay-fade-in 160ms var(--ease-out-fluid);
+  }
+  .modal__backdrop[data-exiting='true'] {
+    animation: heroui-overlay-fade-out 120ms var(--ease-out);
+  }
+  .modal__container[data-entering='true'],
+  .modal__container[data-entering='true'][data-placement] {
+    animation: sc-overlay-enter 220ms var(--ease-out-fluid) both;
+  }
+  .modal__container[data-exiting='true'],
+  .modal__container[data-exiting='true'][data-placement] {
+    animation: sc-overlay-exit 140ms var(--ease-out) both;
+  }
+
+  .drawer__content {
+    --drawer-enter-duration: 280ms;
+    --drawer-exit-duration: 220ms;
+    --drawer-enter-ease: var(--ease-out-fluid);
+    --drawer-exit-ease: var(--ease-out);
+  }
+  .drawer__backdrop {
+    transition-duration: 180ms;
+    transition-timing-function: var(--ease-out-fluid);
+  }
+  .drawer__backdrop[data-exiting='true'] {
+    transition-duration: 140ms;
+  }
+
+  .toast {
+    --toast-enter-duration: 240ms;
+    --toast-exit-duration: 180ms;
+    --toast-opacity-duration: 160ms;
+  }
+
+  .popover[data-entering='true'],
+  .popover[data-entering='true'][data-placement],
+  .dropdown__popover[data-entering='true'],
+  .dropdown__popover[data-entering='true'][data-placement] {
+    animation: sc-overlay-enter 150ms var(--ease-out-fluid) both;
+  }
+  .popover[data-exiting='true'],
+  .popover[data-exiting='true'][data-placement],
+  .dropdown__popover[data-exiting='true'],
+  .dropdown__popover[data-exiting='true'][data-placement] {
+    animation: sc-overlay-exit 100ms var(--ease-out) both;
+  }
 }

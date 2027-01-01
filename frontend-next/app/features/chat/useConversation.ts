@@ -218,7 +218,24 @@ export function useConversation({
   redoMistakeId?: string;
 }) {
   const t = useLanguage();
-  const customInstructions = useAccount().data?.customInstructions;
+  const account = useAccount();
+  const customInstructions = account.data?.customInstructions;
+  const temperaturePreference = account.data?.preferences?.chatTemperature;
+  const maxTokensPreference = account.data?.preferences?.maxOutputTokens;
+  const temperature =
+    typeof temperaturePreference === 'number' &&
+    Number.isFinite(temperaturePreference) &&
+    temperaturePreference >= 0 &&
+    temperaturePreference <= 2
+      ? temperaturePreference
+      : undefined;
+  const maxTokens =
+    typeof maxTokensPreference === 'number' &&
+    Number.isInteger(maxTokensPreference) &&
+    maxTokensPreference > 0 &&
+    maxTokensPreference <= 32000
+      ? maxTokensPreference
+      : undefined;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [messages, setMessages] = useState(() => session?.messages.filter(isVisibleMessage) ?? []);
@@ -756,6 +773,8 @@ export function useConversation({
             webSearch: true,
             pdfPageCitations: true,
             ...(incognito ? { ephemeral: true } : {}),
+            ...(temperature !== undefined ? { temperature } : {}),
+            ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}),
             response_speed: speed,
             sessionId: incognito ? undefined : currentId,
             ragSessionId: incognito ? undefined : currentId,
@@ -875,11 +894,13 @@ export function useConversation({
       directive,
       incognito,
       learningMode,
+      maxTokens,
       mode,
       model,
       navigate,
       reasoning,
       speed,
+      temperature,
       projectId,
       publish,
       queryClient,

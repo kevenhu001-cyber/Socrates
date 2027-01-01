@@ -7,6 +7,7 @@ export const settingFields = {
     label: { en: 'Appearance & language', zh: '视觉风格' },
   },
   onThisDevice: { section: 'general', label: { en: 'On this device', zh: '此设备' } },
+  reduceMotion: { section: 'general', label: { en: 'Reduce motion', zh: '减少动效' } },
   showMathFormulas: { section: 'general', label: { en: 'Show math formulas', zh: '显示数学公式' } },
   textSize: { section: 'display', label: { en: 'Text size', zh: '文字大小' } },
   readingWidth: { section: 'display', label: { en: 'Reading width', zh: '阅读宽度' } },
@@ -43,8 +44,19 @@ export const settingFields = {
   },
   recognitionLanguage: { section: 'models', label: { en: 'Recognition language', zh: '识别语言' } },
   chatModel: { section: 'models', label: { en: 'Chat model', zh: '对话模型' } },
+  responseDefaults: { section: 'models', label: { en: 'Response defaults', zh: '回答默认值' } },
+  defaultEffort: {
+    section: 'models',
+    label: { en: 'Default reasoning effort', zh: '默认思考强度' },
+  },
+  chatTemperature: { section: 'models', label: { en: 'Reply temperature', zh: '回答温度' } },
+  maxOutputTokens: {
+    section: 'models',
+    label: { en: 'Maximum reply length', zh: '最大回复长度' },
+  },
   imageVoice: { section: 'models', label: { en: 'Image & voice', zh: '图片与语音' } },
   imageModel: { section: 'models', label: { en: 'Image model', zh: '图片模型' } },
+  imageSize: { section: 'models', label: { en: 'Image size', zh: '图片尺寸' } },
   agentAccess: { section: 'permissions', label: { en: 'Agent access', zh: '代理访问' } },
   browserPermission: {
     section: 'notifications',

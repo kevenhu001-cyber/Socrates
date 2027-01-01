@@ -306,6 +306,18 @@ export const useChatOptions = create<{
   ),
 );
 
+export type ChatEffortPreference = EffortOptionId;
+
+export function isChatEffortPreference(value: unknown): value is ChatEffortPreference {
+  return effortOptions.some((option) => option.id === value);
+}
+
+/** Apply the account's saved default effort to the composer store. */
+export function applyChatEffortPreference(id: ChatEffortPreference) {
+  const state = useChatOptions.getState();
+  applyEffortOption(id, state.setReasoning, state.setSpeed);
+}
+
 export function useModels() {
   const selected = useChatOptions((state) => state.modelId);
   /* Neither endpoint needs the account object — the cookie authenticates

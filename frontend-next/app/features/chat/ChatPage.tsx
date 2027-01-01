@@ -76,7 +76,9 @@ import {
 } from './messages';
 import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import {
+  applyChatEffortPreference,
   ComposerModelControls,
+  isChatEffortPreference,
   ModelLookupNotice,
   transitionChatView,
   useChatOptions,
@@ -592,6 +594,11 @@ function Conversation({
   redoMistakeId?: string;
 }>) {
   const { model, pending, loadFailure } = useModels();
+  const account = useAccount();
+  const defaultEffort = account.data?.preferences?.defaultEffort;
+  useEffect(() => {
+    if (isChatEffortPreference(defaultEffort)) applyChatEffortPreference(defaultEffort);
+  }, [defaultEffort]);
   const conversation = useConversation({
     session,
     userId,

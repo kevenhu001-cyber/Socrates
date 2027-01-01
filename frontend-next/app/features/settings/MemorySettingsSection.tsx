@@ -15,6 +15,7 @@ import { IconButton } from '../../ui/IconButton';
 import { TrashIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { QueryBoundary, SettingsSection } from './SettingsShared';
+import { SettingsEmptyState } from './SettingsEmptyState';
 import {
   useAddMemoryMutation,
   useClearAllMemoriesMutation,
@@ -144,11 +145,16 @@ export function MemorySettingsSection() {
           loadingLabel={t({ en: 'Loading saved memories', zh: '正在加载已保存的记忆' })}
         >
           {rows.length === 0 ? (
-            <Typography.Paragraph size="sm" color="muted">
-              {t({ en: 'No saved memories yet.', zh: '还没有已保存的记忆。' })}
-            </Typography.Paragraph>
+            <SettingsEmptyState
+              illustration="memory"
+              title={t({ en: 'No saved memories yet.', zh: '还没有已保存的记忆。' })}
+              description={t({
+                en: 'Add a note above and it will be available in later conversations.',
+                zh: '在上方添加一条记忆，之后的对话就可以参考它。',
+              })}
+            />
           ) : (
-            <div className="flex flex-col" style={{ gap: '0.5rem' }}>
+            <div className={styles.recordList}>
               {rows.map((memory) => {
                 const toggleLabel = memory.enabled
                   ? t({ en: 'Disable memory', zh: '停用记忆' })
