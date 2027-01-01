@@ -14,6 +14,7 @@ export function inlineUiFenceSpan(text: string, start: unknown): { start: number
 export function unrenderableAbortedInlineSpan(
   text: string,
   surface: { origin?: string; phase?: string; textOffset?: number } | undefined,
+  includeOpen?: boolean,
 ): ReturnType<typeof inlineUiFenceSpan>;
 export function hasVisibleAnswerText(
   text: string,

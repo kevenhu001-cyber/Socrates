@@ -10,7 +10,7 @@ export function inlineUiFenceSpan(text, start) {
     (start > 0 && text[start - 1] !== '\n')
   )
     return;
-  const opening = /```(?:sui|socrates-ui)[ \t]*\r?\n/y;
+  const opening = /```(?:sui|socrates-ui)[ \t]*\r?(?:\n|$)/y;
   opening.lastIndex = start;
   if (!opening.test(text)) return;
   const closing = /^ {0,3}`{3,}[ \t]*\r?(?:\n|$)/gm;
@@ -27,21 +27,23 @@ export function inlineUiFenceSpan(text, start) {
 }
 
 /** A rejected canonical program can only be recovered by the legacy JSON
- * node/document/JSONL renderer. Keep possible JSON fallback and unclosed
- * drafts; neither may be silently removed from the conversation. */
-export function unrenderableAbortedInlineSpan(text, surface) {
+ * node/document/JSONL renderer. Keep possible JSON fallback, and during
+ * streaming leave an open draft available for a later valid commit. */
+export function unrenderableAbortedInlineSpan(text, surface, includeOpen = true) {
   if (surface?.origin !== 'inline' || surface.phase !== 'aborted') return;
   const span = inlineUiFenceSpan(text, surface.textOffset);
   if (
-    span?.closed &&
-    /^```[ \t]*\r?\n?$/.test(text.slice(span.bodyEnd, span.end)) &&
+    span &&
+    (span.closed
+      ? /^```[ \t]*\r?\n?$/.test(text.slice(span.bodyEnd, span.end))
+      : includeOpen) &&
     !/^\s*\{/m.test(text.slice(span.bodyStart, span.bodyEnd))
   )
     return span;
 }
 
 /** Count reader-facing prose, not source swallowed by a committed inline
- * surface or an explicitly closed failed program with no possible legacy
+ * surface or a rejected program with no possible legacy
  * JSON fallback. Keep the original UTF-16 offsets. */
 export function hasVisibleAnswerText(text, runtime, from = 0) {
   const readable = (value) => Boolean(value.replace(/[\u200B\u2060\uFEFF]/g, '').trim());

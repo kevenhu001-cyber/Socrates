@@ -180,7 +180,7 @@ test(
 );
 
 
-for (const { name, answer, rescue, expectedRequests, shouldFail, photo, webSearch, aborted } of [
+for (const { name, answer, rescue, expectedRequests, shouldFail, photo, webSearch, aborted, continued } of [
   {
     name: 'empty inline fence needs a readable rescue',
     answer: '```sui\n<panel/>\n```\n',
@@ -268,6 +268,46 @@ for (const { name, answer, rescue, expectedRequests, shouldFail, photo, webSearc
     shouldFail: false,
   },
   {
+    name: 'a truncated inline header alone is not a completed answer',
+    answer: '```sui',
+    rescue: '',
+    expectedRequests: 1,
+    shouldFail: true,
+    aborted: true,
+  },
+  {
+    name: 'unclosed rejected inline program cannot finish as a blank success',
+    answer: '```sui\n<panel><slider bind={missing} min={1} max={10}/></panel>',
+    rescue: '',
+    expectedRequests: 1,
+    shouldFail: true,
+    aborted: true,
+  },
+  {
+    name: 'unclosed rejected program keeps preceding useful prose',
+    answer: 'Resonance exchanges energy.\n\n```sui\n<panel><slider bind={missing} min={1} max={10}/></panel>',
+    rescue: '',
+    expectedRequests: 1,
+    shouldFail: false,
+    aborted: true,
+  },
+  {
+    name: 'unclosed legacy JSONL fallback stays readable',
+    answer: '```sui\n{"id":"legacy","type":"text","text":"Resonance exchanges energy."}\n{"id":"second","type":"text","text":"Energy is conserved."}',
+    rescue: '',
+    expectedRequests: 1,
+    shouldFail: false,
+    aborted: true,
+  },
+  {
+    name: 'length continuation can complete an open inline program',
+    answer: '```sui\n<panel title="RLC">',
+    rescue: '<text>Resonance exchanges energy.</text></panel>\n```\n',
+    expectedRequests: 2,
+    shouldFail: false,
+    continued: true,
+  },
+  {
     name: 'unclosed empty layout cannot finish as a blank success',
     answer: '```sui\n<panel/>',
     rescue: '',
@@ -334,7 +374,7 @@ for (const { name, answer, rescue, expectedRequests, shouldFail, photo, webSearc
           Array.from({ length: Math.ceil(reply.length / 12) }, (_, i) =>
             frame({ choices: [{ delta: { content: reply.slice(i * 12, i * 12 + 12) } }] }),
           ).join('') +
-            frame({ choices: [{ delta: {}, finish_reason: 'stop' }] }) +
+            frame({ choices: [{ delta: {}, finish_reason: continued && providerRequests === 1 ? 'length' : 'stop' }] }) +
             'data: [DONE]\n\n',
           { headers: { 'Content-Type': 'text/event-stream' } },
         );

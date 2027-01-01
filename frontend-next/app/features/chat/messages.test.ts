@@ -364,6 +364,16 @@ describe('inline intelligent UI fences (ADR 0031)', () => {
       turnRuntime: { uiSurfaces: [surface('aborted', { textOffset: 0, nodes: [] })] },
     });
     expect(oldBlank.content).toMatchObject([{ type: 'text', text: fence }]);
+    const open = 'Intro.\n\n```sui\n<panel><slider bind={missing} min={1} max={10}/></panel>';
+    const openMessage = {
+      id: 'open-aborted',
+      role: 'assistant' as const,
+      rawText: open,
+      turnRuntime: { uiSurfaces: [surface('aborted', { textOffset: open.indexOf('```sui'), nodes: [] })] },
+    };
+    expect(toThreadMessage({ ...openMessage, state: 'working' }).content).toMatchObject([{ type: 'text', text: open }]);
+    expect(toThreadMessage({ ...openMessage, state: 'failed' }).content).toMatchObject([{ type: 'text', text: 'Intro.\n\n' }]);
+
     const legacy = '```sui\n{"id":"legacy","type":"text","text":"Result"}\n```\n';
     const fallback = toThreadMessage({
       id: 'legacy-aborted',

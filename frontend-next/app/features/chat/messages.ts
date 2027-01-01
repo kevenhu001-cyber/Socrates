@@ -527,12 +527,12 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
       if (ranges.length) citationParts.push({ text: part, ranges });
     }
   };
-  // A definitively rejected closed program has no renderable fallback.
+  // A definitively rejected program has no renderable fallback.
   // Keep its source in rawText, but do not flash an obsolete failure card
   // while the model supplies a readable alternative. Leave legacy JSON alone.
   const rejected = (message.turnRuntime?.uiSurfaces ?? [])
     .flatMap((surface) => {
-      const span = unrenderableAbortedInlineSpan(text, surface);
+      const span = unrenderableAbortedInlineSpan(text, surface, messageStatus !== 'working');
       return span ? [span] : [];
     })
     .sort((a, b) => a.start - b.start);

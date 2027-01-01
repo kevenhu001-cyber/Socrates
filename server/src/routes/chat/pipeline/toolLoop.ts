@@ -777,6 +777,9 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
          * model has to write prose, before the turn is allowed to fail. */
         if (
           emptyAnswerRepairs < MAX_EMPTY_ANSWER_REPAIRS &&
+          // A prose repair would still be inside the unclosed Markdown fence.
+          // Finalization will settle or reject that draft instead.
+          !inlineScanner?.insideUiFence &&
           !abortController.signal.aborted &&
           !hasVisibleAnswer({ fullText, turnRuntime: state.turnRuntime, executedToolCalls })
         ) {

@@ -164,6 +164,10 @@ describe('chat transport', () => {
     const aborted = { ...runtime, uiSurfaces: [{ ...surface, phase: 'aborted', nodes: [] }] };
     expect(await resume(raw, aborted)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
     expect((await resume(raw + 'Real answer.', aborted)).status).toBe('completed');
+    const open = '```sui\n<panel><slider bind={missing} min={1} max={10}/></panel>';
+    expect(await resume(open, aborted)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await resume('```sui\n{"id":"legacy","type":"text","text":"Result"}', aborted)).status).toBe('completed');
+
     expect((await resume('```sui\n{"id":"legacy","type":"text","text":"Result"}\n```\n', aborted)).status).toBe('completed');
     const event = (payload: object, seq: number) => sseEvent('turn_event', { version: 1, turnId: 'saved', seq, at: 1, ...payload });
     const live = (tail: string, document: Array<Record<string, unknown>> = nodes) => streamChat(BASE_REQUEST, { fetch: async () => sseResponse([
@@ -176,14 +180,15 @@ describe('chat transport', () => {
     expect(await live('')).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
     expect((await live('Real answer.')).status).toBe('completed');
     expect((await live('', [{ id: 'title', type: 'panel', title: 'RLC' }])).status).toBe('completed');
-    const failedLive = (tail: string) => streamChat(BASE_REQUEST, { fetch: async () => sseResponse([
-      'data: ' + JSON.stringify({ delta: raw }) + '\n\n',
+    const failedLive = (tail: string, source = raw) => streamChat(BASE_REQUEST, { fetch: async () => sseResponse([
+      'data: ' + JSON.stringify({ delta: source }) + '\n\n',
       event({ type: 'ui.begin', surfaceId: 'inline-1', toolCallId: 'inline-1', textOffset: 0, origin: 'inline' }, 1),
       event({ type: 'ui.abort', surfaceId: 'inline-1' }, 2),
       'data: ' + JSON.stringify({ delta: tail }) + '\n\n',
       'data: [DONE]\n\n',
     ]) });
     expect(await failedLive('')).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect(await failedLive('', open)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
     expect((await failedLive('Real answer.')).status).toBe('completed');
     expect((await resume(raw, { ...runtime, uiSurfaces: [] })).status).toBe('completed');
 
