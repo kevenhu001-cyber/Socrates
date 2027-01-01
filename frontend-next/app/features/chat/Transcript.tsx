@@ -2148,6 +2148,7 @@ function MessageMoreMenu({
   speechLabel,
   onReadAloud,
   onOpen,
+  directActions,
   t,
 }: Readonly<{
   id: string;
@@ -2163,6 +2164,7 @@ function MessageMoreMenu({
   speechLabel: string;
   onReadAloud: () => void;
   onOpen: () => void;
+  directActions: boolean;
   t: Translate;
 }>) {
   const more = t({ en: 'More actions', zh: '更多操作' });
@@ -2171,7 +2173,7 @@ function MessageMoreMenu({
     (s) => s.thread.isRunning || s.thread.isDisabled || s.thread.voice !== undefined || !s.thread.capabilities.reload,
   );
   const items = [
-    canRegenerate && (
+    canRegenerate && !directActions && (
       <Dropdown.Item key="regenerate" id="regenerate" isDisabled={reloadDisabled}
         onAction={() => aui.message.reload()} data-menu-item>
         <ReloadIcon size={16} />
@@ -2196,8 +2198,8 @@ function MessageMoreMenu({
         <Label>{branchLabel}</Label>
       </Dropdown.Item>
     ),
-    rating && <Separator key="feedback-separator" />,
-    rating && (
+    rating && !directActions && <Separator key="feedback-separator" />,
+    rating && !directActions && (
       <Dropdown.Section
         key="feedback"
         aria-label={t({ en: 'Feedback', zh: '反馈' })}
@@ -2309,7 +2311,14 @@ function MessageActions({
   const lastInThread = useAuiState((s) => s.thread.messages.at(-1)?.id === s.message.id);
   const canRegenerate = assistant && !recovery && !retryUnsafe && (!incognito || lastInThread);
   const hasMenu = assistant
-    ? Boolean(canRegenerate || actions?.branch || actions?.reExplain || actions?.remove || showRating || canReadFromMenu)
+    ? Boolean(
+        (!touchActions && canRegenerate) ||
+          actions?.branch ||
+          actions?.reExplain ||
+          actions?.remove ||
+          (!touchActions && showRating) ||
+          canReadFromMenu,
+      )
     : Boolean(actions?.remove);
   const retry = lastInThread
     ? t({ en: 'Regenerate', zh: '重新生成' })
@@ -2350,6 +2359,7 @@ function MessageActions({
       speechLabel={speech.label}
       onReadAloud={speech.toggle}
       onOpen={() => setSourcesOrigin(null)}
+      directActions={touchActions}
       t={t}
     />
   );

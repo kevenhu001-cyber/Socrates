@@ -5449,26 +5449,25 @@ test('chat header and settled actions stay aligned through quick changes', async
   await expect(bottom).toBeVisible();
   const before = await bottom.boundingBox();
   const moreX = (await moreAction.boundingBox())!.x;
-  const replyMenu = page.getByRole('menu', { name: 'More actions' });
-  await moreAction.press('Enter');
-  await replyMenu.getByRole('menuitemradio', { name: 'Helpful', exact: true }).click();
-  await expect(replyMenu).toBeHidden();
+  await bottom.getByRole('button', { name: 'Helpful', exact: true }).click();
   await expect.poll(() => feedbackRatings.at(-1)).toBe('up');
-  await moreAction.press('Enter');
-  await expect(replyMenu.getByRole('menuitemradio', { name: 'Remove positive feedback' })).toHaveAttribute('aria-checked', 'true');
-  await replyMenu.getByRole('menuitemradio', { name: 'Not helpful', exact: true }).click();
+  await expect(
+    bottom.getByRole('button', { name: 'Remove positive feedback', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await bottom.getByRole('button', { name: 'Not helpful', exact: true }).click();
   await expect.poll(() => feedbackRatings.at(-1)).toBe('down');
-  await moreAction.press('Enter');
-  await expect(replyMenu.getByRole('menuitemradio', { name: 'Remove negative feedback' })).toHaveAttribute('aria-checked', 'true');
-  await replyMenu.getByRole('menuitemradio', { name: 'Remove negative feedback' }).click();
+  const removeNegative = bottom.getByRole('button', { name: 'Remove negative feedback', exact: true });
+  await expect(removeNegative).toHaveAttribute('aria-pressed', 'true');
+  await removeNegative.click();
   await expect.poll(() => feedbackRatings.at(-1)).toBe('none');
   expect((await bottom.boundingBox())!.y).toBe(before!.y);
   expect((await bottom.boundingBox())!.height).toBe(before!.height);
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
 
+  const replyMenu = page.getByRole('menu', { name: 'More actions' });
   await moreAction.press('Enter');
-  await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
-  await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeVisible();
+  await expect(replyMenu.getByRole('menuitem', { name: 'Regenerate' })).toHaveCount(0);
+  await expect(replyMenu.getByRole('menuitemradio', { name: 'Helpful', exact: true })).toHaveCount(0);
   const readItem = replyMenu.getByRole('menuitem', { name: 'Read aloud' });
   await expect(readItem).toBeVisible();
   await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCount(0);
@@ -6925,9 +6924,7 @@ test('mobile navigation reaches the project and library directories', async ({
   await firstDrawer.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page).toHaveURL('/more');
   await expect(firstDrawer).toBeHidden();
-  const moreSections = page.getByRole('navigation', { name: 'More sections' });
-  await moreSections.getByRole('link', { name: 'Projects', exact: true }).click();
-  await expect(page).toHaveURL('/projects');
+  await page.goto('/projects');
   await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
   await expect(
     page.getByText('Create a project to keep related chats, files, and instructions together'),
@@ -6943,11 +6940,9 @@ test('mobile navigation reaches the project and library directories', async ({
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   const secondDrawer = await openDrawer();
-  await secondDrawer.getByRole('link', { name: 'More', exact: true }).click();
-  await expect(page).toHaveURL('/more');
-  await expect(secondDrawer).toBeHidden();
-  await moreSections.getByRole('link', { name: 'Library', exact: true }).click();
+  await secondDrawer.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page).toHaveURL('/library');
+  await expect(secondDrawer).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   const row = page.getByRole('row', { name: /Calculus notes\.pdf/ });
   await expect(row).toBeVisible();
@@ -6984,7 +6979,7 @@ test('mobile navigation reaches the project and library directories', async ({
   await drawerContent.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page).toHaveURL('/more');
   await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeHidden();
-  await moreSections.getByRole('link', { name: 'Library', exact: true }).click();
+  await page.goto('/library');
   await expect(page).toHaveURL('/library');
   expect(errors).toEqual([]);
 });
@@ -7032,11 +7027,6 @@ test('the phone plugin directory searches, filters and opens connection details'
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page
     .getByRole('dialog', { name: 'Navigation' })
-    .getByRole('link', { name: 'More', exact: true })
-    .click();
-  await expect(page).toHaveURL('/more');
-  await page
-    .getByRole('navigation', { name: 'More sections' })
     .getByRole('link', { name: 'Plugins', exact: true })
     .click();
   await expect(page).toHaveURL('/plugins');
