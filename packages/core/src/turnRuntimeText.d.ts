@@ -10,9 +10,13 @@ export function rebaseTurnRuntimeText(
   clean: string,
 ): TurnRuntime | null;
 
-export function inlineUiFenceSpan(text: string, start: unknown): { start: number; end: number } | undefined;
+export function inlineUiFenceSpan(text: string, start: unknown): { start: number; end: number; bodyStart: number; bodyEnd: number; closed: boolean } | undefined;
+export function unrenderableAbortedInlineSpan(
+  text: string,
+  surface: { origin?: string; phase?: string; textOffset?: number } | undefined,
+): ReturnType<typeof inlineUiFenceSpan>;
 export function hasVisibleAnswerText(
   text: string,
-  runtime: TurnRuntime | null | undefined,
+  runtime: { uiSurfaces?: ReadonlyArray<{ origin?: string; phase?: string; textOffset?: number; nodes?: unknown }> } | null | undefined,
   from?: number,
 ): boolean;

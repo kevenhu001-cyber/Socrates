@@ -180,7 +180,7 @@ test(
 );
 
 
-for (const { name, answer, rescue, expectedRequests, shouldFail, photo, webSearch } of [
+for (const { name, answer, rescue, expectedRequests, shouldFail, photo, webSearch, aborted } of [
   {
     name: 'empty inline fence needs a readable rescue',
     answer: '```sui\n<panel/>\n```\n',
@@ -194,6 +194,30 @@ for (const { name, answer, rescue, expectedRequests, shouldFail, photo, webSearc
     rescue: '',
     expectedRequests: 2,
     shouldFail: true,
+  },
+  {
+    name: 'invalid closed inline program needs a readable alternative',
+    answer: '```sui\n<panel><slider bind={missing} min={1} max={10}/></panel>\n```\n',
+    rescue: 'A resonance circuit stores and exchanges energy.',
+    expectedRequests: 2,
+    shouldFail: false,
+    aborted: true,
+  },
+  {
+    name: 'silent recovery after invalid closed program stays failed',
+    answer: '```sui\n<panel><slider bind={missing} min={1} max={10}/></panel>\n```\n',
+    rescue: '',
+    expectedRequests: 2,
+    shouldFail: true,
+    aborted: true,
+  },
+  {
+    name: 'legacy JSONL fallback remains readable after an aborted inline attempt',
+    answer: '```sui\n{"id":"legacy","type":"text","text":"Resonance exchanges energy."}\n{"id":"second","type":"text","text":"Energy is conserved."}\n```\n',
+    rescue: '',
+    expectedRequests: 1,
+    shouldFail: false,
+    aborted: true,
   },
   {
     name: 'title-only inline result needs no extra hop',
@@ -338,7 +362,7 @@ for (const { name, answer, rescue, expectedRequests, shouldFail, photo, webSearc
         .filter((text) => text.startsWith('event: turn_event'))
         .map((text) => JSON.parse(text.split('data: ')[1]));
 
-      assert.ok(events.some((event) => event.type === 'ui.commit'));
+      assert.ok(events.some((event) => event.type === (aborted ? 'ui.abort' : 'ui.commit')));
       assert.equal(providerRequests, expectedRequests);
       if (photo) {
         const gallery = events

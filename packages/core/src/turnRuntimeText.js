@@ -15,24 +15,47 @@ export function inlineUiFenceSpan(text, start) {
   if (!opening.test(text)) return;
   const closing = /^ {0,3}`{3,}[ \t]*\r?(?:\n|$)/gm;
   closing.lastIndex = opening.lastIndex;
-  return { start, end: closing.test(text) ? closing.lastIndex : text.length };
+  const bodyStart = opening.lastIndex;
+  const match = closing.exec(text);
+  return {
+    start,
+    end: match ? closing.lastIndex : text.length,
+    bodyStart,
+    bodyEnd: match ? match.index : text.length,
+    closed: Boolean(match),
+  };
+}
+
+/** A rejected canonical program can only be recovered by the legacy JSON
+ * node/document/JSONL renderer. Keep possible JSON fallback and unclosed
+ * drafts; neither may be silently removed from the conversation. */
+export function unrenderableAbortedInlineSpan(text, surface) {
+  if (surface?.origin !== 'inline' || surface.phase !== 'aborted') return;
+  const span = inlineUiFenceSpan(text, surface.textOffset);
+  if (
+    span?.closed &&
+    /^```[ \t]*\r?\n?$/.test(text.slice(span.bodyEnd, span.end)) &&
+    !/^\s*\{/m.test(text.slice(span.bodyStart, span.bodyEnd))
+  )
+    return span;
 }
 
 /** Count reader-facing prose, not source swallowed by a committed inline
- * surface. Keep the original UTF-16 offsets for citations and tool boundaries. */
+ * surface or an explicitly closed failed program with no possible legacy
+ * JSON fallback. Keep the original UTF-16 offsets. */
 export function hasVisibleAnswerText(text, runtime, from = 0) {
   const readable = (value) => Boolean(value.replace(/[\u200B\u2060\uFEFF]/g, '').trim());
   const surfaces = Array.isArray(runtime?.uiSurfaces) ? runtime.uiSurfaces : [];
   const spans = surfaces
-    .filter(
-      (surface) =>
-        surface?.origin === 'inline' &&
-        surface.phase === 'committed' &&
-        Array.isArray(surface.nodes) &&
-        surface.nodes.length > 0,
-    )
-    .map((surface) => inlineUiFenceSpan(text, surface.textOffset))
-    .filter(Boolean)
+    .flatMap((surface) => {
+      if (surface?.origin !== 'inline') return [];
+      const span = inlineUiFenceSpan(text, surface.textOffset);
+      if (!span) return [];
+      if (surface.phase === 'committed' && Array.isArray(surface.nodes) && surface.nodes.length)
+        return [span];
+      const aborted = unrenderableAbortedInlineSpan(text, surface);
+      return aborted ? [aborted] : [];
+    })
     .sort((a, b) => a.start - b.start);
   let cursor = from;
   for (const span of spans) {
