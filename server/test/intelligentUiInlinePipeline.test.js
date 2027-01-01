@@ -178,3 +178,121 @@ test(
     }
   },
 );
+
+
+for (const { name, answer, rescue, expectedRequests, shouldFail } of [
+  {
+    name: 'empty inline fence needs a readable rescue',
+    answer: '```sui\n<panel/>\n```\n',
+    rescue: 'A resonance circuit stores and exchanges energy.',
+    expectedRequests: 2,
+    shouldFail: false,
+  },
+  {
+    name: 'silent rescue after empty inline fence stays failed',
+    answer: '```sui\n<panel/>\n```\n',
+    rescue: '',
+    expectedRequests: 2,
+    shouldFail: true,
+  },
+  {
+    name: 'title-only inline result needs no extra hop',
+    answer: '```sui\n<panel title="RLC"/>\n```\n',
+    rescue: '',
+    expectedRequests: 1,
+    shouldFail: false,
+  },
+  {
+    name: 'unclosed meaningful inline result keeps salvage',
+    answer: '```sui\n<panel title="RLC"/>',
+    rescue: '',
+    expectedRequests: 1,
+    shouldFail: false,
+  },
+  {
+    name: 'unclosed empty layout cannot finish as a blank success',
+    answer: '```sui\n<panel/>',
+    rescue: '',
+    expectedRequests: 1,
+    shouldFail: true,
+  },
+]) {
+  test(
+    name,
+    { timeout: 15000 },
+    async () => {
+      let providerRequests = 0;
+      const frames = [];
+      const req = new EventEmitter();
+      req.app = { locals: {} };
+      const messages = [
+        { role: 'system', content: 'Base' },
+        { role: 'user', content: 'Explain the resonance circuit interactively.' },
+      ];
+      req.body = { messages };
+      const res = new EventEmitter();
+      res.writeHead = () => res;
+      res.setHeader = () => res;
+      res.getHeader = () => undefined;
+      res.flushHeaders = () => {};
+      res.write = (text) => {
+        frames.push(text);
+        return true;
+      };
+      res.end = () => {
+        res.writableEnded = true;
+        res.emit('finish');
+      };
+      globalThis.fetch = async () => {
+        providerRequests++;
+        const reply = providerRequests === 1 ? answer : rescue;
+        return new Response(
+          // Chunked small deltas mimic a real provider stream.
+          Array.from({ length: Math.ceil(reply.length / 12) }, (_, i) =>
+            frame({ choices: [{ delta: { content: reply.slice(i * 12, i * 12 + 12) } }] }),
+          ).join('') +
+            frame({ choices: [{ delta: {}, finish_reason: 'stop' }] }) +
+            'data: [DONE]\n\n',
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      };
+      await runChatStreamPipeline({
+        req,
+        res,
+        prep: {
+          payload: {
+            messages,
+            provider: {
+              url: 'https://provider.example/v1',
+              keyPlaintext: 'test',
+              model: 'test-model',
+            },
+            mode: 'chat',
+            maxTokens: 2048,
+          },
+        },
+        sessionIdFromQuery: null,
+        projectIdFromBody: null,
+        turnId: null,
+      });
+      const events = frames
+        .filter((text) => text.startsWith('event: turn_event'))
+        .map((text) => JSON.parse(text.split('data: ')[1]));
+
+      assert.ok(events.some((event) => event.type === 'ui.commit'));
+      assert.equal(providerRequests, expectedRequests);
+      if (shouldFail) {
+        assert.ok(frames.some((text) => text.includes('CHAT_NO_ANSWER')));
+        assert.equal(events.at(-1).phase, 'failed');
+      } else {
+        assert.equal(events.at(-1).phase, 'done');
+        if (expectedRequests === 2) {
+          const prose = frames.filter((text) => text.startsWith('data: {'))
+            .map((text) => JSON.parse(text.slice(5)).choices?.[0]?.delta?.content ?? '')
+            .join('');
+          assert.ok(prose.includes(rescue));
+        }
+      }
+    },
+  );
+}

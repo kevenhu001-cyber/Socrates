@@ -119,3 +119,22 @@ test('a meaningful committed surface still counts without prose', () => {
     }), true);
   }
 });
+
+test('only committed inline source is excluded from answer text, keeping absolute evidence offsets', () => {
+  const fence = '```sui\r\n<panel/>\r\n```\r\n';
+  const prefix = 'Checking.\n';
+  const empty = { ...surface('committed', [{ id: 'panel', type: 'panel' }]), origin: 'inline', textOffset: prefix.length };
+  const check = (fullText, current = empty, offset = prefix.length) => hasVisibleAnswer({
+    fullText,
+    turnRuntime: { uiSurfaces: [current] },
+    executedToolCalls: [{ name: 'web_search', textOffset: offset }],
+  });
+  assert.equal(check(prefix + fence), false);
+  assert.equal(check(prefix + fence, empty, prefix.length + 10), false);
+  assert.equal(check(prefix + fence + 'Real answer.'), true);
+  assert.equal(check(prefix + fence, { ...empty, phase: 'aborted' }), true);
+  assert.equal(check(prefix + fence, { ...empty, origin: 'tool' }), true);
+  assert.equal(check(prefix + fence, { ...empty, nodes: [{ id: 'panel', type: 'panel', title: 'RLC' }] }), true);
+  const example = prefix + '````markdown\n' + fence + '````\n';
+  assert.equal(check(example), true, 'an unrelated code example has no matching committed offset');
+});

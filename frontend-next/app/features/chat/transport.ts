@@ -29,6 +29,7 @@
 
 import type { TurnRuntime } from '@socrates/contracts';
 import { hasUiContent, normalizeTurnRuntime, reduceTurnEvent } from '@socrates/core/turnRuntime';
+import { hasVisibleAnswerText } from '@socrates/core/turnRuntimeText';
 import { summaryLine } from '@socrates/core/thinkingModel';
 import { consumeSseBuffer } from '@socrates/core/sse';
 import {
@@ -1621,7 +1622,7 @@ function recordTruncatedStreamError(state: StreamState, payload: string): void {
 
 function hasAnswer(state: StreamState): boolean {
   return Boolean(
-    state.full.replace(/[\u200B\u2060\uFEFF]/g, '').trim() ||
+    hasVisibleAnswerText(state.full, state.turnRuntime) ||
     state.html?.trim() ||
     state.visibleArtifactTools.has('render_visualization') ||
     (!state.turnRuntime && state.visibleArtifactTools.size > 0) ||

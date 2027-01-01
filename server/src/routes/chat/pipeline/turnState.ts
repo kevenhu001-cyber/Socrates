@@ -8,6 +8,7 @@
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import type { TurnRuntime } from '@socrates/contracts';
 import { hasUiContent } from '@socrates/core/turnRuntime';
+import { hasVisibleAnswerText } from '@socrates/core/turnRuntimeText';
 import { normalizeProviderUsage } from '../../../services/core/usageTracker.js';
 
 export interface ExecutedToolCall {
@@ -151,13 +152,7 @@ export function hasVisibleAnswer(input: {
   for (const call of input.executedToolCalls) {
     if (EVIDENCE_TOOLS.has(call.name) && call.textOffset != null) offset = call.textOffset;
   }
-  if (
-    input.fullText
-      .slice(offset)
-      .replace(/[\u200B\u2060\uFEFF]/g, '')
-      .trim()
-  )
-    return true;
+  if (hasVisibleAnswerText(input.fullText, input.turnRuntime, offset)) return true;
   const surfaces = input.turnRuntime?.uiSurfaces;
   const hasRuntime = Array.isArray(surfaces);
   if (

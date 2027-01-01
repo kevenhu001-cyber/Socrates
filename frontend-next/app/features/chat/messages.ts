@@ -1,6 +1,6 @@
 import type { ExamData } from '@socrates/contracts';
 import { hasUiContent } from '@socrates/core/turnRuntime';
-import { createToolMarkupFilter } from '@socrates/core/turnRuntimeText';
+import { createToolMarkupFilter, inlineUiFenceSpan } from '@socrates/core/turnRuntimeText';
 import type { AttachmentAdapter, CompleteAttachment, ThreadMessageLike } from '@assistant-ui/react';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
@@ -487,20 +487,7 @@ function inlineFenceSpan(
     )
       return;
   }
-  const start = surface?.textOffset ?? tool.textOffset;
-  if (
-    typeof start !== 'number' ||
-    !Number.isInteger(start) ||
-    start < 0 ||
-    (start > 0 && text[start - 1] !== '\n')
-  )
-    return;
-  const opening = /```(?:sui|socrates-ui)[ \t]*\r?\n/y;
-  opening.lastIndex = start;
-  if (!opening.test(text)) return;
-  const closing = /^ {0,3}`{3,}[ \t]*\r?(?:\n|$)/gm;
-  closing.lastIndex = opening.lastIndex;
-  return { start, end: closing.test(text) ? closing.lastIndex : text.length };
+  return inlineUiFenceSpan(text, surface?.textOffset ?? tool.textOffset);
 }
 
 export function toThreadMessage(message: StoredMessage): ThreadMessageLike {

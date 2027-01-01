@@ -151,6 +151,30 @@ describe('chat transport', () => {
     expect(live).toMatchObject({status:'failed',error:{code:'NO_ANSWER'}});
   });
 
+  it('counts committed inline contents rather than the hidden fence source on SSE and replay', async () => {
+    const raw = '```sui\n<panel/>\n```\n';
+    const nodes = [{ id: 'empty', type: 'panel' }];
+    const surface = { id: 'inline-1', toolCallId: 'inline-1', origin: 'inline', textOffset: 0, phase: 'committed', nodes };
+    const runtime = { version: 1, turnId: 'saved', seq: 2, lifecycle: 'done', generation: 'done', activities: [], uiSurfaces: [surface] };
+    const resume = (fullText: string, turnRuntime: object = runtime) => resumeChatTurn('saved', {
+      fetch: async () => jsonResponse({ turn: { status: 'completed', fullText, turnRuntime } }),
+    });
+    expect(await resume(raw)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await resume(raw + 'Real answer.')).status).toBe('completed');
+    expect((await resume(raw, { ...runtime, uiSurfaces: [{ ...surface, phase: 'aborted', nodes: [] }] })).status).toBe('completed');
+    const event = (payload: object, seq: number) => sseEvent('turn_event', { version: 1, turnId: 'saved', seq, at: 1, ...payload });
+    const live = (tail: string, document: Array<Record<string, unknown>> = nodes) => streamChat(BASE_REQUEST, { fetch: async () => sseResponse([
+      'data: ' + JSON.stringify({ delta: raw }) + '\n\n',
+      event({ type: 'ui.begin', surfaceId: 'inline-1', toolCallId: 'inline-1', textOffset: 0, origin: 'inline' }, 1),
+      event({ type: 'ui.commit', surfaceId: 'inline-1', nodes: document }, 2),
+      'data: ' + JSON.stringify({ delta: tail }) + '\n\n',
+      'data: [DONE]\n\n',
+    ]) });
+    expect(await live('')).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await live('Real answer.')).status).toBe('completed');
+    expect((await live('', [{ id: 'title', type: 'panel', title: 'RLC' }])).status).toBe('completed');
+  });
+
   it('reassembles interleaved tool suffixes and recovers from a missing offset at final', async () => {
     const snapshots: string[] = [];
     const frame = (data: object) => sseEvent('tool_call_delta', data);

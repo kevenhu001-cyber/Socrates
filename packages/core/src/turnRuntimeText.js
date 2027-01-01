@@ -1,5 +1,48 @@
 import { normalizeTurnRuntime } from './turnRuntime.js';
 
+/** Locate a canonical inline UI fence at its already-verified source offset.
+ * The caller, not this scanner, establishes that the fence belongs to a surface. */
+export function inlineUiFenceSpan(text, start) {
+  if (
+    typeof start !== 'number' ||
+    !Number.isInteger(start) ||
+    start < 0 ||
+    (start > 0 && text[start - 1] !== '\n')
+  )
+    return;
+  const opening = /```(?:sui|socrates-ui)[ \t]*\r?\n/y;
+  opening.lastIndex = start;
+  if (!opening.test(text)) return;
+  const closing = /^ {0,3}`{3,}[ \t]*\r?(?:\n|$)/gm;
+  closing.lastIndex = opening.lastIndex;
+  return { start, end: closing.test(text) ? closing.lastIndex : text.length };
+}
+
+/** Count reader-facing prose, not source swallowed by a committed inline
+ * surface. Keep the original UTF-16 offsets for citations and tool boundaries. */
+export function hasVisibleAnswerText(text, runtime, from = 0) {
+  const readable = (value) => Boolean(value.replace(/[\u200B\u2060\uFEFF]/g, '').trim());
+  const surfaces = Array.isArray(runtime?.uiSurfaces) ? runtime.uiSurfaces : [];
+  const spans = surfaces
+    .filter(
+      (surface) =>
+        surface?.origin === 'inline' &&
+        surface.phase === 'committed' &&
+        Array.isArray(surface.nodes) &&
+        surface.nodes.length > 0,
+    )
+    .map((surface) => inlineUiFenceSpan(text, surface.textOffset))
+    .filter(Boolean)
+    .sort((a, b) => a.start - b.start);
+  let cursor = from;
+  for (const span of spans) {
+    if (span.end <= cursor) continue;
+    if (span.start > cursor && readable(text.slice(cursor, span.start))) return true;
+    cursor = span.end;
+  }
+  return readable(text.slice(cursor));
+}
+
 // Some gateways deliver function envelopes as ordinary text. Never interpret
 // them as calls. Keep only a possible tag prefix, even for an unclosed payload.
 const dsmlNames = ['calls', 'function_calls', 'tool_calls', 'invoke', 'parameter'];
