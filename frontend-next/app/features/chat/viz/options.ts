@@ -956,6 +956,7 @@ function cartesianChartOption(
         data: x ? x.map((value, i) => [value, series.data[i]]) : series.data,
         stack: isStacked ? 'total' : undefined,
         showSymbol: hasIsolated,
+        ...(type === 'line' && { connectNulls: false }),
         ...(directLabels && {
           label: {
             show: true,
@@ -965,7 +966,8 @@ function cartesianChartOption(
             fontFamily,
             fontSize: 12,
             fontWeight: 500,
-            formatter: ({ value }: { value: number }) => {
+            formatter: ({ value }: { value: number | null }) => {
+              if (value == null || !Number.isFinite(value)) return '';
               const label = formatMetricValue(value);
               return label.length <= 6 ? label : formatNumericTick(value);
             },

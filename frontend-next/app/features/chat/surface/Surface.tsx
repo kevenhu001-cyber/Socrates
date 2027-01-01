@@ -33,7 +33,7 @@ import {
   type IntelligentUiNode,
   type IntelligentUiState,
 } from '@socrates/core/intelligentUi';
-import { bindFunctionExpression, bindingKey } from '@socrates/core/visualizationNormalize';
+import { bindFunctionExpression, bindingKey, coerceNumber } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
 import { TranscriptReadOnlyContext } from '../sessionContext';
 import styles from '../chat.module.css';
@@ -463,8 +463,9 @@ function visualizationTemplate(node: IntelligentUiNode, shorthand: boolean) {
 function pointEntries(points: readonly unknown[], context: RenderContext) {
   return points.slice(0, 50).flatMap((point, index) => {
     if (!isRecord(point)) return [];
-    const value = asNumber(resolve(point.value, context), Number.NaN);
-    if (!Number.isFinite(value)) return [];
+    // Preserve the category even when its value is missing or cannot be
+    // resolved. The chart and data table share this exact gap.
+    const value = coerceNumber(resolve(point.value, context)) ?? null;
     return [{ label: asText(resolve(point.label, context)) || String(index + 1), value }];
   });
 }

@@ -54,7 +54,7 @@ no module loader.
 
 A choice binds to one of up to eight distinct literals of the same type as the initial
 value. Use a label/value pair for a more readable name. A small bar or line chart accepts
-up to 50 label/expression pairs. Both lower to native nodes, with no embedded JavaScript.
+up to 50 label/expression pairs; a literal `null` preserves a missing observation as a gap. Both lower to native nodes, with no embedded JavaScript.
 Arrays are specific to these two properties. Use `when` for conditional visibility.
 
 ```jsx

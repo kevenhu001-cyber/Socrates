@@ -153,7 +153,11 @@ function Chart({
   onFailure,
 }: Readonly<{ spec: VizSpec; height?: number; live?: boolean; onFailure?: () => void }>) {
   const t = useLanguage();
-  if (!hasChartData(spec)) {
+  if (
+    !hasChartData(spec) ||
+    (['line', 'bar'].includes(spec.template) &&
+      !spec.payload.series?.some((series) => Array.isArray(series?.data) && series.data.some(Number.isFinite)))
+  ) {
     return (
       <Typography.Paragraph size="sm" color="muted">
         {t({ en: 'This chart has no data to plot.', zh: '该图表没有可绘制的数据。' })}
