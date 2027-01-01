@@ -2195,7 +2195,9 @@ test('first reply follows overflow, pauses for reading and resumes at the bottom
 
 test('long thinking follows new lines until the reader scrolls back', async ({ page }, testInfo) => {
   await fixture(page);
-  await page.addInitScript(() => {
+  const reasoning = '先看边界条件，再选择合适的方程。比较不同初始值下的解。'.repeat(24);
+  let chunks = 1;
+  await page.addInitScript((reasoning) => {
     const original = window.fetch.bind(window);
     window.fetch = (input, init) => {
       if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
@@ -2203,7 +2205,6 @@ test('long thinking follows new lines until the reader scrolls back', async ({ p
       return Promise.resolve(new Response(new ReadableStream({
         start(controller) {
           const append = () => {
-            const reasoning = '先看边界条件，再选择合适的方程。比较不同初始值下的解。'.repeat(24);
             controller.enqueue(encoder.encode(`data: ${JSON.stringify({ reasoning })}\n\n`));
           };
           append();
@@ -2211,7 +2212,7 @@ test('long thinking follows new lines until the reader scrolls back', async ({ p
         },
       }), { headers: { 'content-type': 'text/event-stream' } }));
     };
-  });
+  }, reasoning);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Temporary chat' }).click();
@@ -2231,12 +2232,18 @@ test('long thinking follows new lines until the reader scrolls back', async ({ p
     await expect(box).toHaveAttribute('data-fade', 'bottom');
     const before = await box.evaluate((node) => node.scrollHeight);
     await page.evaluate(() => window.dispatchEvent(new Event('more-lines')));
+    chunks += 1;
     await expect.poll(() => box.evaluate((node) => node.scrollHeight)).toBeGreaterThan(before);
     await expect(box).toHaveAttribute('data-fade', 'bottom');
     await box.press('PageDown');
     await expect(box).toHaveAttribute('data-fade', 'both');
     await page.screenshot({ path: testInfo.outputPath(`thinking-window-${width}.png`) });
     await box.press('End');
+    await expect(box).toHaveAttribute('data-fade', 'top');
+    await page.evaluate(() => window.dispatchEvent(new Event('more-lines')));
+    chunks += 1;
+    await expect.poll(() => box.evaluate(node => node.textContent?.length)).toBe(reasoning.length * chunks);
+    await expect.poll(() => box.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThanOrEqual(1);
     await expect(box).toHaveAttribute('data-fade', 'top');
   }
 });
@@ -13123,6 +13130,54 @@ test.describe('phone header touch targets', () => {
       }
     }
   });
+});
+test('recover a recorded voice clip when the server changes availability', async ({ page }) => {
+  await page.setViewportSize({width:390,height:844});
+  const chat = await fixture(page);
+  await seedMediumEffort(page);
+  let uploads = 0;
+  const recorded: Buffer[] = [];
+  await page.route('**/api/v2/stt', async route => {
+    if(route.request().method()==='GET') return route.fulfill({json:{ok:true}});
+    uploads++;
+    const request = route.request();
+    const form = await new Response(new Uint8Array(request.postDataBuffer()!), { headers: { 'content-type': request.headers()['content-type'] } }).formData();
+    recorded.push(Buffer.from(await (form.get('audio') as Blob).arrayBuffer()));
+    return uploads===1 ? route.fulfill({status:501,json:{error:'stt_unavailable'}})
+      : route.fulfill({json:{text:'Recovered spoken draft'}});
+  });
+  await page.addInitScript(()=>{
+    Object.defineProperty(window,'SpeechRecognition',{value:undefined,configurable:true});
+    Object.defineProperty(window,'webkitSpeechRecognition',{value:undefined,configurable:true});
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx=new AudioContext();
+      const out=ctx.createMediaStreamDestination();
+      const tone=ctx.createOscillator();
+      tone.connect(out);
+      tone.start();
+      tone.stop(ctx.currentTime+0.4);
+      return out.stream;
+    };
+  });
+  await page.goto('/');
+  const input=page.getByRole('textbox',{name:'Ask anything'});
+  const form=page.locator('[data-composer-root]');
+  await page.getByRole('button',{name:'Dictate',exact:true}).click();
+  await expect(form.locator('canvas')).toBeVisible();
+  await page.waitForFunction(()=>{
+    const canvas=document.querySelector<HTMLCanvasElement>('[data-composer-root] canvas');
+    return canvas?.getContext('2d')?.getImageData(0,0,canvas.width,canvas.height/2-2).data.some(Boolean);
+  });
+  await form.getByRole('button',{name:'Transcribe and send'}).click();
+  await expect.poll(()=>uploads).toBe(1);
+  await expect(form.getByRole('button',{name:'Transcribe recording'})).toBeVisible();
+  await expect(form.getByRole('status')).toHaveText('Could not transcribe. Retry or cancel.');
+  await form.getByRole('button',{name:'Transcribe recording'}).click();
+  await expect(input).toHaveValue('Recovered spoken draft');
+  expect(uploads).toBe(2);
+  expect(recorded[0].byteLength).toBeGreaterThan(256);
+  expect(recorded[1]).toEqual(recorded[0]);
+  expect(chat.wasSent()).toBe(false);
 });
 
 test('ungraded practice reveals accessible feedback and retries without grading', async ({
