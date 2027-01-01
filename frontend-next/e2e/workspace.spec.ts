@@ -6148,19 +6148,21 @@ test('desktop tools align to the field and settings previews change the theme', 
   await expect(effortGroup(page)).toBeVisible();
   await expect(effortLevel(page, 'Auto')).toBeFocused();
   const sliderPanel = page.locator('[data-composer-popup][data-view="effort"]');
-  const sliderBox = await sliderPanel.boundingBox();
-  expect(sliderBox!.y + sliderBox!.height).toBeLessThanOrEqual(
-    (await dockedField.boundingBox())!.y + 1,
-  );
+  await expect.poll(async () => {
+    const bounds = await sliderPanel.boundingBox();
+    const field = await dockedField.boundingBox();
+    return bounds!.y + bounds!.height - field!.y;
+  }).toBeLessThanOrEqual(1);
   await page.keyboard.press('ArrowRight');
   await expect(effortLevel(page, 'Fast')).toBeChecked();
   await page.getByRole('button', { name: 'Model selection: Beagle', exact: true }).click();
   const modelGroup = page.getByRole('group', { name: 'Model selection' });
   await expect(modelGroup).toBeVisible();
-  const modelBox = await modelGroup.boundingBox();
-  expect(modelBox!.y + modelBox!.height).toBeLessThanOrEqual(
-    (await dockedField.boundingBox())!.y + 1,
-  );
+  await expect.poll(async () => {
+    const bounds = await modelGroup.boundingBox();
+    const field = await dockedField.boundingBox();
+    return bounds!.y + bounds!.height - field!.y;
+  }).toBeLessThanOrEqual(1);
   await page.screenshot({
     path: testInfo.outputPath('desktop-docked-model.png'),
     animations: 'disabled',
@@ -6817,7 +6819,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(menu).toBeInViewport();
   await menu.getByRole('menuitem', { name: 'More tools' }).click();
   await expect(menu.getByRole('menuitem', { name: 'Files', exact: true })).toHaveCount(0);
-  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(8);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(9);
   await menu.getByRole('menuitem', { name: 'Practice exam' }).scrollIntoViewIfNeeded();
   await expect(menu.getByRole('menuitem', { name: 'Practice exam' })).toBeInViewport();
   await page.keyboard.press('Escape');
@@ -13039,7 +13041,10 @@ test('inline exploration keeps controls, focus and live chart through commit', a
   await surface.getByRole('radio', { name: '图表', exact: true }).click();
   await expect(plot).toBeVisible();
   expect(await plot.evaluate((element, prev) => element === prev, original)).toBe(true);
-  await surface.getByRole('button', { name: '重置交互结果' }).click();
+  await expect(surface.getByRole('button', { name: '重置交互结果' })).toHaveCount(0);
+  await surface.getByRole('radio', { name: '75%' }).click();
+  await exact.fill('10');
+  await exact.press('Enter');
   await expect(followUp).toHaveCount(0);
   await expect(exact).toHaveValue('10');
   await expect(plot).toContainText('2.37');
@@ -13053,11 +13058,10 @@ test('inline exploration keeps controls, focus and live chart through commit', a
   await page.mouse.up();
   await expect(exact).toHaveValue('20');
   await expect(plot).toContainText('4.75');
-  await surface.getByRole('button', { name: '重置交互结果' }).click();
+  await exact.fill('10');
+  await exact.press('Enter');
   await expect(plot).toContainText('2.37');
-  await surface.getByRole('button', { name: '展开交互结果' }).click();
-  await expect(surface.getByRole('button', { name: '收起交互结果' })).toBeVisible();
-  await surface.getByRole('button', { name: '收起交互结果' }).click();
+  await expect(surface.getByRole('button', { name: '展开交互结果' })).toHaveCount(0);
   expect(await plot.evaluate((element, prev) => element === prev, original)).toBe(true);
   await page.mouse.move(0, 0);
   for (const width of [1280, 390, 320]) {

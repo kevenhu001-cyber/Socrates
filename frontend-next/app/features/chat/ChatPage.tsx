@@ -1125,6 +1125,7 @@ function ConversationBody({
                     initialAutoSend={pendingInitialPrompt?.autoSend}
                     onInitialPromptConsumed={consumeInitialPrompt}
                     onOpenCanvas={openCanvas}
+                    onWorkspace={openWorkspace}
                   />
                 </div>
               </div>
@@ -1716,6 +1717,7 @@ function ConversationComposer({
   userId,
   projectId,
   onOpenCanvas,
+  onWorkspace,
 }: Readonly<{
   disabled: boolean;
   modelLoadFailure: ReturnType<typeof useModels>['loadFailure'];
@@ -1729,6 +1731,7 @@ function ConversationComposer({
   draftKey?: string;
   userId?: string;
   projectId?: string;
+  onWorkspace: () => void;
   onOpenCanvas: (origin?: HTMLElement | null) => void;
 }>) {
   const t = useLanguage();
@@ -2056,6 +2059,7 @@ function ConversationComposer({
               onOpenConnectors={connectorsDisclosure.open}
               onOpenTemplates={templatesDisclosure.open}
               onOpenCanvas={onOpenCanvas}
+              onWorkspace={onWorkspace}
             />
           </div>
           <div
@@ -2376,6 +2380,7 @@ function AttachmentMenu({
   onOpenTemplates,
   onOpenConnectors,
   onOpenCanvas,
+  onWorkspace,
 }: Readonly<{
   addLibraryFile: (file: StoredAttachment) => Promise<boolean>;
   userId?: string;
@@ -2386,6 +2391,7 @@ function AttachmentMenu({
   onToolsOpenChange: (open: boolean) => void;
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
+  onWorkspace: () => void;
   onOpenCanvas: (origin?: HTMLElement | null) => void;
 }>) {
   const directive = useChatOptions((state) => state.directive);
@@ -2694,6 +2700,9 @@ function AttachmentMenu({
                   {libraryItem}
                   {preset('write')}
                   {canvasItem}
+                  <Menu.Item key="tool-workspace" id="tool-workspace" data-tool="workspace" onClick={onWorkspace}>
+                    {menuRow(<WorkspaceIcon size={20} />, t({ en: 'Files, web and plugins', zh: '文件、网页与插件' }))}
+                  </Menu.Item>
                 </>
               )}
               {preset('site')}

@@ -79,8 +79,8 @@ Phones show six primary actions (photos, files, image creation, research,
 study outline, more); less-used camera, library, writing, canvas and other
 commands live on a secondary page with Back. Desktop uses the same established
 command identity and keeps its denser common actions directly accessible.
-Projects and workspace retain their own product entry points rather than
-duplicates in the composer. Templates never occupy primary chrome. A small
+Projects retain their own product entry points. The desktop workspace uses
+its header control; on phones the workspace remains accessible under More. Templates never occupy primary chrome. A small
 number of functional glyphs carry restrained semantic tints; labels, focus,
 and selection remain neutral. No decorative icon tiles; do not use the
 withdrawn centered grid as a visual reference.
