@@ -85,7 +85,7 @@ class IntelligentUiTest {
     }
 
     @Test
-    fun nonFiniteChartPointsAreDroppedWithTheirCategories() {
+    fun nonFiniteChartPointsRetainTheirCategoriesAsGaps() {
         val points = JSONArray()
             .put(JSONObject().put("label", "甲").put("value", 1))
             .put(JSONObject().put("label", "乙").put("value", "NaN"))
@@ -93,22 +93,27 @@ class IntelligentUiTest {
 
         val payload = intelligentUiPointPayload(points, emptyMap())
 
-        assertEquals(listOf("甲", "丙"), (0 until payload.getJSONArray("categories").length()).map { payload.getJSONArray("categories").getString(it) })
+        assertEquals(listOf("甲", "乙", "丙"), (0 until payload.getJSONArray("categories").length()).map { payload.getJSONArray("categories").getString(it) })
         val data = payload.getJSONArray("series").getJSONObject(0).getJSONArray("data")
-        assertEquals(listOf(1.0, 3.0), (0 until data.length()).map { data.getDouble(it) })
+        assertEquals(1.0, data.getDouble(0), 0.0)
+        assertEquals(JSONObject.NULL, data.opt(1))
+        assertEquals(3.0, data.getDouble(2), 0.0)
     }
 
     @Test
-    fun explicitNullChartValuesRemainZeroedPoints() {
+    fun missingChartValuesRemainDistinctFromZero() {
         val points = JSONArray()
             .put(JSONObject().put("label", "甲").put("value", JSONObject.NULL))
             .put(JSONObject().put("label", "乙"))
+            .put(JSONObject().put("label", "丙").put("value", 0))
 
         val payload = intelligentUiPointPayload(points, emptyMap())
 
-        assertEquals(listOf("甲"), (0 until payload.getJSONArray("categories").length()).map { payload.getJSONArray("categories").getString(it) })
+        assertEquals(listOf("甲", "乙", "丙"), (0 until payload.getJSONArray("categories").length()).map { payload.getJSONArray("categories").getString(it) })
         val data = payload.getJSONArray("series").getJSONObject(0).getJSONArray("data")
-        assertEquals(listOf(0.0), (0 until data.length()).map { data.getDouble(it) })
+        assertEquals(JSONObject.NULL, data.opt(0))
+        assertEquals(JSONObject.NULL, data.opt(1))
+        assertEquals(0.0, data.getDouble(2), 0.0)
     }
 
     @Test
@@ -585,7 +590,7 @@ class IntelligentUiTest {
     }
 
     @Test
-    fun declarativeExpressionsFollowJavaScriptOperandSemantics() {
+    fun declarativeExpressionsDoNotInventArithmeticOperands() {
         fun expression(op: String, vararg args: Any?) = JSONObject()
             .put("op", op)
             .put("args", JSONArray().apply { args.forEach { put(it) } })
@@ -593,11 +598,37 @@ class IntelligentUiTest {
         assertNull(intelligentUiResolveValueForTest(expression("sub", "invalid", 3), emptyMap()))
         assertNull(intelligentUiResolveValueForTest(expression("div", 6, "invalid"), emptyMap()))
         assertFalse(intelligentUiResolveValueForTest(expression("gt", "invalid", 0), emptyMap()) as Boolean)
-        assertEquals(0.0, (intelligentUiResolveValueForTest(expression("mul", JSONObject.NULL, 5), emptyMap()) as Number).toDouble(), 0.0)
+        assertNull(intelligentUiResolveValueForTest(expression("mul", JSONObject.NULL, 5), emptyMap()))
+        assertNull(intelligentUiResolveValueForTest(expression("add", "", 5), emptyMap()))
+        assertNull(intelligentUiResolveValueForTest(expression("max", false, 5), emptyMap()))
+        assertEquals(0.0, intelligentUiResolveValueForTest(expression("mul", 0, 5), emptyMap()))
+        assertEquals(5.5, intelligentUiResolveValueForTest(expression("add", "2.5", 3), emptyMap()))
+        assertNull(intelligentUiResolveValueForTest(expression("pow", -2, 0.5), emptyMap()))
+        assertNull(intelligentUiResolveValueForTest(expression("mul", 1e308, 1e308), emptyMap()))
         assertEquals(13.0, (intelligentUiResolveValueForTest(expression("round", 12.5), emptyMap()) as Number).toDouble(), 0.0)
         assertEquals("yes", intelligentUiResolveValueForTest(expression("if", " ", "yes", "no"), emptyMap()))
         assertEquals(true, intelligentUiResolveValueForTest(expression("eq", 1, 1.0), emptyMap()))
         assertEquals(false, intelligentUiResolveValueForTest(expression("eq", 1, "1"), emptyMap()))
+    }
+
+    @Test
+    fun undefinedNestedArithmeticRecoversWithTheSameChartCategory() {
+        fun expression(op: String, vararg args: Any?) = JSONObject()
+            .put("op", op).put("args", JSONArray().apply { args.forEach { put(it) } })
+        val quotient = expression("div", 12, JSONObject().put("state", "q"))
+        val value = expression("add", quotient, 3)
+        val points = JSONArray().put(JSONObject().put("label", "computed").put("value", value))
+            .put(JSONObject().put("label", "zero").put("value", 0))
+        for ((q, expected) in listOf(0 to null, 1 to 15.0, 2 to 9.0, 0 to null)) {
+            val state = mapOf<String, Any?>("q" to q)
+            assertEquals(expected, intelligentUiResolveValueForTest(value, state))
+            val payload = intelligentUiPointPayload(points, state)
+            assertEquals("computed", payload.getJSONArray("categories").getString(0))
+            val data = payload.getJSONArray("series").getJSONObject(0).getJSONArray("data")
+            if (expected == null) assertEquals(JSONObject.NULL, data.opt(0))
+            else assertEquals(expected, data.getDouble(0), 0.0)
+            assertEquals(0.0, data.getDouble(1), 0.0)
+        }
     }
 
     @Test

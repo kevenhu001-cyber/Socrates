@@ -434,6 +434,9 @@ function readPath(root: unknown, path: string): unknown {
 }
 
 function finiteNumber(value: unknown): number | null {
+  // Missing measurements are not numeric operands. Retain nonblank numeric
+  // strings, but never coerce null, booleans or objects into a measurement.
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
   const number = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(number) ? number : null;
 }
@@ -459,6 +462,10 @@ function resolveArgs(
      (`round(div(add(warmth, …), 3))` rendered as an empty cell). */
   const args = asArray(value.args);
   return Array.isArray(args) ? args.map((arg) => resolveIntelligentUiValue(arg, context)) : [];
+}
+
+function finiteResult(value: number): number | undefined {
+  return Number.isFinite(value) ? value : undefined;
 }
 
 function numericPair(args: unknown[]): [number, number] | null {
@@ -497,13 +504,20 @@ export function resolveIntelligentUiValue(
   const pair = numericPair(args);
   switch (value.op) {
     case 'add':
-      return args.reduce<number>((sum, item) => sum + (finiteNumber(item) ?? 0), 0);
-    case 'sub':
-      return pair ? pair[0] - pair[1] : undefined;
     case 'mul':
-      return args.reduce<number>((product, item) => product * (finiteNumber(item) ?? 1), 1);
+    case 'min':
+    case 'max': {
+      const numbers = args.map(finiteNumber);
+      if (!numbers.every((number): number is number => number !== null)) return undefined;
+      if (value.op === 'add') return finiteResult(numbers.reduce((sum, number) => sum + number, 0));
+      if (value.op === 'mul')
+        return finiteResult(numbers.reduce((product, number) => product * number, 1));
+      return finiteResult(value.op === 'min' ? Math.min(...numbers) : Math.max(...numbers));
+    }
+    case 'sub':
+      return pair ? finiteResult(pair[0] - pair[1]) : undefined;
     case 'div':
-      return pair && pair[1] !== 0 ? pair[0] / pair[1] : undefined;
+      return pair && pair[1] !== 0 ? finiteResult(pair[0] / pair[1]) : undefined;
     case 'round': {
       const number = finiteNumber(args[0]);
       return number == null ? undefined : Math.round(number);
@@ -515,7 +529,7 @@ export function resolveIntelligentUiValue(
     case 'pow': {
       const base = finiteNumber(args[0]);
       const exponent = finiteNumber(args[1]);
-      return base == null || exponent == null ? undefined : Math.pow(base, exponent);
+      return base == null || exponent == null ? undefined : finiteResult(Math.pow(base, exponent));
     }
     case 'abs': {
       const number = finiteNumber(args[0]);
@@ -528,14 +542,6 @@ export function resolveIntelligentUiValue(
     case 'ceil': {
       const number = finiteNumber(args[0]);
       return number == null ? undefined : Math.ceil(number);
-    }
-    case 'min': {
-      const numbers = args.map(finiteNumber).filter((item): item is number => item != null);
-      return numbers.length ? Math.min(...numbers) : undefined;
-    }
-    case 'max': {
-      const numbers = args.map(finiteNumber).filter((item): item is number => item != null);
-      return numbers.length ? Math.max(...numbers) : undefined;
     }
     case 'eq':
       return args[0] === args[1];

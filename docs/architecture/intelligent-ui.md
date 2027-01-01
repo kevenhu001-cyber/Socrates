@@ -46,7 +46,7 @@ Write one declaration, layout tag or complete leaf per line. State accepts numbe
 and string literals. Layouts include panel, box (stack), stack and grid. Leaves include
 text, button, slider, checkbox (toggle), choice, metric, chart, badge, progress and divider. Bind a slider
 to a number and a checkbox to a boolean. Use braces for interpolation, numeric arithmetic,
-comparisons, boolean conditions and ternaries. A button callback can call one declared
+comparisons, boolean conditions and ternaries. Numeric operations require finite numeric operands; a missing or undefined operand or non-finite result remains unavailable instead of turning into zero or an arithmetic identity. A button callback can call one declared
 setter. The compiler limits source to 16,000 characters, 24 state variables and 80 nodes.
 The shared document validator also applies its size, depth and control constraints.
 Module syntax (`import`, `export` and dynamic `import`) is rejected because the isolate has

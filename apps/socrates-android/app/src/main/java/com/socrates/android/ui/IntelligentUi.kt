@@ -1490,6 +1490,14 @@ private fun intelligentUiFiniteNumber(value: Any?): Double? = when (value) {
     else -> null
 }
 
+// Arithmetic and chart observations must not use the control coercion above:
+// absent measurements and booleans are not numbers, and blank strings are gaps.
+private fun intelligentUiArithmeticNumber(value: Any?): Double? = when (value) {
+    is Number -> value.toDouble().takeIf { it.isFinite() }
+    is String -> value.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()?.takeIf { it.isFinite() }
+    else -> null
+}
+
 private fun resolveNumber(value: Any?, state: Map<String, Any?>): Double? =
     intelligentUiFiniteNumber(resolveValue(value, state))
 
@@ -1564,19 +1572,21 @@ private fun resolveValue(value: Any?, state: Map<String, Any?>): Any? {
     if (!op.isNullOrBlank()) {
         val args = intelligentUiExpressionArgs(value) ?: JSONArray()
         val values = (0 until args.length()).map { resolveValue(args.opt(it), state) }
-        val firstNumber = intelligentUiFiniteNumber(values.getOrNull(0))
-        val secondNumber = intelligentUiFiniteNumber(values.getOrNull(1))
+        val numeric = values.map(::intelligentUiArithmeticNumber)
+        val firstNumber = numeric.getOrNull(0)
+        val secondNumber = numeric.getOrNull(1)
         val pair = if (firstNumber != null && secondNumber != null) firstNumber to secondNumber else null
+        val numbers = numeric.takeIf { it.all { number -> number != null } }?.filterNotNull()
         return when (op) {
-            "add" -> values.fold(0.0) { sum, item -> sum + (intelligentUiFiniteNumber(item) ?: 0.0) }
+            "add" -> numbers?.fold(0.0) { sum, item -> sum + item }
             "sub" -> pair?.let { it.first - it.second }
-            "mul" -> values.fold(1.0) { product, item -> product * (intelligentUiFiniteNumber(item) ?: 1.0) }
+            "mul" -> numbers?.fold(1.0) { product, item -> product * item }
             "div" -> pair?.takeIf { it.second != 0.0 }?.let { it.first / it.second }
             "round" -> firstNumber?.let { floor(it + 0.5) }
             "floor" -> firstNumber?.let(::floor)
             "ceil" -> firstNumber?.let(::ceil)
-            "min" -> values.mapNotNull(::intelligentUiFiniteNumber).minOrNull()
-            "max" -> values.mapNotNull(::intelligentUiFiniteNumber).maxOrNull()
+            "min" -> numbers?.minOrNull()
+            "max" -> numbers?.maxOrNull()
             "sqrt" -> firstNumber?.takeIf { it >= 0 }?.let(::sqrt)
             "abs" -> firstNumber?.let(::abs)
             "pow" -> pair?.let { it.first.pow(it.second) }
@@ -1592,7 +1602,7 @@ private fun resolveValue(value: Any?, state: Map<String, Any?>): Any? {
             "if" -> if (truthy(values.getOrNull(0))) values.getOrNull(1) else values.getOrNull(2)
             "concat" -> values.joinToString("") { formatScalar(it) }
             else -> null
-        }
+        }.let { result -> if (result is Double && !result.isFinite()) null else result }
     }
     return value
 }
@@ -1600,6 +1610,7 @@ private fun resolveValue(value: Any?, state: Map<String, Any?>): Any? {
 internal fun intelligentUiResolveValueForTest(value: Any?, state: Map<String, Any?>): Any? = resolveValue(value, state)
 
 private fun jsonSafeExpressionValue(value: Any?): Any? = when (value) {
+    null -> JSONObject.NULL
     is Number -> if (java.lang.Double.isFinite(value.toDouble())) value else JSONObject.NULL
     is JSONArray -> {
         val copy = JSONArray()
@@ -1619,10 +1630,9 @@ internal fun intelligentUiPointPayload(points: JSONArray, state: Map<String, Any
     val data = JSONArray()
     for (index in 0 until minOf(points.length(), 50)) {
         val point = points.optJSONObject(index) ?: continue
-        val rawValue = point.opt("value")
-        val value = if (rawValue == JSONObject.NULL) 0.0 else resolveNumber(rawValue, state) ?: continue
+        val value = intelligentUiArithmeticNumber(resolveValue(point.opt("value"), state))
         categories.put(resolveText(point.opt("label"), state).ifBlank { (index + 1).toString() })
-        data.put(value)
+        data.put(value ?: JSONObject.NULL)
     }
     val series = JSONArray()
     if (data.length() > 0) series.put(JSONObject().put("data", data))
