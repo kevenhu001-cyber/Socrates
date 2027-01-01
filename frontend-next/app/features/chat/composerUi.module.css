@@ -6,7 +6,7 @@
   border: 0;
   border-radius: var(--radius-xl);
   background: var(--surface);
-  font-size: var(--text-sm);
+  font-size: 0.875rem;
   animation: var(--sc-anim-enter) 150ms var(--ease-out);
 }
 

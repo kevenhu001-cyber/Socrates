@@ -85,7 +85,7 @@ export function sharedCitationEvidence(runtime: unknown, text: string, calls: un
  *
  * Returns the session metadata + the message list (the front-end
  * re-renders the same way as the live app). Sensitive fields
- * (attachments, html snapshots, raw provider reasoning) are explicitly excluded; `rawText` is
+ * (attachments, html snapshots) are explicitly excluded; `rawText` is
  * included because the inline tool layout is sliced from it — see the
  * projection comment below for why that adds no new exposure.
  */
@@ -144,9 +144,7 @@ router.get('/:token', async (req, res, next) => {
      * recipient does not already have; the user turns' raw input was
      * public through `content` before this change too. What stays out
      * of the projection is `attachments` — that is the column with
-     * dataUrls and extracted file text. Raw provider reasoning is not
-     * public answer prose either; the citation projection below contains
-     * no reasoning activities. */
+     * dataUrls and extracted file text. */
     const msgs = await db
       .select({
         id: messages.id,
@@ -156,6 +154,7 @@ router.get('/:token', async (req, res, next) => {
         rawText: messages.rawText,
         model: messages.model,
         tokenCount: messages.tokenCount,
+        reasoningContent: messages.reasoningContent,
         parentId: messages.parentId,
         createdAt: messages.createdAt,
         toolCalls: messages.toolCalls,

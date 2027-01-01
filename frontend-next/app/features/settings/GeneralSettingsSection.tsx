@@ -294,7 +294,7 @@ export function DisplaySettingsSection() {
   ];
   return (
     <div className="flex flex-col" style={{ gap: '1.25rem' }}>
-      <figure className={styles.readingPreview} data-grid={showGrid || undefined}>
+      <figure className={styles.readingPreview}>
         <figcaption>{t({ en: 'Reading preview', zh: '阅读效果预览' })}</figcaption>
         <div className={styles.readingSample} data-width={contentWidth}>
           <p className={styles.sampleQuestion}>

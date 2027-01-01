@@ -204,10 +204,10 @@ button.scrollToBottom svg {
   .userMessage {
     padding-block: 0.625rem;
     border-radius: 22px;
-    font-size: var(--text-base);
+    font-size: 1.0625rem;
   }
   .assistantMessage .markdown:not([data-rich-text]) {
-    font-size: var(--text-base);
+    font-size: 1.0625rem;
   }
   .message[data-author='user'] .bottom {
     margin-block-start: 0.25rem;

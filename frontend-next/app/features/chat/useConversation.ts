@@ -386,8 +386,8 @@ export function useConversation({
           if (rawText.trim()) finishReasoning();
           paint.queue('rawText', rawText);
         },
-        // Retain provider reasoning for existing authenticated transport/history
-        // compatibility. The transcript only renders explicit public summaries.
+        // The reasoning text streams into the thinking panel through the same
+        // smoothed paint channel as the answer; the transport accumulates it.
         onReasoning: (delta, fullReasoning) => {
           if (!reasoningActive && delta.trim()) {
             reasoningActive = true;

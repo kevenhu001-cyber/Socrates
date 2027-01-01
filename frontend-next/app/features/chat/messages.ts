@@ -438,64 +438,34 @@ export type TurnObservationPart = {
     kind: 'thinking';
     phase: string;
     durationMs?: number;
-    /** Only a provider-declared public summary or a server-published outline. */
+    /** The model's own reasoning text, rendered verbatim in the thinking panel. */
     text?: string;
-    summarySource?: 'answer' | 'activity' | 'legacy';
   };
 };
 
-/** Keep one observed thinking status per turn, with only explicitly public
- *  detail. Raw provider reasoning remains transport/history compatibility data;
- *  it is never used as the text of a thinking part. */
+/** One thinking block per turn. `reasoningContent` is the body; the activity
+ *  feed only contributes the total timed interval and the live phase. Public
+ *  summary rows and provider-derived outlines are gone by design — the panel
+ *  shows the raw thought, nothing else. */
 function thinkingObservation(message: StoredMessage): TurnObservationPart | undefined {
   const messageStatus = messageState(message);
   const activities = message.turnRuntime?.activities ?? [];
-  const reasoning = activities.filter((entry) => entry.kind === 'reasoning');
-  const ranges = reasoning
-    .flatMap(({ startedAt, endedAt }) =>
-      typeof startedAt === 'number' &&
-      Number.isFinite(startedAt) &&
-      startedAt >= 0 &&
-      typeof endedAt === 'number' &&
-      Number.isFinite(endedAt) &&
-      endedAt > startedAt
-        ? [{ start: startedAt, end: endedAt }]
-        : [],
-    )
-    .sort((a, b) => a.start - b.start);
-  // Reasoning intervals may overlap. Report actual elapsed time, not summed
-  // parallel intervals, and never invent a time for a legacy observation.
   let durationMs = 0;
-  let coveredUntil = 0;
-  for (const { start, end } of ranges) {
-    durationMs += Math.max(0, end - Math.max(start, coveredUntil));
-    coveredUntil = Math.max(coveredUntil, end);
+  let reasoningRunning = false;
+  for (const entry of activities) {
+    if (entry.kind !== 'reasoning') continue;
+    if (entry.phase === 'running') reasoningRunning = true;
+    const span = (entry.endedAt ?? 0) - (entry.startedAt ?? 0);
+    if (span > 0) durationMs += span;
   }
-  const reasoningRunning = reasoning.some((entry) => entry.phase === 'running');
-  const observed =
-    reasoning.length > 0 ||
-    message.reasoningActive === true ||
-    Boolean(message.reasoningContent?.trim());
-  const summary = [...activities]
-    .reverse()
-    .find(
-      (entry) =>
-        entry.kind === 'reasoning_summary' &&
-        typeof entry.text === 'string' &&
-        Boolean(entry.text.trim()),
-    );
-  // Answer-derived fallbacks exist for ordinary replies too. They are not
-  // evidence of a thinking interval and should not duplicate ordinary prose.
-  if (!observed && (!summary || summary.summarySource)) return undefined;
-  const legacySummary = !summary && observed ? message.summary?.trim() : '';
-  const text = summary?.text?.trim() || legacySummary;
-  const summarySource = summary?.summarySource ?? (legacySummary ? 'legacy' : undefined);
+  const text = message.reasoningContent?.trim() ? message.reasoningContent : '';
+  /* Live while a reasoning interval is open, or while a working turn has
+   * reasoning but no visible prose yet (older streams lack timed entries). */
   const live =
     messageStatus === 'working' &&
     (reasoningRunning ||
-      (!reasoning.length &&
-        (message.reasoningActive ?? Boolean(message.reasoningContent?.trim())) &&
-        !textOf(message).trim()));
+      ((message.reasoningActive ?? Boolean(text)) && !textOf(message).trim()));
+  if (!text && !live) return undefined;
   return {
     type: 'data',
     name: 'turn-activity',
@@ -511,7 +481,6 @@ function thinkingObservation(message: StoredMessage): TurnObservationPart | unde
             : 'done',
       ...(durationMs > 0 ? { durationMs } : {}),
       ...(text ? { text } : {}),
-      ...(summarySource ? { summarySource } : {}),
     },
   };
 }
@@ -716,9 +685,8 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const inlineUiCalls = callIds.filter((_, index) => spans[index]);
   if (inlineUiCalls.length) custom.inlineUiCalls = inlineUiCalls;
   if (message.feedback === 'up' || message.feedback === 'down') custom.feedback = message.feedback;
-  /* Only public summaries render in the thinking block; raw provider reasoning
-     stays out of UI parts and is never replayed — buildProviderHistory only
-     sends the visible text. */
+  /* reasoningContent renders in the collapsible thinking block; it is never
+     replayed — buildProviderHistory only sends the visible text. */
   if (messageStatus === 'failed' && message.failure) custom.failure = message.failure;
   if (!canRegenerateReply(message)) custom.retryUnsafe = true;
   if (filter?.detected) {

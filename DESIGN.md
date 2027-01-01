@@ -58,8 +58,8 @@ conversational surface, not a dashboard of feature cards.
 ## Typography and control proportions
 
 Use the shared HeroUI type ladder: 16px body and input text, 14px ordinary
-navigation and command labels, 13px supporting metadata, 24–26px directory/detail
-headings, and 26px for the welcome heading. Use regular-weight supporting
+navigation and command labels, 12px supporting metadata, 24px directory/detail
+headings, and 32px for a large welcome heading. Use regular-weight supporting
 copy and medium-weight command or section labels. The bundled Noto Sans SC is
 preferred for Chinese UI text; keep document-specified fonts intact.
 
@@ -69,26 +69,15 @@ for prominent standalone actions. Text commands, icon commands and detached
 segments share a full pill radius. Preserve 44px minimum touch targets on
 mobile and coarse pointers without enlarging the glyphs. Selection
 uses complete neutral pills (HeroUI detached toggle groups), not adjacent
-square fills or accent-colored borders. The composer is one self-contained glass writing surface, with no exposed backing tray or idle prompt presets. Connected apps remain under More. The owner-approved tools surface is a separate,
-compact menu positioned 6px outside the field: up to 440px on desktop with
-two equal columns of horizontal command rows; up to 296px on phones with a
-short single-column list. Desktop labels use 38px rows; mobile rows preserve
-44px minimum targets. Icon/label pairs align left with consistent spacing.
-Phones show six primary actions (photos, files, image creation, research,
-study outline, more); less-used camera, library, writing, canvas and other
-commands live on a secondary page with Back. Desktop uses the same established
-command identity and keeps its denser common actions directly accessible.
-Projects retain their own product entry points. The desktop workspace uses
-its header control; on phones the workspace remains accessible under More. Templates never occupy primary chrome. A small
-number of functional glyphs carry restrained semantic tints; labels, focus,
-and selection remain neutral. No decorative icon tiles; do not use the
-withdrawn centered grid as a visual reference.
+square fills or accent-colored borders. The tools picker keeps its usual
+actions and anchor: a compact panel up to 416px on desktop and composer width
+on phones. All rows share a full-width hit area and matching icon alignment.
 
 ## Composition
 
 - **Chat.** Share one reading measure across the transcript and composer. The
-  empty first run centers the greeting and composer; enabled study shortcuts
-  may appear as quiet secondary text commands without recommendation cards. Align user messages to the end on the neutral
+  empty first run centers the greeting and composer without competing prompt or
+  recommendation chrome. Align user messages to the end on the neutral
   HeroUI default surface, and set assistant
   prose directly on the canvas. Keep inline figures,
   sources, documents and interactive results in their reading position.
@@ -100,11 +89,8 @@ withdrawn centered grid as a visual reference.
   attachment, model, dictation and send controls available as their state
   permits. The editor rests on its own row above the control row at every
   width; the card grows as the draft wraps rather than morphing between
-  layouts. This is a workflow layout, not a second component. The composer itself owns a subtle neutral frosted material,
-  with a solid fallback, one edge reflection and localized blur only when supported.
-  Real selected context and attachments appear in compact rows above the editor,
-  leaving the action rail stable at all widths. Pointer focus
-  adds no separate ring or border — the caret carries it — while keyboard focus keeps
+  layouts. This is a workflow layout, not a separate material. Pointer focus
+  draws no ring or border — the caret carries it — while keyboard focus keeps
   a neutral outline; reserve space for controls as it expands.
 - **Navigation.** Use one neutral rail/drawer tone. Make the current destination
   and primary action easy to identify. Keep secondary row actions available to
@@ -141,7 +127,7 @@ settles once as it opens without restarting while it fills. Figures, charts, sou
 interactive results settle once when ready, and a shape reserved for a result still arriving
 carries the same slow sweep as the figure placeholder. Running tool activity stays visibly
 alive: its glyph pulses and its title carries a sheen until the step settles, while the
-trace itself stays collapsed; only backend-declared public summaries or labeled published outlines may be disclosed, not raw provider reasoning. Hover action rows fade and rise into place rather than
+trace itself stays collapsed. Hover action rows fade and rise into place rather than
 popping in. A picked mode settles onto the composer as the draft slides aside for it, and
 the tools trigger takes the mode's glyph.
 Composer expansion uses named view transitions so its field and controls keep
@@ -162,8 +148,9 @@ assertions for role colors, visible controls, overflow, hit areas, focus and
 state preservation. Keep screenshot evidence out of Git.
 
 The [architecture index](docs/architecture/README.md) identifies archived design
-material. The [2027-01-01 research](docs/design/design-research.md) and
-[design-system implementation map](docs/design/design-system.md) supplement this
-contract with observed evidence and component ownership; other dated records
-are historical evidence, not competing specifications. The [frontend QA checklist](frontend-next/design-qa.md) records
+material. `docs/design/` is historical evidence only; it is not a competing
+current contract. The [frontend QA checklist](frontend-next/design-qa.md) records
 the current review criteria.
+
+## Composer refinement (owner review 2027-01-02)
+Preserve the existing product-wide visual system. The approved refinement is limited to the glass composer, attachments, model/effort selector and short, progressive tool menu. No permanent connected-app rail or idle starter prompt chips. Connected applications and prompt templates are reachable from More tools. Other views retain the mainline implementation.

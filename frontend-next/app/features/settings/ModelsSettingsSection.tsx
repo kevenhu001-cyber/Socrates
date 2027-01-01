@@ -96,91 +96,46 @@ function activeProviderSubtitle(
   return parts.join(' · ');
 }
 
-function ProviderManagementActions({
-  onEdit,
-  onDelete,
-}: Readonly<{
-  onEdit: () => void;
-  onDelete: () => void;
-}>) {
-  const t = useLanguage();
-  return (
-    <>
-      <ActionHint label={t({ en: 'Edit provider', zh: '编辑服务商' })}>
-        <IconButton
-          compact
-          label={t({ en: 'Edit provider', zh: '编辑服务商' })}
-          onClick={onEdit}
-        >
-          <PencilIcon size={16} />
-        </IconButton>
-      </ActionHint>
-      <ActionHint label={t({ en: 'Delete provider', zh: '删除服务商' })}>
-        <IconButton
-          compact
-          variant="danger-soft"
-          label={t({ en: 'Delete provider', zh: '删除服务商' })}
-          onClick={onDelete}
-        >
-          <TrashIcon size={16} />
-        </IconButton>
-      </ActionHint>
-    </>
-  );
-}
-
 function ActiveProviderSummary({
   activeProvider,
   presets,
   capabilities,
   pending,
   onUseBuiltIn,
-  onEdit,
-  onDelete,
 }: Readonly<{
   activeProvider: ApiKeyRow | null;
   presets: ReadonlyArray<ProviderPreset>;
   capabilities: string[];
   pending: boolean;
   onUseBuiltIn: () => void;
-  onEdit: (provider: ApiKeyRow) => void;
-  onDelete: (provider: ApiKeyRow) => void;
 }>) {
   const t = useLanguage();
   return (
     <div className={styles.providerRow} data-current>
-      <div className={styles.providerIdentity}>
-        <span className={styles.modelMark}>
-          <ProviderMark providerId={activeProvider?.providerId ?? null} size={20} />
-        </span>
-        <div className={styles.providerCopy}>
-          <div className={styles.providerTitle}>
-            <p className="text-sm truncate" style={{ fontWeight: 500 }}>
-              {activeProviderTitle(activeProvider, t)}
-            </p>
-            <span className={styles.statusTag} data-tone="selected">
-              {t({ en: 'Active', zh: '当前' })}
-            </span>
-          </div>
-          <p className="text-xs text-muted truncate">
-            {activeProviderSubtitle(activeProvider, presets, t)}
+      <span className={styles.modelMark}>
+        <ProviderMark providerId={activeProvider?.providerId ?? null} size={20} />
+      </span>
+      <div className={styles.providerCopy}>
+        <div className={styles.providerTitle}>
+          <p className="text-sm truncate" style={{ fontWeight: 500 }}>
+            {activeProviderTitle(activeProvider, t)}
           </p>
-          {capabilities.length > 0 && (
-            <span className={styles.providerMeta}>{capabilities.join(' · ')}</span>
-          )}
+          <span className={styles.statusTag} data-tone="success">
+            {t({ en: 'Active', zh: '当前' })}
+          </span>
         </div>
+        <p className="text-xs text-muted truncate">
+          {activeProviderSubtitle(activeProvider, presets, t)}
+        </p>
+        {capabilities.length > 0 && (
+          <span className={styles.providerMeta}>{capabilities.join(' · ')}</span>
+        )}
       </div>
       {activeProvider && (
-        <div className={['flex items-center', styles.providerActions].join(' ')} style={{ gap: 4 }}>
-          <HeroButton variant="ghost" size="sm" isPending={pending} onPress={onUseBuiltIn}>
-            {pending ? <HeroSpinner size="sm" color="current" /> : null}
-            {t({ en: 'Use built-in', zh: '切回内置' })}
-          </HeroButton>
-          <ProviderManagementActions
-            onEdit={() => onEdit(activeProvider)}
-            onDelete={() => onDelete(activeProvider)}
-          />
-        </div>
+        <HeroButton variant="ghost" size="sm" isPending={pending} onPress={onUseBuiltIn}>
+          {pending ? <HeroSpinner size="sm" color="current" /> : null}
+          {t({ en: 'Use built-in', zh: '切回内置' })}
+        </HeroButton>
       )}
     </div>
   );
@@ -205,29 +160,27 @@ function ProviderRow({
   const title = provider.label && provider.label !== 'Default' ? provider.label : provider.model;
   return (
     <div className={styles.providerRow}>
-      <div className={styles.providerIdentity}>
-        <span className={styles.modelMark}>
-          <ProviderMark providerId={provider.providerId} size={20} />
-        </span>
-        <div className={styles.providerCopy}>
-          <div className={styles.providerTitle}>
-            <p className="text-sm truncate" style={{ fontWeight: 500 }}>
-              {title}
-            </p>
-            {!provider.hasKey ? (
-              <span className={styles.providerFlag}>{t({ en: 'No key', zh: '无密钥' })}</span>
-            ) : null}
-          </div>
-          <p className="text-xs text-muted truncate">
-            {providerName(provider, presets, t)}
-            {provider.model ? ` · ${provider.model}` : ''}
+      <span className={styles.modelMark}>
+        <ProviderMark providerId={provider.providerId} size={20} />
+      </span>
+      <div className={styles.providerCopy}>
+        <div className={styles.providerTitle}>
+          <p className="text-sm truncate" style={{ fontWeight: 500 }}>
+            {title}
           </p>
-          <span className={styles.providerMeta}>
-            <KeyIcon size={12} />
-            {provider.keyHint || '—'}…
-            {capabilities.length ? ` · ${capabilities.join(' · ')}` : ''}
-          </span>
+          {!provider.hasKey ? (
+            <span className={styles.providerFlag}>{t({ en: 'No key', zh: '无密钥' })}</span>
+          ) : null}
         </div>
+        <p className="text-xs text-muted truncate">
+          {providerName(provider, presets, t)}
+          {provider.model ? ` · ${provider.model}` : ''}
+        </p>
+        <span className={styles.providerMeta}>
+          <KeyIcon size={12} />
+          {provider.keyHint || '—'}…
+          {capabilities.length ? ` · ${capabilities.join(' · ')}` : ''}
+        </span>
       </div>
       <div
         className={['flex items-center', styles.providerActions].filter(Boolean).join(' ')}
@@ -242,10 +195,25 @@ function ProviderRow({
             <CheckCircleIcon size={16} />
           </IconButton>
         </ActionHint>
-        <ProviderManagementActions
-          onEdit={() => onEdit(provider)}
-          onDelete={() => onDelete(provider)}
-        />
+        <ActionHint label={t({ en: 'Edit provider', zh: '编辑服务商' })}>
+          <IconButton
+            compact
+            label={t({ en: 'Edit provider', zh: '编辑服务商' })}
+            onClick={() => onEdit(provider)}
+          >
+            <PencilIcon size={16} />
+          </IconButton>
+        </ActionHint>
+        <ActionHint label={t({ en: 'Delete provider', zh: '删除服务商' })}>
+          <IconButton
+            compact
+            variant="danger-soft"
+            label={t({ en: 'Delete provider', zh: '删除服务商' })}
+            onClick={() => onDelete(provider)}
+          >
+            <TrashIcon size={16} />
+          </IconButton>
+        </ActionHint>
       </div>
     </div>
   );
@@ -291,7 +259,7 @@ function ImageVoiceSettings() {
         })}
       >
         {account.data ? (
-          <div className={styles.preferenceGroup} data-slot="settings-preference-group">
+          <div className={styles.modelCard} data-preferences>
             <PreferenceRow
               title={t(settingFields.imageModel.label)}
               htmlFor="settings-image-model"
@@ -435,11 +403,6 @@ export function ModelsSettingsSection() {
   const activeProvider = providers.find((provider) => provider.isActive) ?? null;
 
   const closeEditor = () => setEditor(null);
-  const editProvider = (provider: ApiKeyRow) => setEditor({ mode: 'edit', provider });
-  const confirmProviderDelete = (provider: ApiKeyRow) => {
-    setActionError(null);
-    setConfirmDelete(provider);
-  };
 
   const activate = (provider: ApiKeyRow) => {
     setActionError(null);
@@ -539,8 +502,6 @@ export function ModelsSettingsSection() {
               capabilities={activeCapabilities}
               pending={updateKey.isPending}
               onUseBuiltIn={useBuiltIn}
-              onEdit={editProvider}
-              onDelete={confirmProviderDelete}
             />
 
             {providers
@@ -552,8 +513,11 @@ export function ModelsSettingsSection() {
                   presets={presets}
                   capabilities={capabilityLabels(provider, null, t)}
                   onActivate={activate}
-                  onEdit={editProvider}
-                  onDelete={confirmProviderDelete}
+                  onEdit={(target) => setEditor({ mode: 'edit', provider: target })}
+                  onDelete={(target) => {
+                    setActionError(null);
+                    setConfirmDelete(target);
+                  }}
                 />
               ))}
 

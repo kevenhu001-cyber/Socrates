@@ -225,3 +225,6 @@ The owner approved B (paired horizontal rows) on desktop and A (classic single-c
 The official research review also identified objective UX defects beyond layout: the display preview rendered a dotted grid even while disabled, and active custom providers had lost direct Edit/Delete management. These use existing state and controls rather than an appearance-only redesign.
 
 **Owner follow-up, 2027-01-02:** remove the protruding context rail and all default study starters. The Flo reference remains useful for interaction continuity, but the product is now a single glass composer; apps move to More. No permanent suggestion chips or mode-specific example buttons.
+
+## Owner review: composer only
+The non-composer experiments (conversation, tools/activity display, sidebar, settings, global typography and other pages) were withdrawn at the owner’s direction. They are historical research, not shipped design. The approved composer remains. No production deployment.

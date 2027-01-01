@@ -512,9 +512,8 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
   await expect(page.getByText('The slope is')).toBeVisible();
   await expect(page.getByRole('button', { name: 'View activity' })).toHaveCount(0);
-  // This fixture has only a legacy answer-derived summary, not a reasoning interval.
-  // Actual public reasoning summaries are exercised separately below.
-  await expect(page.locator('[data-turn-summary]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Thinking summary' }).click();
+  await expect(page.getByText('Applied the power rule.')).toBeVisible();
   expect(wasSent()).toBe(true);
   await page.reload();
   await expect(page.getByText('The slope is')).toBeVisible();
@@ -752,14 +751,15 @@ test('library first use keeps direct upload visible across phone and desktop', a
     await page.goto('/library');
     const upload = page.getByRole('button', { name: 'Upload files' });
     await expect(upload).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Your library is ready' })).toBeVisible();
-    await expect(upload).toBeInViewport();
+    const card = page.locator('[data-slot="library-first-use-card"]');
     if (width < 768) {
       const create = await page.getByRole('button', { name: 'Create', exact: true }).boundingBox();
       expectTouchTarget(create);
       const title = await page.getByRole('heading', { name: 'Library', exact: true }).boundingBox();
       expect(Math.abs(title!.y + title!.height / 2 - create!.y - create!.height / 2)).toBeLessThan(1);
-      expectTouchTarget(await upload.boundingBox());
+      await expect(card).toBeVisible();
+      const box = await card.boundingBox();
+      expect(box!.height / box!.width).toBeCloseTo(5 / 7, 1);
     }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -816,32 +816,6 @@ test('learning dashboard shows empty learning states across narrow and desktop w
   expect(errors).toEqual([]);
 });
 
-test('agent key dialog renders scoped controls without exposing or creating a credential', async ({ page }) => {
-  await page.setViewportSize({ width: 393, height: 852 });
-  await fixture(page);
-  let creates = 0;
-  await page.route('**/api/v2/account/agent-keys', (route) => {
-    if (route.request().method() === 'POST') creates++;
-    return route.fulfill({ json: { keys: [] } });
-  });
-  await page.goto('/settings/permissions');
-  const opener = page.getByRole('button', { name: 'Create agent key' });
-  await opener.click();
-  const dialog = page.getByRole('dialog', { name: 'Create agent key' });
-  await expect(dialog).toBeVisible();
-  const scopes = dialog.getByRole('group', { name: 'Scopes' });
-  await expect(scopes).toBeVisible();
-  const first = scopes.getByRole('checkbox').first();
-  const wasChecked = await first.isChecked();
-  await first.press('Space');
-  if (wasChecked) await expect(first).not.toBeChecked();
-  else await expect(first).toBeChecked();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(opener).toBeFocused();
-  expect(creates).toBe(0);
-});
-
 test('mobile settings detail keeps preferences in a flat full-width list', async ({
   page,
 }, testInfo) => {
@@ -883,7 +857,7 @@ test('mobile settings detail keeps preferences in a flat full-width list', async
   expect(separator.lineHeight).toBe('1px');
   expect(separator.lineLeft).toBe(0);
   expect(separator.lineRight).toBe(0);
-  expect(separator.lineBackground).toBe(await cssVarColor(page, '--separator'));
+  expect(separator.lineBackground).toBe(await cssVarColor(page, '--border'));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -1198,8 +1172,7 @@ test('streaming keeps inspected work and completed math stable while prose grows
   const thinking = answer.locator('[data-turn-summary] [data-turn-disclosure-button]');
   await expect(thinking).toHaveAttribute('aria-expanded', 'false');
   await thinking.press('Enter');
-  await expect(answer.getByText('先统一距离和时间的单位，再核对计算结果。')).toBeVisible();
-  await expect(answer.getByText('正在核对示例中的单位。')).toHaveCount(0);
+  await expect(answer.getByText('正在核对示例中的单位。')).toBeVisible();
   await emit('prose');
   await expect(answer.locator('strong').last()).toHaveText('换算成千米');
   await expect(answer.locator('[data-typesetting]').first()).toBeVisible();
@@ -1447,16 +1420,7 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
     path: testInfo.outputPath('mobile-dark-navigation.png'),
     animations: 'disabled',
   });
-  const account = drawer.getByRole('button', { name: 'Account and preferences' });
-  await account.click();
-  const settings = page.getByRole('menuitem', { name: 'Settings', exact: true });
-  await expect(settings).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(settings).toBeHidden();
-  await expect(drawer).toBeVisible();
-  await expect(account).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(drawer).toBeHidden();
   await expect(openNav).toBeFocused();
   expect(errors).toEqual([]);
 });
@@ -1533,10 +1497,10 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   expect(mobileBubbleType).toBeGreaterThanOrEqual(1.375);
   expect(mobileBubbleType).toBeLessThanOrEqual(1.7);
   await expect(userBubble).toHaveCSS('max-width', '70%');
-  await expect(assistant.locator('p').first()).toHaveCSS('font-size', '16px');
-  await expect(assistant.locator('p').first()).toHaveCSS('line-height', '27.2px');
-  await expect(assistant.locator('h2').first()).toHaveCSS('font-size', '20px');
-  await expect(assistant.locator('h2').first()).toHaveCSS('line-height', '28px');
+  await expect(assistant.locator('p').first()).toHaveCSS('font-size', '17px');
+  await expect(assistant.locator('p').first()).toHaveCSS('line-height', '27.625px');
+  await expect(assistant.locator('h2').first()).toHaveCSS('font-size', '21px');
+  await expect(assistant.locator('h2').first()).toHaveCSS('line-height', '29px');
   const quote = assistant.locator('blockquote').first();
   await expect(quote).toHaveCSS('border-left-width', '0px');
   await expect(quote).toHaveCSS('color', await cssVarColor(page, '--foreground'));
@@ -1558,7 +1522,8 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   expectTouchTarget(await assistant.getByRole('button', { name: 'Copy table' }).boundingBox());
   for (const turn of [user, assistant]) {
     const copyBox = await turn.getByRole('button', { name: 'Copy message' }).boundingBox();
-    expectTouchTarget(copyBox);
+    expect(Math.round(copyBox!.width)).toBe(36);
+    expect(Math.round(copyBox!.height)).toBe(36);
   }
   const tableMetrics = await assistant
     .locator('[data-slot="markdown-table"]')
@@ -1587,8 +1552,8 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
     headerBackground: 'rgba(0, 0, 0, 0)',
     headerPosition: 'static',
     headerMinWidth: '128px',
-    fontSize: '15px',
-    lineHeight: '27px',
+    fontSize: '14px',
+    lineHeight: '26px',
     cellPadding: '10px 24px 10px 0px',
     cellBorder: `1px solid ${await cssVarColor(page, '--separator')}`,
   });
@@ -1787,7 +1752,7 @@ test('conversation prose and message actions use the production reading system',
   expect(await contrastRatio(page, bubbleFill, bubbleInk)).toBeGreaterThanOrEqual(4.5);
   await expect(bubble).toHaveCSS('border-radius', '22px');
   await expect(bubble).toHaveCSS('padding', '10px 16px');
-  await expect(bubble).toHaveCSS('font-size', '16px');
+  await expect(bubble).toHaveCSS('font-size', '17px');
   const bubbleType = await bubble.evaluate((element) => {
     const style = getComputedStyle(element);
     return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
@@ -1831,12 +1796,12 @@ test('conversation prose and message actions use the production reading system',
   ).__capturedClipboard?.plainText)).toBe('Show a markdown sample.');
   /* Prose and markdown surfaces. */
   const paragraph = assistant.locator('p').first();
-  await expect(paragraph).toHaveCSS('font-size', '16px');
-  await expect(paragraph).toHaveCSS('line-height', '27.2px');
+  await expect(paragraph).toHaveCSS('font-size', '17px');
+  await expect(paragraph).toHaveCSS('line-height', '27.625px');
   await expect(paragraph.locator('strong')).toHaveCSS('font-weight', '600');
   const heading = assistant.getByRole('heading', { name: 'Sample Heading' });
-  await expect(heading).toHaveCSS('font-size', '20px');
-  await expect(heading).toHaveCSS('line-height', '28px');
+  await expect(heading).toHaveCSS('font-size', '21px');
+  await expect(heading).toHaveCSS('line-height', '29px');
   await expect(heading).toHaveCSS('font-weight', '600');
   const inlineLink = paragraph.getByRole('link', { name: 'linked text' });
   await expect(inlineLink).toHaveCSS('color', await cssVarColor(page, '--accent-soft-foreground'));
@@ -1854,7 +1819,7 @@ test('conversation prose and message actions use the production reading system',
     await cssVarColor(page, '--fill'),
   );
   await expect(inlineCode).toHaveCSS('color', await cssVarColor(page, '--foreground'));
-  await expect(inlineCode).toHaveCSS('font-size', '14.72px');
+  await expect(inlineCode).toHaveCSS('font-size', '15.64px');
   await expect(inlineCode).toHaveCSS('line-height', '27px');
   await expect(inlineCode).toHaveCSS('font-weight', '400');
   await expect(inlineCode).toHaveCSS('padding', '1px 6px');
@@ -1943,9 +1908,9 @@ test('conversation prose and message actions use the production reading system',
   await expect(mathDisplay).toHaveCSS('padding', '16px 0px');
   await expect(mathDisplay).toHaveCSS('overflow-x', 'auto');
   await expect(mathDisplay).toHaveCSS('overflow-y', 'hidden');
-  await expect(mathDisplay).toHaveCSS('font-size', '16px');
-  await expect(mathDisplay).toHaveCSS('line-height', '27.2px');
-  await expect(mathDisplay.locator('.katex').first()).toHaveCSS('font-size', '19.36px');
+  await expect(mathDisplay).toHaveCSS('font-size', '17px');
+  await expect(mathDisplay).toHaveCSS('line-height', '27.625px');
+  await expect(mathDisplay.locator('.katex').first()).toHaveCSS('font-size', '20.57px');
   /* The horizontal rule is a 1px weak border with 28px of air on both sides. */
   const rule = assistant.locator('hr');
   await expect(rule).toHaveCSS('margin', '28px 0px');
@@ -1992,12 +1957,15 @@ test('conversation prose and message actions use the production reading system',
   await tableContainer.hover();
   await expect(tableActionPill).toHaveCSS('opacity', '1');
   await copyTable.click();
-  await expect.poll(() =>
-    page.evaluate(() =>
-      (window as unknown as { __capturedClipboard: { plainText: string } | null })
-        .__capturedClipboard?.plainText,
-    ),
-  ).toBe('| Name | Value |\n| --- | ---: |\n| Alice | 10.5% |');
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __capturedClipboard: { types: string[] } | null })
+            .__capturedClipboard?.types.length,
+      ),
+    )
+    .toBeGreaterThan(0);
   const copiedTable = await page.evaluate(
     () =>
       (window as unknown as {
@@ -2032,7 +2000,7 @@ test('conversation prose and message actions use the production reading system',
   const copyResponse = actions.getByRole('button', { name: 'Copy message' });
   const shareResponse = actions.getByRole('button', { name: 'Share conversation' });
   const replyMore = actions.getByRole('button', { name: 'More actions' });
-  await expect(actions.getByRole('button')).toHaveCount(6);
+  await expect(actions.getByRole('button')).toHaveCount(3);
   await expect(copyResponse).toHaveCSS('width', '32px');
   await expect(copyResponse).toHaveCSS('height', '32px');
   await expect(copyResponse).toHaveCSS('border-radius', '50%');
@@ -2043,8 +2011,8 @@ test('conversation prose and message actions use the production reading system',
   const actionCopyBox = await copyResponse.boundingBox();
   const shareResponseBox = await shareResponse.boundingBox();
   const replyMoreBox = await replyMore.boundingBox();
-  expect(shareResponseBox!.x - actionCopyBox!.x).toBeCloseTo(128, 0);
-  expect(replyMoreBox!.x - actionCopyBox!.x).toBeCloseTo(160, 0);
+  expect(shareResponseBox!.x - actionCopyBox!.x).toBeCloseTo(32, 0);
+  expect(replyMoreBox!.x - actionCopyBox!.x).toBeCloseTo(64, 0);
   await page.screenshot({
     path: testInfo.outputPath('transcript-dark.png'),
     animations: 'disabled',
@@ -2105,7 +2073,7 @@ test('provider-independent summaries preserve the source, formulas and independe
             rawText:
               '平均速度为 **5 米/秒**。\n\n把 3 千米换算成 3000 米，10 分钟换算成 600 秒。\n\n$$v=\\frac{3000}{600}=5\\,\\mathrm{m/s}$$',
             summary: '已完成分析',
-            reasoningContent: 'RAW_PROVIDER_THOUGHT_SENTINEL',
+            reasoningContent: outline,
             toolCalls: [
               {
                 id: 'speed',
@@ -2149,12 +2117,12 @@ test('provider-independent summaries preserve the source, formulas and independe
   );
   await page.goto('/chat/' + richId);
   const answer = page.locator('[data-message-id="answer"]');
-  const trigger = answer.getByRole('button', { name: /回答提纲/ });
+  const trigger = answer.getByRole('button', { name: '思考' });
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.press('Enter');
   const detail = answer.locator('[data-turn-summary]');
   await expect(detail.locator('.katex')).toBeVisible();
-  await expect(answer).not.toContainText('RAW_PROVIDER_THOUGHT_SENTINEL');
+  await expect(answer).not.toContainText('已完成分析');
   const code = answer.getByRole('button', { name: /已运行代码/ });
   await expect(code).toHaveAttribute('aria-expanded', 'false');
   await trigger.blur();
@@ -2246,62 +2214,58 @@ test('first reply follows overflow, pauses for reading and resumes at the bottom
   await expect.poll(gap).toBeLessThanOrEqual(2);
 });
 
-test('live thinking keeps raw provider scratch out and follows a public summary only at the bottom', async ({ page }, testInfo) => {
+test('long thinking follows new lines until the reader scrolls back', async ({ page }, testInfo) => {
   await fixture(page);
-  await page.addInitScript(() => {
+  const reasoning = '先看边界条件，再选择合适的方程。比较不同初始值下的解。'.repeat(24);
+  let chunks = 1;
+  await page.addInitScript((reasoning) => {
     const original = window.fetch.bind(window);
     window.fetch = (input, init) => {
       if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
       const encoder = new TextEncoder();
       return Promise.resolve(new Response(new ReadableStream({
         start(controller) {
-          let seq = 0;
-          let observations = 8;
-          const send = (activity: object) =>
-            controller.enqueue(encoder.encode(`event: turn_event\ndata: ${JSON.stringify({ version: 1, turnId: 'thinking-fixture', at: ++seq * 10, seq, type: 'activity.upsert', activity })}\n\n`));
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ reasoning: 'RAW_PROVIDER_THOUGHT_SENTINEL' })}\n\n`));
-          send({ id: 'reasoning', kind: 'reasoning', phase: 'running', startedAt: 10 });
           const append = () => {
-            const text = ['Compared the boundary conditions and verified the units.', ...Array.from({ length: observations++ }, (_, i) => 'Public check ' + (i + 1))].join('\n\n');
-            send({ id: 'public-summary', kind: 'reasoning_summary', phase: 'done', startedAt: 20, endedAt: 20, text });
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ reasoning })}\n\n`));
           };
-          window.addEventListener('public-summary', append);
+          append();
+          window.addEventListener('more-lines', append);
         },
       }), { headers: { 'content-type': 'text/event-stream' } }));
     };
-  });
+  }, reasoning);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Temporary chat' }).click();
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('如何解决偏微分方程？');
   await page.getByRole('button', { name: 'Send message' }).click();
-  const answer = page.locator('[data-author="assistant"]').last();
-  await expect(answer.getByText('Thinking', { exact: true })).toBeVisible();
-  await expect(answer.getByText('RAW_PROVIDER_THOUGHT_SENTINEL')).toHaveCount(0);
-  await page.evaluate(() => window.dispatchEvent(new Event('public-summary')));
-  await expect(answer.getByText('Compared the boundary conditions and verified the units.')).toBeVisible();
   const box = page.getByRole('region', { name: 'Thinking details' });
   await expect(box).toHaveAttribute('data-fade', 'top');
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(box).toHaveAttribute('data-fade', 'top');
-    await expect(answer.getByText('RAW_PROVIDER_THOUGHT_SENTINEL')).toHaveCount(0);
+    const bounds = (await box.boundingBox())!;
+    const answer = (await page.locator('[data-author="assistant"]').last().boundingBox())!;
+    expect(bounds.height).toBeLessThan(160);
+    expect(Math.abs(bounds.x + bounds.width - answer.x - answer.width)).toBeLessThanOrEqual(1);
     await box.press('Home');
     await expect(box).toHaveAttribute('data-fade', 'bottom');
-    const before = await box.evaluate(node => node.scrollHeight);
-    await page.evaluate(() => window.dispatchEvent(new Event('public-summary')));
-    await expect.poll(() => box.evaluate(node => node.scrollHeight)).toBeGreaterThan(before);
+    const before = await box.evaluate((node) => node.scrollHeight);
+    await page.evaluate(() => window.dispatchEvent(new Event('more-lines')));
+    chunks += 1;
+    await expect.poll(() => box.evaluate((node) => node.scrollHeight)).toBeGreaterThan(before);
     await expect(box).toHaveAttribute('data-fade', 'bottom');
     await box.press('PageDown');
     await expect(box).toHaveAttribute('data-fade', 'both');
-    await page.screenshot({ path: testInfo.outputPath(`thinking-public-${width}.png`) });
+    await page.screenshot({ path: testInfo.outputPath(`thinking-window-${width}.png`) });
     await box.press('End');
     await expect(box).toHaveAttribute('data-fade', 'top');
-    await page.evaluate(() => window.dispatchEvent(new Event('public-summary')));
-    await expect.poll(() => box.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThanOrEqual(2);
+    await page.evaluate(() => window.dispatchEvent(new Event('more-lines')));
+    chunks += 1;
+    await expect.poll(() => box.evaluate(node => node.textContent?.length)).toBe(reasoning.length * chunks);
+    await expect.poll(() => box.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThanOrEqual(1);
     await expect(box).toHaveAttribute('data-fade', 'top');
-    await expect(answer.getByText('RAW_PROVIDER_THOUGHT_SENTINEL')).toHaveCount(0);
   }
 });
 
@@ -2337,7 +2301,7 @@ test('settled thinking shows timing and discloses only the public summary', asyn
   const answer = page.getByText('A concise answer.', { exact: true });
   const summary = page.locator('[data-turn-summary]');
   const trigger = summary.getByRole('button', { name: 'Thought for 4.2s' });
-  const details = summary.getByText('Applied the power rule.');
+  const details = summary.getByText('Private provider scratch work.');
   await expect(answer).toBeVisible();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -2348,7 +2312,7 @@ test('settled thinking shows timing and discloses only the public summary', asyn
     await trigger.press('Enter');
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await expect(details).toBeVisible();
-    await expect(page.getByText('Private provider scratch work.')).toHaveCount(0);
+    await expect(page.getByText('Applied the power rule.')).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath(`thinking-summary-${width}.png`),
       animations: 'disabled',
@@ -2727,8 +2691,8 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     expect(skeletonStyle.delay).toBe('0.16s');
     for (const bar of skeletonStyle.bars) {
       expect(bar.name).toContain('recent-loading-shimmer');
-      expect(bar.duration).toBe('2.4s');
-      expect(bar.timing).toBe('cubic-bezier(0.4, 0, 0.2, 1)');
+      expect(bar.duration).toBe('3s');
+      expect(bar.timing).toBe('linear');
       expect(bar.delay).toBe('0s');
     }
     expect(
@@ -2759,7 +2723,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     // The network and typesetting waits share a single delayed reveal.
     await expect(page.locator('[data-test-history]')).toBeAttached();
     await expect(detailLoader).toHaveCount(0);
-    /* The link's pseudo-element paints the entire rounded row without an extra wrapper fill. */
+    /* The highlight and the rounded row live on the link itself, not its wrapper. */
     await expect(richLink).toHaveAttribute('aria-current', 'page');
     const linkStyle = await richLink.evaluate((element) => {
       const style = getComputedStyle(element);
@@ -2767,14 +2731,12 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
       return {
         radius: style.borderRadius,
         background: style.backgroundColor,
-        selectedFill: getComputedStyle(element, '::before').backgroundColor,
         rowBackground: row.backgroundColor,
       };
     });
-    /* Navigation uses the compact sidebar row radius. */
-    expect(linkStyle.radius).toBe('8px');
-    expect(linkStyle.background).toBe('rgba(0, 0, 0, 0)');
-    expect(linkStyle.selectedFill).not.toBe('rgba(0, 0, 0, 0)');
+    /* Navigation uses the shared control radius. */
+    expect(linkStyle.radius).toBe(`${await cssVarPixels(page, '--field-radius')}px`);
+    expect(linkStyle.background).not.toBe('rgba(0, 0, 0, 0)');
     expect(linkStyle.rowBackground).toBe('rgba(0, 0, 0, 0)');
 
     /* Phone: reduced motion keeps the skeleton static, still centered in the
@@ -4227,15 +4189,14 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   );
   await page.screenshot({ path: testInfo.outputPath('expanded.png') });
   await sources.click();
-  const fullSources = page.getByRole('dialog', { name: /\d+ (?:sources|个来源)/ });
-  const mdn = fullSources.getByRole('link', { name: 'MDN — developer.mozilla.org' });
+  const mdn = page.getByRole('link', { name: 'MDN — developer.mozilla.org' });
   await expect(mdn.getByText('MDN', { exact: true })).toBeVisible();
   await expect(mdn.getByText('developer.mozilla.org', { exact: true })).toBeVisible();
   await expect(mdn).toHaveAttribute('href', 'https://developer.mozilla.org/');
   expect((await mdn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(page.getByRole('link', { name: /Duplicate anchor|Invalid source/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Close sources' }).click();
-  await expect(fullSources).toBeHidden();
+  await expect(mdn).toBeHidden();
 
   /* Reload at the desktop width: switching the same message from the phone
      drawer to the anchored popover otherwise leaves the closing drawer mounted
@@ -4268,7 +4229,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
     /private failed attempt|private raw search error|Batch output|raw failure/,
   );
   await page.getByRole('button', { name: 'Close sources' }).click();
-  await expect(fullSources).toBeHidden();
+  await expect(mdn).toBeHidden();
   await expect(sources).toBeVisible();
   await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
@@ -4322,7 +4283,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await expect(answer.getByRole('button', { name: '查看活动记录' })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('drawer-zh.png'), animations: 'disabled' });
   await page.getByRole('button', { name: '关闭来源' }).click();
-  await expect(fullSources).toBeHidden();
+  await expect(mdn).toBeHidden();
   await expect(answer.locator('[data-activity-id]')).toHaveCount(0);
   await page.mouse.move(2, 400);
   await page.locator('[data-chat-viewport]').evaluate((element) => {
@@ -4457,7 +4418,7 @@ test('running commands keep inspected results open when a later command fails', 
   await composer.press('Enter');
   const answer = page.locator('[data-author="assistant"]').last();
   const toggle = answer.locator('[data-turn-disclosure-button]');
-  await expect(toggle).toHaveAccessibleName('正在执行命令 已结束 1/3 项');
+  await expect(toggle).toHaveAccessibleName('3 条命令 已结束 1/3 项');
   await toggle.click();
   const first = answer.getByRole('button', { name: /已运行命令 1\.2s/ });
   await expect(answer.getByRole('listitem')).toHaveCount(3);
@@ -4635,7 +4596,7 @@ test('grouped work keeps searches, image previews and command details inline', a
   });
   await page.setViewportSize({ width: 390, height: 844 });
   expectTouchTarget(await command.boundingBox());
-  await expect(answer.locator('[data-tool-run-trace]').getByRole('listitem')).toHaveCount(3);
+  await expect(answer.getByRole('listitem')).toHaveCount(3);
   await expect(answer.locator('[data-execution-panel]')).toHaveCount(0);
   expect(await answer.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
     1,
@@ -4814,9 +4775,6 @@ test('saved execution captions describe code and search without exposing code', 
   const group = trace.locator('[data-turn-disclosure-button]');
   await expect(group).toContainText('Used 2 tools');
   await expect(group).not.toContainText('根据远近地点距离计算轨道离心率');
-  await expect(page.locator('[aria-busy]').filter({ has: page.locator('[data-chat-viewport]') }).last()).toHaveAttribute('aria-busy', 'false');
-  await group.focus();
-  await expect(group).toBeFocused();
   await group.press('Enter');
   await expect(trace.getByRole('listitem').last()).toContainText('核对月球轨道参数');
   await expect(trace.getByRole('listitem').first()).toContainText('根据远近地点距离计算轨道离心率');
@@ -5186,7 +5144,7 @@ test('verified source appears beside its claim, while unmatched links stay in So
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(cite).toBeVisible();
-  await expect(sourceMenu.getByText('All 2', { exact: true })).toBeVisible();
+  await expect(sourceMenu.getByText('2', { exact: true })).toBeVisible();
   await expect(sourceMenu.getByText('2 sources', { exact: true })).toBeHidden();
   expect((await sourceMenu.boundingBox())!.height).toBeCloseTo(44, 0);
   await sourceMenu.click();
@@ -5263,7 +5221,7 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
   );
   await expect(done.getByRole('button', { name: /Found 1 source|View activity/ })).toHaveCount(0);
   await sources.click();
-  await expect(page.getByRole('dialog', { name: '1 source' }).getByRole('link', { name: /Lunar geology reference/ })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toHaveAttribute(
     'href',
     'https://example.org/moon',
   );
@@ -5275,13 +5233,11 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
     0,
   );
   const stoppedSources = stopped.getByRole('button', { name: '1 source' });
-  // A real reader scrolls to the next reply before clicking its source control.
-  await stoppedSources.scrollIntoViewIfNeeded();
   await stoppedSources.click();
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
   await expect(stoppedSources).toHaveAttribute('aria-expanded', 'true');
   // The previous popover exits through a transition. Only the stopped result should remain.
-  const reference = page.getByRole('dialog', { name: '1 source' }).getByRole('link', { name: /Lunar geology reference/ });
+  const reference = page.getByRole('link', { name: /Lunar geology reference/ });
   await expect(reference).toHaveCount(1);
   await expect(reference).toBeVisible();
   await expect(reference).toHaveAttribute('href', 'https://example.org/moon');
@@ -5403,11 +5359,11 @@ test('sources open on the first click after search progress disappears', async (
   const activity = reply.locator('[data-activity-id]');
   await expect(activity).toHaveText('Find studies of lunar rock formations');
   await expect(reply.getByText('In progress', { exact: true })).toBeVisible();
-  /* Only the status glyph pulses; the current activity title stays steady. */
-  await expect(activity.locator('bdi')).toHaveCSS('animation-name', 'none');
-  const runningGlyph = reply.locator('[data-state="running"] > svg').first();
-  await expect(runningGlyph).not.toHaveCSS('animation-name', 'none');
-  await expect(runningGlyph).toHaveCSS('animation-duration', '1.8s');
+  /* A running step stays visibly alive: its title carries the sheen until it
+     settles. CSS modules scope the keyframe name, so assert the running
+     animation by its cadence. */
+  await expect(activity.locator('bdi')).not.toHaveCSS('animation-name', 'none');
+  await expect(activity.locator('bdi')).toHaveCSS('animation-duration', '1.8s');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-finish-focused-search')));
   await expect(reply.locator('[data-activity-id]')).toHaveCount(0);
   await expect(reply.locator('[data-tool-run-trace]')).toContainText(
@@ -5416,9 +5372,9 @@ test('sources open on the first click after search progress disappears', async (
   const sources = reply.getByRole('button', { name: '1 source' });
   await sources.click();
   await expect(sources).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('dialog', { name: '1 source' }).getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
   await sources.press('Tab');
-  await expect(page.getByRole('dialog', { name: '1 source' }).getByRole('link', { name: /Lunar geology reference/ })).toBeFocused();
+  await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(sources).toBeFocused();
   await sources.press('Enter');
@@ -5523,8 +5479,7 @@ test('chat header and settled actions stay aligned through quick changes', async
   await expect(bottom.getByRole('button', { name: 'Copy message' })).toBeVisible();
   const moreAction = bottom.getByRole('button', { name: 'More actions' });
   /* Touch rows surface the rating and retry controls directly. */
-  await expect(bottom.getByRole('button')).toHaveCount(6);
-  await expect(assistant.locator('[data-source-preview]').getByRole('button', { name: '3 sources' })).toHaveCount(1);
+  await expect(bottom.getByRole('button')).toHaveCount(7);
   await expect(bottom.getByRole('button', { name: 'Feedback' })).toHaveCount(0);
   const shareAction = bottom.getByRole('button', { name: 'Share conversation' });
   await expect(shareAction).toBeVisible();
@@ -5534,7 +5489,8 @@ test('chat header and settled actions stay aligned through quick changes', async
   await expect(bottom.getByRole('button', { name: 'Regenerate', exact: true })).toBeVisible();
   for (const button of await bottom.getByRole('button').all()) {
     const bounds = (await button.boundingBox())!;
-    expectTouchTarget(bounds);
+    expect(bounds.width).toBeCloseTo(36, 0);
+    expect(bounds.height).toBeCloseTo(36, 0);
   }
   await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
@@ -6105,15 +6061,14 @@ test('desktop tools align to the field and settings previews change the theme', 
     .poll(async () => Math.abs((await menu.boundingBox())!.x - fieldBox!.x))
     .toBeLessThanOrEqual(2);
   const menuBox = await menu.boundingBox();
-  /* The owner-approved compact menu sits just outside the composer. */
-  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 440))).toBeLessThanOrEqual(2);
-  expect(Math.abs(menuBox!.y - fieldBox!.y - fieldBox!.height - 6)).toBeLessThanOrEqual(2);
+  /* Desktop uses a compact panel anchored to the field's left edge. */
+  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 416))).toBeLessThanOrEqual(2);
+  expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
   /* The bounded panel scrolls internally instead of covering the page. */
-  expect(menuBox!.height).toBeGreaterThan(100);
-  expect(menuBox!.height).toBeLessThanOrEqual(250);
+  expect(menuBox!.height).toBeGreaterThan(240);
+  expect(menuBox!.height).toBeLessThanOrEqual(400);
   const overlay = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
-  await expect(overlay).toHaveCSS('background-image', /linear-gradient/);
-  await expect(overlay).toHaveCSS('backdrop-filter', /blur/);
+  await expect(overlay).toHaveCSS('background-color', await cssVarColor(page, '--overlay'));
   await expect(overlay).not.toHaveCSS('box-shadow', 'none');
   expect(Math.round((await page.locator('nav').first().boundingBox())!.width)).toBe(
     await cssVarPixels(page, '--sc-rail-width'),
@@ -6124,23 +6079,22 @@ test('desktop tools align to the field and settings previews change the theme', 
   await expect(library).toBeVisible();
   const uploadBox = await upload.boundingBox();
   const libraryBox = await library.boundingBox();
-  expect(Math.abs(uploadBox!.y - libraryBox!.y)).toBeLessThanOrEqual(2);
-  expect(uploadBox!.height).toBeGreaterThanOrEqual(36);
+  expect(Math.abs(uploadBox!.x - libraryBox!.x)).toBeLessThanOrEqual(2);
   expect(uploadBox!.height).toBeLessThanOrEqual(44);
   expect(Math.abs(uploadBox!.height - libraryBox!.height)).toBeLessThanOrEqual(1);
-  expect(libraryBox!.x).toBeGreaterThan(uploadBox!.x);
-  await expect(upload).toHaveCSS('font-size', '14px');
+  expect(libraryBox!.y).toBeGreaterThan(uploadBox!.y);
+  await expect(upload).toHaveCSS('font-size', '15px');
   const uploadPadding = await upload.evaluate((element) =>
     parseFloat(getComputedStyle(element).paddingLeft),
   );
   expect(uploadPadding).toBeGreaterThanOrEqual(6);
   expect(uploadPadding).toBeLessThanOrEqual(12);
-  /* The compact command grid preserves labels without redundant descriptions. */
+  /* Rows carry their inline description at rest like the reference panel. */
   const research = page.getByRole('menuitemradio', { name: /Deep research/ });
   const researchHint = research.getByText('Get a detailed report', { exact: true });
-  await expect(researchHint).toBeHidden();
+  await expect(researchHint).toBeVisible();
   await research.focus();
-  await expect(researchHint).toBeHidden();
+  await expect(researchHint).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('desktop-tools-home.png'),
     animations: 'disabled',
@@ -6160,7 +6114,7 @@ test('desktop tools align to the field and settings previews change the theme', 
     .toBeLessThanOrEqual(2);
   const dockedMenuBox = await dockedMenu.boundingBox();
   expect(
-    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 440)),
+    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 416)),
   ).toBeLessThanOrEqual(2);
   expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
   await page.screenshot({
@@ -6174,21 +6128,19 @@ test('desktop tools align to the field and settings previews change the theme', 
   await expect(effortGroup(page)).toBeVisible();
   await expect(effortLevel(page, 'Auto')).toBeFocused();
   const sliderPanel = page.locator('[data-composer-popup][data-view="effort"]');
-  await expect.poll(async () => {
-    const bounds = await sliderPanel.boundingBox();
-    const field = await dockedField.boundingBox();
-    return bounds!.y + bounds!.height - field!.y;
-  }).toBeLessThanOrEqual(1);
+  const sliderBox = await sliderPanel.boundingBox();
+  expect(sliderBox!.y + sliderBox!.height).toBeLessThanOrEqual(
+    (await dockedField.boundingBox())!.y + 1,
+  );
   await page.keyboard.press('ArrowRight');
   await expect(effortLevel(page, 'Fast')).toBeChecked();
   await page.getByRole('button', { name: 'Model selection: Beagle', exact: true }).click();
   const modelGroup = page.getByRole('group', { name: 'Model selection' });
   await expect(modelGroup).toBeVisible();
-  await expect.poll(async () => {
-    const bounds = await modelGroup.boundingBox();
-    const field = await dockedField.boundingBox();
-    return bounds!.y + bounds!.height - field!.y;
-  }).toBeLessThanOrEqual(1);
+  const modelBox = await modelGroup.boundingBox();
+  expect(modelBox!.y + modelBox!.height).toBeLessThanOrEqual(
+    (await dockedField.boundingBox())!.y + 1,
+  );
   await page.screenshot({
     path: testInfo.outputPath('desktop-docked-model.png'),
     animations: 'disabled',
@@ -6206,11 +6158,11 @@ test('desktop tools align to the field and settings previews change the theme', 
   await dark.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(dark).toHaveAttribute('data-selected', 'true');
-  await expect(dark.locator('[data-preview="dark"]')).toHaveCSS('outline-style', 'none');
+  await expect(dark.locator('[data-preview="dark"]')).toHaveCSS('outline-width', '2px');
   await light.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(light).toHaveAttribute('data-selected', 'true');
-  await expect(light.locator('[data-preview="light"]')).toHaveCSS('outline-style', 'none');
+  await expect(light.locator('[data-preview="light"]')).toHaveCSS('outline-width', '2px');
   await page.screenshot({
     path: testInfo.outputPath('settings-general-preview.png'),
     animations: 'disabled',
@@ -6266,7 +6218,7 @@ test.describe('mobile sidebar account', () => {
     ).toBe(true);
     await page.getByRole('button', { name: 'Open navigation' }).tap();
     const drawer = page.getByRole('dialog', { name: 'Navigation' });
-    await expect(drawer.getByRole('link', { name: 'More', exact: true })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'More', exact: true })).toBeVisible();
     const account = drawer.getByRole('button', { name: 'Account and preferences' });
     await expect(account).toContainText('Alexandra Chen');
     expect(await drawer.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
@@ -6341,11 +6293,6 @@ test('sidebar keeps project previews aligned and expands older chats', async ({
   );
   await expect(rail.getByText('暂无聊天')).toHaveCount(0);
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  const collapseFolder = rail.getByRole('button', { name: '收起项目对话: Socrates' });
-  await collapseFolder.click();
-  await expect(active).toBeHidden();
-  await rail.getByRole('button', { name: '展开项目对话: Socrates' }).click();
-  await expect(active).toBeVisible();
   await expect(rail.getByText(titles[5])).toHaveCount(0);
   const x = (row: Locator) =>
     row.locator('span[title]').evaluate((span) => span.getBoundingClientRect().left);
@@ -6398,7 +6345,7 @@ test('sidebar keeps project previews aligned and expands older chats', async ({
     path: testInfo.outputPath('sidebar-narrow.png'),
     animations: 'disabled',
   });
-  await rail.getByRole('button', { name: '关闭导航' }).click();
+  await rail.getByRole('button', { name: '收起侧边栏' }).click();
   await expect(rail).toBeHidden();
 });
 
@@ -7867,7 +7814,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   );
   await page.goto(`/chat/${richId}`);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '16px');
+  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '17px');
   await expect(page.getByText('Between the two surfaces.')).toBeVisible();
   await expect(page.getByText('After the interactive widget.')).toBeVisible();
   await expect(page.getByText('The sui alias renders the same live surface.')).toBeVisible();
@@ -10180,8 +10127,7 @@ test('execution files preview from live and saved code tool output', async ({ pa
   const source = page.locator('[data-execution-panel] [data-slot="code-block-content"]');
   await expect(source).toHaveCount(1);
   await expect(source).toHaveText('print(1)');
-  await expect(page.locator('[data-execution-panel]').getByText('First output', { exact: true })).toBeVisible();
-  await expect(page.locator('[data-execution-panel]').getByText('One warning', { exact: true })).toBeVisible();
+  await expect(page.getByText('First output One warning', { exact: true })).toHaveCount(1);
   await execution.click();
   await expect(source).toBeHidden();
   await expect(files).toContainText('report.html');
@@ -10534,7 +10480,7 @@ test('shared appearance and chat controls adapt across desktop and phone', async
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByRole('menuitem', { name: 'Photos' })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toHaveCount(0);
   const menuPanel = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
   await expect
@@ -10548,14 +10494,12 @@ test('shared appearance and chat controls adapt across desktop and phone', async
         bounds.x >= 0 &&
         bounds.x + bounds.width <= viewportWidth &&
         Math.abs(bounds.x - composerBounds.x) < 1 &&
-        Math.abs(bounds.width - Math.min(composerBounds.width, 296)) < 2 &&
-        bounds.height <= 292,
+        Math.abs(bounds.width - composerBounds.width) < 1 &&
+        bounds.height <= 432,
       );
     })
     .toBe(true);
   await page.screenshot({ path: testInfo.outputPath('tools-phone.png'), animations: 'disabled' });
-  await menu.getByRole('menuitem', { name: 'More tools', exact: true }).click();
-  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
 
@@ -12293,9 +12237,7 @@ test('surface walkthrough', async ({ page }, testInfo) => {
           exact: true,
         });
         await expect(heading).toBeVisible();
-        const size = await heading.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
-        expect(size).toBeGreaterThanOrEqual(24);
-        expect(size).toBeLessThanOrEqual(26);
+        await expect(heading).toHaveCSS('font-size', '25px');
       }
 
       expect(
@@ -12527,7 +12469,7 @@ test('projects index aligns directory actions and starts project chats', async (
   await expect(page.getByRole('button', { name: 'Create project' })).toBeVisible();
   const mobileCreate = await page.getByRole('button', { name: 'Create project' }).boundingBox();
   expectTouchTarget(mobileCreate);
-  expect(390 - mobileCreate!.x - mobileCreate!.width).toBeCloseTo(await cssVarPixels(page, '--sc-view-gutter'), 0);
+  expect(390 - mobileCreate!.x - mobileCreate!.width).toBeCloseTo(20, 0);
   await expect(page.getByText('1w', { exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Start new chat in Research' })).toBeHidden();
 });
@@ -13071,10 +13013,7 @@ test('inline exploration keeps controls, focus and live chart through commit', a
   await surface.getByRole('radio', { name: '图表', exact: true }).click();
   await expect(plot).toBeVisible();
   expect(await plot.evaluate((element, prev) => element === prev, original)).toBe(true);
-  await expect(surface.getByRole('button', { name: '重置交互结果' })).toHaveCount(0);
-  await surface.getByRole('radio', { name: '75%' }).click();
-  await exact.fill('10');
-  await exact.press('Enter');
+  await surface.getByRole('button', { name: '重置交互结果' }).click();
   await expect(followUp).toHaveCount(0);
   await expect(exact).toHaveValue('10');
   await expect(plot).toContainText('2.37');
@@ -13088,10 +13027,11 @@ test('inline exploration keeps controls, focus and live chart through commit', a
   await page.mouse.up();
   await expect(exact).toHaveValue('20');
   await expect(plot).toContainText('4.75');
-  await exact.fill('10');
-  await exact.press('Enter');
+  await surface.getByRole('button', { name: '重置交互结果' }).click();
   await expect(plot).toContainText('2.37');
-  await expect(surface.getByRole('button', { name: '展开交互结果' })).toHaveCount(0);
+  await surface.getByRole('button', { name: '展开交互结果' }).click();
+  await expect(surface.getByRole('button', { name: '收起交互结果' })).toBeVisible();
+  await surface.getByRole('button', { name: '收起交互结果' }).click();
   expect(await plot.evaluate((element, prev) => element === prev, original)).toBe(true);
   await page.mouse.move(0, 0);
   for (const width of [1280, 390, 320]) {
@@ -13159,7 +13099,7 @@ test('inline exploration keeps controls, focus and live chart through commit', a
   expect(errors).toEqual([]);
 });
 
-test('reply action strip offers one regenerate action and invokes the current turn', async ({ page }) => {
+test('reply overflow offers one regenerate action and invokes the current turn', async ({ page }) => {
   const { errors } = await fixture(page);
   let requests = 0;
   await page.route('**/api/v2/chat/stream', (route) => {
@@ -13171,12 +13111,10 @@ test('reply action strip offers one regenerate action and invokes the current tu
   });
   await page.goto(`/chat/${richId}`);
   const more = page.locator('[data-author="assistant"]').last().getByRole('button', { name: 'More actions' });
-  const regenerate = page.locator('[data-author="assistant"]').last().getByRole('button', { name: 'Regenerate', exact: true });
-  await expect(regenerate).toHaveCount(1);
   await more.click();
   const menu = page.getByRole('menu', { name: 'More actions' });
-  await expect(menu.getByRole('menuitem', { name: 'Regenerate', exact: true })).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  const regenerate = menu.getByRole('menuitem', { name: 'Regenerate', exact: true });
+  await expect(regenerate).toHaveCount(1);
   await regenerate.click();
   await expect.poll(() => requests).toBe(1);
   expect(errors).toEqual([]);
@@ -13224,58 +13162,4 @@ test.describe('phone header touch targets', () => {
       }
     }
   });
-});
-
-test('display preview honestly follows the canvas grid preference', async ({ page }) => {
-  await fixture(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/settings/display');
-  const preview = page.getByText('Reading preview', { exact: true }).locator('..');
-  const grid = page.getByRole('switch', { name: 'Show grid' });
-  await expect(grid).not.toBeChecked();
-  await expect(preview).toHaveCSS('background-image', 'none');
-  await page.locator('label[for="settings-grid"]').click();
-  await expect(grid).toBeChecked();
-  await expect(preview).toHaveCSS('background-image', /radial-gradient/);
-  await expect(page.locator('html')).toHaveAttribute('data-show-grid', 'true');
-  await page.locator('label[for="settings-grid"]').click();
-  await expect(preview).toHaveCSS('background-image', 'none');
-  await expect(page.locator('html')).toHaveAttribute('data-show-grid', 'false');
-});
-
-test('active provider can be edited or deleted without switching models first', async ({ page }) => {
-  await fixture(page);
-  await page.setViewportSize({ width: 360, height: 800 });
-  const provider = {
-    id: 'active-fixture', label: 'Study model', url: 'https://api.openai.com/v1',
-    model: 'study-test', keyHint: 'demo', isActive: true, isBuiltIn: false,
-    isMultimodal: true, instantEncoding: null, hasKey: true, createdAt: '2026-12-01T00:00:00Z',
-    providerId: 'openai', capabilities: { isReasoning: false, supportsInstant: true, supportsEffort: false },
-  };
-  let mutations = 0;
-  await page.route('**/api/v2/api-keys', (route) => route.fulfill({
-    json: { providers: [provider, { ...provider, id: 'other-fixture', label: 'Other model', isActive: false }],
-      presets: [{ id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1' }], builtInCapabilities: null },
-  }));
-  await page.route('**/api/v2/api-keys/**', (route) => {
-    mutations++;
-    return route.fulfill({ json: { ok: true } });
-  });
-  await page.goto('/settings/models');
-  const active = page.locator('[data-current]').filter({ hasText: 'Study model' });
-  await expect(active).toBeVisible();
-  await expect(active.locator('[data-tone="selected"]')).toHaveText('Active');
-  await active.getByRole('button', { name: 'Edit provider', exact: true }).click();
-  const editor = page.getByRole('dialog', { name: 'Edit model provider' });
-  await expect(editor).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(editor).toBeHidden();
-  await active.getByRole('button', { name: 'Delete provider', exact: true }).click();
-  const confirm = page.getByRole('dialog', { name: 'Delete provider?' });
-  await expect(confirm).toBeVisible();
-  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(confirm).toBeHidden();
-  expect(mutations).toBe(0);
-  await expect(active).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

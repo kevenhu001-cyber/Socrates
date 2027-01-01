@@ -219,10 +219,12 @@ function MintAgentKeyModal({
                   key={scope.value}
                   value={scope.value}
                   label={
-                    <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className="text-sm">{t(scope.label)}</span>
-                      <span className="text-xs text-muted">{t(scope.description)}</span>
-                    </span>
+                    <div>
+                      <Typography.Paragraph size="sm">{t(scope.label)}</Typography.Paragraph>
+                      <Typography.Paragraph size="xs" color="muted">
+                        {t(scope.description)}
+                      </Typography.Paragraph>
+                    </div>
                   }
                 />
               ))}

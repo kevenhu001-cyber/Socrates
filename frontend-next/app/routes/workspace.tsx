@@ -350,6 +350,7 @@ function WorkspaceNavigationShell({
       size="min(80vw, 20rem)"
       contentStyle={{ backgroundColor: 'var(--background)' }}
       withCloseButton={false}
+      closeOnEscape={false}
       data-workspace-drawer
       aria-label={navLabel}
       classNames={{
@@ -410,8 +411,9 @@ function useAccountColorScheme(
   }, [accountTheme, setColorScheme]);
 }
 
-// A portalled menu, dialog, or search sheet owns its own shortcuts.
-// The mobile Drawer itself handles Escape and focus return.
+// Native keydown reaches Mantine's window capture listener before an inline
+// editor can cancel Escape. Handle the drawer at bubble time instead; a
+// portalled menu, dialog, or search sheet consumes only its own shortcut.
 function ownsWorkspaceShortcut(event: globalThis.KeyboardEvent) {
   return (
     !event.defaultPrevented &&
@@ -449,6 +451,15 @@ function useWorkspaceHotkeys({
 }>) {
   useHotkeys(
     [
+      [
+        'Escape',
+        (event) => {
+          if (!mobile || !drawerOpened || !ownsWorkspaceShortcut(event)) return;
+          event.preventDefault();
+          close();
+        },
+        { preventDefault: false },
+      ],
       [
         'mod+,',
         (event) => {
@@ -834,7 +845,6 @@ function Navigation({
     <button
       type="button"
       className={styles.navLink}
-      data-rail-search
       onClick={onOpenSearch}
       aria-label={search}
       aria-keyshortcuts="Control+K Meta+K"
@@ -1003,6 +1013,22 @@ function Navigation({
         <span>Socrates</span>
       </NavLink>
       <div className={styles.navHeaderActions}>
+        {!collapsed && (
+          <ActionHint label={searchHint} side="bottom">
+            <SdkButton
+              variant="ghost"
+              isIconOnly
+              size="md"
+              className={styles.chromeButton}
+              onClick={onOpenSearch}
+              aria-label={search}
+              aria-keyshortcuts="Control+K Meta+K"
+              render={(attributes) => <button {...attributes} title={searchHint} />}
+            >
+              <SearchIcon size={20} />
+            </SdkButton>
+          </ActionHint>
+        )}
         <ActionHint label={railToggleHint} side="bottom">
           <SdkButton
             variant="ghost"
@@ -1030,7 +1056,12 @@ function Navigation({
         {header}
         <div className={styles.navScroll}>
           <nav className={styles.phoneDirectory} aria-label={t({ en: 'Sections', zh: '栏目' })}>
-            <p className={styles.navGroupLabel}>{t({ en: 'Workspace', zh: '工作空间' })}</p>
+            <NavLink to="/" end className={styles.newChat} onClick={onNavigate}>
+              <span className={styles.navRowBody}>
+                <NewChatIcon />
+                <span>{newChat}</span>
+              </span>
+            </NavLink>
             {primaryNavigation.map(({ path, title, Icon }) => (
               <NavLink
                 key={path}
@@ -1057,17 +1088,6 @@ function Navigation({
             <RecentConversations user={account?.id ?? ''} close={onNavigate} mobile />
           )}
         </div>
-        <div className={styles.phoneCommandDock}>
-          <NavLink to="/" end className={styles.newChat} onClick={onNavigate}>
-            <NewChatIcon size={18} />
-            <span>{newChat}</span>
-          </NavLink>
-          <ActionHint label={searchHint}>
-            <IconButton label={search} onClick={onOpenSearch} className={styles.dockSearch}>
-              <SearchIcon size={20} />
-            </IconButton>
-          </ActionHint>
-        </div>
         <div className={styles.navFooter}>
           <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
         </div>
@@ -1083,7 +1103,6 @@ function Navigation({
     >
       {header}
       <div className={styles.navRows}>
-        <div className={styles.railCommands}>
         {rowTip(
           newChatHint,
           <NavLink
@@ -1101,9 +1120,7 @@ function Navigation({
             </span>
           </NavLink>,
         )}
-        {searchRow}
-        </div>
-        {!collapsed && <p className={styles.navGroupLabel}>{t({ en: 'Workspace', zh: '工作空间' })}</p>}
+        {collapsed && searchRow}
         {!collapsed && directoryRows}
         {collapsed && account && (
           <Popover
@@ -1919,8 +1936,6 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
   const projects = useQuery(sidebarProjects(user));
   // Folders and Recent share the same paginated history.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const [collapsedFolders, setCollapsedFolders] = useState<ReadonlySet<string>>(new Set());
-  const folderIdPrefix = useId();
   const location = useLocation();
   const sessions = useInfiniteQuery({ ...recentSessions(user), enabled: Boolean(user) });
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
@@ -2012,8 +2027,6 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
       {ordered.map((project) => {
         const chats = rows.filter((row) => row.projectId === project.id);
         const open = expanded.has(project.id);
-        const folderClosed = collapsedFolders.has(project.id);
-        const folderContentId = folderIdPrefix + '-folder-' + project.id;
         const preview = chats.slice(0, projectPreviewLimit);
         // Keep a selected older chat visible even after collapsing its folder.
         const active = chats.find((row) => sessionHref(row) === location.pathname);
@@ -2043,8 +2056,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
               moveToProject({ sessionId, projectId: project.id });
             }}
           >
-            <div className={styles.projectFolderRow} data-contained-current={folderClosed && Boolean(active) || undefined}>
-              <NavLink
+            <NavLink
               className={styles.recentLink}
               to={`/projects/${encodeURIComponent(project.id)}`}
               prefetch="intent"
@@ -2076,30 +2088,9 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
               <span title={project.name} className={styles.recentTitle}>
                 {project.name}
               </span>
-              </NavLink>
-              {chats.length > 0 && (
-                <button
-                  type="button"
-                  className={styles.projectDisclosure}
-                  aria-label={t({
-                    en: folderClosed ? 'Expand project chats' : 'Collapse project chats',
-                    zh: folderClosed ? '展开项目对话' : '收起项目对话',
-                  }) + ': ' + project.name}
-                  aria-expanded={!folderClosed}
-                  aria-controls={folderContentId}
-                  onClick={() => setCollapsedFolders((previous) => {
-                    const next = new Set(previous);
-                    if (next.has(project.id)) next.delete(project.id);
-                    else next.add(project.id);
-                    return next;
-                  })}
-                >
-                  <DisclosureChevronIcon size={14} aria-hidden />
-                </button>
-              )}
-            </div>
+            </NavLink>
             {chats.length > 0 ? (
-              <div id={folderContentId} className={styles.projectChats} hidden={folderClosed}>
+              <div className={styles.projectChats}>
                 {(open ? chats : preview).map((row) => (
                   <NavLink
                     key={row.id}
@@ -2313,8 +2304,7 @@ function RecentConversations({
     (projects.data?.projects ?? []).map((project) => [project.id, project.name]),
   );
   const today = calendarDay(new Date());
-  const limitedOnPhone = mobile && !byProject;
-  const groups = groupRecentRows(limitedOnPhone ? visible.slice(0, recentLimit) : visible, byProject, today);
+  const groups = groupRecentRows(visible, byProject, today);
   const groupOrder = recentGroupOrder(byProject, groups);
   const groupLabel = (key: string) => {
     if (!byProject || key === 'pinned') return t(recentLabels[key as RecentGroup]);
@@ -2388,7 +2378,11 @@ function RecentConversations({
           {t({ en: 'Retry project names', zh: '重新加载项目名称' })}
         </HeroButton>
       )}
-      {groupOrder.map((group) => {
+      {flatList
+        ? visible
+            .slice(0, recentLimit)
+            .map((row) => <RecentLink key={row.id} row={row} user={user} close={close} mobile />)
+        : groupOrder.map((group) => {
             const items = groups.get(group);
             if (!items?.length) return null;
             return (

@@ -77,7 +77,7 @@
   background: transparent;
   color: var(--foreground);
   font: inherit;
-  font-size: var(--text-base);
+  font-size: 1.0625rem;
 }
 
 .findInput::placeholder {
@@ -174,7 +174,7 @@
 .assistantMessage {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: var(--text-base);
+  font-size: 1.0625rem;
 }
 
 .userMessage {
@@ -186,6 +186,7 @@
   border-radius: 22px;
   background: var(--default);
   color: var(--default-foreground);
+  font-size: 1.0625rem;
   white-space: pre-wrap;
 }
 
@@ -234,7 +235,7 @@
 
 .assistantMessage {
   color: var(--foreground);
-  line-height: 1.7;
+  line-height: 1.625;
 }
 
 .markdown {
@@ -245,8 +246,8 @@
 }
 
 .assistantMessage .markdown:not([data-rich-text]) {
-  font-size: var(--text-base);
-  line-height: 1.7;
+  font-size: 1.0625rem;
+  line-height: 1.625;
 }
 
 /* Tool boundaries split a single answer into multiple Markdown roots. */
@@ -256,8 +257,8 @@
 
 /* Prose around legacy scaffold cards reads at the transcript size. */
 .scaffoldProse {
-  font-size: var(--text-base);
-  line-height: 1.7;
+  font-size: 1.0625rem;
+  line-height: 1.625;
 }
 
 .markdown .citationLink {
@@ -410,27 +411,27 @@
 }
 .markdown h1 {
   margin-block-end: 0.5rem;
-  font-size: var(--text-2xl);
-  line-height: 1.35;
+  font-size: 1.5625rem;
+  line-height: 2.0625rem;
 }
 .markdown h2 {
   margin-block-end: 0.25rem;
-  font-size: var(--text-xl);
-  line-height: 1.4;
+  font-size: 1.3125rem;
+  line-height: 1.8125rem;
 }
 .markdown h3 {
   margin-block-end: 0.25rem;
-  font-size: var(--text-lg);
-  line-height: 1.45;
+  font-size: 1.1875rem;
+  line-height: 1.8125rem;
 }
 .markdown h4 {
-  font-size: var(--text-base);
-  line-height: 1.5;
+  font-size: 1.0625rem;
+  line-height: 1.5625rem;
 }
 .markdown :where(h5, h6) {
   margin-block: 0;
-  font-size: var(--text-base);
-  line-height: 1.5;
+  font-size: 1.0625rem;
+  line-height: 22px;
 }
 /* list-style is inherited, and host layouts (the work rail, composer lists)
    legitimately reset it on their own list primitives — markdown typography
@@ -909,8 +910,6 @@
   text-rendering: auto;
 }
 .markdown :not(:global(.katex-display)) > :global(.katex) {
-  display: inline-block;
-  max-inline-size: 100%;
   font-size: 1.125em;
 }
 .markdown :global(.katex-display) {
@@ -919,8 +918,8 @@
   margin-block: 0;
   padding-block: 1rem;
   overflow: auto hidden;
-  font-size: var(--text-base);
-  line-height: 1.7;
+  font-size: 1.0625rem;
+  line-height: 1.625;
 }
 /* Center short equations, but keep the start of wide ones in scroll range. */
 .markdown :global(.katex-display) > :global(.katex) {
@@ -974,7 +973,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: var(--text-base);
+  font-size: 1.0625rem;
   line-height: 1.625;
 }
 
@@ -1018,6 +1017,23 @@
   background: var(--sc-mark-tile);
   padding: 2px;
 }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .sourceList > li {
+    animation: source-row-in var(--sc-motion-base) var(--ease-out-fluid) backwards;
+  }
+  .sourceList > li:nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .sourceList > li:nth-child(n + 3) {
+    animation-delay: 80ms;
+  }
+}
+@keyframes source-row-in {
+  from {
+    opacity: 0.01;
+    translate: 0 4px;
+  }
+}
 .siteMark {
   display: inline-grid;
   place-items: center;
@@ -1048,7 +1064,7 @@
 .sourcesPopoverTitle {
   padding: 0.375rem 0.5rem 0.5rem;
   color: var(--foreground);
-  font-size: var(--text-sm);
+  font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.375;
 }
@@ -1100,19 +1116,15 @@
 }
 .sourceLink > svg {
   flex: none;
-  align-self: center;
-  color: var(--sc-text-tertiary);
-}
-.sourceLink > .siteMark {
-  margin-block-start: 0.0625rem;
+  color: var(--muted);
 }
 .sourceLink {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.5rem;
   max-width: 100%;
   min-height: var(--sc-control-touch);
-  padding: 0.375rem 0.5rem;
+  padding: 0.25rem 0.5rem;
   border-radius: var(--field-radius);
   color: var(--foreground);
   text-decoration: none;
@@ -1138,13 +1150,13 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font-size: var(--text-sm);
+  font-size: 0.9375rem;
   font-weight: 500;
 }
 .sourceHost,
 .sourceSnippet {
   color: var(--muted);
-  font-size: var(--text-xs);
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
 }
 .sourceSnippet {
@@ -1153,76 +1165,6 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
   line-height: 1.5;
-}
-/* A small cited-first evidence strip in the answer itself, not a second bibliography.
-   All sources and snippets still open from the original source control. */
-.sourcePreview {
-  min-inline-size: 0;
-  margin-block: 1.125rem 0.25rem;
-  max-inline-size: 100%;
-}
-.sourcePreviewHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-block-end: 0.25rem;
-  color: var(--sc-text-secondary);
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-.sourcePreviewHeader .responseSourcesTrigger {
-  flex: none;
-  gap: 0.375rem;
-  padding-inline: 0.625rem;
-}
-.sourcePreviewList {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: 0.375rem;
-}
-.sourcePreview:has(.sourcePreviewList > li:only-child) {
-  max-inline-size: 24rem;
-}
-.sourcePreviewList .sourceLink {
-  min-block-size: 3.25rem;
-  align-items: center;
-  padding: 0.625rem 0.75rem;
-  background: var(--sc-row-fill);
-  border-radius: var(--radius-xl);
-}
-.sourcePreviewList .siteMark {
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
-  margin: 0;
-  border-radius: var(--radius-md);
-}
-.sourcePreviewList .siteMark img {
-  inline-size: 1rem;
-  block-size: 1rem;
-}
-.sourcePreviewList .sourceTitle {
-  -webkit-line-clamp: 1;
-  overflow-wrap: anywhere;
-}
-.sourcePreviewList .sourceHost {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-inline-size: 100%;
-}
-@media (hover: hover) {
-  .sourcePreviewList .sourceLink:hover {
-    background: var(--sc-row-fill-hover);
-  }
-}
-@media (forced-colors: active) {
-  .sourcePreviewList .sourceLink {
-    outline: 1px solid ButtonText;
-    outline-offset: -1px;
-  }
-  .sourcePreviewList .sourceLink:focus-visible {
-    outline: 2px solid Highlight;
-  }
 }
 .sourceLink:focus-visible {
   outline: 2px solid var(--focus);
@@ -1367,8 +1309,9 @@
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .bottom {
-    /* Keep the glyph compact while giving touch the full usable target. */
-    --turn-action-size: var(--sc-control-touch);
+    /* Compact touch rows: 36px discs keep targets clear without turning the
+       action row into a wide toolbar. */
+    --turn-action-size: 2.25rem;
   }
 }
 .bottom button svg {
@@ -1411,7 +1354,7 @@
   min-block-size: 0;
   padding: 0;
   border-radius: 50%;
-  font-size: var(--text-sm);
+  font-size: 1.0625rem;
   line-height: 1.5;
   --button-fg: var(--sc-text-tertiary);
   /* A tap leaves no lingering disc on touch; hover returns for fine pointers. */

@@ -1,6 +1,6 @@
 .runTrace .runIcon > :is(svg, img) {
-  inline-size: 1rem;
-  block-size: 1rem;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
 }
 
 .outline {
@@ -67,8 +67,8 @@
 /* Live and completed work share the same baseline as the answer text. */
 .runTrace {
   min-inline-size: 0;
-  margin-block: 0.75rem;
-  color: var(--sc-text-secondary);
+  margin-block: 0.875rem;
+  color: color-mix(in srgb, var(--foreground) 76%, var(--background));
   font-size: var(--text-sm);
   font-weight: 400;
 }
@@ -85,10 +85,10 @@
 }
 .runTrace :is(.runContent, .thumbnails, .thinkingBody, .singleDetail) {
   min-inline-size: 0;
-  margin: 0.375rem 0 0.5rem;
-  margin-inline-start: 0.5rem;
+  margin: 0.4375rem 0 0.625rem;
+  margin-inline-start: 0.5625rem;
   padding: 0;
-  padding-inline-start: 0.875rem;
+  padding-inline-start: 1rem;
   border-inline-start: 1px solid var(--border);
 }
 /* Public work summary, visually subordinate to the answer. */
@@ -170,14 +170,9 @@
   font: inherit;
   line-height: 1.5;
 }
-.runTrace :is(.runTrigger, .stepTrigger)[aria-expanded='true'] {
+.runTrace :is(.runTrigger, .stepTrigger):is(:hover, :focus-visible) {
+  background: transparent;
   color: var(--foreground);
-}
-@media (hover: hover) {
-  .runTrace :is(.runTrigger, .stepTrigger):hover {
-    background: var(--fill-hover);
-    color: var(--foreground);
-  }
 }
 .runTrace :is(.runTrigger, .stepTrigger):focus-visible {
   outline: 2px solid var(--focus);
@@ -193,14 +188,40 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .runTrace :is(.runTrigger, .stepTrigger) > svg {
     transition:
-      rotate var(--sc-motion-base) var(--ease-out-fluid),
+      rotate 240ms var(--sc-spring-snappy),
       opacity var(--sc-motion-fast) var(--ease-out);
   }
-  /* Live work has a single restrained status cue. Text remains at full
-     contrast and opening history uses the existing measured Disclosure. */
+  .runStep {
+    animation: work-row-in var(--sc-motion-spring) var(--sc-spring-soft) both;
+  }
+  /* Live work stays visibly alive until it settles: the glyph pulses and the
+     title carries a slow sheen, so a running step never reads as a stalled
+     one. The title keeps its ink; only the passing band is dimmer. */
   .runIcon[data-state='running'] > :is(svg, img),
-  .runStep[data-state='running'] .runStatusMark > :is(svg, img) {
-    animation: work-icon-pulse 1.8s var(--ease-in-out) infinite;
+  .runStep[data-state='running'] .runStepIcon > :is(svg, img) {
+    animation: work-icon-pulse 1.4s var(--ease-in-out) infinite;
+  }
+  .runTitle[data-activity-id] > bdi,
+  .runStep[data-state='running'] .runStepTitle > bdi {
+    background: linear-gradient(
+      100deg,
+      currentColor 0%,
+      currentColor 44%,
+      color-mix(in srgb, currentColor 40%, transparent) 50%,
+      currentColor 56%,
+      currentColor 100%
+    );
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: work-title-sheen 1.8s linear infinite;
+  }
+}
+@keyframes work-row-in {
+  from {
+    opacity: 0;
+    translate: 0 3px;
   }
 }
 @keyframes work-icon-pulse {
@@ -209,15 +230,22 @@
     opacity: 1;
   }
   50% {
-    opacity: 0.72;
+    opacity: 0.35;
   }
 }
-
+@keyframes work-title-sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
 .runTrace .runHeader {
   flex: 1;
   min-block-size: 2rem;
   padding-block: 0;
-  gap: 0.5rem;
+  gap: 0.5625rem;
   font-size: inherit;
   line-height: 1.5;
   color: inherit;
@@ -229,26 +257,12 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.runTrace .runTrigger:has([data-activity-id]) {
-  background: var(--fill-hover);
-}
-.runTrace:not([data-tool-run-trace]) > .runHeader:has([data-activity-id]) {
-  inline-size: fit-content;
-  margin-inline-start: -0.375rem;
-  padding-inline: 0.375rem;
-  border-radius: var(--radius-lg);
-  background: var(--fill-hover);
-}
-.runTrace .runTitle[data-activity-id] {
-  color: var(--foreground);
-  font-weight: 500;
-}
 .runTrace .runHeader .runDetail,
 .runStepMeta {
   margin-inline-start: 0;
-  font-size: var(--text-xs);
+  font-size: 0.8125rem;
   font-weight: 400;
-  color: var(--sc-text-tertiary);
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -268,21 +282,14 @@
 .runContent {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: 0;
+  row-gap: 0.375rem;
   list-style: none;
 }
-.runTrace .runContent {
-  max-inline-size: 32rem;
-  margin-inline-start: 0;
-  padding-inline-start: 0;
-  border: 0;
-}
 .runStep {
-  --step-height: 2.5rem;
-  position: relative;
+  --step-height: 2rem;
   display: grid;
-  grid-template-columns: 1rem minmax(0, 1fr);
-  gap: 0.625rem;
+  grid-template-columns: 1.125rem minmax(0, 1fr);
+  gap: 0.5rem;
   min-inline-size: 0;
   line-height: 1.5;
 }
@@ -290,32 +297,6 @@
   display: grid;
   place-items: center;
   block-size: var(--step-height);
-  position: relative;
-  z-index: 1;
-}
-.runStep:not(:last-child)::before {
-  position: absolute;
-  content: '';
-  inset-inline-start: 0.46875rem;
-  inset-block: calc(var(--step-height) / 2) calc(-1 * var(--step-height) / 2);
-  inline-size: 1px;
-  background: color-mix(in srgb, var(--sc-text-tertiary) 32%, transparent);
-  pointer-events: none;
-}
-.runStatusMark {
-  display: grid;
-  place-items: center;
-  inline-size: 1rem;
-  block-size: 1rem;
-  border-radius: 50%;
-  background: var(--background);
-}
-.runStep[data-state='done'] .runStatusMark {
-  color: var(--sc-text-tertiary);
-}
-.runStep[data-state='running'] .runStatusMark {
-  color: var(--foreground);
-  box-shadow: 0 0 0 3px var(--fill-hover);
 }
 .runStep[data-state='error'] .runStepIcon {
   color: var(--danger);
@@ -327,10 +308,9 @@
 .runStepTitle {
   display: flex;
   min-block-size: var(--step-height);
-  align-items: flex-start;
+  align-items: center;
   flex-wrap: wrap;
   gap: 0.125rem 0.5rem;
-  padding-block: 0.375rem;
   min-inline-size: 0;
   font-weight: 400;
   white-space: normal;
@@ -341,40 +321,17 @@
   margin-block-start: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  color: var(--sc-text-secondary);
-  font-size: var(--text-sm);
+  color: var(--muted);
+  font-size: 0.9375rem;
 }
-/* The action is the primary line; its real query/target forms the quieter
-   secondary line, while elapsed time and sites stay compact. */
-.runStepLabel {
-  display: grid;
-  gap: 0.0625rem;
-  min-inline-size: 0;
-  flex: 1 1 auto;
-  overflow-wrap: anywhere;
-}
-.runStep[data-state='running'] .runStepLabel {
-  color: var(--foreground);
-  font-weight: 500;
-}
+/* Inside the row title the target continues the action phrase on the same
+   line — the reference scans 'Searched the web for …' as one sentence. */
 .runStepTitle .runStepTarget {
-  display: block;
+  display: inline;
   white-space: normal;
-  color: var(--sc-text-tertiary);
-  font-size: var(--text-xs);
-  font-weight: 400;
-}
-.runStepTitle .runStepMeta {
-  padding-block-start: 0.0625rem;
-}
-.runStepTitle .sites {
-  align-self: flex-start;
 }
 .stepDisclosure {
   min-inline-size: 0;
-}
-.runTrace [data-source-scroll] {
-  max-inline-size: 32rem;
 }
 .runTrace .stepTrigger {
   inline-size: 100%;
@@ -735,14 +692,14 @@
   max-inline-size: 100%;
   padding-block: 2px;
   color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 1.5;
+  font-size: 0.9375rem;
+  line-height: 1.375;
 }
 .noticeSummary {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
-  gap: 0.5rem;
+  gap: 0.625rem;
   flex: 0 1 auto;
   min-inline-size: 0;
 }
@@ -753,8 +710,8 @@
 .noticeText.noticeText {
   min-width: 0;
   color: var(--foreground);
-  font-size: var(--text-sm);
-  line-height: 1.5;
+  font-size: 0.9375rem;
+  line-height: 1.375;
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }

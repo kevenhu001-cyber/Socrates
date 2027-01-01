@@ -1,6 +1,8 @@
 /* One field owns the editor and actions in both inline and stacked layouts. */
 
 .composer {
+  --text-base: 1rem;
+  --text-sm: 0.875rem;
   --composer-actions: auto minmax(0, 1fr) auto auto;
   position: relative;
   display: grid;

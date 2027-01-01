@@ -43,6 +43,7 @@ import { Modal } from '../../ui/Modal';
 import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
 import { api } from '../../lib/api';
+import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
   AlertIcon,
@@ -652,25 +653,8 @@ function useTurnWorkModel() {
                 : 'done';
         const thinking = recordText(data, 'text');
         const durationMs = typeof data?.durationMs === 'number' ? data.durationMs : undefined;
+        if (!thinking && state === 'done') continue;
         const time = formatDurationMs(durationMs);
-        const thoughtTitle = time
-          ? t({ en: `Thought for ${time}`, zh: `已思考 ${time}` })
-          : t({ en: 'Thought', zh: '已思考' });
-        // Server-authored answer outlines and activity summaries are helpful but
-        // are not the provider's reasoning summary. Label their source.
-        const sourceTitle =
-          data?.summarySource === 'answer'
-            ? t({ en: 'Answer outline', zh: '回答提纲' })
-            : data?.summarySource === 'activity'
-              ? t({ en: 'Activity summary', zh: '活动摘要' })
-              : data?.summarySource === 'legacy'
-                ? t({ en: 'Summary', zh: '摘要' })
-                : '';
-        const settledTitle = sourceTitle
-          ? time
-            ? `${thoughtTitle} · ${sourceTitle}`
-            : sourceTitle
-          : thoughtTitle;
         append({
           key: `thought:${part.id ?? index}`,
           kind: 'thought',
@@ -683,7 +667,9 @@ function useTurnWorkModel() {
                 ? t({ en: 'Thinking stopped', zh: '思考已停止' })
                 : state === 'error'
                   ? t({ en: 'Thinking incomplete', zh: '思考未完成' })
-                  : settledTitle,
+                  : time
+                    ? t({ en: `Thought for ${time}`, zh: `已思考 ${time}` })
+                    : t({ en: 'Thinking', zh: '思考' }),
           thinking,
           durationMs,
         });
@@ -1332,19 +1318,16 @@ function batchHeading(tools: WorkRow[], t: Translate) {
 function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
   const [viewed] = useViewedImages([row.fileId]);
   const panel = workPanel(row, viewed);
-  const repeatsCaption = row.caption && row.detail && row.state !== 'error' &&
-    row.title.toLocaleLowerCase().endsWith(row.detail.toLocaleLowerCase());
   const title = (
     <span className={activityStyles.runStepTitle}>
-      <span className={activityStyles.runStepLabel}>
-        <bdi>{row.title}</bdi>
-        {row.detail && !repeatsCaption && (
-          <>
-            {' '}
-            <bdi className={activityStyles.runStepTarget}>{row.detail}</bdi>
-          </>
-        )}
-      </span>
+      <bdi>{row.title}</bdi>
+      {/* The target scans inline with its action, as in the reference, instead
+          of dropping to a second line beneath the row. */}
+      {row.detail && (
+        <span className={activityStyles.runStepTarget} dir="auto">
+          {row.detail}
+        </span>
+      )}
       {row.state === 'done' && !!row.sources?.length && <SiteStack sources={row.sources} />}
       {(row.progress || !!row.durationMs) && (
         <span className={activityStyles.runStepMeta}>
@@ -1356,9 +1339,7 @@ function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
   return (
     <li className={activityStyles.runStep} data-state={row.state}>
       <span className={activityStyles.runStepIcon} aria-hidden>
-        <span className={activityStyles.runStatusMark}>
-          {row.state === 'done' ? <CheckIcon size={12} /> : <WorkIcon row={row} />}
-        </span>
+        <WorkIcon row={row} />
       </span>
       <div className={activityStyles.runStepText}>
         {panel ? (
@@ -1423,10 +1404,8 @@ function TurnWork({
   const issues = failures + stopped + unreturned;
   const batch = batchHeading(tools, t);
   let title: string;
-  // Keep the actual newest running action in the foreground. A batch heading
-  // summarizes completed work; during a run it would hide the active action.
-  if (active) title = active.title;
-  else if (batch) title = batch.title;
+  if (batch && active?.kind !== 'thought') title = batch.title;
+  else if (active) title = active.title;
   else if (gallery)
     title = t({
       en: `Viewed ${images.length} ${images.length === 1 ? 'image' : 'images'}`,
@@ -1512,7 +1491,7 @@ function TurnWork({
           >
             {gallery ? (
               <PhotosIcon size={16} />
-            ) : batch && !active ? (
+            ) : batch ? (
               <batch.Icon size={16} />
             ) : mixed ? (
               <StackIcon size={16} />
@@ -1985,30 +1964,49 @@ const EditOriginContext = createContext<{
 function MessageMoreMenu({
   id,
   assistant,
+  canRegenerate,
+  retry,
   actions,
   reExplainLabel,
   branchLabel,
   deleteLabel,
+  rating,
   reading,
   speechLabel,
   onReadAloud,
   onOpen,
+  directActions,
   t,
 }: Readonly<{
   id: string;
   assistant: boolean;
+  canRegenerate: boolean;
+  retry: string;
   actions: MessageActionHandlers | null | undefined;
   reExplainLabel: string;
   branchLabel: string;
   deleteLabel: string;
+  rating?: ReturnType<typeof useMessageRating>;
   reading: boolean;
   speechLabel: string;
   onReadAloud: () => void;
   onOpen: () => void;
+  directActions: boolean;
   t: Translate;
 }>) {
   const more = t({ en: 'More actions', zh: '更多操作' });
+  const aui = useAui();
+  const reloadDisabled = useAuiState(
+    (s) => s.thread.isRunning || s.thread.isDisabled || s.thread.voice !== undefined || !s.thread.capabilities.reload,
+  );
   const items = [
+    canRegenerate && !directActions && (
+      <Dropdown.Item key="regenerate" id="regenerate" isDisabled={reloadDisabled}
+        onAction={() => aui.message.reload()} data-menu-item>
+        <ReloadIcon size={16} />
+        <Label>{retry}</Label>
+      </Dropdown.Item>
+    ),
     assistant && actions?.reExplain && (
       <Dropdown.Item key="explain" id="explain" onAction={() => actions.reExplain?.(id)} data-menu-item>
         <BulbIcon size={16} />
@@ -2026,6 +2024,26 @@ function MessageMoreMenu({
         <BranchIcon size={16} />
         <Label>{branchLabel}</Label>
       </Dropdown.Item>
+    ),
+    rating && !directActions && <Separator key="feedback-separator" />,
+    rating && !directActions && (
+      <Dropdown.Section
+        key="feedback"
+        aria-label={t({ en: 'Feedback', zh: '反馈' })}
+        selectionMode="single"
+        selectedKeys={rating.accepted === 'none' ? [] : [rating.accepted]}
+      >
+        <Dropdown.Item id="up" isDisabled={rating.pending} shouldCloseOnSelect onAction={() => void rating.vote('up')} data-menu-item>
+          <ThumbsUpIcon size={16} />
+          <Label>{rating.accepted === 'up' ? t({ en: 'Remove positive feedback', zh: '撤回有用评价' }) : t({ en: 'Helpful', zh: '有用' })}</Label>
+          <Dropdown.ItemIndicator />
+        </Dropdown.Item>
+        <Dropdown.Item id="down" isDisabled={rating.pending} shouldCloseOnSelect onAction={() => void rating.vote('down')} data-menu-item>
+          <ThumbsDownIcon size={16} />
+          <Label>{rating.accepted === 'down' ? t({ en: 'Remove negative feedback', zh: '撤回负面评价' }) : t({ en: 'Not helpful', zh: '没帮助' })}</Label>
+          <Dropdown.ItemIndicator />
+        </Dropdown.Item>
+      </Dropdown.Section>
     ),
     actions?.remove && <Separator key="delete-separator" />,
     actions?.remove && (
@@ -2091,11 +2109,13 @@ function MessageActions({
   const retryUnsafe = useAuiState((s) => s.message.metadata.custom?.retryUnsafe === true);
   const [sourcesOrigin, setSourcesOrigin] = useState<SourcesOrigin>(null);
   const hasResponseSources = assistant && responsePages.length > 0;
-  const inlineSources = hasResponseSources && Boolean(text.trim());
   const speech = useReadAloud(text);
   const incognito = useIncognito((state) => state.on);
   const rating = useMessageRating(id, actions?.saveFeedback);
   const { copy, status } = useCopyFeedback();
+  const touchActions = useMediaQuery('(max-width: 47.999em), (pointer: coarse)', undefined, {
+    getInitialValueInEffect: false,
+  });
   const aui = useAui();
   const reloadDisabled = useAuiState(
     (s) =>
@@ -2119,7 +2139,12 @@ function MessageActions({
   const canRegenerate = assistant && !recovery && !retryUnsafe && (!incognito || lastInThread);
   const hasMenu = assistant
     ? Boolean(
-        actions?.branch || actions?.reExplain || actions?.remove || canReadFromMenu,
+        (!touchActions && canRegenerate) ||
+          actions?.branch ||
+          actions?.reExplain ||
+          actions?.remove ||
+          (!touchActions && showRating) ||
+          canReadFromMenu,
       )
     : Boolean(actions?.remove);
   const retry = lastInThread
@@ -2150,22 +2175,22 @@ function MessageActions({
     <MessageMoreMenu
       id={id}
       assistant={assistant}
+      canRegenerate={canRegenerate}
+      retry={retry}
       actions={actions}
       reExplainLabel={reExplainLabel}
       branchLabel={branchLabel}
       deleteLabel={deleteLabel}
+      rating={showRating ? rating : undefined}
       reading={canReadFromMenu}
       speechLabel={speech.label}
       onReadAloud={speech.toggle}
       onOpen={() => setSourcesOrigin(null)}
+      directActions={touchActions}
       t={t}
     />
   );
   return (
-    <>
-    {inlineSources && (
-      <ResponseSources pages={responsePages} origin={sourcesOrigin} setOrigin={setSourcesOrigin} inline />
-    )}
     <ActionBarPrimitive.Root
       {...bar}
       data-speaking={speech.playing || undefined}
@@ -2205,7 +2230,7 @@ function MessageActions({
           <span className="sr-only">{status === 'idle' ? '' : copyLabel}</span>
         </output>
       )}
-      {assistant && showRating && (
+      {assistant && touchActions && showRating && (
         <>
           <TurnActionButton
             aria-label={helpful}
@@ -2225,7 +2250,7 @@ function MessageActions({
           </TurnActionButton>
         </>
       )}
-      {assistant && canRegenerate && (
+      {assistant && touchActions && canRegenerate && (
         <TurnActionButton
           aria-label={retry}
           isDisabled={reloadDisabled}
@@ -2259,7 +2284,7 @@ function MessageActions({
           <StopReadingIcon size={18} data-no-autosize />
         </TurnActionButton>
       )}
-      {hasResponseSources && !inlineSources && (
+      {hasResponseSources && (
         <ResponseSources
           pages={responsePages}
           origin={sourcesOrigin}
@@ -2274,7 +2299,6 @@ function MessageActions({
         </span>
       )}
     </ActionBarPrimitive.Root>
-    </>
   );
 }
 
@@ -2818,7 +2842,6 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
             pages={responsePages}
             origin={sharedOrigin}
             setOrigin={setSharedOrigin}
-            inline={Boolean(text.trim())}
           />
         )}
         {!readOnly && (

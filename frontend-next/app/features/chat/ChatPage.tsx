@@ -1629,9 +1629,6 @@ function ComposerSendControls({
   );
 }
 
-/** One exposed tray beneath the unchanged glass writing surface. The marks
- * come from real connected, chat-capable apps; the entry never claims an app
- * is connected before the query succeeds, or changes app permissions. */
 function ConversationComposer({
   disabled,
   modelLoadFailure,

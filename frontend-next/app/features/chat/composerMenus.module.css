@@ -117,7 +117,7 @@
   flex: none;
   margin: 0;
   padding-block: 0.25rem;
-  font-size: var(--text-base);
+  font-size: 1rem;
   line-height: 1.5;
   font-weight: 600;
   text-align: center;
@@ -143,7 +143,7 @@
 }
 .modelDrawerBody .modelManageRow,
 .modelDrawerBody .modelMenuTrail {
-  font-size: var(--text-sm);
+  font-size: 0.875rem;
   font-weight: 400;
 }
 .modelSettingsPanel .modelManageRow[data-picker-choice] {
@@ -158,7 +158,7 @@
   align-self: center;
   inline-size: calc(100% - 1.5rem);
   min-block-size: var(--sc-control-touch);
-  font-size: var(--text-base);
+  font-size: 1rem;
 }
 
 /* Model, effort and speed use the same row geometry. */
@@ -171,7 +171,7 @@
   max-inline-size: calc(100vw - 2 * var(--sc-view-gutter));
   padding: 0.25rem;
   color: var(--picker-ink);
-  font-size: var(--text-sm);
+  font-size: 0.875rem;
 }
 .modelSettingsPanel:not([data-mobile]) {
   max-block-size: min(var(--available-height, 60dvh), 28rem);
@@ -257,10 +257,10 @@
 @media (max-width: 47.999em), (pointer: coarse) {
   .modelSettingsPanel {
     --picker-row: var(--sc-control-touch);
-    font-size: var(--text-base);
+    font-size: 1rem;
   }
   .modelSearch input[type='search'] {
-    font-size: var(--text-base);
+    font-size: 1rem;
   }
 }
 .toolsMenu .menuChecked {
@@ -292,7 +292,7 @@
   padding-inline: 0.5rem;
   border-radius: var(--radius);
   color: var(--foreground);
-  font-size: var(--text-sm);
+  font-size: 0.875rem;
   font-weight: 500;
   transition: background-color 150ms var(--ease-out);
 }
@@ -304,7 +304,7 @@
 .effortGroup button {
   min-width: 0;
   padding-inline: 0.125rem;
-  font-size: var(--text-sm);
+  font-size: 0.875rem;
 }
 .modelIdentity > svg:last-child {
   color: var(--picker-muted);
@@ -375,7 +375,7 @@
   border-radius: 10px;
 }
 .composerMenu.toolsMenu :is([role='menuitemradio'], [role='menuitemcheckbox']) { padding-inline-end: 24px; }
-.composerMenu.toolsMenu .menuRowTitle { text-align: start; font-size: var(--text-sm); line-height: 1.3; }
+.composerMenu.toolsMenu .menuRowTitle { text-align: start; font-size: 0.875rem; line-height: 1.3; }
 .composerMenu.toolsMenu [data-tool='more'] .moreToolsChevron { flex: none; color: var(--muted); }
 .toolsPopover[data-tools-page='more'] .toolsMenu [data-tool='back'] { grid-column: 1 / -1; }
 /* Only meaningful action families use chromatic glyphs. Text, panel and
