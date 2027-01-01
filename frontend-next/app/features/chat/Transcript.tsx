@@ -2284,6 +2284,17 @@ function MessageActions({
   const incognito = useIncognito((state) => state.on);
   const rating = useMessageRating(id, actions?.saveFeedback);
   const { copy, status } = useCopyFeedback();
+  const touchActions = useMediaQuery('(max-width: 47.999em), (pointer: coarse)', undefined, {
+    getInitialValueInEffect: false,
+  });
+  const aui = useAui();
+  const reloadDisabled = useAuiState(
+    (s) =>
+      s.thread.isRunning ||
+      s.thread.isDisabled ||
+      s.thread.voice !== undefined ||
+      !s.thread.capabilities.reload,
+  );
   const copyLabel = copyStatusLabel(status, t);
   const copyGlyph = copyStatusGlyph(status);
   const reading = assistant && speech.available;
@@ -2303,6 +2314,12 @@ function MessageActions({
   const retry = lastInThread
     ? t({ en: 'Regenerate', zh: '重新生成' })
     : t({ en: 'Regenerate in new chat', zh: '在新对话中重新生成' });
+  const helpful = rating.accepted === 'up'
+    ? t({ en: 'Remove positive feedback', zh: '撤回有用评价' })
+    : t({ en: 'Helpful', zh: '有用' });
+  const notHelpful = rating.accepted === 'down'
+    ? t({ en: 'Remove negative feedback', zh: '撤回负面评价' })
+    : t({ en: 'Not helpful', zh: '没帮助' });
 
   const previous = t({ en: 'Previous version', zh: '上一个版本' });
   const next = t({ en: 'Next version', zh: '下一个版本' });
@@ -2375,6 +2392,35 @@ function MessageActions({
         <output>
           <span className="sr-only">{status === 'idle' ? '' : copyLabel}</span>
         </output>
+      )}
+      {assistant && touchActions && showRating && (
+        <>
+          <TurnActionButton
+            aria-label={helpful}
+            aria-pressed={rating.accepted === 'up'}
+            isDisabled={rating.pending}
+            onClick={() => void rating.vote('up')}
+          >
+            <ThumbsUpIcon size={16} data-no-autosize />
+          </TurnActionButton>
+          <TurnActionButton
+            aria-label={notHelpful}
+            aria-pressed={rating.accepted === 'down'}
+            isDisabled={rating.pending}
+            onClick={() => void rating.vote('down')}
+          >
+            <ThumbsDownIcon size={16} data-no-autosize />
+          </TurnActionButton>
+        </>
+      )}
+      {assistant && touchActions && canRegenerate && (
+        <TurnActionButton
+          aria-label={retry}
+          isDisabled={reloadDisabled}
+          onClick={() => aui.message.reload()}
+        >
+          <ReloadIcon size={16} data-no-autosize />
+        </TurnActionButton>
       )}
       {!assistant && (
         <ActionBarPrimitive.Edit asChild>

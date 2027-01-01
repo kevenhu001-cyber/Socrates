@@ -1248,8 +1248,9 @@
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .bottom {
-    /* The touch contract sizes the whole disc, not just the glyph. */
-    --turn-action-size: var(--sc-control-touch);
+    /* Compact touch rows: 36px discs keep targets clear without turning the
+       action row into a wide toolbar. */
+    --turn-action-size: 2.25rem;
   }
 }
 .bottom button svg {
@@ -1346,7 +1347,10 @@
   cursor: pointer;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .bottom .responseSourcesTrigger,
+  .bottom .responseSourcesTrigger {
+    min-block-size: var(--turn-action-size, 2.25rem);
+    min-inline-size: var(--turn-action-size, 2.25rem);
+  }
   .responseSourcesTrigger {
     min-block-size: var(--sc-control-touch);
     min-inline-size: var(--sc-control-touch);

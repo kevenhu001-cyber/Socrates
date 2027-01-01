@@ -1494,7 +1494,9 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   expectTouchTarget(await codeHeader.getByRole('button', { name: 'Copy code' }).boundingBox());
   expectTouchTarget(await assistant.getByRole('button', { name: 'Copy table' }).boundingBox());
   for (const turn of [user, assistant]) {
-    expectTouchTarget(await turn.getByRole('button', { name: 'Copy message' }).boundingBox());
+    const copyBox = await turn.getByRole('button', { name: 'Copy message' }).boundingBox();
+    expect(Math.round(copyBox!.width)).toBe(36);
+    expect(Math.round(copyBox!.height)).toBe(36);
   }
   const tableMetrics = await assistant
     .locator('[data-slot="markdown-table"]')
@@ -5428,16 +5430,19 @@ test('chat header and settled actions stay aligned through quick changes', async
   const bottom = assistant.locator('[data-turn-actions]');
   await expect(bottom.getByRole('button', { name: 'Copy message' })).toBeVisible();
   const moreAction = bottom.getByRole('button', { name: 'More actions' });
-  /* Copy, share and sources stay in the row; secondary actions share one menu. */
-  await expect(bottom.getByRole('button')).toHaveCount(4);
+  /* Touch rows surface the rating and retry controls directly. */
+  await expect(bottom.getByRole('button')).toHaveCount(7);
   await expect(bottom.getByRole('button', { name: 'Feedback' })).toHaveCount(0);
   const shareAction = bottom.getByRole('button', { name: 'Share conversation' });
   await expect(shareAction).toBeVisible();
   await expect(bottom.getByRole('button', { name: 'Read aloud' })).toHaveCount(0);
+  await expect(bottom.getByRole('button', { name: 'Helpful', exact: true })).toBeVisible();
+  await expect(bottom.getByRole('button', { name: 'Not helpful', exact: true })).toBeVisible();
+  await expect(bottom.getByRole('button', { name: 'Regenerate', exact: true })).toBeVisible();
   for (const button of await bottom.getByRole('button').all()) {
     const bounds = (await button.boundingBox())!;
-    expect(bounds.width).toBeCloseTo(44, 0);
-    expect(bounds.height).toBeCloseTo(44, 0);
+    expect(bounds.width).toBeCloseTo(36, 0);
+    expect(bounds.height).toBeCloseTo(36, 0);
   }
   await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
