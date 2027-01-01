@@ -508,3 +508,199 @@
     transform: translateX(100%);
   }
 }
+
+
+/* Knowledge graph: restrained node pills connected by hairline edges, with
+   the root concept carrying the single accent. */
+.kgEdge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--foreground) 18%, transparent);
+  stroke-width: 1.2;
+}
+.kgEdgeRoot {
+  stroke: color-mix(in srgb, var(--sc-chart-primary) 48%, transparent);
+  stroke-width: 1.5;
+}
+.kgEdgeLabel {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 3;
+}
+.kgNode rect {
+  fill: color-mix(in srgb, var(--surface-secondary) 74%, var(--background));
+  stroke: color-mix(in srgb, var(--foreground) 14%, transparent);
+  stroke-width: 1;
+}
+.kgNode text {
+  fill: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.kgNodeRoot rect {
+  fill: color-mix(in srgb, var(--sc-chart-primary) 12%, var(--surface-secondary));
+  stroke: color-mix(in srgb, var(--sc-chart-primary) 56%, var(--border));
+  stroke-width: 1.4;
+}
+.kgNodeRoot text {
+  font-weight: 600;
+}
+
+/* Exercise set: numbered prompts with answers that open in place. */
+.exerciseSet {
+  display: grid;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--surface-secondary) 44%, var(--background));
+}
+.exerciseItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+}
+.exerciseItem + .exerciseItem {
+  border-block-start: 1px solid color-mix(in srgb, var(--border) 46%, transparent);
+}
+.exerciseNumber {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border: 1px solid color-mix(in srgb, var(--sc-chart-primary) 32%, var(--border));
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--sc-chart-primary) 9%, transparent);
+  color: var(--sc-chart-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.exerciseBody {
+  display: grid;
+  gap: 0.375rem;
+  min-inline-size: 0;
+  flex: 1;
+}
+.exerciseQuestion {
+  color: var(--foreground);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.exerciseQuestion p {
+  margin: 0;
+}
+.exerciseTag {
+  justify-self: start;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.exerciseAnswer {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+.exerciseAnswer summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  cursor: pointer;
+  color: var(--sc-chart-primary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  list-style: none;
+}
+.exerciseAnswer summary::-webkit-details-marker {
+  display: none;
+}
+.exerciseAnswer summary::before {
+  content: '';
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.exerciseAnswer[open] summary {
+  margin-block-end: 0.25rem;
+}
+.exerciseAnswerBody {
+  color: var(--foreground);
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid color-mix(in srgb, var(--sc-chart-primary) 35%, transparent);
+}
+
+/* Typographic layout: an editorial block for the key prose inside a reply. */
+.editorial {
+  display: grid;
+  gap: 1.15rem;
+  max-inline-size: 62ch;
+  padding-block: 0.25rem;
+}
+.editorialLead {
+  color: var(--foreground);
+  font-family: Newsreader, Georgia, 'Noto Serif SC', serif;
+  font-size: clamp(1.25rem, 1.1rem + 0.55vw, 1.5rem);
+  line-height: 1.42;
+  letter-spacing: -0.01em;
+}
+.editorialLead p,
+.editorialQuote p,
+.editorialSection p,
+.editorialNote p {
+  margin: 0;
+}
+.editorialSection {
+  display: grid;
+  gap: 0.25rem;
+}
+.editorialSection h3 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+.editorialSection :global(.markdown),
+.editorialNote :global(.markdown) {
+  color: color-mix(in srgb, var(--foreground) 88%, var(--muted));
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+.editorialQuote {
+  margin: 0;
+  padding-inline-start: 1rem;
+  border-inline-start: 2px solid var(--sc-chart-primary);
+  color: var(--foreground);
+  font-family: Newsreader, Georgia, 'Noto Serif SC', serif;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+.editorialQuote figcaption {
+  margin-block-start: 0.375rem;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-style: normal;
+}
+.editorialNote {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--surface-secondary) 46%, var(--background));
+}
+.editorialNote strong {
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}

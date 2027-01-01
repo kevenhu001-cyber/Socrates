@@ -34,6 +34,9 @@ export declare const VISUALIZATION_TEMPLATES: readonly [
   'math_construction',
   'geometry_3d',
   'whiteboard',
+  'knowledge_graph',
+  'exercises',
+  'typography',
 ];
 export type VisualizationTemplate = (typeof VISUALIZATION_TEMPLATES)[number];
 

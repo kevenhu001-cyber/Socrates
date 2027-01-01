@@ -6,6 +6,7 @@ import type { VizSpec } from './spec';
 import { MATH_LABEL_TRIGGER } from '../../../lib/latex';
 import { installVisualizationMath } from './typesetMath';
 import { VIZ_FONT_FAMILY } from './options';
+import { RichText } from '../RichText';
 import figureStyles from '../figureContent.module.css';
 
 /**
@@ -24,6 +25,7 @@ interface SemanticItem {
   value?: string;
   detail?: string;
   numeric?: number;
+  role?: string;
 }
 
 function recordOf(value: unknown): Record<string, unknown> {
@@ -55,6 +57,7 @@ function semanticItems(payload: Record<string, unknown>): SemanticItem[] {
         value: numeric == null ? textOf(item.value) || undefined : undefined,
         detail: textOf(item.detail) || textOf(item.description) || undefined,
         numeric,
+        role: textOf(item.role) || undefined,
       };
     })
     .filter((item) => item.label);
@@ -569,6 +572,271 @@ function NumberLine({
   );
 }
 
+interface GraphNode {
+  id: string;
+  label: string;
+  detail?: string;
+  role?: string;
+}
+
+interface GraphEdge {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+function graphData(payload: Record<string, unknown>): {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+} {
+  const nodes = (Array.isArray(payload.nodes) ? payload.nodes : [])
+    .map((raw, index) => {
+      const node = recordOf(raw);
+      const id = textOf(node.id) || `node_${index}`;
+      const label = textOf(node.label) || textOf(node.title) || id;
+      return {
+        id,
+        label,
+        detail: textOf(node.detail) || textOf(node.description) || undefined,
+        role: textOf(node.role) || undefined,
+      } satisfies GraphNode;
+    })
+    .filter((node) => node.label);
+  const ids = new Set(nodes.map((node) => node.id));
+  const edges = (Array.isArray(payload.edges) ? payload.edges : [])
+    .map((raw) => {
+      const edge = recordOf(raw);
+      return {
+        from: textOf(edge.from),
+        to: textOf(edge.to),
+        label: textOf(edge.label) || textOf(edge.relation) || undefined,
+      } satisfies GraphEdge;
+    })
+    .filter((edge) => ids.has(edge.from) && ids.has(edge.to) && edge.from !== edge.to);
+  return { nodes, edges };
+}
+
+function estimateTextWidth(value: string, fontSize: number) {
+  return [...value].reduce((sum, char) => sum + glyphWidth(char, fontSize), 0);
+}
+
+function KnowledgeGraph({
+  payload,
+  layoutWidth,
+  label,
+}: {
+  payload: Record<string, unknown>;
+  layoutWidth: number;
+  label: string;
+}) {
+  const { nodes, edges } = graphData(payload);
+  if (!nodes.length) return null;
+  const visible = nodes.slice(0, 16);
+  const ids = new Set(visible.map((node) => node.id));
+  const visibleEdges = edges.filter((edge) => ids.has(edge.from) && ids.has(edge.to));
+  const adjacency = new Map<string, string[]>();
+  const degree = new Map<string, number>();
+  for (const node of visible) {
+    adjacency.set(node.id, []);
+    degree.set(node.id, 0);
+  }
+  for (const edge of visibleEdges) {
+    adjacency.get(edge.from)?.push(edge.to);
+    adjacency.get(edge.to)?.push(edge.from);
+    degree.set(edge.from, (degree.get(edge.from) ?? 0) + 1);
+    degree.set(edge.to, (degree.get(edge.to) ?? 0) + 1);
+  }
+  const root =
+    visible.find((node) => /^(root|core|main|center)$/i.test(node.role ?? '')) ??
+    [...visible].sort((a, b) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0))[0]!;
+
+  const level = new Map<string, number>([[root.id, 0]]);
+  const queue = [root.id];
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const current = queue[cursor]!;
+    const nextLevel = (level.get(current) ?? 0) + 1;
+    for (const neighbor of adjacency.get(current) ?? []) {
+      if (level.has(neighbor)) continue;
+      level.set(neighbor, nextLevel);
+      queue.push(neighbor);
+    }
+  }
+  let maxLevel = Math.max(0, ...level.values());
+  for (const node of visible) {
+    if (level.has(node.id)) continue;
+    level.set(node.id, maxLevel + 1);
+  }
+  maxLevel = Math.max(maxLevel, ...level.values());
+
+  const width = layoutWidth;
+  const height = Math.max(280, Math.min(480, 200 + maxLevel * 72));
+  const cx = width / 2;
+  const cy = height / 2;
+  const rings = new Map<number, GraphNode[]>();
+  for (const node of visible) {
+    const depth = level.get(node.id) ?? 0;
+    const group = rings.get(depth) ?? [];
+    group.push(node);
+    rings.set(depth, group);
+  }
+  const positions = new Map<string, { x: number; y: number }>();
+  for (let depth = 0; depth <= maxLevel; depth += 1) {
+    const group = rings.get(depth) ?? [];
+    if (depth === 0) {
+      for (const node of group) positions.set(node.id, { x: cx, y: cy });
+      continue;
+    }
+    const rx = Math.min(width * 0.37, 94 + depth * 66);
+    const ry = Math.min(height * 0.36, 62 + depth * 44);
+    group.forEach((node, index) => {
+      const angle =
+        -Math.PI / 2 + (index / Math.max(1, group.length)) * Math.PI * 2 + depth * 0.24;
+      positions.set(node.id, {
+        x: cx + Math.cos(angle) * rx,
+        y: cy + Math.sin(angle) * ry,
+      });
+    });
+  }
+
+  return (
+    <SvgFrame label={label} width={width} height={height}>
+      {visibleEdges.map((edge, index) => {
+        const from = positions.get(edge.from);
+        const to = positions.get(edge.to);
+        if (!from || !to) return null;
+        const rootEdge = edge.from === root.id || edge.to === root.id;
+        const midX = (from.x + to.x) / 2;
+        const midY = (from.y + to.y) / 2;
+        return (
+          <g key={`${edge.from}:${edge.to}:${index}`}>
+            <line
+              className={
+                rootEdge ? `${figureStyles.kgEdge} ${figureStyles.kgEdgeRoot}` : figureStyles.kgEdge
+              }
+              x1={from.x}
+              y1={from.y}
+              x2={to.x}
+              y2={to.y}
+            />
+            {edge.label && (
+              <text className={figureStyles.kgEdgeLabel} x={midX} y={midY - 5} textAnchor="middle">
+                {fitText(edge.label, 110, 11)}
+              </text>
+            )}
+          </g>
+        );
+      })}
+      {visible.map((node) => {
+        const point = positions.get(node.id);
+        if (!point) return null;
+        const isRoot = node.id === root.id;
+        const text = fitText(node.label, 132, 13);
+        const boxWidth = Math.min(160, Math.max(60, Math.round(estimateTextWidth(text, 13)) + 28));
+        return (
+          <g
+            key={node.id}
+            className={
+              isRoot ? `${figureStyles.kgNode} ${figureStyles.kgNodeRoot}` : figureStyles.kgNode
+            }
+          >
+            <title>{node.detail ? `${node.label} — ${node.detail}` : node.label}</title>
+            <rect
+              x={point.x - boxWidth / 2}
+              y={point.y - 16}
+              width={boxWidth}
+              height={32}
+              rx={16}
+            />
+            <text x={point.x} y={point.y} dominantBaseline="middle" textAnchor="middle">
+              {text}
+            </text>
+          </g>
+        );
+      })}
+    </SvgFrame>
+  );
+}
+
+function ExerciseSet({
+  items,
+  label,
+}: {
+  items: SemanticItem[];
+  label: string;
+}) {
+  const t = useLanguage();
+  return (
+    <div className={figureStyles.exerciseSet} role="group" aria-label={label || undefined}>
+      {items.map((item, index) => (
+        <article key={`${index}:${item.label}`} className={figureStyles.exerciseItem}>
+          <span className={figureStyles.exerciseNumber} aria-hidden>
+            {index + 1}
+          </span>
+          <div className={figureStyles.exerciseBody}>
+            <div className={figureStyles.exerciseQuestion}>
+              <RichText inline text={item.label} />
+            </div>
+            {item.value ? <span className={figureStyles.exerciseTag}>{item.value}</span> : null}
+            {item.detail ? (
+              <details className={figureStyles.exerciseAnswer}>
+                <summary>{t({ en: 'Answer', zh: '查看答案' })}</summary>
+                <div className={figureStyles.exerciseAnswerBody}>
+                  <RichText text={item.detail} />
+                </div>
+              </details>
+            ) : null}
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function TypographyLayout({
+  items,
+  label,
+}: {
+  items: SemanticItem[];
+  label: string;
+}) {
+  return (
+    <div className={figureStyles.editorial} role="group" aria-label={label || undefined}>
+      {items.map((item, index) => {
+        const role = item.role?.toLowerCase();
+        if (role === 'lead') {
+          return (
+            <div key={`${index}:${item.label}`} className={figureStyles.editorialLead}>
+              <RichText text={item.detail || item.label} />
+            </div>
+          );
+        }
+        if (role === 'quote') {
+          return (
+            <figure key={`${index}:${item.label}`} className={figureStyles.editorialQuote}>
+              <RichText text={item.detail || item.label} />
+              {item.detail ? <figcaption>{item.label}</figcaption> : null}
+            </figure>
+          );
+        }
+        if (role === 'note') {
+          return (
+            <aside key={`${index}:${item.label}`} className={figureStyles.editorialNote}>
+              <strong>{item.label}</strong>
+              {item.detail ? <RichText text={item.detail} /> : null}
+            </aside>
+          );
+        }
+        return (
+          <section key={`${index}:${item.label}`} className={figureStyles.editorialSection}>
+            <h3>{item.label}</h3>
+            {item.detail ? <RichText text={item.detail} /> : null}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 export function SemanticFigure({ spec }: { spec: VizSpec }) {
   const t = useLanguage();
   const [host, width] = useStageWidth();
@@ -578,18 +846,27 @@ export function SemanticFigure({ spec }: { spec: VizSpec }) {
   const items = semanticItems(spec.payload);
   const layoutWidth = layoutWidthFor(width);
   const label = spec.accessibilitySummary || spec.title || '';
-  const body = !items.length ? (
-    <Typography.Paragraph size="sm" color="muted">
-      {t({ en: 'This figure has no readable data.', zh: '该图形没有可读数据。' })}
-    </Typography.Paragraph>
-  ) : spec.template === 'number_line' ? (
-    <NumberLine items={items} layoutWidth={layoutWidth} label={label} />
-  ) : spec.template === 'process' ? (
-    <Process items={items} layoutWidth={layoutWidth} label={label} />
-  ) : spec.template === 'comparison' ? (
-    <Comparison items={items} layoutWidth={layoutWidth} label={label} />
-  ) : (
-    <Timeline items={items} layoutWidth={layoutWidth} label={label} />
-  );
+  let body: ReactNode;
+  if (spec.template === 'knowledge_graph') {
+    body = <KnowledgeGraph payload={spec.payload || {}} layoutWidth={layoutWidth} label={label} />;
+  } else if (!items.length) {
+    body = (
+      <Typography.Paragraph size="sm" color="muted">
+        {t({ en: 'This figure has no readable data.', zh: '该图形没有可读数据。' })}
+      </Typography.Paragraph>
+    );
+  } else if (spec.template === 'number_line') {
+    body = <NumberLine items={items} layoutWidth={layoutWidth} label={label} />;
+  } else if (spec.template === 'process') {
+    body = <Process items={items} layoutWidth={layoutWidth} label={label} />;
+  } else if (spec.template === 'comparison') {
+    body = <Comparison items={items} layoutWidth={layoutWidth} label={label} />;
+  } else if (spec.template === 'exercises') {
+    body = <ExerciseSet items={items} label={label} />;
+  } else if (spec.template === 'typography') {
+    body = <TypographyLayout items={items} label={label} />;
+  } else {
+    body = <Timeline items={items} layoutWidth={layoutWidth} label={label} />;
+  }
   return <div ref={host}>{body}</div>;
 }

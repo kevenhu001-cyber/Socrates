@@ -19,6 +19,13 @@ function render(template: string, items: unknown[]): string {
   return renderToStaticMarkup(createElement(SemanticFigure, { spec: spec(template, items) }));
 }
 
+function renderPayload(template: string, payload: Record<string, unknown>): string {
+  const base = spec(template, []);
+  return renderToStaticMarkup(
+    createElement(SemanticFigure, { spec: { ...base, payload } }),
+  );
+}
+
 describe('semantic figure layouts', () => {
   it('draws a desktop timeline as alternating markers on one axis', () => {
     const html = render('timeline', [
@@ -68,5 +75,49 @@ describe('semantic figure layouts', () => {
     expect(html.match(/<circle/g)).toHaveLength(5);
     expect(html.indexOf('Zero')).toBeLessThan(html.indexOf('Ten'));
     expect(html).not.toMatch(/NaN|undefined/);
+  });
+
+  it('draws a knowledge graph with connected nodes', () => {
+    const html = renderPayload('knowledge_graph', {
+      nodes: [
+        { id: 'root', label: 'Derivative', role: 'root', detail: 'Rate of change' },
+        { id: 'slope', label: 'Slope' },
+        { id: 'limit', label: 'Limit' },
+      ],
+      edges: [
+        { from: 'root', to: 'slope', label: 'measured by' },
+        { from: 'root', to: 'limit', label: 'defined with' },
+      ],
+    });
+    expect(html).toContain('viewBox="0 0 760 280"');
+    expect(html.match(/<line/g)).toHaveLength(2);
+    expect(html).toContain('Derivative');
+    expect(html).toContain('measured by');
+    expect(html).not.toContain('NaN');
+  });
+
+  it('renders an exercise set with answer disclosure', () => {
+    const html = render('exercises', [
+      { label: 'Differentiate x squared.', detail: 'The derivative is 2x.' },
+      { label: 'Find the slope at 3.', detail: '6' },
+    ]);
+    expect(html).toContain('<details');
+    expect(html).toContain('Answer');
+    expect(html).toContain('Differentiate');
+    expect(html).toContain('2x');
+  });
+
+  it('arranges typography blocks with lead, quote and note roles', () => {
+    const html = render('typography', [
+      { label: 'Derivative', detail: 'A measure of change.', role: 'lead' },
+      { label: 'Geometric meaning', detail: 'The tangent slope.' },
+      { label: 'Cauchy', detail: 'The limit defines it.', role: 'quote' },
+      { label: 'Keep in mind', detail: 'Not the function value.', role: 'note' },
+    ]);
+    expect(html).toContain('A measure of change.');
+    expect(html).toContain('<figure');
+    expect(html).toContain('Cauchy');
+    expect(html).toContain('Geometric meaning');
+    expect(html).toContain('Keep in mind');
   });
 });

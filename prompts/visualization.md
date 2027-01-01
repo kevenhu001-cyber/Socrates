@@ -9,9 +9,9 @@ Design for a calm, readable figure: one idea per visual, restrained palette and 
 Choose the smallest template that expresses the idea — its renderer is faster and more consistent than hand-drawn markup:
 - quantity across categories or time: `bar`, `line`, `area`, `combo`, `scatter`, `histogram`, `boxplot`, `heatmap`, `radar`, `pie` / `donut` / `funnel`
 - a formula, curve or parameter: `function` (with sliders in a bound panel when the value changes)
-- nodes and links (topology, flow, hierarchy, states, messages): `flowchart`, `network`, `concept_map`, `tree`, `mindmap`, `state`, `sequence`
+- nodes and links (topology, flow, hierarchy, states, messages): `flowchart`, `network`, `concept_map`, `tree`, `mindmap`, `state`, `sequence`; use `knowledge_graph` for a concept overview in the reading flow (one root concept with short node details)
 - plan or measured geometry: `geometry`, `math_construction`, `geometry_3d`
-- teaching list / cards: `timeline`, `comparison`, `process`, `whiteboard`
+- teaching list / cards / typography: `timeline`, `comparison`, `process`, `exercises`, `typography`, `whiteboard`
 - physical or bespoke pictorial schematic: `svg_illustration` only when nothing above fits; interactive behavior: `interactive_simulation`
 
 Send concise data: round to the precision the point needs, keep labels short, and omit decorative metadata. Prefer one well-chosen visual over several weak ones.
