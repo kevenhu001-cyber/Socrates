@@ -47,10 +47,9 @@ conversational surface, not a dashboard of feature cards.
   and only explicit information/status semantics (success, warning, danger)
   carry a hue. Passive model/project/context pills, ordinary selection,
   navigation and decorative chrome are neutral.
-- Chrome icons use the shared monochrome stroke set. Color is reserved for
-  content, data, learning state and real brand/provider marks; the owner also
-  approved restrained functional glyph tints specifically in the composer tool
-  palette. Do not apply them to whole cells, labels or unrelated navigation.
+- Chrome icons use the shared monochrome stroke set. Color in icons is not a
+  launcher language; color belongs to content, data, learning state or a real
+  brand/provider mark.
 - Cards are for actual objects or grouped controls. Assistant prose, ordinary
   directory rows and settings rows should not become nested decorative boxes.
 - Learning, chart, document and media content may be rich. Their containers
@@ -73,11 +72,10 @@ uses complete neutral pills (HeroUI detached toggle groups), not adjacent
 square fills or accent-colored borders. The composer owns one neutral backing
 tray with a raised glass editor and a real connected-app entry. Its
 tool picker extends from the same measured seam at full tray width, organized
-as one symmetrical equal-cell grid (four columns on wide desktops and two on phones).
-The icon and label share a centered vertical axis, with identical cell sizes and
-keyboard/touch behavior. More tools replaces the primary grid with a separate
-secondary page rather than expanding an unbalanced stack. The context rail is the single app entry when visible;
-compact chat retains it in the secondary tools page. Prompt templates are a lower-frequency
+in balanced groups (attachments, common create/learn actions, optional more tools).
+The common commands form an equal desktop/phone grid with 44px touch targets on
+phones. The context rail is the single app entry when visible;
+compact chat retains it in the menu. Prompt templates are a lower-frequency
 command under More, never a permanent trailing entry. Selected functional
 glyphs use restrained semantic tints, not decorative color across labels or
 backgrounds. Low-frequency commands are disclosed on demand; only short
@@ -166,7 +164,3 @@ material. The [2027-01-01 research](docs/design/design-research.md) and
 contract with observed evidence and component ownership; other dated records
 are historical evidence, not competing specifications. The [frontend QA checklist](frontend-next/design-qa.md) records
 the current review criteria.
-
-## UX craft review
-
-The [official design research](docs/design/design-research.md#official-product-design-principles--second-review-2027-01-02) is a decision guide, not a competing component system. Design for the learner's actual task first. Equal commands may use a centered modular grid; content, settings, history and source lists follow a predictable reading edge. Favor a single strong primary action, consistently spaced supporting controls, progressive disclosure for lower-use features, truthful state, one styling owner and stable focus. Use the 4-unit spacing rhythm with optical adjustments of 2/6px where glyph alignment warrants them. Validate real interactions in both themes and responsive English/Chinese layouts; don't claim polish from compilation or symmetry alone.
