@@ -91,22 +91,49 @@ function parseRelationships(archive: OoxmlArchive, partPath: string): Map<string
 
 /* ── XLSX ──────────────────────────────────────────────────────────────── */
 
-export interface XlsxSheet {
-  name: string;
-  rows: string[][];
-  /* Parallel to rows: the OOXML cell type ('s' shared string, 'inlineStr',
-     'b' boolean, 'str' formula string, '' numeric/untyped). The studio
-     writer consults it so a save does not retype untouched cells. */
-  cellTypes?: string[][];
+export interface XlsxCellRange {
+  firstRow: number;
+  lastRow: number;
+  firstCol: number;
+  lastCol: number;
 }
 
-function columnIndex(cellRef: string): number {
-  let index = 0;
-  for (const char of cellRef) {
-    if (char >= 'A' && char <= 'Z') index = index * 26 + (char.charCodeAt(0) - 64);
-    else break;
-  }
-  return Math.max(0, index - 1);
+export interface XlsxSheet {
+  name: string;
+  partPath: string;
+  rows: string[][];
+  cellTypes: string[][];
+  formulaCells: Set<string>;
+  formulaRanges: XlsxCellRange[];
+  mergedRanges: XlsxCellRange[];
+}
+
+export function xlsxCellAddress(ref: string): { row: number; col: number } | null {
+  const match = /^\$?([A-Z]{1,3})\$?([1-9]\d*)$/i.exec(ref);
+  if (!match) return null;
+  const row = Number(match[2]) - 1;
+  let col = 0;
+  for (const char of match[1].toUpperCase()) col = col * 26 + char.charCodeAt(0) - 64;
+  return row < 1048576 && col <= 16384 ? { row, col: col - 1 } : null;
+}
+
+export function xlsxCellRange(ref: string): XlsxCellRange | null {
+  const [start, end = start] = ref.split(':');
+  const first = xlsxCellAddress(start);
+  const last = xlsxCellAddress(end);
+  if (!first || !last) return null;
+  return {
+    firstRow: Math.min(first.row, last.row), lastRow: Math.max(first.row, last.row),
+    firstCol: Math.min(first.col, last.col), lastCol: Math.max(first.col, last.col),
+  };
+}
+
+export function xlsxValueEditable(sheet: XlsxSheet, row: number, col: number): boolean {
+  const covers = (range: XlsxCellRange) =>
+    row >= range.firstRow && row <= range.lastRow && col >= range.firstCol && col <= range.lastCol;
+  return !sheet.formulaCells.has(`${row}:${col}`) && !sheet.formulaRanges.some(covers) && !sheet.mergedRanges.some(
+    (range) => covers(range) && (row !== range.firstRow || col !== range.firstCol),
+  );
 }
 
 function parseSharedStrings(markup: string | undefined): string[] {
@@ -123,16 +150,31 @@ function parseSharedStrings(markup: string | undefined): string[] {
 function parseSheetRows(
   markup: string,
   sharedStrings: string[],
-): { rows: string[][]; cellTypes: string[][] } {
+): Omit<XlsxSheet, 'name' | 'partPath'> {
   const sheet = parseXml(markup);
   const rows: string[][] = [];
   const cellTypes: string[][] = [];
-  for (const rowEl of descendantsByLocal(sheet, 'row')) {
+  const formulaCells = new Set<string>();
+  const formulaRanges: XlsxCellRange[] = [];
+  const mergedRanges = descendantsByLocal(sheet, 'mergeCell').flatMap((cell) => {
+    const range = xlsxCellRange(cell.getAttribute('ref') ?? '');
+    return range ? [range] : [];
+  });
+  const sheetData = firstChildByLocal(sheet.documentElement, 'sheetData');
+  for (const rowEl of sheetData ? childrenByLocal(sheetData, 'row') : []) {
+    const rowRef = rowEl.getAttribute('r');
+    const rowIndex = rowRef ? Math.max(0, Number(rowRef) - 1) : rows.length;
     const cells: string[] = [];
     const types: string[] = [];
     for (const cell of childrenByLocal(rowEl, 'c')) {
       const ref = cell.getAttribute('r') ?? '';
-      const index = ref ? columnIndex(ref) : cells.length;
+      const index = xlsxCellAddress(ref)?.col ?? cells.length;
+      const formula = firstChildByLocal(cell, 'f');
+      if (formula) {
+        formulaCells.add(`${rowIndex}:${index}`);
+        const range = xlsxCellRange(formula.getAttribute('ref') ?? '');
+        if (range) formulaRanges.push(range);
+      }
       const type = cell.getAttribute('t') ?? '';
       let value: string;
       if (type === 's') {
@@ -156,8 +198,6 @@ function parseSheetRows(
     /* Rows carry their original coordinates: blank rows in the source stay
        blank in the model, so a save through the studio writer lands every
        cell at the address it came from. */
-    const rowRef = rowEl.getAttribute('r');
-    const rowIndex = rowRef ? Math.max(0, Number(rowRef) - 1) : rows.length;
     while (rows.length < rowIndex) {
       rows.push([]);
       cellTypes.push([]);
@@ -165,7 +205,7 @@ function parseSheetRows(
     rows[rowIndex] = cells;
     cellTypes[rowIndex] = types;
   }
-  return { rows, cellTypes };
+  return { rows, cellTypes, formulaCells, formulaRanges, mergedRanges };
 }
 
 /** Every sheet of the workbook, in workbook order. */
@@ -184,27 +224,9 @@ export function parseXlsx(archive: OoxmlArchive): { sheets: XlsxSheet[] } | null
     const markup = archive.text(target);
     if (!markup) continue;
     const parsedRows = parseSheetRows(markup, sharedStrings);
-    sheets.push({ name, rows: parsedRows.rows, cellTypes: parsedRows.cellTypes });
+    sheets.push({ name, partPath: target, ...parsedRows });
   }
   return sheets.length ? { sheets } : null;
-}
-
-/** True when any worksheet part still carries live formulas. Sheet parts are
-    resolved through the workbook relationships, the same path parseXlsx uses,
-    so producer-specific part names cannot evade the scan; the tag match is
-    namespace-prefix agnostic. */
-export function xlsxWorksheetHasFormulas(archive: OoxmlArchive): boolean {
-  const workbookMarkup = archive.text('xl/workbook.xml');
-  if (!workbookMarkup) return false;
-  const workbook = parseXml(workbookMarkup);
-  const rels = parseRelationships(archive, 'xl/workbook.xml');
-  for (const sheetEl of descendantsByLocal(workbook, 'sheet')) {
-    const target = rels.get(relAttribute(sheetEl, 'id'));
-    if (!target) continue;
-    const markup = archive.text(target);
-    if (markup && /<(?:[A-Za-z0-9]+:)?f[\s>]/.test(markup)) return true;
-  }
-  return false;
 }
 
 /* ── PPTX ──────────────────────────────────────────────────────────────── */

@@ -1,9 +1,8 @@
 import { Tabs } from '@heroui/react/tabs';
 import { Button as HeroButton } from '@heroui/react/button';
 /* XLSX grid editor — plain-value cell editing over the preview parser's
-   sheet model. Structure edits are limited to appending rows and columns;
-   formulas, styles and merges do not survive a save (the studio surfaces a
-   warning for formula-bearing workbooks). */
+   sheet model. Structure edits append rows and columns. Save patches the
+   original OOXML parts; formula results are cached and read-only. */
 
 import {
   forwardRef,
@@ -17,8 +16,8 @@ import {
 
 import { Alert } from '../../../ui/Alert';
 import { useLanguage } from '../../../lib/language';
-import { parseXlsx, readArchive, type XlsxSheet } from '../preview/ooxml';
-import { serializeXlsx, workbookHasFormulas } from './xlsxSerialize';
+import { parseXlsx, readArchive, xlsxValueEditable, type XlsxSheet } from '../preview/ooxml';
+import { serializeXlsx } from './xlsxSerialize';
 import type { OfficeEditorHandle, OfficeSurfaceProps } from './officeApi';
 import styles from './OfficeXlsxSurface.module.css';
 
@@ -46,9 +45,9 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
           bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
         );
         const workbook = parseXlsx(archive);
-        return { workbook, formulas: workbookHasFormulas(archive) };
+        return { archive, workbook, formulas: workbook?.sheets.some((sheet) => sheet.formulaCells.size) ?? false };
       } catch {
-        return { workbook: null, formulas: false };
+        return { archive: null, workbook: null, formulas: false };
       }
     }, [bytes]);
 
@@ -74,9 +73,9 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
       (change: (draft: XlsxSheet[]) => void) => {
         setSheets((current) => {
           const draft = current.map((item) => ({
-            name: item.name,
+            ...item,
             rows: item.rows.map((row) => [...row]),
-            cellTypes: item.cellTypes?.map((row) => [...row]),
+            cellTypes: item.cellTypes.map((row) => [...row]),
           }));
           change(draft);
           return draft;
@@ -88,24 +87,25 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
 
     const writeCell = useCallback(
       (row: number, col: number, value: string) => {
+        if (!sheet || !xlsxValueEditable(sheet, row, col) || (sheet.rows[row]?.[col] ?? '') === value) return;
         mutate((draft) => {
           const target = draft[Math.min(active, draft.length - 1)];
           if (!target) return;
           while (target.rows.length <= row) {
             target.rows.push([]);
-            target.cellTypes?.push([]);
+            target.cellTypes.push([]);
           }
           const line = target.rows[row];
-          const types = target.cellTypes?.[row];
+          const types = (target.cellTypes[row] ??= []);
           while (line.length <= col) {
             line.push('');
-            types?.push('');
+            types.push('');
           }
           line[col] = value;
-          if (types) types[col] = '';
+          types[col] = '';
         });
       },
-      [active, mutate],
+      [active, mutate, sheet],
     );
 
     const commitEdit = useCallback(
@@ -140,15 +140,17 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
     useImperativeHandle(
       ref,
       () => ({
-        save: async () => (sheets.length ? serializeXlsx(sheets) : null),
+        save: async () => parsed.archive && parsed.workbook
+          ? serializeXlsx(parsed.archive, parsed.workbook.sheets, sheets) ?? bytes
+          : null,
         getEditor: () => null,
       }),
-      [sheets],
+      [bytes, parsed, sheets],
     );
 
     const startEdit = useCallback(
       (cell: Cell, initial?: string) => {
-        if (!sheet) return;
+        if (!sheet || !xlsxValueEditable(sheet, cell.row, cell.col)) return;
         const current = sheet.rows[cell.row]?.[cell.col] ?? '';
         setEditing({ ...cell, value: initial ?? current });
         requestAnimationFrame(() => {
@@ -218,17 +220,29 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
     const addRow = useCallback(() => {
       mutate((draft) => {
         const target = draft[Math.min(active, draft.length - 1)];
-        target?.rows.push(Array.from({ length: cols }, () => ''));
+        if (!target) return;
+        target.rows.push(Array.from({ length: cols }, () => ''));
+        target.cellTypes.push(Array.from({ length: cols }, () => ''));
       });
     }, [active, cols, mutate]);
 
     const addColumn = useCallback(() => {
       mutate((draft) => {
         const target = draft[Math.min(active, draft.length - 1)];
-        target?.rows.forEach((row) => row.push(''));
-        if (target && target.rows.length === 0) target.rows.push(['']);
+        if (!target) return;
+        if (!target.rows.length) {
+          target.rows.push([]);
+          target.cellTypes.push([]);
+        }
+        target.rows.forEach((row, index) => {
+          const types = (target.cellTypes[index] ??= []);
+          while (row.length <= cols) {
+            row.push('');
+            types.push('');
+          }
+        });
       });
-    }, [active, mutate]);
+    }, [active, cols, mutate]);
 
     if (!parsed.workbook) {
       return (
@@ -255,8 +269,8 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
         {parsed.formulas && (
           <Alert color="yellow" className={styles.notice}>
             {t({
-              en: 'This workbook contains formulas. Saving keeps their latest calculated values, not the formulas themselves.',
-              zh: '此工作簿包含公式。保存时将保留最近计算结果，而不是公式本身。',
+              en: 'Formulas are preserved. Their read-only results are from the last calculation; recalculate in Excel after editing.',
+              zh: '公式将完整保留。只读的公式结果为上次计算值，编辑后请在 Excel 中重新计算。',
             })}
           </Alert>
         )}
@@ -299,6 +313,7 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
                   {Array.from({ length: cols }, (_, col) => {
                     const isEditing = editing?.row === rowIndex && editing?.col === col;
                     const isSelected = selected.row === rowIndex && selected.col === col;
+                    const readOnly = !xlsxValueEditable(sheet, rowIndex, col);
                     return (
                       <td
                         key={col}
@@ -306,6 +321,8 @@ export const OfficeXlsxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
                         tabIndex={isSelected ? 0 : -1}
                         role="gridcell"
                         aria-selected={isSelected}
+                        aria-readonly={readOnly || undefined}
+                        title={readOnly ? t({ en: 'Formula or merged cell (read-only)', zh: '公式或合并单元格（只读）' }) : undefined}
                         className={
                           styles.cell +
                           (isSelected ? ' ' + styles.cellSelected : '') +
