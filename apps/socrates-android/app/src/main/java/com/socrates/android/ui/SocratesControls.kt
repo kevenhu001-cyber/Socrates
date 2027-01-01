@@ -436,8 +436,7 @@ fun SocratesMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modi
             exit = fadeOut(SocratesMotion.exit()) + scaleOut(targetScale = .985f, animationSpec = SocratesMotion.exit())) {
             Box(if (expanded) Modifier else Modifier.clearAndSetSemantics {}) {
                 Column(modifier.widthIn(min = 220.dp, max = 300.dp).heightIn(max = 520.dp)
-                    .shadow(4.dp, shape).clip(shape).background(containerColor)
-                    .border(Dp.Hairline, SocratesDesign.LineSubtle, shape)
+                    .shadow(4.dp, shape, clip = false).nativeGlassSurface(containerColor, shape)
                     .verticalScroll(rememberScrollState()).padding(vertical = 6.dp), content = content)
                 if (!expanded) Box(Modifier.matchParentSize().blockPointerFallthrough())
             }
@@ -495,15 +494,14 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
                 .then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp) else Modifier)
                 .offset(y = if (floating) floatingOffset else 0.dp)) {
                 Column {
-                    NativeSurfaceEntrance(distance = 0.dp, initialAlpha = .72f) {
+                    NativeSurfaceEntrance(distance = if (floating) 8.dp else 12.dp, initialAlpha = .72f) {
                         val shape = if (floating) RoundedCornerShape(cornerRadius)
                             else RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
                         Column(modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = 720.dp)
                             .then(if (floating) Modifier.shadow(10.dp, shape, clip = false,
                                 ambientColor = Color.Black.copy(alpha = .12f), spotColor = Color.Black.copy(alpha = .18f)) else Modifier)
-                            .clip(shape)
-                            .background(containerColor)
-                            .then(if (floating) Modifier.border(Dp.Hairline, SocratesDesign.LineSubtle, shape) else Modifier)
+                            .then(if (floating) Modifier.nativeGlassSurface(containerColor, shape)
+                                else Modifier.clip(shape).background(containerColor))
                             .blockPointerFallthrough()
                             .padding(top = if (floating) 8.dp else 16.dp, bottom = if (floating) 20.dp else 0.dp)) {
                             content()
@@ -556,11 +554,11 @@ fun SocratesRadio(selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier 
 fun SocratesSpinner(modifier: Modifier = Modifier, color: Color = SocratesDesign.Muted, strokeWidth: Dp = 2.dp) {
     val angle = if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
         val transition = rememberInfiniteTransition(label = "loading")
-        transition.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "spin").value
-    } else 0f
+        transition.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "spin")
+    } else null
     Canvas(modifier.size(24.dp).semantics { contentDescription = "正在加载"; progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }) {
         drawArc(color.copy(alpha = .15f), 0f, 360f, false, style = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round))
-        drawArc(color, angle, 90f, false, style = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round))
+        drawArc(color, angle?.value ?: 0f, 90f, false, style = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round))
     }
 }
 

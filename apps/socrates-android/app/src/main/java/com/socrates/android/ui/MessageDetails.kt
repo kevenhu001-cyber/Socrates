@@ -150,8 +150,8 @@ fun WebActivityRunCard(kind: String, calls: List<JSONObject>, onPrompt: (String)
         else -> "$verb ${calls.size} $noun"
     }
     val runningAlpha = if (running && android.animation.ValueAnimator.areAnimatorsEnabled()) {
-        rememberInfiniteTransition(label = "web activity").animateFloat(.65f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "web activity alpha").value
-    } else 1f
+        rememberInfiniteTransition(label = "web activity").animateFloat(.65f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "web activity alpha")
+    } else null
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         SocratesTextButton(
             onClick = { expanded = !expanded },
@@ -159,7 +159,7 @@ fun WebActivityRunCard(kind: String, calls: List<JSONObject>, onPrompt: (String)
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.Start,
         ) {
-            ReferenceIcon(ReferenceGlyph.Globe, null, Modifier.size(20.dp).graphicsLayer { alpha = runningAlpha }, tint = iconTint)
+            ReferenceIcon(ReferenceGlyph.Globe, null, Modifier.size(20.dp).graphicsLayer { alpha = runningAlpha?.value ?: 1f }, tint = iconTint)
             Spacer(Modifier.width(10.dp))
             Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (state.isNotBlank()) {
@@ -281,26 +281,14 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
     }
     val iconTint = if (failed) ink else SocratesDesign.Muted
     val stateTint = if (failed) ink else SocratesDesign.Muted
-    val sheenTransition = if (running && android.animation.ValueAnimator.areAnimatorsEnabled()) rememberInfiniteTransition(label = "tool activity") else null
-    val runningAlpha = sheenTransition?.animateFloat(
-        .65f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "tool activity alpha",
-    )?.value ?: 1f
-    val sheenProgress = sheenTransition?.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(2000, easing = LinearEasing), RepeatMode.Restart), label = "tool activity sheen",
-    )?.value ?: 0f
-    val labelStyle = if (running && sheenTransition != null) {
-        val sweep = 360f
-        val x = -sweep + sheenProgress * sweep * 2.2f
-        MaterialTheme.typography.bodyLarge.copy(
-            brush = Brush.linearGradient(
-                0f to SocratesDesign.Muted,
-                .5f to SocratesDesign.Ink,
-                1f to SocratesDesign.Muted,
-                start = Offset(x, 0f),
-                end = Offset(x + sweep, 0f),
-            ),
+    // The activity label is real event data, not a frame-by-frame TextStyle. Only
+    // the small status icon pulses; read its state in the layer to avoid re-laying
+    // out the transcript on every animation tick.
+    val runningAlpha = if (running && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+        rememberInfiniteTransition(label = "tool activity").animateFloat(
+            .65f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "tool activity alpha",
         )
-    } else MaterialTheme.typography.bodyLarge
+    } else null
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         SocratesTextButton(
             onClick = { expanded = !expanded },
@@ -311,9 +299,9 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.Start,
         ) {
-            ReferenceIcon(glyph, null, Modifier.size(20.dp).graphicsLayer { alpha = runningAlpha }, tint = iconTint)
+            ReferenceIcon(glyph, null, Modifier.size(20.dp).graphicsLayer { alpha = runningAlpha?.value ?: 1f }, tint = iconTint)
             Spacer(Modifier.width(10.dp))
-            Text(label, Modifier.weight(1f, fill = false), style = labelStyle, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (state.isNotBlank()) {
                 Spacer(Modifier.width(6.dp))
                 Text(state, style = MaterialTheme.typography.labelMedium, color = stateTint)

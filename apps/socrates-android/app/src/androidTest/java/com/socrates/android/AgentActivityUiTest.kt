@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -45,5 +46,22 @@ class AgentActivityUiTest {
         compose.onNodeWithText("Example").assertIsDisplayed()
         compose.onNodeWithText("匹配：Socrates Android agent 设计").assertIsDisplayed()
         compose.onNodeWithText("检索网页 · Socrates Android").assertDoesNotExist()
+    }
+
+    @Test fun completionReplacesRunningLabelWithoutResettingExpandedActivity() {
+        fun call(status: String) = JSONObject()
+            .put("id", "search-1").put("name", "web_search").put("status", status)
+            .put("input", JSONObject().put("query", "native motion"))
+        val activity = mutableStateOf(listOf(call("running")))
+        show { WebActivityRunCard("search", activity.value) }
+
+        compose.onNodeWithText("正在搜索 1 个网站").assertIsDisplayed()
+        compose.onNodeWithText("正在搜索 1 个网站").performClick()
+        compose.onNodeWithText("搜索 native motion").assertIsDisplayed()
+
+        compose.runOnIdle { activity.value = listOf(call("completed")) }
+        compose.onNodeWithText("正在搜索 1 个网站").assertDoesNotExist()
+        compose.onNodeWithText("已搜索 1 个网站").assertIsDisplayed()
+        compose.onNodeWithText("搜索 native motion").assertIsDisplayed()
     }
 }
