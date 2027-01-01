@@ -185,6 +185,8 @@ export interface ChatResumeOptions extends ChatConnectionOptions, ChatStreamHand
 
 export interface ChatStreamResult {
   status: ChatStreamStatus;
+  /** Present after an explicit Stop. False means only the local stream was stopped. */
+  stopConfirmed?: boolean;
   text: string;
   reasoning: string;
   html: string | null;
@@ -205,7 +207,7 @@ export interface ChatStreamController {
   readonly turnId: string | null;
   /** Abort the local stream only. */
   abort(reason?: unknown): void;
-  /** Abort locally and best-effort interrupt the bound server turn. */
+  /** Abort locally and request interruption once for the bound turn. */
   stop(): void;
 }
 
@@ -322,6 +324,7 @@ export function createChatStream(
     else external.addEventListener('abort', onExternalAbort, { once: true });
   }
 
+  let stopping: Promise<boolean> | undefined;
   const result = runStream(request, {
     ...options,
     signal: controller.signal,
@@ -329,18 +332,20 @@ export function createChatStream(
       turnId = boundTurnId;
       safeCall(options.onTurnBound, boundTurnId);
     },
+  }).then(async (output) => {
+    if (output.status !== 'cancelled' || !stopping) return output;
+    return { ...output, stopConfirmed: await stopping };
   }).finally(() => {
     if (external) external.removeEventListener('abort', onExternalAbort);
   });
 
   const stop = (): void => {
+    if (controller.signal.aborted) return;
     const boundTurnId = turnId;
     abort('user-stop');
-    if (boundTurnId) {
-      void interruptChatTurn(boundTurnId, options).catch(() => {
-        /* empty-catch: intentional — Stop never waits on the server */
-      });
-    }
+    stopping = boundTurnId
+      ? interruptChatTurn(boundTurnId, options).then(() => true, () => false)
+      : Promise.resolve(request.ephemeral === true);
   };
 
   return {
@@ -383,21 +388,25 @@ export async function interruptChatTurn(
 ): Promise<void> {
   if (!turnId) return;
   const config = resolveConnection(options);
-  const response = await request(
-    config,
-    apiPath(config.baseUrl, `/chat-turns/${encodeURIComponent(turnId)}/interrupt`),
-    {
-      method: 'POST',
-      body: '{}',
-      json: true,
-      cache: 'no-store',
-    },
-  );
-  if (!response.ok) throw await errorFromResponse(response);
+  // Independent of the cancelled reader; never strand the reply in Stopping.
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), 4000);
   try {
-    await response.text();
-  } catch {
-    /* empty-catch: intentional — the interrupt already succeeded */
+    const response = await request(
+      config,
+      apiPath(config.baseUrl, `/chat-turns/${encodeURIComponent(turnId)}/interrupt`),
+      {
+        method: 'POST',
+        body: '{}',
+        json: true,
+        cache: 'no-store',
+        signal: timeout.signal,
+      },
+    );
+    if (!response.ok) throw await errorFromResponse(response);
+    await response.text().catch(() => undefined); // Status already acknowledges the request.
+  } finally {
+    clearTimeout(timer);
   }
 }
 

@@ -97,13 +97,41 @@ export default function MermaidDiagram({
     const line = readThemeColor('--border', dark ? 'rgb(255 255 255 / 16%)' : 'rgb(0 0 0 / 12%)');
     const surface = readThemeColor('--surface-secondary', dark ? '#2f2f2f' : '#f3f3f3');
     const surfaceStrong = readThemeColor('--surface-tertiary', dark ? '#414141' : '#e8e8e8');
+    const accent = readThemeColor('--sc-chart-primary', dark ? '#79b8ff' : '#2f6fdb');
+    /* Quiet, low-contrast fills keep boxes secondary to their labels; the
+       canvas itself carries the diagram instead of a grid of grey cards. */
+    const nodeSurface = mixColor(surface, canvas, dark ? 0.56 : 0.55);
+    const softSurface = mixColor(surfaceStrong, canvas, dark ? 0.5 : 0.5);
+    const rootSurface = mixColor(accent, canvas, dark ? 0.14 : 0.08);
+    const rootBorder = mixColor(accent, line, dark ? 0.65 : 0.58);
+    const edgeColor = mixColor(muted, canvas, dark ? 0.58 : 0.68);
+    const lifelineColor = mixColor(muted, canvas, dark ? 0.42 : 0.52);
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',
       theme: 'base',
+      look: 'classic',
       htmlLabels: false,
-      flowchart: { useMaxWidth: false, curve: 'basis', nodeSpacing: 36, rankSpacing: 48, padding: 12 },
-      sequence: { useMaxWidth: false },
+      flowchart: {
+        useMaxWidth: false,
+        curve: 'basis',
+        nodeSpacing: 44,
+        rankSpacing: 54,
+        padding: 12,
+        diagramPadding: 8,
+      },
+      sequence: {
+        useMaxWidth: false,
+        width: 132,
+        height: 40,
+        actorMargin: 56,
+        messageMargin: 38,
+        diagramMarginX: 8,
+        diagramMarginY: 12,
+        boxMargin: 8,
+        noteMargin: 10,
+        bottomMarginAdj: 8,
+      },
       class: { useMaxWidth: false },
       state: { useMaxWidth: false },
       er: { useMaxWidth: false },
@@ -116,27 +144,88 @@ export default function MermaidDiagram({
       fontFamily: VIZ_FONT_FAMILY,
       themeVariables: {
         fontFamily: VIZ_FONT_FAMILY,
+        fontSize: '14px',
         background: 'transparent',
         /* Neutral surfaces keep the diagram in the product's monochrome
            language: a quiet node fill, hairline border and ordinary ink.
            The accent stays available for real data, not for boxes. */
-        primaryColor: surface,
+        primaryColor: nodeSurface,
         primaryBorderColor: line,
         primaryTextColor: foreground,
         nodeTextColor: foreground,
         titleColor: foreground,
-        secondaryColor: surfaceStrong,
+        secondaryColor: softSurface,
         tertiaryColor: canvas,
-        lineColor: mixColor(muted, canvas, dark ? 0.52 : 0.62),
+        lineColor: edgeColor,
+        arrowheadColor: edgeColor,
         edgeLabelBackground: canvas,
         clusterBkg: mixColor(surface, canvas, dark ? 0.35 : 0.25),
         clusterBorder: line,
+        actorBkg: nodeSurface,
+        actorBorder: line,
+        actorTextColor: foreground,
+        actorLineColor: lifelineColor,
+        signalColor: edgeColor,
+        signalTextColor: foreground,
+        labelBoxBkgColor: nodeSurface,
+        labelBoxBorderColor: line,
+        labelTextColor: foreground,
+        loopTextColor: foreground,
+        noteBkgColor: softSurface,
+        noteBorderColor: line,
+        noteTextColor: foreground,
+        activationBkgColor: softSurface,
+        activationBorderColor: line,
+        sequenceNumberColor: muted,
+        transitionColor: edgeColor,
+        transitionLabelColor: foreground,
+        stateBkg: nodeSurface,
+        stateBorder: line,
+        compositeBackground: canvas,
+        compositeTitleBackground: canvas,
+        compositeBorder: line,
+        innerEndBackground: nodeSurface,
+        specialStateColor: edgeColor,
+        altBackground: canvas,
       },
       themeCSS: `
-        .node rect, .node polygon, .node circle, .node ellipse { stroke-width: 1.3px; }
-        .edgePath path, .flowchart-link { stroke-width: 1.4px; }
+        .node rect, .node polygon, .node circle, .node ellipse, .node path { stroke-width: 1px; }
+        .node rect, .node polygon { rx: 10px; ry: 10px; }
+        .node.scRoot rect, .node.scRoot polygon, .node.scRoot circle, .node.scRoot ellipse, .section-root rect, .section-root path {
+          fill: ${rootSurface} !important;
+          stroke: ${rootBorder} !important;
+          stroke-width: 1.4px !important;
+        }
+        .node.scRoot .nodeLabel, .node.scRoot text { font-weight: 600; }
+        .edgePath path, .flowchart-link { stroke-width: 1.25px; }
+        .marker, .marker.cross, defs [id$="-barbEnd"] { fill: ${edgeColor} !important; stroke: ${edgeColor} !important; }
         .edgeLabel { font-size: 12px; }
-        .nodeLabel, .label { font-size: 13px; }
+        .edgeLabel rect { fill: ${canvas} !important; stroke: ${line} !important; stroke-width: 0.75px !important; rx: 6px; ry: 6px; }
+        .edgeLabel .label text, .edgeLabel p { fill: ${muted}; color: ${muted}; }
+        .nodeLabel, .label { font-size: 14px; }
+        .mindmap-node rect, .mindmap-node circle, .mindmap-node path {
+          fill: ${nodeSurface};
+          stroke: ${line};
+          stroke-width: 1px;
+        }
+        .mindmap-node.section-root circle, .mindmap-node.section-root rect {
+          fill: ${rootSurface} !important;
+          stroke: ${rootBorder} !important;
+          stroke-width: 1.4px !important;
+        }
+        .mindmap-edges path { stroke: ${edgeColor}; stroke-width: 1.25px; }
+        .actor { fill: ${nodeSurface} !important; stroke: ${line} !important; rx: 8px; ry: 8px; }
+        .actor.actor-bottom { fill: transparent !important; stroke: transparent !important; }
+        g:has(> .actor-bottom) text { fill: ${muted} !important; font-size: 12px !important; }
+        .actor-box, .messageText, .loopText { font-size: 13px; fill: ${foreground} !important; }
+        .actor-line { stroke: ${lifelineColor} !important; stroke-dasharray: 3 3; stroke-width: 1px; }
+        .messageLine0, .messageLine1 { stroke: ${edgeColor} !important; stroke-width: 1.25px !important; }
+        .loopLine { stroke: ${edgeColor} !important; }
+        .labelBox { fill: ${nodeSurface} !important; stroke: ${line} !important; }
+        .note { fill: ${softSurface} !important; stroke: ${line} !important; }
+        .transition { stroke-width: 1.25px; }
+        .stateLabel text, .stateLabel .box { font-size: 13px; }
+        .cluster-label text { font-size: 12px; }
       `,
     });
     mermaid

@@ -9,6 +9,7 @@
  */
 
 import { fetchBatch } from '../../../../services/util/fetchBatch.js';
+import { isTransientPageFetchFailure } from '../toolResultPolicy.js';
 import type { ToolExecutionResult, ToolExecutor, ToolExecutorContext } from './types.js';
 import type { ToolCall, ToolResult } from '../types.js';
 
@@ -199,7 +200,8 @@ export const executeWebFetch: ToolExecutor = async (
   }
 
   if (missing.length) {
-    const fetched = await fetchBatch(missing, { maxBytes: SOURCE_MAX_BYTES });
+    const fetched = await fetchBatch(missing, { maxBytes: SOURCE_MAX_BYTES, signal: ctx.abortSignal });
+    if (ctx.abortSignal?.aborted) return { result: { status: 'cancelled', retryable: false } };
     const results = (fetched.results || []) as FetchedPage[];
     /* fetchBatch preserves input order, so results align by index. */
     missing.forEach((url, i) => {
@@ -260,7 +262,10 @@ export const executeWebFetch: ToolExecutor = async (
     }
     const reason = page?.reason || 'fetch_failed';
     const errorCode = page?.code || 'web_fetch_failed';
-    return failEmit(ctx, call, errorCode, true, reason, '无法抓取该网页。');
+    return failEmit(
+      ctx, call, errorCode, isTransientPageFetchFailure(page?.code, page?.reason), reason,
+      '无法抓取该网页。',
+    );
   }
 
   /* Batch mode: one block per requested URL, in request order. Failed
@@ -311,7 +316,10 @@ export const executeWebFetch: ToolExecutor = async (
       ctx,
       call,
       String(first.error || 'web_fetch_failed'),
-      true,
+      urls.every((url) => {
+        const page = pages.get(url);
+        return isTransientPageFetchFailure(page?.code, page?.reason);
+      }),
       String(first.reason || 'fetch_failed'),
       '无法抓取这些网页。',
     );

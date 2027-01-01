@@ -36,6 +36,30 @@ const INSTANT_ENCODINGS: ReadonlyArray<{ value: string; label: string }> = [
   { value: 'chat_template_kwargs', label: 'chat_template_kwargs' },
 ];
 
+/* Common model IDs offered as suggestions only — the input stays free-form so
+   new or custom model names always remain usable. */
+const MODEL_SUGGESTIONS: Record<string, readonly string[]> = {
+  openai: ['gpt-5', 'gpt-5-mini', 'gpt-4.1', 'gpt-4.1-mini', 'o3'],
+  deepseek: ['deepseek-chat', 'deepseek-reasoner'],
+  openrouter: ['openai/gpt-4o-mini', 'anthropic/claude-sonnet-4', 'google/gemini-2.5-flash'],
+  gemini: ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash'],
+  groq: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
+  mistral: ['mistral-large-latest', 'mistral-small-latest'],
+  xai: ['grok-4', 'grok-3-mini'],
+  qwen: ['qwen-max', 'qwen-plus', 'qwen-turbo'],
+  'qwen-intl': ['qwen-max', 'qwen-plus', 'qwen-turbo'],
+  kimi: ['moonshot-v1-32k', 'moonshot-v1-128k'],
+  'kimi-intl': ['moonshot-v1-32k', 'moonshot-v1-128k'],
+  siliconflow: ['deepseek-ai/DeepSeek-V3', 'Qwen/Qwen2.5-72B-Instruct'],
+  'siliconflow-intl': ['deepseek-ai/DeepSeek-V3', 'Qwen/Qwen2.5-72B-Instruct'],
+  zai: ['glm-4.5', 'glm-4.5-flash'],
+  minimax: ['MiniMax-M1', 'MiniMax-Text-01'],
+  'minimax-intl': ['MiniMax-M1', 'MiniMax-Text-01'],
+  together: ['meta-llama/Llama-3.3-70B-Instruct-Turbo', 'deepseek-ai/DeepSeek-R1'],
+  fireworks: ['accounts/fireworks/models/llama-v3p1-70b-instruct'],
+  cerebras: ['llama-3.3-70b', 'llama-3.1-8b'],
+};
+
 function ProviderEditorForm({
   mode,
   provider,
@@ -67,6 +91,7 @@ function ProviderEditorForm({
   const mutation = mode === 'create' ? createKey : updateKey;
   const pending = mutation.isPending;
   const isCustom = presetId === CUSTOM_VALUE;
+  const modelSuggestions = MODEL_SUGGESTIONS[presetId] ?? [];
 
   const submit = async () => {
     setFormError(null);
@@ -238,11 +263,19 @@ function ProviderEditorForm({
           <Input
             id="provider-model-id"
             variant="soft"
+            list="provider-model-suggestions"
             placeholder="model-id"
             value={model}
             required
             onChange={(event) => setModel(event.currentTarget.value)}
           />
+          {modelSuggestions.length > 0 ? (
+            <datalist id="provider-model-suggestions">
+              {modelSuggestions.map((suggestion) => (
+                <option key={suggestion} value={suggestion} />
+              ))}
+            </datalist>
+          ) : null}
         </div>
 
         {mode === 'edit' && (

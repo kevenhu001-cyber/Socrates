@@ -77,6 +77,22 @@ describe('fetchBatch — input validation', () => {
     await assert.rejects(() => fetchBatch({ url: 'x' }), /urls must be an array/);
   });
 
+  test('stopping an in-flight read propagates abort to the HTTP request', async () => {
+    stubDns({ 'a.test': [{ address: '93.184.216.34', family: 4 }] });
+    const stop = new AbortController();
+    const fetchMock = mock.fn(async (_url, init) => {
+      assert.equal(init.signal.aborted, false);
+      return new Promise((_resolve, reject) => {
+        init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true });
+        stop.abort();
+      });
+    });
+    globalThis.fetch = fetchMock;
+    const output = await fetchBatch(['https://a.test/cancel'], { signal: stop.signal });
+    assert.equal(output.results[0].code, 'fetch_cancelled');
+    assert.equal(fetchMock.mock.callCount(), 1);
+  });
+
   test('caps the input at 10 URLs (extra URLs are silently ignored)', async () => {
     /* The contract is "maxUrls = 10" — extra entries are dropped.
        We assert by counting fetch calls and the result-array size. */

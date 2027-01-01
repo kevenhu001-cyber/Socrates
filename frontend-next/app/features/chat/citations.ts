@@ -142,24 +142,27 @@ export function prioritizeCitedSources<T extends { url: string }>(
   custom: unknown,
 ) {
   const parts = (custom as { citationParts?: CitationPart[] } | undefined)?.citationParts;
-  if (!Array.isArray(parts) || pages.length < 2) return [...pages];
-  const ranks = new Map<string, number>();
+  if (!Array.isArray(parts)) return [...pages];
+  const evidence = new Map<string, { rank: number; snippet?: string }>();
   for (const part of parts) {
     for (const range of part.ranges ?? []) {
       for (const link of range.links ?? []) {
         if (link.kind === 'pdf-page' || typeof link.url !== 'string') continue;
-        const key = webSourceKey(link.url) || link.url.split('#', 1)[0]!;
-        if (!ranks.has(key)) ranks.set(key, ranks.size);
+        const key = webSourceKey(link.url);
+        if (!key) continue;
+        const existing = evidence.get(key);
+        if (!existing) evidence.set(key, { rank: evidence.size, snippet: link.snippet });
+        else if (!existing.snippet && link.snippet) existing.snippet = link.snippet;
       }
     }
   }
-  if (!ranks.size) return [...pages];
   const uncited = Number.MAX_SAFE_INTEGER;
-  return [...pages].sort(
-    (a, b) =>
-      (ranks.get(webSourceKey(a.url) || a.url.split('#', 1)[0]!) ?? uncited) -
-      (ranks.get(webSourceKey(b.url) || b.url.split('#', 1)[0]!) ?? uncited),
-  );
+  return pages
+    .map((page) => ({ page, match: evidence.get(webSourceKey(page.url)) }))
+    .sort((a, b) => (a.match?.rank ?? uncited) - (b.match?.rank ?? uncited))
+    .map(({ page, match }): T & { cited?: true; snippet?: string } =>
+      match ? { ...page, cited: true, ...(match.snippet ? { snippet: match.snippet } : {}) } : page,
+    );
 }
 
 type SourceLink = CitationPart['ranges'][number]['links'][number];
@@ -291,6 +294,7 @@ function insertCitations(
                 ? {
                     citationUrls: web.map((link) => link.url),
                     citationTitles: web.map((link) => link.title || link.host),
+                    citationSnippets: web.map((link) => link.snippet ?? ''),
                   }
                 : {}),
               ...(source.snippet ? { citationSnippet: source.snippet } : {}),
@@ -306,38 +310,66 @@ function insertCitations(
   });
 }
 
-function bareAutolinkKey(node: PhrasingContent) {
-  if (node.type !== 'link') return '';
-  const visible = node.children.length === 1 ? node.children[0] : undefined;
-  if (visible?.type !== 'text' || !compactBareUrlLabel(visible.value, node.url)) return '';
-  return webSourceKey(node.url);
+function phrasingText(children: readonly PhrasingContent[]): string {
+  return children
+    .map((node) => {
+      if (node.type === 'text' || node.type === 'inlineCode') return node.value;
+      if ('children' in node) return phrasingText(node.children as PhrasingContent[]);
+      return '';
+    })
+    .join('');
 }
 
+/* A single bibliography line: every link must resolve to a retrieved page and
+   the remaining text must stay title-or-number sized (a prose sentence with a
+   link is not a citation line). Accepts both the old `Title — URL` shape and
+   Markdown link lists (`1. [Title](url)`), which is how models often answer
+   "cite your sources". */
 function redundantSourceLine(children: readonly PhrasingContent[], sourceUrls: ReadonlySet<string>) {
-  let linkCount = 0;
-  let key = '';
-  let beforeLink = '';
-  let afterLink = '';
-  let linked = false;
+  let links = 0;
+  let text = '';
   for (const node of children) {
+    if (node.type === 'break') continue;
     if (node.type === 'link') {
-      const candidate = bareAutolinkKey(node);
-      if (!candidate) return false;
-      linkCount += 1;
-      key = candidate;
-      linked = true;
+      const key = webSourceKey(node.url);
+      if (!key || !sourceUrls.has(key)) return false;
+      const label = phrasingText(node.children).trim();
+      if (!label || label.length > 160) return false;
+      links += 1;
       continue;
     }
-    if (node.type !== 'text') return false;
-    if (linked) afterLink += node.value;
-    else beforeLink += node.value;
+    if (node.type === 'text') {
+      text += node.value;
+      continue;
+    }
+    if (node.type === 'inlineCode') {
+      text += node.value;
+      continue;
+    }
+    return false;
   }
-  return (
-    linkCount === 1 &&
-    /[—–-]\s*$/.test(beforeLink.trimEnd()) &&
-    !afterLink.trim() &&
-    sourceUrls.has(key)
-  );
+  if (!links) return false;
+  const stripped = text
+    .replace(/^\s*(?:\d{1,2}[.)、]|\[?\d{1,2}\]|[•*-])\s*/, '')
+    .trim();
+  if (/[.!?。！？]\s*$/.test(stripped)) return false;
+  return stripped.length <= 160;
+}
+
+function meaningfulLines(children: readonly PhrasingContent[]): PhrasingContent[][] {
+  const lines: PhrasingContent[][] = [[]];
+  for (const child of children) {
+    if (child.type === 'break') lines.push([]);
+    else lines.at(-1)!.push(child);
+  }
+  return lines.filter((line) => line.some((node) => phrasingText([node]).trim()));
+}
+
+const SOURCE_LABEL_RE =
+  /^(?:sources?|references?|citations?|bibliography|works\s+cited|引用来源|参考来源|来源|参考文献|参考资料|引用)\s*[:：]?$/i;
+
+function sourceListLabelText(text: string): boolean {
+  return SOURCE_LABEL_RE.test(text.replace(/[*_`]/g, '').trim());
 }
 
 function redundantSourceParagraph(
@@ -345,21 +377,26 @@ function redundantSourceParagraph(
   sourceUrls: ReadonlySet<string>,
   minimumLines = 2,
 ) {
-  const lines: PhrasingContent[][] = [[]];
-  for (const child of node.children) {
-    if (child.type === 'break') lines.push([]);
-    else lines.at(-1)!.push(child);
+  let lines = meaningfulLines(node.children as PhrasingContent[]);
+  if (lines.length && sourceListLabelText(phrasingText(lines[0]!))) {
+    lines = lines.slice(1);
+    minimumLines = Math.min(minimumLines, 1);
   }
-  const meaningful = lines.filter((line) => line.some((node) => node.type !== 'text' || node.value.trim()));
   return (
-    meaningful.length >= minimumLines &&
-    meaningful.every((line) => redundantSourceLine(line, sourceUrls))
+    lines.length >= minimumLines &&
+    lines.every((line) => redundantSourceLine(line, sourceUrls))
   );
 }
 
-function redundantSourceBlock(node: RootContent, sourceUrls: ReadonlySet<string>) {
-  if (node.type === 'paragraph') return redundantSourceParagraph(node, sourceUrls);
-  if (node.type !== 'list' || node.children.length < 2) return false;
+function redundantSourceBlock(
+  node: RootContent,
+  sourceUrls: ReadonlySet<string>,
+  labelled = false,
+) {
+  if (node.type === 'paragraph') return redundantSourceParagraph(node, sourceUrls, labelled ? 1 : 2);
+  if (node.type !== 'list' || node.children.length < 1) return false;
+  // A one-item list is only a bibliography when a source label precedes it.
+  if (node.children.length < 2 && !labelled) return false;
   return node.children.every((item) => {
     const paragraph = item.children.length === 1 ? item.children[0] : undefined;
     return (
@@ -370,17 +407,18 @@ function redundantSourceBlock(node: RootContent, sourceUrls: ReadonlySet<string>
 }
 
 function sourceListLabel(node: RootContent | undefined) {
-  if (node?.type !== 'paragraph') return false;
-  const text = node.children.map((child) => (child.type === 'text' ? child.value : '')).join('');
-  return /^(?:sources?|references?|来源|参考文献|参考资料)\s*[:：]?$/i.test(text.trim());
+  if (!node || (node.type !== 'paragraph' && node.type !== 'heading')) return false;
+  return sourceListLabelText(phrasingText(node.children as PhrasingContent[]));
 }
 
 /* Some models answer citation instructions by appending a hand-written
    bibliography even after `cite_sources` has already attached the same pages
    to the transcript. Keep the verified inline/source browser and remove only
-   a trailing list whose every bare URL is already one of those retrieved
-   pages; a single link, prose bibliography, unknown URL or richer formatting
-   stays untouched. */
+   a trailing list whose every link is already one of those retrieved pages;
+   a single unlabelled link, prose bibliography or unknown URL stays
+   untouched. Covers `Title — URL` lines, Markdown link lists, numbered
+   `[1]` entries, and a trailing `Citations:` / `Sources:` / `参考来源：`
+   heading. */
 export const remarkRedundantSourceList: Plugin<[ReadonlySet<string>], Root> =
   (inputUrls) => (tree) => {
     if (!inputUrls.size) return;
@@ -392,9 +430,10 @@ export const remarkRedundantSourceList: Plugin<[ReadonlySet<string>], Root> =
     );
     if (!sourceUrls.size) return;
     const last = tree.children.at(-1);
-    if (!last || !redundantSourceBlock(last, sourceUrls)) return;
-    const label = sourceListLabel(tree.children.at(-2)) ? 1 : 0;
-    tree.children.splice(tree.children.length - 1 - label, 1 + label);
+    if (!last) return;
+    const label = sourceListLabel(tree.children.at(-2));
+    if (!redundantSourceBlock(last, sourceUrls, label)) return;
+    tree.children.splice(tree.children.length - 1 - (label ? 1 : 0), 1 + (label ? 1 : 0));
   };
 
 /** Render only server-confirmed claims at their exact safe inline boundary.

@@ -67,7 +67,7 @@ export function Modal({
   else if (typeof size === 'number' || (size && !modalSize)) width = size;
   const animations = transitionProps?.duration === 0 ? { animation: 'none' } : undefined;
   const dialogRef = useRef<HTMLDivElement>(null);
-  useEscapeToClose(dialogRef, opened && closeOnEscape, onClose);
+  useEscapeToClose(dialogRef, opened && closeOnEscape, onClose, true);
   useEffect(() => {
     if (!opened) return undefined;
     const dialog = dialogRef.current?.closest('[role="dialog"]');

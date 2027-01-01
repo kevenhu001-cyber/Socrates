@@ -4,9 +4,6 @@ import {
   ChevronRightIcon,
   ExamsIcon,
   GearIcon,
-  LibraryIcon,
-  PluginsIcon,
-  ProjectsIcon,
   ScheduledIcon,
   SearchIcon,
   type UiIcon,
@@ -24,33 +21,6 @@ type MoreItem = {
   Glyph: UiIcon;
 };
 const items: MoreItem[] = [
-  {
-    path: '/library',
-    title: { en: 'Library', zh: '资料空间' },
-    description: {
-      en: 'Files you uploaded and artifacts generated in chats.',
-      zh: '已上传的文件和对话中生成的产物。',
-    },
-    Glyph: LibraryIcon,
-  },
-  {
-    path: '/projects',
-    title: { en: 'Projects', zh: '项目' },
-    description: {
-      en: 'Group related chats and keep instructions in one place.',
-      zh: '把相关对话分组，并将指令集中保存。',
-    },
-    Glyph: ProjectsIcon,
-  },
-  {
-    path: '/plugins',
-    title: { en: 'Plugins', zh: '插件' },
-    description: {
-      en: 'Connect apps and let Socrates use their tools.',
-      zh: '连接应用，让 Socrates 使用它们的工具。',
-    },
-    Glyph: PluginsIcon,
-  },
   {
     path: '/exam',
     title: { en: 'Exams', zh: '考试' },

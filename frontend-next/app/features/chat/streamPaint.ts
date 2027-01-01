@@ -31,11 +31,15 @@ const DRAIN_PER_SECOND = 8;
 const MIN_RATE = 80;
 const MAX_RATE = 8000;
 const MAX_BACKLOG = 1200;
-/* Each paint re-parses the streamed markdown, so commits are throttled to
-   ~30/sec: the reveal target still advances every frame, but two adjacent
-   frames merge into one update on 60Hz+ displays — invisible to the reader,
-   half the React commits. The final characters always paint immediately. */
-const MIN_PAINT_INTERVAL = 33;
+/* Each paint re-parses the streamed markdown, so commits are throttled on
+   large backlogs (~30/sec) where each frame already reveals a burst. A slow
+   trickle paints on every frame instead, so the last characters arrive with
+   the display's own cadence instead of stepping in 33ms chunks. The final
+   characters always paint immediately. */
+const FAST_PAINT_INTERVAL = 16;
+const SLOW_PAINT_INTERVAL = 24;
+const FAST_PAINT_BACKLOG = 320;
+const MAX_FRAME_SECONDS = 0.05;
 
 export interface StreamPaintOptions {
   now?: () => number;
@@ -149,7 +153,7 @@ export function createStreamPaint(
   const tick = (time: number) => {
     frame = undefined;
     if (disposed) return;
-    const elapsed = Math.max(0, (time - lastFrameAt) / 1000);
+    const elapsed = Math.min(MAX_FRAME_SECONDS, Math.max(0, (time - lastFrameAt) / 1000));
     lastFrameAt = time;
     for (const [key, channel] of channels) {
       const backlog = backlogOf(channel);
@@ -167,7 +171,12 @@ export function createStreamPaint(
         dirty.add(key);
       }
     }
-    if (dirty.size && (!hasBacklog() || time - lastPaintAt >= MIN_PAINT_INTERVAL)) {
+    let totalBacklog = 0;
+    for (const channel of channels.values()) totalBacklog += backlogOf(channel);
+    const paintInterval = totalBacklog <= FAST_PAINT_BACKLOG
+      ? FAST_PAINT_INTERVAL
+      : SLOW_PAINT_INTERVAL;
+    if (dirty.size && (!hasBacklog() || time - lastPaintAt >= paintInterval)) {
       paintShown(dirty);
       dirty.clear();
       lastPaintAt = time;
@@ -226,7 +235,7 @@ export function createStreamPaint(
         existing.carry = 0;
         dirty.delete(key);
         paintShown([key]);
-        if (!hasBacklog()) stopLoop();
+        if (!hasBacklog() && !dirty.size) stopLoop();
         return;
       }
       existing.target = value;
@@ -240,17 +249,17 @@ export function createStreamPaint(
        notices never render ahead of the text they belong to. */
     flush() {
       stopLoop();
-      dirty.clear();
       if (disposed) return;
-      const changed: StreamKey[] = [];
+      // A channel may already be caught up but still awaiting its frame.
       for (const [key, channel] of channels) {
         if (backlogOf(channel) > 0) {
           channel.shown = channel.target.length;
           channel.carry = 0;
-          changed.push(key);
+          dirty.add(key);
         }
       }
-      if (changed.length) paintShown(changed);
+      paintShown(dirty);
+      dirty.clear();
     },
     dispose() {
       disposed = true;

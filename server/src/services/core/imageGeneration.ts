@@ -76,6 +76,20 @@ export async function resolveImageModel(userId: string): Promise<string | null> 
   return model || null;
 }
 
+const IMAGE_SIZES = new Set(['1024x1024', '1536x1024', '1024x1536']);
+
+export async function resolveImageSize(userId: string): Promise<string> {
+  const [row] = await getDb()
+    .select({ preferences: users.preferences })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  const preferences = (row?.preferences ?? {}) as { imageSize?: unknown };
+  return typeof preferences.imageSize === 'string' && IMAGE_SIZES.has(preferences.imageSize)
+    ? preferences.imageSize
+    : '1024x1024';
+}
+
 export function imageGenerationEndpoint(apiBase: string, suffix: string): string {
   return apiBase.replace(/\/(chat\/completions|responses)\/?$/, '').replace(/\/$/, '') + suffix;
 }
@@ -142,6 +156,7 @@ export async function requestImageGeneration(
   model: string,
   prompt: string,
   callerSignal?: AbortSignal,
+  size = '1024x1024',
 ): Promise<string> {
   const response = await fetch(imageGenerationEndpoint(provider.url, '/images/generations'), {
     method: 'POST',
@@ -150,7 +165,7 @@ export async function requestImageGeneration(
       'Content-Type': 'application/json',
       'Accept-Encoding': 'identity',
     },
-    body: JSON.stringify({ model, prompt, size: '1024x1024', response_format: 'b64_json' }),
+    body: JSON.stringify({ model, prompt, size, response_format: 'b64_json' }),
     signal: callerSignal
       ? AbortSignal.any([callerSignal, AbortSignal.timeout(120_000)])
       : AbortSignal.timeout(120_000),
@@ -176,7 +191,13 @@ export async function generateImageToFile(
   prompt: string,
   callerSignal?: AbortSignal,
 ) {
-  const encoded = await requestImageGeneration(provider, model, prompt, callerSignal);
+  const encoded = await requestImageGeneration(
+    provider,
+    model,
+    prompt,
+    callerSignal,
+    await resolveImageSize(userId),
+  );
   /* A stop landing in the narrow window after the upstream answer must not
      still write the file: the user cancelled the turn, so the bytes are
      dropped rather than surfacing in the library unattributed. */
