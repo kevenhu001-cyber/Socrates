@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.Dp
  * Android 26+ uses the same inexpensive layered paint. No window backdrop capture,
  * GPU-only refraction or unsupported blur effect is required.
  */
-internal fun Modifier.nativeGlassSurface(base: Color, shape: Shape): Modifier {
+internal fun Modifier.nativeGlassSurface(base: Color, shape: Shape, opaqueBackdrop: Boolean = false): Modifier {
     val dark = base.luminance() < .5f
     // Native menus do not blur the backdrop; a nearly opaque base prevents
     // underlying prose from appearing like duplicate menu labels.
@@ -27,7 +27,7 @@ internal fun Modifier.nativeGlassSurface(base: Color, shape: Shape): Modifier {
     val topEdge = if (dark) Color.White.copy(alpha = .12f) else Color.Black.copy(alpha = .065f)
     val bottomEdge = if (dark) Color.White.copy(alpha = .035f) else Color.Black.copy(alpha = .035f)
     return clip(shape)
-        .background(base.copy(alpha = base.alpha * .99f))
+        .background(base.copy(alpha = if (opaqueBackdrop) 1f else base.alpha * .99f))
         .background(Brush.verticalGradient(0f to highlight, .36f to Color.Transparent, 1f to shade))
         .border(Dp.Hairline, Brush.verticalGradient(0f to topEdge, 1f to bottomEdge), shape)
 }

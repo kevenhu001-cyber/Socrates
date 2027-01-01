@@ -116,7 +116,7 @@ private tailrec fun dialogWindowFor(view: android.view.View, parent: android.vie
 }
 
 @Composable
-internal fun SyncDialogSystemBars(clearDim: Boolean = true) {
+internal fun SyncDialogSystemBars(clearDim: Boolean = true, animateWindow: Boolean = true) {
     val dark = isSystemInDarkTheme()
     val view = LocalView.current
     SideEffect {
@@ -124,6 +124,9 @@ internal fun SyncDialogSystemBars(clearDim: Boolean = true) {
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         if (clearDim) window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        // Floating composer menus have their own surface-only motion. Do not
+        // also fade the entire dialog window, which reveals unrelated text.
+        if (!animateWindow) window.setWindowAnimations(0)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
         WindowCompat.getInsetsController(window, view).apply {

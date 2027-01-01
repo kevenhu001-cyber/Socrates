@@ -22,3 +22,5 @@ Native runtime acceptance is opt-in with `[android-runtime-smoke]` in the PR bod
 Android composer sheet keeps an opaque transition layer over undimmed content so background words do not bleed through its local glass gradient during entry. Use the same semantic image (purple), research (teal), writing (warm) and study (blue) icon accents as the Web menu; all other glyphs, labels and selected fills remain neutral.
 
 The compact Android attachment menu follows the same logical leading edge and 16dp outer gutter as the mobile Web composer, caps panel width at 296dp, uses equal 8dp vertical surface padding, and preserves 48dp touch rows (Web uses 44px). The light runtime suite retains the narrow default emulator; the dark suite uses a 393dp-wide phone for direct layout comparison.
+
+For the native compact attachment menu, the fallback glass gradient renders over an opaque neutral base (not a backdrop blur); the platform dialog-window fade is disabled because the Compose surface provides its own anchored entrance. This avoids ghost text under the menu without removing the gradient or edge reflection.

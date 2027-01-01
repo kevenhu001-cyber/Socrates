@@ -484,7 +484,7 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
     // SheetState is accepted for source compatibility. Dismissal remains owned by each caller,
     // including its busy guard. No stock Material sheet, shape or drag handle is rendered.
     Dialog(onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        SyncDialogSystemBars(clearDim = !dimBehind)
+        SyncDialogSystemBars(clearDim = !dimBehind, animateWindow = !compactComposerMenu)
         // Sheets own their IME avoidance once. Without this, opening a picker while the
         // composer keyboard is visible leaves the bottom sheet underneath the keyboard.
         Box(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets).imePadding(), contentAlignment = Alignment.BottomCenter) {
@@ -505,7 +505,7 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
                         Column(modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = 720.dp)
                             .then(if (floating) Modifier.shadow(10.dp, shape, clip = false,
                                 ambientColor = Color.Black.copy(alpha = .12f), spotColor = Color.Black.copy(alpha = .18f)) else Modifier)
-                            .then(if (floating) Modifier.nativeGlassSurface(containerColor, shape)
+                            .then(if (floating) Modifier.nativeGlassSurface(containerColor, shape, opaqueBackdrop = compactComposerMenu)
                                 else Modifier.clip(shape).background(containerColor))
                             .blockPointerFallthrough()
                             .padding(top = if (floating) 8.dp else 16.dp,
