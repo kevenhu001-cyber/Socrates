@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.*
@@ -86,7 +87,8 @@ internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhot
     SocratesSheet(onDismissRequest = onDismiss, floating = true,
         modifier = Modifier.widthIn(max = 296.dp).animateContentSize(SocratesMotion.enter(180), alignment = Alignment.BottomStart),
         containerColor = SocratesDesign.FloatSurface, cornerRadius = 16.dp,
-        floatingOffset = 0.dp, floatingBottomPadding = bottomClearance, dimBehind = false) {
+        floatingOffset = 0.dp, floatingBottomPadding = bottomClearance + 4.dp, dimBehind = false,
+        compactComposerMenu = true) {
         // Primary commands fit in six ordinary rows. Secondary capabilities stay
         // reachable without crowding the first menu or adding a decorative scrollbar.
         BoxWithConstraints {
@@ -104,7 +106,8 @@ internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhot
                             AttachmentAction(ReferenceGlyph.Paperclip, "文件", onFiles, enabled = !streaming && !incognito)
                             listOf(ChatModePresets.image, ChatModePresets.research, ChatModePresets.study).forEach { preset ->
                                 AttachmentAction(preset.icon, preset.label, { selectMode(preset) },
-                                    active = directive == preset.instruction, enabled = !streaming && (!incognito || preset.ephemeral))
+                                    active = directive == preset.instruction, enabled = !streaming && (!incognito || preset.ephemeral),
+                                    iconTint = composerModeTint(preset.id))
                             }
                             AttachmentAction(ReferenceGlyph.More, "更多功能", { more = true }, trailing = ReferenceGlyph.ChevronRight)
                         } else {
@@ -115,7 +118,8 @@ internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhot
                             AttachmentAction(ReferenceGlyph.Folder, "在项目中工作", onProjects, enabled = !streaming && !incognito)
                             listOf(ChatModePresets.write, ChatModePresets.site, ChatModePresets.analyze, ChatModePresets.explore).forEach { preset ->
                                 AttachmentAction(preset.icon, preset.label, { selectMode(preset) },
-                                    active = directive == preset.instruction, enabled = !streaming && (!incognito || preset.ephemeral))
+                                    active = directive == preset.instruction, enabled = !streaming && (!incognito || preset.ephemeral),
+                                    iconTint = composerModeTint(preset.id))
                             }
                             AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins, enabled = !streaming)
                             AttachmentAction(ReferenceGlyph.Reasoning, "模型与服务商", onModels, enabled = !streaming)
@@ -142,8 +146,21 @@ internal fun FileSourceSheet(onDismiss: () -> Unit, onDevice: () -> Unit, onLibr
     }
 }
 
+// Same semantic glyph colours as frontend-next's composer menu. Attachments,
+// control arrows, text and selected surfaces remain neutral.
+private fun composerModeTint(id: String): Color? {
+    val dark = SocratesDesign.FloatSurface.luminance() < .5f
+    return when (id) {
+        "image" -> Color(if (dark) 0xFFBBA0EF else 0xFF8056BD)
+        "research" -> Color(if (dark) 0xFF69C6B1 else 0xFF167969)
+        "write" -> Color(if (dark) 0xFFE6AB77 else 0xFFAD6131)
+        "study" -> Color(if (dark) 0xFF85B9F2 else 0xFF346DB5)
+        else -> null
+    }
+}
+
 @Composable
-private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () -> Unit, active: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, trailing: ReferenceGlyph? = null) {
+private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () -> Unit, active: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, trailing: ReferenceGlyph? = null, iconTint: Color? = null) {
     val disabledContent = SocratesDesign.Muted.copy(alpha = .62f)
     val contentColor = when {
         !enabled -> disabledContent
@@ -153,7 +170,7 @@ private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () ->
         .then(if (active) Modifier.background(SocratesDesign.Selected) else Modifier)
         .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
         .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        ReferenceIcon(icon, modifier = Modifier.size(20.dp), tint = if (!enabled) disabledContent else SocratesDesign.Muted)
+        ReferenceIcon(icon, modifier = Modifier.size(20.dp), tint = if (!enabled) disabledContent else iconTint ?: SocratesDesign.Muted)
         Spacer(Modifier.width(10.dp))
         Text(title, Modifier.weight(1f), fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal,
             color = contentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)

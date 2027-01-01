@@ -479,6 +479,7 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
     containerColor: Color = SocratesDesign.FloatSurface, sheetState: SheetState? = null,
     floating: Boolean = false, cornerRadius: Dp = SocratesDesign.DialogRadius,
     floatingOffset: Dp = (-36).dp, floatingBottomPadding: Dp = 0.dp, dimBehind: Boolean = true,
+    compactComposerMenu: Boolean = false,
     content: @Composable ColumnScope.() -> Unit) {
     // SheetState is accepted for source compatibility. Dismissal remains owned by each caller,
     // including its busy guard. No stock Material sheet, shape or drag handle is rendered.
@@ -490,11 +491,15 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
             Box(Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() },
                 indication = null, onClickLabel = "关闭面板", onClick = onDismissRequest))
             // Attached dialog windows can under-report the bottom gesture zone.
-            Box(Modifier.align(Alignment.BottomCenter)
-                .then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp) else Modifier)
+            Box(Modifier.align(if (compactComposerMenu) Alignment.BottomStart else Alignment.BottomCenter)
+                .then(if (floating) Modifier.padding(horizontal = if (compactComposerMenu) 16.dp else 14.dp) else Modifier)
                 .offset(y = if (floating) floatingOffset else 0.dp)) {
                 Column {
-                    NativeSurfaceEntrance(distance = if (floating) 8.dp else 12.dp, initialAlpha = .72f) {
+                    // An undimmed composer sheet must never fade the dialog surface
+                    // over the transcript: even brief translucency produces ghost text.
+                    // Retain its anchored translation and the glass material itself.
+                    NativeSurfaceEntrance(distance = if (floating) 8.dp else 12.dp,
+                        initialAlpha = if (floating && !dimBehind) 1f else .72f) {
                         val shape = if (floating) RoundedCornerShape(cornerRadius)
                             else RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
                         Column(modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = 720.dp)
@@ -503,7 +508,8 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
                             .then(if (floating) Modifier.nativeGlassSurface(containerColor, shape)
                                 else Modifier.clip(shape).background(containerColor))
                             .blockPointerFallthrough()
-                            .padding(top = if (floating) 8.dp else 16.dp, bottom = if (floating) 20.dp else 0.dp)) {
+                            .padding(top = if (floating) 8.dp else 16.dp,
+                                bottom = if (compactComposerMenu) 8.dp else if (floating) 20.dp else 0.dp)) {
                             content()
                         }
                     }

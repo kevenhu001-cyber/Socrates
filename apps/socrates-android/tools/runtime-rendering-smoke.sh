@@ -48,5 +48,11 @@ collect_evidence() {
 trap collect_evidence EXIT
 adb shell cmd uimode night no
 run_suite light "${light[@]}"
+# The first suite retains the emulator's narrow default screen. Compare the
+# dark composer against the web reference at a measured 393dp phone width.
+adb shell wm size 393x852
+adb shell wm density 160
+adb shell wm size > native-runtime-results/dark-viewport.txt
+adb shell wm density >> native-runtime-results/dark-viewport.txt
 adb shell cmd uimode night yes
 run_suite dark "${dark[@]}"
