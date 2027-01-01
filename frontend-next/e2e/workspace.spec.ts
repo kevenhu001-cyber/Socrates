@@ -12822,3 +12822,51 @@ test.describe('phone header touch targets', () => {
     }
   });
 });
+test('recover a recorded voice clip when the server changes availability', async ({ page }) => {
+  await page.setViewportSize({width:390,height:844});
+  const chat = await fixture(page);
+  await seedMediumEffort(page);
+  let uploads = 0;
+  const recorded: Buffer[] = [];
+  await page.route('**/api/v2/stt', async route => {
+    if(route.request().method()==='GET') return route.fulfill({json:{ok:true}});
+    uploads++;
+    const request = route.request();
+    const form = await new Response(new Uint8Array(request.postDataBuffer()!), { headers: { 'content-type': request.headers()['content-type'] } }).formData();
+    recorded.push(Buffer.from(await (form.get('audio') as Blob).arrayBuffer()));
+    return uploads===1 ? route.fulfill({status:501,json:{error:'stt_unavailable'}})
+      : route.fulfill({json:{text:'Recovered spoken draft'}});
+  });
+  await page.addInitScript(()=>{
+    Object.defineProperty(window,'SpeechRecognition',{value:undefined,configurable:true});
+    Object.defineProperty(window,'webkitSpeechRecognition',{value:undefined,configurable:true});
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx=new AudioContext();
+      const out=ctx.createMediaStreamDestination();
+      const tone=ctx.createOscillator();
+      tone.connect(out);
+      tone.start();
+      tone.stop(ctx.currentTime+0.4);
+      return out.stream;
+    };
+  });
+  await page.goto('/');
+  const input=page.getByRole('textbox',{name:'Ask anything'});
+  const form=page.locator('[data-composer-root]');
+  await page.getByRole('button',{name:'Dictate',exact:true}).click();
+  await expect(form.locator('canvas')).toBeVisible();
+  await page.waitForFunction(()=>{
+    const canvas=document.querySelector<HTMLCanvasElement>('[data-composer-root] canvas');
+    return canvas?.getContext('2d')?.getImageData(0,0,canvas.width,canvas.height/2-2).data.some(Boolean);
+  });
+  await form.getByRole('button',{name:'Transcribe and send'}).click();
+  await expect.poll(()=>uploads).toBe(1);
+  await expect(form.getByRole('button',{name:'Transcribe recording'})).toBeVisible();
+  await expect(form.getByRole('status')).toHaveText('Could not transcribe. Retry or cancel.');
+  await form.getByRole('button',{name:'Transcribe recording'}).click();
+  await expect(input).toHaveValue('Recovered spoken draft');
+  expect(uploads).toBe(2);
+  expect(recorded[0].byteLength).toBeGreaterThan(256);
+  expect(recorded[1]).toEqual(recorded[0]);
+  expect(chat.wasSent()).toBe(false);
+});

@@ -123,8 +123,10 @@ let serverSttRecheckAt: number | null = null;
 function markServerSttUnavailable(source: 'probe' | 'recording') {
   serverSttState = 'unavailable';
   // A GET checks configuration, not whether the provider accepts audio.
-  // Do not undo an observed transcription failure on the strength of a GET.
-  serverSttRecheckAt = source === 'probe' ? Date.now() + STT_RECHECK_INTERVAL_MS : null;
+  // Keep the browser fallback after a recording failure when it exists.
+  // Without that engine, allow a later explicit tap to recheck the server.
+  serverSttRecheckAt =
+    source === 'probe' || !recognitionConstructor() ? Date.now() + STT_RECHECK_INTERVAL_MS : null;
 }
 
 function probeServerStt(recheckUnavailable = false): Promise<ServerStt> {
@@ -220,6 +222,7 @@ type DictationCopy = {
   startFailed: string;
   transcribeFailed: string;
   serverUnavailable: string;
+  serverRecordingUnavailable: string;
 };
 
 type FinishSession = (session: Session) => void;
@@ -484,13 +487,22 @@ async function submitRecording(session: RecorderSession, actions: RecorderAction
   const clip = session.clip;
   if (!clip || session.discard || session.finished) return;
   session.clip = undefined;
+  session.error = '';
   setPhase('processing');
   const result = await transcribeClip(clip, session.mimeType, language);
   if (session.discard || session.finished) return;
   if (result.unavailable) {
+    // Preserve the recorded audio for an explicit retry. A browser without
+    // Web Speech has no fallback and must be able to recheck the provider.
     markServerSttUnavailable('recording');
-    toast({ message: copy.serverUnavailable, tone: 'error' });
+    session.error = 'server-unavailable';
+    session.clip = clip;
+    session.onSend = undefined;
+    setPhase('review');
+    return;
   } else if (result.text) {
+    serverSttState = 'available';
+    serverSttRecheckAt = null;
     const text = (session.base + result.text).trim();
     if (session.onSend) session.onSend(text);
     else setComposerText(composer.current, text);
@@ -848,8 +860,12 @@ export function DictationButton({
       zh: '语音识别失败，请重试。',
     }),
     serverUnavailable: t({
-      en: 'Transcription is unavailable on this server; browser dictation will be used next time.',
-      zh: '服务器语音识别不可用，下次将使用浏览器听写。',
+      en: 'Server transcription is unavailable. Try again later.',
+      zh: '服务器语音识别暂不可用，请稍后重试。',
+    }),
+    serverRecordingUnavailable: t({
+      en: 'Could not transcribe. Retry or cancel.',
+      zh: '转写失败，可重试或取消。',
     }),
   };
 
@@ -873,7 +889,7 @@ export function DictationButton({
   const start = async () => {
     if (pending.current || sessionRef.current || recorderRef.current) return;
     const canRecord = !unavailable && mediaRecorderSupported();
-    if (!canRecord || serverSttState === 'unavailable') {
+    if (!canRecord || (serverSttState === 'unavailable' && recognitionConstructor())) {
       // A manual retry may refresh stale provider availability. Do not
       // await it before starting Web Speech: mobile browsers need this tap.
       if (canRecord) void probeServerStt(true);
@@ -884,11 +900,12 @@ export function DictationButton({
     pending.current = request;
     setPhase('processing');
     try {
-      const state = serverSttState === 'available' ? 'available' : await probeServerStt();
+      const state = serverSttState === 'available' ? 'available' : await probeServerStt(true);
       if (request.signal.aborted) return;
       if (state !== 'available') {
         setPhase('idle');
-        startBrowser();
+        if (recognitionConstructor()) startBrowser();
+        else toast({ message: copy.serverUnavailable, tone: 'error' });
         return;
       }
       await startRecording({
@@ -989,10 +1006,12 @@ export function DictationButton({
       </Button>
       {review ? (
         <span role="status" className={styles.voiceReview}>
-          {t({
-            en: 'Recording stopped. Confirm to transcribe.',
-            zh: '录音已停止，确认后转写。',
-          })}
+          {recorderRef.current?.error === 'server-unavailable'
+            ? copy.serverRecordingUnavailable
+            : t({
+                en: 'Recording stopped. Confirm to transcribe.',
+                zh: '录音已停止，确认后转写。',
+              })}
         </span>
       ) : (
         <VoiceWaveform stream={liveStream} processing={processing} />
