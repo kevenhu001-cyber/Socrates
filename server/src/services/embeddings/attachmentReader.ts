@@ -27,7 +27,7 @@
  */
 
 import path from 'node:path';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, inArray } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
 import { files } from '../../db/schema/index.js';
 import {
@@ -301,7 +301,7 @@ export interface AttachmentPage {
   readable: boolean;
   /** A physical page scope, not a search across other pages. */
   pdfPage?: number;
-  pdfTextUnavailable?: boolean;
+  pdfReadFailure?: PdfReadFailure;
   totalChars: number;
   offset: number;
   returnedChars: number;
@@ -315,7 +315,7 @@ export interface AttachmentPage {
 }
 
 interface Extracted {
-  pdfPages?: Array<{ page: number; start: number; end: number; ocr?: true }>;
+  pdfPages?: Array<{ page: number; start: number; end: number; ocr?: true; partial?: true }>;
   pdfMissingPages?: number[];
   readable: boolean;
   text: string;
@@ -461,24 +461,26 @@ export function pdfPageBodyRanges(
   missing: number[],
   text: string,
   ocrPages?: ReadonlyMap<number, string>,
+  firstPage = 1,
 ) {
   const spans: NonNullable<Extracted['pdfPages']> = [];
   const unavailable = new Set(missing);
   let cursor = 0;
   for (const [index, body] of pages.entries()) {
-    const page = index + 1;
+    const page = index + firstPage;
     const header = `[Page ${page}]\n`;
     const chunk = cleanExtractedText(header + (body || '(no extractable text on this page)'));
     if (!text.startsWith(chunk, cursor)) return [];
-    if (body && !unavailable.has(page))
+    if (body)
       spans.push({
         page,
         start: cursor + header.length,
         end: cursor + chunk.length,
         ...(ocrPages?.has(page) && { ocr: true }),
+        ...(unavailable.has(page) && { partial: true }),
       });
     cursor += chunk.length;
-    if (page < pages.length) {
+    if (index < pages.length - 1) {
       if (!text.startsWith('\n\n', cursor)) return [];
       cursor += 2;
     }
@@ -486,38 +488,106 @@ export function pdfPageBodyRanges(
   return cursor === text.length ? spans : [];
 }
 
+// PDF page numbers in Chinese questions are often written as ordinals, not
+// Arabic digits. Accept conventional numerals (up to thousands) rather than
+// guessing page numbers from arbitrary words or quantities.
+const chinesePageDigits = '零一二三四五六七八九';
+function parsePageNumber(value: string) {
+  const normalized = value.replace(/两/g, '二').replace(/〇/g, '零');
+  if (/^\d+$/.test(normalized)) return Number(normalized);
+  const digit = (c?: string) => c ? chinesePageDigits.indexOf(c) : 0;
+  if (/^[零一二三四五六七八九]+$/.test(normalized)) {
+    return Number(Array.from(normalized, (c) => digit(c)).join(''));
+  }
+  const match = normalized.match(
+    /^(?:([一二三四五六七八九])千)?(?:零?([一二三四五六七八九])百)?(?:零?([一二三四五六七八九])?(十))?(?:零?([一二三四五六七八九]))?$/,
+  );
+  if (!match) return NaN;
+  const page = digit(match[1]) * 1000 + digit(match[2]) * 100 +
+    (match[4] ? (match[3] ? digit(match[3]) : 1) * 10 : 0) + digit(match[5]);
+  const places = String(page);
+  const conventional = Array.from(places, (c, i) => c === '0' ? '零' :
+    chinesePageDigits[Number(c)] + ['', '十', '百', '千'][places.length - i - 1])
+    .join('').replace(/零+/g, '零').replace(/零$/, '');
+  // A shortened number such as 一百二 can mean 120; do not assume 102.
+  return normalized === conventional || normalized === conventional.replace(/^一十/, '十')
+    ? page : NaN;
+}
+
 /** Only ask for a physical page when there is one unambiguous numeric target. */
 export function requestedPdfPage(question: string) {
-  // A shared prefix ("page 2–3", "第2页和3页") does not identify one target.
-  const range = /(?:\bp(?:age)?\.?\s*\d+\b|第\s*\d+\s*页)\s*(?:[-–—~、]|and\b|to\b|和|与|到|至)\s*第?\s*\d+/i;
+  question = question.replace(/[０-９]/g, (c) => String(c.charCodeAt(0) - 0xff10));
+  // Reject shared-prefix ranges/lists in both numeral systems, including a
+  // missing first 页 (第二至第三页). Ordinary quantities are not page lists.
+  const range = /\bp(?:age)?\.?\s*\d+\b\s*(?:[-–—~、]|and\b|to\b|和|与|到|至)\s*第?\s*\d+/i;
   const list = /\bp(?:age)?\.?\s*\d+\s*[,，]\s*\d+\s*(?:$|[,，;；?!]|and\b)/i;
-  if (range.test(question) || list.test(question)) return;
-  const pages = new Set(
-    Array.from(
-      question.matchAll(/第\s*(\d+)\s*页|\bp(?:age)?\.?\s*(\d+)\b|\b(\d+)(?:st|nd|rd|th)\s+page\b/gi),
-      ([, zh, en, ordinal]) => Number(zh || en || ordinal),
-    ).filter((page) => Number.isSafeInteger(page) && page > 0),
+  const cnNumber = '[0-9零〇一二两三四五六七八九十百千万亿]+';
+  const cnRange = new RegExp(
+    `第\\s*${cnNumber}\\s*页\\s*(?:[-–—~～、]|和|与|到|至)\\s*第?\\s*${cnNumber}|第\\s*${cnNumber}\\s*(?:[-–—~～、]|和|与|到|至|[,，])\\s*第?\\s*${cnNumber}\\s*页`,
   );
+  const cnList = new RegExp(`第\\s*${cnNumber}\\s*页\\s*[,，]\\s*第?\\s*${cnNumber}\\s*页`);
+  if (range.test(question) || list.test(question) || cnRange.test(question) || cnList.test(question)) return;
+  const pages = new Set<number>();
+  for (const [, zh, en, ordinal] of question.matchAll(
+    new RegExp(`第\\s*(${cnNumber})\\s*页|\\bp(?:age)?\\.?\\s*(\\d+)\\b|\\b(\\d+)(?:st|nd|rd|th)\\s+page\\b`, 'gi'),
+  )) {
+    const page = zh ? parsePageNumber(zh) : Number(en || ordinal);
+    if (!Number.isSafeInteger(page) || page <= 0) return;
+    pages.add(page);
+  }
   if (pages.size === 1) return pages.values().next().value;
 }
 
-/** A known physical page with no usable text is not a citation or a search miss. */
-export function pdfTextUnavailableNote(extracted: Extracted, page?: number) {
+type PdfReadFailure = 'pdf_text_unavailable' | 'pdf_page_out_of_range' | 'pdf_page_not_parsed';
+
+/** Distinguish physical absence, parser limits, and unavailable text.
+ * Use only counts measured by the PDF parser, never document text. */
+export function pdfReadLimitation(extracted: Extracted, page?: number):
+  { code: PdfReadFailure; note: string } | undefined {
+  const { pageCount, pagesParsed } = extracted.meta;
+  if (page !== undefined && typeof pageCount === 'number' && Number.isSafeInteger(pageCount) &&
+      pageCount > 0 && page > pageCount) {
+    return {
+      code: 'pdf_page_out_of_range',
+      note: `PDF has ${pageCount} pages; page ${page} does not exist. Confirm the page number or ask for the correct PDF. Do not substitute another page.`,
+    };
+  }
+  if (page !== undefined && typeof pagesParsed === 'number' && Number.isSafeInteger(pagesParsed) &&
+      pagesParsed > 0 && page > pagesParsed && extracted.truncated &&
+      typeof pageCount === 'number' && Number.isSafeInteger(pageCount) && page <= pageCount) {
+    return {
+      code: 'pdf_page_not_parsed',
+      note: `PDF page ${page} exists but is beyond the first ${pagesParsed} parsed pages. Use read_attachment with question="page ${page}" to read it directly. Do not substitute another page.`,
+    };
+  }
+  let reason: string | undefined;
   if (extracted.meta.scanned) {
-    return 'This PDF has no text layer; its contents are unavailable as text.';
+    reason = extracted.meta.requestedPage === page && page !== undefined
+      ? 'PDF page ' + page + ' has no extractable body text. Do not substitute another page.'
+      : 'This PDF has no text layer; its contents are unavailable as text.';
+  } else if (page !== undefined && extracted.pdfMissingPages?.includes(page) &&
+      !extracted.pdfPages?.some((span) => span.page === page)) {
+    reason = 'PDF page ' + page + ' has no extractable body text. Do not substitute another page.';
+  } else if (page !== undefined && !extracted.pdfPages?.some((span) => span.page === page)) {
+    reason = 'No verified text is available for PDF page ' + page + '. Do not substitute another page.';
   }
-  if (page !== undefined && extracted.pdfMissingPages?.includes(page)) {
-    return 'PDF page ' + page + ' has no extractable text. Do not substitute another page.';
-  }
-  if (page !== undefined && !extracted.pdfPages?.some((span) => span.page === page)) {
-    return 'No verified text is available for PDF page ' + page + '. Do not substitute another page.';
-  }
+  if (reason) return {
+    code: 'pdf_text_unavailable',
+    note: reason + ' Ask for a searchable PDF or, with a vision-capable model, an image of the page.',
+  };
+}
+
+/** Native captions and headers can be read, but say nothing about a raster body. */
+export function pdfPartialPageNote(page: number) {
+  return 'PDF page ' + page + ' contains partial embedded text only; image content has not been read. ' +
+    'Do not infer missing content or substitute another page. OCR or a page image is needed for the raster content.';
 }
 
 async function extractFile(
   file: FileRow,
   question?: string,
   localOnly = false,
+  targetPdfPage?: number,
 ): Promise<Extracted> {
   const mime = String(file.mimeType || '').toLowerCase();
   const displayName = displayFileName(file.name);
@@ -527,23 +597,27 @@ async function extractFile(
        markdown tables, DOCX markdown headings/lists/tables, PPTX slide
        titles/bullets/tables/notes. */
     if (PARSER_MIMES.has(mime)) {
-      const result = await extractDocumentText(mime, file.storagePath);
+      const result = await extractDocumentText(mime, file.storagePath, targetPdfPage);
       const meta = (result && result.meta) || {};
       let note: string | undefined;
       let ocrPages: ReadonlyMap<number, string> | undefined;
       /* Scanned/image-only PDF pages get an OCR pass through the user's
          own vision-capable provider — without it these documents were a
          dead end that could only ask the user to re-upload images. */
+      const missingPages = result?.pagesMissingText ?? [];
+      const ocrTargets = targetPdfPage === undefined
+        ? missingPages
+        : missingPages.filter((page) => page === targetPdfPage);
       if (
         !localOnly &&
         mime === 'application/pdf' &&
         result?.pages?.length &&
-        result.pagesMissingText?.length &&
+        ocrTargets.length &&
         file.userId
       ) {
         const ocr = await ocrPdfPages({
           pdfPath: file.storagePath,
-          pages: result.pagesMissingText,
+          pages: ocrTargets,
           userId: file.userId,
         }).catch(() => null);
         if (ocr && ocr.pageTexts.size) {
@@ -553,20 +627,22 @@ async function extractFile(
              same control-char cleanup the worker applies to parser output */
           result.text = cleanExtractedText(result.text);
           note = stillMissing.length
-            ? `Pages ${String(meta.pagesWithoutText)} remain image-only (OCR could not read them); ` +
+            ? `Pages ${String(meta.pagesWithoutText)} still lack readable body text (not transcribed in this read); ` +
               `other scanned pages were transcribed with OCR (${ocr.engine}), verify critical values.`
-            : `This PDF has no embedded text layer; its pages were transcribed with OCR (${ocr.engine}). ` +
+            : `Pages without readable body text were transcribed with OCR (${ocr.engine}). ` +
               'OCR output may contain errors; verify figures and critical values against the source.';
         }
       }
       if (!note) {
         if (meta.scanned) {
           note =
-            'This PDF has no text layer — it looks scanned or image-only, so only page markers could be extracted. ' +
+            (meta.requestedPage !== undefined
+              ? 'The requested PDF page has no text layer. '
+              : 'This PDF has no text layer — it looks scanned or image-only, so only page markers could be extracted. ') +
             'Its content cannot be read from this tool. Tell the user, and ask them to upload the pages as images ' +
             '(photos or screenshots, which are read with vision) or a text-based PDF.';
         } else if (meta.pagesWithoutText) {
-          note = `Pages ${String(meta.pagesWithoutText)} have no text layer (scanned images); their content is not included.`;
+          note = `Pages ${String(meta.pagesWithoutText)} lack readable body text; their full content is not available.`;
         }
       }
       const text = normalizeText(result?.text);
@@ -575,7 +651,7 @@ async function extractFile(
         readable: true,
         text,
         ...(mime === 'application/pdf' && result?.pages?.length && {
-          pdfPages: pdfPageBodyRanges(result.pages, result.pagesMissingText || [], text, ocrPages),
+          pdfPages: pdfPageBodyRanges(result.pages, result.pagesMissingText || [], text, ocrPages, result.pdfFirstPage),
           pdfMissingPages: result.pagesMissingText,
         }),
         meta,
@@ -676,19 +752,45 @@ async function extractCached(
   file: FileRow,
   question?: string,
   localOnly = false,
+  targetPdfPage?: number,
 ): Promise<Extracted> {
   // The library replaces bytes under the same file ID. Key both prewarm
   // and reads by revision so a slow previous parse cannot win a later save.
-  const key = revisionKey(file) + (question ? `|q:${question}` : '');
-  const hit = EXTRACT_CACHE.get(key);
+  const baseKey = revisionKey(file) + (question ? `|q:${question}` : '');
+  // A broad extraction may have exhausted its OCR budget before reaching
+  // this page. Keep targeted reads independent so they neither inherit that
+  // miss nor replace the general extraction used for document-wide offsets.
+  const key = targetPdfPage === undefined ? baseKey : `${baseKey}|page:${targetPdfPage}`;
+  const general = targetPdfPage === undefined ? undefined : EXTRACT_CACHE.get(baseKey);
+  const generalPage = general?.pdfPages?.find((span) => span.page === targetPdfPage && !span.partial);
+  const hitKey = EXTRACT_CACHE.has(key) || !generalPage ? key : baseKey;
+  const hit = EXTRACT_CACHE.get(hitKey);
   if (hit) {
-    EXTRACT_CACHE.delete(key);
-    EXTRACT_CACHE.set(key, hit);
+    EXTRACT_CACHE.delete(hitKey);
+    EXTRACT_CACHE.set(hitKey, hit);
+    // A targeted continuation has page-local offsets, whether the page
+    // was parsed on demand or came from the whole-document cache. Do not
+    // expose unrelated scan warnings or the whole-document parse cap.
+    if (hitKey === baseKey && generalPage && targetPdfPage !== undefined) {
+      const start = generalPage.start - ('[Page ' + targetPdfPage + ']\n').length;
+      const text = hit.text.slice(start, generalPage.end);
+      const { pageCount, title, ocrEngine } = hit.meta;
+      return {
+        readable: true,
+        text,
+        truncated: false,
+        meta: { pageCount, ...(typeof title === 'string' && { title }), requestedPage: targetPdfPage,
+          ...(generalPage.ocr && { ocrPages: String(targetPdfPage), ocrEngine, textLayer: 'ocr' }) },
+        pdfPages: [{ ...generalPage, start: generalPage.start - start, end: text.length }],
+        ...(generalPage.ocr && { note: 'This page was transcribed with OCR. Verify figures and critical values against the source.' }),
+      };
+    }
     return hit;
   }
-  const extracted = await extractFile(file, question, localOnly);
+  const extracted = await extractFile(file, question, localOnly, targetPdfPage);
   // A partial local read must not prevent OCR on a later explicit tool call.
   if (localOnly && (extracted.meta.scanned || extracted.meta.pagesWithoutText)) return extracted;
+  if (targetPdfPage !== undefined && extracted.pdfMissingPages?.includes(targetPdfPage)) return extracted;
   if (extracted.text.length <= EXTRACT_CACHE_TEXT_CAP) {
     EXTRACT_CACHE.set(key, extracted);
     if (EXTRACT_CACHE.size > EXTRACT_CACHE_MAX) {
@@ -716,6 +818,16 @@ async function ownedFile(fileId: string, userId: string) {
   return file;
 }
 
+/** Resolve attachment names against stored owner-scoped metadata, not the
+ * client pointer's display label. No document extraction or OCR here. */
+export async function ownedAttachmentNames(fileIds: readonly string[], userId: string) {
+  const rows = await getDb()
+    .select({ id: files.id, name: files.name, mimeType: files.mimeType })
+    .from(files)
+    .where(and(eq(files.userId, userId), inArray(files.id, [...fileIds])));
+  return rows.map((file) => ({ ...file, name: displayFileName(file.name) }));
+}
+
 // Sending immediately after upload may race the background parse. Join the
 // same local work without starting any vision/OCR provider call.
 const preparing = new Map<string, Promise<Extracted>>();
@@ -728,7 +840,7 @@ function localText(file: FileRow): Promise<Extracted> {
   return job;
 }
 
-export async function readAttachedTextForUser(fileId: string, userId: string, signal: AbortSignal) {
+export async function readAttachedTextForUser(fileId: string, userId: string, signal: AbortSignal, targetPdfPage?: number) {
   const file = await ownedFile(fileId, userId);
   const mime = file.mimeType.toLowerCase();
   if (
@@ -737,8 +849,10 @@ export async function readAttachedTextForUser(fileId: string, userId: string, si
     !(PARSER_MIMES.has(mime) || isTextReadable(mime, file.name, file.kind))
   )
     return null;
-  const extracted = await localText(file);
-  if (signal.aborted || !extracted.text.trim()) return null;
+  const extracted = mime === 'application/pdf' && targetPdfPage !== undefined
+    ? await extractCached(file, undefined, true, targetPdfPage)
+    : await localText(file);
+  if (signal.aborted || (!extracted.text.trim() && !extracted.meta.pageCount)) return null;
   return { id: file.id, sha256: file.sha256, name: displayFileName(file.name), mimeType: mime, extracted };
 }
 
@@ -785,13 +899,15 @@ export async function readAttachmentForUser(input: {
 
   const file = await ownedFile(fileId, userId);
 
-  /* The question shapes the extraction only for images (it focuses the
-     vision prompt); keying the cache by it for text files would store one
-     copy of the same extraction per query. */
+  /* Only image questions shape the vision prompt. Explicit PDF page targets
+     narrow OCR; other text-file questions search the existing extraction. */
   const isImage = String(file.mimeType || '')
     .toLowerCase()
     .startsWith('image/');
-  const extracted = await extractCached(file, isImage ? question : undefined);
+  const pdfPage = file.mimeType.toLowerCase() === 'application/pdf'
+    ? input.targetPdfPage ?? requestedPdfPage(question ?? '')
+    : undefined;
+  const extracted = await extractCached(file, isImage ? question : undefined, false, pdfPage);
   const base = {
     fileId: file.id,
     name: displayFileName(file.name),
@@ -802,19 +918,18 @@ export async function readAttachmentForUser(input: {
     meta: extracted.meta,
   };
   if (file.mimeType.toLowerCase() === 'application/pdf') {
-    const pdfPage = input.targetPdfPage ?? requestedPdfPage(question ?? '');
-    const unavailable = pdfTextUnavailableNote(extracted, pdfPage);
+    const unavailable = pdfReadLimitation(extracted, pdfPage);
     if (unavailable) {
       return {
         ...base,
         readable: false,
-        pdfTextUnavailable: true,
+        pdfReadFailure: unavailable.code,
         totalChars: 0,
         offset: 0,
         returnedChars: 0,
         hasMore: false,
         text: '',
-        note: unavailable + ' Ask for a searchable PDF or, with a vision-capable model, an image of the page.',
+        note: unavailable.note,
       };
     }
     const span = extracted.pdfPages?.find(({ page }) => page === pdfPage);
@@ -831,7 +946,7 @@ export async function readAttachmentForUser(input: {
         returnedChars: end - start,
         hasMore: end < span.end,
         text: extracted.text.slice(start, end),
-        note: extracted.note,
+        note: span.partial ? pdfPartialPageNote(span.page) : extracted.note,
       };
     }
   }
@@ -889,7 +1004,7 @@ export function formatAttachmentReadOutput(page: AttachmentPage): string {
     : '';
   if (!page.readable) {
     const note = page.note || 'This file has no readable text representation.';
-    return header + '\n' + (page.pdfTextUnavailable ? metaLine : '') + note;
+    return header + '\n' + (page.pdfReadFailure ? metaLine : '') + note;
   }
   if (page.search) {
     const query = page.search.query.replace(/\s+/g, ' ').slice(0, 120);
@@ -935,7 +1050,9 @@ function structureHint(page: AttachmentPage): string {
   const mime = String(page.mimeType || '').toLowerCase();
   const kind = String(page.kind || '').toLowerCase();
   if (mime === 'application/pdf') {
-    return '[layout: each page starts with a "[Page N]" marker line]\n';
+    return page.pdfPage !== undefined
+      ? '[layout: requested physical page; offsets are relative to this page, including its [Page N] marker]\n'
+      : '[layout: each page starts with a "[Page N]" marker line]\n';
   }
   if (
     ['xlsx', 'xls', 'ods'].includes(kind) ||
