@@ -498,7 +498,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
     await composer.press('Enter');
     await expect.poll(wasSent).toBe(true);
     expect(request()?.webSearch).toBe(true);
-    expect(request()?.messages[0].content).toContain('Google Drive');
+    expect(request()?.messages.some((message: { role: string; content: string }) => message.role === 'system' && message.content.startsWith('[Current turn instructions]') && message.content.includes('Google Drive'))).toBe(true);
     expect(request()?.messages.at(-1)?.content).toBe('How do I differentiate x²?');
     await expect(connector).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();

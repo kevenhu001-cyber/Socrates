@@ -13,6 +13,8 @@ data class ComposerDraft(
        any session wire field. */
     val text: String? = null,
     val focusInitial: Boolean = true,
+    // App selections belong to this editable draft only; never session wire or preferences.
+    val connectors: List<ComposerConnector> = emptyList(),
 ) {
     val currentText: String get() = text ?: initialText
 }

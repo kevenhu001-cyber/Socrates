@@ -168,7 +168,10 @@ class FeatureScreensContractTest {
 
     @Test fun queuedDispatchCannotConsumeTheLiveComposerDraftOrAttachments() {
         val viewModel = source("ChatViewModel.kt")
-        assertTrue(viewModel.contains("sendInternal(next.text, consumeComposer = false)"))
+        assertTrue(viewModel.contains("sendInternal(next.text, consumeComposer = false, queuedConnectors = next.connectors"))
+        assertTrue(viewModel.contains("expectedDraftKey = ui.composerDraft.key"))
+        assertTrue(viewModel.contains("else -> queuedConnectors.toList()"))
+        assertTrue(viewModel.contains("ComposerConnectorContext.instruction(turnConnectors)?.let { put(\"_connectorContext\", it) }"))
         assertTrue(viewModel.contains("val composerAttachments = if (consumeComposer) snapshot.attachments else emptyList()"))
         assertTrue(viewModel.contains("if (replay == null && consumeComposer) removeComposerDraft(snapshot)"))
         assertTrue(viewModel.contains("attachments = if (replay == null && consumeComposer) emptyList() else snapshot.attachments"))

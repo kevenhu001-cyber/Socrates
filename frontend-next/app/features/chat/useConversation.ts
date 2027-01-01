@@ -1348,9 +1348,6 @@ function applyTurnInstructions(
   const directives = [
     modeDirective?.trim() || undefined,
     instructions?.trim(),
-    connectors?.length
-      ? `Use my connected app context when relevant to this request: ${connectors.map(({ name }) => name).join(', ')}.`
-      : undefined,
     tone ? TONE_VOICE[tone] : undefined,
     language === 'zh' ? 'Respond in Chinese.' : language === 'en' ? 'Respond in English.' : null,
   ].filter(Boolean);
@@ -1358,6 +1355,12 @@ function applyTurnInstructions(
   return [
     ...(directives.length
       ? [{ role: 'system', content: `[User custom instructions]\n${directives.join('\n')}` }]
+      : []),
+    // The server freezes initialization for an existing conversation. Put the
+    // app preference in the supported ephemeral turn suffix so switching or
+    // removing an app affects exactly one request, including queued turns.
+    ...(connectors?.length
+      ? [{ role: 'system', content: `[Current turn instructions]\nUse my connected app context when relevant to this request: ${connectors.map(({ name }) => name).join(', ')}.` }]
       : []),
     ...(widgetContext ? [{ role: 'system', content: widgetContext }] : []),
     ...messages.slice(-99),

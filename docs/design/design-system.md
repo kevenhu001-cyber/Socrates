@@ -11,3 +11,5 @@ The owner withdrew all non-composer visual redesigns on 2027-01-02. The current 
 
 These changes apply only to the composer and the explicitly approved associated edit gesture. Other views use mainline appearance.
 - **Iconists micro-interactions (explicit additional request):** keep the existing navigation surface layout; 20px glyph within its existing 44px mobile target, rounded 1.7px stroke, transparent idle, existing tonal hover/focus. Menu-to-arrow form follows actual navigation state with approximately 220ms fluid easing. Running tools only use small semantic motion, about 1.4–1.8s per cycle, and static completed/error icons. Reduced motion and forced colors are supported. No new layout or fabricated task state.
+
+App selection is a **single-turn preference** on both clients. It uses the server's existing `[Current turn instructions]` suffix, not the frozen initialization/system persona. Queued requests capture their own selections; removing the selection from the current draft cannot silently alter an already queued request. Authorization remains server-owned.

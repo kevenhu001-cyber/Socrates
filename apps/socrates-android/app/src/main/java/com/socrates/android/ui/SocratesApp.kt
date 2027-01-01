@@ -229,7 +229,10 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
         val ticket = filePickerTicket; filePickerTicket = null
         if (ticket != null) vm.attachPicked(uris, ticket)
     }
-    var attachmentMenu by remember { mutableStateOf(false) }
+    var attachmentMenu by remember(ui.composerDraft.key) { mutableStateOf(false) }
+    var connectorPicker by remember(ui.composerDraft.key, ui.accountId, ui.baseUrl) {
+        mutableStateOf<ComposerConnectorRequest?>(null)
+    }
     var composerHeightPx by remember { mutableStateOf(0) }
     var composerTopPx by remember { mutableStateOf(0) }
     var capturedUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -257,7 +260,18 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
             catch (e: Exception) { vm.cancelAttachmentPicker(ticket); filePickerTicket = null; vm.error("无法打开系统文件选择器，请重试。") }
         }
     }
-    fun attach() { if (!ui.busy && !ui.streaming && !voice.active) attachmentMenu = !attachmentMenu }
+    fun openComposerApps(replaceId: String? = null) {
+        val current = vm.state.value
+        attachmentMenu = false
+        if (!current.loggedIn) { vm.showAuth(true); return }
+        if (current.busy || voice.active) return
+        if (replaceId != null && current.composerDraft.connectors.none { it.id == replaceId }) return
+        connectorPicker = ComposerConnectorRequest(replaceId)
+    }
+    fun attach() {
+        if (ui.busy || voice.active) return
+        if (ui.streaming) openComposerApps() else attachmentMenu = !attachmentMenu
+    }
     fun record() {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) beginRecording() else {
             microphoneTicket = ui.composerDraft.key
@@ -275,6 +289,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     fun protectDraft(action: () -> Unit) {
         val hasUnsentWork = composerDraft.isNotBlank() ||
             vm.state.value.attachments.isNotEmpty() ||
+            vm.state.value.composerDraft.connectors.isNotEmpty() ||
             vm.state.value.queuedMessages.isNotEmpty()
         if (hasUnsentWork) pendingDraftChange = action
         else action()
@@ -403,7 +418,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                         "files" -> uploadedFiles = true
                         "plugins" -> openResource("插件", "", "")
                         "models" -> if (ui.loggedIn) resource = "模型与服务商" else vm.showAuth(true)
-                        "incognito" -> if (ui.incognito) protectDraft { vm.toggleIncognito() } else vm.toggleIncognito()
+                        "incognito" -> if (ui.incognito || ui.composerDraft.connectors.isNotEmpty()) protectDraft { vm.toggleIncognito() } else vm.toggleIncognito()
                         "manage" -> ui.current?.let { sessionAction = it; sessionTitle = it.title; rename = true }
                         "delete" -> ui.current?.let { sessionAction = it; sessionTitle = it.title; rename = false }
                     }
@@ -456,7 +471,10 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                         focusRequest = composerFocusRequest,
                         reasoningOpen = reasoningMenu, onReasoning = { reasoningMenu = it },
                         onEffort = vm::setReasoningEffort,
-                        attachmentMenuOpen = attachmentMenu, onClearMode = { vm.setComposerDirective(null) },
+                        attachmentMenuOpen = attachmentMenu || (connectorPicker != null && connectorPicker?.replaceId == null),
+                        onReplaceConnector = { openComposerApps(it) },
+                        onRemoveConnector = { vm.removeComposerConnector(ui.composerDraft.key, it) },
+                        onClearMode = { vm.setComposerDirective(null) },
                         onRemoveQueuedMessage = vm::removeQueuedMessage,
                         onBeginQueuedMessageEdit = vm::beginQueuedMessageEdit,
                         onFinishQueuedMessageEdit = vm::finishQueuedMessageEdit,
@@ -503,11 +521,28 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     }, onPlugins = { attachmentMenu = false; openResource("插件", "", "") }, onModels = {
         attachmentMenu = false
         if (ui.loggedIn) resource = "模型与服务商" else vm.showAuth(true)
-    }, onReasoning = { attachmentMenu = false; reasoningMenu = true }, reasoning = ui.reasoningEffort,
-        directive = ui.composerDirective, incognito = ui.incognito, onIncognito = vm::toggleIncognito, onMode = { preset ->
+    }, onReasoning = { attachmentMenu = false; reasoningMenu = true }, onConnectedApps = { openComposerApps() },
+        reasoning = ui.reasoningEffort,
+        directive = ui.composerDirective, incognito = ui.incognito, streaming = ui.streaming,
+        onIncognito = { if (ui.incognito || ui.composerDraft.connectors.isNotEmpty()) protectDraft { vm.toggleIncognito() } else vm.toggleIncognito() },
+        onMode = { preset ->
             vm.toggleComposerMode(preset)
             if (vm.state.value.composerDirective != null) composerFocusRequest++
         }, bottomClearance = (composerBottomClearance - 36.dp).coerceAtLeast(0.dp))
+    connectorPicker?.let { request ->
+        val draftKey = ui.composerDraft.key
+        ComposerConnectorPicker(request, draftKey, ui.composerDraft.connectors,
+            bottomClearance = (composerBottomClearance - 36.dp).coerceAtLeast(0.dp),
+            load = vm::loadComposerConnectors,
+            onToggle = { vm.toggleComposerConnector(draftKey, it) },
+            onReplace = { previous, app -> vm.replaceComposerConnector(draftKey, previous, app) },
+            onRemove = { vm.removeComposerConnector(draftKey, it) },
+            onManage = if (ui.streaming || ui.busy) null else ({
+                connectorPicker = null
+                openResource("插件", "", "")
+            }),
+            onDismiss = { connectorPicker = null })
+    }
     if (voiceMenu) {
         val reply = ui.messages.lastOrNull { it.role == "assistant" && it.content.isNotBlank() }
         VoiceActions(
@@ -626,18 +661,18 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     if (globalSearch && ui.loggedIn) GlobalSearchSheet(searchState, ui.sessions, ui.searchOpening, !ui.streaming && !ui.busy && !ui.tagsSaving,
         searchOpenError, onEdit = { query, filter -> searchOpenError = null; vm.cancelSearchOpening(); vm.globalSearch.edit(query, filter) },
         onSubmit = { searchOpenError = null; vm.cancelSearchOpening(); vm.globalSearch.submit() }, onOpen = { hit ->
-            if (hit.sessionId != ui.current?.id && (composerDraft.isNotBlank() || ui.attachments.isNotEmpty())) pendingSearchHit = hit
+            if (hit.sessionId != ui.current?.id && (composerDraft.isNotBlank() || ui.attachments.isNotEmpty() || ui.composerDraft.connectors.isNotEmpty())) pendingSearchHit = hit
             else openGlobalResult(hit)
         }, onDismiss = { globalSearch = false; pendingSearchHit = null; searchOpenError = null; vm.cancelSearchOpening(); vm.globalSearch.clear() })
     pendingSearchHit?.takeIf { globalSearch && ui.loggedIn }?.let { hit ->
         SocratesAlert(onDismissRequest = { pendingSearchHit = null }, title = { Text("离开当前聊天？") },
-            text = { Text("当前有未发送文字或附件。切换到另一普通聊天会清空这些内容；打开失败或进入学习页面则保留。") },
+            text = { Text("当前有未发送文字、附件或应用上下文。切换到另一普通聊天会清空这些内容；打开失败或进入学习页面则保留。") },
             confirmButton = { SocratesTextButton(onClick = { pendingSearchHit = null; openGlobalResult(hit) }, enabled = !ui.busy && !ui.streaming && !ui.tagsSaving) { Text("打开会话") } },
             dismissButton = { SocratesTextButton(onClick = { pendingSearchHit = null }) { Text("取消") } })
     }
     pendingDraftChange?.let { action ->
         SocratesAlert(onDismissRequest = { pendingDraftChange = null }, title = { Text("离开当前聊天？") },
-            text = { Text("当前有未发送的文字、附件或排队追问。你可以保留这些内容，也可以继续打开另一对话。") },
+            text = { Text("当前有未发送的文字、附件、应用上下文或排队追问。你可以保留这些内容，也可以继续打开另一对话。") },
             confirmButton = { SocratesTextButton(onClick = { pendingDraftChange = null; action() }) { Text("继续") } },
             dismissButton = { SocratesTextButton(onClick = { pendingDraftChange = null }) { Text("保留内容") } })
     }
@@ -1226,8 +1261,13 @@ private fun QueuedMessagesPanel(
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 104.dp)) {
             itemsIndexed(queue, key = { _, queued -> queued.id }) { index, queued ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${index + 1}. ${queued.text}", Modifier.weight(1f), fontSize = 14.sp, lineHeight = 20.sp,
-                        color = SocratesDesign.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.weight(1f)) {
+                        Text("${index + 1}. ${queued.text}", fontSize = 14.sp, lineHeight = 20.sp,
+                            color = SocratesDesign.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (queued.connectors.isNotEmpty()) Text(queued.connectors.joinToString(" · ") { it.name },
+                            fontSize = 12.sp, lineHeight = 16.sp, color = SocratesDesign.Muted,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     QueueTextAction("编辑") {
                         onBeginEdit(queued.id)?.let { initial ->
                             editingId = queued.id
@@ -1286,7 +1326,9 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
     onMoveAttachment: (String, Int) -> Unit, onEditAttachment: (String, String, String) -> String?,
     focusRequest: Int = 0, reasoningOpen: Boolean, onReasoning: (Boolean) -> Unit,
     onEffort: (String) -> Unit,
-    attachmentMenuOpen: Boolean = false, onClearMode: () -> Unit = {},
+    attachmentMenuOpen: Boolean = false,
+    onReplaceConnector: (String) -> Unit = {}, onRemoveConnector: (String) -> Unit = {},
+    onClearMode: () -> Unit = {},
     onRemoveQueuedMessage: (String) -> Unit = {},
     onBeginQueuedMessageEdit: (String) -> String? = { null },
     onFinishQueuedMessageEdit: (String, String?) -> Unit = { _, _ -> },
@@ -1367,7 +1409,8 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
                 constraints = Constraints(maxWidth = compactTextWidth),
             ).lineCount > 1
         }
-        val compactConversation = !recording && !expandedComposer && !draftWraps && ui.attachments.isEmpty() && !reasoningOpen
+        val compactConversation = !recording && !expandedComposer && !draftWraps && ui.attachments.isEmpty() &&
+            ui.composerDraft.connectors.isEmpty() && !reasoningOpen
         val radius by animateDpAsState(
             if (compactConversation) SocratesDesign.ComposerCompactRadius else SocratesDesign.ComposerRadius,
             SocratesMotion.enter(320), label = "composer radius",
@@ -1391,17 +1434,22 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
                 .clip(shape).background(SocratesDesign.ComposerGlassSurface).background(SocratesDesign.ComposerMaterial)
                 .border(androidx.compose.ui.unit.Dp.Hairline, composerBorder, shape),
             content = {
-                DraftField(input, ::updateInput, placeholder,
-                    Modifier.fillMaxWidth().focusRequester(focusRequester)
-                        .onFocusChanged {
-                            editing = it.isFocused
-                            if (it.isFocused) expandedComposer = true
-                        }
-                        .padding(start = if (compactConversation) SocratesDesign.ComposerCompactTextPadding else 15.dp,
-                            end = if (compactConversation) SocratesDesign.ComposerCompactTextPadding else 15.dp,
-                            top = if (compactConversation) 0.dp else 7.dp)
-                        .heightIn(min = if (compactConversation) 26.dp else 44.dp, max = 208.dp),
-                    alignmentBias = if (compactConversation) 0f else -1f)
+                val toolsReady = !recording && !ui.busy
+                Column(Modifier.fillMaxWidth()) {
+                    ComposerConnectorTokens(ui.composerDraft.connectors, toolsReady,
+                        onReplaceConnector, onRemoveConnector)
+                    DraftField(input, ::updateInput, placeholder,
+                        Modifier.fillMaxWidth().focusRequester(focusRequester)
+                            .onFocusChanged {
+                                editing = it.isFocused
+                                if (it.isFocused) expandedComposer = true
+                            }
+                            .padding(start = if (compactConversation) SocratesDesign.ComposerCompactTextPadding else 15.dp,
+                                end = if (compactConversation) SocratesDesign.ComposerCompactTextPadding else 15.dp,
+                                top = if (compactConversation) 0.dp else 7.dp)
+                            .heightIn(min = if (compactConversation) 26.dp else 44.dp, max = 208.dp),
+                        alignmentBias = if (compactConversation) 0f else -1f)
+                }
                 val ready = !recording && !ui.busy && !ui.streaming
                 // The actual menu state drives the same action's morph; the
                 // 48dp hit area never moves or exposes duplicate accessibility nodes.
@@ -1409,9 +1457,9 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
                     if (attachmentMenuOpen) 45f else 0f,
                     SocratesMotion.enter(180), label = "composer tools morph",
                 )
-                SocratesIconButton(onClick = onAttach, enabled = ready,
+                SocratesIconButton(onClick = onAttach, enabled = toolsReady,
                     modifier = Modifier.size(SocratesDesign.Touch).semantics {
-                        contentDescription = "聊天工具"
+                        contentDescription = if (ui.streaming) "为追问选择应用" else "聊天工具"
                         stateDescription = if (attachmentMenuOpen) "已展开" else "已收起"
                     }) {
                     Box(
@@ -1421,7 +1469,7 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
                     ) {
                         ReferenceIcon(ReferenceGlyph.Plus, null,
                             Modifier.size(20.dp).graphicsLayer { rotationZ = menuRotation },
-                            tint = if (ready) SocratesDesign.ChatInk else SocratesDesign.Faint)
+                            tint = if (toolsReady) SocratesDesign.ChatInk else SocratesDesign.Faint)
                     }
                 }
                 Box {

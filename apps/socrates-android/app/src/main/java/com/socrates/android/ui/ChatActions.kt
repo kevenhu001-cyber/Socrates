@@ -75,8 +75,8 @@ internal fun shareTranscript(context: Context, messages: List<ChatMessage>, onEr
 @Composable
 internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhoto: () -> Unit,
     onFiles: () -> Unit, onLibrary: () -> Unit, onProjects: () -> Unit, onPlugins: () -> Unit,
-    onModels: () -> Unit, onReasoning: () -> Unit, reasoning: String,
-    directive: String?, onMode: (ChatModePreset) -> Unit, incognito: Boolean = false,
+    onModels: () -> Unit, onReasoning: () -> Unit, onConnectedApps: () -> Unit, reasoning: String,
+    directive: String?, onMode: (ChatModePreset) -> Unit, incognito: Boolean = false, streaming: Boolean = false,
     onIncognito: () -> Unit = {}, bottomClearance: androidx.compose.ui.unit.Dp = 145.dp) {
     var more by remember { mutableStateOf(false) }
     fun selectMode(preset: ChatModePreset) {
@@ -100,28 +100,29 @@ internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhot
                         if (!more) {
                             if (incognito) Text("隐秘聊天中不可用附件", Modifier.padding(start = 12.dp, bottom = 4.dp),
                                 fontSize = 12.sp, lineHeight = 18.sp, color = SocratesDesign.Muted)
-                            AttachmentAction(ReferenceGlyph.Image, "照片", onPhoto, enabled = !incognito)
-                            AttachmentAction(ReferenceGlyph.Paperclip, "文件", onFiles, enabled = !incognito)
+                            AttachmentAction(ReferenceGlyph.Image, "照片", onPhoto, enabled = !streaming && !incognito)
+                            AttachmentAction(ReferenceGlyph.Paperclip, "文件", onFiles, enabled = !streaming && !incognito)
                             listOf(ChatModePresets.image, ChatModePresets.research, ChatModePresets.study).forEach { preset ->
                                 AttachmentAction(preset.icon, preset.label, { selectMode(preset) },
-                                    active = directive == preset.instruction, enabled = !incognito || preset.ephemeral)
+                                    active = directive == preset.instruction, enabled = !streaming && (!incognito || preset.ephemeral))
                             }
                             AttachmentAction(ReferenceGlyph.More, "更多功能", { more = true }, trailing = ReferenceGlyph.ChevronRight)
                         } else {
                             AttachmentAction(ReferenceGlyph.Back, "返回", { more = false })
-                            AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera, enabled = !incognito)
-                            AttachmentAction(ReferenceGlyph.Folder, "添加资料空间文件", onLibrary, enabled = !incognito)
-                            AttachmentAction(ReferenceGlyph.Folder, "在项目中工作", onProjects, enabled = !incognito)
+                            AttachmentAction(ReferenceGlyph.Plugin, "已连接的应用", onConnectedApps)
+                            AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera, enabled = !streaming && !incognito)
+                            AttachmentAction(ReferenceGlyph.Folder, "添加资料空间文件", onLibrary, enabled = !streaming && !incognito)
+                            AttachmentAction(ReferenceGlyph.Folder, "在项目中工作", onProjects, enabled = !streaming && !incognito)
                             listOf(ChatModePresets.write, ChatModePresets.site, ChatModePresets.analyze, ChatModePresets.explore).forEach { preset ->
                                 AttachmentAction(preset.icon, preset.label, { selectMode(preset) },
-                                    active = directive == preset.instruction, enabled = !incognito || preset.ephemeral)
+                                    active = directive == preset.instruction, enabled = !streaming && (!incognito || preset.ephemeral))
                             }
-                            AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins)
-                            AttachmentAction(ReferenceGlyph.Reasoning, "模型与服务商", onModels)
+                            AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins, enabled = !streaming)
+                            AttachmentAction(ReferenceGlyph.Reasoning, "模型与服务商", onModels, enabled = !streaming)
                             AttachmentAction(ReferenceGlyph.EyeOff, if (incognito) "退出隐秘聊天" else "隐秘聊天", { onIncognito(); onDismiss() },
-                                active = incognito)
+                                active = incognito, enabled = !streaming)
                             AttachmentAction(ReferenceGlyph.Reasoning, "推理强度", onReasoning,
-                                active = reasoning != "none")
+                                active = reasoning != "none", enabled = !streaming)
                         }
                     }
                 }

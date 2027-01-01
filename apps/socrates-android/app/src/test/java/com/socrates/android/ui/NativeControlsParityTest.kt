@@ -172,7 +172,8 @@ class NativeControlsParityTest {
         assertFalse(features.contains("0xFFECE8FF"))
         assertTrue(features.contains("background(SocratesDesign.PhoneControl"))
         assertTrue(intelligent.contains("SocratesDesign.ToneSuccess"))
-        assertTrue(actions.contains("SocratesDesign.Ink.copy(alpha = .30f)"))
+        assertTrue(actions.contains("Modifier.background(SocratesDesign.Selected)"))
+        assertFalse(actions.contains("thumbFraction"))
     }
 
     @Test fun openAiControlGeometryAndTypeScaleStayAligned() {

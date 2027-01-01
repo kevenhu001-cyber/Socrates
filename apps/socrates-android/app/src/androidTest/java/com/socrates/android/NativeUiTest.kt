@@ -196,6 +196,18 @@ class NativeUiTest {
         compose.onNodeWithContentDescription("发送消息").assertIsDisplayed()
         capture("composer-editing")
     }
+    @Test fun compactComposerConnectedAppsUsesTheExistingAccountGate() {
+        waitHome()
+        compose.onAllNodesWithTag("composer-connector-context").assertCountEquals(0)
+        compose.onNodeWithContentDescription("聊天工具").performClick()
+        revealAttachmentAction("已连接的应用")
+        compose.onNodeWithText("已连接的应用").performClick()
+        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
+        compose.onNodeWithContentDescription("关闭登录").performClick()
+        compose.onAllNodesWithTag("composer-connector-context").assertCountEquals(0)
+        compose.onNodeWithContentDescription("消息输入框").assertExists()
+    }
+
     @Test fun compactComposerCanOpenModelManagementWithoutKeyboard() {
         waitHome()
         compose.onNodeWithContentDescription("聊天工具").performClick()
@@ -280,7 +292,7 @@ class NativeUiTest {
 
     private fun revealAttachmentAction(text: String) {
         val secondary = setOf("拍照", "添加资料空间文件", "在项目中工作", "写作", "创建站点",
-            "分析", "探索", "插件", "模型与服务商", "隐秘聊天", "退出隐秘聊天", "推理强度")
+            "分析", "探索", "插件", "模型与服务商", "已连接的应用", "隐秘聊天", "退出隐秘聊天", "推理强度")
         if (text in secondary && compose.onAllNodesWithText("更多功能").fetchSemanticsNodes().isNotEmpty()) {
             compose.onNodeWithText("更多功能").performClick()
             compose.waitForIdle()

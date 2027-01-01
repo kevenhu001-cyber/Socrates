@@ -97,6 +97,18 @@ class ChatWorkspaceTest {
         assertSame(original.composerDraft, updated.composerDraft)
     }
 
+    @Test fun contextSelectionBelongsToTheDraftAndCannotLeakIntoAnotherConversation() {
+        val current = ChatSession(id = "same")
+        val app = ComposerConnector("drive", "Google Drive")
+        val before = ChatUiState(current = current, composerDraft = ComposerDraft("unsent", connectors = listOf(app)))
+        val within = ChatWorkspace.openSearch(before, current, null, false)
+        assertEquals(listOf(app), within.composerDraft.connectors)
+        val switched = ChatWorkspace.open(before, ChatSession(id = "other"))
+        assertTrue(switched.composerDraft.connectors.isEmpty())
+        assertNotEquals(before.composerDraft.key, switched.composerDraft.key)
+        assertTrue(ChatWorkspace.open(before).composerDraft.connectors.isEmpty())
+    }
+
     @Test fun workspaceSwitchClearsSearchJumpWithoutChangingSource() {
         val before = ChatUiState(searchJump = SearchJump("message-id"))
         assertNull(ChatWorkspace.open(before).searchJump)
