@@ -188,11 +188,11 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .runTrace :is(.runTrigger, .stepTrigger) > svg {
     transition:
-      rotate 240ms var(--ease-out-fluid),
+      rotate 240ms var(--sc-spring-snappy),
       opacity var(--sc-motion-fast) var(--ease-out);
   }
   .runStep {
-    animation: work-row-in var(--sc-motion-base) var(--ease-out-fluid) both;
+    animation: work-row-in var(--sc-motion-spring) var(--sc-spring-soft) both;
   }
   /* Live work stays visibly alive until it settles: the glyph pulses and the
      title carries a slow sheen, so a running step never reads as a stalled

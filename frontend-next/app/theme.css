@@ -69,6 +69,13 @@
   --sc-motion-fast: 150ms;
   --sc-motion-base: 220ms;
   --sc-motion-slow: 300ms;
+  /* Spring-family easing for interactive micro-motion: hover lifts, chips,
+     confirmations and small control transitions. The decelerating curves
+     above remain the owner for layout, route and content entrance motion. */
+  --sc-spring-soft: cubic-bezier(0.22, 1.25, 0.36, 1);
+  --sc-spring-snappy: cubic-bezier(0.34, 1.5, 0.64, 1);
+  --sc-spring-pop: cubic-bezier(0.5, 1.8, 0.5, 1);
+  --sc-motion-spring: 260ms;
   /* Entrance travel for content that rises into place. */
   --sc-enter-rise: 4px;
   --sc-enter-rise-lg: 8px;
@@ -348,6 +355,17 @@ html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-new(ch
   }
 }
 
+/* A chat title morphs from its sidebar row into the thread heading. The
+   group box travels between the two positions; the text itself crossfades. */
+::view-transition-group(session-title) {
+  animation-duration: var(--sc-motion-spring);
+  animation-timing-function: var(--sc-spring-soft);
+}
+::view-transition-old(session-title),
+::view-transition-new(session-title) {
+  animation-duration: var(--sc-motion-base);
+  animation-timing-function: var(--ease-out);
+}
 /* Route changes animate the main stage while the surrounding shell stays
    still. Theme switches fade the whole surface, and chat-mode switches let
    the named elements inside the stage own the motion. */

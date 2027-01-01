@@ -705,7 +705,7 @@
   pointer-events: none;
   transition:
     opacity var(--sc-motion-fast) var(--ease-out-fluid),
-    translate var(--sc-motion-base) var(--ease-out-fluid);
+    translate var(--sc-motion-spring) var(--sc-spring-soft);
 }
 :global([data-theme='dark']) .tableActionsPill {
   --table-action-ring: rgb(255 255 255 / 15%);
@@ -1304,7 +1304,7 @@
   .message .bottom {
     transition:
       opacity var(--sc-motion-base) var(--ease-out-fluid),
-      translate var(--sc-motion-base) var(--ease-out-fluid);
+      translate var(--sc-motion-spring) var(--sc-spring-soft);
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
@@ -1416,6 +1416,16 @@
     min-block-size: var(--sc-control-touch);
     min-inline-size: var(--sc-control-touch);
   }
+}
+.sourceFaviconStack {
+  display: inline-flex;
+  align-items: center;
+}
+.sourceFaviconStack > * {
+  box-shadow: 0 0 0 1.5px var(--background);
+}
+.sourceFaviconStack > * + * {
+  margin-inline-start: -7px;
 }
 .responseSourcesTrigger:is(:hover, [aria-expanded='true']) {
   color: var(--foreground);

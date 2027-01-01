@@ -12,7 +12,7 @@ export { WebSearchUnavailableError } from './searchEngines/tinyfish.js';
    anti-patterns the numbered results themselves invite, plus the Markdown
    fallback the cite_sources contract does not cover. */
 export const WEB_SEARCH_CITATION_GUIDANCE =
-  'Cite with cite_sources using the Source IDs above — the bracketed numbers are retrieval order only, never a citation format. Write a sentence grounded in a result, then call cite_sources with a short phrase from that sentence immediately. Never invent IDs or write numerical reference markers yourself. Link results without a Source ID as Markdown; do not append a separate bibliography.';
+  'The bracketed result numbers are retrieval order only, never a citation format. Attach sources through cite_sources as its description directs; never invent IDs or append a separate bibliography.';
 
 export const WEB_SEARCH_TOOL = {
   type: 'function',

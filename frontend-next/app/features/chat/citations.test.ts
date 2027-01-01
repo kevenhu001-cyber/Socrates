@@ -266,6 +266,61 @@ describe('remarkRedundantSourceList', () => {
     expect(sourceListChildren(text, pages)).toHaveLength(1);
   });
 
+  it('removes a trailing markdown link bibliography with a Citations heading', () => {
+    const text = [
+      'The recommendation is SQLite.',
+      '',
+      '### Citations',
+      '',
+      '- [About SQLite](https://sqlite.org/about.html)',
+      '- [How SQLite Works](https://sqlite.org/howitworks.html)',
+    ].join('\n');
+    expect(sourceListChildren(text, pages)).toHaveLength(1);
+  });
+
+  it('removes a bold Chinese reference label with a numbered source list', () => {
+    const text = [
+      '推荐使用 SQLite。',
+      '',
+      '**参考来源：**',
+      '',
+      '1. [About SQLite](https://sqlite.org/about.html)',
+      '2. [Architecture](https://postgresql.org/docs/current/tutorial-arch.html)',
+    ].join('\n');
+    expect(sourceListChildren(text, pages)).toHaveLength(1);
+  });
+
+  it('removes a label and a single verified link in a trailing list', () => {
+    const text = [
+      'The recommendation is SQLite.',
+      '',
+      'Sources:',
+      '',
+      '- [About SQLite](https://sqlite.org/about.html)',
+    ].join('\n');
+    expect(sourceListChildren(text, pages)).toHaveLength(1);
+  });
+
+  it('keeps a trailing link list when one destination was not retrieved', () => {
+    const text = [
+      'The recommendation is SQLite.',
+      '',
+      'Citations:',
+      '- [About SQLite](https://sqlite.org/about.html)',
+      '- [Unknown](https://unknown.example/page)',
+    ].join('\n');
+    expect(sourceListChildren(text, pages).length).toBeGreaterThan(1);
+  });
+
+  it('keeps a prose sentence that merely links a retrieved page', () => {
+    const text = [
+      'The recommendation is SQLite.',
+      '',
+      'For details read [this page](https://sqlite.org/about.html).',
+    ].join('\n');
+    expect(sourceListChildren(text, pages).length).toBeGreaterThan(1);
+  });
+
   it('keeps a bibliography when any page was not retrieved', () => {
     const text = [
       ' SQLite, "About SQLite" — https://sqlite.org/about.html  ',
