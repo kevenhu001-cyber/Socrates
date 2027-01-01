@@ -2863,12 +2863,16 @@ test('tools open directly and preserve editable drafts', async ({ page }) => {
   await expect(menu.getByRole('searchbox')).toHaveCount(0);
   await expect(menu).toHaveCSS('scrollbar-width', 'thin');
   const more = menu.getByRole('menuitem', { name: 'More tools', exact: true });
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(8);
   await expect(more).toBeVisible();
   await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toHaveCount(0);
   await more.click();
   await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toBeVisible();
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(4);
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates', exact: true })).toBeVisible();
-  await menu.getByRole('menuitem', { name: 'Fewer tools', exact: true }).click();
+  await expect(menu.getByRole('menuitemradio', { name: 'Analyze', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Work in a project', exact: true })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: 'Back', exact: true }).click();
   await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toHaveCount(0);
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toHaveCount(0);
   await menu.getByRole('menuitemradio', { name: 'Write' }).click();
@@ -6094,10 +6098,11 @@ test('desktop tools align to the field and settings previews change the theme', 
   await expect(library).toBeVisible();
   const uploadBox = await upload.boundingBox();
   const libraryBox = await library.boundingBox();
-  expect(Math.abs(uploadBox!.x - libraryBox!.x)).toBeLessThanOrEqual(2);
-  expect(uploadBox!.height).toBeLessThanOrEqual(44);
+  expect(Math.abs(uploadBox!.y - libraryBox!.y)).toBeLessThanOrEqual(2);
+  expect(uploadBox!.height).toBeGreaterThanOrEqual(56);
+  expect(uploadBox!.height).toBeLessThanOrEqual(68);
   expect(Math.abs(uploadBox!.height - libraryBox!.height)).toBeLessThanOrEqual(1);
-  expect(libraryBox!.y).toBeGreaterThan(uploadBox!.y);
+  expect(libraryBox!.x).toBeGreaterThan(uploadBox!.x);
   await expect(upload).toHaveCSS('font-size', '14px');
   const uploadPadding = await upload.evaluate((element) =>
     parseFloat(getComputedStyle(element).paddingLeft),
@@ -6771,7 +6776,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expectTouchTarget(await firstRow.boundingBox());
   await expect(firstRow).toHaveCSS('font-size', '14px');
   const iconWell = firstRow.locator('span[aria-hidden="true"]').first();
-  await expect(iconWell).toHaveCSS('width', '18px');
+  await expect(iconWell).toHaveCSS('width', '20px');
   await expect(iconWell).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect
     .poll(async () => {
@@ -6807,6 +6812,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await tools.click();
   await expect(menu).toBeInViewport();
   await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Files', exact: true })).toHaveCount(0);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(4);
   await menu.getByRole('menuitem', { name: 'Practice exam' }).scrollIntoViewIfNeeded();
   await expect(menu.getByRole('menuitem', { name: 'Practice exam' })).toBeInViewport();
   await page.keyboard.press('Escape');
