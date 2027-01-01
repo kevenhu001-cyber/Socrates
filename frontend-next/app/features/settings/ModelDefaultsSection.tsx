@@ -109,7 +109,7 @@ export function ModelDefaultsSection() {
         loadingLabel={t({ en: 'Loading response defaults', zh: '正在加载回答默认值' })}
       >
         {account.data ? (
-          <div className={styles.modelCard} data-preferences>
+          <div className={styles.preferenceGroup} data-slot="settings-preference-group">
             <PreferenceRow
               title={t(settingFields.defaultEffort.label)}
               htmlFor="settings-default-effort"

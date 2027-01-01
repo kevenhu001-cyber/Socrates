@@ -19,16 +19,17 @@ it('filters historical DSML from assistant prose and follow-ups, preserving user
 });
 
 describe('toThreadMessage reasoning', () => {
-  it('emits the raw reasoning text as a single thinking block before the answer', () => {
+  it('emits only the public summary as one thinking block before the answer', () => {
     const message = toThreadMessage({
       id: 'replay',
       role: 'assistant',
       rawText: 'Answer.',
-      reasoningContent: 'Check both cases first.',
+      reasoningContent: 'RAW-SCRATCH-SENTINEL',
       toolCalls: [{ id: 'calc', name: 'code_interpreter', output: '42' }],
       turnRuntime: {
         activities: [
-          { kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 1200 },
+          { kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 1200, text: 'RAW-ACTIVITY-SENTINEL' },
+          { kind: 'reasoning_summary', phase: 'done', text: 'Checked both cases.' },
           { kind: 'tool', toolCallId: 'calc' },
         ],
       },
@@ -41,12 +42,14 @@ describe('toThreadMessage reasoning', () => {
           kind: 'thinking',
           phase: 'done',
           durationMs: 1200,
-          text: 'Check both cases first.',
+          text: 'Checked both cases.',
         },
       },
       { type: 'tool-call' },
       { type: 'text' },
     ]);
+    expect(JSON.stringify(message)).not.toContain('RAW-SCRATCH-SENTINEL');
+    expect(JSON.stringify(message)).not.toContain('RAW-ACTIVITY-SENTINEL');
   });
 
   it('reports a live thinking phase while the turn is still working', () => {
@@ -67,7 +70,6 @@ describe('toThreadMessage reasoning', () => {
         data: {
           kind: 'thinking',
           phase: 'running',
-          text: 'Comparing the two approaches.',
         },
       },
     ]);
@@ -127,7 +129,7 @@ describe('toThreadMessage reasoning', () => {
     ]);
   });
 
-  it('sums consecutive reasoning intervals into one duration', () => {
+  it('uses the union of real reasoning intervals without showing raw text', () => {
     const message = toThreadMessage({
       id: 'assistant-thinking',
       role: 'assistant',
@@ -136,18 +138,19 @@ describe('toThreadMessage reasoning', () => {
       turnRuntime: {
         activities: [
           { kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 2000 },
-          { kind: 'reasoning', phase: 'done', startedAt: 2000, endedAt: 3500 },
+          { kind: 'reasoning', phase: 'done', startedAt: 1500, endedAt: 3500 },
         ],
       },
     });
 
     expect(message.content[0]).toMatchObject({
       type: 'data',
-      data: { kind: 'thinking', phase: 'done', durationMs: 3500, text: 'Thought.' },
+      data: { kind: 'thinking', phase: 'done', durationMs: 3500 },
     });
+    expect(JSON.stringify(message.content)).not.toContain('Thought.');
   });
 
-  it('emits no thinking block when there is no reasoning text', () => {
+  it('shows a user-visible summary even when no raw reasoning was supplied', () => {
     const message = toThreadMessage({
       id: 'assistant-answered',
       role: 'assistant',
@@ -162,8 +165,59 @@ describe('toThreadMessage reasoning', () => {
       },
     });
 
-    const parts = Array.isArray(message.content) ? message.content : [];
-    expect(parts.some((part) => part.type === 'data')).toBe(false);
+    expect(message.content[0]).toMatchObject({
+      type: 'data',
+      data: { kind: 'thinking', phase: 'done', durationMs: 4000, text: 'Checked the release notes.' },
+    });
+  });
+
+  it('does not mistake ordinary answer-derived outlines for observed reasoning', () => {
+    const message = toThreadMessage({
+      id: 'plain-answer', role: 'assistant', rawText: 'Answer.',
+      summary: 'Brief answer',
+      turnRuntime: { activities: [
+        { kind: 'reasoning_summary', phase: 'done', text: 'Brief answer', summarySource: 'answer' },
+      ] },
+    });
+    expect(message.content).toEqual([{ type: 'text', text: 'Answer.' }]);
+  });
+
+  it('preserves the source of an explicitly published answer outline', () => {
+    const message = toThreadMessage({
+      id: 'outlined-answer', role: 'assistant', rawText: 'Answer.',
+      turnRuntime: { activities: [
+        { kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 500 },
+        { kind: 'reasoning_summary', phase: 'done', text: 'Brief answer', summarySource: 'answer' },
+      ] },
+    });
+    expect(message.content[0]).toMatchObject({
+      type: 'data',
+      data: { kind: 'thinking', phase: 'done', durationMs: 500, text: 'Brief answer', summarySource: 'answer' },
+    });
+  });
+
+  it('labels the explicit legacy summary without showing scratch work or inventing a duration', () => {
+    const message = toThreadMessage({
+      id: 'legacy-summary', role: 'assistant', rawText: 'Answer.',
+      reasoningContent: 'RAW-SCRATCH-SENTINEL',
+      summary: 'Published summary',
+    });
+    expect(message.content[0]).toMatchObject({
+      type: 'data', data: { kind: 'thinking', phase: 'done', text: 'Published summary', summarySource: 'legacy' },
+    });
+    expect(message.content[0]).not.toHaveProperty('data.durationMs');
+    expect(JSON.stringify(message.content)).not.toContain('RAW-SCRATCH-SENTINEL');
+  });
+
+  it('shows a timing-only status for a real completed reasoning interval', () => {
+    const message = toThreadMessage({
+      id: 'timing-only', role: 'assistant', rawText: 'Answer.',
+      turnRuntime: { activities: [{ kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 4000 }] },
+    });
+    expect(message.content[0]).toMatchObject({
+      type: 'data', data: { kind: 'thinking', phase: 'done', durationMs: 4000 },
+    });
+    expect(message.content[0]).not.toHaveProperty('data.text');
   });
 
   it('marks interrupted or failed reasoning on the thinking block', () => {

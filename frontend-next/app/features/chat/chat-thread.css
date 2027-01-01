@@ -265,8 +265,8 @@
   max-width: 100%;
   margin: 0;
   text-align: center;
-  font-size: 1.5625rem;
-  line-height: 1.2;
+  font-size: var(--text-3xl);
+  line-height: 1.25;
   letter-spacing: normal;
   font-family: var(--font-sans);
   font-weight: 400;
@@ -274,9 +274,13 @@
   text-wrap: balance;
 }
 
-/* Empty-home study starters. They sit under the greeting as quiet pills and
-   only fill the composer; the spring lift makes the row feel tactile without
-   competing with the greeting/composer pair. */
+/* Existing functional study starters remain quiet secondary text actions. */
+@media (max-width: 47.999em) {
+  .homeTitle {
+    font-size: var(--text-2xl);
+  }
+}
+
 .homeStarters {
   display: flex;
   flex-wrap: wrap;
@@ -293,18 +297,14 @@
   gap: 0.4rem;
   font-size: 0.875rem;
   color: var(--muted);
-  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  background: transparent;
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .homeStarter {
     transition:
-      translate var(--sc-motion-spring) var(--sc-spring-soft),
       background-color var(--sc-motion-fast) var(--ease-out),
       color var(--sc-motion-fast) var(--ease-out);
-  }
-  .homeStarter:is(:hover, :focus-visible) {
-    translate: 0 -1px;
   }
 }
 
@@ -319,10 +319,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.2rem 0.55rem;
+  min-block-size: 2rem;
+  padding: 0.25rem 0.625rem;
   border-radius: 999px;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   line-height: 1.4;
   text-decoration: none;
   background: color-mix(in srgb, var(--foreground) 5%, transparent);
@@ -334,9 +335,6 @@
       translate var(--sc-motion-spring) var(--sc-spring-soft),
       background-color var(--sc-motion-fast) var(--ease-out),
       color var(--sc-motion-fast) var(--ease-out);
-  }
-  .memoryChip:is(:hover, :focus-visible) {
-    translate: 0 -1px;
   }
 }
 

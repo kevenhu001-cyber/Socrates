@@ -237,6 +237,8 @@ async function fixture(
         });
       case '/api/v2/config':
         return route.fulfill({ json: { hasBeagleKey: true } });
+      case '/api/v2/memory':
+        return route.fulfill({ json: { memories: [], nextCursor: null } });
       case '/api/v2/api-keys':
         return route.fulfill({ json: { providers: [] } });
       case '/api/v2/sessions':
@@ -800,6 +802,32 @@ test('learning dashboard shows empty learning states across narrow and desktop w
   expect(errors).toEqual([]);
 });
 
+test('agent key dialog renders scoped controls without exposing or creating a credential', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await fixture(page);
+  let creates = 0;
+  await page.route('**/api/v2/account/agent-keys', (route) => {
+    if (route.request().method() === 'POST') creates++;
+    return route.fulfill({ json: { keys: [] } });
+  });
+  await page.goto('/settings/permissions');
+  const opener = page.getByRole('button', { name: 'Create agent key' });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Create agent key' });
+  await expect(dialog).toBeVisible();
+  const scopes = dialog.getByRole('group', { name: 'Scopes' });
+  await expect(scopes).toBeVisible();
+  const first = scopes.getByRole('checkbox').first();
+  const wasChecked = await first.isChecked();
+  await first.press('Space');
+  if (wasChecked) await expect(first).not.toBeChecked();
+  else await expect(first).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+  expect(creates).toBe(0);
+});
+
 test('mobile settings detail keeps preferences in a flat full-width list', async ({
   page,
 }, testInfo) => {
@@ -841,7 +869,7 @@ test('mobile settings detail keeps preferences in a flat full-width list', async
   expect(separator.lineHeight).toBe('1px');
   expect(separator.lineLeft).toBe(0);
   expect(separator.lineRight).toBe(0);
-  expect(separator.lineBackground).toBe(await cssVarColor(page, '--border'));
+  expect(separator.lineBackground).toBe(await cssVarColor(page, '--separator'));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -1156,7 +1184,8 @@ test('streaming keeps inspected work and completed math stable while prose grows
   const thinking = answer.locator('[data-turn-summary] [data-turn-disclosure-button]');
   await expect(thinking).toHaveAttribute('aria-expanded', 'false');
   await thinking.press('Enter');
-  await expect(answer.getByText('正在核对示例中的单位。')).toBeVisible();
+  await expect(answer.getByText('先统一距离和时间的单位，再核对计算结果。')).toBeVisible();
+  await expect(answer.getByText('正在核对示例中的单位。')).toHaveCount(0);
   await emit('prose');
   await expect(answer.locator('strong').last()).toHaveText('换算成千米');
   await expect(answer.locator('[data-typesetting]').first()).toBeVisible();
@@ -1731,7 +1760,7 @@ test('conversation prose and message actions use the production reading system',
   expect(await contrastRatio(page, bubbleFill, bubbleInk)).toBeGreaterThanOrEqual(4.5);
   await expect(bubble).toHaveCSS('border-radius', '22px');
   await expect(bubble).toHaveCSS('padding', '10px 16px');
-  await expect(bubble).toHaveCSS('font-size', '17px');
+  await expect(bubble).toHaveCSS('font-size', '16px');
   const bubbleType = await bubble.evaluate((element) => {
     const style = getComputedStyle(element);
     return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
@@ -1775,12 +1804,12 @@ test('conversation prose and message actions use the production reading system',
   ).__capturedClipboard?.plainText)).toBe('Show a markdown sample.');
   /* Prose and markdown surfaces. */
   const paragraph = assistant.locator('p').first();
-  await expect(paragraph).toHaveCSS('font-size', '17px');
-  await expect(paragraph).toHaveCSS('line-height', '27.625px');
+  await expect(paragraph).toHaveCSS('font-size', '16px');
+  await expect(paragraph).toHaveCSS('line-height', '27.2px');
   await expect(paragraph.locator('strong')).toHaveCSS('font-weight', '600');
   const heading = assistant.getByRole('heading', { name: 'Sample Heading' });
-  await expect(heading).toHaveCSS('font-size', '21px');
-  await expect(heading).toHaveCSS('line-height', '29px');
+  await expect(heading).toHaveCSS('font-size', '20px');
+  await expect(heading).toHaveCSS('line-height', '28px');
   await expect(heading).toHaveCSS('font-weight', '600');
   const inlineLink = paragraph.getByRole('link', { name: 'linked text' });
   await expect(inlineLink).toHaveCSS('color', await cssVarColor(page, '--accent-soft-foreground'));
@@ -1798,7 +1827,7 @@ test('conversation prose and message actions use the production reading system',
     await cssVarColor(page, '--fill'),
   );
   await expect(inlineCode).toHaveCSS('color', await cssVarColor(page, '--foreground'));
-  await expect(inlineCode).toHaveCSS('font-size', '15.64px');
+  await expect(inlineCode).toHaveCSS('font-size', '14.72px');
   await expect(inlineCode).toHaveCSS('line-height', '27px');
   await expect(inlineCode).toHaveCSS('font-weight', '400');
   await expect(inlineCode).toHaveCSS('padding', '1px 6px');
@@ -1887,9 +1916,9 @@ test('conversation prose and message actions use the production reading system',
   await expect(mathDisplay).toHaveCSS('padding', '16px 0px');
   await expect(mathDisplay).toHaveCSS('overflow-x', 'auto');
   await expect(mathDisplay).toHaveCSS('overflow-y', 'hidden');
-  await expect(mathDisplay).toHaveCSS('font-size', '17px');
-  await expect(mathDisplay).toHaveCSS('line-height', '27.625px');
-  await expect(mathDisplay.locator('.katex').first()).toHaveCSS('font-size', '20.57px');
+  await expect(mathDisplay).toHaveCSS('font-size', '16px');
+  await expect(mathDisplay).toHaveCSS('line-height', '27.2px');
+  await expect(mathDisplay.locator('.katex').first()).toHaveCSS('font-size', '19.36px');
   /* The horizontal rule is a 1px weak border with 28px of air on both sides. */
   const rule = assistant.locator('hr');
   await expect(rule).toHaveCSS('margin', '28px 0px');
@@ -2052,7 +2081,7 @@ test('provider-independent summaries preserve the source, formulas and independe
             rawText:
               '平均速度为 **5 米/秒**。\n\n把 3 千米换算成 3000 米，10 分钟换算成 600 秒。\n\n$$v=\\frac{3000}{600}=5\\,\\mathrm{m/s}$$',
             summary: '已完成分析',
-            reasoningContent: outline,
+            reasoningContent: 'RAW_PROVIDER_THOUGHT_SENTINEL',
             toolCalls: [
               {
                 id: 'speed',
@@ -2096,12 +2125,12 @@ test('provider-independent summaries preserve the source, formulas and independe
   );
   await page.goto('/chat/' + richId);
   const answer = page.locator('[data-message-id="answer"]');
-  const trigger = answer.getByRole('button', { name: '思考' });
+  const trigger = answer.getByRole('button', { name: /回答提纲/ });
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.press('Enter');
   const detail = answer.locator('[data-turn-summary]');
   await expect(detail.locator('.katex')).toBeVisible();
-  await expect(answer).not.toContainText('已完成分析');
+  await expect(answer).not.toContainText('RAW_PROVIDER_THOUGHT_SENTINEL');
   const code = answer.getByRole('button', { name: /已运行代码/ });
   await expect(code).toHaveAttribute('aria-expanded', 'false');
   await trigger.blur();
@@ -2193,7 +2222,7 @@ test('first reply follows overflow, pauses for reading and resumes at the bottom
   await expect.poll(gap).toBeLessThanOrEqual(2);
 });
 
-test('long thinking follows new lines until the reader scrolls back', async ({ page }, testInfo) => {
+test('live thinking keeps raw provider scratch out and reveals an explicit public summary', async ({ page }, testInfo) => {
   await fixture(page);
   await page.addInitScript(() => {
     const original = window.fetch.bind(window);
@@ -2202,12 +2231,12 @@ test('long thinking follows new lines until the reader scrolls back', async ({ p
       const encoder = new TextEncoder();
       return Promise.resolve(new Response(new ReadableStream({
         start(controller) {
-          const append = () => {
-            const reasoning = '先看边界条件，再选择合适的方程。比较不同初始值下的解。'.repeat(24);
-            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ reasoning })}\n\n`));
-          };
-          append();
-          window.addEventListener('more-lines', append);
+          const send = (event: string, data: unknown) =>
+            controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ reasoning: 'RAW_PROVIDER_THOUGHT_SENTINEL' })}\n\n`));
+          send('turn_event', { version: 1, turnId: 'thinking-fixture', at: 10, seq: 1, type: 'activity.upsert', activity: { id: 'reasoning', kind: 'reasoning', phase: 'running', startedAt: 10 } });
+          window.addEventListener('public-summary', () =>
+            send('turn_event', { version: 1, turnId: 'thinking-fixture', at: 20, seq: 2, type: 'activity.upsert', activity: { id: 'public-summary', kind: 'reasoning_summary', phase: 'done', startedAt: 20, endedAt: 20, text: 'Compared the boundary conditions and verified the units.' } }), { once: true });
         },
       }), { headers: { 'content-type': 'text/event-stream' } }));
     };
@@ -2218,26 +2247,16 @@ test('long thinking follows new lines until the reader scrolls back', async ({ p
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('如何解决偏微分方程？');
   await page.getByRole('button', { name: 'Send message' }).click();
-  const box = page.getByRole('region', { name: 'Thinking details' });
-  await expect(box).toHaveAttribute('data-fade', 'top');
+  const answer = page.locator('[data-author="assistant"]').last();
+  await expect(answer.getByText('Thinking', { exact: true })).toBeVisible();
+  await expect(answer.getByText('RAW_PROVIDER_THOUGHT_SENTINEL')).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('public-summary')));
+  await expect(answer.getByText('Compared the boundary conditions and verified the units.')).toBeVisible();
+  await expect(answer.getByText('RAW_PROVIDER_THOUGHT_SENTINEL')).toHaveCount(0);
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
-    await expect(box).toHaveAttribute('data-fade', 'top');
-    const bounds = (await box.boundingBox())!;
-    const answer = (await page.locator('[data-author="assistant"]').last().boundingBox())!;
-    expect(bounds.height).toBeLessThan(160);
-    expect(Math.abs(bounds.x + bounds.width - answer.x - answer.width)).toBeLessThanOrEqual(1);
-    await box.press('Home');
-    await expect(box).toHaveAttribute('data-fade', 'bottom');
-    const before = await box.evaluate((node) => node.scrollHeight);
-    await page.evaluate(() => window.dispatchEvent(new Event('more-lines')));
-    await expect.poll(() => box.evaluate((node) => node.scrollHeight)).toBeGreaterThan(before);
-    await expect(box).toHaveAttribute('data-fade', 'bottom');
-    await box.press('PageDown');
-    await expect(box).toHaveAttribute('data-fade', 'both');
-    await page.screenshot({ path: testInfo.outputPath(`thinking-window-${width}.png`) });
-    await box.press('End');
-    await expect(box).toHaveAttribute('data-fade', 'top');
+    await expect(answer.getByText('Compared the boundary conditions and verified the units.')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`thinking-public-${width}.png`) });
   }
 });
 
@@ -2273,7 +2292,7 @@ test('settled thinking shows timing and discloses only the public summary', asyn
   const answer = page.getByText('A concise answer.', { exact: true });
   const summary = page.locator('[data-turn-summary]');
   const trigger = summary.getByRole('button', { name: 'Thought for 4.2s' });
-  const details = summary.getByText('Private provider scratch work.');
+  const details = summary.getByText('Applied the power rule.');
   await expect(answer).toBeVisible();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -2284,7 +2303,7 @@ test('settled thinking shows timing and discloses only the public summary', asyn
     await trigger.press('Enter');
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await expect(details).toBeVisible();
-    await expect(page.getByText('Applied the power rule.')).toHaveCount(0);
+    await expect(page.getByText('Private provider scratch work.')).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath(`thinking-summary-${width}.png`),
       animations: 'disabled',
@@ -2861,7 +2880,7 @@ test('open tools stay aligned with the composer when the workspace gets narrower
         field &&
         panel &&
         Math.abs(field.x - panel.x) < 2 &&
-        Math.abs(Math.min(field.width, 416) - panel.width) < 2 &&
+        Math.abs(Math.min(field.width, 384) - panel.width) < 2 &&
         (panel.y >= field.y + field.height || panel.y + panel.height <= field.y)
       );
     })
@@ -3118,6 +3137,9 @@ test('empty mobile composer rests as a two-row card and grows after the first li
   });
   expect(geometry.editorX).toBeLessThan(24);
   expect(geometry.editorWidth).toBeGreaterThan(geometry.boxWidth * 0.7);
+  const expand = await composer.locator('[data-composer-expand]').boundingBox();
+  const multilineEditor = await input.boundingBox();
+  expect(multilineEditor!.x + multilineEditor!.width).toBeLessThanOrEqual(expand!.x + 1);
   expect(geometry.buttonsBelow).toBe(true);
   expect(geometry.controlGap).toBeGreaterThanOrEqual(0);
   expect(geometry.controlGap).toBeLessThanOrEqual(28);
@@ -3163,6 +3185,9 @@ test('desktop composer rests as a two-row card and grows when the draft wraps', 
   });
   expect(geometry.editorX).toBeLessThan(32);
   expect(geometry.editorWidth).toBeGreaterThan(geometry.boxWidth * 0.7);
+  const expand = await composer.locator('[data-composer-expand]').boundingBox();
+  const multilineEditor = await input.boundingBox();
+  expect(multilineEditor!.x + multilineEditor!.width).toBeLessThanOrEqual(expand!.x + 1);
   expect(geometry.buttonsBelow).toBe(true);
   expect(geometry.controlGap).toBeGreaterThanOrEqual(0);
   expect(geometry.controlGap).toBeLessThanOrEqual(28);
@@ -6024,14 +6049,15 @@ test('desktop tools align to the field and settings previews change the theme', 
     .poll(async () => Math.abs((await menu.boundingBox())!.x - fieldBox!.x))
     .toBeLessThanOrEqual(2);
   const menuBox = await menu.boundingBox();
-  /* Desktop uses a compact panel anchored to the field's left edge. */
-  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 416))).toBeLessThanOrEqual(2);
+  /* Desktop uses a compact 384px panel anchored to the field's left edge. */
+  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 384))).toBeLessThanOrEqual(2);
   expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
   /* The bounded panel scrolls internally instead of covering the page. */
   expect(menuBox!.height).toBeGreaterThan(240);
   expect(menuBox!.height).toBeLessThanOrEqual(400);
   const overlay = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
-  await expect(overlay).toHaveCSS('background-color', await cssVarColor(page, '--overlay'));
+  await expect(overlay).toHaveCSS('background-image', /linear-gradient/);
+  await expect(overlay).toHaveCSS('backdrop-filter', /blur/);
   await expect(overlay).not.toHaveCSS('box-shadow', 'none');
   expect(Math.round((await page.locator('nav').first().boundingBox())!.width)).toBe(
     await cssVarPixels(page, '--sc-rail-width'),
@@ -6046,7 +6072,7 @@ test('desktop tools align to the field and settings previews change the theme', 
   expect(uploadBox!.height).toBeLessThanOrEqual(44);
   expect(Math.abs(uploadBox!.height - libraryBox!.height)).toBeLessThanOrEqual(1);
   expect(libraryBox!.y).toBeGreaterThan(uploadBox!.y);
-  await expect(upload).toHaveCSS('font-size', '15px');
+  await expect(upload).toHaveCSS('font-size', '14px');
   const uploadPadding = await upload.evaluate((element) =>
     parseFloat(getComputedStyle(element).paddingLeft),
   );
@@ -6077,7 +6103,7 @@ test('desktop tools align to the field and settings previews change the theme', 
     .toBeLessThanOrEqual(2);
   const dockedMenuBox = await dockedMenu.boundingBox();
   expect(
-    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 416)),
+    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 384)),
   ).toBeLessThanOrEqual(2);
   expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
   await page.screenshot({
@@ -6121,11 +6147,11 @@ test('desktop tools align to the field and settings previews change the theme', 
   await dark.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(dark).toHaveAttribute('data-selected', 'true');
-  await expect(dark.locator('[data-preview="dark"]')).toHaveCSS('outline-width', '2px');
+  await expect(dark.locator('[data-preview="dark"]')).toHaveCSS('outline-style', 'none');
   await light.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(light).toHaveAttribute('data-selected', 'true');
-  await expect(light.locator('[data-preview="light"]')).toHaveCSS('outline-width', '2px');
+  await expect(light.locator('[data-preview="light"]')).toHaveCSS('outline-style', 'none');
   await page.screenshot({
     path: testInfo.outputPath('settings-general-preview.png'),
     animations: 'disabled',
@@ -6636,19 +6662,11 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
-  const emptyEditorSurface = await page.locator('[data-composer-root]').evaluate((element) => {
-    const style = getComputedStyle(element);
-    const sample = document.createElement('canvas').getContext('2d')!;
-    sample.fillStyle = style.backgroundColor;
-    sample.fillRect(0, 0, 1, 1);
-    return {
-      rgba: Array.from(sample.getImageData(0, 0, 1, 1).data),
-      backdropFilter: style.backdropFilter,
-    };
-  });
-  /* The composer uses a solid surface raised off the canvas. */
-  expect(emptyEditorSurface.rgba.slice(0, 3)).toEqual([30, 30, 32]);
-  expect(emptyEditorSurface.backdropFilter).toBe('none');
+  // The composer is localized neutral frosted glass. The unsupported and
+  // reduced-transparency/forced-colors fallback remains a solid readable plane.
+  const editorSurface = page.locator('[data-composer-root]');
+  await expect(editorSurface).toHaveCSS('background-image', /linear-gradient/);
+  await expect(editorSurface).toHaveCSS('backdrop-filter', /blur\(22px\)/);
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
@@ -6706,7 +6724,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     .toBe(composer!.height);
   await expect(menu).toHaveCSS('backdrop-filter', 'none');
   const overlay = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
-  await expect(overlay).toHaveCSS('background-color', await cssVarColor(page, '--overlay'));
+  await expect(overlay).toHaveCSS('background-image', /linear-gradient/);
+  await expect(overlay).toHaveCSS('backdrop-filter', /blur/);
   await expect(overlay).not.toHaveCSS('box-shadow', 'none');
   await expect(menu.getByRole('menuitem').first()).toHaveText('Photos');
   await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Files');
@@ -6719,7 +6738,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     .poll(async () => (await firstRow.boundingBox())?.height ?? 0)
     .toBeGreaterThanOrEqual(44);
   expectTouchTarget(await firstRow.boundingBox());
-  await expect(firstRow).toHaveCSS('font-size', '15px');
+  await expect(firstRow).toHaveCSS('font-size', '14px');
   const iconWell = firstRow.locator('span[aria-hidden="true"]').first();
   await expect(iconWell).toHaveCSS('width', '20px');
   await expect(iconWell).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -6825,7 +6844,7 @@ test('mobile light mode separates the composer from the canvas', async ({ page }
   const composer = page.locator('[data-composer-root]');
   const expectedSurface = await page.evaluate(() => {
     const probe = document.createElement('span');
-    probe.style.backgroundColor = 'var(--sc-composer-bg)';
+    probe.style.backgroundColor = 'var(--sc-composer-glass-bg)';
     probe.style.boxShadow = 'var(--sc-composer-edge)';
     document.body.append(probe);
     const style = getComputedStyle(probe);

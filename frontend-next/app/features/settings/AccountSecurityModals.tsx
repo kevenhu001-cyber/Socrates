@@ -13,6 +13,7 @@ import { api } from '../../lib/api';
 import { detachPushSubscription } from '../../lib/pushSubscription';
 import { useLanguage } from '../../lib/language';
 import { readErrorMessage } from './settings.utils';
+import styles from './settings.module.css';
 
 function reloadAfterAccountChange(): void {
   window.location.reload();
@@ -263,7 +264,7 @@ export function DeleteAccountModal({
       centered
     >
       <div className="flex flex-col" style={{ gap: '1rem' }}>
-        <Alert color="red" icon={<AlertIcon size={18} />}>
+        <Alert className={styles.confirmationWarning} color="red" icon={<AlertIcon size={18} />}>
           {t({
             en: 'This deletes your account, chats, memories, files, projects, and saved API keys. It cannot be undone.',
             zh: '这会删除你的账户、对话、记忆、文件、项目和已保存的 API 密钥，且无法撤销。',

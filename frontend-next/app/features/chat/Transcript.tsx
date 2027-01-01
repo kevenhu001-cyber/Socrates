@@ -653,8 +653,25 @@ function useTurnWorkModel() {
                 : 'done';
         const thinking = recordText(data, 'text');
         const durationMs = typeof data?.durationMs === 'number' ? data.durationMs : undefined;
-        if (!thinking && state === 'done') continue;
         const time = formatDurationMs(durationMs);
+        const thoughtTitle = time
+          ? t({ en: `Thought for ${time}`, zh: `已思考 ${time}` })
+          : t({ en: 'Thought', zh: '已思考' });
+        // Server-authored answer outlines and activity summaries are helpful but
+        // are not the provider's reasoning summary. Label their source.
+        const sourceTitle =
+          data?.summarySource === 'answer'
+            ? t({ en: 'Answer outline', zh: '回答提纲' })
+            : data?.summarySource === 'activity'
+              ? t({ en: 'Activity summary', zh: '活动摘要' })
+              : data?.summarySource === 'legacy'
+                ? t({ en: 'Summary', zh: '摘要' })
+                : '';
+        const settledTitle = sourceTitle
+          ? time
+            ? `${thoughtTitle} · ${sourceTitle}`
+            : sourceTitle
+          : thoughtTitle;
         append({
           key: `thought:${part.id ?? index}`,
           kind: 'thought',
@@ -667,9 +684,7 @@ function useTurnWorkModel() {
                 ? t({ en: 'Thinking stopped', zh: '思考已停止' })
                 : state === 'error'
                   ? t({ en: 'Thinking incomplete', zh: '思考未完成' })
-                  : time
-                    ? t({ en: `Thought for ${time}`, zh: `已思考 ${time}` })
-                    : t({ en: 'Thinking', zh: '思考' }),
+                  : settledTitle,
           thinking,
           durationMs,
         });
@@ -1303,14 +1318,15 @@ function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
   const panel = workPanel(row, viewed);
   const title = (
     <span className={activityStyles.runStepTitle}>
-      <bdi>{row.title}</bdi>
-      {/* The target scans inline with its action, as in the reference, instead
-          of dropping to a second line beneath the row. */}
-      {row.detail && (
-        <span className={activityStyles.runStepTarget} dir="auto">
-          {row.detail}
-        </span>
-      )}
+      <span className={activityStyles.runStepLabel}>
+        <bdi>{row.title}</bdi>
+        {row.detail && (
+          <>
+            {' '}
+            <bdi className={activityStyles.runStepTarget}>{row.detail}</bdi>
+          </>
+        )}
+      </span>
       {row.state === 'done' && !!row.sources?.length && <SiteStack sources={row.sources} />}
       {(row.progress || !!row.durationMs) && (
         <span className={activityStyles.runStepMeta}>
@@ -1387,8 +1403,10 @@ function TurnWork({
   const issues = failures + stopped + unreturned;
   const batch = batchHeading(tools, t);
   let title: string;
-  if (batch && active?.kind !== 'thought') title = batch.title;
-  else if (active) title = active.title;
+  // Keep the actual newest running action in the foreground. A batch heading
+  // summarizes completed work; during a run it would hide the active action.
+  if (active) title = active.title;
+  else if (batch) title = batch.title;
   else if (gallery)
     title = t({
       en: `Viewed ${images.length} ${images.length === 1 ? 'image' : 'images'}`,
@@ -1474,7 +1492,7 @@ function TurnWork({
           >
             {gallery ? (
               <PhotosIcon size={16} />
-            ) : batch ? (
+            ) : batch && !active ? (
               <batch.Icon size={16} />
             ) : mixed ? (
               <StackIcon size={16} />

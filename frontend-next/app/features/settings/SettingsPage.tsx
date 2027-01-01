@@ -316,6 +316,7 @@ export default function SettingsPage() {
         )}
         <SearchField
           className={styles.search}
+          variant="secondary"
           aria-label={searchLabel}
           value={search}
           onChange={setSearch}
@@ -367,7 +368,7 @@ export default function SettingsPage() {
                     }
                     className={styles.tab}
                   >
-                    <Icon size={mobile ? 18 : 16} className={styles.categoryIcon} />
+                    <Icon size={18} className={styles.categoryIcon} />
                     <span>
                       {target ?? t(entryLabel)}
                       {needle && <small>{target ? t(entryLabel) : t(description)}</small>}

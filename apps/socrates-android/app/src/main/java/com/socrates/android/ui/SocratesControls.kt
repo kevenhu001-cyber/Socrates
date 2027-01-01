@@ -93,8 +93,16 @@ object SocratesDesign {
     var FloatSurface = Color.White; private set
     var CardSurface = Color.White; private set
     var ComposerSurface = Color.White; private set
+    private var ComposerHighlight = Color(0x22FFFFFF)
+    private var ComposerShade = Color(0x08000000)
+    var ComposerPlaceholder = Color(0xFF6B6B6B); private set
     var ComposerBorder = Color(0x10000000); private set
     var ComposerBorderFocus = Color(0x24000000); private set
+
+    /** Localized glass-like lighting over an opaque composer base; no backdrop capture or
+     * RenderEffect needed, including on Android 26. Text always sits on a neutral surface. */
+    val ComposerMaterial: Brush
+        get() = Brush.verticalGradient(0f to ComposerHighlight, .56f to Color.Transparent, 1f to ComposerShade)
     val CodeSurface: Color get() = Color(NativeReadingColors.codeSurface)
     var UserBubble = Color(0xFFF3F3F3); private set
     var OnUserBubble = Color(0xFF0D0D0D); private set
@@ -118,6 +126,10 @@ object SocratesDesign {
     val DialogRadius = 20.dp
     val MenuRadius = 12.dp
     val ComposerRadius = 24.dp
+    val ComposerCompactRadius = 28.dp
+    val ComposerRowInset = 3.dp
+    val ComposerCompactTextPadding = 4.dp
+    val ComposerActionVisual = 36.dp
     val FigureRadius = 20.dp
 
     internal fun applyPalette(dark: Boolean) {
@@ -132,7 +144,10 @@ object SocratesDesign {
             Focus = Color(0xFF0285FF); InputFocus = Color(0x80FFFFFF); Disabled = Color(0xFF5D5D5D); Placeholder = Color(0xFFBEBEBE)
             ChatMuted = Color(0xFFBEBEBE)
             Avatar = Color(0xFFAFAFAF); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
-            CardSurface = Color(0xFF212121); ComposerSurface = Color(0xFF303030); ComposerBorder = Color(0x00000000); ComposerBorderFocus = Color(0x00000000)
+            CardSurface = Color(0xFF212121); ComposerSurface = Color(0xFF303030)
+            ComposerHighlight = Color(0x10FFFFFF); ComposerShade = Color(0x18000000)
+            ComposerPlaceholder = Color(0xFFBEBEBE)
+            ComposerBorder = Color(0x12FFFFFF); ComposerBorderFocus = Color(0x28FFFFFF)
             // Socrates uses neutral user bubbles that sit with the quiet composer surface.
             UserBubble = Color(0xFF303030); OnUserBubble = Color.White
             SidebarSurface = Color(0xFF212121); PhoneBackdrop = Color(0xFF111110)
@@ -152,7 +167,10 @@ object SocratesDesign {
             Focus = Color(0xFF0169CC); InputFocus = Color(0x800D0D0D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF767676)
             ChatMuted = Color(0xFF5D5D5D)
             Avatar = Color(0xFF5D5D5D); Surface = Color.White; FloatSurface = Color.White
-            CardSurface = Color(0xFFF3F3F3); ComposerSurface = Color.White; ComposerBorder = Color(0x10000000); ComposerBorderFocus = Color(0x24000000)
+            CardSurface = Color(0xFFF3F3F3); ComposerSurface = Color.White
+            ComposerHighlight = Color(0x22FFFFFF); ComposerShade = Color(0x08000000)
+            ComposerPlaceholder = Color(0xFF6B6B6B)
+            ComposerBorder = Color(0x10000000); ComposerBorderFocus = Color(0x24000000)
             UserBubble = Color(0xFFF3F3F3); OnUserBubble = Color(0xFF0D0D0D)
             SidebarSurface = Color.White; PhoneBackdrop = Color.White
             PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF0D0D0D); PhoneEdge = Color(0x240D0D0D)

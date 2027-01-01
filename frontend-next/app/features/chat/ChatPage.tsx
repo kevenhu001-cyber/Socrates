@@ -2130,6 +2130,7 @@ function ConversationComposer({
               }
             />
             <VoiceModeButton
+              prominent={!draft.trim() && attachmentCount === 0 && !conversation.running}
               disabled={disabled || sendBlocked || rejectedAttachments || preparingSend}
               running={conversation.running}
               lastAssistantText={() => {
@@ -2349,7 +2350,7 @@ function AttachmentMenu({
     if (!trigger || !composer) return;
     const button = trigger.getBoundingClientRect();
     const field = composer.getBoundingClientRect();
-    const width = mobile ? field.width : Math.min(field.width, 416);
+    const width = mobile ? field.width : Math.min(field.width, 384);
     const spaceBelow = document.documentElement.clientHeight - field.bottom;
     const openBelow = !mobile && (spaceBelow >= 160 || spaceBelow >= field.top);
     const position = openBelow ? 'bottom-start' : 'top-start';
@@ -2651,6 +2652,7 @@ function AttachmentMenu({
             </Menu.Item>
           )}
           {libraryItem}
+          {connectedAppsItem}
           <Menu.Label className={menuStyles.menuGroupLabel}>
             {t({ en: 'Modes', zh: '回答模式' })}
           </Menu.Label>
@@ -2668,7 +2670,6 @@ function AttachmentMenu({
           {canvasItem}
           {practiceExamItem}
           {workspaceItem}
-          {connectedAppsItem}
           {templatesItem}
         </Menu.Dropdown>
       </Menu>

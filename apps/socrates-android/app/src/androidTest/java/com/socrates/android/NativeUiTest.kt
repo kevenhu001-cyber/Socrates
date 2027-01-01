@@ -88,10 +88,14 @@ class NativeUiTest {
         }
         compose.waitForIdle()
         stackedRows("语音输入")
+        val voiceSlot = compose.onNodeWithContentDescription("语音输入").fetchSemanticsNode().boundsInRoot
         compose.onNodeWithContentDescription("消息输入框").performTextInput("验收胶囊输入框")
         compose.waitForIdle()
         compose.onNodeWithContentDescription("语音输入").assertDoesNotExist()
         stackedRows("发送消息")
+        val sendSlot = compose.onNodeWithContentDescription("发送消息").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertEquals(voiceSlot.right, sendSlot.right, 1f)
+        org.junit.Assert.assertEquals(voiceSlot.width, sendSlot.width, 1f)
         compose.onNodeWithContentDescription("消息输入框").performTextInput("\n第二行")
         compose.waitForIdle()
         stackedRows("发送消息")

@@ -186,6 +186,17 @@ test('share management is owner-bound and public share projection excludes priva
     role: 'assistant',
     content: 'Visible answer',
     rawText: 'Visible raw',
+    reasoningContent: 'RAW-PROVIDER-REASONING-TEST-SENTINEL',
+    turnRuntime: {
+      version: 1,
+      turnId: 'share-runtime-test',
+      seq: 1,
+      lifecycle: 'done',
+      generation: 'done',
+      activities: [{ id: 'summary', kind: 'reasoning_summary', phase: 'done', startedAt: 0,
+        endedAt: 1, text: 'UNSHARED-RUNTIME-TEST-SENTINEL' }],
+      uiSurfaces: [],
+    },
     attachments: [{ dataUrl: 'PRIVATE-LOCAL-TEST-DATA' }],
     html: '<secret>LOCAL</secret>',
   });
@@ -202,6 +213,9 @@ test('share management is owner-bound and public share projection excludes priva
   assert.equal(anonymous.body.messages[0].content, 'Visible answer');
   assert.equal(JSON.stringify(anonymous.body).includes('PRIVATE-LOCAL-TEST-DATA'), false);
   assert.equal(JSON.stringify(anonymous.body).includes('<secret>'), false);
+  assert.equal(Object.hasOwn(anonymous.body.messages[0], 'reasoningContent'), false);
+  assert.equal(JSON.stringify(anonymous.body).includes('RAW-PROVIDER-REASONING-TEST-SENTINEL'), false);
+  assert.equal(JSON.stringify(anonymous.body).includes('UNSHARED-RUNTIME-TEST-SENTINEL'), false);
   const missing = await f.request('/api/shares/definitely-missing-local-token', { as: null });
   assert.equal(missing.status, 404);
   assert.equal(missing.body.code, 'NOT_FOUND');

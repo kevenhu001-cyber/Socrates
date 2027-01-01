@@ -129,6 +129,10 @@ export function WorkDisclosure({
 }>) {
   const [manual, setManual] = useState<boolean>();
   const open = manual ?? defaultOpen;
+  // An automatically opened live summary must keep its measured body through
+  // the transition back to the collapsed state, just like a manual disclosure.
+  const [visited, setVisited] = useState(open);
+  if (open && !visited) setVisited(true);
   return (
     <TraceCollapsible
       {...attributes}
@@ -144,7 +148,7 @@ export function WorkDisclosure({
         {heading}
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent className={nested ? styles.executionDetail : styles.stepList}>
-        {(open || manual !== undefined) && children}
+        {(open || visited) && children}
       </TraceCollapsibleContent>
     </TraceCollapsible>
   );

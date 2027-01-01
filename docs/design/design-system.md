@@ -1,0 +1,51 @@
+# Socrates design system — 2027-01-01
+
+This document records the implementation specification for the visual upgrade; [root DESIGN.md](../../DESIGN.md) remains the primary contract. Use the [component registry](../../frontend-next/design/COMPONENTS.md). Do not add a competing token system or duplicate components. See [design research](design-research.md) for actual observed references.
+
+## Principles
+Quiet, neutral, precise. One owner per surface. The answer is the content, not a card. A compact, truthful activity row is a navigation aid, not a log dump. Keep the Socrates glass material and recognizable composer silhouette; use reflection only on localized glass, not heavy outline or decoration. Real status colors and service brands are the exception to grayscale. Avoid dashboard cards, effects without interactions, and gratuitous labels.
+
+## Roles and component spec
+- HeroUI theme (`app/heroui.css`): semantic background, surface, overlay, default, muted, accent, border, focus and real status roles; maintain dark-first true-black canvas and light paper neutral to preserve existing identity, with neutral stepped layers and legible ink. Gradients belong only to material. User-selected colors/status and provider marks remain intact.
+- Type: existing Inter / Noto Sans SC/system fallback, UI 14px, supporting 13px, prose and editor 16px, page heads 24–26px; weight 400 body/500 labels/600 heads, prose line-height ~1.65. Preserve LaTeX, fixed-width code and explicit user reading preference.
+- Spacing: prefer HeroUI spacing multiples 4, 6, 8, 12, 16, 20, 24, 32 and 48; 768px conversation measure, align composer/thread on equal gutters. Preserve existing 36px visual command rhythm and 44px touch target; icons normally 18–20px. Existing small pill commands and 26–28px composer shape are intrinsic; list row radius 8–12, menu 14–18, modal 20–24. Prefer low contrast tonal hover/selected over borders. Focus-visible remains visible; forced colors never rely on tone alone.
+- Motion: existing fast/base/slow tokens 150/220/300ms, composer morph 320ms, standard decelerating curve via `--ease-out-fluid`. For press 100–120ms; do not alter control geometry or restart repeated streaming/loaded rows. Honor reduced motion, forced colors, reduced transparency and unsupported backdrop-filter.
+- Glass: contrast-preserving fallback to solid composer, overlay or surface. Supported localized 22px blur and a gentle neutral sheen; softer depth and quiet single edge reflection. No whole-page blur or animated decoration.
+
+## Map
+| Owner | Workflow |
+| --- | --- |
+| ChatPage.tsx, chat-composer.css, composerMenus.module.css, models.tsx | persistent composer/docking, real apps/context/tools, model/effort, dictation/send/stop and attachments |
+| Transcript.tsx, ToolRunTrace.tsx, turnActivity.module.css, Sources.tsx, Markdown.tsx, EvidenceCitation.tsx | readable prose, real source ids/domains, current activity and compressed history, accessible disclosure |
+| workspace.tsx / workspace.module.css | stable desktop rail and mobile drawer with existing history and grouping |
+| SettingsPage.tsx / settings.module.css | same neutral selection, navigation, accessible fields/dialogs, actual account states |
+| Native SocratesApp.kt / SocratesControls.kt | Compose equivalent; stable keyboard insets, single trailing control and localized tonal glass gradient without false blur claims |
+
+Keep production API, data persistence, permissions, tool protocol, model configuration and existing semantic controls. No new dependency or duplicate visual system. Validate actual application across desktop/tablet/phone, both schemes, Chinese wrapping, keyboard, focus and reduced motion; screenshot evidence outside Git. Inspect before/after and refine at least three times. Distinguish browser fixture, native build, physical device, CI, and production.
+
+## Concrete semantic roles in this implementation
+
+These are the roles consumed from the existing HeroUI theme, not a new parallel palette. Values below are source theme declarations; user reading preferences and actual compositing determine rendered pixels.
+
+| Role | Light | Dark |
+| --- | --- | --- |
+| Canvas (`--background`) | #FCFCFC | #000000 |
+| Surface / secondary surface | #FFFFFF / #F3F3F3 | #000000 / #2F2F2F |
+| Overlay | #FFFFFF | #2F2F2F |
+| Main ink / muted | #0D0D0D / #5D5D5D | #EDEDED / #CDCDCD |
+| Informative tertiary ink | #737373 | #AFAFAF |
+| Selected neutral base | #F3F3F3 | #414141 |
+| Hover | black 5% | white 10% |
+| Border (fields / essential boundaries) | black 10% | white 15% |
+| Primary action | #212121 / white | #F5F5F5 / #212121 |
+| Composer solid fallback | #FFFFFF | #1E1E20 |
+| Composer glass tint | white 88% | #1E1E20 at 84% |
+| Popup glass tint | overlay 94% | overlay 94% |
+
+The scoped composer sheen is a restrained 160° neutral gradient with 22px blur and 115% saturation where supported. Normal send/voice action circles use pure tonal contrast without an outer shadow halo; actual keyboard focus remains outlined. The action's 36px appearance is inside a 44px touch target. Desktop tools max width 384px, anchored 4px from the field; model picker is 280px with 16px radius and 6px gap. Long lists scroll independently of the drawer's title, search, and Done action. Data-driven model names and real provider assets are used; unknown providers receive an existing neutral fallback.
+
+Type roles: `--text-xs` 13px, `--text-sm` 14px, `--text-base` 16px, lg 18px, xl 20px, 2xl 24px, 3xl 26px, 4xl 32px. Body leading 1.7; editor 26px line height at default 16px size; headings use 1.25–1.5. User text scale settings still apply where specified. A short formula stays together where it fits; wide display equations retain horizontal scrolling and accessibility.
+
+Motion: textarea's measured height settles with the existing 150ms fast token, model pages 220ms with deceleration, popover content anchored to the real trigger, composer explicit morph 320ms. Stable 44px hit regions never animate independently; transient glyphs settle over 120–220ms. Existing view transitions preserve the input DOM across home/dock and expand/collapse. Live activity uses one subtle state pulse rather than competing pulse + title shimmer. Settled trace history does not replay decorative entrance animations. Only real backend-provided public summaries or explicitly labeled server summaries/outlines are rendered. Raw provider reasoning is not shown in the Web transcript, and public shares omit its projection. This does **not** change private authenticated transport/storage compatibility.
+
+Native Compose uses the existing theme/action semantics, localized neutral gradient over opaque material, bottom-anchored size animation, and a stable 48dp touch lane with 36dp visual action; no claim of real Android background blur. SDK/emulator availability determines required CI/device verification.

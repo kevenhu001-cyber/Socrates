@@ -134,7 +134,7 @@ html[data-show-grid='true'] .main {
   --fill-hover: var(--sc-row-fill-hover);
   --default-hover: var(--sc-row-fill);
   box-sizing: border-box;
-  background: var(--background);
+  background: color-mix(in srgb, var(--surface-secondary) 32%, var(--background));
   inset-block: 0;
   height: 100dvh;
   min-width: 0;
@@ -376,31 +376,7 @@ html[data-show-grid='true'] .main {
   flex: none;
   stroke-width: 1.6;
   color: currentColor;
-  transition:
-    color 150ms var(--ease-out),
-    transform 200ms var(--ease-out-fluid);
-}
-@media (hover: hover) {
-  .navLink:hover > svg,
-  .newChat:hover > svg {
-    transform: translateY(-1px);
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .navLink[aria-current='page'] > svg,
-  .newChat[aria-current='page'] > svg {
-    animation: nav-icon-lit 320ms var(--ease-out-fluid) both;
-  }
-}
-@keyframes nav-icon-lit {
-  from {
-    opacity: 0.4;
-    transform: scale(0.88);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+  transition: color var(--sc-motion-fast) var(--ease-out);
 }
 
 .navLink:is(:hover, :focus-visible, [aria-current='page'], [data-active], [aria-expanded='true']),
@@ -559,9 +535,8 @@ html[data-show-grid='true'] .main {
 .sectionEmpty {
   padding: 8px 10px;
   color: var(--sc-text-tertiary);
-  font-size: 0.9375rem;
+  font-size: 0.8125rem;
   line-height: 20px;
-  opacity: 0.5;
 }
 .recentSkeleton span {
   position: relative;
@@ -1090,8 +1065,11 @@ html[data-show-grid='true'] .main {
   }
 }
 
-/* Focus rings come from the global inset box-shadow — it follows each
-   row's own radius instead of drawing a rectangle around a pill. */
+/* Keep the keyboard focus boundary distinct from selected or hovered rows. */
+:is(.navLink, .newChat, .recentLink, .projectChat, .sectionLabel):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
 
 @media (hover: none) {
   :is(.navLink, .newChat, .accountTrigger, .paletteResult):active,
@@ -1178,11 +1156,11 @@ html[data-show-grid='true'] .main {
   }
 
   .drawer .navRowWithAction > .navLink {
-    padding-inline-end: 2.5rem;
+    padding-inline-end: var(--sc-control-touch);
   }
   .drawer .navRowAction {
-    width: 2.25rem;
-    height: 2.25rem;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
     inset-inline-end: 0;
   }
 
@@ -1191,7 +1169,7 @@ html[data-show-grid='true'] .main {
   }
   .drawer .brand {
     gap: 0;
-    min-height: 36px;
+    min-height: var(--sc-control-touch);
     margin-inline-start: -8px;
     padding-inline: 8px;
     border-radius: 6px;
@@ -1208,14 +1186,14 @@ html[data-show-grid='true'] .main {
     color: var(--foreground);
   }
   .drawer .navHeaderActions {
-    gap: 8px;
+    gap: 0;
     color: var(--foreground);
   }
   .drawer .navHeaderActions .chromeButton {
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     border-radius: 9999px;
     color: inherit;
     --button-fg: var(--foreground);
@@ -1235,8 +1213,8 @@ html[data-show-grid='true'] .main {
     border-block-start: 1px solid var(--separator);
   }
   .navScroll {
-    padding: 8px 7px 12px 6px;
-    gap: 1rem;
+    padding: 8px 8px 12px;
+    gap: 0.75rem;
     scrollbar-width: none;
   }
   .navScroll > .recents + .recents {
@@ -1251,7 +1229,7 @@ html[data-show-grid='true'] .main {
     height: auto;
     margin-block-end: 0;
     padding: 8px 10px;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     color: var(--foreground);
     font-size: 1rem;
     line-height: 20px;
@@ -1282,7 +1260,7 @@ html[data-show-grid='true'] .main {
   .drawerHeading .sectionLabel {
     flex: 1 1 auto;
     align-self: center;
-    height: 36px;
+    height: var(--sc-control-touch);
     min-height: 0;
     margin-inline-start: -4px;
     padding-block: 2px;
@@ -1291,7 +1269,7 @@ html[data-show-grid='true'] .main {
     text-decoration: none;
     color: var(--sc-text-tertiary);
     font-weight: 500;
-    font-size: 0.9375rem;
+    font-size: 0.8125rem;
     line-height: 18px;
   }
   .drawer .sectionHead .sectionLabel > svg {
@@ -1312,16 +1290,16 @@ html[data-show-grid='true'] .main {
   .drawer .sectionHead .sectionActions {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 0;
     flex: none;
   }
   .drawer .sectionHead .drawerAction,
   .drawer .sectionHead .sectionActions .chromeButton {
     position: relative;
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     padding: 4px;
     border-radius: 9999px;
     background-clip: content-box;
@@ -1334,10 +1312,19 @@ html[data-show-grid='true'] .main {
   .drawer .sectionHead .sectionActions .chromeButton {
     color: var(--foreground);
   }
+  .drawer .projectGroup > .recentLink {
+    gap: 8px;
+    margin-inline-end: 0;
+    padding-inline-end: 10px;
+  }
+  .drawer .projectGroup > .recentLink > svg {
+    width: 18px;
+    height: 18px;
+  }
   .drawer .projectChat {
-    min-height: 2.1875rem;
+    min-height: var(--sc-control-touch);
     padding-inline-start: 36px;
-    font-size: 0.9375rem;
+    font-size: var(--text-sm);
   }
   .drawer .projectChat:not([aria-current]):not(.projectToggle) {
     color: var(--foreground);
@@ -1360,14 +1347,14 @@ html[data-show-grid='true'] .main {
     --button-fg: var(--foreground);
   }
   .drawer .drawerHeading .sectionActions {
-    gap: 4px;
+    gap: 0;
   }
   .drawer .drawerAction {
     position: relative;
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     padding: 4px;
     background-clip: content-box;
     color: var(--foreground);
@@ -1384,9 +1371,9 @@ html[data-show-grid='true'] .main {
     position: relative;
     min-height: var(--sc-control-touch);
     height: auto;
-    padding: 8px 8px 8px 10px;
-    border-radius: 12px;
-    transition: background-color 150ms var(--ease-out);
+    padding: 0;
+    border-radius: var(--radius-lg);
+    transition: background-color var(--sc-motion-fast) var(--ease-out);
   }
   /* History rows paint one pill on the row itself, behind the title. */
   .recents .recentRow:is(:hover, :focus-within, :has([aria-expanded='true'])) {
@@ -1401,10 +1388,10 @@ html[data-show-grid='true'] .main {
     position: absolute;
     inset-block-start: 50%;
     inset-inline-end: 0;
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
     padding: 4px;
     border-radius: 9999px;
     background-clip: content-box;
@@ -1418,14 +1405,15 @@ html[data-show-grid='true'] .main {
   .recents .recentLink {
     position: static;
     gap: 8px;
-    height: 22px;
-    min-height: 22px;
-    padding: 0;
-    margin-inline-end: 32px;
-    border-radius: 0;
+    height: auto;
+    min-height: var(--sc-control-touch);
+    padding: 0 10px;
+    padding-inline-end: 0;
+    margin-inline-end: var(--sc-control-touch);
+    border-radius: var(--radius-lg);
     background-color: transparent;
     color: var(--foreground);
-    font-size: 0.9375rem;
+    font-size: var(--text-sm);
     line-height: 22px;
   }
   /* The shared hover/active rules would paint a second, text-width bar
@@ -1865,8 +1853,8 @@ html[data-show-grid='true'] .main {
 @media (min-width: 48em) {
   .rail {
     /* Keep directory and history rows on the same 36px pitch. */
-    --sc-side-row: 2.1875rem;
-    --sc-side-font: 0.875rem;
+    --sc-side-row: 2.25rem;
+    --sc-side-font: var(--text-sm);
     --sc-side-indent: calc(var(--sc-side-pad) + var(--sc-side-icon) + 0.5rem);
     --sc-side-gap: 1px;
     --sc-side-edge: 0.5rem;
@@ -1907,14 +1895,14 @@ html[data-show-grid='true'] .main {
   }
   .rail .nav:not([data-collapsed]) .navRows {
     gap: var(--sc-side-gap);
-    padding: 8px 16px 0 6px;
+    padding: 8px 12px 0 8px;
   }
   .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
     gap: 8px;
-    height: 35px;
-    min-height: 35px;
+    height: var(--sc-side-row);
+    min-height: var(--sc-side-row);
     padding: 6px 8px 6px 10px;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     font-size: var(--sc-side-font);
     line-height: 20px;
     font-weight: 400;
@@ -1957,7 +1945,7 @@ html[data-show-grid='true'] .main {
     transform: scaleX(-1);
   }
   .rail .navScroll {
-    padding: 1px 16px 6px 6px;
+    padding: 1px 12px 6px 8px;
     scrollbar-color: var(--focus) transparent;
   }
   .rail .navScroll > .recents:first-of-type {
@@ -2016,14 +2004,12 @@ html[data-show-grid='true'] .main {
     align-items: center;
     gap: 4px;
     flex: none;
-    width: 0;
     min-width: 0;
-    overflow: visible;
   }
   .rail .sectionHead .drawerAction,
   .rail .sectionHead .sectionActions .chromeButton {
-    width: 24px;
-    height: 24px;
+    width: var(--sc-recent-action);
+    height: var(--sc-recent-action);
     border-radius: 9999px;
   }
   .rail .sectionHead .drawerAction svg,
@@ -2041,22 +2027,23 @@ html[data-show-grid='true'] .main {
     position: relative;
     display: flex;
     align-items: center;
-    height: 36px;
+    min-height: var(--sc-side-row);
     min-width: 0;
-    padding: 6px 8px 6px 10px;
-    border-radius: 8px;
+    padding: 0;
+    border-radius: var(--radius-lg);
   }
   .rail .recentLink {
     position: static;
     gap: 0;
     flex: 1 1 auto;
     min-width: 0;
-    height: 20px;
-    min-height: 20px;
-    padding: 0;
-    margin-inline-end: 3px;
+    height: auto;
+    min-height: var(--sc-side-row);
+    padding: 0 10px;
+    padding-inline-end: 0;
+    margin-inline-end: calc(var(--sc-recent-action) + 4px);
     border: 0;
-    border-radius: 0;
+    border-radius: var(--radius-lg);
     background: transparent;
     color: var(--sc-nav-ink);
     font-size: var(--sc-side-font);
@@ -2064,30 +2051,31 @@ html[data-show-grid='true'] .main {
     font-weight: 400;
     letter-spacing: normal;
   }
-  .rail .recentLink::before {
+  .rail .recentRow > .recentLink::before {
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: 8px;
-    transition: background-color 150ms var(--ease-out);
+    border-radius: var(--radius-lg);
+    pointer-events: none;
+    transition: background-color var(--sc-motion-fast) var(--ease-out);
   }
   /* The pressed state is the row's own pill, never a bar on the link. */
-  .rail .recentLink:is(:hover, :active, [aria-current='page']) {
+  .rail .recentRow > .recentLink:is(:hover, :active, [aria-current='page']) {
     background-color: transparent;
   }
   .rail .recentRow:is(:hover, :focus-within) .recentLink:not([aria-current='page'])::before {
     background: var(--fill-hover);
   }
-  .rail .recentLink[aria-current='page']::before,
+  .rail .recentRow > .recentLink[aria-current='page']::before,
   .rail .recentRow:has([aria-expanded='true']) .recentLink::before {
     background: var(--default-hover);
   }
   .rail .recentRow .recentAction {
     position: absolute;
     inset-block-start: 50%;
-    inset-inline-end: 8px;
-    width: 20px;
-    height: 20px;
+    inset-inline-end: 2px;
+    width: var(--sc-recent-action);
+    height: var(--sc-recent-action);
     border-radius: 9999px;
     transform: translateY(-50%);
   }
@@ -2101,6 +2089,8 @@ html[data-show-grid='true'] .main {
     height: 14px;
   }
   .rail .projectGroup > .recentLink {
+    gap: 8px;
+    margin-inline-end: 0;
     padding-inline-end: var(--sc-side-pad);
   }
   .rail .projectChat {
@@ -2180,6 +2170,7 @@ html[data-show-grid='true'] .main {
 @media (min-width: 48em) and (pointer: coarse) {
   .rail {
     --sc-recent-action: var(--sc-control-touch);
+    --sc-side-row: var(--sc-control-touch);
   }
   .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat),
   .rail .nav[data-collapsed] :is(.navLink, .newChat),
@@ -2194,6 +2185,11 @@ html[data-show-grid='true'] .main {
   }
   .rail .navRowWithAction > a {
     padding-inline-end: calc(var(--sc-control-touch) + 4px);
+  }
+  .rail .drawerHeading,
+  .rail .drawerHeading .sectionLabel {
+    height: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
   }
 }
 
@@ -2288,11 +2284,10 @@ html[data-show-grid='true'] .main {
     border-radius: 10px;
     background: transparent;
     color: var(--foreground);
-    opacity: 0;
     transform: translateY(-50%);
     cursor: pointer;
     transition:
-      opacity 150ms var(--ease-out, ease-out),
+      opacity var(--sc-motion-fast) var(--ease-out),
       background-color 150ms var(--ease-out);
   }
   .rail .nav:not([data-collapsed]) .navRowAction svg {
@@ -2313,6 +2308,18 @@ html[data-show-grid='true'] .main {
   .rail .nav:not([data-collapsed]) .navRowAction:is(:hover, :focus-visible, [aria-expanded='true']) {
     background-color: var(--default-hover);
     color: var(--foreground);
+  }
+}
+
+@media (min-width: 48em) and (pointer: coarse) {
+  .rail .nav:not([data-collapsed]) .navRowAction {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    inset-inline-end: 0;
+    opacity: 1;
+  }
+  .rail .nav:not([data-collapsed]) .navRowWithAction > a {
+    padding-inline-end: calc(var(--sc-control-touch) + 4px);
   }
 }
 

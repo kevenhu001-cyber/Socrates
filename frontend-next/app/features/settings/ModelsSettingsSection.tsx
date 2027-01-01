@@ -112,27 +112,35 @@ function ActiveProviderSummary({
   const t = useLanguage();
   return (
     <div className={styles.providerRow} data-current>
-      <span className={styles.modelMark}>
-        <ProviderMark providerId={activeProvider?.providerId ?? null} size={20} />
-      </span>
-      <div className={styles.providerCopy}>
-        <div className={styles.providerTitle}>
-          <p className="text-sm truncate" style={{ fontWeight: 500 }}>
-            {activeProviderTitle(activeProvider, t)}
+      <div className={styles.providerIdentity}>
+        <span className={styles.modelMark}>
+          <ProviderMark providerId={activeProvider?.providerId ?? null} size={20} />
+        </span>
+        <div className={styles.providerCopy}>
+          <div className={styles.providerTitle}>
+            <p className="text-sm truncate" style={{ fontWeight: 500 }}>
+              {activeProviderTitle(activeProvider, t)}
+            </p>
+            <span className={styles.statusTag} data-tone="success">
+              {t({ en: 'Active', zh: '当前' })}
+            </span>
+          </div>
+          <p className="text-xs text-muted truncate">
+            {activeProviderSubtitle(activeProvider, presets, t)}
           </p>
-          <span className={styles.statusTag} data-tone="success">
-            {t({ en: 'Active', zh: '当前' })}
-          </span>
+          {capabilities.length > 0 && (
+            <span className={styles.providerMeta}>{capabilities.join(' · ')}</span>
+          )}
         </div>
-        <p className="text-xs text-muted truncate">
-          {activeProviderSubtitle(activeProvider, presets, t)}
-        </p>
-        {capabilities.length > 0 && (
-          <span className={styles.providerMeta}>{capabilities.join(' · ')}</span>
-        )}
       </div>
       {activeProvider && (
-        <HeroButton variant="ghost" size="sm" isPending={pending} onPress={onUseBuiltIn}>
+        <HeroButton
+          className={styles.providerActions}
+          variant="ghost"
+          size="sm"
+          isPending={pending}
+          onPress={onUseBuiltIn}
+        >
           {pending ? <HeroSpinner size="sm" color="current" /> : null}
           {t({ en: 'Use built-in', zh: '切回内置' })}
         </HeroButton>
@@ -160,27 +168,29 @@ function ProviderRow({
   const title = provider.label && provider.label !== 'Default' ? provider.label : provider.model;
   return (
     <div className={styles.providerRow}>
-      <span className={styles.modelMark}>
-        <ProviderMark providerId={provider.providerId} size={20} />
-      </span>
-      <div className={styles.providerCopy}>
-        <div className={styles.providerTitle}>
-          <p className="text-sm truncate" style={{ fontWeight: 500 }}>
-            {title}
-          </p>
-          {!provider.hasKey ? (
-            <span className={styles.providerFlag}>{t({ en: 'No key', zh: '无密钥' })}</span>
-          ) : null}
-        </div>
-        <p className="text-xs text-muted truncate">
-          {providerName(provider, presets, t)}
-          {provider.model ? ` · ${provider.model}` : ''}
-        </p>
-        <span className={styles.providerMeta}>
-          <KeyIcon size={12} />
-          {provider.keyHint || '—'}…
-          {capabilities.length ? ` · ${capabilities.join(' · ')}` : ''}
+      <div className={styles.providerIdentity}>
+        <span className={styles.modelMark}>
+          <ProviderMark providerId={provider.providerId} size={20} />
         </span>
+        <div className={styles.providerCopy}>
+          <div className={styles.providerTitle}>
+            <p className="text-sm truncate" style={{ fontWeight: 500 }}>
+              {title}
+            </p>
+            {!provider.hasKey ? (
+              <span className={styles.providerFlag}>{t({ en: 'No key', zh: '无密钥' })}</span>
+            ) : null}
+          </div>
+          <p className="text-xs text-muted truncate">
+            {providerName(provider, presets, t)}
+            {provider.model ? ` · ${provider.model}` : ''}
+          </p>
+          <span className={styles.providerMeta}>
+            <KeyIcon size={12} />
+            {provider.keyHint || '—'}…
+            {capabilities.length ? ` · ${capabilities.join(' · ')}` : ''}
+          </span>
+        </div>
       </div>
       <div
         className={['flex items-center', styles.providerActions].filter(Boolean).join(' ')}
@@ -259,7 +269,7 @@ function ImageVoiceSettings() {
         })}
       >
         {account.data ? (
-          <div className={styles.modelCard} data-preferences>
+          <div className={styles.preferenceGroup} data-slot="settings-preference-group">
             <PreferenceRow
               title={t(settingFields.imageModel.label)}
               htmlFor="settings-image-model"

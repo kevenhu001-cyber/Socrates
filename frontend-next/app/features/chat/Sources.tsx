@@ -67,9 +67,13 @@ export function SiteMark({ source }: Readonly<{ source: SourceCardView }>) {
    overlapping like favicon fans in the browser, falling back to the globe. */
 function SourceFaviconStack({ pages }: Readonly<{ pages: LinkedSource[] }>) {
   useFaviconVersion();
-  const marks = pages
-    .filter((page) => page.favicon && faviconOutcome(page.favicon) !== 'failed')
-    .slice(0, 3);
+  // Several references can cite pages on the same domain. Keep the actual
+  // source count, but give each distinct site one place in its visual stack.
+  const marks = [...new Map(
+    pages
+      .filter((page) => page.favicon && faviconOutcome(page.favicon) !== 'failed')
+      .map((page) => [page.host, page]),
+  ).values()].slice(0, 3);
   if (!marks.length) return <GlobeIcon size={16} aria-hidden />;
   return (
     <span className={styles.sourceFaviconStack} aria-hidden>

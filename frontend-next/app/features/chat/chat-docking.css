@@ -146,7 +146,7 @@ button.scrollToBottom svg {
     color: var(--sc-text-secondary);
   }
   .footer:not([data-empty]) .composer[data-can-expand] .input {
-    padding-inline-end: 3rem;
+    padding-inline-end: 3.25rem;
   }
   .threadHeader {
     display: none;
@@ -204,10 +204,10 @@ button.scrollToBottom svg {
   .userMessage {
     padding-block: 0.625rem;
     border-radius: 22px;
-    font-size: 1.0625rem;
+    font-size: var(--text-base);
   }
   .assistantMessage .markdown:not([data-rich-text]) {
-    font-size: 1.0625rem;
+    font-size: var(--text-base);
   }
   .message[data-author='user'] .bottom {
     margin-block-start: 0.25rem;
@@ -215,6 +215,9 @@ button.scrollToBottom svg {
   .attachmentList {
     padding: 8px 8px 3px;
     scrollbar-width: none;
+  }
+  .composer[data-can-expand] .attachmentList {
+    padding-inline-end: 3rem;
   }
   .attachmentCard .attachmentRemove {
     width: var(--sc-control-touch);
@@ -230,7 +233,7 @@ button.scrollToBottom svg {
   }
   .composerChip {
     min-height: var(--sc-control-touch);
-    font-size: 0.9375rem;
+    font-size: var(--text-sm);
   }
   /* One rung and one type size across the phone control row: the compact
      desktop learning chip joins the same 44px/14px standard. */

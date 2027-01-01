@@ -16,6 +16,7 @@ import { shouldReduceMotion } from '../../lib/motionPreference';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { CheckIcon } from '../../ui/icons';
+import { ProviderMark } from '../../ui/ProviderMark';
 import styles from './chat.module.css';
 import menuStyles from './composerMenus.module.css';
 import composerUi from './composerUi.module.css';
@@ -91,10 +92,9 @@ function applyEffortOption(
 /* Elevated picker surface with the dialog radius rather than a compact menu box. */
 const pickerStyles = {
   dropdown: {
-    backgroundColor: 'var(--overlay)',
     border: 'none',
     borderColor: 'transparent',
-    borderRadius: 'var(--radius-xl)',
+    borderRadius: 'var(--radius-2xl)',
     boxShadow: 'var(--overlay-shadow)',
   },
 };
@@ -173,21 +173,21 @@ function ModelChoices({
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
       )}
-      <fieldset
+      <div
+        role="group"
+        data-picker-scroll
         className={menuStyles.modelChoices}
         aria-label={t({ en: 'Model selection', zh: '模型选择' })}
       >
         {visible.map((item) => {
           const name = modelName(item);
           const active = item.id === model?.id;
-          const duplicate = models.some(
-            (other) => other.id !== item.id && modelName(other) === name,
-          );
           const detail = [item.providerName ?? item.providerId, item.model]
             .filter((part) => part && part !== name)
             .join(' · ');
-          const showDetail =
-            detail && (duplicate || (needle && !name.toLowerCase().includes(needle)));
+          // Real provider/model metadata helps distinguish configured models;
+          // built-in models without metadata retain a single compact line.
+          const showDetail = Boolean(detail);
           return (
             <HeroButton
               variant="ghost"
@@ -203,6 +203,9 @@ function ModelChoices({
                 className={menuStyles.modelIdentity}
                 title={detail ? name + ' · ' + detail : name}
               >
+                <span className={menuStyles.modelMark} aria-hidden="true">
+                  <ProviderMark providerId={item.providerId} size={18} />
+                </span>
                 <span className={menuStyles.menuColumn}>
                   <span className={menuStyles.menuColumnTitle}>{name}</span>
                   {showDetail && <span className={menuStyles.menuColumnSub}>{detail}</span>}
@@ -222,7 +225,7 @@ function ModelChoices({
             {emptyMessage}
           </Typography.Paragraph>
         )}
-      </fieldset>
+      </div>
       {loadFailure && (
         <div className={styles.configureModel}>
           <ModelLookupNotice action={loadFailure} />
@@ -501,7 +504,7 @@ function ModelPicker({
         const top = centerY - height / 2;
         const bottom = centerY + height / 2;
         setOffset({
-          mainAxis: above ? top - field.top + 8 : field.bottom - bottom,
+          mainAxis: above ? top - field.top + 6 : field.bottom - bottom + 6,
           crossAxis: Math.min(Math.max(right - PICKER_WIDTH, field.left), field.right - PICKER_WIDTH) - left,
         });
       }

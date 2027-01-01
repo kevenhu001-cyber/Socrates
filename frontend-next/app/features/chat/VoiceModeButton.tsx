@@ -22,11 +22,13 @@ type VoicePhase = 'idle' | 'listening' | 'transcribing' | 'thinking' | 'speaking
    component owns only the loop and its visible state. */
 export function VoiceModeButton({
   disabled,
+  prominent,
   running,
   lastAssistantText,
   onSend,
 }: Readonly<{
   disabled: boolean;
+  prominent: boolean;
   running: boolean;
   lastAssistantText: () => string;
   onSend: (text: string) => void;
@@ -178,8 +180,7 @@ export function VoiceModeButton({
   return (
     <div className={styles.voiceMode} data-active={active || undefined} data-phase={phase}>
       <HeroButton
-        variant={active ? 'secondary' : 'ghost'}
-        size="sm"
+        variant={active ? 'secondary' : prominent ? 'primary' : 'ghost'}
         isIconOnly
         className={styles.voiceModeButton}
         aria-label={

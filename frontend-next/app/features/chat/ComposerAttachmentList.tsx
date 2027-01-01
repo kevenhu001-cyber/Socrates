@@ -50,6 +50,7 @@ export function ComposerAttachmentList({
     <div
       className={`${feedback.tray} ${composerUi.previewAttachmentGroup}`}
       data-align="block-start"
+      data-composer-attachments
     >
       {submission?.text && (
         <div className={feedback.pending} dir="auto">
