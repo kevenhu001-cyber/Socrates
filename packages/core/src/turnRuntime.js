@@ -52,7 +52,7 @@ function activityOf(value) {
 /** A committed layout can still be empty. Check its document, not the fact
  * that the render tool returned successfully. Only exclude known empty
  * structure; dynamic expressions may acquire values in the client. */
-export function hasUiContent(nodes) {
+export function hasUiContent(nodes, includeUnavailablePhotos = false) {
   if (!Array.isArray(nodes)) return false;
   const children = new Map();
   const ids = new Set();
@@ -73,6 +73,16 @@ export function hasUiContent(nodes) {
       if (node.when === false || node.when === 0 || node.when === '' || node.when === null)
         return false;
       if (node.type === 'divider') return false;
+      // A settled photo search with no returned image is not an answer by
+      // itself. Keep pending searches and useful siblings in the document.
+      if (
+        !includeUnavailablePhotos &&
+        node.type === 'image-gallery' &&
+        node.photoQuery &&
+        node.photoDone === true &&
+        (!Array.isArray(node.images) || node.images.length === 0)
+      )
+        return false;
       if (node.type === 'panel' && (hasHeading(node.title) || hasHeading(node.description)))
         return true;
       if (node.type === 'panel' || node.type === 'stack' || node.type === 'grid')

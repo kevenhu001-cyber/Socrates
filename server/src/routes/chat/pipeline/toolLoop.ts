@@ -766,6 +766,12 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           ]);
           continue;
         }
+        // Closed inline photos have their own bounded commit deadline. Settle
+        // them before counting visible results: their hidden fence source is
+        // not prose, and an unfinished lookup might still produce an image.
+        if (pendingInlineCommits.size && !abortController.signal.aborted) {
+          await Promise.allSettled([...pendingInlineCommits]);
+        }
         /* Nothing was written and nothing visible was produced, so there is
          * no answer to persist yet. Ask once more, with tools withdrawn so the
          * model has to write prose, before the turn is allowed to fail. */

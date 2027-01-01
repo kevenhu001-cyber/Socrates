@@ -35,7 +35,8 @@ export const executeIntelligentUi: ToolExecutor = async (
     checked.ok && !hasUiContent(nodes)
       ? {
           ok: false,
-          error: 'Layout alone is not a result. Add visible text, a chart, or a control to answer the request.',
+          error:
+            'Layout alone is not a result. An unavailable photo alone is not a result either. Add visible text, a chart, or a control to answer the request.',
           failure: { stage: 'envelope', nodeId: null, failures: [], sourceChars },
         }
       : checked;

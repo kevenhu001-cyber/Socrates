@@ -589,7 +589,9 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     const surface = surfaces.get(callId);
     // Keep anchor/fence offsets, but do not insert a zero-content tool block
     // into a recovered answer (or restore one after reconnect).
-    if (surface?.phase === 'committed' && !hasUiContent(surface.nodes)) continue;
+    // Show a material image limitation beside any useful prose, but do not
+    // let that status count as a completed answer in transport.
+    if (surface?.phase === 'committed' && !hasUiContent(surface.nodes, true)) continue;
     let input = tool.draft
       ? { drawing: tool.drawing, exercise: tool.exercise }
       : (tool.input ?? tool.args);

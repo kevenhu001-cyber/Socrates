@@ -180,7 +180,7 @@ test(
 );
 
 
-for (const { name, answer, rescue, expectedRequests, shouldFail } of [
+for (const { name, answer, rescue, expectedRequests, shouldFail, photo, webSearch } of [
   {
     name: 'empty inline fence needs a readable rescue',
     answer: '```sui\n<panel/>\n```\n',
@@ -203,6 +203,40 @@ for (const { name, answer, rescue, expectedRequests, shouldFail } of [
     shouldFail: false,
   },
   {
+    name: 'unavailable inline photo needs a readable alternative',
+    answer: '```sui\n<image query="resonance circuit"/>\n```\n',
+    rescue: 'No matching image was available. A resonance circuit stores and exchanges energy.',
+    expectedRequests: 2,
+    shouldFail: false,
+    photo: 'empty',
+  },
+  {
+    name: 'a disabled photo query cannot be reported as a successful answer',
+    answer: '```sui\n<image query="disabled circuit"/>\n```\n',
+    rescue: '',
+    expectedRequests: 2,
+    shouldFail: true,
+    photo: 'disabled',
+    webSearch: false,
+  },
+  {
+    name: 'a delayed successful inline photo finishes without unnecessary recovery',
+    answer: '```sui\n<image query="RLC diagram"/>\n```\n',
+    rescue: '',
+    expectedRequests: 1,
+    shouldFail: false,
+    photo: 'found',
+  },
+  {
+    name: 'a failed image does not discard useful sibling content',
+    answer:
+      '```sui\n<panel><text>Resonance exchanges energy.</text><image query="mixed circuit"/></panel>\n```\n',
+    rescue: '',
+    expectedRequests: 1,
+    shouldFail: false,
+    photo: 'empty',
+  },
+  {
     name: 'unclosed meaningful inline result keeps salvage',
     answer: '```sui\n<panel title="RLC"/>',
     rescue: '',
@@ -222,6 +256,7 @@ for (const { name, answer, rescue, expectedRequests, shouldFail } of [
     { timeout: 15000 },
     async () => {
       let providerRequests = 0;
+      let imageRequests = 0;
       const frames = [];
       const req = new EventEmitter();
       req.app = { locals: {} };
@@ -229,7 +264,7 @@ for (const { name, answer, rescue, expectedRequests, shouldFail } of [
         { role: 'system', content: 'Base' },
         { role: 'user', content: 'Explain the resonance circuit interactively.' },
       ];
-      req.body = { messages };
+      req.body = { messages, webSearch };
       const res = new EventEmitter();
       res.writeHead = () => res;
       res.setHeader = () => res;
@@ -243,7 +278,31 @@ for (const { name, answer, rescue, expectedRequests, shouldFail } of [
         res.writableEnded = true;
         res.emit('finish');
       };
-      globalThis.fetch = async () => {
+      globalThis.fetch = async (url) => {
+        if (!String(url).includes('provider.example')) {
+          imageRequests++;
+          if (photo === 'found' && String(url).includes('commons.wikimedia.org')) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            return Response.json({
+              query: {
+                pages: [
+                  {
+                    title: 'File:RLC diagram.png',
+                    imageinfo: [
+                      {
+                        mime: 'image/png',
+                        thumburl:
+                          'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/RLC.png/960px-RLC.png',
+                        descriptionurl: 'https://commons.wikimedia.org/wiki/File:RLC.png',
+                      },
+                    ],
+                  },
+                ],
+              },
+            });
+          }
+          return Response.json([]);
+        }
         providerRequests++;
         const reply = providerRequests === 1 ? answer : rescue;
         return new Response(
@@ -281,13 +340,23 @@ for (const { name, answer, rescue, expectedRequests, shouldFail } of [
 
       assert.ok(events.some((event) => event.type === 'ui.commit'));
       assert.equal(providerRequests, expectedRequests);
+      if (photo) {
+        const gallery = events
+          .find((event) => event.type === 'ui.commit')
+          ?.nodes.find((node) => node.type === 'image-gallery');
+        assert.equal(gallery?.photoDone, true);
+        assert.equal(gallery?.images.length, photo === 'found' ? 1 : 0);
+        if (photo === 'disabled') assert.equal(imageRequests, 0);
+        if (photo === 'found') assert.ok(imageRequests > 0);
+      }
       if (shouldFail) {
         assert.ok(frames.some((text) => text.includes('CHAT_NO_ANSWER')));
         assert.equal(events.at(-1).phase, 'failed');
       } else {
         assert.equal(events.at(-1).phase, 'done');
         if (expectedRequests === 2) {
-          const prose = frames.filter((text) => text.startsWith('data: {'))
+          const prose = frames
+            .filter((text) => text.startsWith('data: {'))
             .map((text) => JSON.parse(text.slice(5)).choices?.[0]?.delta?.content ?? '')
             .join('');
           assert.ok(prose.includes(rescue));
