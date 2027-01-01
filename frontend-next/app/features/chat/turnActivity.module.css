@@ -197,8 +197,8 @@
   /* Live work stays visibly alive until it settles: the glyph pulses and the
      title carries a slow sheen, so a running step never reads as a stalled
      one. The title keeps its ink; only the passing band is dimmer. */
-  .runIcon[data-state='running'] > :is(svg, img),
-  .runStep[data-state='running'] .runStepIcon > :is(svg, img) {
+  .runIcon[data-state='running'] > :is(svg, img):not([data-motion-glyph]),
+  .runStep[data-state='running'] .runStepIcon > :is(svg, img):not([data-motion-glyph]) {
     animation: work-icon-pulse 1.4s var(--ease-in-out) infinite;
   }
   .runTitle[data-activity-id] > bdi,

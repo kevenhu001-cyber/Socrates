@@ -91,6 +91,8 @@ import { useLanguage, usePreferences } from '../../lib/language';
 import { useMotionSuppressed } from '../../lib/motionPreference';
 import { toolMark, toolMarkIsMono } from '../plugins/connectorMarks';
 import { PendingFigure } from './PendingFigure';
+import { RunningToolIcon } from '../../ui/MotionIcons';
+import { usePullToEdit } from './PullToEdit';
 import { prioritizeCitedSources, webSourceKey } from './citations';
 import { ResearchReportActions } from './ResearchExperience';
 import { useChatOptions } from './models';
@@ -1170,7 +1172,10 @@ function WorkIcon({ row }: Readonly<{ row: WorkRow }>) {
       />
     );
   const { Glyph } = glyphForTool(row.name, Boolean(row.web), Boolean(row.visual));
-  return <Glyph size={16} />;
+  return row.state === 'running' ? (
+    <RunningToolIcon tool={row.name} web={Boolean(row.web)} visual={Boolean(row.visual)}
+      code={isCodeExecutionTool(row.name)} fallback={Glyph} />
+  ) : <Glyph size={16} />;
 }
 
 function ThinkingBody({ text, live }: Readonly<{ text: string; live: boolean }>) {
@@ -1489,7 +1494,9 @@ function TurnWork({
             aria-hidden
             data-state={active ? 'running' : undefined}
           >
-            {gallery ? (
+            {active?.kind === 'tool' ? (
+              <WorkIcon row={active} />
+            ) : gallery ? (
               <PhotosIcon size={16} />
             ) : batch ? (
               <batch.Icon size={16} />
@@ -2135,6 +2142,30 @@ function MessageActions({
     if (editOrigin && viewport) editOrigin.origin.current = { id, top: viewport.scrollTop };
   };
   const edit = t({ en: 'Edit message', zh: '编辑消息' });
+  const canPullEdit = useAuiState((state) => {
+    if (
+      state.message.role !== 'user' ||
+      state.thread.isRunning ||
+      state.thread.isDisabled ||
+      state.thread.voice !== undefined ||
+      state.thread.capabilities.edit === false ||
+      state.composer.isEditing ||
+      state.message.submission !== undefined
+    ) return false;
+    for (let i = state.thread.messages.length - 1; i >= 0; i--) {
+      const row = state.thread.messages[i];
+      if (row?.role === 'user') return row.id === state.message.id;
+    }
+    return false;
+  }) && Boolean(text.trim());
+  const pullEdit = usePullToEdit({
+    enabled: canPullEdit,
+    text,
+    onEdit: () => {
+      rememberEdit();
+      aui.composer.beginEdit();
+    },
+  });
   const lastInThread = useAuiState((s) => s.thread.messages.at(-1)?.id === s.message.id);
   const canRegenerate = assistant && !recovery && !retryUnsafe && (!incognito || lastInThread);
   const hasMenu = assistant
@@ -2193,6 +2224,7 @@ function MessageActions({
   return (
     <ActionBarPrimitive.Root
       {...bar}
+      {...pullEdit.handlers}
       data-speaking={speech.playing || undefined}
       data-feedback-error={rating.failed || undefined}
     >
@@ -2264,8 +2296,17 @@ function MessageActions({
           <TurnActionButton
             aria-label={edit}
             data-edit-trigger
+            data-pull-edit-handle={canPullEdit || undefined}
+            className={canPullEdit ? pullEdit.handleClassName : undefined}
+            aria-description={canPullEdit ? t({ en: 'Drag to the input to edit', zh: '拖到输入框以编辑' }) : undefined}
             render={(attributes) => (
-              <button {...attributes} onClickCapture={rememberEdit} />
+              <button
+                {...attributes}
+                onClickCapture={rememberEdit}
+                onKeyDownCapture={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') rememberEdit();
+                }}
+              />
             )}
           >
             <PencilIcon size={18} data-no-autosize />
@@ -2293,6 +2334,7 @@ function MessageActions({
         />
       )}
       {moreMenu}
+      {pullEdit.overlay}
       {rating.failed && (
         <span role="alert" className={styles.feedbackError}>
           {t({ en: 'Feedback not saved. Try again.', zh: '反馈未保存，请重试。' })}

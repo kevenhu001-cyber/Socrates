@@ -78,6 +78,7 @@ import { ActionHint } from '../ui/ActionHint';
 import { LoadingMark } from '../ui/LoadingMark';
 import { Spinner } from '../ui/Spinner';
 import { IconButton } from '../ui/IconButton';
+import { NavigationMorphIcon } from '../ui/MotionIcons';
 import { toast, Toaster } from '../ui/toast';
 import {
   AccountIcon,
@@ -93,7 +94,6 @@ import {
   GearIcon,
   HelpIcon,
   HomeIcon,
-  PanelIcon,
   MoreAppsIcon,
   LanguageIcon,
   LearningIcon,
@@ -642,6 +642,7 @@ export default function Workspace() {
       account={account.data}
       signIn={signIn}
       mobile={Boolean(mobile)}
+      drawerOpened={drawerOpened}
       collapsed={collapsed}
       loading={account.isPending}
       onToggle={toggleRail}
@@ -679,7 +680,7 @@ export default function Workspace() {
               aria-expanded={drawerOpened}
               aria-haspopup="dialog"
             >
-              {homePage || activeThread ? <PanelIcon size={20} /> : <SidebarIcon size={20} />}
+              <NavigationMorphIcon open={drawerOpened} />
             </IconButton>
             <MobileHeaderContent
               showSlot={
@@ -763,6 +764,7 @@ function Navigation({
   account,
   signIn,
   mobile,
+  drawerOpened,
   collapsed,
   loading,
   onToggle,
@@ -772,6 +774,7 @@ function Navigation({
   account: Account | null | undefined;
   signIn: string;
   mobile: boolean;
+  drawerOpened: boolean;
   collapsed: boolean;
   loading: boolean;
   onToggle: () => void;
@@ -1043,7 +1046,7 @@ function Navigation({
             render={(attributes) => <button {...attributes} title={railToggleHint} />}
           >
             {collapsed && <BrandMark />}
-            {mobile ? <XmarkIcon size={20} /> : <SidebarIcon size={20} />}
+            {mobile ? <NavigationMorphIcon open={drawerOpened} /> : <SidebarIcon size={20} />}
           </SdkButton>
         </ActionHint>
       </div>

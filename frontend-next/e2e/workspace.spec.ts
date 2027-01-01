@@ -7229,6 +7229,105 @@ test('user messages edit in place across the reading column', async ({ page }, t
     .toBe('Explain the tangent line.');
 });
 
+test('pulling the latest message to the composer edits without unsending or replacing a draft', async ({ page }, testInfo) => {
+  const chat = await fixture(page);
+  await seedMediumEffort(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Pull to edit',
+        messages: [
+          { id: 'earlier-u', role: 'user', rawText: 'Earlier question' },
+          { id: 'earlier-a', role: 'assistant', rawText: 'Earlier response.' },
+          { id: 'latest-u', role: 'user', rawText: 'What is a derivative?' },
+          { id: 'latest-a', role: 'assistant', rawText: 'A rate of change.' },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const handle = page.locator('[data-pull-edit-handle]');
+  const draft = page.locator('[data-composer-root] textarea');
+  await expect(handle).toHaveCount(1);
+  await expect(page.locator('[data-message-id="latest-u"] [data-pull-edit-handle]')).toBeVisible();
+  await draft.fill('Keep this unsent draft');
+  const composer = page.locator('[data-composer-root]');
+  const edit = page.getByRole('textbox', { name: 'Edit message' });
+
+  const begin = async () => {
+    await handle.scrollIntoViewIfNeeded();
+    const origin = (await handle.boundingBox())!;
+    const target = (await composer.boundingBox())!;
+    await page.mouse.move(origin.x + origin.width / 2, origin.y + origin.height / 2);
+    await page.mouse.down();
+    return { x: origin.x + origin.width / 2, y: origin.y + origin.height / 2, target };
+  };
+
+  // Moving a little is cancellable, not a concealed edit-button click.
+  const first = await begin();
+  await page.mouse.move(first.x, first.y + 30, { steps: 3 });
+  await expect(page.locator('[data-pull-edit-preview]')).toBeVisible();
+  await expect(page.locator('[data-pull-edit-ready]')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(page.locator('[data-pull-edit-preview]')).toHaveCount(0);
+  await expect(edit).toHaveCount(0);
+  await expect(draft).toHaveValue('Keep this unsent draft');
+
+  // The live drop zone is the actual composer, not a fixed y coordinate.
+  const second = await begin();
+  const target = second.target;
+  const x = target.x + target.width / 2;
+  const y = target.y + Math.min(target.height / 2, 20);
+  expect(y - second.y).toBeGreaterThanOrEqual(64);
+  await page.mouse.move(x, y, { steps: 12 });
+  await expect(page.locator('[data-pull-edit-preview] [data-pull-edit-ready]')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('pull-docked.png'), animations: 'disabled' });
+  await page.mouse.up();
+  await expect(edit).toHaveValue('What is a derivative?');
+  await expect(edit).toBeFocused();
+  await expect(page.locator('[data-message-id="latest-a"]')).toContainText('A rate of change.');
+  await expect(draft).toHaveValue('Keep this unsent draft');
+  await page.locator('form').filter({ has: edit }).getByRole('button', { name: 'Cancel' }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(page.locator('[data-message-id="latest-u"]')).toContainText('What is a derivative?');
+  await expect(draft).toHaveValue('Keep this unsent draft');
+  expect(chat.wasSent()).toBe(false);
+
+  // Keyboard and a normal tap/click still use the same accessible edit action.
+  await handle.focus();
+  await page.keyboard.press('Enter');
+  await expect(edit).toHaveValue('What is a derivative?');
+  await edit.press('Escape');
+  await expect(handle).toBeFocused();
+  await handle.click();
+  await expect(edit).toHaveValue('What is a derivative?');
+  await edit.press('Escape');
+  await expect(edit).toHaveCount(0);
+
+  // CDP touch events exercise the real pointer path on a narrow Chromium
+  // viewport, rather than calling the React handlers directly.
+  if (testInfo.project.use.browserName !== 'chromium' && testInfo.project.use.browserName) return;
+  const cdp = await page.context().newCDPSession(page);
+  const source = (await handle.boundingBox())!;
+  const dock = (await composer.boundingBox())!;
+  const from = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
+  const to = { x: dock.x + dock.width / 2, y: dock.y + 16 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }],
+  });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+  await expect(page.locator('[data-pull-edit-preview] [data-pull-edit-ready]')).toBeVisible();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(edit).toHaveValue('What is a derivative?');
+  await expect(draft).toHaveValue('Keep this unsent draft');
+  expect(chat.wasSent()).toBe(false);
+  await cdp.detach();
+});
+
 test('document and Mermaid figures keep utilities off the reading surface', async ({
   page,
 }, testInfo) => {

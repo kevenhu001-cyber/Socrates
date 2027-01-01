@@ -1220,6 +1220,17 @@ html[data-show-grid='true'] .main {
     color: inherit;
     --button-fg: var(--foreground);
   }
+  /* Preserve the 36px visual control and its header footprint while giving
+     the navigation morph's close action a real 44px touch area. */
+  .drawer .navHeaderActions .chromeButton[data-rail-toggle] {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    margin: -4px;
+    padding: 4px;
+    background-clip: content-box;
+  }
   .drawer .navHeaderActions svg {
     width: 20px;
     height: 20px;
