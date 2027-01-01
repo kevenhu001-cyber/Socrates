@@ -570,11 +570,16 @@ export function resolveIntelligentUiValue(
   }
 }
 
-export function displayIntelligentUiValue(value: unknown): string {
+export function displayIntelligentUiValue(value: unknown, numericFormat: 'compact' | 'exact' = 'compact'): string {
   if (value == null) return '';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (typeof value === 'number')
-    return Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100);
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return '';
+    if (numericFormat === 'exact' || Number.isInteger(value)) return String(value);
+    const rounded = Math.round(value * 100) / 100;
+    // A compact readout must never turn a real nonzero measurement into zero.
+    return String(rounded === 0 && value !== 0 ? value : rounded);
+  }
   if (typeof value === 'string') return value;
   return '';
 }

@@ -632,6 +632,22 @@ class IntelligentUiTest {
     }
 
     @Test
+    fun scientificReadoutsDoNotSaturateFiniteMagnitudes() {
+        val state = emptyMap<String, Any?>()
+        assertEquals(6.62607015e-34, resolveText(6.62607015e-34, state).toDouble(), 0.0)
+        assertEquals(1.602176634e-19, resolveText(1.602176634e-19, state).toDouble(), 0.0)
+        for (value in listOf(1e20, -1e20, 1e308, Long.MAX_VALUE.toDouble(), Long.MIN_VALUE.toDouble())) {
+            assertEquals(value, resolveText(value, state).toDouble(), 0.0)
+        }
+        assertEquals(1e20f, resolveText(1e20f, state).toFloat(), 0f)
+        assertEquals("0", resolveText(0.0, state))
+        assertEquals("12", resolveText(12.0, state))
+        assertEquals("1.2300", resolveText("1.2300", state))
+        assertEquals("", resolveText(Double.POSITIVE_INFINITY, state))
+        assertEquals("", resolveText(Double.NaN, state))
+    }
+
+    @Test
     fun declarativeExpressionsRejectUnsafeStateKeysAndAcceptItemWrappedArgs() {
         val unsafe = intelligentUiResolveValueForTest(JSONObject().put("state", "constructor"), mapOf<String, Any?>("constructor" to "leak"))
         assertNull(unsafe)

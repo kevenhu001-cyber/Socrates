@@ -24,6 +24,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  displayIntelligentUiValue,
   initialStateForNodes,
   isSafeIntelligentUiStateKey,
   normalizeIntelligentUiImageUrl,
@@ -341,11 +342,13 @@ function MarkdownSafeTable({
     );
   // Align the entire column, including its header. Mixed labels stay left-aligned.
   const cells = rows.map((row) =>
-    normalized.map(({ key }) => asText(resolve(isRecord(row) ? row[key] : undefined, context))),
+    normalized.map(({ key }) =>
+      displayIntelligentUiValue(resolve(isRecord(row) ? row[key] : undefined, context), 'exact'),
+    ),
   );
   const numeric = normalized.map((_, index) => {
     const values = cells.map((row) => row[index].trim()).filter(Boolean);
-    return index > 0 && values.length > 0 && values.every((value) => /^-?\d[\d.,]*%?$/.test(value));
+    return index > 0 && values.length > 0 && values.every((value) => /^[-+]?\d[\d.,]*(?:[eE][-+]?\d+)?%?$/.test(value));
   });
   const rowKeys = stableContentKeys(rows, `${node.id}-row`);
   return (

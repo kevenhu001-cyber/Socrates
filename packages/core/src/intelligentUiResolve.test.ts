@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { resolveIntelligentUiValue } from './intelligentUi.js';
+import { displayIntelligentUiValue, resolveIntelligentUiValue } from './intelligentUi.js';
 import { bindingKey, bindFunctionExpression } from './visualizationNormalize.js';
 
 const context = { state: { a: 2, x0: 1.5 } };
@@ -89,5 +89,26 @@ describe('numeric expressions preserve unavailable measurements', () => {
     assert.equal(read(intensity, { c: -0.5 }), 0);
     assert.equal(read(intensity, { c: -1 }), 1 / 9);
     assert.equal(read(calc('pow', calc('div', 0, 0), 2)), undefined);
+  });
+});
+
+describe('display values retain scientific magnitudes', () => {
+  it('keeps compact readouts without replacing tiny measurements with zero', () => {
+    assert.equal(displayIntelligentUiValue(1.23456), '1.23');
+    assert.equal(displayIntelligentUiValue(6.62607015e-34), '6.62607015e-34');
+    assert.equal(displayIntelligentUiValue(-1.602176634e-19), '-1.602176634e-19');
+    assert.equal(displayIntelligentUiValue(0), '0');
+    assert.equal(displayIntelligentUiValue(Infinity), '');
+    assert.equal(displayIntelligentUiValue(NaN), '');
+  });
+
+  it('uses the full represented value in data tables and preserves authored text', () => {
+    for (const value of [6.62607015e-34, 1.602176634e-19, 1.234567890123, -1e20, 1e308, 0]) {
+      assert.equal(displayIntelligentUiValue(value, 'exact'), String(value));
+    }
+    assert.equal(displayIntelligentUiValue('1.2300', 'exact'), '1.2300');
+    assert.equal(displayIntelligentUiValue('工况 A', 'exact'), '工况 A');
+    assert.equal(displayIntelligentUiValue(null, 'exact'), '');
+    assert.equal(displayIntelligentUiValue(Infinity, 'exact'), '');
   });
 });

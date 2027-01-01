@@ -489,7 +489,7 @@ private fun intelligentUiToneInk(tone: String): Color = when (tone) {
 private fun intelligentUiToneSurface(tone: String): Color =
     intelligentUiToneInk(tone).copy(alpha = 0.14f)
 
-private val intelligentUiNumericCell = Regex("^-?\\d[\\d.,]*%?$")
+private val intelligentUiNumericCell = Regex("^[-+]?\\d[\\d.,]*(?:[eE][-+]?\\d+)?%?$")
 internal fun intelligentUiRoundHalfUp(value: Double): Int = floor(value + 0.5).toInt()
 
 private val intelligentUiSafeId = Regex("^[A-Za-z0-9._:-]+$")
@@ -1683,10 +1683,19 @@ private fun truthy(value: Any?): Boolean = when (value) {
     else -> true
 }
 
+private fun formatFloatingScalar(value: Double, original: String): String {
+    if (!value.isFinite()) return ""
+    // Double.toLong saturates for values outside the integer range. Keep
+    // scientific magnitudes intact instead of showing Long.MAX/MIN_VALUE.
+    return if (value % 1.0 == 0.0 && value >= Long.MIN_VALUE.toDouble() &&
+        value < Long.MAX_VALUE.toDouble()
+    ) value.toLong().toString() else original
+}
+
 private fun formatScalar(value: Any?): String = when (value) {
     null, JSONObject.NULL -> ""
-    is Double -> if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
-    is Float -> if (value % 1.0f == 0f) value.toLong().toString() else value.toString()
+    is Double -> formatFloatingScalar(value, value.toString())
+    is Float -> formatFloatingScalar(value.toDouble(), value.toString())
     is Number, is Boolean -> value.toString()
     is JSONArray, is JSONObject -> value.toString()
     else -> value.toString()
