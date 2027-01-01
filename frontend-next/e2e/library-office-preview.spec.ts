@@ -494,6 +494,51 @@ test('sheet tabs preserve edits and keep keyboard focus during navigation', asyn
   expect(errors).toEqual([]);
 });
 
+test('the first spreadsheet edit is saved even immediately after opening', async ({ page }) => {
+  await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
+  const file = { id: 'xlsx-1', name: 'budget.xlsx', mimeType: XLSX_MIME, kind: 'document', size: 100 };
+  let stored = Buffer.from(xlsxBytes());
+  let writes = 0;
+  await page.route('**/api/v2/studio/resolve/xlsx-1', (route) =>
+    route.fulfill({ json: { kind: 'file', file } }));
+  await page.route('**/api/v2/files/xlsx-1/raw', (route) =>
+    route.fulfill({ contentType: XLSX_MIME, body: stored }));
+  await page.route('**/api/v2/files/xlsx-1/content', async (route) => {
+    const request = route.request();
+    const body = request.postDataBuffer();
+    if (!body) return route.fulfill({ status: 400, json: { error: 'Missing body' } });
+    const parts = await new Response(new Uint8Array(body), {
+      headers: { 'content-type': request.headers()['content-type'] },
+    }).formData();
+    const snapshot = parts.get('file');
+    if (!(snapshot instanceof Blob)) return route.fulfill({ status: 400, json: { error: 'Missing file' } });
+    stored = Buffer.from(await snapshot.arrayBuffer());
+    writes += 1;
+    return route.fulfill({ json: { ...file, size: stored.byteLength } });
+  });
+
+  await page.goto('/library/studio/xlsx-1');
+  const studio = page.locator('[data-studio-kind=office]');
+  const save = studio.locator('header').getByRole('button', { name: 'Save', exact: true });
+  await expect(save).toBeDisabled();
+  await page.getByRole('gridcell', { name: 'Alpha' }).dblclick();
+  const entry = page.getByRole('textbox', { name: 'Cell value' });
+  await entry.fill('First edit');
+  await entry.press('Enter');
+  await expect(page.getByRole('gridcell', { name: 'First edit' })).toBeVisible();
+  await expect(save).toBeEnabled();
+  await studio.getByRole('link', { name: 'Back to library' }).click();
+  await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toBeVisible();
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await save.click();
+  await expect.poll(() => writes).toBe(1);
+  await expect(studio.getByLabel('Saved', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('gridcell', { name: 'First edit' })).toBeVisible();
+  await expect(save).toBeDisabled();
+});
+
 test('office editors follow the resolved system appearance', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));

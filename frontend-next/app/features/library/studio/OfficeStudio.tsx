@@ -97,9 +97,8 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
     [noteEdit],
   );
 
-  /* Both vendors emit change notifications while the document mounts
-     (layout, font resolution, slide rail init). Ignore the first second
-     after bytes arrive so a freshly opened file is not "dirty". */
+  /* Vendor initialization may emit change notifications. The native XLSX
+     editor only emits actual mutations and bypasses this vendor-only gate. */
   const markDirty = useCallback(() => {
     if (!saveInFlight.current && readyAt.current && Date.now() - readyAt.current < 1000) return;
     noteEdit();
@@ -356,7 +355,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
               title={title}
               colorMode={colorScheme === 'dark' ? 'dark' : 'light'}
               chinese={document.documentElement.lang.startsWith('zh')}
-              onChange={markDirty}
+              onChange={noteEdit}
               onRequestSave={() => void save()}
             />
           ) : docx ? (
