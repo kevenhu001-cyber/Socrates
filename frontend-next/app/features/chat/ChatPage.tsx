@@ -285,7 +285,8 @@ export default function ChatPage() {
 // Remember the transition on the mounted node. Clearing the temporary root
 // marker must not restart its CSS entrance once the snapshot disappears.
 function markModeEntrance(node: HTMLElement | null) {
-  if (node && document.documentElement.dataset.chatMotion) node.dataset.modeEntrance = 'true';
+  const root = document.documentElement.dataset;
+  if (node && (root.chatMotion || root.modeSwap)) node.dataset.modeEntrance = 'true';
 }
 
 function HomeTitle({ signedIn = false }: Readonly<{ signedIn?: boolean }>) {
@@ -784,7 +785,7 @@ function ConversationBody({
   const findReturnFocus = useRef<HTMLElement | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [shareOpen, { open: showShare, close: closeShare }] = useDisclosure(false);
-  const shareId = !incognito ? session?.id : undefined;
+  const shareId = !incognito ? sessionId : undefined;
   const [pendingInitialPrompt, setPendingInitialPrompt] = useState<{
     text: string;
     autoSend: boolean;
@@ -1040,7 +1041,6 @@ function ConversationBody({
                 viewport={viewport}
                 sessionId={sessionId}
                 storedMessages={conversation.messages}
-                freshIds={conversation.freshIds}
                 variantInfo={conversation.variantInfo}
                 onSwitchVariant={conversation.switchVariant}
                 messageActions={messageActions}
@@ -1075,6 +1075,8 @@ function ConversationBody({
                 <TurnNotices conversation={conversation} />
                 <QueueBanner
                   items={conversation.queued}
+                  paused={conversation.queuePaused}
+                  onResume={conversation.running || conversation.offline ? undefined : conversation.resumeQueued}
                   onRecall={recallQueued}
                   onRemove={conversation.removeQueued}
                   onClear={conversation.clearQueued}
@@ -1315,6 +1317,19 @@ function TurnNotices({
           })}
         </Alert>
       )}
+      {conversation.stopping && (
+        <Alert component="output" color="gray" mb="sm">
+          {t({ en: 'Stopping the reply…', zh: '正在停止回复…' })}
+        </Alert>
+      )}
+      {conversation.stopUnconfirmed && (
+        <Alert color="yellow" role="alert" mb="sm">
+          {t({
+            en: 'Updates stopped here, but the server did not confirm the stop. Check any external action before trying again.',
+            zh: '此处已停止接收更新，但服务端未确认停止。再次尝试前，请先确认外部操作的结果。',
+          })}
+        </Alert>
+      )}
       {conversation.retryNotice && (
         <Alert component="output" color="gray" mb="sm">
           {t({
@@ -1345,11 +1360,15 @@ function TurnNotices({
 
 function QueueBanner({
   items,
+  paused,
+  onResume,
   onRecall,
   onRemove,
   onClear,
 }: Readonly<{
   items: QueuedPrompt[];
+  paused: boolean;
+  onResume?: () => void;
   onRecall: (item: QueuedPrompt) => void;
   onRemove: (id: string) => void;
   onClear: () => void;
@@ -1366,11 +1385,24 @@ function QueueBanner({
         <Disclosure.Trigger className={composerUi.queueTrigger}>
           <StackIcon size={16} aria-hidden />
           <output className={composerUi.queueLabel}>
-            <span>{t({ en: `${count} queued`, zh: `${count} 条排队` })}</span>
+            <span>{paused
+              ? t({ en: `Queue paused (${count})`, zh: `排队已暂停（${count} 条）` })
+              : t({ en: `${count} queued`, zh: `${count} 条排队` })}</span>
             <strong dir="auto">{pendingText(head)}</strong>
           </output>
           <ChevronDownIcon size={14} className={composerUi.queueChevron} aria-hidden />
         </Disclosure.Trigger>
+        {paused && (
+          <HeroButton
+            variant="ghost"
+            size="sm"
+            className={composerUi.queueResume}
+            onPress={onResume}
+            isDisabled={!onResume}
+          >
+            {t({ en: 'Resume queue', zh: '继续发送' })}
+          </HeroButton>
+        )}
         <IconButton
           compact
           className={composerUi.queueQuickRemove}
@@ -1644,6 +1676,7 @@ function ComposerModelNotice({
 
 function ComposerSendControls({
   preparingSend,
+  stopping,
   rejectedAttachments,
   draft,
   attachmentCount,
@@ -1651,6 +1684,7 @@ function ComposerSendControls({
   t,
 }: Readonly<{
   preparingSend: boolean;
+  stopping: boolean;
   rejectedAttachments: boolean;
   draft: string;
   attachmentCount: number;
@@ -1664,6 +1698,7 @@ function ComposerSendControls({
         <ComposerPrimitive.Cancel
           className={sendButtonClass}
           data-generating
+          disabled={stopping}
           onClick={(event) => {
             const stop = event.currentTarget;
             // Give keyboard users their editor back before this control is removed.
@@ -1676,7 +1711,9 @@ function ComposerSendControls({
             }
           }}
           aria-label={
-            preparingSend
+            stopping
+              ? t({ en: 'Stopping reply', zh: '正在停止回复' })
+              : preparingSend
               ? t({ en: 'Cancel upload', zh: '取消上传' })
               : t({ en: 'Stop generating', zh: '停止生成' })
           }
@@ -1878,7 +1915,7 @@ function ConversationComposer({
   );
   const canSend = useAuiState((state) => state.composer.canSend && !state.thread.isDisabled);
   const canQueueFollowUp =
-    conversation.running && canSend && !preparingSend && !rejectedAttachments;
+    conversation.running && !conversation.stopping && canSend && !preparingSend && !rejectedAttachments;
   const queueFollowUp = () => {
     if (!canQueueFollowUp) return;
     // The runtime owns the queue; take the same attachment-aware send path
@@ -2165,6 +2202,7 @@ function ConversationComposer({
           </div>
           <ComposerSendControls
             preparingSend={preparingSend}
+            stopping={conversation.stopping}
             rejectedAttachments={rejectedAttachments}
             draft={draft}
             attachmentCount={attachmentCount}

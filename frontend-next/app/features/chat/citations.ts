@@ -142,24 +142,27 @@ export function prioritizeCitedSources<T extends { url: string }>(
   custom: unknown,
 ) {
   const parts = (custom as { citationParts?: CitationPart[] } | undefined)?.citationParts;
-  if (!Array.isArray(parts) || pages.length < 2) return [...pages];
-  const ranks = new Map<string, number>();
+  if (!Array.isArray(parts)) return [...pages];
+  const evidence = new Map<string, { rank: number; snippet?: string }>();
   for (const part of parts) {
     for (const range of part.ranges ?? []) {
       for (const link of range.links ?? []) {
         if (link.kind === 'pdf-page' || typeof link.url !== 'string') continue;
-        const key = webSourceKey(link.url) || link.url.split('#', 1)[0]!;
-        if (!ranks.has(key)) ranks.set(key, ranks.size);
+        const key = webSourceKey(link.url);
+        if (!key) continue;
+        const existing = evidence.get(key);
+        if (!existing) evidence.set(key, { rank: evidence.size, snippet: link.snippet });
+        else if (!existing.snippet && link.snippet) existing.snippet = link.snippet;
       }
     }
   }
-  if (!ranks.size) return [...pages];
   const uncited = Number.MAX_SAFE_INTEGER;
-  return [...pages].sort(
-    (a, b) =>
-      (ranks.get(webSourceKey(a.url) || a.url.split('#', 1)[0]!) ?? uncited) -
-      (ranks.get(webSourceKey(b.url) || b.url.split('#', 1)[0]!) ?? uncited),
-  );
+  return pages
+    .map((page) => ({ page, match: evidence.get(webSourceKey(page.url)) }))
+    .sort((a, b) => (a.match?.rank ?? uncited) - (b.match?.rank ?? uncited))
+    .map(({ page, match }): T & { cited?: true; snippet?: string } =>
+      match ? { ...page, cited: true, ...(match.snippet ? { snippet: match.snippet } : {}) } : page,
+    );
 }
 
 type SourceLink = CitationPart['ranges'][number]['links'][number];
@@ -291,6 +294,7 @@ function insertCitations(
                 ? {
                     citationUrls: web.map((link) => link.url),
                     citationTitles: web.map((link) => link.title || link.host),
+                    citationSnippets: web.map((link) => link.snippet ?? ''),
                   }
                 : {}),
               ...(source.snippet ? { citationSnippet: source.snippet } : {}),

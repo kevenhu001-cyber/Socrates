@@ -26,7 +26,7 @@ describe('semantic figure layouts', () => {
       { label: 'Growth', value: '2022' },
       { label: 'Peak', value: '2024' },
     ]);
-    expect(html).toContain('viewBox="0 0 760 210"');
+    expect(html).toContain('viewBox="0 0 760 188"');
     expect(html.match(/<circle/g)).toHaveLength(3);
     expect(html).toContain('Start');
     expect(html).not.toContain('NaN');
@@ -51,7 +51,7 @@ describe('semantic figure layouts', () => {
       { label: 'Alpha', value: '12 ms', detail: 'Lower latency' },
       { label: 'Beta', value: '31 ms', detail: 'Higher cost' },
     ]);
-    expect(html).toContain('viewBox="0 0 760 136"');
+    expect(html).toContain('viewBox="0 0 760 120"');
     expect(html.match(/<rect/g)).toHaveLength(2);
     expect(html).toContain('12 ms');
   });
@@ -64,7 +64,7 @@ describe('semantic figure layouts', () => {
       { label: 'Nine', value: 9 },
       { label: 'One', value: 1 },
     ]);
-    expect(html).toContain('viewBox="0 0 760 204"');
+    expect(html).toContain('viewBox="0 0 760 196"');
     expect(html.match(/<circle/g)).toHaveLength(5);
     expect(html.indexOf('Zero')).toBeLessThan(html.indexOf('Ten'));
     expect(html).not.toMatch(/NaN|undefined/);

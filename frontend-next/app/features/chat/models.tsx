@@ -398,9 +398,13 @@ export function transitionChatView(
 export function changeMode(next: 'chat' | 'tutor') {
   /* A mode change swaps the page body; the old cross-fade and translate
      view-transition read as a flicker rather than a transition. Swap state
-     directly so the new home appears in one frame. */
-  delete document.documentElement.dataset.chatMotion;
+     directly so the new home appears in one frame. The marker tells the
+     remounting home pieces to keep their entrance animations suppressed. */
+  const root = document.documentElement;
+  delete root.dataset.chatMotion;
+  root.dataset.modeSwap = 'true';
   useChatOptions.getState().setMode(next);
+  requestAnimationFrame(() => delete root.dataset.modeSwap);
 }
 
 type PickerView = 'model' | 'effort';

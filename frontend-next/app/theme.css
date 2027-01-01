@@ -65,6 +65,10 @@
   --sc-z-boot: 190;
   --sc-z-overlays: 300;
   --sc-z-lightbox: 320;
+  /* Shared motion cadence for product-owned transitions. */
+  --sc-motion-fast: 150ms;
+  --sc-motion-base: 220ms;
+  --sc-motion-slow: 300ms;
   /* Entrance travel for content that rises into place. */
   --sc-enter-rise: 4px;
   --sc-enter-rise-lg: 8px;
@@ -190,14 +194,14 @@
 
 /* Data-viz series and syntax highlighting use scheme-specific colors. */
 :root[data-theme='light'] {
-  --sc-chart-primary: #1874cc;
-  --sc-chart-axis: #8a8a8a;
+  --sc-chart-primary: #2f6fdb;
+  --sc-chart-axis: #9a9a9a;
   --sc-chart-axis-label: #666666;
-  --sc-data-2: var(--color-green-500);
-  --sc-data-3: var(--color-purple-500);
-  --sc-data-4: var(--color-orange-500);
-  --sc-data-5: var(--color-red-500);
-  --sc-data-6: var(--color-pink-500);
+  --sc-data-2: #0e8f6f;
+  --sc-data-3: #6b5bd2;
+  --sc-data-4: #b8730a;
+  --sc-data-5: #c94444;
+  --sc-data-6: #b84a86;
   --sc-file-video-ink: #7d43cf;
   --sc-file-presentation-ink: #b94923;
   --sc-file-spreadsheet-ink: #147d51;
@@ -213,14 +217,14 @@
 }
 
 :root[data-theme='dark'] {
-  --sc-chart-primary: #60b5ff;
+  --sc-chart-primary: #79b8ff;
   --sc-chart-axis: #777777;
-  --sc-chart-axis-label: #aaaaaa;
-  --sc-data-2: var(--color-green-400);
-  --sc-data-3: var(--color-purple-300);
-  --sc-data-4: var(--color-orange-400);
-  --sc-data-5: var(--color-red-400);
-  --sc-data-6: var(--color-pink-400);
+  --sc-chart-axis-label: #a8a8a8;
+  --sc-data-2: #4ec9a0;
+  --sc-data-3: #b4a2f5;
+  --sc-data-4: #f0b06a;
+  --sc-data-5: #f07c7c;
+  --sc-data-6: #e58fbb;
   --sc-file-video-ink: #ad74ff;
   --sc-file-presentation-ink: #ef9269;
   --sc-file-spreadsheet-ink: #5fd5a7;
@@ -278,7 +282,7 @@
   .disclosure__content {
     transition:
       height 240ms var(--ease-out-fluid),
-      opacity 160ms var(--ease-out);
+      opacity 200ms var(--ease-out-fluid);
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
@@ -300,14 +304,10 @@ html[data-chat-motion]::view-transition-new(*) {
   animation-duration: 200ms;
   animation-timing-function: var(--ease-out);
 }
-html[data-chat-motion='layout-expand']::view-transition-group(*),
-html[data-chat-motion='layout-expand']::view-transition-old(*),
-html[data-chat-motion='layout-expand']::view-transition-new(*) {
+html[data-chat-motion='layout-expand']::view-transition-group(*) {
   animation-duration: 300ms;
 }
-html[data-chat-motion='layout-collapse']::view-transition-group(*),
-html[data-chat-motion='layout-collapse']::view-transition-old(*),
-html[data-chat-motion='layout-collapse']::view-transition-new(*) {
+html[data-chat-motion='layout-collapse']::view-transition-group(*) {
   animation-duration: 240ms;
 }
 html[data-chat-motion]::view-transition-old(chat-history),
@@ -317,15 +317,22 @@ html[data-chat-motion]::view-transition-new(chat-input) {
   object-fit: none;
   object-position: top left;
 }
-html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-old(chat-greeting),
+/* Only the groups move. Use one crisp snapshot for the text and controls. */
+html[data-chat-motion^='layout']::view-transition-old(*),
+html[data-chat-motion]::view-transition-old(chat-greeting) {
+  display: none;
+}
+html[data-chat-motion^='layout']::view-transition-new(*),
+html[data-chat-motion]::view-transition-new(chat-greeting) {
+  animation: none;
+}
 html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-old(chat-learning),
 html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-old(chat-directory) {
   animation: mode-leave 160ms var(--ease-out-fluid) both;
 }
-html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-new(chat-greeting),
 html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-new(chat-learning),
 html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-new(chat-directory) {
-  animation: mode-enter 220ms var(--ease-out-fluid) 30ms
+  animation: mode-enter 220ms var(--ease-out-fluid) 20ms
     both;
 }
 @keyframes mode-enter {

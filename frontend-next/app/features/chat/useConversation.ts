@@ -16,7 +16,7 @@ import { useAccount } from '../auth/session';
 import type { ComposeConnector } from './ComposerConnectors';
 import {
   buildProviderHistory,
-  canRetryIncompleteTurn,
+  canRegenerateReply,
   createAttachmentAdapter,
   isVisibleMessage,
   messageId,
@@ -223,16 +223,17 @@ export function useConversation({
   const queryClient = useQueryClient();
   const [messages, setMessages] = useState(() => session?.messages.filter(isVisibleMessage) ?? []);
   const messagesRef = useRef(messages);
-  const freshIdsRef = useRef(new Set<string>());
-  const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(() => new Set());
   const [cursor, setCursor] = useState(session?.messagesPage?.cursor ?? null);
   const cursorRef = useRef(cursor);
   const earlierPageRequest = useRef<Promise<boolean> | null>(null);
   const [activeSessionId, setActiveSessionId] = useState(session?.id);
   const [running, setRunning] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [stopUnconfirmed, setStopUnconfirmed] = useState(false);
   const [error, setError] = useState('');
   const [queued, setQueued] = useState<QueuedPrompt[]>([]);
   const queuedRef = useRef<QueuedPrompt[]>([]);
+  const [queuePaused, setQueuePaused] = useState(false);
   const [learningMode, setLearningMode] = useState<string | null>(null);
   const [selectedConnectors, setSelectedConnectors] = useState<readonly ComposeConnector[]>([]);
   const toggleConnector = (connector: ComposeConnector) =>
@@ -262,6 +263,7 @@ export function useConversation({
     abort: AbortController;
     pending: Pending;
     paint: ReturnType<typeof createStreamPaint>;
+    stopping?: Promise<boolean>;
   } | null>(null);
   const busy = useRef(false);
   const mounted = useRef(false);
@@ -287,17 +289,6 @@ export function useConversation({
 
   const publish = useCallback((id: string, change: Partial<StoredMessage>) => {
     setMessages((previous) => patchMessages(previous, id, change));
-  }, []);
-
-  const markFresh = useCallback((ids: readonly string[]) => {
-    let changed = false;
-    for (const id of ids) {
-      if (!freshIdsRef.current.has(id)) {
-        freshIdsRef.current.add(id);
-        changed = true;
-      }
-    }
-    if (changed) setFreshIds(new Set(freshIdsRef.current));
   }, []);
 
   useEffect(() => {
@@ -432,7 +423,18 @@ export function useConversation({
           publish(id, { toolCalls: [...tools.values()] });
         },
         onToolUse: tool(true),
-        onToolProgress: tool(false),
+        onToolProgress: (value) => {
+          if (!value || typeof value !== 'object') return;
+          const { id: key, phase } = value as { id?: unknown; phase?: unknown };
+          if (typeof key !== 'string' || typeof phase !== 'string' || !phase) return;
+          const previous = tools.get(key);
+          if (!previous || previous.ok !== undefined || previous.phase === phase) return;
+          if (previous.status && !['queued', 'running', 'pending'].includes(String(previous.status))) return;
+          // Publish stages, not stdout/stderr chunks or timer ticks. Progress
+          // must never reopen a settled call or force a prose paint.
+          tools.set(key, { ...previous, phase });
+          publish(id, { toolCalls: [...tools.values()] });
+        },
         onToolResult: (value) => {
           if (hasScheduleTaskResult(value))
             void queryClient.invalidateQueries({ queryKey: ['tasks'] });
@@ -504,9 +506,18 @@ export function useConversation({
             savePendingTurn(id);
           }
         })
-        .finally(() => {
+        .finally(async () => {
           paint.dispose();
           if (recovery.current?.abort !== abort) return;
+          const confirmation = recovery.current.stopping;
+          if (confirmation) {
+            const confirmed = await confirmation;
+            if (recovery.current?.abort !== abort) return;
+            if (confirmed) savePendingTurn(id);
+            publish(pending.assistantId, { state: 'cancelled' });
+            setStopUnconfirmed(!confirmed);
+            setStopping(false);
+          }
           recovery.current = null;
           busy.current = false;
           setRunning(false);
@@ -598,6 +609,8 @@ export function useConversation({
       if (!model || busy.current || !history.length) return;
       busy.current = true;
       setRunning(true);
+      if (!queuedRef.current.length) setQueuePaused(false);
+      setStopUnconfirmed(false);
       setError('');
       setRetryNotice(null);
       setApprovalWaiting(false);
@@ -647,7 +660,6 @@ export function useConversation({
         messagesRef.current = next;
         setMessages(next);
         hasAssistant = true;
-        if (!options.assistantId) markFresh([assistantId]);
       };
       const rollbackOpening = () => {
         if (!optimisticTranscript) return;
@@ -775,7 +787,8 @@ export function useConversation({
          error or a cancel; a queued frame must not paint over it. */
         stream.paint.dispose();
         if (!mounted.current || active.current !== controller) return;
-        if (!result.error?.retryable) savePendingTurn(currentId);
+        if (!result.error?.retryable && result.stopConfirmed !== false) savePendingTurn(currentId);
+        setStopUnconfirmed(result.stopConfirmed === false);
         const completionPatch = resultPatch(result, t);
         publish(assistantId, completionPatch);
         setRetryNotice(null);
@@ -851,7 +864,10 @@ export function useConversation({
         busy.current = false;
         if (preparing.current === preparation) preparing.current = null;
         if (active.current === controller) active.current = null;
-        if (mounted.current) setRunning(false);
+        if (mounted.current) {
+          setRunning(false);
+          setStopping(false);
+        }
       }
     },
     [
@@ -874,7 +890,6 @@ export function useConversation({
       t,
       userId,
       conversationKey,
-      markFresh,
     ],
   );
 
@@ -976,7 +991,6 @@ export function useConversation({
         return;
       }
       const id = crypto.randomUUID();
-      markFresh([id]);
       await start(
         [
           ...history,
@@ -998,7 +1012,7 @@ export function useConversation({
         },
       );
     },
-    [visibleMessages, running, start, selectedConnectors, markFresh, directive],
+    [visibleMessages, running, start, selectedConnectors, directive],
   );
 
   const removeQueued = useCallback((id: string) => {
@@ -1024,13 +1038,12 @@ export function useConversation({
    * `messages`, so each follow-up is sent against the completed transcript
    * rather than the stale closure of the turn that just finished. */
   useEffect(() => {
-    if (running || busy.current) return;
+    if (running || busy.current || queuePaused) return;
     const next = queuedRef.current[0];
     if (!next) return;
     queuedRef.current = queuedRef.current.slice(1);
     setQueued(queuedRef.current);
     const id = crypto.randomUUID();
-    markFresh([id]);
     void start(
       [
         ...visibleMessages,
@@ -1045,7 +1058,7 @@ export function useConversation({
       ],
       { connectors: next.connectors, directive: next.directive, keepTranscript: true },
     );
-  }, [running, visibleMessages, start, markFresh]);
+  }, [running, visibleMessages, start, queuePaused]);
 
   const reload = useCallback(
     async (parentId: string | null) => {
@@ -1057,8 +1070,10 @@ export function useConversation({
       const latestReply = next?.role === 'assistant' && next === visibleMessages.at(-1);
       const state = next && messageState(next);
       const incomplete = state === 'failed' || state === 'cancelled';
-      if (incomplete && next && !canRetryIncompleteTurn(next)) return;
-      const continueFailed = latestReply && incomplete;
+      if (next?.role === 'assistant' && !canRegenerateReply(next)) return;
+      // Keep an existing partial answer as a version instead of clearing it
+      // just because another attempt was started.
+      const continueFailed = latestReply && incomplete && next && !textOf(next).trim();
       await start(visibleMessages.slice(0, index + 1), {
         fork: !latestReply && Boolean(sessionId.current),
         keepTranscript: latestReply,
@@ -1162,22 +1177,28 @@ export function useConversation({
   );
 
   const cancel = useCallback(async () => {
-    if (active.current) active.current.stop();
-    else preparing.current?.abort();
+    const controller = active.current;
     const current = recovery.current;
-    if (current && session?.id) {
+    if (controller || current) {
+      setQueuePaused(true);
+      setStopping(true);
+      setRetryNotice(null);
+      setApprovalWaiting(false);
+    }
+    if (controller) {
+      controller.stop();
+      await controller.result;
+    } else if (current && !current.stopping) {
       current.paint.flush();
       current.paint.dispose();
+      current.stopping = interruptChatTurn(current.pending.turnId, { fetch: apiResponse })
+        .then(() => true, () => false);
       current.abort.abort();
-      savePendingTurn(session.id);
-      publish(current.pending.assistantId, { state: 'cancelled' });
-      try {
-        await interruptChatTurn(current.pending.turnId, { fetch: apiResponse });
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
-      }
+      await current.stopping;
+    } else if (!current) {
+      preparing.current?.abort();
     }
-  }, [publish, session?.id]);
+  }, []);
 
   const runtime = useExternalStoreRuntime({
     messages: visibleMessages,
@@ -1238,12 +1259,16 @@ export function useConversation({
     runtime,
     visibleMessages,
     running,
+    stopping,
+    stopUnconfirmed,
     mode,
     learningMode,
     setLearningMode,
     error,
     addLibraryFile,
     queued,
+    queuePaused,
+    resumeQueued: () => setQueuePaused(false),
     removeQueued,
     clearQueued,
     mergeConnectors,
@@ -1251,7 +1276,6 @@ export function useConversation({
     hasEarlier: Boolean(cursor),
     loadAllEarlier,
     activeSessionId,
-    freshIds,
     retryNotice,
     approvalWaiting,
     speedFallback,

@@ -118,9 +118,15 @@ Keep decorative indicators pointer-transparent and include detail spacing inside
 the measured disclosure rather than animating separate margins. Route changes
 preserve the surrounding shell, keep readable content visible throughout, and
 settle in 200–240ms; side workbench transitions use the same easing family.
+Product-owned motion uses the shared cadence (`--sc-motion-fast`, `--sc-motion-base`,
+`--sc-motion-slow`) with HeroUI's decelerating curves. Transcript text, formulas and
+newly loaded history appear at full opacity without entry or exit fades; streaming text
+arrives at display cadence with a steady caret. Figures, charts, sources and interactive
+results settle once when ready. Hover action rows fade and rise into place rather than
+popping in.
 Composer expansion uses named view transitions so its field and controls keep
-their spatial continuity and the greeting fades with the layout change (300ms
-in, 240ms out). Honor reduced motion and forced colors and keep focus and drafts
+their spatial continuity while the greeting switches without fading (300ms
+expansion, 240ms collapse). Honor reduced motion and forced colors and keep focus and drafts
 intact.
 
 ## Accessibility and verification

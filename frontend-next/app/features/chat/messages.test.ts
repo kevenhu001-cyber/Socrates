@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildProviderHistory, toThreadMessage } from './messages';
+import { buildProviderHistory, canRegenerateReply, toThreadMessage } from './messages';
 
 it('filters historical DSML from assistant prose and follow-ups, preserving user examples', () => {
   const markup =
@@ -299,6 +299,50 @@ it('recovers terminal history without mistaking a completed chart or old reply f
     type: 'complete',
     reason: 'stop',
   });
+});
+
+it('does not publish citation metadata for an unmatched quote', () => {
+  const reply = toThreadMessage({
+    id: 'citation-answer', role: 'assistant', rawText: 'A supported sentence. The rest is context.',
+    turnRuntime: {
+      sources: [{ id: 's', url: 'https://example.org/', title: 'Example', snippet: '' }],
+      citations: [{ id: 'c', sourceId: 's' }],
+      claims: [
+        { id: 'matched', start: 0, end: 21, quote: 'A supported sentence.', citationIds: ['c'] },
+        { id: 'stale', start: 22, end: 25, quote: 'Bad', citationIds: ['c'] },
+      ],
+    },
+  });
+  expect(reply.metadata?.custom?.citationParts).toMatchObject([
+    { ranges: [{ quote: 'A supported sentence.' }] },
+  ]);
+});
+
+it('keeps an explicitly empty search distinct from failure and legacy results', () => {
+  const message = { id: 'answer', role: 'assistant', rawText: '' };
+  const search = { id: 'search', name: 'web_search', output: 'No search results found.' };
+  expect(toThreadMessage({
+    ...message, toolCalls: [{ ...search, status: 'completed', results: [] }],
+  }).content).toMatchObject([{ result: [], isError: false }]);
+  expect(toThreadMessage({
+    ...message, toolCalls: [{ ...search, status: 'failed', results: [], userMessage: 'Try later.' }],
+  }).content).toMatchObject([{ result: 'Try later.', isError: true }]);
+  expect(toThreadMessage({
+    ...message, toolCalls: [{ ...search, status: 'completed' }],
+  }).content).toMatchObject([{ result: search.output, isError: false }]);
+});
+
+it('blocks regenerating a settled reply if an uncertain tool action could have side effects', () => {
+  const reply = { id: 'answer', role: 'assistant', rawText: 'A partial result.' };
+  const read = { id: 'search', name: 'web_search', status: 'failed' };
+  const write = { id: 'write', name: 'save_memory', status: 'completed' };
+  expect(canRegenerateReply({ ...reply, toolCalls: [read] })).toBe(true);
+  for (const toolCalls of [[read, write], [{ ...write, status: 'failed' }], [{ ...write, status: 'running' }]]) {
+    const message = { ...reply, toolCalls };
+    expect(canRegenerateReply(message)).toBe(false);
+    expect(toThreadMessage(message).metadata?.custom?.retryUnsafe).toBe(true);
+  }
+  expect(canRegenerateReply({ ...reply, toolCalls: [write] })).toBe(true);
 });
 
 describe('inline intelligent UI fences (ADR 0031)', () => {

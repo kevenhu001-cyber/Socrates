@@ -253,14 +253,7 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .homeTitle:not([data-mode-entrance]) {
-    animation: var(--sc-anim-fade-in) 200ms var(--ease-out);
-  }
-}
-
-@keyframes greeting-in {
-  from {
-    opacity: 0;
-    translate: 0 var(--sc-enter-rise);
+    animation: var(--sc-anim-fade-in) var(--sc-motion-base) var(--ease-out);
   }
 }
 

@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { executionResultOf, normalizeExecutionOutputItems } from './executionResult';
 
 describe('executionResultOf output entries', () => {
-  it('maps stored stdout and stderr into the reference stream entries', () => {
+  it('preserves the exact stdout separately from stderr', () => {
     const result = executionResultOf({ ok: true, stderr: 'warning' }, 'answer', false);
 
     expect(result?.outputItems).toEqual([
-      { kind: 'stdout', text: 'answer\n' },
+      { kind: 'stdout', text: 'answer' },
       { kind: 'stderr', text: 'warning' },
     ]);
   });

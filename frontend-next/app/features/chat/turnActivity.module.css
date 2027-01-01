@@ -91,8 +91,7 @@
   padding-inline-start: 1rem;
   border-inline-start: 1px solid var(--border);
 }
-/* Raw model reasoning, rendered as markdown but visually subordinate to the
-   answer it produced. */
+/* Public work summary, visually subordinate to the answer. */
 .thinkingBody {
   max-block-size: min(6lh, 32dvh);
   overflow-y: auto;
@@ -186,6 +185,22 @@
 .runTrace :is(.runTrigger, .stepTrigger)[aria-expanded='true'] > svg {
   rotate: 90deg;
 }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .runTrace :is(.runTrigger, .stepTrigger) > svg {
+    transition:
+      rotate 240ms var(--ease-out-fluid),
+      opacity var(--sc-motion-fast) var(--ease-out);
+  }
+  .runStep {
+    animation: work-row-in var(--sc-motion-base) var(--ease-out-fluid) both;
+  }
+}
+@keyframes work-row-in {
+  from {
+    opacity: 0;
+    translate: 0 3px;
+  }
+}
 .runTrace .runHeader {
   flex: 1;
   min-block-size: 2rem;
@@ -198,10 +213,9 @@
 .runTrace .runTitle {
   flex: 0 1 auto;
   min-inline-size: 0;
-  overflow: hidden;
   font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .runTrace .runHeader .runDetail,
 .runStepMeta {
@@ -213,42 +227,17 @@
   white-space: nowrap;
 }
 .runTrace .runHeader .runDetail {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-inline-size: 0;
   max-inline-size: 48%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+}
+.runTrace[data-tool-issues] .runDetail {
+  color: var(--foreground);
 }
 .runIcon {
   display: inline-flex;
   flex: none;
-}
-.runTitleText {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .runTrace .runTitleText {
-    background-image: linear-gradient(
-      105deg,
-      color-mix(in srgb, var(--foreground) 62%, transparent) 40%,
-      var(--foreground) 50%,
-      color-mix(in srgb, var(--foreground) 62%, transparent) 60%
-    );
-    background-size: 220% 100%;
-    background-clip: text;
-    color: transparent;
-    animation: run-title-shimmer 2s linear infinite;
-  }
-}
-@keyframes run-title-shimmer {
-  from {
-    background-position: 130% 0;
-  }
-  to {
-    background-position: -90% 0;
-  }
 }
 .runContent {
   display: grid;
@@ -308,23 +297,6 @@
   inline-size: 100%;
   justify-content: space-between;
   min-block-size: var(--step-height);
-}
-.commandPreview {
-  display: block;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.runStepText > .commandPreview {
-  line-height: var(--step-height);
-}
-@media (hover: hover) and (pointer: fine) {
-  .runTrace:not([data-turn-summary])
-    :is(.stepTrigger, .runTrigger)[aria-expanded='false']:not(:hover, :focus-visible)
-    > svg {
-    opacity: 0;
-  }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .runTrace .runTrigger,
@@ -582,6 +554,24 @@
 .executionOutput {
   min-inline-size: 0;
 }
+.executionOutputHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+.executionOutputHeader .executionCopy {
+  --copy-target: 2rem;
+  inline-size: var(--copy-target);
+  min-inline-size: var(--copy-target);
+  block-size: var(--copy-target);
+  min-block-size: var(--copy-target);
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .executionOutputHeader .executionCopy {
+    --copy-target: var(--sc-control-touch);
+  }
+}
 .executionOutputLabel {
   display: block;
   margin-block-end: 0.125rem;
@@ -607,9 +597,6 @@
 }
 .executionOutputText:focus-visible {
   box-shadow: inset 0 0 0 2px var(--sc-work-focus-ring);
-}
-.executionOutputError {
-  color: var(--danger);
 }
 .executionTraceback {
   min-inline-size: 0;
@@ -668,18 +655,30 @@
   font-size: 0.9375rem;
   line-height: 1.375;
 }
+.noticeSummary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.625rem;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
 .noticeIcon {
-  flex: none;
+  margin-block-start: 0.125rem;
   color: var(--warning, var(--muted));
 }
 .noticeText.noticeText {
-  flex: 0 1 auto;
   min-width: 0;
   color: var(--foreground);
   font-size: 0.9375rem;
   line-height: 1.375;
   text-wrap: pretty;
   overflow-wrap: anywhere;
+}
+.noticeHint {
+  display: block;
+  margin-block-start: 0.25rem;
+  color: var(--muted);
 }
 .noticeRetry {
   flex: none;
@@ -688,8 +687,8 @@
   .notice {
     width: 100%;
   }
-  .noticeText.noticeText {
-    flex: 1 1 12rem;
+  .noticeSummary {
+    flex: 1 1 13rem;
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {

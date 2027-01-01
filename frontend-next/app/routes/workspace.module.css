@@ -156,7 +156,7 @@ html[data-show-grid='true'] .main {
     transition: grid-template-columns 240ms var(--ease-out-fluid);
   }
   .rail .navScroll {
-    transition: opacity 160ms var(--ease-out-quart);
+    transition: opacity 200ms var(--ease-out-fluid);
     @starting-style {
       opacity: 0;
     }

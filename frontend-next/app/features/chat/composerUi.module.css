@@ -136,6 +136,12 @@
   padding-inline-end: 11px;
 }
 
+@media (max-width: 47.999em), (pointer: coarse) {
+  .queueResume {
+    min-block-size: var(--sc-control-touch);
+  }
+}
+
 @media (pointer: coarse) {
   .queueTrigger,
   .queueItem {

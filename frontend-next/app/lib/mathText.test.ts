@@ -43,7 +43,7 @@ describe('smart LaTeX normalization', () => {
   it('waits for the display closer and fences a bracketed derivation only once', () => {
     const body = '\\begin{aligned}\na &= b \\\\\nc &= d\n\\end{aligned}';
     const partial = '解：\n\\[\n' + body;
-    expect(mathText(partial, true)).toBe('解：\n⋯');
+    expect(mathText(partial, true)).toBe('解：\n$$');
     for (const streaming of [true, false]) {
       expect(mathText(partial + '\n\\]', streaming)).toBe('解：\n$$\n' + body + '\n$$');
     }
@@ -155,9 +155,27 @@ describe('smart LaTeX normalization', () => {
     expect(mathText('已知 $x$，代入 \\[f(x) =\nx^2', true)).toBe('已知 $x$，代入 ⋯');
     expect(mathText('`$abc` 和 $z+', true)).toBe('`$abc` 和 ⋯');
     expect(mathText('看 `$abc` 和 $z+', true)).toBe('看 `$abc` 和 ⋯');
-    expect(mathText('解法\n\\begin{aligned}\nx &= 1', true)).toBe('解法\n⋯');
+    expect(mathText('解法\n\\begin{aligned}\nx &= 1', true)).toBe('解法\n$$');
     expect(mathText('给定 $x$，计算 $$a^2', true)).toBe('给定 $x$，计算 ⋯');
     expect(mathText('例子 `\\[x`', true)).toBe('例子 `\\[x`');
+  });
+
+  it('holds the display slot and list marker until the closing delimiter arrives', () => {
+    for (const tail of ['$$', '$$x', '$$x$', '\\[', '\\[x', '\\[x\\']) {
+      expect(mathText('1. ' + tail, true)).toBe('1. $$');
+    }
+    expect(mathText('1. $$x$$', true)).toBe('1. $$\n   x\n   $$');
+  });
+
+  it('distinguishes numeric TeX tails from currency and literal examples', () => {
+    for (const tail of ['$2x+', '$2\\pi', '$3.6 =', '$2^']) {
+      expect(mathText('代入 $x$，得 ' + tail, true)).toBe('代入 $x$，得 ⋯');
+    }
+    expect(mathText('价格 $10 and $20', true)).toBe('价格 \\$10 and \\$20');
+    expect(mathText('\\$2x', true)).toBe('\\$2x');
+    expect(mathText('示例 `$2x`', true)).toBe('示例 `$2x`');
+    expect(mathText('$$x$$\n```tex\n$2x', true)).toBe('$$\nx\n$$\n```tex\n$2x');
+    expect(mathText('$2x+1$', true)).toBe('$2x+1$');
   });
 
   it('does not typeset a half-streamed formula', () => {

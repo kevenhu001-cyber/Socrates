@@ -17,6 +17,7 @@
   background: var(--sc-composer-bg);
   box-shadow: var(--sc-composer-edge);
   transition:
+    border-radius var(--sc-composer-morph-duration) var(--sc-composer-morph-ease),
     background-color 200ms var(--ease-out),
     box-shadow var(--sc-composer-morph-duration) var(--sc-composer-morph-ease);
 }
@@ -29,9 +30,10 @@
     .composer {
       interpolate-size: allow-keywords;
       transition:
+        border-radius var(--sc-composer-morph-duration) var(--sc-composer-morph-ease),
         background-color 200ms var(--ease-out),
         box-shadow var(--sc-composer-morph-duration) var(--sc-composer-morph-ease),
-        height 300ms var(--ease-out-expo);
+        height var(--sc-motion-slow) var(--ease-out-fluid);
     }
   }
 }
@@ -117,7 +119,6 @@
   transition:
     background-color 150ms var(--ease-out),
     color 150ms var(--ease-out),
-    opacity 180ms var(--sc-composer-morph-ease),
     transform 180ms var(--sc-composer-morph-ease);
 }
 
@@ -159,7 +160,6 @@
   transition:
     background-color 150ms var(--ease-out),
     color 150ms var(--ease-out),
-    opacity 180ms var(--sc-composer-morph-ease),
     transform 180ms var(--sc-composer-morph-ease);
 }
 

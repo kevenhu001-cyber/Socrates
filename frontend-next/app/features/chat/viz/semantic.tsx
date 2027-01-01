@@ -3,8 +3,8 @@ import { Typography } from '@heroui/react/typography';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useLanguage } from '../../../lib/language';
 import type { VizSpec } from './spec';
+import { MATH_LABEL_TRIGGER } from '../../../lib/latex';
 import { installVisualizationMath } from './typesetMath';
-import { truncateLabel } from './labels';
 import { VIZ_FONT_FAMILY } from './options';
 import figureStyles from '../figureContent.module.css';
 
@@ -69,6 +69,38 @@ function formattedNumber(value: number): string {
   return Number(Number(value).toPrecision(5)).toString();
 }
 
+/* Estimate rendered text width so labels truncate by the space they actually
+   occupy: CJK glyphs are roughly square while Latin glyphs are narrower. */
+function glyphWidth(char: string, fontSize: number) {
+  const code = char.codePointAt(0) ?? 0;
+  if (code >= 0x2e80) return fontSize;
+  if (char === ' ') return fontSize * 0.3;
+  if (/[ilI.,:;'|!]/.test(char)) return fontSize * 0.32;
+  if (/[mwMW]/.test(char)) return fontSize * 0.9;
+  return fontSize * 0.58;
+}
+
+function fitText(value: unknown, maxWidth: number, fontSize: number) {
+  const source = textOf(value);
+  /* Formula labels are typeset by the math overlay; truncating them would
+     break their delimiters. */
+  if (MATH_LABEL_TRIGGER.test(source)) return source;
+  const chars = Array.from(source);
+  if (!chars.length) return '';
+  let width = 0;
+  let out = '';
+  for (const char of chars) {
+    const next = width + glyphWidth(char, fontSize);
+    if (next > maxWidth) {
+      const trimmed = out.trimEnd();
+      return trimmed.length ? `${trimmed}…` : `${char}…`;
+    }
+    out += char;
+    width = next;
+  }
+  return out;
+}
+
 const SEMANTIC_WIDTH = 760;
 const NARROW_WIDTH = 560;
 
@@ -131,12 +163,12 @@ function Timeline({
   label: string;
 }) {
   if (layoutWidth < NARROW_WIDTH) {
-    const rowH = 58;
-    const top = 26;
-    const railX = 18;
-    const textX = 38;
+    const rowH = 64;
+    const top = 28;
+    const railX = 20;
+    const textX = 42;
     const height = Math.max(1, items.length) * rowH + top;
-    const chars = Math.max(6, Math.floor((layoutWidth - textX - 8) / 13));
+    const maxWidth = Math.max(60, layoutWidth - textX - 12);
     return (
       <SvgFrame label={label} width={layoutWidth} height={height}>
         {items.length > 1 && (
@@ -151,9 +183,16 @@ function Timeline({
           return (
             <g key={index} className={figureStyles.semanticNode}>
               <title>{[value, item.label, item.detail].filter(Boolean).join(' — ')}</title>
-              <circle className={figureStyles.semanticMarker} cx={railX} cy={y} r={6} />
-              <text dominantBaseline="middle" textAnchor="start" x={textX} y={y}>
-                {truncateLabel(item.label, chars)}
+              <line
+                className={figureStyles.semanticStem}
+                x1={railX + 6}
+                y1={y}
+                x2={textX - 6}
+                y2={y}
+              />
+              <circle className={figureStyles.semanticMarker} cx={railX} cy={y} r={5} />
+              <text dominantBaseline="middle" textAnchor="start" x={textX} y={value ? y - 6 : y}>
+                {fitText(item.label, maxWidth, 14)}
               </text>
               {value && (
                 <text
@@ -161,9 +200,9 @@ function Timeline({
                   dominantBaseline="middle"
                   textAnchor="start"
                   x={textX}
-                  y={y + 19}
+                  y={y + 13}
                 >
-                  {truncateLabel(value, chars + 4)}
+                  {fitText(value, maxWidth, 12)}
                 </text>
               )}
             </g>
@@ -174,31 +213,43 @@ function Timeline({
   }
 
   const width = SEMANTIC_WIDTH;
-  const height = 210;
-  const axisY = 105;
-  const left = 36;
-  const right = width - 36;
+  const height = 188;
+  const axisY = 94;
+  const left = 56;
+  const right = width - 56;
   const gap = items.length > 1 ? (right - left) / (items.length - 1) : 0;
+  const maxWidth = items.length > 1 ? Math.max(64, gap - 14) : width - 96;
   return (
     <SvgFrame label={label} width={width} height={height}>
       <path className={figureStyles.semanticEdge} d={`M${left} ${axisY} H${right}`} />
       {items.map((item, index) => {
         const x = items.length === 1 ? width / 2 : left + index * gap;
         const top = index % 2 === 0;
-        const markerY = top ? axisY - 20 : axisY + 20;
-        const textY = top ? 36 : 176;
         const value = displayValue(item);
+        const stemEnd = top ? axisY - 26 : axisY + 26;
+        const textY = top ? (value ? 40 : 54) : value ? 142 : 140;
         return (
           <g key={index} className={figureStyles.semanticNode}>
             <title>{[value, item.label, item.detail].filter(Boolean).join(' — ')}</title>
-            <circle className={figureStyles.semanticMarker} cx={x} cy={markerY} r={7} />
-            <path className={figureStyles.semanticEdge} d={`M${x} ${markerY} V${axisY}`} />
+            <line
+              className={figureStyles.semanticStem}
+              x1={x}
+              y1={top ? axisY - 6 : axisY + 6}
+              x2={x}
+              y2={stemEnd}
+            />
+            <circle className={figureStyles.semanticMarker} cx={x} cy={axisY} r={5.5} />
             <text textAnchor="middle" x={x} y={textY}>
-              {truncateLabel(item.label, items.length > 6 ? 14 : 22)}
+              {fitText(item.label, maxWidth, 14)}
             </text>
             {value && (
-              <text className={figureStyles.semanticNodeDetail} textAnchor="middle" x={x} y={textY + 18}>
-                {truncateLabel(value, 18)}
+              <text
+                className={figureStyles.semanticNodeDetail}
+                textAnchor="middle"
+                x={x}
+                y={textY + 18}
+              >
+                {fitText(value, maxWidth, 12)}
               </text>
             )}
           </g>
@@ -231,19 +282,27 @@ function Process({
   const cellW = width / columns;
   const nodeW = cellW >= 200 ? Math.min(220, Math.round(cellW - 32)) : 152;
   const halfW = nodeW / 2;
-  const cellH = 88;
+  const cellH = 92;
   const height = rows * cellH + 10;
   const positions = items.map((_, index) => {
     const row = Math.floor(index / columns);
     let col = index % columns;
     if (row % 2 === 1) col = columns - col - 1;
-    return { x: col * cellW + cellW / 2, y: row * cellH + 46 };
+    return { x: col * cellW + cellW / 2, y: row * cellH + 48 };
   });
   return (
     <SvgFrame label={label} width={width} height={height}>
       <defs>
-        <marker id={markerId} markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
-          <path d="M0,0 L0,6 L7,3 z" fill="currentColor" />
+        <marker
+          id={markerId}
+          viewBox="0 0 8 8"
+          refX="6.5"
+          refY="4"
+          markerWidth="6"
+          markerHeight="6"
+          orient="auto"
+        >
+          <path className={figureStyles.semanticArrow} d="M0.5,1 L6.5,4 L0.5,7 Z" />
         </marker>
       </defs>
       {items.slice(0, -1).map((_, index) => {
@@ -251,15 +310,26 @@ function Process({
         const to = positions[index + 1];
         const sameRow = Math.floor(index / columns) === Math.floor((index + 1) / columns);
         const x1 = sameRow ? from.x + (to.x > from.x ? halfW : -halfW) : from.x;
-        const y1 = sameRow ? from.y : from.y + 26;
+        const y1 = sameRow ? from.y : from.y + 27;
         const x2 = sameRow ? to.x - (to.x > from.x ? halfW : -halfW) : to.x;
-        const y2 = sameRow ? to.y : to.y - 26;
+        const y2 = sameRow ? to.y : to.y - 27;
         /* A step directly below its predecessor joins with a straight line;
-         offsetting the control points would bow the connector sideways. */
-        const path =
-          sameRow || Math.abs(x1 - x2) < 1
-            ? `M${x1} ${y1} L${x2} ${y2}`
-            : `M${x1} ${y1} C${x1 + 36} ${(y1 + y2) / 2}, ${x2 - 36} ${(y1 + y2) / 2}, ${x2} ${y2}`;
+           otherwise route through a clean orthogonal rounded elbow instead of
+           a skewed serpentine curve. */
+        let path: string;
+        if (sameRow || Math.abs(x1 - x2) < 1) {
+          path = `M${x1} ${y1} L${x2} ${y2}`;
+        } else {
+          const midY = (y1 + y2) / 2;
+          const dir = x2 > x1 ? 1 : -1;
+          const r = Math.min(10, Math.abs(x2 - x1) / 2, Math.abs(midY - y1));
+          path =
+            `M${x1} ${y1} L${x1} ${midY - r}` +
+            ` Q${x1} ${midY} ${x1 + dir * r} ${midY}` +
+            ` L${x2 - dir * r} ${midY}` +
+            ` Q${x2} ${midY} ${x2} ${midY + r}` +
+            ` L${x2} ${y2}`;
+        }
         return (
           <path
             key={index}
@@ -271,35 +341,46 @@ function Process({
       })}
       {items.map((item, index) => {
         const point = positions[index];
+        const hasDetail = Boolean(item.detail);
+        const badgeY = hasDetail ? point.y - 7 : point.y;
+        const textX = point.x - halfW + 34;
+        const textWidth = Math.max(48, nodeW - 34 - 12);
         return (
           <g key={index} className={figureStyles.semanticNode}>
             <title>{[item.label, item.detail].filter(Boolean).join(' — ')}</title>
-            <rect x={point.x - halfW} y={point.y - 26} width={nodeW} height={52} rx={12} />
+            <rect x={point.x - halfW} y={point.y - 27} width={nodeW} height={54} rx={10} />
             <circle
-              className={figureStyles.semanticMarker}
-              cx={point.x - halfW + 16}
-              cy={point.y - 11}
-              r={10}
+              className={figureStyles.semanticStepBadge}
+              cx={point.x - halfW + 19}
+              cy={badgeY}
+              r={9}
             />
             <text
               className={figureStyles.semanticStepNumber}
-              x={point.x - halfW + 16}
-              y={point.y - 7}
+              dominantBaseline="middle"
+              x={point.x - halfW + 19}
+              y={badgeY}
               textAnchor="middle"
             >
               {index + 1}
             </text>
-            <text dominantBaseline="middle" textAnchor="middle" x={point.x + 6} y={point.y - 4}>
-              {truncateLabel(item.label, nodeW > 180 ? 22 : 18)}
+            <text
+              dominantBaseline="middle"
+              textAnchor="start"
+              x={textX}
+              y={hasDetail ? point.y - 7 : point.y}
+            >
+              {fitText(item.label, textWidth, 14)}
             </text>
             {item.detail && (
               <text
                 className={figureStyles.semanticNodeDetail}
-                textAnchor="middle"
-                x={point.x}
-                y={point.y + 16}
+                dominantBaseline="middle"
+                textAnchor="start"
+                x={textX}
+                y={point.y + 10}
               >
-                {truncateLabel(item.detail, nodeW > 180 ? 28 : 22)}
+                {fitText(item.detail, textWidth, 12)}
               </text>
             )}
           </g>
@@ -322,39 +403,53 @@ function Comparison({
   const columns = Math.max(1, Math.min(4, items.length, Math.floor(width / 190)));
   const rows = Math.ceil(items.length / columns);
   const cellW = width / columns;
-  const cellH = 128;
-  const height = rows * cellH + 8;
+  const cellH = 116;
+  const height = rows * cellH + 4;
+  const innerW = Math.max(60, cellW - 16 - 28);
   return (
     <SvgFrame label={label} width={width} height={height}>
       {items.map((item, index) => {
         const x = (index % columns) * cellW + 8;
-        const y = Math.floor(index / columns) * cellH + 4;
+        const y = Math.floor(index / columns) * cellH + 2;
+        const cardW = cellW - 16;
         const value = displayValue(item);
         return (
           <g key={index} className={figureStyles.semanticNode}>
             <title>{[item.label, value, item.detail].filter(Boolean).join(' — ')}</title>
-            <rect x={x} y={y} width={cellW - 16} height={118} rx={12} />
-            <text textAnchor="middle" x={x + (cellW - 16) / 2} y={y + 28}>
-              {truncateLabel(item.label, columns > 2 ? 16 : 24)}
+            <rect x={x} y={y} width={cardW} height={108} rx={12} />
+            {index === 0 && (
+              <line
+                className={figureStyles.semanticCardAccent}
+                x1={x + 14}
+                y1={y + 1}
+                x2={x + Math.min(48, cardW - 14)}
+                y2={y + 1}
+              />
+            )}
+            <text className={figureStyles.semanticNodeLabel} x={x + 16} y={y + 26}>
+              {fitText(item.label, innerW, 12)}
             </text>
             {value && (
-              <text
-                className={figureStyles.semanticValue}
-                textAnchor="middle"
-                x={x + (cellW - 16) / 2}
-                y={y + 62}
-              >
-                {truncateLabel(value, 20)}
-              </text>
+              <>
+                <line
+                  className={figureStyles.semanticCardDivider}
+                  x1={x + 16}
+                  y1={y + 36}
+                  x2={x + cardW - 16}
+                  y2={y + 36}
+                />
+                <text className={figureStyles.semanticValue} x={x + 16} y={y + 62}>
+                  {fitText(value, innerW, 18)}
+                </text>
+              </>
             )}
             {item.detail && (
               <text
                 className={figureStyles.semanticNodeDetail}
-                textAnchor="middle"
-                x={x + (cellW - 16) / 2}
-                y={y + 92}
+                x={x + 16}
+                y={y + 86}
               >
-                {truncateLabel(item.detail, columns > 2 ? 22 : 34)}
+                {fitText(item.detail, innerW, 12)}
               </text>
             )}
           </g>
@@ -387,21 +482,33 @@ function NumberLine({
   max += spread * 0.12;
   const narrow = layoutWidth < NARROW_WIDTH;
   const width = layoutWidth;
-  const height = 204;
+  const height = 196;
   const left = narrow ? 20 : 36;
   const right = width - left;
-  const axisY = 102;
+  const axisY = 98;
   /* Labels in one lane keep this much room; a narrow axis packs them tighter. */
   const spacing = narrow ? 72 : 112;
   const xAt = (value: number) => left + ((value - min) / (max - min)) * (right - left);
+  /* Prefer inner lanes first and pack greedily by actual horizontal clearance
+     so crowded marks never overlap or cross needlessly. */
+  const laneOrder = [1, 2, 0, 3];
   const lanes: Array<Array<{ item: SemanticItem; pointX: number; labelX: number }>> = [
     [],
     [],
     [],
     [],
   ];
-  entries.forEach((entry, index) => {
-    lanes[index % 4].push({ item: entry.item, pointX: xAt(entry.value), labelX: xAt(entry.value) });
+  entries.forEach((entry) => {
+    const px = xAt(entry.value);
+    let chosen = laneOrder[0];
+    for (const laneIndex of laneOrder) {
+      const last = lanes[laneIndex][lanes[laneIndex].length - 1];
+      if (!last || px - last.pointX >= spacing) {
+        chosen = laneIndex;
+        break;
+      }
+    }
+    lanes[chosen].push({ item: entry.item, pointX: px, labelX: px });
   });
   lanes.forEach((lane) => {
     lane.sort((a, b) => a.labelX - b.labelX);
@@ -418,6 +525,7 @@ function NumberLine({
   lanes.forEach((lane, laneIndex) => {
     lane.forEach((entry) => layout.set(entry.item, { ...entry, lane: laneIndex }));
   });
+  const textWidth = spacing - 10;
   return (
     <SvgFrame label={label} width={width} height={height}>
       <path className={figureStyles.semanticEdge} d={`M${left} ${axisY} H${right}`} />
@@ -425,32 +533,35 @@ function NumberLine({
         const point = layout.get(entry.item);
         if (!point) return null;
         const top = point.lane < 2;
-        const labelY = [32, 62, 148, 178][point.lane];
-        const lineY = top ? labelY + 26 : labelY - 12;
+        const labelY = [32, 62, 142, 172][point.lane];
+        const stemStartY = top ? axisY - 6 : axisY + 6;
+        const stemEndY = top ? labelY + 21 : labelY - 12;
+        const dx = point.labelX - point.pointX;
+        const elbowY = top ? Math.min(stemStartY - 8, stemEndY + 8) : Math.max(stemStartY + 8, stemEndY - 8);
+        const leaderPath =
+          Math.abs(dx) < 2
+            ? `M${point.pointX} ${stemStartY} V${stemEndY}`
+            : `M${point.pointX} ${stemStartY} V${elbowY} H${point.labelX} V${stemEndY}`;
         return (
           <g key={index} className={figureStyles.semanticNode}>
             <title>{`${entry.item.label}: ${formattedNumber(entry.value)}`}</title>
+            <path className={figureStyles.semanticStem} d={leaderPath} />
             <path
-              d={`M${point.pointX} ${axisY - 8} V${axisY + 8}`}
-              stroke="currentColor"
-              strokeWidth={2}
+              className={figureStyles.semanticTick}
+              d={`M${point.pointX} ${axisY - 6} V${axisY + 6}`}
             />
-            <circle className={figureStyles.semanticMarker} cx={point.pointX} cy={axisY} r={5} />
+            <circle className={figureStyles.semanticMarker} cx={point.pointX} cy={axisY} r={4.5} />
             <text textAnchor="middle" x={point.labelX} y={labelY}>
-              {truncateLabel(entry.item.label, narrow ? 8 : 14)}
+              {fitText(entry.item.label, textWidth, 13)}
             </text>
             <text
               className={figureStyles.semanticNodeDetail}
               textAnchor="middle"
               x={point.labelX}
-              y={top ? labelY + 18 : labelY + 17}
+              y={labelY + 16}
             >
-              {formattedNumber(entry.value)}
+              {fitText(formattedNumber(entry.value), textWidth, 12)}
             </text>
-            <path
-              className={figureStyles.semanticEdge}
-              d={`M${point.pointX} ${top ? axisY - 8 : axisY + 8} L${point.labelX} ${lineY}`}
-            />
           </g>
         );
       })}

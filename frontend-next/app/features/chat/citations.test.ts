@@ -208,6 +208,21 @@ describe('prioritizeCitedSources', () => {
     expect(ordered[0]?.url).toBe('https://www.postgresql.org/docs/current/page.html');
   });
 
+  it('adds excerpts only to retrieved pages matched by verified citations', () => {
+    const pages = [{ url: 'https://example.com/retrieved' }, { url: 'https://example.org/cited' }];
+    const output = prioritizeCitedSources(pages, { citationParts: [{ text: 'answer', ranges: [{
+      start: 0, end: 6, quote: 'answer', links: [
+        { url: 'https://example.org/cited#part', title: 'Cited', host: 'example.org', snippet: 'Evidence excerpt.' },
+        { url: 'https://example.net/unretrieved', title: 'Not retrieved', host: 'example.net', snippet: 'Do not surface it.' },
+      ],
+    }] }] });
+    expect(output).toEqual([
+      { ...pages[1], cited: true, snippet: 'Evidence excerpt.' },
+      pages[0],
+    ]);
+    expect(prioritizeCitedSources(pages.slice(1), { citationParts: [] })).toEqual(pages.slice(1));
+  });
+
   it('leaves the order unchanged without usable citation metadata', () => {
     const pages = [{ url: 'https://a.example/1' }, { url: 'https://b.example/2' }];
     expect(prioritizeCitedSources(pages, undefined)).toEqual(pages);

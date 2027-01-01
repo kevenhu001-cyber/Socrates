@@ -49,7 +49,10 @@ test('production chat and tutor instructions agree on native learning output and
       assert.ok(FINAL_OUTPUT_CONSTRAINTS.includes(check), check);
     }
     assert.match(prompt, /intended voice and genre/);
-    assert.ok(prompt.length < (client === SOCRATIC_SYSTEM_PROMPT ? 7500 : 5500));
+    assert.match(prompt, /without repeating the activity log/);
+    assert.match(prompt, /do not infer absence from a failed lookup/);
+    const budget = client === SOCRATIC_SYSTEM_PROMPT ? 7500 : 5500;
+    assert.ok(prompt.length < budget, `Composed prompt is ${prompt.length} characters (budget: ${budget})`);
     assert.doesNotMatch(prompt, /detailed, rich, self-contained explanation/);
     // Actual composed instructions must never teach the retired output format.
     assert.doesNotMatch(prompt, /<(?:quiz|practice|definition|flashcard|correct)[ >]/);

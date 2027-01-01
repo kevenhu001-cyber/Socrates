@@ -941,6 +941,9 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
             ? imageSearchResultsForRecord(execution?.results)
             : [];
         const persistedResults = sourcePages.length ? sourcePages : imageResults;
+        const emptySearch = prepCall.toolName === TOOL_NAMES.webSearch &&
+          execution?.status === 'completed' && Array.isArray(execution.results) &&
+          execution.results.length === 0;
         executedToolCalls.push({
           id: prepCall.call.id,
           name: prepCall.toolName,
@@ -953,10 +956,11 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           ...(toolSummaries.has(prepCall.call.id)
             ? { summary: toolSummaries.get(prepCall.call.id) }
             : {}),
-          ...(persistedResults.length ? { results: persistedResults } : {}),
+          ...(persistedResults.length || emptySearch ? { results: persistedResults } : {}),
           output: displayOutputs.get(prepCall.call.id) ?? (toolMsg?.content || null),
           status: execution?.status,
           errorCode: execution?.errorCode,
+          ...(typeof execution?.retryable === 'boolean' ? { retryable: execution.retryable } : {}),
           isError: execution
             ? execution.status !== 'completed'
             : !prepCall.registryEntry || prepCall.rejection != null,
