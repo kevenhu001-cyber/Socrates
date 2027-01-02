@@ -420,7 +420,7 @@ describe('function analysis rendering', () => {
 });
 
 describe('inline point series', () => {
-  const seriesFor = (kind: string, data: number[], live = true) => {
+  const seriesFor = (kind: string, data: (number | null)[], live = true) => {
     const view = spec(kind, {
       categories: data.map((_, index) => String(index)),
       series: [{ data }],
@@ -438,6 +438,18 @@ describe('inline point series', () => {
       expect(label.formatter({ value: 0.00001 })).toBe('1.0e-5');
     }
     expect(seriesFor('line', [1, 2]).showSymbol).toBe(true);
+  });
+
+  it('preserves gaps and labels a real zero only', () => {
+    const data = [12, null, 0, null, 18];
+    for (const kind of ['line', 'bar']) {
+      const series = seriesFor(kind, data);
+      expect(series.data).toEqual(data);
+      if (kind === 'line') expect(series.connectNulls).toBe(false);
+      const label = series.label as { formatter: (point: { value: number | null }) => string };
+      expect(label.formatter({ value: null })).toBe('');
+      expect(label.formatter({ value: 0 })).toBe('0');
+    }
   });
 
   it('does not clutter larger or standalone plots', () => {
