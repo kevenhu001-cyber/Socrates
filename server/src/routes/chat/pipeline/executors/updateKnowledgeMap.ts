@@ -32,6 +32,45 @@ const UPDATE_SCHEMA = z.object({ nodes: z.array(NODE_SCHEMA).min(1).max(24) }).s
 type MapNodeInput = z.infer<typeof NODE_SCHEMA>;
 type StoredNode = Record<string, unknown> & { name: string; status: string };
 
+function shortString(value: unknown, limit: number): string | undefined {
+  if (typeof value !== 'string' && typeof value !== 'number') return undefined;
+  const text = String(value).replace(/\u0000/g, '').trim().slice(0, limit);
+  return text || undefined;
+}
+
+/* Models occasionally omit a link target or attach an note-only row to a
+   valid node. Dropping the incomplete link is safer than failing the whole
+   knowledge-map update and losing every valid concept in the same turn. */
+export function normalizeKnowledgeMapArgs(input: unknown): { nodes: MapNodeInput[] } | null {
+  if (!isRecord(input) || !Array.isArray(input.nodes)) return null;
+  const nodes: MapNodeInput[] = [];
+  for (const raw of input.nodes.slice(0, 24)) {
+    if (!isRecord(raw)) continue;
+    const name = shortString(raw.name ?? raw.label ?? raw.title ?? raw.concept, 180);
+    if (!name) continue;
+    const node: MapNodeInput = { name };
+    const definition = shortString(raw.definition, 2000);
+    if (definition) node.definition = definition;
+    const evidence = shortString(raw.evidence, 1000);
+    if (evidence) node.evidence = evidence;
+    if (isKnowledgeStatus(raw.status)) node.status = raw.status;
+    if (Array.isArray(raw.links)) {
+      const links: NonNullable<MapNodeInput['links']> = [];
+      for (const candidate of raw.links.slice(0, 24)) {
+        if (!isRecord(candidate)) continue;
+        const target = shortString(candidate.target ?? candidate.name ?? candidate.to, 180);
+        const relation = shortString(candidate.relation ?? candidate.label, 80);
+        const why = shortString(candidate.why ?? candidate.reason ?? candidate.explanation, 500);
+        if (!target || !relation || !why) continue;
+        links.push({ target, relation, why });
+      }
+      if (links.length) node.links = links;
+    }
+    nodes.push(node);
+  }
+  return nodes.length ? { nodes } : null;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -168,14 +207,15 @@ export const executeUpdateKnowledgeMap: ToolExecutor = async (
       'This tool requires an authenticated Tutor session.',
     );
   }
-  const parsed = UPDATE_SCHEMA.safeParse(args);
+  const normalized = normalizeKnowledgeMapArgs(args);
+  const parsed = UPDATE_SCHEMA.safeParse(normalized ?? {});
   if (!parsed.success) {
     return fail(
       ctx,
       call,
       'invalid_knowledge_map',
-      false,
-      'Provide up to 24 nodes with concise definitions and links to existing nodes.',
+      true,
+      'Provide up to 24 named nodes with concise definitions and links to existing nodes.',
     );
   }
   const names = new Set<string>();
@@ -186,7 +226,7 @@ export const executeUpdateKnowledgeMap: ToolExecutor = async (
         ctx,
         call,
         'duplicate_knowledge_node',
-        false,
+        true,
         'Each concept name must be unique.',
       );
     }

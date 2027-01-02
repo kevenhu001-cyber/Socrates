@@ -42,60 +42,6 @@ function mixColor(accent: string, base: string, amount: number) {
   return `rgb(${channels[0]}, ${channels[1]}, ${channels[2]})`;
 }
 
-function hslFor([red, green, blue]: [number, number, number]) {
-  const r = red / 255;
-  const g = green / 255;
-  const b = blue / 255;
-  const maximum = Math.max(r, g, b);
-  const minimum = Math.min(r, g, b);
-  const lightness = (maximum + minimum) / 2;
-  if (maximum === minimum) return [0, 0, lightness] as [number, number, number];
-  const delta = maximum - minimum;
-  const saturation =
-    lightness > 0.5 ? delta / (2 - maximum - minimum) : delta / (maximum + minimum);
-  let hue: number;
-  if (maximum === r) {
-    hue = ((g - b) / delta + (g < b ? 6 : 0)) * 60;
-  } else if (maximum === g) {
-    hue = ((b - r) / delta + 2) * 60;
-  } else {
-    hue = ((r - g) / delta + 4) * 60;
-  }
-  return [hue, saturation, lightness] as [number, number, number];
-}
-
-function hslColor(hue: number, saturation: number, lightness: number) {
-  if (!saturation) {
-    const gray = Math.round(lightness * 255);
-    return `rgb(${gray}, ${gray}, ${gray})`;
-  }
-  const q =
-    lightness < 0.5
-      ? lightness * (1 + saturation)
-      : lightness + saturation - lightness * saturation;
-  const p = 2 * lightness - q;
-  const channel = (offset: number) => {
-    let value = hue / 360 + offset;
-    if (value < 0) value += 1;
-    if (value > 1) value -= 1;
-    if (value < 1 / 6) return p + (q - p) * 6 * value;
-    if (value < 1 / 2) return q;
-    if (value < 2 / 3) return p + (q - p) * (2 / 3 - value) * 6;
-    return p;
-  };
-  const channels = [channel(1 / 3), channel(0), channel(-1 / 3)].map((value) =>
-    Math.round(value * 255),
-  );
-  return `rgb(${channels[0]}, ${channels[1]}, ${channels[2]})`;
-}
-
-function tonalColor(color: string, saturation: number, lightness: number) {
-  const channels = colorChannels(color);
-  if (!channels) return color;
-  const [hue] = hslFor(channels);
-  return hslColor(hue, saturation, lightness);
-}
-
 function fitDiagramBounds(diagram: SVGSVGElement) {
   const box = diagram.viewBox.baseVal;
   if (!box.width || !box.height) return;
@@ -146,16 +92,46 @@ export default function MermaidDiagram({
     document.body.appendChild(measurementHost);
     const dark = scheme === 'dark';
     const canvas = readThemeColor('--background', dark ? '#000000' : '#ffffff');
+    const foreground = readThemeColor('--foreground', dark ? '#ededed' : '#0d0d0d');
     const muted = readThemeColor('--muted', dark ? '#b3b3b3' : '#5c5c5c');
     const line = readThemeColor('--border', dark ? 'rgb(255 255 255 / 16%)' : 'rgb(0 0 0 / 12%)');
-    const primary = readThemeColor('--sc-chart-primary', '#3e66bf');
+    const surface = readThemeColor('--surface-secondary', dark ? '#2f2f2f' : '#f3f3f3');
+    const surfaceStrong = readThemeColor('--surface-tertiary', dark ? '#414141' : '#e8e8e8');
+    const accent = readThemeColor('--sc-chart-primary', dark ? '#79b8ff' : '#2f6fdb');
+    /* Quiet, low-contrast fills keep boxes secondary to their labels; the
+       canvas itself carries the diagram instead of a grid of grey cards. */
+    const nodeSurface = mixColor(surface, canvas, dark ? 0.56 : 0.55);
+    const softSurface = mixColor(surfaceStrong, canvas, dark ? 0.5 : 0.5);
+    const rootSurface = mixColor(accent, canvas, dark ? 0.14 : 0.08);
+    const rootBorder = mixColor(accent, line, dark ? 0.65 : 0.58);
+    const edgeColor = mixColor(muted, canvas, dark ? 0.58 : 0.68);
+    const lifelineColor = mixColor(muted, canvas, dark ? 0.42 : 0.52);
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',
       theme: 'base',
+      look: 'classic',
       htmlLabels: false,
-      flowchart: { useMaxWidth: false },
-      sequence: { useMaxWidth: false },
+      flowchart: {
+        useMaxWidth: false,
+        curve: 'basis',
+        nodeSpacing: 44,
+        rankSpacing: 54,
+        padding: 12,
+        diagramPadding: 8,
+      },
+      sequence: {
+        useMaxWidth: false,
+        width: 132,
+        height: 40,
+        actorMargin: 56,
+        messageMargin: 38,
+        diagramMarginX: 8,
+        diagramMarginY: 12,
+        boxMargin: 8,
+        noteMargin: 10,
+        bottomMarginAdj: 8,
+      },
       class: { useMaxWidth: false },
       state: { useMaxWidth: false },
       er: { useMaxWidth: false },
@@ -168,17 +144,89 @@ export default function MermaidDiagram({
       fontFamily: VIZ_FONT_FAMILY,
       themeVariables: {
         fontFamily: VIZ_FONT_FAMILY,
+        fontSize: '14px',
         background: 'transparent',
-        primaryColor: tonalColor(primary, dark ? 0.72 : 0.64, dark ? 0.18 : 0.94),
-        primaryBorderColor: tonalColor(primary, dark ? 0.72 : 0.64, dark ? 0.18 : 0.94),
-        primaryTextColor: tonalColor(primary, 0.72, dark ? 0.82 : 0.38),
-        secondaryColor: tonalColor(primary, dark ? 0.58 : 0.52, dark ? 0.25 : 0.9),
-        tertiaryColor: tonalColor(primary, dark ? 0.48 : 0.42, dark ? 0.32 : 0.86),
-        lineColor: mixColor(muted, canvas, dark ? 0.52 : 0.62),
-        clusterBkg: mixColor(primary, canvas, dark ? 0.08 : 0.04),
-        clusterBorder: line,
+        /* Neutral surfaces keep the diagram in the product's monochrome
+           language: a quiet node fill, hairline border and ordinary ink.
+           The accent stays available for real data, not for boxes. */
+        primaryColor: nodeSurface,
+        primaryBorderColor: line,
+        primaryTextColor: foreground,
+        nodeTextColor: foreground,
+        titleColor: foreground,
+        secondaryColor: softSurface,
+        tertiaryColor: canvas,
+        lineColor: edgeColor,
+        arrowheadColor: edgeColor,
         edgeLabelBackground: canvas,
+        clusterBkg: mixColor(surface, canvas, dark ? 0.35 : 0.25),
+        clusterBorder: line,
+        actorBkg: nodeSurface,
+        actorBorder: line,
+        actorTextColor: foreground,
+        actorLineColor: lifelineColor,
+        signalColor: edgeColor,
+        signalTextColor: foreground,
+        labelBoxBkgColor: nodeSurface,
+        labelBoxBorderColor: line,
+        labelTextColor: foreground,
+        loopTextColor: foreground,
+        noteBkgColor: softSurface,
+        noteBorderColor: line,
+        noteTextColor: foreground,
+        activationBkgColor: softSurface,
+        activationBorderColor: line,
+        sequenceNumberColor: muted,
+        transitionColor: edgeColor,
+        transitionLabelColor: foreground,
+        stateBkg: nodeSurface,
+        stateBorder: line,
+        compositeBackground: canvas,
+        compositeTitleBackground: canvas,
+        compositeBorder: line,
+        innerEndBackground: nodeSurface,
+        specialStateColor: edgeColor,
+        altBackground: canvas,
       },
+      themeCSS: `
+        .node rect, .node polygon, .node circle, .node ellipse, .node path { stroke-width: 1px; }
+        .node rect, .node polygon { rx: 10px; ry: 10px; }
+        .node.scRoot rect, .node.scRoot polygon, .node.scRoot circle, .node.scRoot ellipse, .section-root rect, .section-root path {
+          fill: ${rootSurface} !important;
+          stroke: ${rootBorder} !important;
+          stroke-width: 1.4px !important;
+        }
+        .node.scRoot .nodeLabel, .node.scRoot text { font-weight: 600; }
+        .edgePath path, .flowchart-link { stroke-width: 1.25px; }
+        .marker, .marker.cross, defs [id$="-barbEnd"] { fill: ${edgeColor} !important; stroke: ${edgeColor} !important; }
+        .edgeLabel { font-size: 12px; }
+        .edgeLabel rect { fill: ${canvas} !important; stroke: ${line} !important; stroke-width: 0.75px !important; rx: 6px; ry: 6px; }
+        .edgeLabel .label text, .edgeLabel p { fill: ${muted}; color: ${muted}; }
+        .nodeLabel, .label { font-size: 14px; }
+        .mindmap-node rect, .mindmap-node circle, .mindmap-node path {
+          fill: ${nodeSurface};
+          stroke: ${line};
+          stroke-width: 1px;
+        }
+        .mindmap-node.section-root circle, .mindmap-node.section-root rect {
+          fill: ${rootSurface} !important;
+          stroke: ${rootBorder} !important;
+          stroke-width: 1.4px !important;
+        }
+        .mindmap-edges path { stroke: ${edgeColor}; stroke-width: 1.25px; }
+        .actor { fill: ${nodeSurface} !important; stroke: ${line} !important; rx: 8px; ry: 8px; }
+        .actor.actor-bottom { fill: transparent !important; stroke: transparent !important; }
+        g:has(> .actor-bottom) text { fill: ${muted} !important; font-size: 12px !important; }
+        .actor-box, .messageText, .loopText { font-size: 13px; fill: ${foreground} !important; }
+        .actor-line { stroke: ${lifelineColor} !important; stroke-dasharray: 3 3; stroke-width: 1px; }
+        .messageLine0, .messageLine1 { stroke: ${edgeColor} !important; stroke-width: 1.25px !important; }
+        .loopLine { stroke: ${edgeColor} !important; }
+        .labelBox { fill: ${nodeSurface} !important; stroke: ${line} !important; }
+        .note { fill: ${softSurface} !important; stroke: ${line} !important; }
+        .transition { stroke-width: 1.25px; }
+        .stateLabel text, .stateLabel .box { font-size: 13px; }
+        .cluster-label text { font-size: 12px; }
+      `,
     });
     mermaid
       .render(renderId, code, measurementHost)

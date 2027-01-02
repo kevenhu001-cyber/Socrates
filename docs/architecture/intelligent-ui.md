@@ -12,15 +12,23 @@ For a self-contained local widget — a calculator, adjustable comparison, check
 bound-control exploration — the model writes a ```` ```sui ```` fence directly in its prose
 at the position where the interface belongs. The fence body is the same type-first JSX
 source a `jsx` tool node accepts. [The fence scanner](../../server/src/services/intelligentUiFenceScanner.ts)
-follows the answer stream line by line, raises each fence to a surface at the fence's text
-offset, and feeds the body to the same progressive compiler pipeline as tool arguments, so
+anchors the surface at the fence's UTF-16 offset (including zero) and forwards body
+fragments as soon as they cannot be a closing delimiter. The same incremental compiler
+consumes these fragments and decoded tool arguments, so
 `ui.begin`/`ui.add`/`ui.patch`/`ui.commit` events are identical in shape for both paths.
-An unclosed fence at end of stream auto-closes and commits whatever the partial program
-compiled to; a fence whose final program fails validation aborts, and the client then
-renders the raw fence source as fallback. Fences inside plain code blocks are ignored.
+At end of stream, an unclosed fence commits the usable, validated program or preview
+if one exists. A rejected inline program is not a completed answer merely because
+its source remains in the Markdown; legacy JSON/JSONL fallback is retained. A closed
+rejected program with no useful result gets the existing bounded prose retry. An
+unfinished rejected program instead fails honestly if the turn has no other answer:
+appending prose inside the open fence would hide that prose too. Backtick and tilde
+code blocks shield nested examples. The Web client skips the source at matched
+inline slots and omits obsolete rejected-program placeholders in recovered or
+incomplete turns, using the original text coordinates. This keeps later citation
+anchors intact on replay, including tool-only shares.
 Disable the scanner with `INTELLIGENT_UI_INLINE=0` (the client-side fence renderer remains
 as the pre-existing fallback). Use `render_intelligent_ui` for visualization, learning,
-physics, demonstration and openui nodes, image lookups and surface patching.
+physics, demonstration and openui nodes, and surface patching.
 
 ## Authoring a local interaction
 
@@ -41,13 +49,31 @@ const [notes, setNotes] = useState(false)
 
 Write one declaration, layout tag or complete leaf per line. State accepts number, boolean
 and string literals. Layouts include panel, box (stack), stack and grid. Leaves include
-text, button, slider, checkbox (toggle), metric, badge, progress and divider. Bind a slider
+text, button, slider, checkbox (toggle), choice, metric, chart, badge, progress and divider. Bind a slider
 to a number and a checkbox to a boolean. Use braces for interpolation, numeric arithmetic,
-comparisons, boolean conditions and ternaries. A button callback can call one declared
+comparisons, boolean conditions and ternaries. Numeric operations require finite numeric operands; a missing or undefined operand or non-finite result remains unavailable instead of turning into zero or an arithmetic identity. A button callback can call one declared
 setter. The compiler limits source to 16,000 characters, 24 state variables and 80 nodes.
 The shared document validator also applies its size, depth and control constraints.
 Module syntax (`import`, `export` and dynamic `import`) is rejected because the isolate has
 no module loader.
+
+A choice binds to one of up to eight distinct literals of the same type as the initial
+value. Use a label/value pair for a more readable name. A small bar or line chart accepts
+up to 50 label/expression pairs; a literal `null` preserves a missing observation as a gap. Both lower to native nodes, with no embedded JavaScript.
+Data tables retain the represented numeric value, including scientific notation; compact readouts must never turn nonzero measurements into zero.
+Arrays are specific to these two properties. Use `when` for conditional visibility.
+
+```jsx
+const [n,setN] = useState(4)
+const [g,setG] = useState(75)
+<panel title="Scale a recipe">
+<choice label="Portion" bind={g} options={[["Small",50],["Regular",75]]}/>
+<slider label="Servings" bind={n} min={1} max={12}/>
+<metric label="Flour" value={n*g} unit="g" highlight={true}/>
+<chart kind="bar" title="Flour (g)" points={[["One",g],["All",n*g]]}/>
+<text when={n>8}>Bake in two batches.</text>
+</panel>
+```
 
 ## Isolated JavaScript and image search
 
@@ -119,7 +145,9 @@ A literal image query outside scripts starts a [turn-local lookup](../../server/
 when its self-closing tag arrives. Both render and image search must be enabled.
 The turn shares up to four distinct searches. A result updates the gallery through
 `ui.patch` and is merged into the tool input before commit for replay. A miss or
-6.5-second timeout leaves an unavailable message. Cancellation suppresses patches,
+6.5-second lookup timeout leaves an unavailable message. Inline commit waits at most
+two additional seconds after the fence closes, preserving hits and settling unfinished
+queries so replay never leaves a pending image. Cancellation suppresses patches,
 although a shared upstream cache fill can finish. Only proxy thumbnails and checked
 source links enter the gallery.
 
@@ -140,8 +168,10 @@ source links enter the gallery.
   type or database migration is required.
 - [The Web transcript](../../frontend-next/app/features/chat/Transcript.tsx) keeps the
   same surface mounted through commit and streamed source revisions. Local controls update
-  answer state. A preview containing an external action or a component outside the local
-  allowlist stays inert. Android consumes the same node types through its existing Compose
+  answer state. Sliders support direct number entry with Enter or blur to apply and
+  Escape to discard. Bound plots merge data into the same chart instance. Preview hides
+  conversation actions and keeps plot controls inert while local inputs stay usable.
+  Components outside the local allowlist still make the preview inert. Android consumes the same node types through its existing Compose
   renderer and reloads streamed source in the same isolate.
 - Use the existing sandboxed `interactive_simulation` visualization for custom HTML and
   scripts; its frame receives the shared transcript style variables so it feels like part

@@ -181,8 +181,10 @@ export function createToolRunner(deps: ToolRunnerDeps): ToolRunner {
          not a failure of the tool; counting it withdrew a healthy connector
          after three honest discovery nudges. */
       const recoverableDiscovery = code === 'tool_not_available' && retryable;
-      /* A duplicate rejection is not an executor failure. */
-      if (!recoverableDiscovery && code !== 'duplicate_tool_call') {
+      /* A repeated identical call must count against the tool's per-turn
+         budget: leaving it out let a model stuck on the same rejected call
+         loop forever, since nothing else in the loop ends that pattern. */
+      if (!recoverableDiscovery) {
         deps.toolPolicy.recordResult(toolName, false, code);
       }
       recordToolOutcome({
@@ -246,6 +248,7 @@ export function createToolRunner(deps: ToolRunnerDeps): ToolRunner {
       try {
         outcome = await executor(entry.args, tc, executorContext, { activeToolNames });
       } catch (err) {
+        if (deps.abortSignal.aborted) return cancelled();
         // Tool execution itself threw — never let this bubble out
         // and crash the SSE stream. Tell the model so it can pivot.
         const msg = String((err && (err as Error).message) || err);
@@ -319,6 +322,7 @@ export function createToolRunner(deps: ToolRunnerDeps): ToolRunner {
     }
 
     const result: ToolResult = normalizeToolResultRetryability(outcome.result);
+    if (deps.abortSignal.aborted && result.status === 'cancelled') return cancelled();
     deps.onResult?.(tc.id, result);
     deps.onExecutedCall?.({ id: tc.id, name: toolName, args: entry.args, result });
     recordToolOutcome({
@@ -338,7 +342,7 @@ export function createToolRunner(deps: ToolRunnerDeps): ToolRunner {
        the post-failure count itself. A tool only loses its slot after
        its own consecutive-failure limit, and never takes the rest of
        the toolset down with it. */
-    if (!outcome.outcomeRecorded) {
+    if (!outcome.outcomeRecorded && result.status !== 'cancelled') {
       deps.toolPolicy.recordResult(
         toolName,
         result.status === 'completed',

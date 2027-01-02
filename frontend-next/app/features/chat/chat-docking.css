@@ -44,10 +44,6 @@
   padding-block: 0;
 }
 
-/* Product disclaimer sits beneath the composer, centered in the same reading
-   measure on both the empty home and a live conversation. It overlays the
-   footer's bottom padding so the composer stays anchored to the reference
-   24px baseline instead of being pushed up by the footnote. */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and
   (background-color: color-mix(in srgb, black, transparent)) {
   @media (forced-colors: none) {
@@ -75,21 +71,34 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 50%;
-  translate: 50% calc(-100% - 1rem);
+  translate: 50% calc(-100% - var(--latest-gap, 1rem));
   z-index: calc(var(--sc-z-header) + var(--sc-z-sticky));
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
   border-radius: 9999px;
-  background: transparent;
+  background: var(--background);
   box-shadow: none;
   color: var(--sc-text-secondary);
   --button-fg: var(--sc-text-secondary);
   --button-bg-hover: var(--fill-hover);
   transition:
-    opacity 150ms var(--ease-out),
-    transform 250ms var(--ease-smooth),
+    opacity var(--sc-motion-fast) var(--ease-out),
+    translate 180ms var(--ease-out-fluid),
     background-color 100ms var(--ease-out),
     box-shadow 100ms var(--ease-out);
 }
-@media (prefers-reduced-motion: reduce) {
+button.scrollToBottom svg {
+  width: 20px;
+  height: 20px;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .scrollToBottom[data-disabled] {
+    translate: 50% calc(-100% - var(--latest-gap, 1rem) + 6px);
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .scrollToBottom {
     transition: none;
   }
@@ -97,11 +106,14 @@
 
 @media (max-width: 47.999em), (pointer: coarse) {
   .scrollToBottom {
-    translate: 50% calc(-100% - 0.625rem);
+    --latest-gap: 0.75rem;
     width: var(--sc-control-touch);
     min-width: var(--sc-control-touch);
     height: var(--sc-control-touch);
     min-height: var(--sc-control-touch);
+    border: 1px solid var(--border);
+    background: var(--field-background);
+    color: var(--foreground);
   }
 }
 .scrollToBottom[data-disabled] {
@@ -122,11 +134,25 @@
 }
 
 @media (max-width: 47.999em) {
+  .thread .footer:not([data-empty])::before {
+    content: '';
+    position: absolute;
+    inset: -1.75rem 0 100%;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--background) 38%, transparent));
+    pointer-events: none;
+  }
+  /* Two-tone model row on the fixed two-row card: name over dimmer effort. */
+  .footer:not([data-empty]) .composer .composerModelName {
+    color: var(--sc-text-secondary);
+  }
+  .footer:not([data-empty]) .composer[data-can-expand] .input {
+    padding-inline-end: 3.25rem;
+  }
   .threadHeader {
     display: none;
   }
   .thread .footer:not([data-empty]) {
-    padding-block-end: max(1rem, env(safe-area-inset-bottom));
+    padding-block-end: max(1.5rem, env(safe-area-inset-bottom));
   }
   .thread .assistantMessage .markdown:has(+ [data-activity-id]) {
     margin-block-end: 0.25rem;
@@ -140,13 +166,15 @@
   .thread {
     --chat-overlap: calc(var(--sc-chat-bar-height) + env(safe-area-inset-top));
   }
+  /* The reference phone transcript shares the composer's 16px gutters: prose,
+     bubbles and the input card all end on the same edges. */
   .transcript {
     width: min(calc(100% - 32px), var(--sc-content-width));
-    padding-block-start: 2rem;
+    padding-block-start: 1.25rem;
   }
   .footer {
-    width: min(calc(100% - 24px), var(--sc-content-width));
-    padding-block-end: max(1rem, env(safe-area-inset-bottom));
+    width: min(calc(100% - 32px), var(--sc-content-width));
+    padding-block-end: max(1.5rem, env(safe-area-inset-bottom));
   }
   .thread .figureCard {
     border-radius: var(--radius-xl);
@@ -158,7 +186,6 @@
   .viewport[data-empty] {
     justify-content: flex-end;
     gap: 0;
-    padding: 0;
   }
   .composerIconButton[aria-expanded='true']::before {
     background: var(--default);
@@ -172,32 +199,25 @@
   }
   .transcript > .message ~ .message[data-author='user'],
   .virtualRow:not([data-index='0']) .message[data-author='user'] {
-    margin-block-start: 2.5rem;
+    margin-block-start: 1.5rem;
   }
   .userMessage {
-    padding-block: 0.875rem;
-    border-radius: 1rem;
-    font-size: 1rem;
+    padding-block: 0.625rem;
+    border-radius: 22px;
+    font-size: 1.0625rem;
   }
   .assistantMessage .markdown:not([data-rich-text]) {
-    font-size: 1rem;
+    font-size: 1.0625rem;
   }
   .message[data-author='user'] .bottom {
-    margin-block-start: 0;
+    margin-block-start: 0.25rem;
   }
-  /* A compact mouse target keeps the reply still on hover. */
-  @media (hover: hover) and (pointer: fine) {
-    .message[data-author='user'] .bottom {
-      --turn-action-size: 1.5rem;
-    }
-    .message[data-author='user'] .bottom button {
-      height: var(--turn-action-size);
-    }
-  }
-
   .attachmentList {
     padding: 8px 8px 3px;
     scrollbar-width: none;
+  }
+  .composer[data-can-expand] .attachmentList {
+    padding-inline-end: 3rem;
   }
   .attachmentCard .attachmentRemove {
     width: var(--sc-control-touch);
@@ -213,7 +233,7 @@
   }
   .composerChip {
     min-height: var(--sc-control-touch);
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
   }
   /* One rung and one type size across the phone control row: the compact
      desktop learning chip joins the same 44px/14px standard. */
@@ -237,16 +257,30 @@
     min-width: 0;
     color: inherit;
   }
-  .mobileSettingsTrigger .composerModelText {
-    padding-inline: 12px;
-    background: transparent;
-  }
-  .mobileSettingsTrigger .composerModelMode {
-    color: var(--muted);
-    font-weight: 500;
-  }
   .footer[data-empty] {
     padding-block: 0 max(1.5rem, env(safe-area-inset-bottom));
+  }
+}
+
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+    .thread .footer:not([data-empty]) {
+      background: linear-gradient(
+        color-mix(in srgb, var(--background) 38%, transparent),
+        color-mix(in srgb, var(--background) 82%, transparent) 88%
+      );
+    }
+    .thread .footer:not([data-empty])::before {
+      background: linear-gradient(transparent, color-mix(in srgb, var(--background) 38%, transparent));
+    }
+    .thread .scrollToBottom {
+      border-color: transparent;
+      background: var(--sc-composer-sheen), var(--sc-composer-glass-bg);
+      -webkit-backdrop-filter: var(--sc-composer-blur);
+      backdrop-filter: var(--sc-composer-blur);
+      box-shadow: var(--sc-composer-edge);
+    }
   }
 }
 

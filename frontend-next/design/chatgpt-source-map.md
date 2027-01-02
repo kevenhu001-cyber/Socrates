@@ -116,9 +116,9 @@ Ported and verified with computed-style measurements at 390px and 1280px:
   Title sm 14/20 · md 16/25 · lg 22/28 (= card-title) · xl 28/39 · 2xl 36/48 · 3xl 48/58.
 - Transcript: assistant markdown body line-height corrected 22px → 1.625 (16/26 as measured);
   user bubble geometry aligned — max-width 70%, padding 10px 16px, radius 22px, line-height 1.625.
-  Bubble color now matches the reference accent tint: `#e8f3fe` / `#0c274a` in light, and
-  `rgb(23 62 118)` / `rgb(246 250 254)` in dark (2026-12-28 full color-alignment pass;
-  the earlier neutral-surface deviation is retired).
+  ~~Bubble color matches the reference accent tint~~ — SUPERSEDED 2026-12-31: the product
+  accent settled on monochrome inversion per DESIGN.md, so the user bubble is the neutral
+  HeroUI default surface and the blue tint port was reversed. Geometry still stands.
 - Buttons: `.button--primary` now inverts the canvas (#0d0d0d light / white dark, 80%/90%
   hover/press steps) instead of the blue accent — matches both DESIGN.md and the reference.
   `.button--secondary` foreground neutralized to default ink (#f3f3f3/#0d0d0d as measured).
@@ -141,10 +141,10 @@ Send button (both states measured):
   disabled = same blue at opacity 0.5 (never neutral).
 - NOTE on provenance: the shipped CSS resolves `--color-background-composer-primary` to
   #2c67c5 at root level even though the inline `@layer theme` bootstrap seeds monochrome
-  (#000 light/#fff dark) — the unlayered app CSS wins the cascade. The blue accent layer is
-  this build's effective default (whether consumer-universal or codex-flavored is not
-  fully resolved; user decision 2026-12-28: port the blue send button and the accent
-  user bubble).
+  (#000 light/#fff dark) — the unlayered app CSS wins the cascade. The 2026-12-28 decision
+  to port the blue send button and accent bubble was SUPERSEDED 2026-12-31: the product
+  keeps the monochrome inverted accent per DESIGN.md, so this blue measurement is reference
+  evidence only, not a porting target.
 
 Map canvas (module ZDRB + consumers AaHX/cELB/TdDl):
 - inline embed: `rounded-3xl` (~20-24px), `overflow-hidden`, `bg-surface-secondary` backdrop
@@ -160,9 +160,9 @@ Entity detail (expanded):
   bg-surface-secondary/92 px-3 py-2 text-sm`.
 
 Ported in round 2: map container radius/clip/backdrop (`.openUiMap`); expanded entity
-title sizing; send button blue (`--sc-send-accent`, `--accent-foreground` icon, 0.5
-disabled); composer radius 26px + shadow stack per scheme, transparent border with
-forced-colors fallback.
+title sizing; composer radius 26px + shadow stack per scheme, transparent border with
+forced-colors fallback. (The blue send button port from this round was reversed with the
+monochrome accent decision — see the superseded note above.)
 
 Still open: image lightbox, widget host inline/fullscreen mechanics, markdown table/code
 polish pass, radio-list visual verification fixture, entity side-panel architecture
@@ -189,5 +189,12 @@ text pill; model-facing schema guidance updated to match. Verified in storybook:
 thumb 64px/radius-10px, title 14px w500, meta 14px `#5d5d5d`.
 
 Chrome alignment this round: light canvas `#fcfcfc` (measured body color); sidebar is
-seamless with the canvas (no rail border — measured 0px). The dark user bubble now uses
-the reference's measured blue `rgb(23 62 118)` (2026-12-28).
+seamless with the canvas (no rail border — measured 0px).
+
+2026-12-31 correction pass: the blue user bubble ported in this round was reversed — the
+product accent is monochrome inversion per DESIGN.md, so bubbles and the send button are
+neutral. Phone transcript measurements corrected: on a true mobile viewport (overlay
+scrollbars) the reference transcript and composer share the same 16px gutters — the
+earlier "26px content inset" reading was a desktop `scrollbar-gutter: stable both-edges`
+artifact, and the empty home reserves no 10px right gutter. Tool rows in the reference
+scan as one line with the target inside the action phrase ("Searched the web for …").

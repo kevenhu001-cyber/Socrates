@@ -99,7 +99,9 @@ export function filePresentation(entry: LibraryEntry, t: Translate) {
         : type.color;
   const extension = fileExtension(entry.name);
   const label = /^[a-z0-9]{1,10}$/.test(extension) ? extension.toUpperCase() : t(type);
-  const metadata =
-    entry.size == null ? label : label + ' · ' + (entry.size ? formatBytes(entry.size) : '0 B');
-  return { Icon, color, label, metadata };
+  const size = entry.size == null ? undefined : entry.size ? formatBytes(entry.size) : '0 B';
+  const metadata = size == null ? label : label + ' · ' + size;
+  // The filename itself already identifies a recognized extension in generated results.
+  const compactMetadata = /^[a-z0-9]{1,10}$/.test(extension) ? size : metadata;
+  return { Icon, color, label, metadata, compactMetadata };
 }

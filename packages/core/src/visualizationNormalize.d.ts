@@ -5,7 +5,7 @@ export {
 } from './visualizationTemplates.js';
 export type { VisualizationTemplate } from './visualizationTemplates.js';
 
-/** One point limit for the direct tool, OpenUI programs and prompt text. */
+/** One point limit for the direct tool, intelligent UI nodes and prompt text. */
 export declare const MAX_VISUALIZATION_POINTS: 5000;
 export declare const VISUALIZATION_ITEM_LIMITS: Readonly<
   Record<'timeline' | 'process' | 'number_line' | 'comparison', readonly [number, number]>

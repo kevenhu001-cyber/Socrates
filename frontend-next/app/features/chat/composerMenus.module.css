@@ -2,6 +2,21 @@
 
 .toolsPopover {
   max-inline-size: calc(100vw - 2 * 0.5rem);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--overlay);
+  box-shadow: var(--overlay-shadow);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+    .toolsPopover,
+    .modelSettingsPanel:not([data-mobile]) {
+      background: var(--sc-composer-sheen), color-mix(in srgb, var(--overlay) 94%, transparent);
+      -webkit-backdrop-filter: var(--sc-composer-blur);
+      backdrop-filter: var(--sc-composer-blur);
+    }
+  }
 }
 .composerMenu {
   max-width: calc(100vw - 14px);
@@ -24,22 +39,8 @@
   display: flex;
   align-items: center;
   flex: 1;
-  gap: 0.5rem;
+  gap: 8px;
   min-width: 0;
-}
-.desktopToolsList .menuGroupLabel,
-.mobileToolsList .menuGroupLabel {
-  margin: 0;
-  padding: 8px 10px 2px;
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1.4;
-}
-.desktopToolsList .menuGroupLabel:first-child,
-.mobileToolsList .menuGroupLabel:first-child {
-  padding-top: 2px;
 }
 .menuIcon {
   display: inline-grid;
@@ -50,24 +51,14 @@
   color: inherit;
 }
 .menuIcon svg {
-  width: 18px;
-  height: 18px;
-}
-.menuRowHint {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.875rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  width: 20px;
+  height: 20px;
 }
 .menuRowTitle {
-  flex: 1 1 auto;
+  flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
   font-weight: 400;
 }
 /* Two-line rows: title over a dimmed description, so each
@@ -88,15 +79,88 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 .modelMenuTrail {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
+.modelDrawer {
+  max-block-size: min(72dvh, 34rem);
+  padding: 0;
+  border-start-start-radius: var(--radius-3xl);
+  border-start-end-radius: var(--radius-3xl);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+    .modelDrawer {
+      background:
+        var(--sc-composer-sheen),
+        color-mix(in srgb, var(--overlay) 90%, transparent);
+      -webkit-backdrop-filter: var(--sc-composer-blur);
+      backdrop-filter: var(--sc-composer-blur);
+      box-shadow: var(--overlay-shadow);
+    }
+  }
+}
+.modelDrawer .modelDrawerBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-block-size: 0;
+  padding: 1.125rem max(0.75rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+}
+.modelDrawerTitle {
+  flex: none;
+  margin: 0;
+  padding-block: 0.25rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  font-weight: 600;
+  text-align: center;
+}
+.modelDrawerBody > .modelSettingsPanel {
+  --picker-row: clamp(var(--sc-control-touch), 6dvh, 3.25rem);
+  max-inline-size: none;
+  min-block-size: 0;
+  padding: 0;
+}
+.modelDrawerBody .modelSettingsPanel .modelChoices {
+  flex: 0 1 auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.modelDrawerBody .modelSettingsPanel :is(.modelOption, .modelManageRow) {
+  justify-content: space-between;
+  block-size: auto;
+  padding-inline: 0.75rem;
+}
+.modelDrawerBody .modelChoices + .modelManageRow {
+  margin-block-start: 0.25rem;
+}
+.modelDrawerBody .modelManageRow,
+.modelDrawerBody .modelMenuTrail {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.modelSettingsPanel .modelManageRow[data-picker-choice] {
+  justify-content: space-between;
+  color: var(--picker-ink);
+}
+.modelSettingsPanel .modelManageRow:not([data-picker-choice]) {
+  color: var(--picker-muted);
+}
+.modelDrawerBody > button {
+  flex: none;
+  align-self: center;
+  inline-size: calc(100% - 1.5rem);
+  min-block-size: var(--sc-control-touch);
+  font-size: 1rem;
+}
+
 /* Model, effort and speed use the same row geometry. */
 .modelSettingsPanel {
   --picker-row: 2.25rem;
@@ -109,8 +173,8 @@
   color: var(--picker-ink);
   font-size: 0.875rem;
 }
-.modelSettingsPanel > :not(.modelChoices) {
-  flex: none;
+.modelSettingsPanel:not([data-mobile]) {
+  max-block-size: min(var(--available-height, 60dvh), 28rem);
 }
 .modelSettingsPanel,
 .modelChoices {
@@ -123,6 +187,7 @@
   display: none;
 }
 .modelChoices {
+  flex: 0 1 auto;
   min-inline-size: 0;
   min-block-size: var(--picker-row);
   max-block-size: min(17rem, 40dvh);
@@ -165,16 +230,19 @@
   flex: 1;
   min-width: 0;
 }
+.modelMark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--muted);
+}
 .modelIdentity .menuColumn {
   flex: 1;
   min-width: 0;
 }
 .modelIdentity > :not(.menuColumn) {
   flex: none;
-}
-.modelIdentity [role='img'] {
-  display: inline-flex;
-  color: var(--picker-muted);
 }
 .modelIdentity .menuColumnTitle {
   overflow: hidden;
@@ -215,11 +283,6 @@
     min-height: var(--sc-control-touch);
   }
 }
-.modelSettingsPanel .modelChoices {
-  flex: none;
-  max-block-size: none;
-  overflow: visible;
-}
 .effortValuePill {
   display: flex;
   align-items: center;
@@ -236,60 +299,18 @@
 .effortValuePill:is(:hover, :focus-visible) {
   background: var(--fill-hover);
 }
-.effortValuePill > svg {
-  flex: none;
-  color: var(--muted);
-}
 /* Four equal segments across the panel; the labels are short enough to
    drop the horizontal padding so "Balanced" fits without ellipsis. */
 .effortGroup button {
   min-width: 0;
-  padding-inline: 0.25rem;
-  font-size: 0.8125rem;
+  padding-inline: 0.125rem;
+  font-size: 0.875rem;
 }
 .modelIdentity > svg:last-child {
   color: var(--picker-muted);
 }
-@media (pointer: coarse) {
-  .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control-touch);
-  }
-}
-
 @media (max-width: 47.999em) {
-  .composerMenu.toolsMenu {
-    max-width: calc(100vw - 26px);
-    max-height: min(var(--tool-menu-available, 60dvh), 27rem);
-  }
-  /* The phone menu spans the field. Hints yield to commands on narrow screens. */
-  .toolsMenu .mobileToolsList,
-  .toolsMenu .desktopToolsList {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    min-width: 0;
-  }
-  .toolsMenu
-    .mobileToolsList
-    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control-touch);
-  }
-  .toolsMenu .mobileToolsList .menuRow {
-    gap: 0.75rem;
-  }
-  .toolsMenu .mobileToolsList .menuIcon {
-    width: 20px;
-    height: 20px;
-    color: var(--foreground);
-  }
-  .toolsMenu .mobileToolsList .menuIcon svg {
-    width: 20px;
-    height: 20px;
-  }
-  .toolsMenu .mobileToolsList .menuRowTitle {
-    flex: 0 1 auto;
-    font-weight: 400;
-  }
+  .composerMenu.toolsMenu { max-width: calc(100vw - 26px); }
 }
 
 .slashMenu {
@@ -308,54 +329,6 @@
   animation: var(--sc-anim-enter) 200ms var(--ease-out) both;
 }
 
-/* Tools menu: compact desktop command surface / phone-width sheet. */
-.composerMenu.toolsMenu {
-  container: tools / inline-size;
-  max-height: min(var(--tool-menu-available, 23.625rem), 23.625rem);
-}
-.composerMenu.toolsMenu :is([role='group'], [data-slot='menu-section']) {
-  inline-size: 100%;
-  min-inline-size: 0;
-}
-.composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-  inline-size: 100%;
-  padding-inline: 0.75rem;
-  border-radius: var(--radius-xl);
-}
-.composerMenu.toolsMenu :is([role='menuitemradio'], [role='menuitemcheckbox']) {
-  padding-inline-end: 2rem;
-}
-.composerMenu.toolsMenu [data-slot='label'] {
-  flex: 1;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-.composerMenu.toolsMenu .menuRow {
-  gap: 0.5rem;
-}
-.composerMenu.toolsMenu .menuRowTitle {
-  flex: 0 0 auto;
-  max-width: 80%;
-  font-weight: 400;
-}
-.composerMenu.toolsMenu .menuRowHint {
-  flex: 1 1 auto;
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 400;
-  line-height: 1.4286;
-}
-@container tools (max-width: 23rem) {
-  .toolsMenu .menuRowHint {
-    display: none;
-  }
-  .composerMenu.toolsMenu .menuRowTitle {
-    flex: 0 1 auto;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-
 .modelSettingsPanel[data-view='effort'] {
   padding: 0.5rem;
 }
@@ -366,8 +339,86 @@
   .modelSettingsPanel .effortGroup button {
     min-height: var(--sc-control-touch);
   }
-  .composerMenu.toolsMenu
-    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control-touch);
-  }
 }
+
+/* The menu is a separate compact popover anchored to the composer:
+   balanced paired rows on desktop, a short conventional list on phone. */
+.toolsPopover[data-placement^='bottom'] { transform-origin: top left; }
+.toolsPopover[data-placement^='top'] { transform-origin: bottom left; }
+.composerMenu.toolsMenu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(38px, auto);
+  align-items: stretch;
+  gap: 3px 6px;
+  padding: 6px;
+  scrollbar-gutter: auto;
+  scrollbar-color: var(--border) transparent;
+  max-height: min(var(--tool-menu-available, 74dvh), 35rem);
+}
+.composerMenu.toolsMenu :is([role='group'], [data-slot='menu-section']) {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.composerMenu.toolsMenu [data-slot='label'] {
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+  position: relative;
+  inline-size: 100%;
+  min-block-size: 38px;
+  block-size: 100%;
+  padding: 6px 10px;
+  border-radius: 10px;
+}
+.composerMenu.toolsMenu :is([role='menuitemradio'], [role='menuitemcheckbox']) { padding-inline-end: 24px; }
+.composerMenu.toolsMenu .menuRowTitle { text-align: start; font-size: 0.875rem; line-height: 1.3; }
+.composerMenu.toolsMenu [data-tool='more'] .moreToolsChevron { flex: none; color: var(--muted); }
+.toolsPopover[data-tools-page='more'] .toolsMenu [data-tool='back'] { grid-column: 1 / -1; }
+/* Only meaningful action families use chromatic glyphs. Text, panel and
+   selection stay neutral; no colorful button backplates or badges. */
+.toolsMenu {
+  --tool-image: #8056bd;
+  --tool-research: #167969;
+  --tool-writing: #ad6131;
+  --tool-study: #346db5;
+  --tool-canvas: #a45575;
+}
+:global(html[data-theme='dark']) .toolsMenu {
+  --tool-image: #bba0ef;
+  --tool-research: #69c6b1;
+  --tool-writing: #e6ab77;
+  --tool-study: #85b9f2;
+  --tool-canvas: #e2a0bc;
+}
+.toolsMenu [data-preset='image'] .menuIcon { color: var(--tool-image); }
+.toolsMenu [data-preset='research'] .menuIcon { color: var(--tool-research); }
+.toolsMenu [data-preset='write'] .menuIcon { color: var(--tool-writing); }
+.toolsMenu [data-preset='study'] .menuIcon,
+.toolsMenu [data-tool='exam'] .menuIcon { color: var(--tool-study); }
+.toolsMenu [data-tool='canvas'] .menuIcon { color: var(--tool-canvas); }
+@media (max-width: 47.999em) {
+  .composerMenu.toolsMenu { display: flex; flex-direction: column; gap: 2px; }
+  .composerMenu.toolsMenu > :is([role='group'], [data-slot='menu-section']) { min-block-size: var(--sc-control-touch); }
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+    min-block-size: var(--sc-control-touch);
+    padding-inline: 10px;
+  }
+  .composerMenu.toolsMenu :is([role='menuitemradio'], [role='menuitemcheckbox']) { padding-inline-end: 24px; }
+}
+@media (forced-colors: active) {
+  .toolsMenu .menuIcon { color: currentColor !important; }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .toolsPopover[data-entering] { animation: compact-tools-enter 180ms var(--ease-out-fluid) both; }
+  .toolsPopover[data-exiting] { animation: compact-tools-exit 140ms var(--ease-out) both; }
+  .toolsPopover[data-tools-page='more'] .toolsMenu { animation: compact-tools-page 160ms var(--ease-out-fluid) both; }
+}
+@keyframes compact-tools-enter { from { opacity: 0; scale: .98; } to { opacity: 1; scale: 1; } }
+@keyframes compact-tools-exit { to { opacity: 0; scale: .98; } }
+@keyframes compact-tools-page { from { opacity: .6; translate: 0 3px; } to { opacity: 1; translate: 0 0; } }

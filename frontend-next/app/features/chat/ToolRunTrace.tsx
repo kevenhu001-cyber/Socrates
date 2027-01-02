@@ -4,193 +4,201 @@ import {
   TraceCollapsibleTrigger,
   Trace,
   TraceDescription,
-  TraceIcon,
   TraceLine,
   TraceTitle,
 } from '../../ui/ai/Trace';
 import { lazy, memo, Suspense, useState, type ReactNode } from 'react';
-import { PhotosIcon, StackIcon, type UiIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
-import { useViewedImage } from './ExecutionArtifacts';
+import { useCopyFeedback } from '../../lib/clipboard';
+import { IconButton } from '../../ui/IconButton';
+import { CheckIcon, CopyIcon } from '../../ui/icons';
 import styles from './turnActivity.module.css';
 
 const CodeBlock = memo(lazy(() => import('../../ui/ai/CodeBlock')));
+
+export interface CodeExecutionOutput {
+  kind: 'stdout' | 'stderr' | 'result' | 'error';
+  text: string;
+}
 
 export interface CodeExecution {
   language: string;
   code: string;
   text: string;
+  error?: string;
+  output?: CodeExecutionOutput[];
 }
 
-export interface ToolRunStepView {
-  id: string;
-  Icon: UiIcon;
-  title: string;
-  target: string;
-  meta: string;
-  execution?: CodeExecution;
+function executionOutput(execution: CodeExecution): CodeExecutionOutput[] {
+  if (execution.output?.length) return execution.output;
+  const items: CodeExecutionOutput[] = [];
+  if (execution.text) items.push({ kind: 'stdout', text: execution.text });
+  if (execution.error) items.push({ kind: 'error', text: execution.error });
+  return items;
 }
 
-export interface ToolRunView {
-  title: string;
-  detail: string;
-  steps: ToolRunStepView[];
+function ResultOutput({ label, copyLabel, text }: Readonly<{ label: string; copyLabel: string; text: string }>) {
+  const { copy, status } = useCopyFeedback();
+  const t = useLanguage();
+  return (
+    <div className={styles.executionOutput}>
+      <div className={styles.executionOutputHeader}>
+        <span className={styles.executionOutputLabel}>{label}</span>
+        <IconButton compact className={styles.executionCopy} label={copyLabel} tooltip={copyLabel} onPress={() => void copy(text)}>
+          {status === 'copied' ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+        </IconButton>
+      </div>
+      <pre className={styles.executionOutputText} dir="ltr" tabIndex={0}>{text}</pre>
+      <span className="sr-only" role="status">
+        {status === 'copied' ? t({ en: 'Copied', zh: '已复制' }) :
+          status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' }) : ''}
+      </span>
+    </div>
+  );
 }
 
 export function ExecutionPanel({ execution }: Readonly<{ execution: CodeExecution }>) {
   const t = useLanguage();
-  const { language, code, text } = execution;
+  const { language, code } = execution;
+  const output = executionOutput(execution);
+  const stdout = output.filter((item) => item.kind === 'stdout').map((item) => item.text).join('');
+  const stderr = output.filter((item) => item.kind === 'stderr').map((item) => item.text).join('');
+  const settled = output.filter((item) => item.kind === 'result' || item.kind === 'error');
   return (
-    <div className={styles.execution} data-execution-panel>
-      {code && (
-        <Suspense fallback={<pre data-typesetting className={styles.consoleText}>{code}</pre>}>
-          <CodeBlock language={language} code={code} showRun={false} />
-        </Suspense>
+    <div className={styles.executionStack} data-execution-panel>
+      {output.length > 0 && (
+        <div className={styles.executionOutputs}>
+          {stdout && <ResultOutput label={t({ en: 'Output', zh: '输出' })} copyLabel={t({ en: 'Copy output', zh: '复制输出' })} text={stdout} />}
+          {stderr && (
+            <div className={styles.executionOutput}>
+              <span className={styles.executionOutputLabel}>{t({ en: 'Diagnostics', zh: '诊断信息' })}</span>
+              <pre className={styles.executionOutputText} dir="ltr" tabIndex={0}>{stderr}</pre>
+            </div>
+          )}
+          {settled.map((item, index) =>
+            item.kind === 'error' ? (
+              <div className={styles.executionTraceback} key={`error:${index}`}>
+                <span className={styles.executionOutputLabel} data-tone="error">
+                  {t({ en: 'Error', zh: '错误' })}
+                </span>
+                <pre className={styles.executionTracebackText} dir="ltr" tabIndex={0}>
+                  {item.text}
+                </pre>
+              </div>
+            ) : (
+              <ResultOutput
+                key={`result:${index}`}
+                label={t({ en: 'Result', zh: '结果' })}
+                copyLabel={t({ en: 'Copy result', zh: '复制结果' })}
+                text={item.text}
+              />
+            ),
+          )}
+        </div>
       )}
-      {text && (
-        <div className={styles.console}>
-          <span className={styles.consoleLabel}>{t({ en: 'Output', zh: '输出' })}</span>
-          <pre className={styles.consoleText} dir="auto">
-            {text}
-          </pre>
+      {code && (
+        <div className={styles.executionCode}>
+          <Suspense fallback={<pre data-typesetting className={styles.consoleText}>{code}</pre>}>
+            <CodeBlock language={language} code={code} showRun={false} />
+          </Suspense>
         </div>
       )}
     </div>
   );
 }
 
-// Only load the highlighter when the reader inspects this execution. Keep
-// it mounted afterwards so horizontal scroll and word wrap survive closing.
-function ExecutionDisclosure({
-  execution,
+/** Mount heavy details on first inspection. Keeping the same disclosure
+ * across progress updates preserves focus, wrap settings and scroll position. */
+export function WorkDisclosure({
   nested = false,
+  defaultOpen = false,
+  label,
+  heading,
   children,
-}: Readonly<{ execution: CodeExecution; nested?: boolean; children: ReactNode }>) {
-  const [visited, setVisited] = useState(false);
+  ...attributes
+}: Readonly<{
+  nested?: boolean;
+  defaultOpen?: boolean;
+  label?: string;
+  heading: ReactNode;
+  children: ReactNode;
+  'data-tool-run-trace'?: boolean;
+  'data-tool-issues'?: boolean;
+  'data-turn-summary'?: boolean;
+  'data-turn-work'?: boolean;
+}>) {
+  const [manual, setManual] = useState<boolean>();
+  const open = manual ?? defaultOpen;
   return (
     <TraceCollapsible
+      {...attributes}
       className={nested ? styles.stepDisclosure : styles.runTrace}
-      data-tool-run-trace={nested ? undefined : true}
-      onOpenChange={(open) => {
-        if (open) setVisited(true);
-      }}
+      open={open}
+      onOpenChange={setManual}
     >
-      <TraceCollapsibleTrigger className={nested ? styles.stepTrigger : styles.runTrigger}>
-        {children}
+      <TraceCollapsibleTrigger
+        aria-label={label}
+        className={nested ? styles.stepTrigger : styles.runTrigger}
+        data-turn-disclosure-button={!nested || undefined}
+      >
+        {heading}
       </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent className={styles.executionDetail}>
-        {visited && <ExecutionPanel execution={execution} />}
+      <TraceCollapsibleContent className={nested ? styles.executionDetail : styles.stepList}>
+        {(open || manual !== undefined) && children}
       </TraceCollapsibleContent>
     </TraceCollapsible>
   );
 }
 
-function RunStep({ step }: Readonly<{ step: ToolRunStepView }>) {
-  const StepIcon = step.Icon;
-  const title = (
-    <span className={styles.runStepTitle}>
-      <bdi>{step.title}</bdi>
-      {step.meta && <span className={styles.runStepMeta}>{step.meta}</span>}
-    </span>
-  );
-  return (
-    <li className={styles.runStep}>
-      <span className={styles.runStepIcon} aria-hidden>
-        <StepIcon size={16} />
-      </span>
-      {step.execution ? (
-        <ExecutionDisclosure execution={step.execution} nested>
-          {title}
-        </ExecutionDisclosure>
-      ) : (
-        <span className={styles.runStepText}>
-          {title}
-          {step.target && (
-            <span className={styles.runStepTarget} dir="auto">
-              {step.target}
-            </span>
-          )}
-        </span>
-      )}
-    </li>
-  );
-}
-
-/** One summary for adjacent calls. Inspecting the steps keeps code folded
- * until the reader chooses the corresponding execution. */
-export function ToolRunTrace({ run, fileId }: Readonly<{ run: ToolRunView; fileId?: unknown }>) {
-  const t = useLanguage();
-  const viewed = useViewedImage(fileId);
-  const [broken, setBroken] = useState(false);
-  const lead = run.steps[0];
-  if (!lead) return null;
-  const mixed = run.steps.some((step) => step.Icon !== lead.Icon);
-  const LeadIcon = viewed ? PhotosIcon : mixed ? StackIcon : lead.Icon;
-  const title = viewed ? t({ en: 'Viewed 1 image', zh: '已查看 1 张图像' }) : run.title;
+export function ToolRunTrace({
+  title,
+  detail,
+  icon,
+  liveId,
+  thought,
+  hasIssues = false,
+  defaultOpen,
+  children,
+}: Readonly<{
+  title: string;
+  detail: string;
+  icon?: ReactNode;
+  liveId?: string;
+  thought: boolean;
+  hasIssues?: boolean;
+  defaultOpen?: boolean;
+  children?: ReactNode;
+}>) {
   const line = (
-    <TraceLine className={styles.runHeader}>
-      <TraceIcon className={styles.runIcon}>
-        <LeadIcon size={18} />
-      </TraceIcon>
-      <TraceTitle className={styles.runTitle}>
-        <bdi title={title}>{title}</bdi>
+    <TraceLine className={styles.runHeader} role={liveId ? 'status' : undefined}>
+      {icon}
+      <TraceTitle className={styles.runTitle} data-activity-id={liveId}>
+        <bdi>{title}</bdi>
       </TraceTitle>
-      {run.detail && <TraceDescription className={styles.runDetail}>{run.detail}</TraceDescription>}
+      {detail && <TraceDescription className={styles.runDetail}>{detail}</TraceDescription>}
     </TraceLine>
   );
-  if (run.steps.length === 1 && lead.execution) {
-    return <ExecutionDisclosure execution={lead.execution}>{line}</ExecutionDisclosure>;
-  }
-  if (!viewed && run.steps.length === 1 && !lead.target) {
+  const attributes = {
+    'data-turn-work': true,
+    'data-tool-issues': hasIssues || undefined,
+    'data-turn-summary': thought || undefined,
+    'data-tool-run-trace': (!thought && !liveId) || undefined,
+  };
+  if (!children) {
     return (
-      <Trace className={styles.runTrace} data-tool-run-trace>
+      <Trace className={styles.runTrace} {...attributes}>
         {line}
       </Trace>
     );
   }
-  if (viewed) {
-    const { image, open } = viewed;
-    return (
-      <TraceCollapsible defaultOpen className={styles.runTrace} data-tool-run-trace>
-        <TraceCollapsibleTrigger className={styles.runTrigger}>{line}</TraceCollapsibleTrigger>
-        <TraceCollapsibleContent className={styles.imageDetail}>
-          <button
-            type="button"
-            className={styles.thumbnail}
-            aria-label={t({ en: 'Preview ' + image.name, zh: '预览 ' + image.name })}
-            onClick={(event) => open(event.currentTarget)}
-          >
-            {broken ? (
-              image.name
-            ) : (
-              <img
-                src={image.src}
-                alt={image.name}
-                loading="lazy"
-                onError={() => setBroken(true)}
-              />
-            )}
-          </button>
-        </TraceCollapsibleContent>
-      </TraceCollapsible>
-    );
-  }
   return (
-    <TraceCollapsible className={styles.runTrace} data-tool-run-trace>
-      <TraceCollapsibleTrigger className={styles.runTrigger}>{line}</TraceCollapsibleTrigger>
-      {run.steps.length === 1 ? (
-        <TraceCollapsibleContent className={styles.targetDetail}>
-          <bdi>{lead.target}</bdi>
-        </TraceCollapsibleContent>
-      ) : (
-        <TraceCollapsibleContent className={styles.stepList}>
-          <ol className={styles.runContent}>
-            {run.steps.map((step) => (
-              <RunStep key={step.id} step={step} />
-            ))}
-          </ol>
-        </TraceCollapsibleContent>
-      )}
-    </TraceCollapsible>
+    <WorkDisclosure
+      {...attributes}
+      label={liveId ? [title, detail].filter(Boolean).join(' ') : undefined}
+      heading={line}
+      defaultOpen={defaultOpen}
+    >
+      {children}
+    </WorkDisclosure>
   );
 }

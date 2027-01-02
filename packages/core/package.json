@@ -115,6 +115,10 @@
       "types": "./src/thinkModel.ts",
       "import": "./src/thinkModel.ts"
     },
+    "./thinkingModel": {
+      "types": "./src/thinkingModel.ts",
+      "import": "./src/thinkingModel.ts"
+    },
     "./streamPlayer": {
       "types": "./src/streamPlayer.ts",
       "import": "./src/streamPlayer.ts"

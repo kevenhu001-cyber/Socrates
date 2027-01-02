@@ -49,6 +49,8 @@ import {
   FINAL_OUTPUT_CONSTRAINTS_MARKER,
   REASONING_EFFORT_MARKER,
   HIGH_EFFORT_OUTPUT_RULE,
+  MEDIUM_EFFORT_OUTPUT_RULE,
+  LOW_EFFORT_OUTPUT_RULE,
   injectUserContext,
   appendFinalOutputConstraints,
 } from '../src/lib/chatPolicy.js';
@@ -478,13 +480,38 @@ describe('refreshServerPrompt', () => {
 
     assert.match(HIGH_EFFORT_OUTPUT_RULE, /stop once the result is stable/i);
     assert.match(HIGH_EFFORT_OUTPUT_RULE, /a clear result on a routine question is enough/i);
+    assert.match(HIGH_EFFORT_OUTPUT_RULE, /check assumptions/i);
 
-    const low = refreshServerPrompt(high, { reasoningEffort: 'low' });
-    assert.equal(low.includes(REASONING_EFFORT_MARKER), false);
-    assert.ok(low.includes(FINAL_OUTPUT_CONSTRAINTS_MARKER));
+    const none = refreshServerPrompt(high, { reasoningEffort: 'none' });
+    assert.equal(none.includes(REASONING_EFFORT_MARKER), false);
+    assert.ok(none.includes(FINAL_OUTPUT_CONSTRAINTS_MARKER));
     /* Removing the block must not stack blank lines where it used to sit. */
-    const boundary = low.indexOf(FINAL_OUTPUT_CONSTRAINTS_MARKER);
-    assert.doesNotMatch(low.slice(Math.max(0, boundary - 200), boundary), /\n{4}/);
+    const boundary = none.indexOf(FINAL_OUTPUT_CONSTRAINTS_MARKER);
+    assert.doesNotMatch(none.slice(Math.max(0, boundary - 200), boundary), /\n{4}/);
+  });
+
+  test('every deliberate effort level states its own rule', () => {
+    const frozen = assemble([{ role: 'system', content: '[User custom instructions]\nBe brief.' }]);
+    /* Low and medium are real picks, so each carries its own posture —
+       the prompt rule is the only effort lever on models whose wire
+       ignores the field. */
+    const low = refreshServerPrompt(frozen, { reasoningEffort: 'low' });
+    assert.ok(low.includes(REASONING_EFFORT_MARKER));
+    assert.ok(low.includes(LOW_EFFORT_OUTPUT_RULE));
+    assert.match(LOW_EFFORT_OUTPUT_RULE, /deliberation minimal/i);
+
+    const medium = refreshServerPrompt(frozen, { reasoningEffort: 'medium' });
+    assert.ok(medium.includes(MEDIUM_EFFORT_OUTPUT_RULE));
+    assert.match(MEDIUM_EFFORT_OUTPUT_RULE, /match the depth of reasoning to the problem/i);
+
+    /* Switching levels replaces the rule rather than stacking it. */
+    const raised = refreshServerPrompt(low, { reasoningEffort: 'high' });
+    assert.ok(raised.includes(HIGH_EFFORT_OUTPUT_RULE));
+    assert.equal(raised.includes(LOW_EFFORT_OUTPUT_RULE), false);
+    assert.equal(
+      raised.indexOf(REASONING_EFFORT_MARKER),
+      raised.lastIndexOf(REASONING_EFFORT_MARKER),
+    );
   });
 });
 
@@ -524,8 +551,10 @@ describe('appendFinalOutputConstraints', () => {
 
   test('keeps raw tool errors out of the answer body while disclosing material limitations', () => {
     const out = appendFinalOutputConstraints([{ role: 'system', content: 'base' }]);
-    assert.match(out[0].content, /keep raw errors in the tool card/);
-    assert.match(out[0].content, /distinguish completed work from what remains uncertain/);
+    assert.match(out[0].content, /keep raw errors in the tool card/i);
+    assert.match(out[0].content, /say what remains unverified/i);
+    assert.match(out[0].content, /do not infer absence from a failed lookup/i);
+    assert.match(out[0].content, /if blocked, explain the impact and next useful step/i);
   });
 
   test('creates a system message when none exists', () => {
@@ -879,14 +908,16 @@ describe('transformMessagesForModel', () => {
 describe('appendNativeToolContract', () => {
   test('derives the available names and rejects legacy argument wrappers', () => {
     const out = appendNativeToolContract(
-      appendFinalOutputConstraints([{ role: 'system', content: 'base' }]),
+      appendFinalOutputConstraints([{ role: 'system', content: SERVER_SYSTEM_POLICY }]),
       ['web_search', 'render_intelligent_ui', 'web_search'],
     );
     assert.match(out[0].content, /exactly: `web_search`, `render_intelligent_ui`/);
-    assert.match(out[0].content, /one argument object matching the supplied schema exactly/);
-    assert.match(out[0].content, /types, arrays and nesting/);
-    assert.match(out[0].content, /Omit extra wrappers/);
-    assert.match(out[0].content, /Never emit a legacy text marker/);
+    assert.match(out[0].content, /one schema-valid argument object/i);
+    assert.match(out[0].content, /types, arrays, nesting and required fields/);
+    // The core policy owns the one-object/schema and extra-field restrictions.
+    assert.match(out[0].content, /ONE valid JSON object matching that tool's schema/);
+    assert.match(out[0].content, /omit fields the schema does not use/i);
+    assert.match(out[0].content, /Never emit legacy text markers/);
     assert.match(out[0].content, /Reassess outstanding deliverables after every tool result/);
     assert.match(out[0].content, /Treat tool errors as internal feedback/);
     assert.ok(
@@ -1013,9 +1044,9 @@ describe('appendToolRoutingHints', () => {
       [{ role: 'system', content: 'base' }],
       ['render_intelligent_ui'],
     );
-    assert.match(out[0].content, /Use `render_intelligent_ui` for requested charts, diagrams/);
-    assert.match(out[0].content, /Add one focused visual on your own/);
-    assert.match(out[0].content, /Prefer native nodes to OpenUI/);
+    assert.match(out[0].content, /Rendering a visual is part of writing the answer/);
+    assert.match(out[0].content, /Use `render_intelligent_ui` proactively/);
+    assert.match(out[0].content, /Prefer native nodes:/);
     assert.match(out[0].content, /categories \+ series/);
     assert.doesNotMatch(out[0].content, /"template":"bar"/);
     assert.doesNotMatch(out[0].content, /declare \$step = 0|Table\(columns, rows, caption, true\)/);

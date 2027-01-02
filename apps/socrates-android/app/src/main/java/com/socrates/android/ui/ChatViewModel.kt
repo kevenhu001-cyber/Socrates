@@ -741,6 +741,40 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Read the real account-scoped catalog only when the picker is opened.
+     * A response from an old account/draft cannot populate or mutate a new one. */
+    internal suspend fun loadComposerConnectors(draftKey: String): ComposerConnectorCatalog {
+        val owner = accountEpoch
+        val before = _state.value
+        check(before.loggedIn && api.isLoggedIn && before.composerDraft.key == draftKey) { "请先登录并重新打开应用列表。" }
+        val catalog = withContext(Dispatchers.IO) {
+            ComposerConnectorContext.catalog(api.requestResource("GET", "project-connectors"))
+        }
+        val current = _state.value
+        check(accountEpoch == owner && current.loggedIn && current.composerDraft.key == draftKey) { "对话已切换，请重新打开应用列表。" }
+        return catalog
+    }
+
+    private fun changeComposerConnectors(draftKey: String, change: (List<ComposerConnector>) -> List<ComposerConnector>): Boolean {
+        while (true) {
+            val current = _state.value
+            if (!current.loggedIn || !api.isLoggedIn || current.busy || current.composerDraft.key != draftKey) return false
+            val changed = change(current.composerDraft.connectors)
+            if (changed == current.composerDraft.connectors) return false
+            val next = current.copy(composerDraft = current.composerDraft.copy(connectors = changed))
+            if (_state.compareAndSet(current, next)) return true
+        }
+    }
+
+    internal fun toggleComposerConnector(draftKey: String, app: ComposerConnector): Boolean =
+        changeComposerConnectors(draftKey) { ComposerConnectorContext.toggle(it, app) }
+
+    internal fun replaceComposerConnector(draftKey: String, previousId: String, app: ComposerConnector): Boolean =
+        changeComposerConnectors(draftKey) { ComposerConnectorContext.replace(it, previousId, app) }
+
+    internal fun removeComposerConnector(draftKey: String, id: String): Boolean =
+        changeComposerConnectors(draftKey) { ComposerConnectorContext.remove(it, id) }
+
     fun updateProjectAssignment(moved: ChatSession) {
         val project = moved.wire?.opt("projectId") ?: return
         _state.update { ui ->
@@ -820,11 +854,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (ChatMessageQueue.normalize(text).isEmpty()) return false
         while (true) {
             val ui = _state.value
-            val queued = try { ChatMessageQueue.enqueue(ui.queuedMessages, text) }
+            if (!ui.loggedIn || ui.busy || ui.composerDraft.key != snapshot.composerDraft.key) return false
+            val queued = try { ChatMessageQueue.enqueue(ui.queuedMessages, text, ui.composerDraft.connectors) }
             catch (e: IllegalArgumentException) { error(e.message ?: "无法排队消息。"); return false }
             val next = ui.copy(
                 queuedMessages = queued,
                 queuedMessagesPaused = if (ui.queuedMessages.isEmpty()) false else ui.queuedMessagesPaused,
+                composerDraft = ui.composerDraft.copy(connectors = emptyList()),
             )
             if (_state.compareAndSet(ui, next)) {
                 removeComposerDraft(ui)
@@ -839,9 +875,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             if (ui.streaming || ui.busy || ui.queuedMessagesPaused) return
             val next = ChatMessageQueue.nextDispatchable(ui.queuedMessages, ui.editingQueuedMessageId) ?: return
             if (!_state.compareAndSet(ui, ui.copy(queuedMessages = ChatMessageQueue.remove(ui.queuedMessages, next.id)))) continue
-            if (!sendInternal(next.text, consumeComposer = false)) {
+            val owner = accountEpoch
+            if (!sendInternal(next.text, consumeComposer = false, queuedConnectors = next.connectors,
+                    expectedDraftKey = ui.composerDraft.key)) {
                 _state.update { current ->
-                    if (current.queuedMessages.any { it.id == next.id }) current
+                    if (owner != accountEpoch || current.composerDraft.key != ui.composerDraft.key ||
+                        current.queuedMessages.any { it.id == next.id }) current
                     else current.copy(queuedMessages = listOf(next) + current.queuedMessages)
                 }
             }
@@ -882,9 +921,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         dispatchQueuedMessage()
     }
 
-    private fun sendInternal(text: String, replay: ChatMessage? = null, consumeComposer: Boolean = true): Boolean {
+    private fun sendInternal(text: String, replay: ChatMessage? = null, consumeComposer: Boolean = true,
+        queuedConnectors: List<ComposerConnector> = emptyList(), expectedDraftKey: String? = null): Boolean {
         val snapshot = _state.value
+        if (expectedDraftKey != null && snapshot.composerDraft.key != expectedDraftKey) return false
         val composerAttachments = if (consumeComposer) snapshot.attachments else emptyList()
+        // Capture selected apps before any asynchronous save/stream step, including
+        // queue replay. A fresh selection made during a running turn cannot leak in.
+        val turnConnectors = when {
+            replay != null -> emptyList()
+            consumeComposer -> snapshot.composerDraft.connectors.toList()
+            else -> queuedConnectors.toList()
+        }
         val replayHasAttachments = replay?.let {
             it.imageDataUrl != null || (it.wire?.optJSONArray("attachments")?.length() ?: 0) > 0
         } == true
@@ -908,7 +956,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         activeClientTurnId = if (ephemeral) null else clientTurnId
         activeTurnSessionId = if (ephemeral) null else session.id
         if (replay == null && consumeComposer) removeComposerDraft(snapshot)
-        _state.update { it.copy(current = session, messages = session.messages + assistant, attachments = if (replay == null && consumeComposer) emptyList() else snapshot.attachments, streaming = true, activity = "正在思考", freshUserMessageId = user.id) }
+        _state.update { ui -> ui.copy(current = session, messages = session.messages + assistant,
+            attachments = if (replay == null && consumeComposer) emptyList() else snapshot.attachments,
+            composerDraft = if (replay == null && consumeComposer && ui.composerDraft.key == snapshot.composerDraft.key)
+                ui.composerDraft.copy(connectors = emptyList()) else ui.composerDraft,
+            streaming = true, activity = "正在思考", freshUserMessageId = user.id) }
         turnJob = viewModelScope.launch {
             var failure: Throwable? = null
             var sessionSaved = false
@@ -961,8 +1013,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 .put("input", JSONObject().put("text", user.content)))
                         }
                         val baseSystemPrompt = if (session.mode == "tutor") LearningModels.tutorSystemPrompt(session)
-                            else ChatModePresets.systemPrompt(_state.value.composerDirective)
+                            else ChatModePresets.systemPrompt(snapshot.composerDirective)
                         baseSystemPrompt?.let { put("_systemPrompt", it) }
+                        ComposerConnectorContext.instruction(turnConnectors)?.let { put("_connectorContext", it) }
                         AndroidWidgetContext.instruction().takeIf { it.isNotBlank() }?.let { put("_widgetContext", it) }
                     }
                     if (!stopped && turnEpoch == epoch) api.streamChat(if (ephemeral) null else session.id, session.messages,

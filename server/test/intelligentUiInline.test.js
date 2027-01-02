@@ -188,3 +188,100 @@ test('follow_up without text is rejected', async () => {
   });
   assert.equal(validation.ok, false);
 });
+
+test('partial lines patch in place and a complete image starts before its newline', () => {
+  const events = [];
+  const ctl = createTurnEventController((event) => events.push(event), 'turn-live');
+  let body = '';
+  const queries = [];
+  const scan = createInlineUiFenceScanner({
+    onOpen: (offset) => ctl.inlineUiOpen('live', offset),
+    onBody: (chunk) => {
+      body += chunk;
+      ctl.inlineUiBody('live', body, (node) => queries.push(node.photoQuery));
+    },
+    onClose: (explicit) => ctl.inlineUiClose('live', explicit),
+  });
+  scan.push('```sui\r\n<panel title="Examples">\r\n<text>第一步');
+  assert.equal(events[0].textOffset, 0);
+  const first = events.at(-1).node;
+  assert.equal(first.text, '第一步');
+  scan.push('，先对比两张图</text>');
+  assert.equal(events.at(-1).nodeId, first.id);
+  assert.equal(events.at(-1).props.text, '第一步，先对比两张图');
+  scan.push('\r\n<image query="bagels"/');
+  assert.deepEqual(queries, []);
+  scan.push('>');
+  assert.deepEqual(queries, ['bagels']);
+  for (const c of '\r\n</panel>\r\n  ```` \r\n') scan.push(c);
+  scan.flush();
+  assert.deepEqual(queries, ['bagels']);
+  assert.equal(events.at(-1).type, 'ui.commit');
+  assert.equal(events.at(-1).nodes[1].id, first.id);
+  assert.equal(events.at(-1).nodes[2].photoDone, true);
+});
+
+test('Markdown examples cannot start UI or image lookups, offsets include CRLF and emoji', () => {
+  const example =
+    '🍞\r\n````markdown\r\n```sui\n<image query="bread"/>\n```\n````\n' +
+    '  ~~~text\n```sui\n```\n ~~~\n';
+  const { events, sink } = recorder();
+  const scan = createInlineUiFenceScanner(sink);
+  for (const c of example + '```socrates-ui\r\n<text>OK</text>\r\n```') scan.push(c);
+  scan.flush();
+  assert.deepEqual(
+    events.filter(([kind]) => kind === 'open'),
+    [['open', example.length]],
+  );
+  assert.equal(
+    events
+      .filter(([kind]) => kind === 'body')
+      .map(([, chunk]) => chunk)
+      .join(''),
+    '<text>OK</text>\r\n',
+  );
+  assert.deepEqual(events.at(-1), ['close']);
+});
+
+test('deferred JSON snapshots use the complete body at commit and retain inline origin on replay', async () => {
+  const { normalizeTurnRuntime, reduceTurnEvent } =
+    await import('../../packages/core/src/turnRuntime.js');
+  const events = [];
+  const ctl = createTurnEventController((event) => events.push(event), 'turn-json');
+  const body = JSON.stringify({ version: 1, nodes: [{ id: 'one', type: 'text', text: 'hi' }] });
+  ctl.inlineUiOpen('json', 0);
+  for (let i = 1; i <= body.length; i++) ctl.inlineUiBody('json', body.slice(0, i));
+  ctl.inlineUiClose('json', true);
+  const saved = normalizeTurnRuntime(events.reduce(reduceTurnEvent, null));
+  assert.equal(saved.uiSurfaces[0].origin, 'inline');
+  assert.equal(saved.uiSurfaces[0].nodes[0].text, 'hi');
+});
+
+test('a failed photo merge retains completed hits and settles the others for replay', async () => {
+  const events = [];
+  const ctl = createTurnEventController((event) => events.push(event), 'turn-photo-error');
+  ctl.inlineUiOpen('photos', 0);
+  let done;
+  ctl.inlineUiBody(
+    'photos',
+    '<panel>\n<image query="bread"/>\n<image query="milk"/>\n</panel>\n',
+    (node, patch) => {
+      if (node.photoQuery === 'bread') done = patch;
+    },
+  );
+  const result = ctl.inlineUiClose('photos', true, async () => {
+    throw new Error('unavailable');
+  });
+  const images = [
+    {
+      src: '/api/v2/intelligent-ui/image?url=bread',
+      alt: 'Bread',
+      sourceUrl: 'https://example.org',
+    },
+  ];
+  done(images);
+  const nodes = await result.pending;
+  assert.equal(events.at(-1).type, 'ui.commit');
+  assert.deepEqual(nodes[1].images, images);
+  assert.ok(nodes[1].photoDone && nodes[2].photoDone);
+});

@@ -2,10 +2,30 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   completedActivitySummary,
+  generateReasoningSummary,
   normalizeSummary,
   generateTurnSummary,
   TURN_SUMMARY_SYSTEM_PROMPT,
 } from '../src/services/turnSummary.js';
+
+test('public answer compression stops waiting even when the client ignores abort', async () => {
+  const keepAlive = setTimeout(() => {}, 500);
+  try {
+    let signal;
+    const result = await generateReasoningSummary('Answer', {
+      systemPrompt: 'Summarize',
+      timeoutMs: 15,
+      complete: (_, requestSignal) => {
+        signal = requestSignal;
+        return new Promise(() => {});
+      },
+    });
+    assert.equal(result, null);
+    assert.equal(signal.aborted, true);
+  } finally {
+    clearTimeout(keepAlive);
+  }
+});
 
 test('completed activity skips ordinary answers and reports observed reasoning only', () => {
   assert.equal(
@@ -20,6 +40,13 @@ test('completed activity skips ordinary answers and reports observed reasoning o
     completedActivitySummary({ question: '比较这些资料', toolCalls: [], hasReasoning: true }),
     '已完成分析',
   );
+});
+
+test('artifact-only turns get a concrete description even without reasoning', () => {
+  const base = { question: '展示', toolCalls: [], hasReasoning: false };
+  assert.equal(completedActivitySummary({ ...base, answer: '```js\nfn()\n```' }), '已生成代码块');
+  assert.equal(completedActivitySummary({ ...base, answer: '$$x = 2$$' }), '已列出公式');
+  assert.equal(completedActivitySummary({ ...base, hasSurface: true }), '已生成交互视图');
 });
 
 test('completed activity includes failed operations instead of claiming success', () => {

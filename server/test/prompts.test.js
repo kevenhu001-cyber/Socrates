@@ -1,6 +1,7 @@
 // @ts-check
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { appendFinalOutputConstraints } from '../src/lib/chatPolicy.js';
 
 import {
   _clearPromptCacheForTests,
@@ -87,7 +88,11 @@ describe('production prompt contracts', () => {
     assert.match(search, /current, recent or changeable facts/i);
     assert.match(search, /Do not browse for stable concepts/i);
     assert.match(visual, /do not wait for the user to ask/i);
-    assert.match(visual, /Honor text-only requests/i);
+    // The restraint is owned by the final response policy, not repeated in
+    // the optional visual tool appendix. Check the assembled system prompt.
+    const composed = appendFinalOutputConstraints([{ role: 'system', content: visual }]);
+    assert.match(composed[0].content, /Honor text-only requests/i);
+    assert.match(composed[0].content, /Follow explicit requests for language/);
     assert.match(discovery, /before asking the user to paste or export/i);
     assert.match(discovery, /read-only tools proactively/i);
     assert.match(discovery, /write or mutation tools only/i);

@@ -1,44 +1,81 @@
 /* One field owns the editor and actions in both inline and stacked layouts. */
 
 .composer {
-  --composer-actions: auto minmax(0, 1fr) auto auto auto;
+  --text-base: 1rem;
+  --text-sm: 0.875rem;
+  --composer-actions: auto minmax(0, 1fr) auto auto;
   position: relative;
   display: grid;
   grid-template-columns: var(--composer-actions);
-  grid-template-areas: 'input input input input input' 'add model context options send';
+  grid-template-areas: 'input input input input' 'add model options send';
   align-items: center;
-  gap: 0.5rem 0.25rem;
+  gap: 0.375rem 0.25rem;
   width: 100%;
   min-width: 0;
   min-height: 52px;
-  padding: calc(0.5rem - 1px);
-  border: 1px solid var(--border);
-  border-radius: 26px;
-  background: var(--field-background);
-  box-shadow: var(--field-shadow);
+  padding: 0.5rem 0.625rem;
+  border: 0;
+  border-radius: var(--sc-composer-radius);
+  background: var(--sc-composer-bg);
+  box-shadow: var(--sc-composer-edge);
+  transition:
+    border-radius var(--sc-composer-morph-duration) var(--sc-composer-morph-ease),
+    background-color var(--sc-motion-base) var(--ease-out),
+    box-shadow var(--sc-composer-morph-duration) var(--sc-composer-morph-ease);
 }
 
-[data-theme='dark'] .composer {
-  background: color-mix(in srgb, var(--field-background) 65%, var(--background));
-  box-shadow: none;
+/* Browsers without named view transitions still get a height morph when the
+   composer expands to the focus card. Chromium uses the named-element view
+   transition instead, so a CSS transition here would race its snapshots. */
+@supports not (view-transition-name: none) {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    .composer {
+      interpolate-size: allow-keywords;
+      transition:
+        border-radius var(--sc-composer-morph-duration) var(--sc-composer-morph-ease),
+        background-color var(--sc-motion-base) var(--ease-out),
+        box-shadow var(--sc-composer-morph-duration) var(--sc-composer-morph-ease),
+        height var(--sc-motion-slow) var(--ease-out-fluid);
+    }
+  }
 }
 
-/* Textareas match :focus-visible even when clicked. Keep the keyboard
-   outline on the editor's outer surface without moving the controls. */
-.composer:not([data-pointer-focus]):has(textarea:focus-visible) {
-  border-color: var(--focus);
-  outline: 1px solid var(--focus);
+.composer:focus-within {
+  box-shadow: var(--sc-composer-edge-focus);
 }
 
-.composer:has(.attachmentList:not(:empty)) {
+/* The material is localized to the existing composer shell. Unsupported
+   engines and reduced-transparency preferences keep its solid tonal surface. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+    .composer {
+      background: var(--sc-composer-sheen), var(--sc-composer-glass-bg);
+      -webkit-backdrop-filter: var(--sc-composer-blur);
+      backdrop-filter: var(--sc-composer-blur);
+    }
+  }
+}
+
+.composer:has(> [data-composer-attachments]) {
   grid-template-areas:
-    'files files files files files'
-    'input input input input input'
-    'add model context options send';
+    'files files files files'
+    'input input input input'
+    'add model options send';
 }
 
-.composer[data-morphing] {
-  overflow: hidden;
+.composer:has(.composerContext:not(:empty)) {
+  grid-template-areas:
+    'context context context context'
+    'input input input input'
+    'add model options send';
+}
+
+.composer:has(> [data-composer-attachments]):has(.composerContext:not(:empty)) {
+  grid-template-areas:
+    'files files files files'
+    'context context context context'
+    'input input input input'
+    'add model options send';
 }
 
 .composer[data-dragging] {
@@ -71,19 +108,28 @@
   background: transparent;
   color: var(--foreground);
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--text-base);
   line-height: 1.625rem;
   text-indent: var(--composer-directive-indent, 0px);
   white-space: pre-wrap;
 }
 
 .input textarea::placeholder {
-  /* Reference keeps the hint at half ink. */
-  color: color-mix(in srgb, var(--foreground) 50%, transparent);
+  /* The semantic placeholder retains contrast on either glass tone. */
+  color: var(--field-placeholder);
 }
 
 .input textarea:focus-visible {
   outline: none;
+}
+
+/* A picked mode slides the draft aside instead of jumping it. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .input textarea {
+    transition:
+      height var(--sc-motion-fast) var(--ease-out-fluid),
+      text-indent var(--sc-motion-base) var(--ease-out-fluid);
+  }
 }
 
 .addControl {
@@ -100,62 +146,92 @@
   align-self: center;
 }
 
-.composer[data-layout='stacked'] .composerModel {
-  justify-content: flex-end;
+.composer .composerModel {
+  justify-content: flex-start;
   margin-inline-start: 0;
 }
 
-@media (max-width: 47.999em) {
-  .composer .composerModel {
-    justify-content: flex-end;
-    margin-inline-start: 0;
-  }
-}
-
-/* Idle composer controls sit two steps under the ink and rise on use. */
+/* Calm high-contrast glyphs unified across home and active conversations. */
 .composer :is(.composerIconButton, .dictationButton) {
-  color: var(--sc-text-tertiary);
-  border-radius: 9999px;
-  inline-size: 2.25rem;
-  min-inline-size: 2.25rem;
-  block-size: 2.25rem;
-  min-block-size: 2.25rem;
+  --button-fg: color-mix(in srgb, var(--foreground) 84%, transparent);
+  transition:
+    background-color var(--sc-motion-fast) var(--ease-out),
+    color var(--sc-motion-fast) var(--ease-out),
+    transform 120ms var(--sc-composer-morph-ease);
 }
 
-/* The reference rail uses 20px glyphs inside its 36px controls. */
+/* The reference rail uses 20px glyphs inside its 36px visual controls. */
 .composer :is(.composerIconButton, .dictationButton, .sendButton) > svg {
   width: 20px;
   height: 20px;
 }
 
-.composer :is(.composerIconButton, .dictationButton):is(:hover, :focus-visible) {
-  /* Reference hover: a 10% ink wash while the glyph keeps its rest tone. */
-  color: var(--sc-text-tertiary);
+.composer :is(.composerIconButton, .dictationButton):focus-visible {
   background-color: var(--fill-hover);
-  --button-bg-hover: var(--fill-hover);
-  --button-fg: var(--sc-text-tertiary);
+  --button-fg: var(--foreground);
 }
 
 .composer .composerIconButton[aria-expanded='true'] {
   background-color: var(--default);
   color: var(--foreground);
+  --button-fg: var(--foreground);
 }
 
 .composer .composerIconButton:is(:active, [data-pressed='true']) {
   transform: none;
 }
 
-.composer .sendButton {
-  inline-size: 2.25rem;
-  min-inline-size: 2.25rem;
-  block-size: 2.25rem;
-  min-block-size: 2.25rem;
-  border-radius: 999px;
+.composer .composerIconButton:is(:active, [data-pressed='true']) > svg {
+  transform: scale(0.92);
 }
 
-.composer .sendButton:disabled {
-  opacity: 0.35;
+.composer .composerIconButton > svg {
+  transition: transform 120ms var(--sc-composer-morph-ease);
 }
+
+/* A 44px transparent touch border must not acquire a second circular
+   elevation ring around the 36px visual action. Keep real keyboard focus. */
+.composer :is(.sendButton, .voiceModeButton):not(:focus-visible, [data-focus-visible='true']) {
+  box-shadow: none;
+}
+
+.composer .sendButton {
+  inline-size: var(--sc-command-height);
+  block-size: var(--sc-command-height);
+  padding: 2px;
+  --button-bg: var(--foreground);
+  --button-fg: var(--background);
+  transition:
+    background-color var(--sc-motion-fast) var(--ease-out),
+    color var(--sc-motion-fast) var(--ease-out),
+    transform 120ms var(--sc-composer-morph-ease);
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* No delay and the final frame matches the natural state, so a fill would
+     only strand finished animations on the timeline: every morph would keep
+     accumulating them and the composer would never report a settled frame.
+     The tools trigger joins when it wears a picked mode's glyph, which
+     replaces the plus on the same frame. */
+  .composer
+    :is(
+      .sendButton,
+      [data-dictation-trigger],
+      .composerExpand,
+      .composerIconButton[data-active-mode]
+    )
+    > svg {
+    animation: composer-action-in var(--sc-motion-base) var(--ease-out-fluid);
+  }
+}
+
+@keyframes composer-action-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
 
 .composer[data-draft]:not([data-voice]) [data-dictation-trigger] {
   display: none;
@@ -163,7 +239,7 @@
 
 .composer[data-can-expand] .input {
   padding-inline-start: 0.625rem;
-  padding-inline-end: 2.5rem;
+  padding-inline-end: 3rem;
   max-height: 13rem;
   overflow-y: auto;
 }
@@ -179,8 +255,11 @@
   align-items: stretch;
 }
 
-.composer[data-expanded]:has(.attachmentList:not(:empty)) {
+.composer[data-expanded]:is(:has(> [data-composer-attachments]), :has(.composerContext:not(:empty))) {
   grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.composer[data-expanded]:has(> [data-composer-attachments]):has(.composerContext:not(:empty)) {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
 
 .composer[data-expanded] .input {
@@ -190,29 +269,23 @@
 }
 
 @media (min-width: 48em) {
-  .composer:not([data-layout='stacked'], [data-voice]) {
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
-    grid-template-areas: 'add input context model options send';
-  }
-
-  .composer:not([data-layout='stacked']) .input {
-    align-self: center;
-    min-height: 0;
-    padding-block: 0;
-    padding-inline: 0.25rem;
-  }
-
   .composer[data-expanded]:not([data-voice]) {
     height: min(48rem, calc(100dvh - 11.25rem));
   }
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
-  .composer :is(.composerIconButton, .dictationButton, .sendButton, .composerExpand) {
+  /* Keep 44px accessible hit areas with 36px visual circles across every composer. */
+  .composer :is(.sendButton, .composerExpand, .composerIconButton, .dictationButton, .voiceModeButton) {
     inline-size: var(--sc-control-touch);
     min-inline-size: var(--sc-control-touch);
     block-size: var(--sc-control-touch);
     min-block-size: var(--sc-control-touch);
+    border: 4px solid transparent;
+    background-clip: padding-box;
+  }
+  .composer :is(.sendButton, .voiceModeButton) {
+    padding: 2px;
   }
   .composer .composerModelTrigger,
   .composerModelTrigger .composerModelText {
@@ -221,32 +294,63 @@
 }
 
 @media (max-width: 47.999em) {
-  /* The phone home screen has no model selector in its header. Keep the
-     effort picker in the action row, including while typing the first line. */
-  .composer:not([data-layout='stacked'], [data-voice]) {
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'input input input input'
-      'add model options send';
-    align-items: center;
-    gap: 0 4px;
-    min-height: 127px;
+  /* Mobile composer uses the conversation benchmark 2-row frosted card:
+     writing line on top, '+' + left-aligned model + mic/send below. */
+  .composer {
+    border-radius: var(--sc-composer-radius-card);
   }
 
-  .composer:not([data-layout='stacked'], [data-voice]) .input {
+  .composer:not([data-voice]) {
+    align-items: center;
+    gap: 0.25rem 0.125rem;
+    padding: 0.5rem 0.375rem 0.25rem;
+  }
+
+  .composer:not([data-voice]) .input {
     align-self: stretch;
     align-items: start;
     min-height: 0;
-    padding: 7px 7px 0;
+    padding: 0.375rem 0.75rem 0.25rem;
   }
 
-  .composer:not([data-home]) .composerModel {
-    display: none;
+  /* Reserve the full 44px expand hit target above the editor at home too.
+     The mobile shorthand above previously overrode the writing inset. */
+  .composer:not([data-voice])[data-can-expand] .input {
+    padding-inline-end: 3.25rem;
   }
 
   .composer .composerOptions {
-    min-height: var(--sc-control-touch);
+    min-height: 36px;
+  }
+  .composerContext .memoryChip {
+    min-block-size: var(--sc-control-touch);
+  }
+
+  .composer .composerModelText {
+    gap: 0.375rem;
+    color: var(--sc-text-tertiary);
+  }
+
+  .composer .composerModelTrigger {
+    padding-inline: 0.25rem;
+  }
+
+}
+
+/* The empty prompt already has actionable voice controls. Do not use a third
+   disabled icon as decoration. A real draft still exposes disabled Send when
+   the configured model or an upload prevents submission. */
+.composer:not([data-draft], [data-voice]) .sendControl:has(.sendButton:disabled:not([data-generating])) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .composer,
+  .composer :is(.composerIconButton, .dictationButton, .sendButton),
+  .composerModel,
+  .composerModelTrigger {
+    transition: none;
+    animation: none;
   }
 }
 
@@ -268,21 +372,24 @@
   gap: 8px;
   min-width: 0;
   margin: 0;
-  padding: 4px 4px 7px;
+  padding: 4px 4px 3px;
   list-style: none;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   scrollbar-width: thin;
 }
 
+.composer[data-can-expand] .attachmentList {
+  padding-inline-end: 3rem;
+}
+
 .attachmentList:empty {
   display: none;
 }
 
-/* Hidden mirror of the textarea used to count wrapped lines at the inline
-   width while the composer sits in either layout. Width, line-height and
-   first-line indent are written from React; the font inherits the composer
-   chain like the textarea does. */
+/* Hidden mirror of the textarea used to count wrapped lines at the live
+   editor width; width, line-height and first-line indent are written from
+   React; the font inherits the composer chain like the textarea does. */
 .lineProbe {
   position: absolute;
   inset-inline-start: 0;
@@ -293,7 +400,7 @@
   padding: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 .input > textarea {
@@ -317,7 +424,7 @@
   min-width: 0;
   min-height: 26px;
   color: var(--muted);
-  font-size: 1rem;
+  font-size: var(--text-base);
   letter-spacing: 0.02em;
   line-height: 1.625rem;
   white-space: nowrap;
@@ -356,13 +463,28 @@
   background: color-mix(in srgb, var(--foreground) 8%, transparent);
   color: var(--foreground);
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-weight: 400;
   line-height: 1.625rem;
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
   transition: background-color 150ms var(--ease-out);
+}
+/* The chip settles in as it appears; the draft's indent transitions with it. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .directivePrefix {
+    transition:
+      background-color 150ms var(--ease-out),
+      opacity var(--sc-motion-fast) var(--ease-out),
+      scale var(--sc-motion-base) var(--sc-composer-morph-ease);
+  }
+  @starting-style {
+    .directivePrefix {
+      opacity: 0;
+      scale: 0.94;
+    }
+  }
 }
 .directivePrefix:hover {
   background: color-mix(in srgb, var(--foreground) 12%, transparent);
@@ -403,16 +525,12 @@
 .modelPickerHeading {
   padding: 4px 9px 6px;
   color: var(--picker-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   font-weight: 400;
 }
 .pickerModelRow {
   color: var(--picker-ink);
   font-weight: 500;
-}
-.menuKbd {
-  flex: none;
-  margin-inline-start: auto;
 }
 .shareActions button {
   min-height: 2rem;
@@ -429,7 +547,7 @@
   gap: 0.5rem;
   min-block-size: 2.25rem;
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 .openShare svg {
   flex: none;
@@ -503,6 +621,7 @@
   width: 36px;
   height: 36px;
   min-width: 36px;
+  min-height: 36px;
   padding: 0;
 }
 .voiceBar .voiceBarButton {
@@ -517,7 +636,7 @@
   flex: 1;
   min-width: 0;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 .voiceBarPending {
   display: grid;
@@ -548,50 +667,64 @@
      like 分析 touching both edges. */
   padding-inline: 0.75rem;
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--sc-command-height);
   border: 0;
-  border-radius: 999px;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   font-weight: 400;
 }
 
 .contextChip {
+  background: var(--fill-hover);
   max-width: 10rem;
   flex: 0 0 auto;
 }
-/* The composer trigger stays quiet at rest. Its popover exposes the full
-   model name; keeping only the effort label here leaves more room for the editor. */
+/* The composer trigger stays quiet at rest, yet always reads as a control:
+   a reasoning glyph, the current level and a chevron. Its popover exposes the
+   full model name. No opacity dimming — the level is live state, not disabled
+   chrome. */
 .composerModelTrigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 60px;
+  gap: 0;
+  min-width: 0;
   max-width: 100%;
-  min-height: 2.25rem;
-  padding: 0;
+  min-height: var(--sc-command-height);
+  padding: 0 0.5rem 0 0.625rem;
   border: 0;
-  border-radius: 9999px;
   background: transparent;
   color: var(--sc-text-tertiary);
-  font-size: 1rem;
+  font-size: var(--text-sm);
   font-weight: 400;
   line-height: 1.375;
   white-space: nowrap;
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
+}
+@media (hover: hover) {
+  .composerModelTrigger:hover {
+    background: var(--fill-hover);
+    color: var(--foreground);
+  }
+}
+.composerModelTrigger:is(:focus-visible, [aria-expanded='true']) {
+  background: var(--fill-hover);
+  color: var(--foreground);
 }
 .composerModelText {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 3px;
   font-weight: 400;
   min-width: 0;
-  min-height: 2.25rem;
-  padding-inline: 0.9375rem 0.75rem;
+  min-height: var(--sc-command-height);
+  padding-inline: 0;
   border-radius: inherit;
   background: transparent;
-  transition: background-color 150ms var(--ease-out);
 }
 .composerModelName {
-  display: none;
+  display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -604,39 +737,28 @@
   font: inherit;
   text-overflow: ellipsis;
 }
-.composerModelText > svg {
-  flex: none;
-  width: 20px;
-  height: 20px;
-}
-.composerModelTrigger[data-selected-model] .composerModelName {
-  display: block;
-  max-inline-size: 12ch;
-  color: inherit;
-}
 .composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) .composerModelText {
-  background: var(--fill-hover);
+  background: transparent;
 }
 .effortValueLabel {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The level's name on the left, what it means on the right. */
+/* Keep the level and its explanation legible even in the compact desktop popover. */
 .effortHeading {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
+  display: grid;
+  gap: 0.125rem;
   margin-top: 0.25rem;
-  padding: 0.75rem 0.5rem 0.375rem;
-  color: var(--muted);
-  font-size: 0.875rem;
+  padding: 0.5rem 0.5rem 0.375rem;
+  color: var(--foreground);
+  font-size: var(--text-sm);
 }
 .effortHint {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .configureModel {
@@ -649,10 +771,10 @@
   position: relative;
   display: flex;
   flex: none;
-  width: min(100%, 14rem);
-  min-height: 64px;
+  width: min(100%, 12rem);
+  min-height: 56px;
   border-radius: var(--radius-xl);
-  background: color-mix(in srgb, var(--surface) 96%, var(--foreground));
+  background: color-mix(in srgb, var(--foreground) 6%, var(--sc-composer-bg));
   color: var(--foreground);
 }
 
@@ -672,7 +794,7 @@
   align-items: center;
   width: 100%;
   min-width: 0;
-  padding: 0.5rem 2.25rem 0.5rem 0.625rem;
+  padding: 0.375rem 2.125rem 0.375rem 0.5rem;
   text-align: start;
 }
 
@@ -688,7 +810,7 @@
   white-space: nowrap;
   line-height: 1.375;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 400;
 }
 .attachmentCard[data-state='failed'] {
@@ -760,4 +882,130 @@
 }
 .attachmentCard[data-attachment-image] .attachmentRemove:hover svg {
   background: var(--sc-media-matte);
+}
+
+/* Voice conversation loop: a quiet mic/waveform button beside dictation with
+   a single-line live status. The listening state breathes softly; reduced
+   motion keeps the state text only. */
+.voiceMode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-inline-size: 0;
+}
+.voiceMode .voiceModeButton {
+  flex: none;
+  inline-size: var(--sc-command-height);
+  block-size: var(--sc-command-height);
+  padding: 0;
+  border-radius: var(--sc-command-radius);
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .voiceMode .voiceModeButton {
+    inline-size: var(--sc-control-touch);
+    block-size: var(--sc-control-touch);
+  }
+}
+.voiceMode .voiceModeButton > svg {
+  width: var(--sc-command-icon-size);
+  height: var(--sc-command-icon-size);
+}
+.voiceModeStatus {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  max-inline-size: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.voiceModeStatus:empty {
+  display: none;
+}
+.voiceMode[data-active] .voiceModeButton {
+  color: var(--foreground);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .voiceMode[data-phase='listening'] .voiceModeButton {
+    animation: voice-listen 1.6s ease-in-out infinite;
+  }
+  .voiceModeButton {
+    transition:
+      scale 120ms var(--ease-out-fluid),
+      background-color var(--sc-motion-fast) var(--ease-out);
+  }
+  .voiceModeButton:active {
+    scale: 0.97;
+  }
+}
+@keyframes voice-listen {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--foreground) 22%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+.composerToolGlyph {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  transition: transform var(--sc-motion-base) var(--sc-composer-morph-ease);
+}
+.composerIconButton:not([data-active-mode]) .composerToolGlyph[data-open] { transform: rotate(45deg); }
+/* Existing attachments sit in an organized tray above writing. */
+.composer > [data-composer-attachments] {
+  min-inline-size: 0;
+  border-radius: 16px;
+  padding: 3px 4px;
+  background: color-mix(in srgb, var(--foreground) 3.5%, transparent);
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .composerToolGlyph { transition: none; }
+}
+
+/* Known-inspired compact idle composition: a shared glass surface with a
+   tonal add action, not a second detached tray. The model remains discoverable
+   through the same accessible control, with an icon only in the idle row. */
+.compactModelGlyph { display: none; }
+@media (max-width: 47.999em) {
+  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) {
+    grid-template-columns: 44px minmax(0, 1fr) 44px auto;
+    grid-template-areas: 'add input model options';
+    align-items: center;
+    min-block-size: 56px;
+    padding: 4px 6px;
+    column-gap: 2px;
+    border-radius: 28px;
+  }
+  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) .input {
+    min-block-size: 26px;
+    align-self: center;
+    align-items: center;
+    padding: 0 4px;
+  }
+  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) .composerIconButton {
+    background-color: var(--default);
+    background-clip: padding-box;
+  }
+  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) .composerModelTrigger {
+    inline-size: 44px;
+    min-inline-size: 44px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) .composerModelText {
+    display: none;
+  }
+  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) .compactModelGlyph {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) .composerOptions {
+    gap: 0;
+  }
 }

@@ -148,6 +148,29 @@ test('control list wrappers recover locally without fabricating data', () => {
   );
 });
 
+test('compact chart normalization preserves missing values and true zero', () => {
+  const input = doc({
+    id: 'power', type: 'chart', kind: 'line',
+    points: [
+      { label: '08:00', value: 12 },
+      { label: '09:00', value: null },
+      { label: '10:00', value: 0 },
+      { label: '11:00', value: ' ' },
+      { label: '12:00', value: '18' },
+    ],
+  });
+  const normalized = normalizeIntelligentUiArgs(input);
+  assert.deepEqual(normalized.nodes[0].points.map(point => point.value), [12, null, 0, null, 18]);
+  assert.equal(validateIntelligentUi(normalized).ok, true);
+  for (const invalid of [false, 'unmeasured', undefined]) {
+    const bad = doc({ id: 'power', type: 'chart', points: [{ label: 'A', value: 1 }, { label: 'B', value: invalid }] });
+    assert.equal(validateIntelligentUi(bad).ok, false);
+  }
+  assert.equal(validateIntelligentUi(doc({
+    id: 'power', type: 'chart', points: [{ label: 'A', value: null }],
+  })).ok, false);
+});
+
 test('native chart repair never teaches OpenUI source syntax', () => {
   const result = validateIntelligentUi(
     doc({

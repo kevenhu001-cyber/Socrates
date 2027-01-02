@@ -1,3 +1,4 @@
+import { resolveModelCapability } from '../../../lib/modelCapabilities.js';
 import type { ProviderMessage } from '../../../lib/providerMessageSchema.js';
 
 /*
@@ -103,4 +104,20 @@ export function inferAutoReasoningEffort(input: {
     return 'low';
   }
   return undefined;
+}
+
+/** Use the same effective effort in every chat transport's outbound prompt.
+ *
+ *  An explicit level carries its matching prompt rule. Auto (undefined) adds
+ *  no rule at all: the wire request already leaves reasoning_effort unset, so
+ *  the provider's own default governs. Injecting 'low' here made Auto quietly
+ *  ask the model to stop deliberating even while the provider was thinking at
+ *  medium, which is what made the thinking-strength control feel arbitrary. */
+export function resolvePromptReasoningEffort(
+  model: string,
+  effort?: 'none' | 'low' | 'medium' | 'high',
+): 'low' | 'medium' | 'high' | undefined {
+  if (resolveModelCapability(model).thinking === 'not_applicable' || effort === 'none')
+    return undefined;
+  return effort;
 }

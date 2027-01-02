@@ -17,7 +17,7 @@ import {
   checkBeagleMonthlyLimit,
   estimateContextMessageTokens,
 } from '../../../services/core/usageTracker.js';
-import { resolveContextBudget, resolveModelCapability } from '../../../lib/modelCapabilities.js';
+import { resolveContextBudget } from '../../../lib/modelCapabilities.js';
 import { isMultimodalProvider } from '../../../lib/multimodal.js';
 import { getBeagleSystemPrompt, getTeacherModePrompt } from '../../../lib/prompts.js';
 import {
@@ -33,7 +33,7 @@ import {
   renderInlineUiExamplesBlock,
   retrieveInlineUiExamples,
 } from '../../../services/intelligentUiInlineExamples.js';
-import { inferAutoReasoningEffort } from './autoEffort.js';
+import { resolvePromptReasoningEffort } from './autoEffort.js';
 import {
   buildLearningModeTurn,
   buildReplyLanguageTurn,
@@ -45,6 +45,7 @@ import {
   resolveRagContext,
 } from './context.js';
 import { addAttachedText, resolveAttachedText } from './attachments.js';
+import { addNativeImages } from './nativeImages.js';
 import { enforceServerSystemBoundary } from './clientSystem.js';
 import {
   ChatPayloadSchema,
@@ -137,11 +138,10 @@ export async function prepareChatRequest(
     throw new ApiError(400, 'INVALID_REQUEST', 'Invalid or conflicting sessionId');
   }
   const context = splitPromptContext(messages, mode);
-  /* Auto is a delegation, not a pass-through: infer the effort from the
-     turn's own signals. An explicit picker choice always wins; the
-     inference only fills the gap the user left open. */
-  const effectiveEffort =
-    reasoning_effort ?? inferAutoReasoningEffort({ messages: context.conversation, mode });
+  /* Auto resolves to one stable, moderate level instead of falling through to
+     whatever the provider happens to default to (often high/max) or letting
+     keyword heuristics flip it per turn. Explicit picker choices always win. */
+  const effectiveEffort = reasoning_effort ?? 'medium';
   const providerPromise = parsed.providerId
     ? getSelectedApiKey(req.userId, parsed.providerId)
     : getActiveApiKey(req.userId);
@@ -248,14 +248,18 @@ export async function prepareChatRequest(
 
   validateThinkingMode(provider.model, effectiveEffort, safeExtraBody);
 
-  /* The effort rule is a wire statement, so it may only speak when the
-     wire carries an effort at all: the adapter drops the field for any
-     model whose capability is not 'supported', and a high-effort
-     instruction with no high effort behind it is a false promise. */
-  const promptEffort =
-    effectiveEffort && resolveModelCapability(provider.model).effort === 'supported'
-      ? effectiveEffort
-      : undefined;
+  /* The prompt rule is the one effort lever every thinking model shares.
+     Wire effort is dropped for any model whose capability is not
+     'supported' — MiniMax-M3 ignores the field entirely — so gating the
+     instruction on wire support made Low/Medium/High decorative exactly
+     where no wire knob exists. Adaptive thinkers modulate how long they
+     deliberate from instructions, which makes the prompt rule real control
+     rather than a false promise. The fast posture is the default rather
+     than a pick: an undeclared turn answers promptly unless Auto detects a
+     genuinely complex question. Models that never think need no rule, and
+     Instant needs none either —
+     the wire already silences deliberation where the model allows it. */
+  const promptEffort = resolvePromptReasoningEffort(provider.model, effectiveEffort);
   /* Retrieval-based few-shot compensation (ADR 0031 phase 4). Channel
      choices, both load-bearing:
      - serverTurn (not recall): recall content is wrapped in untrusted
@@ -393,6 +397,11 @@ export async function prepareChatRequest(
     pdfSources.length = 0;
     console.warn('[chat] context window compression skipped:', (err as Error).message);
   }
+
+  /* A vision-capable model reads attached images itself. The client only
+     sends a fileId pointer, so inline the owned upload as an image part
+     here. Text-only providers keep the pointer/read_attachment path. */
+  finalMessages = await addNativeImages(finalMessages, provider, req.userId ?? undefined);
 
   /* frontend upload validation is the fast path,
      but the server must close the trust gap for stale clients, direct API

@@ -13,7 +13,6 @@ import { FigureCard, FigureFailure, FigureStatus } from '../../viz/FigureCard';
 import SurfaceSlider from '../SurfaceSlider';
 import { SimulationView } from './SimulationViews';
 import SimulationPlayback from './SimulationPlayback';
-import SimulationParameterInput from './SimulationParameterInput';
 import SimulationSettings from './SimulationSettings';
 import { Modal } from '../../../../ui/Modal';
 import ExperimentTools from './ExperimentTools';
@@ -41,7 +40,7 @@ import type {
 } from './protocol';
 import { MAX_COMPARISONS } from './protocol';
 import { simulationContextDetails } from './contextDetails';
-import { changeDigits, formatMetricValue, formatSliderValue, formatValue } from './valueFormat';
+import { changeDigits, formatMetricValue, formatValue } from './valueFormat';
 import { publishWidgetContext, unpublishWidgetContext } from '../widgetContext';
 import { LiveSessionPin } from '../LiveSessionPin';
 
@@ -678,32 +677,16 @@ function SimulationCard({
     const value = values[parameter.id] ?? parameter.value;
     const update = (next: number) =>
       setValues((previous) => ({ ...previous, [parameter.id]: next }));
-    const unitSuffix = parameter.unit ? ` ${parameter.unit}` : '';
-    let marks: { value: number; label: string }[] | undefined = [];
-    if (comparison) {
-      const showBaseline =
-        parameter.value > parameter.min + span * 0.15 &&
-        parameter.value < parameter.max - span * 0.15;
-      marks = showBaseline
-        ? [parameter.min, parameter.value, parameter.max].map((entry) => ({
-            value: entry,
-            label: formatSliderValue(entry, step),
-          }))
-        : undefined;
-    }
     return (
       <SurfaceSlider
         key={parameter.id}
         label={parameter.label || parameter.id}
-        readout={`${formatSliderValue(value, step)}${unitSuffix}`}
-        readoutControl={
-          <SimulationParameterInput parameter={parameter} value={value} onCommit={update} />
-        }
+        unit={parameter.unit}
+        input="continuous"
         min={parameter.min}
         max={parameter.max}
         step={step}
         value={value}
-        marks={marks}
         onChange={update}
       />
     );
@@ -781,7 +764,7 @@ function SimulationCard({
   const parameterBlock = () => {
     if (!parameters.length) return null;
     return (
-      <div className="flex flex-col" style={{ gap: 10 }} key="parameters">
+      <div className="flex flex-col" style={{ gap: 12 }} key="parameters">
         {basicParameters.map(renderParameter)}
         {advancedParameters.length > 0 && (
           <details className={styles.surfaceAccordionItem}>
@@ -880,58 +863,69 @@ function SimulationCard({
       );
     };
     return (
-      <FigureCard title={title || ready?.title} caption={ready?.caption}>
-        <div className={styles.comparison}>
-          <div>
-            <SimulationView view={plot} comparison expanded={expanded} />
-          </div>
-          <div ref={comparisonControls}>
-            <SimulationView view={metrics} expanded={expanded} />
-            {parameterBlock()}
-            <div className="flex items-center flex-wrap" style={{ gap: '0.5rem' }}>
-              <HeroButton
-                variant="secondary"
-                size="sm"
-                type="button"
-                isDisabled={controlsStale}
-                onPress={() => setComparisons([{ id: nextRunId.current++, values, solver }])}
-              >
-                {t({ en: 'Set baseline', zh: '设为对照基准' })}
-              </HeroButton>
-              {!readOnly && (
-                <HeroButton
-                  type="button"
-                  isDisabled={
-                    !changed ||
-                    controlsStale ||
-                    plot.partial ||
-                    metrics.items.some((item) => item.value == null)
-                  }
-                  onPress={explain}
-                >
-                  {t({ en: 'Explain the difference', zh: '解释差异' })}
-                </HeroButton>
+      <FigureCard title={title || ready?.title}>
+        <div className={styles.comparisonSurface}>
+          {ready?.caption && (
+            <Typography.Paragraph className={styles.comparisonCaption} size="sm" color="muted">
+              {ready.caption}
+            </Typography.Paragraph>
+          )}
+          <div className={styles.comparison}>
+            <div>
+              <SimulationView view={plot} comparison expanded={expanded} />
+            </div>
+            <div ref={comparisonControls} className="flex flex-col" style={{ gap: 12 }}>
+              <SimulationView view={metrics} expanded={expanded} />
+              {parameterBlock()}
+              {changed && (
+                <div className={styles.comparisonActions}>
+                  <HeroButton
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    isDisabled={controlsStale}
+                    onPress={() => setComparisons([{ id: nextRunId.current++, values, solver }])}
+                  >
+                    {t({ en: 'Set baseline', zh: '设为对照基准' })}
+                  </HeroButton>
+                  {!readOnly && (
+                    <HeroButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      isDisabled={
+                        !changed ||
+                        controlsStale ||
+                        plot.partial ||
+                        metrics.items.some((item) => item.value == null)
+                      }
+                      onPress={explain}
+                    >
+                      {t({ en: 'Explain the difference', zh: '解释差异' })}
+                    </HeroButton>
+                  )}
+                  <HeroButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    isDisabled={!changed}
+                    onClick={(event) => {
+                      setValues(defaults.current);
+                      if (event.detail === 0)
+                        comparisonControls.current
+                          ?.querySelector<HTMLElement>('[role="slider"]')
+                          ?.focus({ preventScroll: true });
+                    }}
+                  >
+                    {t({ en: 'Reset', zh: '重置' })}
+                  </HeroButton>
+                </div>
               )}
-              <HeroButton
-                type="button"
-                variant="ghost"
-                size="md"
-                isDisabled={!changed}
-                onClick={(event) => {
-                  setValues(defaults.current);
-                  if (event.detail === 0)
-                    comparisonControls.current
-                      ?.querySelector<HTMLElement>('[role="slider"]')
-                      ?.focus({ preventScroll: true });
-                }}
-              >
-                {t({ en: 'Reset', zh: '重置' })}
-              </HeroButton>
             </div>
           </div>
+          {expanded && settings}
+          {expanded && experiments}
         </div>
-        {settings}
-        {experiments}
       </FigureCard>
     );
   }

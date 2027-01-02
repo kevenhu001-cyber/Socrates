@@ -108,8 +108,6 @@ export function normalizeIntelligentUiNode(raw) {
       node.type = 'demonstration';
     } else if (node.scene) {
       node.type = 'physics';
-    } else if (node.source) {
-      node.type = 'openui';
     } else if (
       typeof node.kind === 'string' &&
       ['quiz', 'practice', 'definition', 'flashcard', 'example', 'theorem'].includes(node.kind)
@@ -120,13 +118,6 @@ export function normalizeIntelligentUiNode(raw) {
 
   if (node.type === 'demonstration' && node.program !== undefined) {
     node.program = normalizeDemonstrationProgram(node.program);
-  }
-
-  if (node.type === 'openui' && node.source !== undefined) {
-    const lines = asArray(node.source);
-    if (Array.isArray(lines) && lines.every((line) => typeof line === 'string')) {
-      node.source = lines.join('\n');
-    }
   }
 
   const template =

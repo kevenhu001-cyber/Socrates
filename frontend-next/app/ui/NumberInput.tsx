@@ -20,6 +20,8 @@ function withinSteppingConstraints(
 }
 
 type Props = {
+  className?: string;
+  variant?: 'primary' | 'secondary';
   label?: ReactNode;
   'aria-label'?: string;
   value: string | number;
@@ -36,6 +38,8 @@ type Props = {
 };
 
 export function NumberInput({
+  className,
+  variant,
   label,
   'aria-label': ariaLabel,
   value,
@@ -52,6 +56,8 @@ export function NumberInput({
   const number = value === '' ? NaN : Number(value);
   return (
     <NumberField
+      className={className}
+      variant={variant}
       aria-label={ariaLabel}
       value={Number.isFinite(number) ? number : NaN}
       onChange={(next) => onChange(Number.isNaN(next) ? '' : next)}

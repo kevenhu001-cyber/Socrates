@@ -316,9 +316,16 @@ function schemaFor(template: string): z.ZodTypeAny {
   if (template === 'boxplot') return boxplotPayload;
   if (template === 'paper_chart') return paperChartPayload;
   if (
-    ['flowchart', 'sequence', 'state', 'tree', 'mindmap', 'network', 'concept_map'].includes(
-      template,
-    )
+    [
+      'knowledge_graph',
+      'flowchart',
+      'sequence',
+      'state',
+      'tree',
+      'mindmap',
+      'network',
+      'concept_map',
+    ].includes(template)
   )
     return graphPayload;
   if (template === 'math_construction') return mathConstructionPayload;
@@ -561,7 +568,7 @@ export const VISUALIZATION_TEMPLATE_CONTRACTS = {
   },
   svg_illustration: {
     guidance:
-      'payload.source must be one complete standalone SVG document rooted at <svg> with a viewBox. Keep it static: no scripts, event handlers, forms, iframes, network calls, CSS imports, or external URLs. Put image/font assets inline as data URLs. Draw meaningful layers in order: main shapes, connections, direction markers, then labels. Use compact paths, groups and local definitions for repeated parts; a transparent background; currentColor ink with one restrained accent for the quantity being explained; readable text (about 14 to 16 units on a 340 unit wide drawing), generous margins and short uncrossed leaders; formulas in text elements as short inline LaTeX; correct XML and JSON escaping; an accessibility summary. For schematic drawings align terminals and junctions on an orthogonal grid, bend wires only at right angles, space repeated components evenly, and keep component labels on a consistent side. Check force directions, biological boundaries and circuit junctions against the explanation. No duplicated headings, ornamental frames or scripts. For parameter changes use bound native controls or a demonstration.',
+      'Use ONLY as a last resort for pictorial art a chart, structured graph template or demonstration scene cannot express; prefer the native structured/native options when they fit. payload.source must be one complete standalone SVG document rooted at <svg> with a viewBox and at least 24 units of margin on every side. Keep it static: no scripts, event handlers, forms, iframes, network calls, CSS imports, or external URLs. Put image/font assets inline as data URLs. Draw meaningful layers in order: connectors, main shapes, direction markers, then labels. Arrowheads stop at the node boundary and never cover a label. Keep labels in clear space, offset edge labels to one side or a background pill, and check collisions before emitting. Use theme roles rather than hardcoded colors: currentColor for ink, var(--viz-muted) for secondary text, var(--viz-line) for hairlines, and at most one accent var(--viz-accent); never hardcode red, green or blue. Text 14 to 16 units for labels, 12 to 13 for edge labels; compact paths, groups and local definitions for repeated parts; transparent background; short uncrossed leaders; formulas in text elements as short inline LaTeX; correct XML and JSON escaping; no caption line inside the SVG. No ornamental frames or scripts. For parameter changes use bound native controls or a demonstration.',
     payload: {
       source:
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120"><circle cx="120" cy="60" r="35" fill="#4f78dd"/></svg>',
@@ -596,6 +603,42 @@ export const VISUALIZATION_TEMPLATE_CONTRACTS = {
     guidance:
       'payload.items or payload.nodes contains labeled notes. Each item becomes a movable note on an independent board. Prefer at most 30 concise notes; the validated limit is 200 notes, and every accepted note is rendered.',
     payload: { items: [{ label: 'Question' }, { label: 'Evidence' }, { label: 'Conclusion' }] },
+  },
+  knowledge_graph: {
+    guidance:
+      'Use for a knowledge graph in the reading flow: payload.nodes is [{id,label,detail?,role?}] and payload.edges is [{from,to,label?}]. Give one root/core concept the role "root" and keep the graph to roughly 12 nodes so labels stay readable; put the main supporting facts in node.detail.',
+    payload: {
+      nodes: [
+        { id: 'derivative', label: 'Derivative', role: 'root', detail: 'Instantaneous rate of change' },
+        { id: 'slope', label: 'Slope', detail: 'Tangent line in the graph' },
+        { id: 'limit', label: 'Limit', detail: 'Difference quotient as h approaches 0' },
+      ],
+      edges: [
+        { from: 'derivative', to: 'slope', label: 'measured by' },
+        { from: 'derivative', to: 'limit', label: 'defined with' },
+      ],
+    },
+  },
+  exercises: {
+    guidance:
+      'Use for a short exercise set. payload.items is 1–20 items shaped {label: question or prompt, detail?: answer or worked solution, value?: optional hint or difficulty label}. Write questions and answers concisely; inline LaTeX in labels is supported.',
+    payload: {
+      items: [
+        { label: 'Differentiate $f(x)=x^2$.', detail: '$f\'(x)=2x$', value: 'Basic' },
+        { label: 'Find the slope at $x=3$.', detail: 'The slope is $2(3)=6$.' },
+      ],
+    },
+  },
+  typography: {
+    guidance:
+      'Use to arrange important prose as an editorial card. payload.items is 1–12 blocks shaped {label, detail, role?}. role is "lead" for a large opening statement (detail carries the text), "quote" for a pull quote (detail carries the quote, label the attribution), "note" for a quiet callout, or omitted for a titled section (label is the heading, detail is the paragraph). Keep paragraphs short and let the prose around the card carry the full argument.',
+    payload: {
+      items: [
+        { label: 'Derivative', detail: 'A derivative measures the instantaneous rate of change of a function.', role: 'lead' },
+        { label: 'Geometric meaning', detail: 'At each point it is the slope of the tangent line.' },
+        { label: 'Common mistake', detail: 'The derivative is not the function value itself.', role: 'note' },
+      ],
+    },
   },
 } satisfies Record<
   (typeof VISUALIZATION_TEMPLATES)[number],
@@ -941,7 +984,11 @@ export function validateVisualizationSpec(
     }
   }
 
-  if (['timeline', 'comparison', 'process', 'number_line'].includes(parsed.data.template)) {
+  if (
+    ['timeline', 'comparison', 'process', 'number_line', 'exercises', 'typography'].includes(
+      parsed.data.template,
+    )
+  ) {
     const teaching = data as z.infer<typeof teachingPayload>;
     const items = teaching.items || [];
     const [minimum, maximum] =

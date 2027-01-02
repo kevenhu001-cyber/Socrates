@@ -161,7 +161,7 @@ export class WorkerSlot {
     }
   }
 
-  async runOne(mimeType: string, filepath: string, timeoutMs: number): Promise<ExtractResult> {
+  async runOne(mimeType: string, filepath: string, timeoutMs: number, requestedPdfPage?: number): Promise<ExtractResult> {
     await this.claim();
     const id = crypto.randomUUID();
     const w = this.worker;
@@ -219,7 +219,7 @@ export class WorkerSlot {
       timer.unref?.();
 
       w.on('message', onMessage);
-      w.postMessage({ id, mimeType, filepath });
+      w.postMessage({ id, mimeType, filepath, requestedPdfPage });
     });
   }
 
@@ -254,9 +254,10 @@ export class FileParserPool {
     mimeType: string,
     filepath: string,
     timeoutMs = PARSE_TIMEOUT_MS,
+    requestedPdfPage?: number,
   ): Promise<ExtractResult> {
     if (process.env.FILE_PARSER_INLINE === 'true') {
-      return await dispatchParser(mimeType, filepath);
+      return await dispatchParser(mimeType, filepath, requestedPdfPage);
     }
 
     // Pick slot via round-robin
@@ -265,11 +266,11 @@ export class FileParserPool {
     const slot = this.slots[slotIndex];
 
     try {
-      return await slot.runOne(mimeType, filepath, timeoutMs);
+      return await slot.runOne(mimeType, filepath, timeoutMs, requestedPdfPage);
     } catch (err: unknown) {
       // If worker spawning completely fails (e.g. system permissions), fallback to inline
       if (err instanceof Error && err.message.includes('file_parser_worker_entry_missing')) {
-        return await dispatchParser(mimeType, filepath);
+        return await dispatchParser(mimeType, filepath, requestedPdfPage);
       }
       throw err;
     }
@@ -288,8 +289,9 @@ export async function extractInWorker(
   mimeType: string,
   filepath: string,
   timeoutMs = PARSE_TIMEOUT_MS,
+  requestedPdfPage?: number,
 ): Promise<ExtractResult> {
-  return await defaultPool.extract(mimeType, filepath, timeoutMs);
+  return await defaultPool.extract(mimeType, filepath, timeoutMs, requestedPdfPage);
 }
 
 export async function stopFileParserPool(): Promise<void> {

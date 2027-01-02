@@ -11,7 +11,7 @@ const HeroSpanSkeleton = HeroSkeleton as unknown as (
 ) => ReactElement;
 
 /** The skeleton classes, for an element that cannot be a Skeleton itself. */
-export const SKELETON_LINE = 'skeleton skeleton--none scSkeletonLine';
+export const SKELETON_LINE = 'skeleton skeleton--shimmer scSkeletonLine';
 export const SKELETON_GROUP = 'scSkeletonGroup';
 
 /** One placeholder line. Size it with the owning feature's class. */

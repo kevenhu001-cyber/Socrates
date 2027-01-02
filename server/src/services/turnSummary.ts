@@ -1,9 +1,9 @@
 /**
  * turnSummary — one-line "what the assistant just did" for a finished turn.
  *
- * The live pipeline uses completedActivitySummary: execution facts never
- * require another provider request before the turn can finish. The optional
- * model summarizer remains available for callers outside that critical path.
+ * When the model omits its public summary, reasoning turns can compress
+ * the public answer within a short deadline. Plain replies and tool facts
+ * need no additional provider request.
  */
 
 export interface TurnSummaryInput {
@@ -22,10 +22,22 @@ export function completedActivitySummary(input: {
   question: string;
   toolCalls: ReadonlyArray<{ isError?: boolean }>;
   hasReasoning: boolean;
+  answer?: string;
+  hasSurface?: boolean;
 }): string | null {
-  const chinese = /\p{Script=Han}/u.test(input.question);
+  const answer = input.answer?.trim() ?? '';
+  const chinese = /\p{Script=Han}/u.test(input.question + answer.slice(0, 120));
   const total = input.toolCalls.length;
-  if (!total) return input.hasReasoning ? (chinese ? '已完成分析' : 'Analysis complete') : null;
+  if (!total) {
+    if (input.hasSurface) return chinese ? '已生成交互视图' : 'Created an interactive view';
+    if (/^\|.*\|/.test(answer))
+      return chinese ? '已将结果整理成表格' : 'Organized the results in a table';
+    if (/^(?:`{3,}|~{3,})/.test(answer)) return chinese ? '已生成代码块' : 'Prepared a code block';
+    if (/^(?:\$\$|\\\[|\\begin\{)/.test(answer))
+      return chinese ? '已列出公式' : 'Presented the formula';
+    if (input.hasReasoning) return chinese ? '已完成分析' : 'Analysis complete';
+    return answer ? (chinese ? '已生成回复' : 'Prepared the response') : null;
+  }
   const failed = input.toolCalls.filter((call) => call.isError).length;
   if (chinese) return `执行了 ${total} 项工具操作${failed ? `，${failed} 项失败` : ''}`;
   return `Ran ${total} tool ${total === 1 ? 'action' : 'actions'}${failed ? `; ${failed} failed` : ''}`;
@@ -92,6 +104,38 @@ export function normalizeSummary(raw: string, maxChars = DEFAULT_MAX_CHARS): str
     .trim();
   if (!cleaned) return null;
   return cleaned.length <= maxChars ? cleaned : `${cleaned.slice(0, maxChars - 1).trimEnd()}…`;
+}
+
+/** Only the public answer is sent for compression. Timeout, refusal or an
+ * incompatible endpoint leave the local outline available immediately. */
+export async function generateReasoningSummary(
+  answer: string,
+  deps: TurnSummaryDeps & { systemPrompt: string; signal?: AbortSignal },
+): Promise<string | null> {
+  if (!answer.trim() || !deps.systemPrompt.trim() || deps.signal?.aborted) return null;
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, deps.timeoutMs ?? 1800);
+  timer.unref?.();
+  deps.signal?.addEventListener('abort', abort, { once: true });
+  try {
+    const raw = await Promise.race([
+      deps.complete(answer.slice(0, 1600), controller.signal),
+      new Promise<null>((resolve) => {
+        if (controller.signal.aborted) resolve(null);
+        else controller.signal.addEventListener('abort', () => resolve(null), { once: true });
+      }),
+    ]);
+    if (!raw || /<\/?(?:think|thinking|reasoning|analysis)\b|```|https?:\/\//i.test(raw))
+      return null;
+    const summary = normalizeSummary(raw, deps.maxChars);
+    return summary && summary.length >= 3 ? summary : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    deps.signal?.removeEventListener('abort', abort);
+  }
 }
 
 /**

@@ -7,14 +7,13 @@ import { TextInput } from '../../ui/Fields';
 import { DirectoryEmpty, DirectorySearch, DirectorySegments } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useEffect, useMemo, useState, type ReactNode, type SubmitEvent } from 'react';
-import { createPortal } from 'react-dom';
 
 import { Badge } from '../../ui/Status';
 import { Menu } from '../../ui/Menu';
 import { Modal } from '../../ui/Modal';
 import { useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useOutletContext, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { warmRoute } from '../../lib/routeWarmup';
 import { IconButton } from '../../ui/IconButton';
@@ -33,7 +32,6 @@ import {
   SecurityIcon,
   UnlinkIcon,
 } from '../../ui/icons';
-import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { connectorMark, connectorMarkIsMono } from './connectorMarks';
 import {
   CONNECTORS_QUERY_KEY,
@@ -379,8 +377,8 @@ function PluginsHeader({
   if (loading) emptyLabel = t({ en: 'Loading plugins…', zh: '正在加载插件…' });
   else emptyLabel = t({ en: 'No plugins to connect', zh: '没有可连接的插件' });
   return (
-    <header className={styles.header} data-directory-header>
-      <Typography.Heading level={1} className={styles.title}>
+    <header className={`${directory.header} ${styles.header}`}>
+      <Typography.Heading level={1} className={directory.title}>
         {t({ en: 'Plugins', zh: '插件' })}
       </Typography.Heading>
       {!mobile && search}
@@ -811,7 +809,6 @@ export function clientLoader({ request }: { request: Request }) {
 export default function PluginsPage() {
   const t = useLanguage();
   const queryClient = useQueryClient();
-  const mobileHeaderSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
   const mobile = useMediaQuery('(max-width: 47.999em)', undefined, {
     getInitialValueInEffect: false,
   });
@@ -1063,7 +1060,7 @@ export default function PluginsPage() {
           className={['flex flex-col', styles.body].filter(Boolean).join(' ')}
           style={{ gap: 8 }}
         >
-          {mobile && mobileHeaderSlot ? createPortal(heading, mobileHeaderSlot) : heading}
+          {heading}
           {mobile && <div className={styles.mobileSearch}>{search}</div>}
 
           {data && !configured ? (

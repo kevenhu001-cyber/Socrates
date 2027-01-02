@@ -1,0 +1,11 @@
+import { chromium } from '@playwright/test';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+page.on('response', r => { if (r.status() >= 400) console.log('BAD', r.status(), r.url()); });
+await page.goto('http://127.0.0.1:5180/', { waitUntil: "load" });
+await page.waitForTimeout(1500);
+console.log('url', page.url());
+console.log('title', await page.title());
+await page.screenshot({ path: '/tmp/home.png' });
+console.log((await page.locator('body').innerText()).slice(0, 1200));
+await browser.close();

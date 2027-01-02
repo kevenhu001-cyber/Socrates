@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildProviderHistory, toThreadMessage } from './messages';
+import { buildProviderHistory, canRegenerateReply, toThreadMessage } from './messages';
 
 it('filters historical DSML from assistant prose and follow-ups, preserving user examples', () => {
   const markup =
@@ -19,15 +19,43 @@ it('filters historical DSML from assistant prose and follow-ups, preserving user
 });
 
 describe('toThreadMessage reasoning', () => {
-  const parts = (message: ReturnType<typeof toThreadMessage>) =>
-    Array.isArray(message.content) ? (message.content as readonly { type: string }[]) : [];
+  it('emits the raw reasoning text as a single thinking block before the answer', () => {
+    const message = toThreadMessage({
+      id: 'replay',
+      role: 'assistant',
+      rawText: 'Answer.',
+      reasoningContent: 'Check both cases first.',
+      toolCalls: [{ id: 'calc', name: 'code_interpreter', output: '42' }],
+      turnRuntime: {
+        activities: [
+          { kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 1200 },
+          { kind: 'tool', toolCallId: 'calc' },
+        ],
+      },
+    });
+    expect(message.content).toMatchObject([
+      {
+        type: 'data',
+        name: 'turn-activity',
+        data: {
+          kind: 'thinking',
+          phase: 'done',
+          durationMs: 1200,
+          text: 'Check both cases first.',
+        },
+      },
+      { type: 'tool-call' },
+      { type: 'text' },
+    ]);
+  });
 
-  it('signals live reasoning without passing private text to the UI', () => {
+  it('reports a live thinking phase while the turn is still working', () => {
     const message = toThreadMessage({
       id: 'assistant-live',
       role: 'assistant',
       rawText: '',
       reasoningContent: 'Comparing the two approaches.',
+      reasoningActive: true,
       state: 'working',
     });
 
@@ -35,57 +63,76 @@ describe('toThreadMessage reasoning', () => {
       {
         type: 'data',
         name: 'turn-activity',
-        id: 'activity:reasoning',
-        data: { kind: 'reasoning', phase: 'running' },
+        id: 'activity:thinking',
+        data: {
+          kind: 'thinking',
+          phase: 'running',
+          text: 'Comparing the two approaches.',
+        },
       },
     ]);
   });
 
-  it('prefers the public turn summary once it is available', () => {
+  it('settles the thinking phase once prose or tools are visible', () => {
     const message = toThreadMessage({
-      id: 'assistant-complete',
+      id: 'assistant-streaming',
       role: 'assistant',
-      rawText: 'Done.',
-      reasoningContent: 'Private chain-of-thought text.',
-      summary: 'Compared the two approaches.',
+      rawText: 'Partial answer…',
+      reasoningContent: 'Compared the two approaches.',
+      reasoningActive: true,
+      state: 'working',
     });
 
-    expect(message.content).toEqual([
-      {
-        type: 'data',
-        name: 'turn-activity',
-        id: 'activity:reasoning',
-        data: { kind: 'reasoning', phase: 'done', summary: 'Compared the two approaches.' },
-      },
-      { type: 'text', text: 'Done.' },
-    ]);
-  });
-
-  it('keeps the completion summary when reasoning intervals exist', () => {
-    const message = toThreadMessage({
-      id: 'assistant-timed-summary',
-      role: 'assistant',
-      rawText: 'Done.',
-      summary: 'Analysis complete',
-      turnRuntime: {
-        activities: [{ kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 2000 }],
-      },
-    });
-
-    expect(message.content).toContainEqual({
+    expect(message.content[0]).toMatchObject({
       type: 'data',
-      name: 'turn-activity',
-      id: 'activity:reasoning',
-      data: { kind: 'reasoning', phase: 'done', summary: 'Analysis complete' },
+      data: { kind: 'thinking', phase: 'done' },
     });
   });
 
-  it('merges consecutive thought intervals into one row', () => {
+  it('settles legacy reasoning when a tool starts before prose arrives', () => {
     const message = toThreadMessage({
-      id: 'assistant-thinking',
+      id: 'assistant-tool',
+      role: 'assistant',
+      rawText: '',
+      reasoningContent: 'Checking units.',
+      reasoningActive: false,
+      state: 'working',
+      toolCalls: [{ id: 'calc', name: 'code_interpreter', input: { code: 'print(180 / 12)' } }],
+    });
+    expect(message.content[0]).toMatchObject({
+      type: 'data',
+      data: { kind: 'thinking', phase: 'done' },
+    });
+    expect(message.content[1]).toMatchObject({ type: 'tool-call', toolCallId: 'calc' });
+  });
+
+  it('signals live reasoning from an open interval even before text lands', () => {
+    const message = toThreadMessage({
+      id: 'assistant-pending',
       role: 'assistant',
       rawText: '',
       state: 'working',
+      turnRuntime: {
+        activities: [{ kind: 'reasoning', phase: 'running', startedAt: 0 }],
+      },
+    });
+
+    expect(message.content).toEqual([
+      {
+        type: 'data',
+        name: 'turn-activity',
+        id: 'activity:thinking',
+        data: { kind: 'thinking', phase: 'running' },
+      },
+    ]);
+  });
+
+  it('sums consecutive reasoning intervals into one duration', () => {
+    const message = toThreadMessage({
+      id: 'assistant-thinking',
+      role: 'assistant',
+      rawText: 'Done.',
+      reasoningContent: 'Thought.',
       turnRuntime: {
         activities: [
           { kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 2000 },
@@ -94,58 +141,51 @@ describe('toThreadMessage reasoning', () => {
       },
     });
 
-    expect(message.content).toEqual([
-      {
-        type: 'data',
-        name: 'turn-activity',
-        id: 'activity:0',
-        data: { kind: 'reasoning', phase: 'done', durationMs: 3500 },
-      },
-    ]);
+    expect(message.content[0]).toMatchObject({
+      type: 'data',
+      data: { kind: 'thinking', phase: 'done', durationMs: 3500, text: 'Thought.' },
+    });
   });
 
-  it('drops thought intervals that trail a finished answer', () => {
+  it('emits no thinking block when there is no reasoning text', () => {
     const message = toThreadMessage({
       id: 'assistant-answered',
       role: 'assistant',
       rawText: '答案。',
-      toolCalls: [{ id: 'lookup', name: 'web_search', textOffset: 0 }],
-      turnRuntime: {
-        activities: [{ kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 4000 }],
-      },
-    });
-
-    expect(parts(message).some((part) => part.type === 'data')).toBe(false);
-  });
-
-  it('keeps a public summary and an unresolved outcome that trail the answer', () => {
-    const message = toThreadMessage({
-      id: 'assistant-summary',
-      role: 'assistant',
-      rawText: '答案。',
+      summary: 'Ran 1 tool action',
       toolCalls: [{ id: 'lookup', name: 'web_search', textOffset: 0 }],
       turnRuntime: {
         activities: [
+          { kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 4000 },
           { kind: 'reasoning_summary', phase: 'done', text: 'Checked the release notes.' },
-          { kind: 'reasoning', phase: 'failed', startedAt: 0, endedAt: 4000 },
         ],
       },
     });
 
-    expect(parts(message).filter((part) => part.type === 'data')).toEqual([
-      {
-        type: 'data',
-        name: 'turn-activity',
-        id: 'activity:0',
-        data: { kind: 'reasoning', phase: 'done', summary: 'Checked the release notes.' },
+    const parts = Array.isArray(message.content) ? message.content : [];
+    expect(parts.some((part) => part.type === 'data')).toBe(false);
+  });
+
+  it('marks interrupted or failed reasoning on the thinking block', () => {
+    const base = {
+      id: 'assistant-cut',
+      role: 'assistant',
+      rawText: '',
+      reasoningContent: 'Half-formed thought.',
+      turnRuntime: {
+        activities: [{ kind: 'reasoning', phase: 'failed', startedAt: 0, endedAt: 500 }],
       },
-      {
+    };
+    for (const [state, phase] of [
+      ['cancelled', 'stopped'],
+      ['failed', 'failed'],
+    ] as const) {
+      const message = toThreadMessage({ ...base, state });
+      expect(message.content[0]).toMatchObject({
         type: 'data',
-        name: 'turn-activity',
-        id: 'activity:1',
-        data: { kind: 'reasoning', phase: 'failed', durationMs: 4000 },
-      },
-    ]);
+        data: { kind: 'thinking', phase, durationMs: 500 },
+      });
+    }
   });
 });
 
@@ -206,6 +246,18 @@ it('keeps a search after the progress sentence without splitting Markdown code',
     { toolCallId: 'lookup' },
     { text: '实际结果如下。' },
   ]);
+  const progress = '我先查一下。';
+  const body = '\n\n## 结果\n\n$$x^2$$';
+  expect(parts(progress, body)).toMatchObject([
+    { text: progress },
+    { toolCallId: 'lookup' },
+    { text: body },
+  ]);
+  const references = body + '\n\n[文献]: https://physics.test/notes';
+  expect(parts(progress, references)).toMatchObject([
+    { toolCallId: 'lookup' },
+    { text: progress + references },
+  ]);
   expect(parts('```txt\nCheck.', ' More.\n```')).toMatchObject([
     { type: 'text' },
     { toolCallId: 'lookup' },
@@ -249,6 +301,50 @@ it('recovers terminal history without mistaking a completed chart or old reply f
   });
 });
 
+it('does not publish citation metadata for an unmatched quote', () => {
+  const reply = toThreadMessage({
+    id: 'citation-answer', role: 'assistant', rawText: 'A supported sentence. The rest is context.',
+    turnRuntime: {
+      sources: [{ id: 's', url: 'https://example.org/', title: 'Example', snippet: '' }],
+      citations: [{ id: 'c', sourceId: 's' }],
+      claims: [
+        { id: 'matched', start: 0, end: 21, quote: 'A supported sentence.', citationIds: ['c'] },
+        { id: 'stale', start: 22, end: 25, quote: 'Bad', citationIds: ['c'] },
+      ],
+    },
+  });
+  expect(reply.metadata?.custom?.citationParts).toMatchObject([
+    { ranges: [{ quote: 'A supported sentence.' }] },
+  ]);
+});
+
+it('keeps an explicitly empty search distinct from failure and legacy results', () => {
+  const message = { id: 'answer', role: 'assistant', rawText: '' };
+  const search = { id: 'search', name: 'web_search', output: 'No search results found.' };
+  expect(toThreadMessage({
+    ...message, toolCalls: [{ ...search, status: 'completed', results: [] }],
+  }).content).toMatchObject([{ result: [], isError: false }]);
+  expect(toThreadMessage({
+    ...message, toolCalls: [{ ...search, status: 'failed', results: [], userMessage: 'Try later.' }],
+  }).content).toMatchObject([{ result: 'Try later.', isError: true }]);
+  expect(toThreadMessage({
+    ...message, toolCalls: [{ ...search, status: 'completed' }],
+  }).content).toMatchObject([{ result: search.output, isError: false }]);
+});
+
+it('blocks regenerating a settled reply if an uncertain tool action could have side effects', () => {
+  const reply = { id: 'answer', role: 'assistant', rawText: 'A partial result.' };
+  const read = { id: 'search', name: 'web_search', status: 'failed' };
+  const write = { id: 'write', name: 'save_memory', status: 'completed' };
+  expect(canRegenerateReply({ ...reply, toolCalls: [read] })).toBe(true);
+  for (const toolCalls of [[read, write], [{ ...write, status: 'failed' }], [{ ...write, status: 'running' }]]) {
+    const message = { ...reply, toolCalls };
+    expect(canRegenerateReply(message)).toBe(false);
+    expect(toThreadMessage(message).metadata?.custom?.retryUnsafe).toBe(true);
+  }
+  expect(canRegenerateReply({ ...reply, toolCalls: [write] })).toBe(true);
+});
+
 describe('inline intelligent UI fences (ADR 0031)', () => {
   const fence = '```sui\n<panel title="RLC">\n<text>hi</text>\n</panel>\n```\n';
   const prose = 'Before the panel.\n\n' + fence + '\nAfter the panel.';
@@ -259,7 +355,7 @@ describe('inline intelligent UI fences (ADR 0031)', () => {
     textOffset: fenceStart,
     origin: 'inline',
     phase,
-    nodes: [{ id: 'jsx_0', type: 'panel' }],
+    nodes: [{ id: 'jsx_0', type: 'panel', title: 'RLC' }],
     ...extra,
   });
 
@@ -278,7 +374,21 @@ describe('inline intelligent UI fences (ADR 0031)', () => {
     expect(texts.join('')).toContain('After the panel.');
   });
 
-  it('keeps the fence source as fallback when the surface aborted', () => {
+  it('omits a blank committed widget while preserving the surrounding prose', () => {
+    const message = toThreadMessage({
+      id: 'inline-empty',
+      role: 'assistant',
+      rawText: prose,
+      turnRuntime: { uiSurfaces: [surface('committed', { nodes: [{ id: 'empty', type: 'panel' }] })] },
+    });
+    expect(message.content).toMatchObject([
+      { type: 'text', text: expect.stringContaining('Before the panel.') },
+      { type: 'text', text: expect.stringContaining('After the panel.') },
+    ]);
+    expect(JSON.stringify(message.content)).not.toContain('<panel');
+  });
+
+  it('omits definitively rejected source but retains legacy JSON fallback', () => {
     const message = toThreadMessage({
       id: 'inline-aborted',
       role: 'assistant',
@@ -288,7 +398,34 @@ describe('inline intelligent UI fences (ADR 0031)', () => {
     const texts = (Array.isArray(message.content) ? message.content : [])
       .filter((part) => part.type === 'text')
       .map((part) => part.text);
-    expect(texts.join('')).toContain('<panel');
+    expect(texts.join('')).not.toContain('<panel');
+    expect(texts.join('')).toContain('Before the panel.');
+    expect(texts.join('')).toContain('After the panel.');
+    const oldBlank = toThreadMessage({
+      id: 'old-aborted',
+      role: 'assistant',
+      rawText: fence,
+      turnRuntime: { uiSurfaces: [surface('aborted', { textOffset: 0, nodes: [] })] },
+    });
+    expect(oldBlank.content).toMatchObject([{ type: 'text', text: fence }]);
+    const open = 'Intro.\n\n```sui\n<panel><slider bind={missing} min={1} max={10}/></panel>';
+    const openMessage = {
+      id: 'open-aborted',
+      role: 'assistant' as const,
+      rawText: open,
+      turnRuntime: { uiSurfaces: [surface('aborted', { textOffset: open.indexOf('```sui'), nodes: [] })] },
+    };
+    expect(toThreadMessage({ ...openMessage, state: 'working' }).content).toMatchObject([{ type: 'text', text: open }]);
+    expect(toThreadMessage({ ...openMessage, state: 'failed' }).content).toMatchObject([{ type: 'text', text: 'Intro.\n\n' }]);
+
+    const legacy = '```sui\n{"id":"legacy","type":"text","text":"Result"}\n```\n';
+    const fallback = toThreadMessage({
+      id: 'legacy-aborted',
+      role: 'assistant',
+      rawText: legacy,
+      turnRuntime: { uiSurfaces: [surface('aborted', { textOffset: 0, nodes: [] })] },
+    });
+    expect(fallback.content).toMatchObject([{ type: 'text', text: legacy }]);
   });
 
   it('hides an unclosed streaming fence to the end of the text', () => {
@@ -316,5 +453,68 @@ describe('inline intelligent UI fences (ADR 0031)', () => {
       .map((part) => part.text);
     expect(texts.join('')).not.toContain('<panel');
     expect(texts.join('')).toContain('Intro.');
+  });
+
+  it('anchors the first widget at zero and preserves later UTF-16 citation ranges', () => {
+    const quote = '第二段有依据。';
+    const first = fence.replaceAll('\n', '\r\n');
+    const middle = '🌙 观察曲线。\n';
+    const start = first.length + middle.length;
+    const rawText = first + middle + fence + quote;
+    const message = toThreadMessage({
+      id: 'inline-twice',
+      role: 'assistant',
+      rawText,
+      turnRuntime: {
+        uiSurfaces: [
+          surface('committed', { textOffset: 0 }),
+          surface('committed', { id: 'inline-2', toolCallId: 'inline-2', textOffset: start }),
+        ],
+        sources: [{ id: 'source', url: 'https://example.org/', title: 'Example', snippet: '' }],
+        citations: [{ id: 'citation', sourceId: 'source' }],
+        claims: [
+          {
+            id: 'claim',
+            start: rawText.indexOf(quote),
+            end: rawText.length,
+            quote,
+            citationIds: ['citation'],
+          },
+        ],
+      },
+    });
+    expect(message.content).toMatchObject([
+      { type: 'tool-call', toolCallId: 'inline-1' },
+      { type: 'text', text: middle },
+      { type: 'tool-call', toolCallId: 'inline-2' },
+      { type: 'text', text: quote },
+    ]);
+    expect(message.metadata?.custom?.citationParts).toMatchObject([
+      { text: quote, ranges: [{ start: 0, end: quote.length, quote }] },
+    ]);
+  });
+
+  it('deduplicates a completed inline share and keeps failed or unrelated source visible', () => {
+    const call = {
+      id: 'inline-1',
+      name: 'render_intelligent_ui',
+      textOffset: 0,
+      status: 'completed',
+      input: { nodes: [{ type: 'text', id: 'label', text: 'hi' }] },
+    };
+    const replay = (tool: typeof call) =>
+      toThreadMessage({
+        id: 'shared',
+        role: 'assistant',
+        rawText: fence + 'End',
+        toolCalls: [tool],
+      }).content;
+    expect(replay(call)).toMatchObject([{ type: 'tool-call' }, { type: 'text', text: 'End' }]);
+    for (const tool of [
+      { ...call, status: 'failed' },
+      { ...call, id: 'call-regular' },
+    ]) {
+      expect(replay(tool)).toContainEqual({ type: 'text', text: fence + 'End' });
+    }
   });
 });

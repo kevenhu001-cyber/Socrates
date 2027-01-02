@@ -5,18 +5,18 @@
   gap: 1rem;
 }
 
-.note,
-.footer {
+.note {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.75rem;
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  color: var(--muted);
 }
 
-.note {
-  border-radius: var(--radius);
-  padding: 0.75rem;
-  color: var(--muted);
+.note svg {
+  flex: none;
+  margin-block-start: 1px;
 }
 
 .note p {
@@ -42,10 +42,25 @@
   margin-block-start: 0.75rem;
 }
 
+/* The memory scope and the submit read as one matched pair of pills. */
 .footer {
-  justify-content: space-between;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .memory {
-  min-inline-size: 10rem;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.memoryTrigger.memoryTrigger {
+  min-height: var(--sc-control-touch);
+  padding-inline: 16px 8px;
+  border-radius: 999px;
+}
+
+.submit.submit {
+  flex: none;
+  min-height: var(--sc-control-touch);
 }

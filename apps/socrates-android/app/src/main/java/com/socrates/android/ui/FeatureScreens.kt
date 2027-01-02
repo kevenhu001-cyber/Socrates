@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -451,11 +452,15 @@ private fun ConnectorCatalogRow(item: FeatureItem, configured: Boolean, busy: Bo
     }
 }
 
+/** Existing neutral directory mark; a smaller rendition is shared by the composer picker. */
 @Composable
-private fun ConnectorMark(name: String) {
-    Box(Modifier.size(44.dp).background(SocratesDesign.PhoneControl, RoundedCornerShape(SocratesDesign.RowRadius))
-        .border(Dp.Hairline, SocratesDesign.LineSubtle, RoundedCornerShape(SocratesDesign.RowRadius)), contentAlignment = Alignment.Center) {
-        Text(name.trim().take(1).uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = SocratesDesign.Ink)
+internal fun ConnectorMark(name: String, size: Dp = 44.dp) {
+    val shape = RoundedCornerShape(if (size < 44.dp) 6.dp else SocratesDesign.RowRadius)
+    Box(Modifier.size(size).background(SocratesDesign.PhoneControl, shape)
+        .border(Dp.Hairline, SocratesDesign.LineSubtle, shape), contentAlignment = Alignment.Center) {
+        val label = name.trim().take(1).uppercase()
+        if (size < 44.dp) Text(label, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = SocratesDesign.Ink)
+        else Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = SocratesDesign.Ink)
     }
 }
 

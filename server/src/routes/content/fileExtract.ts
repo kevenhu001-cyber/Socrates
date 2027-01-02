@@ -256,7 +256,7 @@ function describeExtract(
       '\n[Note: this PDF has no text layer (scanned or image-only), so its content could not be extracted. ' +
       'Ask the user to send the pages as images or a text-based PDF.]';
   } else if (typeof meta.pagesWithoutText === 'string' && meta.pagesWithoutText) {
-    line += `\n[Note: pages ${meta.pagesWithoutText} have no text layer (scanned images); their content is missing below.]`;
+    line += `\n[Note: pages ${meta.pagesWithoutText} lack readable body text; their full content is missing below.]`;
   }
   return line;
 }

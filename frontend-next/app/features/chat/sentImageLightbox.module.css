@@ -1,4 +1,4 @@
-.dialog[data-modal-content] {
+.dialog[data-slot='modal-dialog'] {
   --image-ink: var(--sc-media-viewer-ink);
   --image-layer: var(--sc-media-viewer-layer);
   --image-hover: var(--sc-media-viewer-hover);
@@ -11,11 +11,17 @@
   color-scheme: dark;
 }
 
+.dialog .body,
 .frame {
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-width: 0;
   min-height: 0;
+}
+.dialog .body {
+  margin: 0;
+  overflow: hidden;
 }
 
 .toolbar,
@@ -50,7 +56,7 @@
   background: var(--image-layer);
   color: inherit;
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -149,7 +155,7 @@ button.pill {
 .status,
 .progress {
   color: var(--sc-media-viewer-muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   text-align: center;
 }
 .status {
@@ -180,7 +186,7 @@ button.pill {
   padding: 0.25rem 0.625rem;
   border-radius: 999px;
   background: var(--image-layer);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
 }
@@ -197,7 +203,7 @@ button.pill {
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .dialog[data-modal-content] {
+  .dialog[data-slot='modal-dialog'] {
     --image-control: var(--sc-control-touch);
   }
   .stage {
@@ -205,7 +211,7 @@ button.pill {
   }
 }
 @media (forced-colors: active) {
-  .dialog[data-modal-content] {
+  .dialog[data-slot='modal-dialog'] {
     background: Canvas !important;
     color: CanvasText;
   }

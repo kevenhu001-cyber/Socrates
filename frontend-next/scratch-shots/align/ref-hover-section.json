@@ -1,0 +1,244 @@
+[
+ {
+  "tag": "BUTTON",
+  "aria": null,
+  "rect": {
+   "x": 12,
+   "y": 224,
+   "w": 166,
+   "h": 36
+  },
+  "opacity": "1",
+  "color": "rgb(175, 175, 175)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)"
+ },
+ {
+  "tag": "svg",
+  "aria": null,
+  "rect": {
+   "x": 75.2,
+   "y": 236,
+   "w": 12,
+   "h": 12
+  },
+  "opacity": "1",
+  "color": "rgb(175, 175, 175)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)",
+  "vb": "0 0 20 21"
+ },
+ {
+  "tag": "BUTTON",
+  "aria": "Project sidebar options",
+  "rect": {
+   "x": 186,
+   "y": 230,
+   "w": 24,
+   "h": 24
+  },
+  "opacity": "1",
+  "color": "rgb(205, 205, 205)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)",
+  "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-sliders-light-16"
+ },
+ {
+  "tag": "svg",
+  "aria": null,
+  "rect": {
+   "x": 190,
+   "y": 234,
+   "w": 16,
+   "h": 16
+  },
+  "opacity": "1",
+  "color": "rgb(205, 205, 205)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)",
+  "vb": "0 0 16 16",
+  "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-sliders-light-16"
+ },
+ {
+  "tag": "BUTTON",
+  "aria": "Add new project",
+  "rect": {
+   "x": 214,
+   "y": 230,
+   "w": 24,
+   "h": 24
+  },
+  "opacity": "1",
+  "color": "rgb(205, 205, 205)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)",
+  "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-plus-md-light-16"
+ },
+ {
+  "tag": "svg",
+  "aria": null,
+  "rect": {
+   "x": 218,
+   "y": 234,
+   "w": 16,
+   "h": 16
+  },
+  "opacity": "1",
+  "color": "rgb(205, 205, 205)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)",
+  "vb": "0 0 16 16",
+  "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-plus-md-light-16"
+ },
+ {
+  "tag": "BUTTON",
+  "aria": null,
+  "rect": {
+   "x": 12,
+   "y": 321,
+   "w": 218,
+   "h": 36
+  },
+  "opacity": "1",
+  "color": "rgb(175, 175, 175)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)"
+ },
+ {
+  "tag": "svg",
+  "aria": null,
+  "rect": {
+   "x": 75.7,
+   "y": 333,
+   "w": 12,
+   "h": 12
+  },
+  "opacity": "0",
+  "color": "rgb(175, 175, 175)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)",
+  "vb": "0 0 20 21"
+ },
+ {
+  "tag": "BUTTON",
+  "aria": "Chat sidebar options",
+  "rect": {
+   "x": 238,
+   "y": 327,
+   "w": 24,
+   "h": 24
+  },
+  "opacity": "1",
+  "color": "rgb(205, 205, 205)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)",
+  "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-sliders-light-16"
+ },
+ {
+  "tag": "svg",
+  "aria": null,
+  "rect": {
+   "x": 242,
+   "y": 331,
+   "w": 16,
+   "h": 16
+  },
+  "opacity": "1",
+  "color": "rgb(205, 205, 205)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)",
+  "vb": "0 0 16 16",
+  "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-sliders-light-16"
+ },
+ {
+  "tag": "BUTTON",
+  "aria": "New chat outside a project",
+  "rect": {
+   "x": 266,
+   "y": 327,
+   "w": 24,
+   "h": 24
+  },
+  "opacity": "1",
+  "color": "rgb(205, 205, 205)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)"
+ },
+ {
+  "tag": "svg",
+  "aria": null,
+  "rect": {
+   "x": 270,
+   "y": 331,
+   "w": 16,
+   "h": 16
+  },
+  "opacity": "1",
+  "color": "rgb(205, 205, 205)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)",
+  "vb": "0 0 20 20"
+ },
+ {
+  "tag": "BUTTON",
+  "aria": "Pin chat",
+  "rect": {
+   "x": 190,
+   "y": 369,
+   "w": 20,
+   "h": 20
+  },
+  "opacity": "1",
+  "color": "rgb(205, 205, 205)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)",
+  "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-pin-light-16"
+ },
+ {
+  "tag": "svg",
+  "aria": null,
+  "rect": {
+   "x": 193,
+   "y": 372,
+   "w": 14,
+   "h": 14
+  },
+  "opacity": "1",
+  "color": "rgb(205, 205, 205)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)",
+  "vb": "0 0 16 16",
+  "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-pin-light-16"
+ },
+ {
+  "tag": "BUTTON",
+  "aria": "Chat actions",
+  "rect": {
+   "x": 216,
+   "y": 369.5,
+   "w": 20,
+   "h": 20
+  },
+  "opacity": "1",
+  "color": "rgb(205, 205, 205)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)",
+  "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-ellipsis-horizontal-light-16"
+ },
+ {
+  "tag": "svg",
+  "aria": null,
+  "rect": {
+   "x": 219,
+   "y": 372.5,
+   "w": 14,
+   "h": 14
+  },
+  "opacity": "1",
+  "color": "rgb(205, 205, 205)",
+  "transform": "none",
+  "bg": "rgba(0, 0, 0, 0)",
+  "vb": "0 0 16 16",
+  "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-ellipsis-horizontal-light-16"
+ }
+]

@@ -2,12 +2,12 @@ import type { ToolResult } from './types.js';
 import type { ToolTurnPolicy } from '../../../services/tools/toolTurnPolicy.js';
 
 /**
- * Make retryability explicit on every executor result. Successful calls
- * cannot be retried; failures default to non-retryable unless the executor
+ * Make retryability explicit on every executor result. Completed or stopped
+ * calls are not retry candidates; failures default to non-retryable unless the executor
  * has enough information to classify them as transient.
  */
 export function normalizeToolResultRetryability(result: ToolResult): ToolResult {
-  const retryable = result.status !== 'completed' && result.retryable === true;
+  const retryable = result.status === 'failed' && result.retryable === true;
   return result.retryable === retryable ? result : { ...result, retryable };
 }
 
@@ -45,10 +45,18 @@ export function canRetryIdenticalToolCall(result: ToolResult, pure: boolean): bo
       'arguments_schema_failed',
       'arguments_too_large',
       'arguments_truncated',
+      'invalid_query',
       'plan_spec_invalid',
       'visual_spec_invalid',
     ].includes(code)
   );
+}
+
+/** Only failures likely to change on an identical page read. The HTTP
+ * reason is a fixed, locally generated `HTTP <status>` string. */
+export function isTransientPageFetchFailure(code: string | undefined, reason: string | undefined) {
+  if (code === 'fetch_failed' || code === 'dns_failure' || code === 'redirect_dns_failure') return true;
+  return code === 'http_status' && /^HTTP (?:408|429|5\d\d)$/.test(reason ?? '');
 }
 
 /**

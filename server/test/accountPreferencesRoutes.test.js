@@ -64,6 +64,12 @@ test('preference validation rejects invalid values without overwriting stored se
     { notifications: 'no' },
     { imageModel: 'x'.repeat(121) },
     { voiceLanguage: 'fr-FR' },
+    { defaultEffort: 'extreme' },
+    { chatTemperature: 3 },
+    { chatTemperature: '0.7' },
+    { maxOutputTokens: 1.5 },
+    { maxOutputTokens: -1 },
+    { imageSize: '512x512' },
   ]) {
     const response = await f.request('/api/users/me/preferences', {
       method: 'PATCH',
@@ -395,7 +401,20 @@ test('empty preference arrays cannot erase settings, while alternate valid choic
   assert.deepEqual(ignored.body.preferences, previous.body.preferences);
   for (const body of [
     { theme: 'light', language: 'en', voiceLanguage: 'en-US', notifications: true },
-    { theme: 'system', voiceLanguage: 'auto' },
+    {
+      theme: 'system',
+      voiceLanguage: 'auto',
+      defaultEffort: 'deep',
+      chatTemperature: 0.3,
+      maxOutputTokens: 4096,
+      imageSize: '1536x1024',
+    },
+    {
+      defaultEffort: 'auto',
+      chatTemperature: 1,
+      maxOutputTokens: 0,
+      imageSize: '1024x1024',
+    },
   ]) {
     const updated = await f.request('/api/users/me/preferences', { method: 'PATCH', body });
     assert.equal(updated.status, 200);

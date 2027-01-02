@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,9 +19,12 @@ const REPO_ROOT = path.dirname(SERVER_ROOT);
    disk is picked up on the next request without a server restart,
    and we don't hit the filesystem on every chat call.
 
-   Both loaders are async (use fs.promises) so they don't block the
-   event loop on disk I/O even at cold-start when the cache is empty.
+   The synchronous response policy below is loaded once at startup.
+   Other prompt loaders use fs.promises for cold reads.
    ───────────────────────────────────────────────────────────────── */
+
+// Used synchronously by session creation and outbound policy refresh.
+export const RESPONSE_STYLE = readFileSync(path.join(REPO_ROOT, 'prompts/response-style.md'), 'utf8').trim();
 
 const BEAGLE_PROMPT_PATH = path.resolve(REPO_ROOT, 'prompts/beagle.md');
 const TEACHER_MODE_PROMPT_PATH = path.resolve(REPO_ROOT, 'prompts/teacher-mode.md');
@@ -172,6 +176,14 @@ export function getWebSearchRoutingPrompt() {
 
 export function getToolActivityCaptionPrompt() {
   return loadPrompt(path.resolve(REPO_ROOT, 'prompts/tool-activity-caption.md'));
+}
+
+export function getToolResultCaptionPrompt() {
+  return loadPrompt(path.resolve(REPO_ROOT, 'prompts/tool-result-caption.md'));
+}
+
+export function getReasoningSummaryPrompt() {
+  return loadPrompt(path.resolve(REPO_ROOT, 'prompts/reasoning-summary.md'));
 }
 
 export function getAnswerRecoveryPrompt() {

@@ -35,9 +35,9 @@ describe('createStreamPaint smoothing', () => {
   it('paints the first delta immediately, capped, then reveals the rest', () => {
     const { paint, advance, shown } = harness();
     paint.queue('rawText', 'a'.repeat(1000));
-    expect(shown().length).toBe(160);
+    expect(shown().length).toBe(32);
     advance(100);
-    expect(shown().length).toBeGreaterThan(160);
+    expect(shown().length).toBeGreaterThan(32);
     expect(shown().length).toBeLessThan(1000);
     advance(1000);
     expect(shown().length).toBe(1000);
@@ -52,18 +52,47 @@ describe('createStreamPaint smoothing', () => {
 
   it('drains a large backlog faster per second than a small one', () => {
     const small = harness();
-    small.paint.queue('rawText', 'a'.repeat(160));
+    small.paint.queue('rawText', 'a'.repeat(32));
     small.paint.queue('rawText', 'a'.repeat(200));
     small.advance(100);
-    const smallGain = small.shown().length - 160;
+    const smallGain = small.shown().length - 32;
 
     const large = harness();
-    large.paint.queue('rawText', 'a'.repeat(160));
+    large.paint.queue('rawText', 'a'.repeat(32));
     large.paint.queue('rawText', 'a'.repeat(2000));
     large.advance(100);
-    const largeGain = large.shown().length - 160;
+    const largeGain = large.shown().length - 32;
 
     expect(largeGain).toBeGreaterThan(smallGain * 4);
+  });
+
+  it('clamps stalled frame gaps so the reveal stays smooth', () => {
+    let time = 0;
+    let nextHandle = 1;
+    const frames = new Map<number, (time: number) => void>();
+    const paints: StreamText[] = [];
+    const paint = createStreamPaint((change) => paints.push(change), {
+      now: () => time,
+      requestFrame: (callback) => {
+        const handle = nextHandle++;
+        frames.set(handle, callback);
+        return handle;
+      },
+      cancelFrame: (handle) => frames.delete(handle),
+      reducedMotion: () => false,
+    });
+    paint.queue('rawText', 'a'.repeat(1000));
+    expect(paints[paints.length - 1]?.rawText?.length).toBe(32);
+    // Simulate a 500ms layout stall on the next animation frame.
+    time = 500;
+    const due = [...frames.values()];
+    frames.clear();
+    for (const callback of due) callback(time);
+    const revealed = paints[paints.length - 1]?.rawText?.length ?? 0;
+    // Clamped to 50ms of backlog-proportional reveal (968 * 8 * 0.05 ≈ 387 chars),
+    // rather than dumping the entire 1000-character buffer in one frame.
+    expect(revealed).toBeLessThan(450);
+    expect(revealed).toBeGreaterThan(32);
   });
 
   it('catches up within a bounded time after a burst', () => {
@@ -84,7 +113,7 @@ describe('createStreamPaint smoothing', () => {
       delivered += 60;
       paint.queue('rawText', 'a'.repeat(delivered));
       advance(100);
-      expect(delivered - shown().length).toBeLessThan(220);
+      expect(delivered - shown().length).toBeLessThan(300);
     }
     advance(500);
     expect(shown().length).toBe(delivered);
@@ -103,6 +132,15 @@ describe('createStreamPaint smoothing', () => {
     expect(pendingFrames()).toBe(0);
   });
 
+  it('flushes coalesced deltas before a tool event even with reduced motion', () => {
+    const { paint, shown, pendingFrames } = harness(true);
+    paint.queue('rawText', '由此得到 ');
+    paint.queue('rawText', '由此得到 $x=2$。');
+    paint.flush();
+    expect(shown()).toBe('由此得到 $x=2$。');
+    expect(pendingFrames()).toBe(0);
+  });
+
   it('snaps to a replacement instead of revealing across it', () => {
     const { paint, advance, shown } = harness();
     paint.queue('rawText', 'a'.repeat(1000));
@@ -113,13 +151,30 @@ describe('createStreamPaint smoothing', () => {
 
   it('never splits a surrogate pair at the reveal edge', () => {
     const { paint, advance, paints } = harness();
-    const text = `${'a'.repeat(159)}😀${'b'.repeat(500)}`;
+    const text = `${'a'.repeat(31)}😀${'b'.repeat(500)}`;
     paint.queue('rawText', text);
     advance(2000);
     for (const change of paints) {
       const value = change.rawText ?? '';
       const last = value.charCodeAt(value.length - 1);
       expect(last < 0xd800 || last > 0xdbff).toBe(true);
+    }
+    expect(paints[paints.length - 1]?.rawText).toBe(text);
+  });
+
+  it('never reveals a partial grapheme cluster', () => {
+    const { paint, advance, paints } = harness();
+    // Accented letter, skin-toned emoji, ZWJ family and a flag.
+    const text = `é👋🏽👨‍👩‍👧🇫🇷${'x'.repeat(400)}`;
+    const cuts = new Set([0]);
+    for (const segment of new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(text))
+      cuts.add(segment.index + segment.segment.length);
+    paint.queue('rawText', text);
+    advance(2000);
+    for (const change of paints) {
+      const value = change.rawText ?? '';
+      expect(text.startsWith(value)).toBe(true);
+      expect(cuts.has(value.length), `cut at ${value.length} splits a grapheme`).toBe(true);
     }
     expect(paints[paints.length - 1]?.rawText).toBe(text);
   });

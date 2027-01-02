@@ -92,7 +92,7 @@
   max-block-size: 100%;
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.2;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -107,7 +107,7 @@
   align-items: center;
   justify-items: end;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
@@ -129,7 +129,7 @@
   grid-template-columns: repeat(var(--heat-cols), minmax(0, 1fr));
   gap: 2px;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
   text-align: center;
@@ -144,7 +144,7 @@
   grid-column: 3;
   grid-row: 3;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.25;
   text-align: center;
 }
@@ -192,13 +192,13 @@
   gap: 0.25rem 0.5rem;
   min-block-size: 1.5rem;
   padding-inline: 1px;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.375;
 }
 
 .heatReadoutValue {
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
@@ -213,7 +213,7 @@
 
 .heatReadoutWhere {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
@@ -237,7 +237,7 @@
   justify-content: space-between;
   gap: 0.5rem;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
@@ -259,7 +259,7 @@
   display: flex;
   justify-content: center;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .heatMissingKey {
@@ -284,7 +284,7 @@
   align-items: center;
   min-block-size: 2rem;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   cursor: pointer;
 }
 

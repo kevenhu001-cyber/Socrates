@@ -11,6 +11,7 @@ import {
 import { sampleFunction, type FunctionPoint } from '@socrates/core/visualizationMath';
 import { categoryAxisLayout, formatCategoryLabel, truncateLabel } from './labels';
 import type { Point, SampledView } from '../surface/simulation/protocol';
+import { formatMetricValue } from '../surface/simulation/valueFormat';
 import type { VizSpec } from './spec';
 
 /** Concrete colours resolved from CSS variables at mount time. */
@@ -28,6 +29,9 @@ export interface VizColors {
   /** Annotation roles beyond the series ramp. */
   success: string;
   danger: string;
+  /** Quiet structural ink used by schematic teaching plots. */
+  axis: string;
+  axisLabel: string;
 }
 
 /** ECharts options are data, not a typed surface in this repo. */
@@ -66,7 +70,42 @@ function escapeTooltip(value: unknown): string {
   });
 }
 
-/* Declarative chart inputs (OpenUI `Chart`, surface payloads) may ask for a
+function withAlpha(color: string, alpha: number) {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
+  if (hex) {
+    const value = hex[1]!;
+    const full =
+      value.length === 3
+        ? value
+            .split('')
+            .map((part) => part + part)
+            .join('')
+        : value;
+    const channels = [0, 2, 4].map((index) => Number.parseInt(full.slice(index, index + 2), 16));
+    return `rgba(${channels[0]}, ${channels[1]}, ${channels[2]}, ${alpha})`;
+  }
+  const rgb = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(color);
+  if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${alpha})`;
+  return color;
+}
+
+/* A line's fill fades from its own colour to transparent so the curve stays
+   the strongest mark on the canvas. */
+function softArea(color: string) {
+  return {
+    type: 'linear',
+    x: 0,
+    y: 0,
+    x2: 0,
+    y2: 1,
+    colorStops: [
+      { offset: 0, color: withAlpha(color, 0.16) },
+      { offset: 1, color: withAlpha(color, 0) },
+    ],
+  };
+}
+
+/* Declarative chart inputs (surface payloads) may ask for a
    currency or percent readout. Everything else keeps the engine default. */
 function chartValueFormatter(payload: VizSpec['payload']) {
   if (payload.valueFormat === 'percent')
@@ -331,8 +370,8 @@ function legendOptions(
     itemHeight: 4,
     itemGap: 12,
     inactiveColor: colors.muted,
-    pageTextStyle: { color: colors.muted, fontFamily: fontFamily },
-    textStyle: { color: colors.muted, fontFamily: fontFamily },
+    pageTextStyle: { color: colors.muted, fontFamily: fontFamily, fontSize: 12 },
+    textStyle: { color: colors.muted, fontFamily: fontFamily, fontSize: 12 },
     formatter: function (name: string) {
       return truncateLabel(name, 24);
     },
@@ -351,6 +390,17 @@ function chartTooltipBase(colors: VizColors, fontFamily: string): ChartOption {
     textStyle: { color: colors.text, fontFamily, fontSize: 13 },
     extraCssText:
       'border-radius:var(--radius)!important;box-shadow:var(--overlay-shadow)!important',
+  };
+}
+
+/* The hover crosshair borrows the muted rung and drops the default value
+   badge — the tooltip already reads out the axis value, so a second label
+   pinned to the axis only duplicated it. */
+function axisPointerOptions(colors: VizColors): ChartOption {
+  return {
+    snap: true,
+    lineStyle: { color: colors.muted, width: 1 },
+    label: { show: false },
   };
 }
 
@@ -393,6 +443,7 @@ function functionChartOption(
     color: normalized.series.map((item, index) => colorFor(item.role, index, colors)),
     tooltip: {
       trigger: 'axis',
+      axisPointer: axisPointerOptions(colors),
       valueFormatter: (value: unknown) =>
         typeof value === 'number' && Number.isFinite(value)
           ? String(Number(value.toPrecision(5)))
@@ -401,10 +452,10 @@ function functionChartOption(
     },
     legend: legendOptions(normalized.series, colors, fontFamily) ?? [],
     grid: {
-      left: 12,
-      right: 14,
-      top: normalized.series.length > 1 ? 58 : 32,
-      bottom: 42,
+      left: 16,
+      right: 16,
+      top: normalized.series.length > 1 ? 58 : 36,
+      bottom: 46,
       outerBoundsMode: 'same',
       outerBoundsContain: 'axisLabel',
     },
@@ -420,11 +471,12 @@ function functionChartOption(
       max: xBounds[1],
       /* A handful of ticks keeps narrow domains readable at phone widths. */
       splitNumber: 4,
-      nameTextStyle: { color: colors.muted, fontFamily },
+      nameTextStyle: { color: colors.muted, fontFamily, fontSize: 12, fontWeight: 500 },
       axisLine: { lineStyle: { color: colors.line } },
       axisLabel: {
-        color: colors.muted,
+        color: colors.axisLabel,
         fontFamily,
+        fontSize: 12,
         showMinLabel: true,
         showMaxLabel: true,
         hideOverlap: true,
@@ -444,17 +496,18 @@ function functionChartOption(
       nameGap: 12,
       min: normalized.yExtent[0],
       max: normalized.yExtent[1],
-      nameTextStyle: { color: colors.muted, fontFamily, align: 'left' },
+      nameTextStyle: { color: colors.muted, fontFamily, fontSize: 12, fontWeight: 500, align: 'left' },
       axisLine: { lineStyle: { color: colors.line } },
       axisLabel: {
-        color: colors.muted,
+        color: colors.axisLabel,
         fontFamily,
+        fontSize: 12,
         hideOverlap: true,
         showMinLabel: false,
         showMaxLabel: false,
         formatter: tickFormatter(normalized.yExtent),
       },
-      splitLine: { lineStyle: { color: colors.grid, type: 'dashed' } },
+      splitLine: { lineStyle: { color: colors.grid, width: 1 } },
     },
     dataZoom: [{ type: 'inside', zoomOnMouseWheel: 'shift', moveOnMouseMove: true }],
     series: normalized.series.map((item, index) => {
@@ -533,12 +586,13 @@ function shareChartOption(
       type: 'scroll',
       bottom: 0,
       width: '88%',
-      icon: 'rect',
-      itemWidth: 14,
-      itemHeight: 10,
-      itemGap: 12,
+      icon: 'circle',
+      itemWidth: 8,
+      itemHeight: 8,
+      itemGap: 16,
       inactiveColor: colors.muted,
-      textStyle: { color: colors.muted, fontFamily },
+      pageTextStyle: { color: colors.muted, fontFamily, fontSize: 12 },
+      textStyle: { color: colors.muted, fontFamily, fontSize: 12 },
       formatter: (name: string) => truncateLabel(name, 22),
     },
     series: [
@@ -557,20 +611,23 @@ function shareChartOption(
             }
           : {
               type: 'pie',
-              radius: spec.template === 'donut' ? ['42%', '74%'] : '70%',
+              radius: spec.template === 'donut' ? ['44%', '72%'] : '68%',
               center: ['50%', categories.length > 1 ? '44%' : '50%'],
+              padAngle: 1.5,
+              itemStyle: { borderRadius: 6 },
               avoidLabelOverlap: true,
               emphasis: { scaleSize: 4 },
             }),
         data,
         label: {
-          color: colors.text,
+          color: colors.muted,
           fontFamily,
+          fontSize: 12,
           position: funnel ? 'right' : undefined,
           formatter: (params: { name: string }) => truncateLabel(params.name, funnel ? 12 : 18),
         },
         labelLayout: { hideOverlap: true, moveOverlap: 'shiftY' },
-        labelLine: { length: 8, length2: 6 },
+        labelLine: { length: 10, length2: 6, lineStyle: { color: colors.axis } },
       },
     ],
   };
@@ -629,39 +686,43 @@ function heatmapChartOption(
     xAxis: {
       type: 'category',
       data: xCategories,
-      splitArea: { show: true },
+      splitArea: { show: false },
       axisLabel: {
-        color: colors.muted,
+        color: colors.axisLabel,
         fontFamily,
+        fontSize: 12,
         interval: 0,
         hideOverlap: xCategories.length > 20,
         formatter: (value: unknown) => truncateLabel(value, 16),
       },
       axisLine: { lineStyle: { color: colors.line } },
+      axisTick: { show: false },
     },
     yAxis: {
       type: 'category',
       data: yCategories,
       inverse: true,
-      splitArea: { show: true },
+      splitArea: { show: false },
       axisLabel: {
-        color: colors.muted,
+        color: colors.axisLabel,
         fontFamily,
+        fontSize: 12,
         formatter: (value: unknown) => truncateLabel(value, 18),
       },
       axisLine: { lineStyle: { color: colors.line } },
+      axisTick: { show: false },
     },
     visualMap: {
       min: heatMin,
       max: heatMax,
-      calculable: true,
+      calculable: false,
       orient: 'horizontal',
       left: 'center',
       bottom: 4,
-      itemWidth: 12,
-      itemHeight: 124,
+      itemWidth: 10,
+      itemHeight: 140,
       formatter: formatNumericTick,
-      textStyle: { color: colors.text, fontFamily },
+      textStyle: { color: colors.muted, fontFamily, fontSize: 12 },
       inRange: { color: ramp },
     },
     series: [
@@ -679,7 +740,7 @@ function heatmapChartOption(
               : [],
           ),
         ),
-        label: { show: showLabels, fontFamily },
+        label: { show: showLabels, fontFamily, fontSize: 12 },
         emphasis: { itemStyle: { borderColor: colors.text, borderWidth: 1 } },
       },
     ],
@@ -712,22 +773,25 @@ function radarChartOption(
     radar: {
       indicator: radarIndicators,
       shape: 'polygon',
-      radius: '74%',
-      center: ['50%', radarSeries.length > 1 ? '45%' : '50%'],
-      axisName: { color: colors.text, fontFamily },
-      axisLine: { lineStyle: { color: colors.line } },
-      splitLine: { lineStyle: { color: colors.line } },
-      splitArea: { areaStyle: { color: ['transparent', colors.grid] } },
+      radius: '66%',
+      center: ['50%', radarSeries.length > 1 ? '43%' : '50%'],
+      splitNumber: 4,
+      axisName: { color: colors.muted, fontFamily, fontSize: 12 },
+      axisLine: { lineStyle: { color: colors.grid } },
+      splitLine: { lineStyle: { color: colors.grid } },
+      splitArea: { show: false },
     },
     series: [
       {
         type: 'radar',
+        symbol: 'circle',
+        symbolSize: 4,
         data: radarSeries.map((series, index) => ({
           name: series.name || 'Series ' + (index + 1),
           value: series.data,
           itemStyle: { color: colorFor(series.role, index, colors) },
           lineStyle: { width: 2 },
-          areaStyle: { opacity: 0.12 },
+          areaStyle: { opacity: 0.1 },
         })),
       },
     ],
@@ -764,10 +828,10 @@ function scatterChartOption(
     },
     legend: legendOptions(scatterSeries, colors, fontFamily),
     grid: {
-      left: 12,
-      right: 14,
+      left: 16,
+      right: 16,
       top: (scatterSeries.length > 1 ? 28 : 0) + (payload.yLabel ? 32 : 12),
-      bottom: 42,
+      bottom: 46,
       outerBoundsMode: 'same',
       outerBoundsContain: 'axisLabel',
     },
@@ -779,9 +843,10 @@ function scatterChartOption(
       name: payload.xLabel || '',
       nameLocation: 'middle',
       nameGap: 26,
-      nameTextStyle: { color: colors.muted, fontFamily },
-      axisLabel: { color: colors.muted, fontFamily },
+      nameTextStyle: { color: colors.muted, fontFamily, fontSize: 12, fontWeight: 500 },
+      axisLabel: { color: colors.axisLabel, fontFamily, fontSize: 12 },
       axisLine: { lineStyle: { color: colors.line } },
+      axisTick: { show: false },
       splitLine: { show: false },
     },
     yAxis: {
@@ -789,14 +854,16 @@ function scatterChartOption(
       name: payload.yLabel || '',
       nameLocation: 'end',
       nameGap: 12,
-      nameTextStyle: { color: colors.muted, fontFamily, align: 'left' },
+      nameTextStyle: { color: colors.muted, fontFamily, fontSize: 12, fontWeight: 500, align: 'left' },
       axisLabel: {
-        color: colors.muted,
+        color: colors.axisLabel,
         fontFamily,
+        fontSize: 12,
         ...(valueFormatter ? { formatter: (value: unknown) => valueFormatter(value) } : {}),
       },
-      axisLine: { lineStyle: { color: colors.line } },
-      splitLine: { lineStyle: { color: colors.grid, type: 'dashed' } },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { lineStyle: { color: colors.grid, width: 1 } },
     },
     dataZoom: [{ type: 'inside', zoomOnMouseWheel: 'shift' }],
     series: scatterSeries.map((series, index) => ({
@@ -807,7 +874,7 @@ function scatterChartOption(
         const value = point as { x?: unknown; y?: unknown };
         return Array.isArray(point) ? point : [value.x, value.y];
       }),
-      symbolSize: 9,
+      symbolSize: 8,
       emphasis: { focus: 'series', scale: 1.25 },
     })),
   };
@@ -832,6 +899,7 @@ function cartesianChartOption(
   textStyle: ChartOption,
   tooltipBase: ChartOption,
   chartType: string,
+  inlineSeries: boolean,
 ): ChartOption {
   const payload = spec.payload;
   const x = numericLineAxis(spec.template, payload);
@@ -846,6 +914,9 @@ function cartesianChartOption(
     categories = Array.from({ length: categoryCount }, (_, index) => String(index + 1));
     axisLayout = categoryAxisLayout(categories);
   }
+  // Small linked plots should be readable on a phone without a hover.
+  // Keep the original values for the tooltip, table and screen reader.
+  const directLabels = inlineSeries && categories.length <= 8;
   const isStacked = chartType === 'stacked_bar' || payload.stacked === true;
   const valueFormatter = chartValueFormatter(payload);
   return {
@@ -854,16 +925,16 @@ function cartesianChartOption(
     color: seriesInput.map((item, index) => colorFor(item.role, index, colors)),
     tooltip: {
       trigger: 'axis',
-      ...(x && { axisPointer: { snap: true } }),
+      ...(x && { axisPointer: axisPointerOptions(colors) }),
       valueFormatter,
       ...tooltipBase,
     },
     legend: legendOptions(seriesInput, colors, fontFamily),
     grid: {
-      left: 10,
-      right: 12,
-      top: (seriesInput.length > 1 ? 28 : 0) + (payload.yLabel ? 32 : 12),
-      bottom: payload.xLabel ? 30 : 10,
+      left: 16,
+      right: 16,
+      top: (seriesInput.length > 1 ? 28 : 0) + (payload.yLabel ? 32 : directLabels ? 30 : 14),
+      bottom: payload.xLabel ? 34 : 12,
       outerBoundsMode: 'same',
       outerBoundsContain: 'axisLabel',
     },
@@ -874,9 +945,10 @@ function cartesianChartOption(
           name: payload.xLabel || '',
           nameLocation: 'middle',
           nameGap: 34,
-          nameTextStyle: { color: colors.muted, fontFamily },
-          axisLabel: { color: colors.muted, fontFamily, hideOverlap: true },
+          nameTextStyle: { color: colors.muted, fontFamily, fontSize: 12, fontWeight: 500 },
+          axisLabel: { color: colors.axisLabel, fontFamily, fontSize: 12, hideOverlap: true },
           axisLine: { lineStyle: { color: colors.line } },
+          axisTick: { show: false },
           splitLine: { show: false },
         }
       : {
@@ -885,14 +957,15 @@ function cartesianChartOption(
           name: payload.xLabel || '',
           nameLocation: 'middle',
           nameGap: axisLayout.rotate ? 58 : 34,
-          nameTextStyle: { color: colors.muted, fontFamily },
+          nameTextStyle: { color: colors.muted, fontFamily, fontSize: 12, fontWeight: 500 },
           axisLabel: {
-            color: colors.muted,
+            color: colors.axisLabel,
             fontFamily,
+            fontSize: 12,
             interval: 0,
             rotate: axisLayout.rotate,
             hideOverlap: true,
-            margin: 12,
+            margin: 10,
             formatter: (value: unknown) =>
               formatCategoryLabel(value, {
                 rotate: axisLayout.rotate,
@@ -901,6 +974,7 @@ function cartesianChartOption(
               }),
           },
           axisLine: { lineStyle: { color: colors.line } },
+          axisTick: { show: false },
           splitLine: { show: false, lineStyle: { color: colors.grid } },
         },
     yAxis: {
@@ -908,16 +982,21 @@ function cartesianChartOption(
       name: payload.yLabel || '',
       nameLocation: 'end',
       nameGap: 12,
-      nameTextStyle: { color: colors.muted, fontFamily, align: 'left' },
+      nameTextStyle: { color: colors.muted, fontFamily, fontSize: 12, fontWeight: 500, align: 'left' },
       axisLabel: {
-        color: colors.muted,
+        color: colors.axisLabel,
         fontFamily,
+        fontSize: 12,
         ...(valueFormatter ? { formatter: (value: unknown) => valueFormatter(value) } : {}),
       },
-      axisLine: { lineStyle: { color: colors.line } },
-      splitLine: { lineStyle: { color: colors.grid, type: 'dashed' } },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { lineStyle: { color: colors.grid, width: 1 } },
     },
-    dataZoom: chartType !== 'boxplot' ? [{ type: 'inside', zoomOnMouseWheel: 'shift' }] : undefined,
+    dataZoom:
+      !directLabels && chartType !== 'boxplot'
+        ? [{ type: 'inside', zoomOnMouseWheel: 'shift' }]
+        : undefined,
     series: seriesInput.map((series, index) => {
       const kind = chartType === 'combo' ? series.kind : spec.template;
       const type = (kind && SERIES_TYPE_BY_CHART[kind]) || 'line';
@@ -926,13 +1005,44 @@ function cartesianChartOption(
       const isolated = (i: number) =>
         Number.isFinite(series.data[i]) && series.data[i - 1] == null && series.data[i + 1] == null;
       const hasIsolated = type === 'line' && series.data.some((_, i) => isolated(i));
+      const seriesColor = colorFor(series.role, index, colors);
+      const sparseLine = type === 'line' && !x && categories.length <= 12;
       return {
         ...(index === 0 ? chartAnnotations(spec, colors, fontFamily) : {}),
-        name: series.name || 'Series ' + (index + 1),
+        name: series.name || (inlineSeries ? '' : 'Series ' + (index + 1)),
         type,
         data: x ? x.map((value, i) => [value, series.data[i]]) : series.data,
         stack: isStacked ? 'total' : undefined,
-        showSymbol: hasIsolated,
+        showSymbol: hasIsolated || sparseLine,
+        ...(type === 'line' && { connectNulls: false }),
+        ...(sparseLine &&
+          !inlineSeries && { symbol: 'circle', symbolSize: 6, showAllSymbol: true }),
+        ...(directLabels && {
+          label: {
+            show: true,
+            distance: 6,
+            position: 'top',
+            color: colors.text,
+            fontFamily,
+            fontSize: 12,
+            fontWeight: 500,
+            formatter: ({ value }: { value: number | null }) => {
+              if (value == null || !Number.isFinite(value)) return '';
+              const label = formatMetricValue(value);
+              return label.length <= 6 ? label : formatNumericTick(value);
+            },
+          },
+          labelLayout: { hideOverlap: true },
+        }),
+        ...(inlineSeries &&
+          type === 'line' &&
+          categories.length <= 16 && {
+            showSymbol: true,
+            showAllSymbol: true,
+            symbol: 'circle',
+            symbolSize: 7,
+            lineStyle: { width: 2.5 },
+          }),
         ...(hasIsolated && {
           connectNulls: false,
           showAllSymbol: true,
@@ -949,12 +1059,27 @@ function cartesianChartOption(
           encode: { x: 'x', y: 'y', tooltip: ['x', 'y'] },
           ...(x.length <= 40 && { showSymbol: true, symbol: 'circle', symbolSize: 5 }),
         }),
-        barMaxWidth: type === 'bar' ? 44 : undefined,
+        barMaxWidth: type === 'bar' ? 48 : undefined,
         /* A softly rounded top edge is the difference between a spreadsheet
            cell and a chart bar at transcript size. */
-        itemStyle: type === 'bar' ? { borderRadius: [5, 5, 0, 0] } : undefined,
+        itemStyle:
+          type === 'bar'
+            ? { borderRadius: [6, 6, 0, 0] }
+            : type === 'boxplot'
+              ? {
+                  color: withAlpha(seriesColor, 0.14),
+                  borderColor: seriesColor,
+                  borderWidth: 1.5,
+                }
+              : undefined,
+        ...(type === 'line' && { lineStyle: { width: 2, color: seriesColor } }),
         barCategoryGap: chartType === 'histogram' ? '8%' : undefined,
-        areaStyle: kind === 'area' ? { opacity: 0.16 } : undefined,
+        areaStyle:
+          kind === 'area'
+            ? { color: softArea(seriesColor), opacity: 1 }
+            : spec.template === 'line' && seriesInput.length === 1 && type === 'line'
+              ? { color: softArea(seriesColor), opacity: 1 }
+              : undefined,
         emphasis: { focus: 'series' },
       };
     }),
@@ -1092,7 +1217,7 @@ function annotationMarks(raw: unknown, colors: VizColors, fontFamily: string): C
 
 /* Chart stage timing: 200ms on enter, 100ms on incremental updates. */
 export type ChartDurations = { enter: number; update: number };
-export const DEFAULT_CHART_DURATIONS: ChartDurations = { enter: 200, update: 100 };
+export const DEFAULT_CHART_DURATIONS: ChartDurations = { enter: 240, update: 120 };
 
 /* ECharts accepts named easing curves only; cubicOut is its closest match to
    the theme's decelerating enter curve. Documented in DESIGN.md. */
@@ -1163,14 +1288,25 @@ function demonstrationPlotOption(
   return {
     ...base,
     ...(comparison && {
-      legend: {
-        ...(base.legend as ChartOption),
-        data: curveSeries.map((entry) => entry.name),
-        selectedMode: false,
-        icon: undefined,
-        itemWidth: 24,
-        itemHeight: 8,
-        lineStyle: { width: 2 },
+      title: plot.yLabel
+        ? {
+            text: plot.yLabel,
+            left: 'center',
+            top: 8,
+            textStyle: {
+              color: colors.axisLabel,
+              fontFamily,
+              fontSize: 12,
+              fontWeight: 400,
+            },
+          }
+        : undefined,
+      legend: { show: false },
+      grid: {
+        left: 20,
+        right: 20,
+        top: 36,
+        bottom: 32,
       },
       dataZoom: [],
     }),
@@ -1193,22 +1329,39 @@ function demonstrationPlotOption(
     xAxis: {
       ...xAxis,
       ...bounds(plot.xScale, plot.x),
-      axisLabel: {
-        ...(xAxis.axisLabel as ChartOption),
-        hideOverlap: true,
-        ...(comparison && {
-          showMinLabel: false,
-          showMaxLabel: false,
-        }),
+      name: comparison ? plot.xLabel || '' : xAxis.name,
+      nameLocation: 'middle',
+      nameGap: comparison ? 12 : xAxis.nameGap,
+      nameTextStyle: {
+        ...(xAxis.nameTextStyle as ChartOption),
+        ...(comparison && { color: colors.axisLabel }),
+        fontSize: comparison ? 12 : (xAxis.nameTextStyle as ChartOption)?.fontSize,
       },
+      axisLine: comparison
+        ? { show: true, lineStyle: { color: colors.axis, width: 1 } }
+        : xAxis.axisLine,
+      axisTick: comparison ? { show: false } : xAxis.axisTick,
+      axisLabel: comparison
+        ? { show: false }
+        : {
+            ...(xAxis.axisLabel as ChartOption),
+            hideOverlap: true,
+          },
+      splitLine: comparison ? { show: false } : xAxis.splitLine,
     },
     yAxis: {
       ...yAxis,
       ...bounds(plot.yScale, plot.y),
-      axisLabel: { ...(yAxis.axisLabel as ChartOption), hideOverlap: true },
+      name: comparison ? '' : yAxis.name,
+      axisLine: comparison ? { show: false } : yAxis.axisLine,
+      axisTick: comparison ? { show: false } : yAxis.axisTick,
+      axisLabel: comparison
+        ? { show: false }
+        : { ...(yAxis.axisLabel as ChartOption), hideOverlap: true },
+      splitLine: comparison ? { show: false } : yAxis.splitLine,
     },
     color: plot.curves.map((curve, i) =>
-      curve.color === 'muted' ? colors.muted : color(curve.color, i),
+      curve.color === 'muted' ? (comparison ? colors.axis : colors.muted) : color(curve.color, i),
     ),
     series: [
       ...plot.curves.map((curve, i) => {
@@ -1291,10 +1444,11 @@ export function optionForChart(
   animate: boolean,
   durations: ChartDurations = DEFAULT_CHART_DURATIONS,
   prepared?: FunctionPlot,
+  inlineSeries = false,
 ): ChartOption {
   const chartType = spec.template === 'area' ? 'line' : spec.template;
   const fontFamily = VIZ_FONT_FAMILY;
-  const textStyle = { fontFamily };
+  const textStyle = { fontFamily, fontSize: 12, color: colors.muted };
   const tooltipBase = chartTooltipBase(colors, fontFamily);
   let baseOption: ChartOption;
   if (spec.template === 'function')
@@ -1310,7 +1464,15 @@ export function optionForChart(
   else if (spec.template === 'demonstrationPlot')
     baseOption = demonstrationPlotOption(spec, colors, fontFamily, textStyle, tooltipBase);
   else
-    baseOption = cartesianChartOption(spec, colors, fontFamily, textStyle, tooltipBase, chartType);
+    baseOption = cartesianChartOption(
+      spec,
+      colors,
+      fontFamily,
+      textStyle,
+      tooltipBase,
+      chartType,
+      inlineSeries,
+    );
 
   return {
     ...chartAnimationOptions(animate, durations),
