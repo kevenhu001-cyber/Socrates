@@ -8,7 +8,6 @@ export function validateIntelligentUi(value: unknown):
         | 'control'
         | 'document'
         | 'node'
-        | 'openui'
         | 'demonstration'
         | 'physics'
         | 'learning'

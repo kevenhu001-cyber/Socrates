@@ -1,0 +1,1315 @@
+{
+ "rows": [
+  {
+   "tag": "BUTTON",
+   "aria": null,
+   "text": "New chat",
+   "cls": "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visib",
+   "rect": {
+    "x": 6,
+    "y": 60,
+    "w": 238,
+    "h": 35
+   },
+   "style": {
+    "display": "flex",
+    "padding": "6px 8px 6px 10px",
+    "margin": "0px",
+    "gap": "8px",
+    "width": "238px",
+    "height": "35px",
+    "borderRadius": "8px",
+    "color": "rgb(237, 237, 237)",
+    "backgroundColor": "rgba(255, 255, 255, 0.1)",
+    "fontSize": "14px",
+    "fontWeight": "400",
+    "lineHeight": "20px",
+    "opacity": "1",
+    "alignItems": "center",
+    "justifyContent": "normal"
+   },
+   "svg": {
+    "rect": {
+     "x": 16,
+     "y": 67.5,
+     "w": 20,
+     "h": 20
+    },
+    "vb": "0 0 20 20",
+    "color": "rgb(237, 237, 237)",
+    "href": null,
+    "opacity": "1"
+   },
+   "textEl": {
+    "text": "New chat",
+    "rect": {
+     "x": 42,
+     "y": 67.5,
+     "w": 65.6,
+     "h": 20
+    },
+    "style": {
+     "fontSize": "14px",
+     "fontWeight": "400",
+     "lineHeight": "20px",
+     "color": "rgb(237, 237, 237)",
+     "display": "block"
+    }
+   },
+   "path": "DIV.LjJHnpgB.relative > DIV.flex.flex-col > DIV.min-w-0.flex-1 > BUTTON.focus-visible:outline-solid.focus-visible:outline-2"
+  },
+  {
+   "tag": "A",
+   "aria": null,
+   "text": "Images",
+   "cls": "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visib",
+   "rect": {
+    "x": 6,
+    "y": 96,
+    "w": 238,
+    "h": 35
+   },
+   "style": {
+    "display": "flex",
+    "padding": "6px 8px 6px 10px",
+    "margin": "0px",
+    "gap": "8px",
+    "width": "238px",
+    "height": "35px",
+    "borderRadius": "8px",
+    "color": "oklab(0.946099 0.0000428557 0.0000189543 / 0.8)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "fontSize": "14px",
+    "fontWeight": "400",
+    "lineHeight": "20px",
+    "opacity": "1",
+    "alignItems": "center",
+    "justifyContent": "normal"
+   },
+   "svg": {
+    "rect": {
+     "x": 16,
+     "y": 103.5,
+     "w": 20,
+     "h": 20
+    },
+    "vb": "0 0 20 20",
+    "color": "oklab(0.946099 0.0000428557 0.0000189543 / 0.8)",
+    "href": null,
+    "opacity": "1"
+   },
+   "textEl": {
+    "text": "Images",
+    "rect": {
+     "x": 42,
+     "y": 103.5,
+     "w": 51.1,
+     "h": 20
+    },
+    "style": {
+     "fontSize": "14px",
+     "fontWeight": "400",
+     "lineHeight": "20px",
+     "color": "oklab(0.946099 0.0000428557 0.0000189543 / 0.8)",
+     "display": "block"
+    }
+   },
+   "path": "DIV.LjJHnpgB.relative > DIV.flex.flex-col > A.focus-visible:outline-solid.focus-visible:outline-2"
+  },
+  {
+   "tag": "A",
+   "aria": null,
+   "text": "Plugins",
+   "cls": "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visib",
+   "rect": {
+    "x": 6,
+    "y": 132,
+    "w": 238,
+    "h": 35
+   },
+   "style": {
+    "display": "flex",
+    "padding": "6px 8px 6px 10px",
+    "margin": "0px",
+    "gap": "8px",
+    "width": "238px",
+    "height": "35px",
+    "borderRadius": "8px",
+    "color": "oklab(0.946099 0.0000428557 0.0000189543 / 0.8)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "fontSize": "14px",
+    "fontWeight": "400",
+    "lineHeight": "20px",
+    "opacity": "1",
+    "alignItems": "center",
+    "justifyContent": "normal"
+   },
+   "svg": {
+    "rect": {
+     "x": 16,
+     "y": 139.5,
+     "w": 20,
+     "h": 20
+    },
+    "vb": "0 0 20 20",
+    "color": "oklab(0.946099 0.0000428557 0.0000189543 / 0.8)",
+    "href": null,
+    "opacity": "1"
+   },
+   "textEl": {
+    "text": "Plugins",
+    "rect": {
+     "x": 42,
+     "y": 139.5,
+     "w": 50.2,
+     "h": 20
+    },
+    "style": {
+     "fontSize": "14px",
+     "fontWeight": "400",
+     "lineHeight": "20px",
+     "color": "oklab(0.946099 0.0000428557 0.0000189543 / 0.8)",
+     "display": "inline-flex"
+    }
+   },
+   "path": "DIV.relative.isolate > DIV.relative.flex > DIV.flex.shrink-0 > DIV.flex.flex-col > A.focus-visible:outline-solid.focus-visible:outline-2"
+  },
+  {
+   "tag": "BUTTON",
+   "aria": null,
+   "text": "More",
+   "cls": "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visib",
+   "rect": {
+    "x": 6,
+    "y": 168,
+    "w": 238,
+    "h": 35
+   },
+   "style": {
+    "display": "flex",
+    "padding": "6px 8px 6px 10px",
+    "margin": "0px",
+    "gap": "8px",
+    "width": "238px",
+    "height": "35px",
+    "borderRadius": "8px",
+    "color": "oklab(0.946099 0.0000428557 0.0000189543 / 0.8)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "fontSize": "14px",
+    "fontWeight": "400",
+    "lineHeight": "20px",
+    "opacity": "1",
+    "alignItems": "center",
+    "justifyContent": "normal"
+   },
+   "svg": {
+    "rect": {
+     "x": 16,
+     "y": 175.5,
+     "w": 20,
+     "h": 20
+    },
+    "vb": "0 0 20 20",
+    "color": "oklab(0.946099 0.0000428557 0.0000189543 / 0.8)",
+    "href": null,
+    "opacity": "1"
+   },
+   "textEl": {
+    "text": "More",
+    "rect": {
+     "x": 42,
+     "y": 175.5,
+     "w": 34.7,
+     "h": 20
+    },
+    "style": {
+     "fontSize": "14px",
+     "fontWeight": "400",
+     "lineHeight": "20px",
+     "color": "oklab(0.946099 0.0000428557 0.0000189543 / 0.8)",
+     "display": "block"
+    }
+   },
+   "path": "DIV.relative.isolate > DIV.relative.flex > DIV.flex.shrink-0 > DIV.flex.flex-col > BUTTON.focus-visible:outline-solid.focus-visible:outline-"
+  },
+  {
+   "tag": "BUTTON",
+   "aria": null,
+   "text": "ProjectsUse Alt (Option on Mac) with Up ",
+   "cls": "group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 p",
+   "rect": {
+    "x": 12,
+    "y": 224,
+    "w": 218,
+    "h": 36
+   },
+   "style": {
+    "display": "flex",
+    "padding": "2px 4px",
+    "margin": "0px 0px 0px -4px",
+    "gap": "4px",
+    "width": "218px",
+    "height": "36px",
+    "borderRadius": "6px",
+    "color": "rgb(175, 175, 175)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "lineHeight": "18px",
+    "opacity": "1",
+    "alignItems": "center",
+    "justifyContent": "normal"
+   },
+   "svg": {
+    "rect": {
+     "x": 75.2,
+     "y": 236,
+     "w": 12,
+     "h": 12
+    },
+    "vb": "0 0 20 21",
+    "color": "rgb(175, 175, 175)",
+    "href": null,
+    "opacity": "0"
+   },
+   "textEl": {
+    "text": "Projects",
+    "rect": {
+     "x": 16,
+     "y": 233,
+     "w": 55.2,
+     "h": 18
+    },
+    "style": {
+     "fontSize": "14px",
+     "fontWeight": "500",
+     "lineHeight": "18px",
+     "color": "rgb(175, 175, 175)",
+     "display": "block"
+    }
+   },
+   "path": "DIV.flex.flex-col > DIV.ps-[var(--padding-row-cell-x,var(--padding-row-x))].flex > DIV.min-w-0.flex-1 > H2.flex.min-w-0 > BUTTON.group/secti"
+  },
+  {
+   "tag": "BUTTON",
+   "aria": "Project sidebar options",
+   "text": "",
+   "cls": "HrETCzYy",
+   "rect": {
+    "x": 238,
+    "y": 230,
+    "w": 24,
+    "h": 24
+   },
+   "style": {
+    "display": "block",
+    "padding": "0px",
+    "margin": "0px",
+    "gap": "4px",
+    "width": "24px",
+    "height": "24px",
+    "borderRadius": "9999px",
+    "color": "rgb(205, 205, 205)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "lineHeight": "14px",
+    "opacity": "1",
+    "alignItems": "normal",
+    "justifyContent": "normal"
+   },
+   "svg": {
+    "rect": {
+     "x": 242,
+     "y": 234,
+     "w": 16,
+     "h": 16
+    },
+    "vb": "0 0 16 16",
+    "color": "rgb(205, 205, 205)",
+    "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-sliders-light-16",
+    "opacity": "1"
+   },
+   "textEl": null,
+   "path": "DIV.flex.flex-col > DIV.ps-[var(--padding-row-cell-x,var(--padding-row-x))].flex > DIV.flex.shrink-0 > DIV.shrink-0.flex > BUTTON.HrETCzYy"
+  },
+  {
+   "tag": "BUTTON",
+   "aria": "Add new project",
+   "text": "",
+   "cls": "HrETCzYy",
+   "rect": {
+    "x": 266,
+    "y": 230,
+    "w": 24,
+    "h": 24
+   },
+   "style": {
+    "display": "block",
+    "padding": "0px",
+    "margin": "0px",
+    "gap": "4px",
+    "width": "24px",
+    "height": "24px",
+    "borderRadius": "9999px",
+    "color": "rgb(205, 205, 205)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "lineHeight": "14px",
+    "opacity": "1",
+    "alignItems": "normal",
+    "justifyContent": "normal"
+   },
+   "svg": {
+    "rect": {
+     "x": 270,
+     "y": 234,
+     "w": 16,
+     "h": 16
+    },
+    "vb": "0 0 16 16",
+    "color": "rgb(205, 205, 205)",
+    "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-plus-md-light-16",
+    "opacity": "1"
+   },
+   "textEl": null,
+   "path": "DIV.ps-[var(--padding-row-cell-x,var(--padding-row-x))].flex > DIV.flex.shrink-0 > DIV.shrink-0.flex > DIV.flex.shrink-0 > BUTTON.HrETCzYy"
+  },
+  {
+   "tag": "BUTTON",
+   "aria": null,
+   "text": "RecentsUse Alt (Option on Mac) with Up o",
+   "cls": "group/section-toggle -ms-1 flex min-w-0 flex-1 items-center gap-1 rounded-md py-0.5 ps-1 p",
+   "rect": {
+    "x": 12,
+    "y": 321,
+    "w": 218,
+    "h": 36
+   },
+   "style": {
+    "display": "flex",
+    "padding": "2px 4px",
+    "margin": "0px 0px 0px -4px",
+    "gap": "4px",
+    "width": "218px",
+    "height": "36px",
+    "borderRadius": "6px",
+    "color": "rgb(175, 175, 175)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "lineHeight": "18px",
+    "opacity": "1",
+    "alignItems": "center",
+    "justifyContent": "normal"
+   },
+   "svg": {
+    "rect": {
+     "x": 75.7,
+     "y": 333,
+     "w": 12,
+     "h": 12
+    },
+    "vb": "0 0 20 21",
+    "color": "rgb(175, 175, 175)",
+    "href": null,
+    "opacity": "0"
+   },
+   "textEl": {
+    "text": "Recents",
+    "rect": {
+     "x": 16,
+     "y": 330,
+     "w": 55.7,
+     "h": 18
+    },
+    "style": {
+     "fontSize": "14px",
+     "fontWeight": "500",
+     "lineHeight": "18px",
+     "color": "rgb(175, 175, 175)",
+     "display": "block"
+    }
+   },
+   "path": "DIV.flex.flex-col > DIV.ps-[var(--padding-row-cell-x,var(--padding-row-x))].flex > DIV.min-w-0.flex-1 > H2.flex.min-w-0 > BUTTON.group/secti"
+  },
+  {
+   "tag": "BUTTON",
+   "aria": "Chat sidebar options",
+   "text": "",
+   "cls": "HrETCzYy",
+   "rect": {
+    "x": 238,
+    "y": 327,
+    "w": 24,
+    "h": 24
+   },
+   "style": {
+    "display": "block",
+    "padding": "0px",
+    "margin": "0px",
+    "gap": "4px",
+    "width": "24px",
+    "height": "24px",
+    "borderRadius": "9999px",
+    "color": "rgb(205, 205, 205)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "lineHeight": "14px",
+    "opacity": "1",
+    "alignItems": "normal",
+    "justifyContent": "normal"
+   },
+   "svg": {
+    "rect": {
+     "x": 242,
+     "y": 331,
+     "w": 16,
+     "h": 16
+    },
+    "vb": "0 0 16 16",
+    "color": "rgb(205, 205, 205)",
+    "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-sliders-light-16",
+    "opacity": "1"
+   },
+   "textEl": null,
+   "path": "DIV.ps-[var(--padding-row-cell-x,var(--padding-row-x))].flex > DIV.flex.shrink-0 > DIV.shrink-0.flex > DIV.flex.items-center > BUTTON.HrETCz"
+  },
+  {
+   "tag": "BUTTON",
+   "aria": "New chat outside a project",
+   "text": "",
+   "cls": "HrETCzYy",
+   "rect": {
+    "x": 266,
+    "y": 327,
+    "w": 24,
+    "h": 24
+   },
+   "style": {
+    "display": "block",
+    "padding": "0px",
+    "margin": "0px",
+    "gap": "4px",
+    "width": "24px",
+    "height": "24px",
+    "borderRadius": "9999px",
+    "color": "rgb(205, 205, 205)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "lineHeight": "14px",
+    "opacity": "1",
+    "alignItems": "normal",
+    "justifyContent": "normal"
+   },
+   "svg": {
+    "rect": {
+     "x": 270,
+     "y": 331,
+     "w": 16,
+     "h": 16
+    },
+    "vb": "0 0 20 20",
+    "color": "rgb(205, 205, 205)",
+    "href": null,
+    "opacity": "1"
+   },
+   "textEl": null,
+   "path": "DIV.ps-[var(--padding-row-cell-x,var(--padding-row-x))].flex > DIV.flex.shrink-0 > DIV.shrink-0.flex > DIV.flex.items-center > BUTTON.HrETCz"
+  },
+  {
+   "tag": "A",
+   "aria": "Local demo conversation",
+   "text": "Local demo conversation",
+   "cls": "flex min-w-0 before:pointer-events-auto before:absolute before:inset-0 before:-z-10 focus-",
+   "rect": {
+    "x": 16,
+    "y": 369,
+    "w": 217,
+    "h": 20
+   },
+   "style": {
+    "display": "flex",
+    "padding": "0px",
+    "margin": "0px",
+    "gap": "normal",
+    "width": "217px",
+    "height": "20px",
+    "borderRadius": "0px",
+    "color": "oklab(0.946099 0.0000428557 0.0000189543 / 0.8)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "fontSize": "14px",
+    "fontWeight": "400",
+    "lineHeight": "20px",
+    "opacity": "1",
+    "alignItems": "normal",
+    "justifyContent": "normal"
+   },
+   "svg": null,
+   "textEl": {
+    "text": "Local demo conversation",
+    "rect": {
+     "x": 16,
+     "y": 371,
+     "w": 175.4,
+     "h": 16
+    },
+    "style": {
+     "fontSize": "14px",
+     "fontWeight": "400",
+     "lineHeight": "20px",
+     "color": "oklab(0.946099 0.0000428557 0.0000189543 / 0.8)",
+     "display": "inline"
+    }
+   },
+   "path": "DIV.group.relative > DIV.flex.h-full > DIV.flex.min-w-0 > DIV.flex.min-w-0 > A.flex.min-w-0"
+  },
+  {
+   "tag": "BUTTON",
+   "aria": "Pin chat",
+   "text": "",
+   "cls": "HrETCzYy",
+   "rect": {
+    "x": 190,
+    "y": 369,
+    "w": 20,
+    "h": 20
+   },
+   "style": {
+    "display": "block",
+    "padding": "0px",
+    "margin": "0px",
+    "gap": "3px",
+    "width": "20px",
+    "height": "20px",
+    "borderRadius": "9999px",
+    "color": "rgb(205, 205, 205)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "fontSize": "12px",
+    "fontWeight": "500",
+    "lineHeight": "12px",
+    "opacity": "1",
+    "alignItems": "normal",
+    "justifyContent": "normal"
+   },
+   "svg": {
+    "rect": {
+     "x": 193,
+     "y": 372,
+     "w": 14,
+     "h": 14
+    },
+    "vb": "0 0 16 16",
+    "color": "rgb(205, 205, 205)",
+    "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-pin-light-16",
+    "opacity": "1"
+   },
+   "textEl": null,
+   "path": "DIV.group.contents > DIV.group.relative > DIV.contents > DIV.flex.items-center > BUTTON.HrETCzYy"
+  },
+  {
+   "tag": "BUTTON",
+   "aria": "Chat actions",
+   "text": "",
+   "cls": "HrETCzYy outline-hidden cursor-interaction",
+   "rect": {
+    "x": 216,
+    "y": 369.5,
+    "w": 20,
+    "h": 20
+   },
+   "style": {
+    "display": "inline-block",
+    "padding": "0px",
+    "margin": "0px",
+    "gap": "3px",
+    "width": "20px",
+    "height": "20px",
+    "borderRadius": "9999px",
+    "color": "rgb(205, 205, 205)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "fontSize": "12px",
+    "fontWeight": "500",
+    "lineHeight": "12px",
+    "opacity": "1",
+    "alignItems": "normal",
+    "justifyContent": "normal"
+   },
+   "svg": {
+    "rect": {
+     "x": 219,
+     "y": 372.5,
+     "w": 14,
+     "h": 14
+    },
+    "vb": "0 0 16 16",
+    "color": "rgb(205, 205, 205)",
+    "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-ellipsis-horizontal-light-16",
+    "opacity": "1"
+   },
+   "textEl": null,
+   "path": "DIV.group.relative > DIV.contents > DIV.flex.items-center > DIV. > BUTTON.HrETCzYy.outline-hidden"
+  }
+ ],
+ "labels": [
+  {
+   "text": "No projects",
+   "rect": {
+    "x": 6,
+    "y": 264,
+    "w": 238,
+    "h": 36
+   },
+   "style": {
+    "display": "block",
+    "padding": "8px 10px",
+    "margin": "0px",
+    "gap": "normal",
+    "width": "238px",
+    "height": "36px",
+    "borderRadius": "0px",
+    "color": "rgb(175, 175, 175)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "fontSize": "14px",
+    "fontWeight": "400",
+    "lineHeight": "20px",
+    "opacity": "0.5",
+    "alignItems": "normal",
+    "justifyContent": "normal"
+   },
+   "cls": "px-[var(--padding-row-cell-x,var(--padding-row-x))] py-2 text-base text-codex-description ",
+   "parentCls": "flex flex-col",
+   "parentRect": {
+    "x": 6,
+    "y": 264,
+    "w": 238,
+    "h": 36
+   }
+  }
+ ],
+ "footer": {
+  "tag": "DIV",
+  "cls": "absolute inset-0 flex bg-surface motion-safe:ease-linear motion-safe:transition-opacity mo",
+  "text": "",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 260,
+   "h": 900
+  },
+  "style": {
+   "display": "flex",
+   "padding": "0px",
+   "margin": "0px",
+   "gap": "normal",
+   "width": "260px",
+   "height": "900px",
+   "borderRadius": "0px",
+   "color": "rgb(237, 237, 237)",
+   "backgroundColor": "rgb(0, 0, 0)",
+   "fontSize": "16px",
+   "fontWeight": "400",
+   "lineHeight": "24px",
+   "opacity": "1",
+   "alignItems": "normal",
+   "justifyContent": "normal"
+  },
+  "aria": null,
+  "svg": null,
+  "kids": [
+   {
+    "tag": "DIV",
+    "cls": "flex min-h-0 min-w-0 flex-1",
+    "text": "",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 260,
+     "h": 900
+    },
+    "style": {
+     "display": "flex",
+     "padding": "0px",
+     "margin": "0px",
+     "gap": "normal",
+     "width": "260px",
+     "height": "900px",
+     "borderRadius": "0px",
+     "color": "rgb(237, 237, 237)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "fontSize": "16px",
+     "fontWeight": "400",
+     "lineHeight": "24px",
+     "opacity": "1",
+     "alignItems": "normal",
+     "justifyContent": "normal"
+    },
+    "aria": null,
+    "svg": null,
+    "kids": [
+     {
+      "tag": "DIV",
+      "cls": "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden sidebar-navigation",
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 260,
+       "h": 900
+      },
+      "style": {
+       "display": "flex",
+       "padding": "0px",
+       "margin": "0px",
+       "gap": "normal",
+       "width": "260px",
+       "height": "900px",
+       "borderRadius": "0px",
+       "color": "rgb(237, 237, 237)",
+       "backgroundColor": "rgba(0, 0, 0, 0)",
+       "fontSize": "16px",
+       "fontWeight": "400",
+       "lineHeight": "24px",
+       "opacity": "1",
+       "alignItems": "normal",
+       "justifyContent": "normal"
+      },
+      "aria": null,
+      "svg": null,
+      "kids": [
+       {
+        "tag": "DIV",
+        "cls": "flex h-toolbar shrink-0 items-center justify-between px-panel browser:ps-4 browser:pe-2",
+        "text": "",
+        "rect": {
+         "x": 0,
+         "y": 0,
+         "w": 260,
+         "h": 52
+        },
+        "style": {
+         "display": "flex",
+         "padding": "0px 8px 0px 16px",
+         "margin": "0px",
+         "gap": "normal",
+         "width": "260px",
+         "height": "52px",
+         "borderRadius": "0px",
+         "color": "rgb(237, 237, 237)",
+         "backgroundColor": "rgba(0, 0, 0, 0)",
+         "fontSize": "16px",
+         "fontWeight": "400",
+         "lineHeight": "24px",
+         "opacity": "1",
+         "alignItems": "center",
+         "justifyContent": "space-between"
+        },
+        "aria": null,
+        "svg": null,
+        "kids": [
+         {
+          "tag": "DIV",
+          "cls": "-ms-2 flex h-8 min-w-max shrink-0 items-center px-2 text-default select-none browser:h-9",
+          "text": "",
+          "rect": {
+           "x": 8,
+           "y": 8,
+           "w": 96.6,
+           "h": 36
+          },
+          "style": {
+           "display": "flex",
+           "padding": "0px 8px",
+           "margin": "0px 0px 0px -8px",
+           "gap": "normal",
+           "width": "96.6094px",
+           "height": "36px",
+           "borderRadius": "0px",
+           "color": "rgb(237, 237, 237)",
+           "backgroundColor": "rgba(0, 0, 0, 0)",
+           "fontSize": "16px",
+           "fontWeight": "400",
+           "lineHeight": "24px",
+           "opacity": "1",
+           "alignItems": "center",
+           "justifyContent": "normal"
+          },
+          "aria": null,
+          "svg": null,
+          "kids": [
+           {
+            "tag": "SPAN",
+            "cls": "shrink-0 text-heading-sm leading-6 font-semibold browser:text-lg browser:leading-6.5",
+            "text": "",
+            "rect": {
+             "x": 16,
+             "y": 13,
+             "w": 80.6,
+             "h": 26
+            },
+            "style": {
+             "display": "block",
+             "padding": "0px",
+             "margin": "0px",
+             "gap": "normal",
+             "width": "80.6094px",
+             "height": "26px",
+             "borderRadius": "0px",
+             "color": "rgb(237, 237, 237)",
+             "backgroundColor": "rgba(0, 0, 0, 0)",
+             "fontSize": "18px",
+             "fontWeight": "600",
+             "lineHeight": "26px",
+             "opacity": "1",
+             "alignItems": "normal",
+             "justifyContent": "normal"
+            },
+            "aria": null,
+            "svg": null,
+            "kids": [
+             null
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "DIV",
+          "cls": "flex items-center gap-toolbar-action",
+          "text": "",
+          "rect": {
+           "x": 172,
+           "y": 8,
+           "w": 80,
+           "h": 36
+          },
+          "style": {
+           "display": "flex",
+           "padding": "0px",
+           "margin": "0px",
+           "gap": "8px",
+           "width": "80px",
+           "height": "36px",
+           "borderRadius": "0px",
+           "color": "rgb(237, 237, 237)",
+           "backgroundColor": "rgba(0, 0, 0, 0)",
+           "fontSize": "16px",
+           "fontWeight": "400",
+           "lineHeight": "24px",
+           "opacity": "1",
+           "alignItems": "center",
+           "justifyContent": "normal"
+          },
+          "aria": null,
+          "svg": null,
+          "kids": [
+           {
+            "tag": "BUTTON",
+            "cls": "HrETCzYy [--button-ring-offset:0px] browser:[--button-text-color:var(--color-text-tertiary",
+            "text": "",
+            "rect": {
+             "x": 172,
+             "y": 8,
+             "w": 36,
+             "h": 36
+            },
+            "style": {
+             "display": "block",
+             "padding": "0px",
+             "margin": "0px",
+             "gap": "6px",
+             "width": "36px",
+             "height": "36px",
+             "borderRadius": "9999px",
+             "color": "rgb(175, 175, 175)",
+             "backgroundColor": "rgba(0, 0, 0, 0)",
+             "fontSize": "14px",
+             "fontWeight": "500",
+             "lineHeight": "14px",
+             "opacity": "1",
+             "alignItems": "normal",
+             "justifyContent": "normal"
+            },
+            "aria": "Search",
+            "svg": null,
+            "kids": [
+             null
+            ]
+           },
+           {
+            "tag": "DIV",
+            "cls": "flex items-center gap-toolbar-action",
+            "text": "",
+            "rect": {
+             "x": 216,
+             "y": 8,
+             "w": 36,
+             "h": 36
+            },
+            "style": {
+             "display": "flex",
+             "padding": "0px",
+             "margin": "0px",
+             "gap": "8px",
+             "width": "36px",
+             "height": "36px",
+             "borderRadius": "0px",
+             "color": "rgb(237, 237, 237)",
+             "backgroundColor": "rgba(0, 0, 0, 0)",
+             "fontSize": "16px",
+             "fontWeight": "400",
+             "lineHeight": "24px",
+             "opacity": "1",
+             "alignItems": "center",
+             "justifyContent": "normal"
+            },
+            "aria": null,
+            "svg": null,
+            "kids": [
+             null
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "NAV",
+        "cls": "bibgtKyE sidebar-foreground",
+        "text": "",
+        "rect": {
+         "x": 0,
+         "y": 52,
+         "w": 260,
+         "h": 784
+        },
+        "style": {
+         "display": "flex",
+         "padding": "0px",
+         "margin": "0px",
+         "gap": "normal",
+         "width": "260px",
+         "height": "784px",
+         "borderRadius": "0px",
+         "color": "rgb(237, 237, 237)",
+         "backgroundColor": "rgba(0, 0, 0, 0)",
+         "fontSize": "16px",
+         "fontWeight": "400",
+         "lineHeight": "24px",
+         "opacity": "1",
+         "alignItems": "normal",
+         "justifyContent": "normal"
+        },
+        "aria": "Chat history",
+        "svg": null,
+        "kids": [
+         {
+          "tag": "DIV",
+          "cls": "LjJHnpgB relative z-10 -mb-(--sidebar-scroll-header-spacing) flex shrink-0 flex-col gap-(-",
+          "text": "",
+          "rect": {
+           "x": 0,
+           "y": 52,
+           "w": 260,
+           "h": 80
+          },
+          "style": {
+           "display": "flex",
+           "padding": "8px 6px 0px",
+           "margin": "0px 0px -1px",
+           "gap": "8px",
+           "width": "260px",
+           "height": "80px",
+           "borderRadius": "0px",
+           "color": "rgb(237, 237, 237)",
+           "backgroundColor": "rgba(0, 0, 0, 0)",
+           "fontSize": "16px",
+           "fontWeight": "400",
+           "lineHeight": "24px",
+           "opacity": "1",
+           "alignItems": "normal",
+           "justifyContent": "normal"
+          },
+          "aria": null,
+          "svg": null,
+          "kids": [
+           {
+            "tag": "DIV",
+            "cls": "flex flex-col gap-nav-row-gap browser:not-empty:pb-px browser:[--nav-item-height:calc(var(",
+            "text": "",
+            "rect": {
+             "x": 6,
+             "y": 60,
+             "w": 238,
+             "h": 72
+            },
+            "style": {
+             "display": "flex",
+             "padding": "0px 0px 1px",
+             "margin": "0px",
+             "gap": "1px",
+             "width": "238px",
+             "height": "72px",
+             "borderRadius": "0px",
+             "color": "rgb(237, 237, 237)",
+             "backgroundColor": "rgba(0, 0, 0, 0)",
+             "fontSize": "16px",
+             "fontWeight": "400",
+             "lineHeight": "24px",
+             "opacity": "1",
+             "alignItems": "normal",
+             "justifyContent": "normal"
+            },
+            "aria": null,
+            "svg": null,
+            "kids": [
+             null,
+             null
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "DIV",
+          "cls": "relative isolate mb-[var(--sidebar-footer-height)] min-h-0 flex-1 overflow-x-hidden overfl",
+          "text": "",
+          "rect": {
+           "x": 0,
+           "y": 131,
+           "w": 260,
+           "h": 705
+          },
+          "style": {
+           "display": "block",
+           "padding": "1px 0px 6px",
+           "margin": "0px",
+           "gap": "normal",
+           "width": "260px",
+           "height": "705px",
+           "borderRadius": "0px",
+           "color": "rgb(237, 237, 237)",
+           "backgroundColor": "rgba(0, 0, 0, 0)",
+           "fontSize": "16px",
+           "fontWeight": "400",
+           "lineHeight": "24px",
+           "opacity": "1",
+           "alignItems": "normal",
+           "justifyContent": "normal"
+          },
+          "aria": null,
+          "svg": null,
+          "kids": [
+           {
+            "tag": "DIV",
+            "cls": "relative flex flex-col gap-(--sidebar-section-gap)",
+            "text": "",
+            "rect": {
+             "x": 0,
+             "y": 132,
+             "w": 250,
+             "h": 266
+            },
+            "style": {
+             "display": "flex",
+             "padding": "0px",
+             "margin": "0px",
+             "gap": "20px",
+             "width": "250px",
+             "height": "266px",
+             "borderRadius": "0px",
+             "color": "rgb(237, 237, 237)",
+             "backgroundColor": "rgba(0, 0, 0, 0)",
+             "fontSize": "16px",
+             "fontWeight": "400",
+             "lineHeight": "24px",
+             "opacity": "1",
+             "alignItems": "normal",
+             "justifyContent": "normal"
+            },
+            "aria": null,
+            "svg": null,
+            "kids": [
+             null,
+             null
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "DIV",
+        "cls": "relative z-20 shrink-0",
+        "text": "",
+        "rect": {
+         "x": 0,
+         "y": 836,
+         "w": 260,
+         "h": 64
+        },
+        "style": {
+         "display": "block",
+         "padding": "0px",
+         "margin": "0px",
+         "gap": "normal",
+         "width": "260px",
+         "height": "64px",
+         "borderRadius": "0px",
+         "color": "rgb(237, 237, 237)",
+         "backgroundColor": "rgba(0, 0, 0, 0)",
+         "fontSize": "16px",
+         "fontWeight": "400",
+         "lineHeight": "24px",
+         "opacity": "1",
+         "alignItems": "normal",
+         "justifyContent": "normal"
+        },
+        "aria": null,
+        "svg": null,
+        "kids": [
+         {
+          "tag": "DIV",
+          "cls": "relative z-20 [&>*>*]:px-row-x [&>*>*]:pb-2",
+          "text": "",
+          "rect": {
+           "x": 0,
+           "y": 836,
+           "w": 260,
+           "h": 0
+          },
+          "style": {
+           "display": "block",
+           "padding": "0px",
+           "margin": "0px",
+           "gap": "normal",
+           "width": "260px",
+           "height": "0px",
+           "borderRadius": "0px",
+           "color": "rgb(237, 237, 237)",
+           "backgroundColor": "rgba(0, 0, 0, 0)",
+           "fontSize": "16px",
+           "fontWeight": "400",
+           "lineHeight": "24px",
+           "opacity": "1",
+           "alignItems": "normal",
+           "justifyContent": "normal"
+          },
+          "aria": null,
+          "svg": null,
+          "kids": [
+           {
+            "tag": "DIV",
+            "cls": "contents",
+            "text": "",
+            "rect": {
+             "x": 0,
+             "y": 0,
+             "w": 0,
+             "h": 0
+            },
+            "style": {
+             "display": "contents",
+             "padding": "0px",
+             "margin": "0px",
+             "gap": "normal",
+             "width": "auto",
+             "height": "auto",
+             "borderRadius": "0px",
+             "color": "rgb(237, 237, 237)",
+             "backgroundColor": "rgba(0, 0, 0, 0)",
+             "fontSize": "16px",
+             "fontWeight": "400",
+             "lineHeight": "24px",
+             "opacity": "1",
+             "alignItems": "normal",
+             "justifyContent": "normal"
+            },
+            "aria": null,
+            "svg": null,
+            "kids": []
+           }
+          ]
+         },
+         {
+          "tag": "DIV",
+          "cls": "[container-type:inline-size] relative w-full shrink-0",
+          "text": "",
+          "rect": {
+           "x": 0,
+           "y": 836,
+           "w": 260,
+           "h": 64
+          },
+          "style": {
+           "display": "block",
+           "padding": "0px",
+           "margin": "0px",
+           "gap": "normal",
+           "width": "260px",
+           "height": "64px",
+           "borderRadius": "0px",
+           "color": "rgb(237, 237, 237)",
+           "backgroundColor": "rgba(0, 0, 0, 0)",
+           "fontSize": "16px",
+           "fontWeight": "400",
+           "lineHeight": "24px",
+           "opacity": "1",
+           "alignItems": "normal",
+           "justifyContent": "normal"
+          },
+          "aria": null,
+          "svg": null,
+          "kids": [
+           {
+            "tag": "DIV",
+            "cls": "flex h-toolbar items-center gap-2 px-row-x has-[[data-profile-label-with-subtitle]]:h-auto",
+            "text": "",
+            "rect": {
+             "x": 0,
+             "y": 836,
+             "w": 260,
+             "h": 64
+            },
+            "style": {
+             "display": "flex",
+             "padding": "0px 6px",
+             "margin": "0px",
+             "gap": "8px",
+             "width": "260px",
+             "height": "64px",
+             "borderRadius": "0px",
+             "color": "rgb(237, 237, 237)",
+             "backgroundColor": "rgba(0, 0, 0, 0)",
+             "fontSize": "16px",
+             "fontWeight": "400",
+             "lineHeight": "24px",
+             "opacity": "1",
+             "alignItems": "center",
+             "justifyContent": "normal"
+            },
+            "aria": null,
+            "svg": null,
+            "kids": [
+             null,
+             null
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "navRect": {
+  "x": 0,
+  "y": 52,
+  "w": 260,
+  "h": 784
+ }
+}

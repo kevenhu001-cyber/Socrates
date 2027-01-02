@@ -73,7 +73,11 @@
       }
       if (type === "checkbox" && row.value == null) row.value = false;
       if (type === "input" && row.value == null) row.value = "";
-      if (type === "metric") row.label = p.value == null || p.value === "" ? label : label + " " + p.value;
+      if (type === "metric") {
+        // Keep the combined label for clients that display a single string.
+        row.metricLabel = label;
+        row.label = p.value == null || p.value === "" ? label : label + " " + p.value;
+      }
       if (typeof handler === "function") handlers.set(id,handler);
       rows.push(row);
     }

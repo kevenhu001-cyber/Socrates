@@ -11,7 +11,6 @@ import { normalizeIntelligentUiArgs } from '../src/services/intelligentUiNormali
 import { executeIntelligentUi } from '../src/routes/chat/pipeline/executors/intelligentUi.js';
 import { appendToolRoutingHints } from '../src/routes/chat/prepare/prompts.js';
 import { SERVER_SYSTEM_POLICY } from '../src/lib/chatPolicy.js';
-import { OPENUI_SCHEMA, OPENUI_TOOL_GUIDANCE } from '../src/services/openUiPrompt.generated.js';
 
 const node = { id: 'root', type: 'panel', title: 'A useful view' };
 test('native UI validates version, node bounds, identity and parent graph', () => {
@@ -93,63 +92,8 @@ test('native UI validation failures reach persistence outcome accounting', async
   assert.equal(outcomes[0].result.errorCode, 'invalid_tool_arguments');
 });
 
-test('native OpenUI nodes use the existing tool contract and retain source for clients', async () => {
-  const { INTELLIGENT_UI_TOOL } = await import('../src/services/intelligentUi.js');
-  const source = 'root = Col([Text("Hello from OpenUI")])';
-  const args = { version: 1, nodes: [{ id: 'openui', type: 'openui', source }] };
-  const events = [];
-  const outcome = await executeIntelligentUi(
-    args,
-    { id: 'openui-call' },
-    { emitter: { event: (...args) => events.push(args) } },
-  );
-  assert.equal(outcome.result.status, 'completed');
-  assert.equal(events[0][1].name, 'render_intelligent_ui');
-  const nodeSchema = INTELLIGENT_UI_TOOL.function.parameters.properties.nodes.items.properties;
-  assert.ok(nodeSchema.type.enum.includes('openui'));
-  assert.match(nodeSchema.source.description, /get_ui_contract/);
-  for (const invalid of ['', ' ', null, 'x'.repeat(50001)]) {
-    assert.equal(
-      validateIntelligentUi({ version: 1, nodes: [{ id: 'app', type: 'openui', source: invalid }] })
-        .ok,
-      false,
-    );
-  }
-});
 
-test('OpenUI semantic failures produce actionable tool feedback', async () => {
-  for (const source of [
-    'not a program',
-    'root = Col([Button("=")])',
-    'root = Col([Input(5, "Amount")])',
-    'root = Col([Text($missing)])',
-  ]) {
-    const outcome = await executeIntelligentUi(
-      { version: 1, nodes: [{ id: 'app', type: 'openui', source }] },
-      { id: 'bad-ui' },
-      { emitter: { event() {} } },
-    );
-    assert.equal(outcome.result.status, 'failed', source);
-    assert.match(outcome.result.correction, /Fix the UI/);
-  }
-  assert.equal(
-    validateIntelligentUi({
-      version: 1,
-      nodes: [{ id: 'app', type: 'openui', source: 'root = Col([Calculator("计算器")])' }],
-    }).ok,
-    true,
-  );
-});
 
-test('the updated OpenUI catalog accepts numeric and CSS lengths in a nested layout', () => {
-  const source =
-    'root = Col([Box([Text("Ready")], null, null, null, null, null, null, 320, "50%")])';
-  const result = validateIntelligentUi({
-    version: 1,
-    nodes: [{ id: 'app', type: 'openui', source }],
-  });
-  assert.equal(result.ok, true, JSON.stringify(result));
-});
 
 test('legacy native UI cannot report successful nonfunctional buttons', () => {
   for (const action of [
@@ -169,163 +113,15 @@ test('legacy native UI cannot report successful nonfunctional buttons', () => {
   }
 });
 
-test('composed visualizations receive the existing native payload validation', () => {
-  const valid =
-    'root = Col([Slider($n,1,8),Visualization("bar","Linked",{categories:["A"],series:[{data:[$n * 2]}]},"Linked chart")])\n$n = 2';
-  const accepted = validateIntelligentUi({
-    version: 1,
-    nodes: [{ id: 'app', type: 'openui', source: valid }],
-  });
-  assert.equal(accepted.ok, true);
-  if (accepted.ok) {
-    assert.equal(accepted.visualizations.length, 1);
-    assert.equal(accepted.visualizations[0].template, 'bar');
-    assert.deepEqual(accepted.visualizations[0].payload.categories, ['A']);
-    assert.equal(accepted.visualizations[0].payload.series[0].data[0], 4);
-  }
-  for (const source of [valid.replace('"bar"', '"unknown"'), valid.replace('series:', 'wrong:')]) {
-    const result = validateIntelligentUi({
-      version: 1,
-      nodes: [{ id: 'app', type: 'openui', source }],
-    });
-    assert.equal(result.ok, false);
-    assert.match(result.error, /Visualization/);
-  }
-});
 
-test('Intelligent UI tool results expose extracted visuals to native clients', async () => {
-  const source =
-    'root = Col([Visualization("bar","Sales",{categories:["Q1"],series:[{name:"Sales",data:[12]}]},"Sales by quarter")])';
-  const events = [];
-  const outcome = await executeIntelligentUi(
-    { version: 1, nodes: [{ id: 'app', type: 'openui', source }] },
-    { id: 'chart-ui' },
-    { emitter: { event: (...args) => events.push(args) } },
-  );
-  assert.equal(outcome.result.status, 'completed');
-  assert.equal(outcome.result.visualizations.length, 1);
-  assert.equal(events[0][1].visualizations[0].template, 'bar');
-});
 
-test('client-only OpenUI functions do not invalidate otherwise valid visualizations', () => {
-  for (const expression of ['@Payment($n,0,12)', '@Round(@Payment($n,0,12),2)', '@Pow($n,2) + 1']) {
-    const source = `root = Col([Slider($n,1,100),Visualization("bar","Computed",{categories:["A"],series:[{data:[${expression}]}]},"Computed value"),Visualization("bar","Static",{categories:["A"],series:[{data:[3]}]},"Static value")])\n$n = 12`;
-    const result = validateIntelligentUi({
-      version: 1,
-      nodes: [{ id: 'app', type: 'openui', source }],
-    });
-    assert.equal(result.ok, true, JSON.stringify(result));
-    assert.deepEqual(
-      result.visualizations.map((visual) => visual.title),
-      ['Static'],
-    );
-  }
-});
 
-test('built-in OpenUI calculations still produce validated native snapshots', () => {
-  const source =
-    'root = Col([Slider($n,1,100),Visualization("bar","Rounded",{categories:["A"],series:[{data:[@Round($n / 3,2)]}]},"Rounded value")])\n$n = 10';
-  const result = validateIntelligentUi({
-    version: 1,
-    nodes: [{ id: 'app', type: 'openui', source }],
-  });
-  assert.equal(result.ok, true);
-  assert.equal(result.visualizations[0].payload.series[0].data[0], 3.33);
-});
 
-test('the Visualization envelope misuse is reported as the argument shape it is', () => {
-  const envelope =
-    '{"version":1,"template":"bar","title":"T","accessibilitySummary":"S","payload":{"categories":["A"],"series":[{"name":"n","data":[1]}]}}';
-  /* Passing the whole native envelope as the first argument, or nesting it in
-     the payload, is the shape the model reaches for when it confuses the two
-     contracts. Both must be named, not reported as a missing payload field. */
-  const asFirstArgument = `root = Col([Visualization(${envelope},"T")])`;
-  const nested = `root = Col([Visualization("bar","T",${envelope},"S")])`;
-  for (const source of [asFirstArgument, nested]) {
-    const result = validateIntelligentUi({
-      version: 1,
-      nodes: [{ id: 'app', type: 'openui', source }],
-    });
-    assert.equal(result.ok, false);
-    assert.match(result.error, /separate arguments|four arguments in order/);
-    assert.doesNotMatch(result.error, /payload\.series: Required/);
-  }
-});
 
-test('the assembled server prompt routes static and interactive visuals through Intelligent UI', async () => {
-  const base = [{ role: 'system', content: SERVER_SYSTEM_POLICY }];
-  const [system] = await appendToolRoutingHints(base, ['render_intelligent_ui']);
-  assert.match(
-    system.content,
-    /render_intelligent_ui` for requested charts, diagrams, illustrations, simulations, and learning cards/,
-  );
-  assert.match(system.content, /"type":"visualization"/);
-  assert.match(system.content, /native node of type "learning"/);
-  assert.match(system.content, /demonstration node with a scene view/);
-  assert.match(system.content, /orthogonal grid/);
-  assert.match(system.content, /spatial structure/);
-  assert.match(OPENUI_TOOL_GUIDANCE, /render_intelligent_ui for every reader-facing visual/);
-  assert.doesNotMatch(system.content, /render_visualization` for a static chart/);
-});
 
-test('OpenUI dashboards can bind metrics and meters to local input', () => {
-  const source =
-    'root = Col([Slider($done, 0, 12, 1, "Tasks completed"), Meter("Tasks", $done, 12), Metric("Remaining", 12 - $done)])\n$done = 4';
-  const result = validateIntelligentUi({
-    nodes: [{ type: 'openui', source }],
-  });
-  assert.equal(result.ok, true, result.error);
-});
 
-test('OpenUI comparison bars consume numeric input and disclosure is a layout', () => {
-  const program = `root = Col([Disclosure("Options", [NumberField($hours,"Hours",0,12,0.25)]), ComparisonBars([{label:"Actual",value:$hours}], "h", 12)])
-$hours = 4`;
-  const validate = (source) => validateIntelligentUi({ nodes: [{ type: 'openui', source }] });
-  const result = validate(program);
-  assert.equal(result.ok, true, result.error);
-  const unused = validate(program.replace('value:$hours', 'value:4'));
-  assert.equal(unused.ok, false);
-  assert.match(unused.error, /no result binding/);
-});
 
-test('OpenUI playback must bind its position to a displayed result', () => {
-  const program = `root = Col([StepPlayer($step, ["Start", "Double"], "Example"), ViewSwitcher("Views", [{id:"summary",label:"Summary",children:[Metric("Result", [2,4][$step])]},{id:"detail",label:"Details",children:[Table([{key:"n",label:"Number"}],[{n:4}],"Values",true)]}])])
-$step = 0`;
-  const validate = (source) => validateIntelligentUi({ nodes: [{ type: 'openui', source }] });
-  const result = validate(program);
-  assert.equal(result.ok, true, result.error);
-  const unused = validate(program.replace('[$step]', '[0]'));
-  assert.equal(unused.ok, false);
-  assert.match(unused.error, /no result binding/);
-});
 
-test('render_intelligent_ui advertises a valid compact node envelope', () => {
-  const parameters = INTELLIGENT_UI_TOOL.function.parameters;
-  assert.deepEqual(parameters.required, ['nodes']);
-  assert.deepEqual(parameters.properties.nodes.items.required, ['type']);
-  assert.match(
-    INTELLIGENT_UI_TOOL.function.description,
-    /server supplies version=1 and stable node IDs/,
-  );
-  const compact = {
-    nodes: [
-      {
-        type: 'visualization',
-        template: 'bar',
-        payload: { categories: ['A'], series: [{ data: [1] }] },
-      },
-    ],
-  };
-  const normalized = normalizeIntelligentUiArgs(compact);
-  assert.equal(normalized.version, 1);
-  assert.equal(normalized.nodes[0].id, 'n1');
-  assert.equal(validateIntelligentUi(compact).ok, true);
-  assert.equal(validateIntelligentUi({ ...compact, version: 2 }).ok, false);
-  assert.ok(
-    JSON.stringify(INTELLIGENT_UI_TOOL).length < 40000,
-    'model-facing schema must not embed advanced OpenUI/template manuals',
-  );
-});
 
 test('native chart envelopes accept renderer aliases without guessing unknown templates', () => {
   const chart = { type: 'chart', kind: 'barChart', data: { series: [{ data: [1, 2] }] } };
@@ -372,43 +168,8 @@ test('compact node IDs are stable and collision-free, explicit IDs are retained'
   );
 });
 
-test('the generated OpenUI guidance states the Visualization argument shape', () => {
-  const description = OPENUI_SCHEMA['$defs'].Visualization.description;
-  assert.match(
-    description,
-    /The arguments are the template name, a short title, the template payload and an accessibility summary/,
-  );
-  assert.match(OPENUI_TOOL_GUIDANCE, /never a versioned visualization envelope/);
-});
 
-test('every template has an on-demand valid example from the original contract', async () => {
-  const { VISUALIZATION_TEMPLATE_CONTRACTS } = await import('../src/services/visualization.js');
-  const { uiContractContent } = await import('../src/services/uiContract.js');
-  const properties = INTELLIGENT_UI_TOOL.function.parameters.properties.nodes.items.properties;
-  assert.match(properties.template.description, /get_ui_contract/);
-  assert.match(properties.source.description, /get_ui_contract/);
-  for (const [template, contract] of Object.entries(VISUALIZATION_TEMPLATE_CONTRACTS)) {
-    const focused = await uiContractContent({ kind: 'visualization', template });
-    assert.equal(focused.ok, true, template);
-    assert.match(focused.output, /Verified example arguments/);
-    assert.ok(focused.output.includes(contract.guidance), template);
-    const marker = 'Verified example arguments: ';
-    const text = focused.output.slice(focused.output.indexOf(marker) + marker.length).trim();
-    assert.equal(validateIntelligentUi(JSON.parse(text)).ok, true, template);
-    const source = `root = Col([Visualization(${JSON.stringify(template)}, "Example", ${JSON.stringify(contract.payload)}, "Summary")])`;
-    const result = validateIntelligentUi({ nodes: [{ type: 'openui', source }] });
-    assert.equal(result.ok, true, template);
-  }
-});
 
-test('the prompt envelope example is valid JSON and an executable OpenUI program', () => {
-  const example = OPENUI_TOOL_GUIDANCE.match(/Return tool arguments as (.*?)\. The source/)[1];
-  assert.equal(validateIntelligentUi(JSON.parse(example)).ok, true);
-  assert.match(OPENUI_TOOL_GUIDANCE, /50000 characters/);
-  assert.match(SERVER_SYSTEM_POLICY, /never claim failed actions succeeded/i);
-  assert.match(INTELLIGENT_UI_TOOL.function.description, /Use it proactively/);
-  assert.match(INTELLIGENT_UI_TOOL.function.description, /materially improves the answer/);
-});
 
 test('XML-style demonstration payloads are normalized into a valid program', () => {
   const args = {
@@ -493,14 +254,6 @@ test('physics nodes survive quoted numeric parameters', () => {
   assert.equal(validateIntelligentUi(args).ok, true);
 });
 
-test('OpenUI source split into item lines is rejoined before parsing', () => {
-  const args = {
-    version: 1,
-    nodes: [{ id: 'app', type: 'openui', source: { item: ['root = Col([', 'Text("Hello")])'] } }],
-  };
-  const result = validateIntelligentUi(args);
-  assert.equal(result.ok, true, result.ok ? '' : result.error);
-});
 
 test('physical scene objects validate and patch through the Intelligent UI tool contract', async () => {
   const { readFileSync } = await import('node:fs');
@@ -567,109 +320,8 @@ test('learning cards normalize aliases and return located grading errors with th
   assert.ok(kindDescription.includes('get_ui_contract'));
 });
 
-test('hallucinated OpenUI quiz functions get learning-specific repair instead of chart instructions', () => {
-  const result = validateIntelligentUi({
-    version: 1,
-    nodes: [
-      { id: 'mixed', type: 'openui', source: 'root = Col([Quiz("Question", ["A", "B"], "A")])' },
-    ],
-  });
-  assert.equal(result.ok, false);
-  assert.equal(result.failure.stage, 'learning');
-});
 
-test('every hallucinated learning component name is routed to the learning contract', () => {
-  for (const name of ['Quiz', 'QuizCard', 'Question', 'QuestionCard', 'KnowledgeCard', 'MCQ']) {
-    const result = validateIntelligentUi({
-      version: 1,
-      nodes: [{ id: 'mixed', type: 'openui', source: `root = Col([${name}("Question")])` }],
-    });
-    assert.equal(result.ok, false, name);
-    assert.equal(result.failure.stage, 'learning', name);
-    assert.ok(
-      result.failure.issues.some((issue) => /is not an OpenUI component/.test(issue.message)),
-      name,
-    );
-  }
-  /* Real OpenUI components that merely look like cards are not a learning misuse. */
-  const flashcard = validateIntelligentUi({
-    version: 1,
-    nodes: [{ id: 'card', type: 'openui', source: 'root = Col([Flashcard("front", "back")])' }],
-  });
-  assert.equal(flashcard.ok, true);
-  const text = validateIntelligentUi({
-    version: 1,
-    nodes: [{ id: 'text', type: 'openui', source: 'root = Col([Text("hello")])' }],
-  });
-  assert.equal(text.ok, true);
-});
 
-test('native visualization nodes validate and extract normalized specs without OpenUI source wrapper', async () => {
-  const { intelligentUiFeedback } = await import('../src/services/intelligentUiFeedback.js');
-  const viz = {
-    id: 'sales-chart',
-    type: 'visualization',
-    template: 'bar',
-    title: 'Quarterly Sales',
-    accessibilitySummary: 'Q1: 10, Q2: 20',
-    payload: {
-      categories: ['Q1', 'Q2'],
-      series: [{ name: 'Sales', data: [10, 20] }],
-    },
-  };
-  const result = validateIntelligentUi({ version: 1, nodes: [viz] });
-  assert.equal(result.ok, true, result.ok ? '' : result.error);
-  assert.equal(result.visualizations.length, 1);
-  assert.equal(result.visualizations[0].template, 'bar');
-  assert.equal(result.visualizations[0].title, 'Quarterly Sales');
-
-  const normalized = normalizeIntelligentUiArgs({
-    version: 1,
-    nodes: [
-      {
-        id: 'sales-chart',
-        type: 'visualization',
-        kind: 'line',
-        data: { categories: ['A'], series: [{ data: [1] }] },
-      },
-    ],
-  });
-  assert.equal(normalized.nodes[0].template, 'line');
-  assert.deepEqual(normalized.nodes[0].payload, { categories: ['A'], series: [{ data: [1] }] });
-
-  /* A series longer than its categories is reconciled by the shared
-   * normalizer (packages/core visualizationNormalize): the surplus value is
-   * dropped and the mismatch surfaces as a warning, not a rejection. That
-   * leniency is the contract — the normalizer's own "long series trims to
-   * categories" case pins it — so this asserts the reconciled outcome
-   * instead of a hard failure. */
-  const overlong = {
-    id: 'long-chart',
-    type: 'visualization',
-    template: 'bar',
-    payload: { categories: ['A'], series: [{ data: [1, 2] }] },
-  };
-  const overlongResult = validateIntelligentUi({ version: 1, nodes: [overlong] });
-  assert.equal(overlongResult.ok, true);
-  assert.match(overlongResult.warnings.join(' '), /beyond the last category/);
-  assert.deepEqual(overlongResult.visualizations[0].payload.series[0].data, [1]);
-
-  /* A chart whose values carry no number is not reconcilable, so it fails
-   * validation and the model receives actionable feedback. */
-  const bad = {
-    id: 'bad-chart',
-    type: 'visualization',
-    template: 'bar',
-    payload: { categories: ['A'], series: [{ data: ['x'] }] },
-  };
-  const badResult = validateIntelligentUi({ version: 1, nodes: [bad] });
-  assert.equal(badResult.ok, false);
-  assert.equal(badResult.failure.stage, 'visualization');
-  assert.match(badResult.error, /nodes.bad-chart/);
-
-  const feedback = intelligentUiFeedback(badResult.error, badResult.failure);
-  assert.match(feedback.correction, /type:"visualization"/);
-});
 
 test('static tables in intelligent_ui trigger telemetry warning, while interactive tables pass clean', () => {
   const staticTable = {

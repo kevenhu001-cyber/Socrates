@@ -37,6 +37,7 @@ export function DirectorySearch({
 }) {
   return (
     <SearchField
+      variant="secondary"
       className={className ? `${styles.search} ${className}` : styles.search}
       aria-label={label}
       value={value}

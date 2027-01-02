@@ -7,6 +7,8 @@
  */
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import type { TurnRuntime } from '@socrates/contracts';
+import { hasUiContent } from '@socrates/core/turnRuntime';
+import { hasVisibleAnswerText } from '@socrates/core/turnRuntimeText';
 import { normalizeProviderUsage } from '../../../services/core/usageTracker.js';
 
 export interface ExecutedToolCall {
@@ -27,6 +29,7 @@ export interface ExecutedToolCall {
   isError?: boolean;
   status?: string;
   errorCode?: string | null;
+  retryable?: boolean;
   /** Stamped record for an inline-composed surface — the model wrote a fence in
      its prose rather than invoking a tool. Positions the surface for replay,
      Android and shares, but must not read as a tool action in summaries. */
@@ -130,11 +133,6 @@ const EVIDENCE_TOOLS = new Set<string>([
   'arxiv_search',
 ]);
 
-function committedSurfaceCount(runtime: TurnRuntime | null | undefined): number {
-  const surfaces = runtime && Array.isArray(runtime.uiSurfaces) ? runtime.uiSurfaces : [];
-  return surfaces.filter((surface) => surface && surface.phase === 'committed').length;
-}
-
 /**
  * Whether the turn produced something the user can read. A successful tool call
  * is NOT an answer on its own: the models can burn the whole turn on discovery
@@ -155,18 +153,20 @@ export function hasVisibleAnswer(input: {
   for (const call of input.executedToolCalls) {
     if (EVIDENCE_TOOLS.has(call.name) && call.textOffset != null) offset = call.textOffset;
   }
+  if (hasVisibleAnswerText(input.fullText, input.turnRuntime, offset)) return true;
+  const surfaces = input.turnRuntime?.uiSurfaces;
+  const hasRuntime = Array.isArray(surfaces);
   if (
-    input.fullText
-      .slice(offset)
-      .replace(/[\u200B\u2060\uFEFF]/g, '')
-      .trim()
-  )
-    return true;
-  if (committedSurfaceCount(input.turnRuntime) > 0) return true;
+    hasRuntime &&
+    surfaces.some((surface) => surface.phase === 'committed' && hasUiContent(surface.nodes))
+  ) return true;
   return input.executedToolCalls.some(
     (call) =>
       !call.isError &&
       (!call.status || call.status === 'completed') &&
-      VISIBLE_ARTIFACT_TOOLS.has(call.name),
+      // Native render/patch must have reached the public runtime above. A
+      // tool's success alone cannot override a known blank or aborted surface.
+      VISIBLE_ARTIFACT_TOOLS.has(call.name) &&
+      (!hasRuntime || call.name === 'render_visualization'),
   );
 }

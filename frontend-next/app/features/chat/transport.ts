@@ -28,7 +28,9 @@
  */
 
 import type { TurnRuntime } from '@socrates/contracts';
-import { normalizeTurnRuntime, reduceTurnEvent } from '@socrates/core/turnRuntime';
+import { hasUiContent, normalizeTurnRuntime, reduceTurnEvent } from '@socrates/core/turnRuntime';
+import { hasVisibleAnswerText } from '@socrates/core/turnRuntimeText';
+import { summaryLine } from '@socrates/core/thinkingModel';
 import { consumeSseBuffer } from '@socrates/core/sse';
 import {
   ChatTransportError,
@@ -178,12 +180,18 @@ export interface ChatResumeOptions extends ChatConnectionOptions, ChatStreamHand
   currentText?: string;
   /** Reasoning already rendered; replay avoids duplicating this prefix. */
   currentReasoning?: string;
+  /** Saved runtime for this turn; old replay frames must not erase it. */
+  currentRuntime?: unknown;
   maxPolls?: number;
   pollDelayMs?: number;
 }
 
 export interface ChatStreamResult {
   status: ChatStreamStatus;
+  /** Present after an explicit Stop. False means only the local stream was stopped. */
+  stopConfirmed?: boolean;
+  /** Local reattachment ended without observing a terminal server state. */
+  recoveryPending?: boolean;
   text: string;
   reasoning: string;
   html: string | null;
@@ -204,7 +212,7 @@ export interface ChatStreamController {
   readonly turnId: string | null;
   /** Abort the local stream only. */
   abort(reason?: unknown): void;
-  /** Abort locally and best-effort interrupt the bound server turn. */
+  /** Abort locally and request interruption once for the bound turn. */
   stop(): void;
 }
 
@@ -250,7 +258,7 @@ type AttemptOutcome =
   | { kind: 'success'; result: ChatStreamResult; state: StreamState }
   | { kind: 'cancelled'; result: ChatStreamResult; state: StreamState }
   | { kind: 'retry'; error: ChatTransportError; state: StreamState }
-  | { kind: 'failure'; error: ChatTransportError; state: StreamState };
+  | { kind: 'failure'; error: ChatTransportError; state: StreamState; result?: ChatStreamResult };
 
 interface StreamState {
   full: string;
@@ -261,10 +269,11 @@ interface StreamState {
   finalEvent: string | null;
   semanticActivity: boolean;
   hasToolOutput: boolean;
-  hasVisibleArtifact: boolean;
-  artifactCalls: Set<string>;
+  visibleArtifactTools: Set<string>;
+  artifactCalls: Map<string, string>;
   streamError: ChatTransportError | null;
   summary: string | null;
+  publicSummary?: string;
   usage: unknown;
   toolCalls: unknown[];
   turnRuntime: TurnRuntime | null;
@@ -320,6 +329,7 @@ export function createChatStream(
     else external.addEventListener('abort', onExternalAbort, { once: true });
   }
 
+  let stopping: Promise<boolean> | undefined;
   const result = runStream(request, {
     ...options,
     signal: controller.signal,
@@ -327,18 +337,20 @@ export function createChatStream(
       turnId = boundTurnId;
       safeCall(options.onTurnBound, boundTurnId);
     },
+  }).then(async (output) => {
+    if (output.status !== 'cancelled' || !stopping) return output;
+    return { ...output, stopConfirmed: await stopping };
   }).finally(() => {
     if (external) external.removeEventListener('abort', onExternalAbort);
   });
 
   const stop = (): void => {
+    if (controller.signal.aborted) return;
     const boundTurnId = turnId;
     abort('user-stop');
-    if (boundTurnId) {
-      void interruptChatTurn(boundTurnId, options).catch(() => {
-        /* empty-catch: intentional — Stop never waits on the server */
-      });
-    }
+    stopping = boundTurnId
+      ? interruptChatTurn(boundTurnId, options).then(() => true, () => false)
+      : Promise.resolve(request.ephemeral === true);
   };
 
   return {
@@ -363,6 +375,8 @@ export async function resumeChatTurn(
   const state = createStreamState(options, turnId);
   if (typeof options.currentText === 'string') state.full = options.currentText;
   if (typeof options.currentReasoning === 'string') state.reasoning = options.currentReasoning;
+  const savedRuntime = normalizeTurnRuntime(options.currentRuntime);
+  if (savedRuntime?.turnId === turnId) state.turnRuntime = savedRuntime;
 
   const after = Math.max(0, options.after ?? 0);
   state.lastSequence = after;
@@ -381,21 +395,25 @@ export async function interruptChatTurn(
 ): Promise<void> {
   if (!turnId) return;
   const config = resolveConnection(options);
-  const response = await request(
-    config,
-    apiPath(config.baseUrl, `/chat-turns/${encodeURIComponent(turnId)}/interrupt`),
-    {
-      method: 'POST',
-      body: '{}',
-      json: true,
-      cache: 'no-store',
-    },
-  );
-  if (!response.ok) throw await errorFromResponse(response);
+  // Independent of the cancelled reader; never strand the reply in Stopping.
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), 4000);
   try {
-    await response.text();
-  } catch {
-    /* empty-catch: intentional — the interrupt already succeeded */
+    const response = await request(
+      config,
+      apiPath(config.baseUrl, `/chat-turns/${encodeURIComponent(turnId)}/interrupt`),
+      {
+        method: 'POST',
+        body: '{}',
+        json: true,
+        cache: 'no-store',
+        signal: timeout.signal,
+      },
+    );
+    if (!response.ok) throw await errorFromResponse(response);
+    await response.text().catch(() => undefined); // Status already acknowledges the request.
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -477,7 +495,7 @@ async function executeAttempts(context: StreamContext): Promise<ChatStreamResult
 
     last = outcome;
     if (outcome.kind === 'failure') {
-      return failureResult(outcome.state, context.turn.current, outcome.error);
+      return outcome.result ?? failureResult(outcome.state, context.turn.current, outcome.error);
     }
 
     if (
@@ -740,7 +758,9 @@ async function claimConflictOutcome(
   if (!context.turn.current && errorTurnId) context.turn.current = errorTurnId;
 
   const recovered = await tryResume(context, state);
-  if (recovered && recovered.status !== 'failed') return outcomeFromResult(recovered, state);
+  if (recovered && (recovered.status !== 'failed' || recovered.recoveryPending)) {
+    return outcomeFromResult(recovered, state);
+  }
   return failureOutcome(state, turnConflictError(error));
 }
 
@@ -792,6 +812,7 @@ function outcomeFromResult(result: ChatStreamResult, state: StreamState): Attemp
     kind: 'failure',
     error: result.error ?? new ChatTransportError('Turn failed', { code: 'TURN_FAILED' }),
     state,
+    result,
   };
 }
 
@@ -872,7 +893,6 @@ async function recoverTurn(
   state: StreamState,
 ): Promise<ChatStreamResult> {
   state.turnId = turnId;
-  let lastError: ChatTransportError | null = null;
 
   for (let poll = 0; poll < config.maxPolls; poll += 1) {
     if (config.signal?.aborted) return cancelledResult(state, turnId);
@@ -883,7 +903,6 @@ async function recoverTurn(
     } catch (error) {
       const failure = normalizeError(error, config.signal);
       if (isCancellation(failure, config.signal)) return cancelledResult(state, turnId);
-      lastError = failure;
       if (!isRetryable(failure, false, config.signal)) {
         return failureResult(state, turnId, failure);
       }
@@ -895,7 +914,6 @@ async function recoverTurn(
     } catch (error) {
       const failure = normalizeError(error, config.signal);
       if (isCancellation(failure, config.signal)) return cancelledResult(state, turnId);
-      lastError = failure;
       if (!isRetryable(failure, false, config.signal)) {
         return failureResult(state, turnId, failure);
       }
@@ -911,15 +929,17 @@ async function recoverTurn(
     }
   }
 
-  return failureResult(
-    state,
-    turnId,
-    state.streamError ??
-      lastError ??
+  return {
+    ...failureResult(
+      state,
+      turnId,
       new ChatTransportError('Turn recovery timed out before the server finished.', {
         code: 'RESUME_TIMEOUT',
+        retryable: true,
       }),
-  );
+    ),
+    recoveryPending: true,
+  };
 }
 
 async function getTurnSnapshot(
@@ -1211,8 +1231,8 @@ function createStreamState(
     finalEvent: null,
     semanticActivity: false,
     hasToolOutput: false,
-    hasVisibleArtifact: false,
-    artifactCalls: new Set<string>(),
+    visibleArtifactTools: new Set<string>(),
+    artifactCalls: new Map<string, string>(),
     streamError: null,
     summary: null,
     usage: null,
@@ -1339,6 +1359,16 @@ function processCallbackEvent(
   }
 
   if (eventName !== 'turn_activity') state.semanticActivity = true;
+  else if (
+    isRecord(payload) &&
+    payload.type === 'public_reasoning_summary' &&
+    typeof payload.text === 'string' &&
+    payload.text.trim()
+  ) {
+    // Legacy streams may omit the durable activity and the terminal summary.
+    // Don't publish a second UI row when the modern event follows this alias.
+    state.publicSummary = summaryLine(payload.text);
+  }
 
   // These handlers already dispatch the anchored call / deduplicated result.
   if (eventName === 'tool_use') return applyLiveToolUse(state, payload);
@@ -1563,17 +1593,18 @@ function noteArtifactToolUse(state: StreamState, payload: unknown): void {
     const name = typeof call.name === 'string' ? call.name : '';
     if (!id || !name || !VISIBLE_ARTIFACT_TOOLS.has(name)) continue;
     if (state.artifactCalls.size >= 64) state.artifactCalls.clear();
-    state.artifactCalls.add(id);
+    state.artifactCalls.set(id, name);
   }
 }
 
 function noteArtifactToolResult(state: StreamState, payload: unknown): void {
   if (!isRecord(payload)) return;
   const id = typeof payload.id === 'string' ? payload.id : '';
-  if (!id || !state.artifactCalls.has(id)) return;
+  const name = state.artifactCalls.get(id);
+  if (!name) return;
   if (payload.ok === false) return;
   if (['failed', 'error', 'stopped', 'cancelled'].includes(String(payload.status))) return;
-  state.hasVisibleArtifact = true;
+  state.visibleArtifactTools.add(name);
 }
 
 function isSuccessfulToolResult(payload: unknown): boolean {
@@ -1608,10 +1639,13 @@ function recordTruncatedStreamError(state: StreamState, payload: string): void {
 
 function hasAnswer(state: StreamState): boolean {
   return Boolean(
-    state.full.replace(/[\u200B\u2060\uFEFF]/g, '').trim() ||
+    hasVisibleAnswerText(state.full, state.turnRuntime) ||
     state.html?.trim() ||
-    state.hasVisibleArtifact ||
-    state.turnRuntime?.uiSurfaces?.some((surface) => surface.phase === 'committed'),
+    state.visibleArtifactTools.has('render_visualization') ||
+    (!state.turnRuntime && state.visibleArtifactTools.size > 0) ||
+    state.turnRuntime?.uiSurfaces?.some(
+      (surface) => surface.phase === 'committed' && hasUiContent(surface.nodes),
+    ),
   );
 }
 
@@ -1629,6 +1663,9 @@ function resultFromState(
   error: ChatTransportError | null,
   turnId: string | null,
 ): ChatStreamResult {
+  const publicStep = state.turnRuntime?.activities
+    .filter((entry) => entry.kind === 'reasoning_summary' && entry.text?.trim())
+    .at(-1);
   return {
     status,
     text: state.full,
@@ -1639,7 +1676,7 @@ function resultFromState(
     hasToolOutput: state.hasToolOutput,
     turnId,
     lastSequence: state.lastSequence,
-    summary: state.summary,
+    summary: publicStep?.text ? summaryLine(publicStep.text) : state.publicSummary || state.summary,
     usage: state.usage,
     toolCalls: state.toolCalls,
     turnRuntime: state.turnRuntime,

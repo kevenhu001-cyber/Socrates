@@ -1,6 +1,6 @@
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Button as HeroButton } from '@heroui/react/button';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Surface } from '@heroui/react/surface';
 
 import { Alert } from '../../ui/Alert';
@@ -8,9 +8,8 @@ import { Alert } from '../../ui/Alert';
 import { Select } from '../../ui/Select';
 import { Textarea, TextInput } from '../../ui/Fields';
 import { Modal } from '../../ui/Modal';
-import { IconButton } from '../../ui/IconButton';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertIcon, BulbRaysIcon, ChevronDownIcon, ProjectsIcon } from '../../ui/icons';
+import { AlertIcon, BulbRaysIcon, ChevronDownIcon } from '../../ui/icons';
 import { saveProject } from './api';
 import type { Project, ProjectInput, ProjectMemoryMode, Translate } from './types';
 import styles from './ProjectFormModal.module.css';
@@ -42,8 +41,6 @@ export function ProjectFormModal({
   const [systemPrompt, setSystemPrompt] = useState('');
   const [memoryMode, setMemoryMode] = useState<ProjectMemoryMode>('default');
   const [color, setColor] = useState<string | null>(null);
-  const moreRef = useRef<HTMLDetailsElement | null>(null);
-  const colorInputRef = useRef<HTMLInputElement | null>(null);
 
   const mutation = useMutation({
     mutationFn: (input: ProjectInput) => saveProject(project?.id ?? null, input),
@@ -111,18 +108,6 @@ export function ProjectFormModal({
           required
           data-autofocus
           onChange={(event) => setName(event.currentTarget.value)}
-          leftSection={
-            <IconButton
-              compact
-              label={t({ en: 'Change project color', zh: '更改项目颜色' })}
-              onClick={() => {
-                if (moreRef.current) moreRef.current.open = true;
-                requestAnimationFrame(() => colorInputRef.current?.focus());
-              }}
-            >
-              <ProjectsIcon size={20} style={{ color: color ?? undefined }} />
-            </IconButton>
-          }
         />
         <Surface variant="secondary" className={styles.note}>
           <BulbRaysIcon size={20} aria-hidden />
@@ -133,7 +118,7 @@ export function ProjectFormModal({
             })}
           </p>
         </Surface>
-        <details className={styles.more} ref={moreRef}>
+        <details className={styles.more}>
           <summary className={styles.moreSummary}>
             <span>{t({ en: 'More options', zh: '更多选项' })}</span>
             <ChevronDownIcon size={14} aria-hidden />
@@ -165,7 +150,6 @@ export function ProjectFormModal({
               type="color"
               value={color ?? '#c69a2d'}
               w={96}
-              ref={colorInputRef}
               onChange={(event) => setColor(event.currentTarget.value)}
             />
           </div>
@@ -173,6 +157,7 @@ export function ProjectFormModal({
         <div className={styles.footer}>
           <Select
             className={styles.memory}
+            classNames={{ input: styles.memoryTrigger }}
             aria-label={t({ en: 'Memory scope', zh: '记忆范围' })}
             value={memoryMode}
             allowDeselect={false}
@@ -190,7 +175,12 @@ export function ProjectFormModal({
               setMemoryMode(value === 'project-only' ? 'project-only' : 'default')
             }
           />
-          <HeroButton type="submit" isPending={mutation.isPending} isDisabled={!name.trim()}>
+          <HeroButton
+            type="submit"
+            className={styles.submit}
+            isPending={mutation.isPending}
+            isDisabled={!name.trim()}
+          >
             {mutation.isPending ? <HeroSpinner size="sm" color="current" /> : null}
             {project
               ? t({ en: 'Save changes', zh: '保存更改' })

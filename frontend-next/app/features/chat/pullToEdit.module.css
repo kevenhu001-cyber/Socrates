@@ -1,0 +1,74 @@
+/* Only the most recent, editable message's existing pencil acts as a handle.
+   No touch interception on the message content or the scroll viewport. */
+.handle {
+  touch-action: none;
+  cursor: grab;
+}
+
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--sc-z-expanded);
+  pointer-events: none;
+}
+
+.preview {
+  position: absolute;
+  inset: 0 auto auto 0;
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+  padding: 10px 16px;
+  border-radius: 22px;
+  background: var(--default);
+  color: var(--default-foreground);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  opacity: 0.9;
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.preview > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.preview[data-ready] {
+  border-radius: 26px;
+  opacity: 1;
+}
+
+.preview[data-returning] {
+  opacity: 0;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease-out;
+}
+
+.hint {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  max-width: calc(100vw - 32px);
+  padding: 6px 10px;
+  background: var(--default);
+  color: var(--default-foreground);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
+  border-radius: 10px;
+  font: 500 13px/18px var(--font-sans);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.hint[data-pull-edit-ready] {
+  color: var(--background);
+  background: var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .preview[data-returning] {
+    transition: none;
+  }
+}

@@ -160,7 +160,9 @@ export const executeCodeInterpreter: ToolExecutor = async (
         ? '代码执行已取消。'
         : null;
   if (execResult.status !== 'completed') {
-    toolPolicy.recordResult('code_interpreter', false, execResult.errorCode || 'execution_failed');
+    if (execResult.status !== 'cancelled') {
+      toolPolicy.recordResult('code_interpreter', false, execResult.errorCode || 'execution_failed');
+    }
     const retriesLeft = toolPolicy.remainingRetries('code_interpreter');
     execResult.retryable = canRetryCorrectedCodeExecution(execResult, retriesLeft);
     if (!execResult.retryable) {

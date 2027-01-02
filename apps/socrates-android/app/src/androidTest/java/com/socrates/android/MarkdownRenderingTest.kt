@@ -176,11 +176,23 @@ $$
     }
 
     @Test fun webMacrosInsideRepairedEnvironmentFinishNativeDrawing() {
-        show("\\[\\begin{align}u&=\\R+\\norm{x}\\tag{1}\\end{align}\\]")
-        awaitMarkdown { views -> views.flatMap { view ->
-            val t = view.text
-            if (t is Spanned) t.getSpans(0, t.length, AsyncDrawableSpan::class.java).toList() else emptyList()
-        }.let { spans -> spans.isNotEmpty() && spans.all { it.drawable.result != null } } }
+        val source = "x + \\Re z + \\R + \\Rightarrow y"
+        val expected = "x + \\Re z + \\mathbb{R} + \\Rightarrow y"
+        show("前文 \\($source\\) 后文\n\n\\[\\begin{align}u&=\\R+\\norm{x}\\tag{1}\\end{align}\\]")
+        awaitMarkdown { views ->
+            val formulas = views.flatMap { view ->
+                val t = view.text
+                if (t is Spanned) t.getSpans(0, t.length, AsyncDrawableSpan::class.java).toList() else emptyList()
+            }
+            formulas.size == 2 && formulas.all { it.drawable.result != null } &&
+                formulas.any { it.drawable.destination == expected } &&
+                views.any { it.text.toString().contains("前文 \\($expected\\) 后文") }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        val directory = java.io.File(instrumentation.targetContext.filesDir, "ui-evidence").apply { mkdirs() }
+        java.io.File(directory, "native-math.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
     }
 
     @Test fun markdownImagesAndLatexHaveIndependentCompletedDrawables() {
@@ -540,6 +552,35 @@ $$
             for (column in 0 until header.childCount) assertTrue(header.getChildAt(column).width == body.getChildAt(column).width)
             scroll.scrollTo(layout.width, 0)
             assertTrue(scroll.scrollX > 0)
+        }
+    }
+
+    @Test fun settlingStreamKeepsTableHostAndHorizontalScroll() {
+        val streaming = mutableStateOf(true)
+        // Prose after the table confirms the completed frame really finished rendering.
+        val source = mutableStateOf("A|B|C|D\n---|---|---|---\n" + List(4) { "long-".repeat(30) }.joinToString("|"))
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent { MaterialTheme { NativeMarkdown(source.value, streaming = streaming.value) } }
+        }
+        awaitMarkdown { views -> views.any { it.text.toString().startsWith("long-") } }
+        lateinit var original: android.widget.HorizontalScrollView
+        var originalScroll = 0
+        composeRule.runOnIdle {
+            val header = renderedViews().first { it.text.toString() == "A" }
+            val layout = header.parent.parent as android.widget.TableLayout
+            original = layout.parent as android.widget.HorizontalScrollView
+            original.scrollTo(layout.width, 0)
+            originalScroll = original.scrollX
+            assertTrue(originalScroll > 0)
+            source.value += "\n\n已完成"
+            streaming.value = false
+        }
+        awaitMarkdown { views -> views.any { it.text.toString() == "已完成" } }
+        composeRule.runOnIdle {
+            val header = renderedViews().first { it.text.toString() == "A" }
+            val current = header.parent.parent.parent as android.widget.HorizontalScrollView
+            assertTrue("settling must not recreate the native table", current === original)
+            assertEquals(originalScroll, current.scrollX)
         }
     }
 

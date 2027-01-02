@@ -4,7 +4,14 @@
     "noEmit": false,
     "outDir": "dist",
     "rootDir": "src",
-    "sourceMap": true
+    "sourceMap": true,
+    /* Emit config: resolve workspace packages through their node_modules
+       link so they stay external. The source-mapping in tsconfig.json
+       would pull packages/contracts/src/index.ts into the emitted
+       program, which rootDir rejects. */
+    "paths": {
+      "@socrates/contracts": ["./node_modules/@socrates/contracts/src/index.ts"]
+    }
   },
   "include": ["src/**/*.ts"],
   "exclude": ["dist", "node_modules", "src/index.js"]

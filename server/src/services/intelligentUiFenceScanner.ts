@@ -1,23 +1,7 @@
-/** Incremental scanner for inline Intelligent UI fences in the answer text stream.
- *
- * The model writes ```` ```sui ```` or ```` ```socrates-ui ```` blocks directly in its
- * prose (single-pass mixed generation, ADR 0031). This scanner consumes the same
- * chunks that are appended to the turn's fullText, in order, and reports:
- *
- * - onOpen(textOffset): a UI fence opened at this absolute offset in fullText
- *   (the position of the opening fence line's first character);
- * - onBody(text): fence body content, exactly as written, excluding the
- *   opening/closing fence lines themselves;
- * - onClose(explicit): the fence closed (or the stream ended inside the fence — the
- *   caller then commits whatever the partial body compiled to).
- *
- * Fences inside other code blocks (```plain blocks) are not treated as UI.
- * Tilde fences and four-backtick nesting are out of scope: the model is taught
- * the canonical form, and anything else degrades to plain client-side rendering.
- *
- * The scanner is chunk-boundary agnostic and allocation-light: it processes one
- * line at a time and only buffers the current partial line.
- */
+/** Scan the exact answer stream (UTF-16 offsets, including CRLF). Ordinary
+ * Markdown fences shield examples from compilation, even when a longer
+ * delimiter encloses a triple-backtick example. Only canonical, top-level
+ * sui/socrates-ui blocks are programs. */
 export type InlineUiFenceEvents = {
   onOpen: (textOffset: number) => void;
   onBody: (text: string) => void;
@@ -25,64 +9,82 @@ export type InlineUiFenceEvents = {
 };
 
 const UI_OPEN = /^```(sui|socrates-ui)[ \t]*\r?$/;
-const PLAIN_OPEN = /^```[^`\s].*\r?$/;
-const BARE_CLOSE = /^```[ \t]*\r?$/;
+const CODE_OPEN = /^ {0,3}(`{3,}|~{3,})(.*)\r?$/;
+const CODE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/;
+const POSSIBLE_CLOSE = /^ {0,3}(?:`{0,2}|`{3,}[ \t]*\r?)$/;
 
 export function createInlineUiFenceScanner(events: InlineUiFenceEvents) {
-  let state: 'prose' | 'plain' | 'ui' = 'prose';
-  let line = '';
+  let delimiter = '';
+  let inside = false;
+  let sawUiFence = false;
   let lineStart = 0;
-  let pos = 0;
-  let open = false;
+  let buffered = '';
+  let bodyLine = false;
 
-  const lineEnd = (terminated: boolean) => {
-    const text = line + (terminated ? '\n' : '');
-    if (state === 'ui') {
-      if (BARE_CLOSE.test(line)) {
-        state = 'prose';
-        events.onClose(true);
-      } else {
-        events.onBody(text);
-      }
-    } else if (state === 'plain') {
-      if (BARE_CLOSE.test(line)) state = 'prose';
-    } else if (UI_OPEN.test(line)) {
-      state = 'ui';
-      open = true;
-      events.onOpen(lineStart);
-    } else if (PLAIN_OPEN.test(line) || BARE_CLOSE.test(line)) {
-      state = 'plain';
+  function consume(part: string, terminated: boolean) {
+    // Never wait for a newline to show a control or start a photo. Only a
+    // possible closing delimiter must be withheld across chunk boundaries.
+    if (!bodyLine) buffered += part;
+    if (inside && (bodyLine || !POSSIBLE_CLOSE.test(buffered))) {
+      const text = bodyLine ? part : buffered;
+      if (text || terminated) events.onBody(terminated ? text + '\n' : text);
+      buffered = '';
+      bodyLine = !terminated;
+      lineStart += text.length + Number(terminated);
+      return;
     }
-    pos += line.length + (terminated ? 1 : 0);
-    lineStart = pos;
-    line = '';
-  };
+    if (!terminated) return;
+    endLine(true);
+  }
+
+  function endLine(terminated: boolean) {
+    const line = buffered;
+    buffered = '';
+    if (delimiter) {
+      if (CODE_CLOSE.exec(line)?.[1].startsWith(delimiter)) {
+        delimiter = '';
+        if (inside) events.onClose(true);
+        inside = false;
+      } else if (inside) {
+        events.onBody(terminated ? line + '\n' : line);
+      }
+    } else if (UI_OPEN.test(line)) {
+      delimiter = '```';
+      inside = true;
+      sawUiFence = true;
+      events.onOpen(lineStart);
+    } else {
+      const match = CODE_OPEN.exec(line);
+      if (match && (match[1][0] === '~' || !match[2].includes('`'))) delimiter = match[1];
+    }
+    lineStart += line.length + Number(terminated);
+  }
 
   return {
     push(chunk: string) {
-      for (let i = 0; i < chunk.length; i++) {
-        const c = chunk[i];
-        if (c === '\n') {
-          lineEnd(true);
-        } else {
-          line += c;
+      let start = 0;
+      while (start < chunk.length) {
+        const end = chunk.indexOf('\n', start);
+        if (end < 0) {
+          consume(chunk.slice(start), false);
+          break;
         }
+        consume(chunk.slice(start, end), true);
+        start = end + 1;
       }
     },
-    /** End of the answer stream. An unterminated partial line is still content;
-     * an unclosed UI fence auto-closes so its partial program can be committed. */
     flush() {
-      if (line) lineEnd(false);
-      if (state === 'ui') {
-        state = 'prose';
-        events.onClose(false);
-      }
+      if (buffered) endLine(false);
+      if (inside) events.onClose(false);
+      inside = false;
+      bodyLine = false;
+      delimiter = '';
     },
     get insideUiFence() {
-      return state === 'ui';
+      return inside;
     },
     get sawUiFence() {
-      return open;
+      return sawUiFence;
     },
   };
 }

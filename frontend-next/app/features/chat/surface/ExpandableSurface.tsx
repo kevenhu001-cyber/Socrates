@@ -1,4 +1,4 @@
-import { Button } from '@heroui/react/button';
+import { SurfaceIconAction } from './SurfaceControls';
 import {
   createContext,
   useContext,
@@ -10,7 +10,7 @@ import { useLanguage } from '../../../lib/language';
 import { CollapseIcon, ExpandIcon } from '../../../ui/icons';
 import styles from '../chat.module.css';
 
-// Nested OpenUI blocks can be inside an already expanded parent surface.
+// Nested surfaces can be inside an already expanded parent surface.
 export const ExpandedSurfaceContext = createContext(false);
 
 type SectionProps = Omit<ComponentPropsWithoutRef<'section'>, 'children' | 'className' | 'role'>;
@@ -60,17 +60,13 @@ export function ExpandableSurface({
           <div className={styles.surfaceObjectChrome} data-surface-chrome>
             {objectActions}
             {expandable && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className={styles.surfaceIconAction}
-                aria-label={expandLabel}
+              <SurfaceIconAction
+                label={expandLabel}
                 aria-expanded={expanded}
-                onClick={() => setExpanded((value) => !value)}
-                render={(attributes) => <button {...attributes} title={expandLabel} />}
+                onPress={() => setExpanded((value) => !value)}
               >
                 {expanded ? <CollapseIcon size={16} /> : <ExpandIcon size={16} />}
-              </Button>
+              </SurfaceIconAction>
             )}
           </div>
         )}

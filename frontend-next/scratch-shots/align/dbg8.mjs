@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newContext({ viewport:{width:1440,height:900}, colorScheme:'dark' }).then(c=>c.newPage());
+page.on('console', m => { if (m.type()==='error') console.log('CONSOLE:', m.text().slice(0,300)); });
+page.on('pageerror', e => console.log('PAGEERR:', String(e).slice(0,400)));
+await page.goto('http://127.0.0.1:5180/', {waitUntil:'domcontentloaded'});
+await page.waitForFunction(() => document.body.innerText.length>80 && !/Loading/.test(document.body.innerText), {timeout:15000}).catch(()=>{});
+await page.waitForTimeout(800);
+await page.click('a[href="/chat/local-stub-rlc"]').catch(e=>console.log('clickfail',e.message.slice(0,100)));
+await page.waitForTimeout(4000);
+const st = await page.evaluate(() => ({ url: location.href, len: document.body.innerText.length, text: document.body.innerText.slice(0,200), boot: !!document.querySelector('[class*=bootOverlay], [class*=veil]') }));
+console.log(JSON.stringify(st,null,1));
+await browser.close();

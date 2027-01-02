@@ -77,7 +77,6 @@ export const INTELLIGENT_UI_EXAMPLES: Record<string, Record<string, unknown>> = 
   table: { id: 'data', type: 'table', columns: ['value'], rows: [{ value: 1 }] },
   chart: { id: 'chart', type: 'chart', kind: 'bar', points: [{ label: 'A', value: 1 }] },
   'layout.panel': { id: 'panel', type: 'panel', title: 'Summary' },
-  openui: { id: 'app', type: 'openui', source: 'root = Col([Text("Summary")])' },
 };
 export function intelligentUiExample(
   componentType: string,

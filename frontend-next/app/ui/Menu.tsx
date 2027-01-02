@@ -117,6 +117,7 @@ type ContentProps = Omit<ComponentProps<'div'>, 'children'> & {
   children: ReactNode;
   triggerRef?: ComponentProps<typeof Dropdown.Popover>['triggerRef'];
   shouldFlip?: ComponentProps<typeof Dropdown.Popover>['shouldFlip'];
+  isNonModal?: ComponentProps<typeof Dropdown.Popover>['isNonModal'];
   menuClassName?: string;
 };
 function LabelMarker({
@@ -245,6 +246,7 @@ type ItemProps = Omit<ComponentProps<typeof Dropdown.Item>, 'children' | 'onClic
   viewTransition?: boolean;
   closeMenuOnClick?: boolean;
   checked?: boolean;
+  id?: string;
   value?: string;
   title?: string;
   'aria-disabled'?: boolean;
@@ -263,6 +265,7 @@ function Item({
   prefetch,
   viewTransition,
   closeMenuOnClick,
+  id,
   value,
   checked,
   title,
@@ -273,7 +276,7 @@ function Item({
   return (
     <Dropdown.Item
       {...props}
-      id={value}
+      id={value ?? id}
       href={to}
       routerOptions={component && to ? { state, viewTransition } : undefined}
       data-prefetch={prefetch}

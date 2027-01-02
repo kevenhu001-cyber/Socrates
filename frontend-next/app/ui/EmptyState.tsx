@@ -36,10 +36,12 @@ export function EmptyState({
           {icon}
         </span>
       )}
-      <Typography.Heading level={headingLevel} className={styles.title} data-slot="empty-title">
+      <Typography.Heading align="center" level={headingLevel} className={styles.title} data-slot="empty-title">
         {title}
       </Typography.Heading>
-      <Typography.Paragraph className={styles.hint}>{description}</Typography.Paragraph>
+      <Typography.Paragraph align="center" className={styles.hint}>
+        {description}
+      </Typography.Paragraph>
       {action}
     </div>
   );

@@ -1,4 +1,5 @@
-import { validateIntelligentUi } from '../../../../services/intelligentUi.js';
+import { hasUiContent } from '@socrates/core/turnRuntime';
+import { validateIntelligentUi, type IntelligentUiValidation } from '../../../../services/intelligentUi.js';
 import { normalizeIntelligentUiArgs } from '../../../../services/intelligentUiNormalize.js';
 import { intelligentUiFeedback } from '../../../../services/intelligentUiFeedback.js';
 import { VISUALIZATION_TEMPLATES } from '../../../../services/visualization.js';
@@ -22,12 +23,23 @@ export const executeIntelligentUi: ToolExecutor = async (
   /* The pipeline already normalizes through repairToolArguments; repeat it
      here so direct callers and retries see the same document. */
   const args = normalizeIntelligentUiArgs(rawArgs) as Record<string, unknown>;
-  const validation = validateIntelligentUi(args);
   const nodes = Array.isArray(args.nodes) ? (args.nodes as Array<Record<string, unknown>>) : [];
   const sourceChars = nodes.reduce(
     (total, node) => total + (typeof node?.source === 'string' ? node.source.length : 0),
     0,
   );
+  const checked = validateIntelligentUi(args);
+  // A layout-only prefix is fine for incremental previews, but a complete
+  // render must deliver content. Correct the tool call before committing it.
+  const validation: IntelligentUiValidation =
+    checked.ok && !hasUiContent(nodes)
+      ? {
+          ok: false,
+          error:
+            'Layout alone is not a result. An unavailable photo alone is not a result either. Add visible text, a chart, or a control to answer the request.',
+          failure: { stage: 'envelope', nodeId: null, failures: [], sourceChars },
+        }
+      : checked;
   let toolResult: Record<string, unknown>;
   if (validation.ok) {
     toolResult = {
@@ -63,7 +75,7 @@ export const executeIntelligentUi: ToolExecutor = async (
     toolResult = {
       status: 'failed',
       errorCode:
-        validation.failure.stage === 'openui_truncated'
+        false
           ? 'arguments_truncated'
           : 'invalid_tool_arguments',
       error: validation.error,

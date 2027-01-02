@@ -418,6 +418,7 @@ internal object MarkdownSource {
     private fun replaceZeroArgumentMathMacro(source: String, name: String, replacement: String): String {
         val token = "\\" + name
         var search = 0
+        var copiedUntil = 0
         var out: StringBuilder? = null
         while (true) {
             val at = source.indexOf(token, search)
@@ -428,12 +429,13 @@ internal object MarkdownSource {
                 continue
             }
             val builder = out ?: StringBuilder(source.length + replacement.length).also { out = it }
-            builder.append(source, if (out == null) 0 else search, at)
+            builder.append(source, copiedUntil, at)
             builder.append(replacement)
+            copiedUntil = end
             search = end
         }
         val builder = out ?: return source
-        builder.append(source, search, source.length)
+        builder.append(source, copiedUntil, source.length)
         return builder.toString()
     }
 

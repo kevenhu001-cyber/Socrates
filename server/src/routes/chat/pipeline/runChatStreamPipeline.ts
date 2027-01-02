@@ -477,6 +477,7 @@ async function executeChatStreamPipeline(
     fullText: toolState.fullText,
     fullReasoning: toolState.fullReasoning,
     turnRuntime: toolState.turnRuntime,
+    currentTurnRuntime: () => toolState.turnRuntime,
     executedToolCalls: toolState.executedToolCalls,
     promptTokens,
     completionTokens: toolState.completionTokens,

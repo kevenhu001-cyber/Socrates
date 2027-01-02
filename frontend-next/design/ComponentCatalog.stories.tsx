@@ -41,8 +41,15 @@ import {
 } from '../app/ui/ai/Trace';
 import { FigureCard, FigureStatus } from '../app/features/chat/viz/FigureCard';
 import { ExpandableSurface } from '../app/features/chat/surface/ExpandableSurface';
+import {
+  SurfaceAction,
+  SurfaceMetric,
+  SurfaceSegments,
+} from '../app/features/chat/surface/SurfaceControls';
+import { SurfaceStepper } from '../app/features/chat/surface/SurfaceNumberInput';
+import SurfaceSlider from '../app/features/chat/surface/SurfaceSlider';
+import chat from '../app/features/chat/chat.module.css';
 import { LiveSessionPin } from '../app/features/chat/surface/LiveSessionPin';
-import OpenUiView from '../app/features/chat/surface/openui/OpenUiView';
 import Surface from '../app/features/chat/surface/Surface';
 
 const meta = { title: 'Socrates/Component catalog' } satisfies Meta;
@@ -318,6 +325,84 @@ function TabDraftExample() {
 
 export const TabDrafts: Story = { render: () => <TabDraftExample /> };
 
+function MotionExample() {
+  const [direction, setDirection] = useState('right');
+  const [start, setStart] = useState(2);
+  const [speed, setSpeed] = useState(1.5);
+  const [duration, setDuration] = useState(4);
+  const distance = speed * duration;
+  const end = start + (direction === 'right' ? distance : -distance);
+  return (
+    <div lang="zh" style={{ maxWidth: '48rem', marginInline: 'auto' }}>
+      <ExpandableSurface label="匀速直线运动" expandable={false}>
+        <div className={chat.surfacePanel}>
+          <h2 className={chat.surfacePanelTitle}>匀速直线运动</h2>
+          <div className={chat.surfacePanelContent}>
+            <SurfaceSegments
+              label="运动方向"
+              aria-label="运动方向"
+              options={[
+                { label: '向左', value: 'left' },
+                { label: '向右', value: 'right' },
+              ]}
+              value={direction}
+              onChange={setDirection}
+            />
+            <SurfaceStepper
+              label="起始位置（米）"
+              aria-label="起始位置（米）"
+              value={start}
+              min={-10}
+              max={10}
+              step={0.5}
+              onChange={setStart}
+            />
+            <SurfaceSlider
+              label="速率"
+              unit="m/s"
+              value={speed}
+              min={0}
+              max={5}
+              step={0.5}
+              onChange={setSpeed}
+            />
+            <SurfaceSlider
+              label="时间"
+              unit="s"
+              value={duration}
+              min={0}
+              max={10}
+              step={1}
+              onChange={setDuration}
+            />
+            <div className={chat.surfaceMetricRow}>
+              <SurfaceMetric label="最终位置" value={end} unit="m" highlight />
+              <SurfaceMetric label="移动距离" value={distance} unit="m" />
+            </div>
+          </div>
+          <div className={chat.surfacePanelActions}>
+            <SurfaceAction
+              isDisabled={start === 2 && direction === 'right' && speed === 1.5 && duration === 4}
+              onPress={() => {
+                setStart(2);
+                setDirection('right');
+                setSpeed(1.5);
+                setDuration(4);
+              }}
+            >
+              重置参数
+            </SurfaceAction>
+          </div>
+        </div>
+      </ExpandableSurface>
+    </div>
+  );
+}
+
+export const IntelligentUIControls: Story = {
+  render: () => <MotionExample />,
+};
+
 function StudyControlsExample() {
   const [scope, setScope] = useState('topic');
   const [language, setLanguage] = useState<string | null>('中文');
@@ -357,29 +442,6 @@ function StudyControlsExample() {
 }
 
 export const StudyControls: Story = { render: () => <StudyControlsExample /> };
-
-const mediaCard = (image: string, name: string, score: string, place: string, notes: string) =>
-  `Col([Image("https://picsum.photos/seed/${image}/640/640","${name}"),` +
-  `Row([Title("${name}","sm"),Badge("${score}","warning")]),` +
-  `Caption("${place}"),Caption("${notes}")])`;
-
-export const OpenUiMediaCarousel: Story = {
-  render: () => {
-    const fixture = `root = Carousel([${[
-      mediaCard('pizza1', 'Little Nona', '9.2', 'Italian · North Beach', 'Wood-fired pies and a quiet patio.'),
-      mediaCard('pizza2', 'Golden Slice', '9.0', 'Pizza · Mission', 'Thin crust, late hours, natural wine.'),
-      mediaCard('pizza3', "Tony's Pizza Napoletana", '8.8', 'Pizza · North Beach', 'Classic Neapolitan since 2009.'),
-      mediaCard('pizza4', 'Del Popolo', '8.7', 'Pizza · Nob Hill', 'Mobile oven turned brick and mortar.'),
-    ].join(',')}])`;
-    const params = new URLSearchParams(window.location.search);
-    const source = params.get('openui') ?? fixture;
-    return (
-      <div style={{ maxWidth: '48rem', marginInline: 'auto', width: '100%' }}>
-        <OpenUiView source={source} expandable={false} />
-      </div>
-    );
-  },
-};
 
 const entityFixture = JSON.stringify({
   version: 1,

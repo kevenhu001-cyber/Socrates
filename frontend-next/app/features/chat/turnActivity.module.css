@@ -19,7 +19,7 @@
   max-inline-size: 100%;
   margin-block-end: 0.5rem;
   font-weight: 500;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.375;
   text-align: start;
   cursor: pointer;
@@ -39,7 +39,7 @@
 }
 .number {
   min-inline-size: 1rem;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
@@ -67,8 +67,10 @@
 /* Live and completed work share the same baseline as the answer text. */
 .runTrace {
   min-inline-size: 0;
-  margin-block: 0.625rem;
-  color: var(--muted);
+  margin-block: 0.875rem;
+  color: color-mix(in srgb, var(--foreground) 76%, var(--background));
+  font-size: var(--text-sm);
+  font-weight: 400;
 }
 .runTrace:first-child {
   margin-block-start: 0;
@@ -76,32 +78,56 @@
 .runTrace:last-child {
   margin-block-end: 0;
 }
-/* A new action takes the previous summary's place. Keep an inspected
-   disclosure in the document and leave keyboard focus undisturbed. */
-.runTrace[data-tool-run-trace]:not([data-expanded], :focus-within):has(+ .entry) {
-  display: none;
-}
-.runTrace:first-child + .entry {
-  margin-block-start: 0;
-}
-.runTrace :is(.imageDetail, .stepList, .executionDetail) {
+.runTrace :is(.stepList, .executionDetail) {
   margin: 0;
   padding: 0;
   border: 0;
 }
-.runTrace .imageDetail {
-  padding-block: 0.375rem;
-}
-.runTrace :is(.thinkingSummary, .targetDetail) {
-  max-inline-size: 60ch;
-  margin: 0.25rem 0 0.5rem 0.5rem;
+.runTrace :is(.runContent, .thumbnails, .thinkingBody, .singleDetail) {
+  min-inline-size: 0;
+  margin: 0.4375rem 0 0.625rem;
+  margin-inline-start: 0.5625rem;
+  padding: 0;
   padding-inline-start: 1rem;
   border-inline-start: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 0.875rem;
+}
+/* Public work summary, visually subordinate to the answer. */
+.thinkingBody {
+  max-block-size: min(6lh, 32dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  color: color-mix(in srgb, var(--foreground) 78%, var(--background));
+  font-size: 0.9375rem;
   line-height: 1.625;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+@media (forced-colors: none) {
+  .thinkingBody:is([data-fade='top'], [data-fade='both']) {
+    --fade-start: transparent, black 1lh;
+  }
+  .thinkingBody:is([data-fade='bottom'], [data-fade='both']) {
+    --fade-end: black calc(100% - 1lh), transparent;
+  }
+  .thinkingBody[data-fade] {
+    mask-image: linear-gradient(var(--fade-start, black), var(--fade-end, black));
+  }
+}
+/* One dimmed unit: math ink inside the thinking body stays subordinate too.
+   The rich-text wrapper carries a hashed markdown class; data-rich-text keeps
+   this selector ahead of the global `.markdown .katex` foreground rule. */
+.thinkingBody [data-rich-text] :global(.katex) {
+  color: inherit;
+}
+.singleDetail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.thumbnails {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3125rem;
 }
 .thumbnail {
   display: block;
@@ -111,16 +137,17 @@
   padding: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   overflow-wrap: anywhere;
   border: 0;
-  border-radius: var(--field-radius);
+  border-radius: var(--radius-xl);
   cursor: zoom-in;
 }
 .thumbnail img {
   display: block;
   max-inline-size: min(9rem, 100%);
-  max-block-size: 6rem;
+  block-size: clamp(3.75rem, 18vw, 5.625rem);
+  object-fit: cover;
   border-radius: inherit;
   border: 1px solid var(--border);
 }
@@ -139,15 +166,12 @@
   gap: 0.375rem;
   border-radius: var(--radius-lg);
   background: transparent;
-  color: var(--muted);
-  font-size: 0.875rem;
+  color: inherit;
+  font: inherit;
   line-height: 1.5;
 }
-.runTrace :is(.runTrigger, .stepTrigger)[aria-expanded='true'] {
-  color: var(--foreground);
-}
 .runTrace :is(.runTrigger, .stepTrigger):is(:hover, :focus-visible) {
-  background: var(--fill-hover);
+  background: transparent;
   color: var(--foreground);
 }
 .runTrace :is(.runTrigger, .stepTrigger):focus-visible {
@@ -156,166 +180,167 @@
 }
 .runTrace :is(.runTrigger, .stepTrigger) > svg {
   opacity: 0.8;
+  rotate: 0deg;
+}
+.runTrace :is(.runTrigger, .stepTrigger)[aria-expanded='true'] > svg {
+  rotate: 90deg;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .runTrace :is(.runTrigger, .stepTrigger) > svg {
+    transition:
+      rotate 240ms var(--sc-spring-snappy),
+      opacity var(--sc-motion-fast) var(--ease-out);
+  }
+  .runStep {
+    animation: work-row-in var(--sc-motion-spring) var(--sc-spring-soft) both;
+  }
+  /* Live work stays visibly alive until it settles: the glyph pulses and the
+     title carries a slow sheen, so a running step never reads as a stalled
+     one. The title keeps its ink; only the passing band is dimmer. */
+  .runIcon[data-state='running'] > :is(svg, img):not([data-motion-glyph]),
+  .runStep[data-state='running'] .runStepIcon > :is(svg, img):not([data-motion-glyph]) {
+    animation: work-icon-pulse 1.4s var(--ease-in-out) infinite;
+  }
+  .runTitle[data-activity-id] > bdi,
+  .runStep[data-state='running'] .runStepTitle > bdi {
+    background: linear-gradient(
+      100deg,
+      currentColor 0%,
+      currentColor 44%,
+      color-mix(in srgb, currentColor 40%, transparent) 50%,
+      currentColor 56%,
+      currentColor 100%
+    );
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: work-title-sheen 1.8s linear infinite;
+  }
+}
+@keyframes work-row-in {
+  from {
+    opacity: 0;
+    translate: 0 3px;
+  }
+}
+@keyframes work-icon-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes work-title-sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
 }
 .runTrace .runHeader {
   flex: 1;
   min-block-size: 2rem;
   padding-block: 0;
-  gap: 0.5rem;
-  font-size: 0.875rem;
+  gap: 0.5625rem;
+  font-size: inherit;
   line-height: 1.5;
   color: inherit;
 }
 .runTrace .runTitle {
   flex: 0 1 auto;
   min-inline-size: 0;
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 400;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .runTrace .runHeader .runDetail,
 .runStepMeta {
   margin-inline-start: 0;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 400;
-  color: color-mix(in srgb, var(--foreground) 62%, var(--background));
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .runTrace .runHeader .runDetail {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-inline-size: 0;
   max-inline-size: 48%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
 }
-.entry .runIcon {
+.runTrace[data-tool-issues] .runDetail {
   color: var(--foreground);
 }
-/* Label layers stack in one grid cell so a change crossfades in place
-   instead of remounting; the cell sizes to the wider label mid-fade. */
-.runTitleStack {
-  display: inline-grid;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  vertical-align: bottom;
+.runIcon {
+  display: inline-flex;
+  flex: none;
 }
-.runTitleText {
-  grid-area: 1 / 1;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  /* Quiet shimmer: a soft highlight sweeps through the running
-     label on the shared shimmer cadence, so a long think still reads alive
-     without a spinner. Base ink drops to dimmed; the sweep carries text. */
-  .runTrace .runTitleText {
-    background-image: linear-gradient(
-      100deg,
-      var(--muted) 35%,
-      var(--foreground) 50%,
-      var(--muted) 65%
-    );
-    background-size: 200% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation:
-      activity-in 150ms var(--ease-out) both,
-      run-title-shimmer 1.45s linear infinite;
-  }
-  .runTrace .runTitleLeaving {
-    animation:
-      activity-out 150ms var(--ease-out) both,
-      run-title-shimmer 1.45s linear infinite;
-  }
-}
-@keyframes run-title-shimmer {
-  from {
-    background-position: 120% 0;
-  }
-  to {
-    background-position: -80% 0;
-  }
-}
-@keyframes activity-out {
-  to {
-    opacity: 0;
-  }
-}
-/* Connect the step icons, leaving the result and its controls clear. */
 .runContent {
   display: grid;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0.625rem 0 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0.375rem;
   list-style: none;
 }
-.runContent:has(> .runStep:last-child .stepDisclosure) {
-  padding-block-end: 0;
-}
 .runStep {
-  --step-height: 1.3125rem;
+  --step-height: 2rem;
   display: grid;
-  position: relative;
   grid-template-columns: 1.125rem minmax(0, 1fr);
   gap: 0.5rem;
   min-inline-size: 0;
-  font-size: 0.875rem;
   line-height: 1.5;
-}
-.runStep:has(.stepDisclosure) {
-  --step-height: 2rem;
-}
-.runStep:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  inset-inline-start: 0.5625rem;
-  inset-block: calc(var(--step-height) / 2 + 0.8125rem) -0.5625rem;
-  border-inline-start: 1px solid var(--border);
 }
 .runStepIcon {
   display: grid;
   place-items: center;
   block-size: var(--step-height);
-  color: var(--muted);
+}
+.runStep[data-state='error'] .runStepIcon {
+  color: var(--danger);
 }
 .runStepText {
+  min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 .runStepTitle {
   display: flex;
-  align-items: baseline;
+  min-block-size: var(--step-height);
+  align-items: center;
   flex-wrap: wrap;
-  gap: 0.125rem 0.625rem;
+  gap: 0.125rem 0.5rem;
   min-inline-size: 0;
-  color: var(--foreground);
-  font-weight: 500;
+  font-weight: 400;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .runStepTarget {
   display: block;
-  margin-block-start: 0.125rem;
+  margin-block-start: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
+}
+/* Inside the row title the target continues the action phrase on the same
+   line — the reference scans 'Searched the web for …' as one sentence. */
+.runStepTitle .runStepTarget {
+  display: inline;
+  white-space: normal;
 }
 .stepDisclosure {
   min-inline-size: 0;
 }
-.stepDisclosure .stepTrigger {
+.runTrace .stepTrigger {
+  inline-size: 100%;
+  justify-content: space-between;
   min-block-size: var(--step-height);
-  align-items: flex-start;
-  padding-block: calc((var(--step-height) - 1.3125rem) / 2);
-}
-.stepTrigger > svg {
-  align-self: center;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .runTrace .runTrigger,
-  .entry .runHeader {
+  .runTrace .runHeader {
     min-block-size: var(--sc-control-touch);
   }
   .runStep:has(.stepDisclosure) {
@@ -328,39 +353,307 @@
   }
 }
 
-.execution {
+/* Tool-authored prose reads as part of the answer document, not as a
+   boxed card: the markdown pipeline renders it with the same typography as
+   the thinking body, only capped so a long dump does not take the transcript
+   hostage. */
+.workProse {
+  max-block-size: min(14lh, 42dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
   min-inline-size: 0;
-  margin-block: 0.625rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-2xl);
-  background: var(--surface);
-  color: var(--foreground);
-  overflow: hidden;
+  color: color-mix(in srgb, var(--foreground) 82%, var(--background));
+  font-size: 0.9375rem;
+  line-height: 1.625;
+  overflow-wrap: anywhere;
+  outline: none;
 }
-.execution [data-slot='code-block'] {
+.workProse:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--sc-work-focus-ring);
+}
+/* Machine-shaped output (JSON) reads like a prose code fence: syntax
+   colors on the page itself, no card material of its own. */
+.workCode {
+  min-inline-size: 0;
+}
+.workCodeBody {
+  max-block-size: 15lh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.workCodeBody code {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.workCodeBody:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--sc-work-focus-ring);
+}
+.workResultBlocks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-inline-size: 0;
+}
+
+/* The raw-output inspection entry reads as a footnote-level action inside
+   the result flow — no icon button floating on its own line. */
+.workRawTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-block-size: 1.75rem;
+  margin-block-start: 0.125rem;
+  padding: 0.125rem 0.375rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
+}
+@media (hover: hover) {
+  .workRawTrigger:hover {
+    background: var(--fill-hover);
+    color: var(--foreground);
+  }
+}
+.workRawTrigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .workRawTrigger {
+    min-block-size: var(--sc-control-touch);
+  }
+}
+@media (forced-colors: active) {
+  .workRawTrigger:focus-visible {
+    outline-color: Highlight;
+  }
+}
+.workEmptyResult {
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--muted);
+}
+.workResultImage {
+  display: block;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  max-block-size: 12rem;
+  border-radius: var(--radius-md);
+  object-fit: contain;
+}
+.workResultAudio {
+  inline-size: 100%;
+}
+.workResourceLink {
+  min-inline-size: 0;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.workResourceMeta {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  margin: 0;
+  container-type: inline-size;
+}
+.workResourceMetaRow {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.125rem 0.75rem;
+  align-items: start;
+  min-block-size: 2rem;
+  padding-block: 0.25rem;
+  line-height: 1.3125rem;
+}
+@container (min-width: 24rem) {
+  .workResourceMetaRow {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    align-items: center;
+  }
+}
+.workResourceMetaRow dt {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.workResourceMetaRow dd {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.workAnnotation {
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.workRawDialog {
+  padding: 1.25rem;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  box-shadow:
+    0 0 0 0.5px var(--border),
+    0 4px 8px -2px rgb(0 0 0 / 10%);
+  backdrop-filter: blur(24px);
+  font-family: var(--sc-work-font);
+}
+:global(html[data-theme='dark']) .workRawDialog {
+  background: color-mix(in srgb, var(--background-secondary) 90%, transparent);
+}
+.workRawDialogTitle {
+  padding-inline-end: 2rem;
+  color: var(--foreground);
+  font-size: 1.3125rem;
+  font-weight: 600;
+  line-height: 1.8125rem;
+  overflow-wrap: anywhere;
+}
+.workRawDialog .workRawDialogBody {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+.workRawDialog .workRawDialogClose {
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: color-mix(in srgb, var(--foreground) 80%, transparent);
+}
+.workRawDialog .workRawDialogClose:hover {
+  background: var(--fill-hover);
+  color: var(--foreground);
+}
+.workRawDialog button:is(:focus-visible, [data-focus-visible='true']) {
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--sc-work-focus-ring);
+}
+.workRawCode {
+  min-inline-size: 0;
+}
+.executionCode.workRawCode [data-slot='code-block'] [data-slot='code-block-content'] {
+  max-block-size: 32rem;
+}
+
+.executionStack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+/* The executed source keeps the exact shape of a prose code fence — a
+   quiet surface pair with no border — because inside the transcript it is
+   the same kind of object the answer itself would quote. */
+.executionCode {
+  min-inline-size: 0;
+}
+.executionCode [data-slot='code-block'] {
   margin: 0;
 }
-.execution > pre {
-  padding: 0.75rem 1rem;
+/* The executed source is a machine artifact — the record of what ran — so
+   unlike a quoted prose fence it keeps its own rounded card: header strip
+   and body share one quiet surface and the outer corners split between
+   them, with no border. The fill mirrors the theme's secondary surface but
+   cannot use the token itself: phone and quiet-chrome shells flatten
+   --surface-secondary to transparent so their bare glyphs blend into the
+   background, and that shell-level flattening would otherwise erase the
+   card. */
+.executionCode [data-slot='code-block'] [data-slot='code-block-header'],
+.executionCode [data-slot='code-block'] [data-slot='code-block-content'] {
+  background: light-dark(#f3f3f3, #2f2f2f);
 }
-.execution [data-slot='code-block-content'] {
-  max-block-size: min(35dvh, 20rem);
-  font-size: 0.8125rem;
-  line-height: 1.625;
+.executionCode [data-slot='code-block'] [data-slot='code-block-content'] {
+  max-block-size: min(48dvh, 26rem);
 }
-.console {
-  padding: 0.625rem 1rem 0.875rem;
-  background: color-mix(in srgb, var(--foreground) 5%, var(--surface));
+.executionOutputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem;
+  min-inline-size: 0;
+  font-weight: 400;
 }
-.console:not(:first-child) {
-  border-block-start: 1px solid var(--border);
+/* Console output is data, so it stays monospace — but it sits in the
+   document flow under a small quiet label rather than inside a filled box. */
+.executionOutput {
+  min-inline-size: 0;
 }
-.consoleLabel {
+.executionOutputHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+.executionOutputHeader .executionCopy {
+  --copy-target: 2rem;
+  inline-size: var(--copy-target);
+  min-inline-size: var(--copy-target);
+  block-size: var(--copy-target);
+  min-block-size: var(--copy-target);
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .executionOutputHeader .executionCopy {
+    --copy-target: var(--sc-control-touch);
+  }
+}
+.executionOutputLabel {
   display: block;
-  margin-block-end: 0.25rem;
-  font-size: 0.75rem;
+  margin-block-end: 0.125rem;
   color: var(--muted);
-  font-weight: 500;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25;
+  user-select: none;
+}
+.executionOutputLabel[data-tone='error'] {
+  color: var(--danger);
+}
+.executionOutputText {
+  max-block-size: min(36dvh, 20rem);
+  overflow: auto;
+  scrollbar-width: thin;
+  margin: 0;
+  color: color-mix(in srgb, var(--foreground) 84%, var(--background));
+  font: 0.8125rem/1.5 var(--font-mono, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.executionOutputText:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--sc-work-focus-ring);
+}
+.executionTraceback {
+  min-inline-size: 0;
+}
+.executionTracebackText {
+  max-block-size: 16rem;
+  overflow: auto;
+  scrollbar-width: thin;
+  margin: 0;
+  color: color-mix(in srgb, var(--danger) 72%, var(--foreground));
+  font: 0.8125rem/1.5 var(--font-mono, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.executionTracebackText:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--sc-work-focus-ring);
 }
 .consoleText {
   max-block-size: min(30dvh, 16rem);
@@ -371,9 +664,15 @@
   overflow-wrap: anywhere;
 }
 
-@keyframes activity-in {
-  from {
-    opacity: 0;
+@media (forced-colors: active) {
+  .workProse:focus-visible,
+  .workCodeBody:focus-visible,
+  .workRawDialog button:is(:focus-visible, [data-focus-visible='true']),
+  .executionOutputText:focus-visible,
+  .executionTracebackText:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+    box-shadow: none;
   }
 }
 
@@ -382,7 +681,7 @@
   gap: 0.5rem;
   margin-block-start: 0.5rem;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 .notice {
   display: flex;
@@ -393,21 +692,33 @@
   max-inline-size: 100%;
   padding-block: 2px;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.375;
 }
+.noticeSummary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.625rem;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
 .noticeIcon {
-  flex: none;
+  margin-block-start: 0.125rem;
   color: var(--warning, var(--muted));
 }
 .noticeText.noticeText {
-  flex: 0 1 auto;
   min-width: 0;
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.375;
   text-wrap: pretty;
   overflow-wrap: anywhere;
+}
+.noticeHint {
+  display: block;
+  margin-block-start: 0.25rem;
+  color: var(--muted);
 }
 .noticeRetry {
   flex: none;
@@ -416,8 +727,8 @@
   .notice {
     width: 100%;
   }
-  .noticeText.noticeText {
-    flex: 1 1 12rem;
+  .noticeSummary {
+    flex: 1 1 13rem;
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {

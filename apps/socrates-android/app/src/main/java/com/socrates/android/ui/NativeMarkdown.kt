@@ -298,7 +298,6 @@ fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boole
                     }
                     language in surfaceLanguages -> {
                         if (streaming && !part.closed) PendingFigurePanel(language)
-                        else if (language == "openui") UnsupportedSurfacePanel(part.source)
                         else IntelligentUiSurface(part.source, onPrompt, toolRecords)
                     }
                     else -> CodePanel(part.source, part.language)
@@ -357,7 +356,7 @@ private fun highlightedCode(source: String, language: String, dark: Boolean): An
 }
 
 private val figureLanguages = setOf("plot", "html", "viz", "svg")
-private val surfaceLanguages = setOf("socrates-ui", "sui", "openui")
+private val surfaceLanguages = setOf("socrates-ui", "sui")
 
 private fun figureTitle(language: String) = when (language) {
     "plot" -> "函数图像"

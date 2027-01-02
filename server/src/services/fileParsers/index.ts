@@ -38,12 +38,12 @@ export {
  * never pays tokens for control characters, zero-width junk, trailing
  * spaces or long runs of blank lines, whatever the source format.
  */
-export async function extractText(mimeType: string, filepath: string): Promise<ExtractResult> {
+export async function extractText(mimeType: string, filepath: string, requestedPdfPage?: number): Promise<ExtractResult> {
   if (!SUPPORTED_MIMES.includes(mimeType)) {
     throw parseError('UNSUPPORTED_MIME', `unsupported_mime:${mimeType}`);
   }
 
-  const result = await extractInWorker(mimeType, filepath);
+  const result = await extractInWorker(mimeType, filepath, undefined, requestedPdfPage);
   return {
     text: cleanExtractedText(result?.text),
     truncated: !!result?.truncated,
@@ -53,5 +53,6 @@ export async function extractText(mimeType: string, filepath: string): Promise<E
        the reader can splice OCR text into the right [Page N] blocks. */
     ...(result?.pages ? { pages: result.pages } : {}),
     ...(result?.pagesMissingText ? { pagesMissingText: result.pagesMissingText } : {}),
+    ...(result?.pdfFirstPage !== undefined && { pdfFirstPage: result.pdfFirstPage }),
   };
 }

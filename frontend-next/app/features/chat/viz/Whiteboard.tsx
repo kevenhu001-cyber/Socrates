@@ -9,7 +9,7 @@ type Point = { x: number; y: number };
 type Note = Point & { id: string; text: string; color: number };
 type Stroke = { points: Point[]; id: number };
 const BOARD_WIDTH = 640;
-const BOARD_HEIGHT = 420;
+const BOARD_HEIGHT = 240;
 const MAX_NOTES = 200;
 /* Indexes select neutral-tinted steps from the chart palette. */
 const colors = [1, 2, 3, 4];
@@ -49,7 +49,7 @@ function Board({ spec }: Readonly<{ spec: VizSpec }>) {
   const prefix = useId();
   const sequence = useRef(0);
   const board = useRef<HTMLDivElement>(null);
-  const height = Math.max(BOARD_HEIGHT, Math.ceil(boardItems(spec).length / 3) * 120 + 32);
+  const height = Math.max(BOARD_HEIGHT, Math.ceil(boardItems(spec).length / 3) * 112 + 48);
   const [notes, setNotes] = useState(() => seedNotes(spec, height));
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [draft, setDraft] = useState<Point[]>([]);

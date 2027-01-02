@@ -104,7 +104,7 @@ class NativeControlsParityTest {
         val sheet = controls.substringAfter("fun SocratesSheet(").substringBefore("fun SocratesSwitch(")
         assertFalse("The shipped phone sheets hide the grabber", sheet.contains("size(34.dp, 4.dp)"))
         assertTrue(sheet.contains("containerColor: Color = SocratesDesign.FloatSurface"))
-        assertTrue(sheet.contains("SyncDialogSystemBars(clearDim = !dimBehind)"))
+        assertTrue(sheet.contains("SyncDialogSystemBars(clearDim = !dimBehind, animateWindow = !compactComposerMenu)"))
         assertFalse(uiSource("UtilityScreens.kt").contains("SocratesSheet(onDismissRequest = onDismiss, containerColor = SocratesDesign.Surface)"))
         assertFalse(uiSource("UtilityScreens.kt").contains("sheetState = sheetState, containerColor = SocratesDesign.Surface"))
         assertTrue(sheet.contains("topStart = cornerRadius"))
@@ -113,8 +113,10 @@ class NativeControlsParityTest {
 
     @Test fun composerAndBubbleMatchTheWebSurfaces() {
         val app = uiSource("SocratesApp.kt")
-        assertTrue(app.contains("val shape = RoundedCornerShape(if (compactConversation) 28.dp else SocratesDesign.ComposerRadius)"))
-        assertTrue(app.contains("border(1.dp, composerBorder, shape)"))
+        assertTrue(app.contains("if (compactConversation) SocratesDesign.ComposerCompactRadius else SocratesDesign.ComposerRadius"))
+        assertTrue(app.contains("val shape = RoundedCornerShape(radius)"))
+        assertTrue(app.contains("background(SocratesDesign.ComposerGlassSurface).background(SocratesDesign.ComposerMaterial)"))
+        assertTrue(app.contains("border(androidx.compose.ui.unit.Dp.Hairline, composerBorder, shape)"))
         assertTrue(app.contains("fontSize = 16.sp, lineHeight = 24.sp"))
         assertTrue(app.contains("ReasoningControl("))
         assertTrue(app.contains("background(SocratesDesign.UserBubble, RoundedCornerShape(SocratesDesign.UserBubbleRadius))"))
@@ -123,7 +125,7 @@ class NativeControlsParityTest {
         assertTrue(app.contains("androidx.compose.ui.layout.Layout("))
         assertTrue(app.contains("showTrigger = !compactConversation"))
         assertTrue(app.contains("compactConversation"))
-        assertTrue(app.contains("val canDictate = action == ComposerAction.Record"))
+        assertTrue(app.contains("ComposerAction.Record -> onRecord()"))
         assertTrue(app.contains("VoiceComposer(voice, if (ui.streaming) onStop else null)"))
         assertTrue(app.contains("minWidth = fieldWidth, maxWidth = fieldWidth"))
         assertTrue(app.contains("if (compactConversation) input.placeRelative(inset + attach.width, (rowHeight - input.height) / 2)"))
@@ -170,7 +172,8 @@ class NativeControlsParityTest {
         assertFalse(features.contains("0xFFECE8FF"))
         assertTrue(features.contains("background(SocratesDesign.PhoneControl"))
         assertTrue(intelligent.contains("SocratesDesign.ToneSuccess"))
-        assertTrue(actions.contains("SocratesDesign.Ink.copy(alpha = .30f)"))
+        assertTrue(actions.contains("Modifier.background(SocratesDesign.Selected)"))
+        assertFalse(actions.contains("thumbFraction"))
     }
 
     @Test fun openAiControlGeometryAndTypeScaleStayAligned() {

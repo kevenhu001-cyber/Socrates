@@ -73,11 +73,12 @@ import { shouldReduceMotion, useMotionSuppressed } from '../lib/motionPreference
 import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
-import { ActionHint } from '../ui/ActionHint';
 import { BrandMark } from '../ui/BrandMark';
+import { ActionHint } from '../ui/ActionHint';
 import { LoadingMark } from '../ui/LoadingMark';
 import { Spinner } from '../ui/Spinner';
 import { IconButton } from '../ui/IconButton';
+import { NavigationMorphIcon } from '../ui/MotionIcons';
 import { toast, Toaster } from '../ui/toast';
 import {
   AccountIcon,
@@ -86,13 +87,13 @@ import {
   ChevronRightIcon,
   ChatIcon,
   CheckIcon,
+  DisclosureChevronIcon,
   EllipsisIcon,
   ExamsIcon,
   FileTextIcon,
   GearIcon,
   HelpIcon,
   HomeIcon,
-  PanelIcon,
   MoreAppsIcon,
   LanguageIcon,
   LearningIcon,
@@ -334,6 +335,25 @@ function WorkspaceNavigationShell({
   navLabel: string;
   rail: ReactElement;
 }>) {
+  useEffect(() => {
+    if (!mobile || !drawerOpened) return;
+    const onEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || !ownsWorkspaceShortcut(event)) return;
+      const drawer = document.querySelector('[data-workspace-drawer]');
+      if (!drawer || drawer.closest('[aria-hidden="true"], [inert], [data-exiting]')) return;
+      // React Aria tooltips can consume Escape in document capture. Handle
+      // navigation first, but leave inline editors and nested overlays alone.
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target !== document.body && !drawer.contains(target)) return;
+      if (target.closest('input, textarea, select, [contenteditable="true"], [aria-haspopup][aria-expanded="true"]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    };
+    window.addEventListener('keydown', onEscape, true);
+    return () => window.removeEventListener('keydown', onEscape, true);
+  }, [mobile, drawerOpened, close]);
   if (!mobile) {
     return (
       <nav className={styles.rail} aria-label={navLabel}>
@@ -346,8 +366,8 @@ function WorkspaceNavigationShell({
       opened={drawerOpened}
       onClose={close}
       position="left"
-      size="260px"
-      contentStyle={{ backgroundColor: 'var(--background-secondary)' }}
+      size="min(80vw, 20rem)"
+      contentStyle={{ backgroundColor: 'var(--background)' }}
       withCloseButton={false}
       closeOnEscape={false}
       data-workspace-drawer
@@ -410,9 +430,7 @@ function useAccountColorScheme(
   }, [accountTheme, setColorScheme]);
 }
 
-// Native keydown reaches Mantine's window capture listener before an inline
-// editor can cancel Escape. Handle the drawer at bubble time instead; a
-// portalled menu, dialog, or search sheet consumes only its own shortcut.
+// A portalled menu, dialog, or search sheet owns its own shortcut.
 function ownsWorkspaceShortcut(event: globalThis.KeyboardEvent) {
   return (
     !event.defaultPrevented &&
@@ -450,15 +468,6 @@ function useWorkspaceHotkeys({
 }>) {
   useHotkeys(
     [
-      [
-        'Escape',
-        (event) => {
-          if (!mobile || !drawerOpened || !ownsWorkspaceShortcut(event)) return;
-          event.preventDefault();
-          close();
-        },
-        { preventDefault: false },
-      ],
       [
         'mod+,',
         (event) => {
@@ -523,11 +532,16 @@ export interface WorkspaceOutletContext {
    fade. Keeping the new content visible from the first paint avoids a blank
    frame and lets the sidebar and mobile drawer respond during navigation.
    Detail links that request a native crossfade skip this animation below. */
-function enterPage(el: HTMLElement) {
+function enterPage(el: HTMLElement, restoring: boolean) {
   if (shouldReduceMotion() || document.documentElement.dataset.chatMotion) return;
-  const easing = getComputedStyle(el).getPropertyValue('--ease-out-quart').trim() || 'ease-out';
-  return el.animate?.([{ opacity: 0.88 }, { opacity: 1 }], {
-    duration: motion.base,
+  const style = getComputedStyle(el);
+  const easing = style.getPropertyValue('--ease-out-fluid').trim() || 'ease-out';
+  const rise = style.getPropertyValue('--sc-enter-rise').trim() || '4px';
+  // History restores an exact reading position. Only forward navigation
+  // gets a slight lift, and the rail stays outside the animated stage.
+  const start = restoring ? { opacity: 0.84 } : { opacity: 0.78, translate: `0 ${rise}` };
+  return el.animate?.([start, { opacity: 1, translate: 'none' }], {
+    duration: motion.route,
     easing,
   });
 }
@@ -549,7 +563,7 @@ function useWorkspaceScroll(pathname: string, key: string) {
       el.scrollTop = type === 'POP' ? (positions.current.get(key) ?? 0) : 0;
       // The browser already fades the stage. Fading its contents as well
       // makes the incoming page start transparent and delays readable text.
-      if (!transitioning) entrance = enterPage(el);
+      if (!transitioning) entrance = enterPage(el, type === 'POP');
     }
     previous.current = page;
     const remember = () => {
@@ -584,8 +598,6 @@ export default function Workspace() {
   const accountTheme = account.data?.preferences?.theme;
   const activeThread = location.pathname.startsWith('/chat/');
   const homePage = location.pathname === '/';
-  const pluginsPage = location.pathname === '/plugins';
-  const projectsIndexPage = location.pathname === '/projects';
   const morePage = location.pathname === '/more';
 
   const settingsPage =
@@ -638,6 +650,7 @@ export default function Workspace() {
       account={account.data}
       signIn={signIn}
       mobile={Boolean(mobile)}
+      drawerOpened={drawerOpened}
       collapsed={collapsed}
       loading={account.isPending}
       onToggle={toggleRail}
@@ -675,14 +688,11 @@ export default function Workspace() {
               aria-expanded={drawerOpened}
               aria-haspopup="dialog"
             >
-              {homePage || activeThread ? <PanelIcon size={20} /> : <SidebarIcon size={20} />}
+              <NavigationMorphIcon open={drawerOpened} />
             </IconButton>
             <MobileHeaderContent
               showSlot={
-                activeThread ||
-                pluginsPage ||
-                projectsIndexPage ||
-                Boolean(account.data && homePage)
+                activeThread || Boolean(account.data && homePage)
               }
               account={account.data}
               pending={account.isPending}
@@ -762,6 +772,7 @@ function Navigation({
   account,
   signIn,
   mobile,
+  drawerOpened,
   collapsed,
   loading,
   onToggle,
@@ -771,6 +782,7 @@ function Navigation({
   account: Account | null | undefined;
   signIn: string;
   mobile: boolean;
+  drawerOpened: boolean;
   collapsed: boolean;
   loading: boolean;
   onToggle: () => void;
@@ -799,6 +811,9 @@ function Navigation({
     ? t({ en: 'Expand sidebar', zh: '展开侧边栏' })
     : t({ en: 'Collapse sidebar', zh: '收起侧边栏' });
   const collapseHint = `${collapseLabel} (${platformShortcut('Ctrl+\\')})`;
+  const closeNavigationLabel = t({ en: 'Close navigation', zh: '关闭导航' });
+  const railToggleLabel = mobile ? closeNavigationLabel : collapseLabel;
+  const railToggleHint = mobile ? closeNavigationLabel : collapseHint;
   const historyLabel = t({ en: 'Recents', zh: '最近' });
   const mode = useChatOptions((state) => state.mode);
   const modeLabel = t({ en: 'Conversation mode', zh: '对话模式' });
@@ -846,8 +861,10 @@ function Navigation({
       aria-keyshortcuts="Control+K Meta+K"
       title={collapsed ? undefined : searchHint}
     >
-      <SearchIcon size={20} />
-      <span>{search}</span>
+      <span className={styles.navRowBody}>
+        <SearchIcon size={20} />
+        <span>{search}</span>
+      </span>
     </button>,
   );
   const directoryRows = (
@@ -863,8 +880,10 @@ function Navigation({
             className={styles.navLink}
             aria-label={t(title)}
           >
-            <Icon size={20} />
-            <span>{t(title)}</span>
+            <span className={styles.navRowBody}>
+              <Icon size={20} />
+              <span>{t(title)}</span>
+            </span>
           </NavLink>,
         );
         if (path !== libraryNavigation.path || collapsed) return link;
@@ -915,8 +934,10 @@ function Navigation({
               ) || undefined
             }
           >
-            <MoreAppsIcon size={20} />
-            <span>{t({ en: 'More', zh: '更多' })}</span>
+            <span className={styles.navRowBody}>
+              <MoreAppsIcon size={20} />
+              <span>{t({ en: 'More', zh: '更多' })}</span>
+            </span>
           </button>
         </Menu.Target>
         <Menu.Dropdown className={styles.sidebarMenu} data-workspace-menu>
@@ -939,7 +960,7 @@ function Navigation({
             aria-label={modeLabel}
             value={mode}
             onChange={(next) => {
-              if (next === 'chat' || next === 'tutor') changeMode(next, 'menu');
+              if (next === 'chat' || next === 'tutor') changeMode(next);
             }}
           >
             <Menu.RadioItem value="chat" closeMenuOnClick>
@@ -982,8 +1003,10 @@ function Navigation({
             className={styles.navLink}
             aria-label={signInLabel}
           >
-            <SignInIcon size={20} />
-            <span>{signInLabel}</span>
+            <span className={styles.navRowBody}>
+              <SignInIcon size={20} />
+              <span>{signInLabel}</span>
+            </span>
           </Link>,
         )}
       <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
@@ -998,7 +1021,6 @@ function Navigation({
         aria-label={mobile ? t({ en: 'Home', zh: '主页' }) : undefined}
         onClick={onNavigate}
       >
-        {!mobile && <BrandMark size={19} />}
         <span>Socrates</span>
       </NavLink>
       <div className={styles.navHeaderActions}>
@@ -1018,7 +1040,7 @@ function Navigation({
             </SdkButton>
           </ActionHint>
         )}
-        <ActionHint label={collapseHint} side="bottom">
+        <ActionHint label={railToggleHint} side="bottom">
           <SdkButton
             variant="ghost"
             isIconOnly
@@ -1026,12 +1048,13 @@ function Navigation({
             className={styles.chromeButton}
             data-rail-toggle
             onClick={mobile ? onNavigate : onToggle}
-            aria-label={collapseLabel}
-            aria-keyshortcuts="Control+\\ Meta+\\"
+            aria-label={railToggleLabel}
+            aria-keyshortcuts={mobile ? undefined : 'Control+\\ Meta+\\'}
             aria-expanded={mobile ? undefined : !collapsed}
-            render={(attributes) => <button {...attributes} title={collapseHint} />}
+            render={(attributes) => <button {...attributes} title={railToggleHint} />}
           >
-            <SidebarIcon size={20} />
+            {collapsed && <BrandMark />}
+            {mobile ? <NavigationMorphIcon open={drawerOpened} /> : <SidebarIcon size={20} />}
           </SdkButton>
         </ActionHint>
       </div>
@@ -1045,8 +1068,10 @@ function Navigation({
         <div className={styles.navScroll}>
           <nav className={styles.phoneDirectory} aria-label={t({ en: 'Sections', zh: '栏目' })}>
             <NavLink to="/" end className={styles.newChat} onClick={onNavigate}>
-              <NewChatIcon />
-              <span>{newChat}</span>
+              <span className={styles.navRowBody}>
+                <NewChatIcon />
+                <span>{newChat}</span>
+              </span>
             </NavLink>
             {primaryNavigation.map(({ path, title, Icon }) => (
               <NavLink
@@ -1056,13 +1081,17 @@ function Navigation({
                 className={styles.navLink}
                 onClick={onNavigate}
               >
-                <Icon />
-                <span>{t(title)}</span>
+                <span className={styles.navRowBody}>
+                  <Icon />
+                  <span>{t(title)}</span>
+                </span>
               </NavLink>
             ))}
             <NavLink to="/more" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
-              <MoreAppsIcon />
-              <span>{more}</span>
+              <span className={styles.navRowBody}>
+                <MoreAppsIcon />
+                <span>{more}</span>
+              </span>
             </NavLink>
           </nav>
           {account && <SidebarProjects user={account.id} close={onNavigate} />}
@@ -1096,8 +1125,10 @@ function Navigation({
             aria-keyshortcuts="Control+Shift+O Meta+Shift+O"
             title={newChatHint}
           >
-            <NewChatIcon size={20} />
-            <span>{newChat}</span>
+            <span className={styles.navRowBody}>
+              <NewChatIcon size={20} />
+              <span>{newChat}</span>
+            </span>
           </NavLink>,
         )}
         {collapsed && searchRow}
@@ -1132,8 +1163,10 @@ function Navigation({
                   }
                 }}
               >
-                <ChatIcon size={20} />
-                <span>{historyLabel}</span>
+                <span className={styles.navRowBody}>
+                  <ChatIcon size={20} />
+                  <span>{historyLabel}</span>
+                </span>
               </button>
             </Popover.Target>
             <Popover.Dropdown
@@ -1166,7 +1199,9 @@ function Navigation({
           <RecentConversations user={account?.id ?? ''} close={onNavigate} mobile={false} />
         )}
       </div>
-      <div className={styles.navFooter}>{accountRows}</div>
+      <div className={styles.navFooter}>
+        {accountRows}
+      </div>
     </div>
   );
 }
@@ -1833,6 +1868,79 @@ function RecentLoading() {
 
 const projectPreviewLimit = 5;
 
+/* Dragging a recent chat onto a project folder moves it there. A plain
+   DataTransfer MIME keeps the drag local to the sidebar and avoids colliding
+   with file or link drops. */
+const SESSION_DRAG_MIME = 'application/x-socrates-session';
+
+function useMoveSessionToProject(user: string) {
+  const t = useLanguage();
+  const client = useQueryClient();
+  const move = useMutation({
+    mutationFn: ({ sessionId, projectId }: { sessionId: string; projectId: string | null }) =>
+      api(`/api/v2/sessions/${encodeURIComponent(sessionId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ projectId }),
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['sessions', user] });
+      void client.invalidateQueries({ queryKey: ['sessions', 'recent'] });
+    },
+    onError: (error) => mutationErrorToast(error, t),
+  });
+  return move.mutate;
+}
+
+/* A chat opened from the sidebar morphs its title into the thread heading.
+   The sidebar row carries the shared view-transition name only in the
+   outgoing frame, and only when no thread title already owns it; navigating
+   between two chats pairs the old and new headings directly. */
+function startSessionTitleTransition(
+  event: {
+    defaultPrevented: boolean;
+    button: number;
+    metaKey: boolean;
+    altKey: boolean;
+    ctrlKey: boolean;
+    shiftKey: boolean;
+    currentTarget: EventTarget & HTMLElement;
+    preventDefault(): void;
+  },
+  href: string,
+  navigate: ReturnType<typeof useNavigate>,
+): boolean {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.shiftKey
+  ) {
+    return false;
+  }
+  if (typeof document === 'undefined' || typeof document.startViewTransition !== 'function') {
+    return false;
+  }
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  const source = event.currentTarget.querySelector<HTMLElement>('[data-session-title]');
+  if (!source) return false;
+  event.preventDefault();
+  if (document.querySelector('[data-thread-title]')) {
+    navigate(href, { viewTransition: true });
+    return true;
+  }
+  source.style.viewTransitionName = 'session-title';
+  const transition = document.startViewTransition(() => {
+    navigate(href, { flushSync: true });
+    source.style.viewTransitionName = '';
+  });
+  transition.finished.finally(() => {
+    source.style.viewTransitionName = '';
+  });
+  return true;
+}
+
 function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => void }>) {
   const t = useLanguage();
   const navigate = useNavigate();
@@ -1843,32 +1951,25 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
   const sessions = useInfiniteQuery({ ...recentSessions(user), enabled: Boolean(user) });
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
   const [byName, setByName] = useState(false);
+  const [closed, setClosed] = useState(false);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const moveToProject = useMoveSessionToProject(user);
   const label = t(projectNavigation.title);
   const items = projects.data?.projects ?? [];
   const ordered = byName ? [...items].sort((a, b) => a.name.localeCompare(b.name)) : items;
   return (
     <nav className={styles.recents} aria-label={label}>
       <div className={`${styles.drawerHeading} ${styles.sectionHead}`}>
-        <NavLink
+        <button
+          type="button"
           className={styles.sectionLabel}
-          to="/projects"
-          prefetch="intent"
-          onClick={close}
-          aria-description={
-            projects.isSuccess && !items.length
-              ? t({ en: 'No projects', zh: '没有项目' })
-              : undefined
-          }
+          aria-expanded={!closed}
+          onClick={() => setClosed((shown) => !shown)}
         >
           {label}
-          <ChevronDownIcon size={12} aria-hidden />
-        </NavLink>
-        <div
-          className={['flex items-center flex-wrap', styles.sectionActions]
-            .filter(Boolean)
-            .join(' ')}
-          style={{ gap: 4 }}
-        >
+          <DisclosureChevronIcon size={12} aria-hidden />
+        </button>
+        <div className={styles.sectionActions}>
           <Menu position="bottom-start">
             <Menu.Target>
               <HeroButton
@@ -1915,6 +2016,8 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
           </Link>
         </div>
       </div>
+      {!closed && (
+      <div className={styles.sectionBody}>
       {projects.isPending && (
         <SkeletonGroup aria-busy="true">
           <Skeleton />
@@ -1929,6 +2032,9 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
           {t({ en: 'Retry projects', zh: '重新加载项目' })}
         </HeroButton>
       )}
+      {projects.isSuccess && !items.length && (
+        <div className={styles.sectionEmpty}>{t({ en: 'No projects', zh: '没有项目' })}</div>
+      )}
       {ordered.map((project) => {
         const chats = rows.filter((row) => row.projectId === project.id);
         const open = expanded.has(project.id);
@@ -1937,7 +2043,30 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
         const active = chats.find((row) => sessionHref(row) === location.pathname);
         if (active && !preview.includes(active)) preview[projectPreviewLimit - 1] = active;
         return (
-          <div key={project.id} className={styles.projectGroup}>
+          <div
+            key={project.id}
+            className={styles.projectGroup}
+            data-drop-target={dropTarget === project.id || undefined}
+            onDragOver={(event) => {
+              if (!event.dataTransfer.types.includes(SESSION_DRAG_MIME)) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'move';
+              setDropTarget(project.id);
+            }}
+            onDragLeave={(event) => {
+              const next = event.relatedTarget as Node | null;
+              if (!next || !event.currentTarget.contains(next)) {
+                setDropTarget((current) => (current === project.id ? null : current));
+              }
+            }}
+            onDrop={(event) => {
+              const sessionId = event.dataTransfer.getData(SESSION_DRAG_MIME);
+              setDropTarget(null);
+              if (!sessionId) return;
+              event.preventDefault();
+              moveToProject({ sessionId, projectId: project.id });
+            }}
+          >
             <NavLink
               className={styles.recentLink}
               to={`/projects/${encodeURIComponent(project.id)}`}
@@ -1979,10 +2108,14 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
                     className={styles.projectChat}
                     to={sessionHref(row)}
                     prefetch="intent"
-                    onClick={close}
+                    onClick={(event) => {
+                      startSessionTitleTransition(event, sessionHref(row), navigate);
+                      close();
+                    }}
                   >
                     <span
                       className={styles.recentTitle}
+                      data-session-title
                       title={row.title || row.topic || undefined}
                     >
                       {row.title ||
@@ -2016,6 +2149,8 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
           </div>
         );
       })}
+      </div>
+      )}
     </nav>
   );
 }
@@ -2194,25 +2329,21 @@ function RecentConversations({
   const label = t({ en: 'Chats', zh: '聊天' });
   const flatList = mobile && !byProject;
   const moreLoaded = flatList && visible.length > recentLimit;
+  const [closed, setClosed] = useState(false);
   return (
     <nav className={styles.recents} aria-label={label}>
-      <div
-        className={['flex items-center flex-wrap', `${styles.drawerHeading} ${styles.sectionHead}`]
-          .filter(Boolean)
-          .join(' ')}
-        style={{ gap: '0.5rem', justifyContent: 'space-between' }}
-      >
-        <p className={styles.sectionLabel}>
+      <div className={`${styles.drawerHeading} ${styles.sectionHead}`}>
+        <button
+          type="button"
+          className={styles.sectionLabel}
+          aria-expanded={!closed}
+          onClick={() => setClosed((shown) => !shown)}
+        >
           {byProject ? label : t({ en: 'Recents', zh: '最近' })}
-          <ChevronDownIcon size={12} aria-hidden />
-        </p>
+          <DisclosureChevronIcon size={12} aria-hidden />
+        </button>
         {user && (
-          <div
-            className={['flex items-center flex-wrap', styles.sectionActions]
-              .filter(Boolean)
-              .join(' ')}
-            style={{ gap: mobile ? 0 : 4 }}
-          >
+          <div className={styles.sectionActions}>
             {!mobile && (
               <ActionHint label={filterLabel}>
                 <HeroButton
@@ -2225,7 +2356,7 @@ function RecentConversations({
                   aria-pressed={filterOpen}
                   onPress={filterOpen ? closeFilter : filter.open}
                 >
-                  <FilterIcon size={20} />
+                  <FilterIcon size={16} />
                 </HeroButton>
               </ActionHint>
             )}
@@ -2238,6 +2369,8 @@ function RecentConversations({
           </div>
         )}
       </div>
+      {!closed && (
+      <div className={styles.sectionBody}>
       <RecentFilters
         mobile={mobile}
         filterOpen={filterOpen}
@@ -2303,6 +2436,8 @@ function RecentConversations({
         }}
         t={t}
       />
+      </div>
+      )}
     </nav>
   );
 }
@@ -2517,6 +2652,11 @@ function RecentLink({
           ref={linkRef}
           to={href}
           prefetch="intent"
+          draggable
+          onDragStart={(event) => {
+            event.dataTransfer.setData(SESSION_DRAG_MIME, row.id);
+            event.dataTransfer.effectAllowed = 'move';
+          }}
           onClick={(event) => {
             if (holdFired.current) {
               holdFired.current = false;
@@ -2524,6 +2664,7 @@ function RecentLink({
               event.stopPropagation();
               return;
             }
+            startSessionTitleTransition(event, href, navigate);
             close();
           }}
           className={styles.recentLink}
@@ -2533,28 +2674,11 @@ function RecentLink({
           onFocus={prefetch}
         >
           {row.pinned && <PinIcon size={12} className={styles.pinMark} />}
-          <span key={baseTitle} className={styles.recentTitle}>
+          <span key={baseTitle} className={styles.recentTitle} data-session-title>
             {baseTitle}
           </span>
           {mobile && row.kind === 'exam' && <ExamsIcon size={16} />}
         </NavLink>
-      )}
-      {!mobile && !renaming && (
-        <HeroButton
-          variant="ghost"
-          size="sm"
-          className={`${styles.recentAction} ${styles.recentPinAction}`}
-          isIconOnly
-          isDisabled={pin.isPending}
-          aria-label={
-            row.pinned
-              ? t({ en: 'Unpin conversation', zh: '取消置顶对话' })
-              : t({ en: 'Pin conversation', zh: '置顶对话' })
-          }
-          onPress={() => pin.mutate()}
-        >
-          {row.pinned ? <UnpinIcon size={14} /> : <PinIcon size={14} />}
-        </HeroButton>
       )}
       <Menu
         opened={menuOpened}
@@ -2574,7 +2698,7 @@ function RecentLink({
             aria-haspopup="menu"
             render={(attributes) => <button {...attributes} aria-description={baseTitle} />}
           >
-            <EllipsisIcon size={16} />
+            <EllipsisIcon size={14} />
           </SdkButton>
         </Menu.Target>
         <Menu.Dropdown className={styles.sidebarMenu} data-workspace-menu>

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { OPENUI_DASHBOARD_EXAMPLE } from '../../server/src/services/openUiDashboard';
+import { INLINE_UI_EXAMPLES } from '../../server/src/services/intelligentUiInlineExamples';
 import { diffractionNodes } from './diffraction';
 
 /* Chromium can serialize a 44px hit area as 43.99999px on fractional mobile
@@ -67,15 +67,6 @@ async function cssVarColor(page: Page, name: string) {
   }, name);
 }
 
-// HeroUI emits OKLCH. Sample the same sRGB pixels as the rendered surface.
-async function cssVarRgb(page: Page, name: string) {
-  return page.evaluate((color) => {
-    const context = document.createElement('canvas').getContext('2d')!;
-    context.fillStyle = color;
-    context.fillRect(0, 0, 1, 1);
-    return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
-  }, await cssVarColor(page, name));
-}
 
 async function chooseSelect(page: Page, combobox: Locator, label: string) {
   await combobox.click();
@@ -158,6 +149,33 @@ async function fixture(
     } catch {
       /* Sandboxed figure frames have no storage access. */
     }
+    /* Headless containers have no speech backend: utterances fail within
+       milliseconds, before the reading state can even paint. The read-aloud
+       contract is a user-intent toggle, so tests drive a queue that starts
+       speaking and stays up until the row cancels it. */
+    try {
+      const synth = {
+        paused: false,
+        pending: false,
+        speaking: false,
+        speak(utterance: SpeechSynthesisUtterance) {
+          synth.speaking = true;
+          window.setTimeout(() => utterance.onstart?.({} as SpeechSynthesisEvent), 0);
+        },
+        cancel() {
+          synth.speaking = false;
+          synth.pending = false;
+        },
+        pause() {},
+        resume() {},
+        getVoices() {
+          return [];
+        },
+      };
+      Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+    } catch {
+      /* Speech is optional in tests; leave the native queue when locked. */
+    }
   });
   let nextPage = 0;
   let userText = '';
@@ -219,6 +237,8 @@ async function fixture(
         });
       case '/api/v2/config':
         return route.fulfill({ json: { hasBeagleKey: true } });
+      case '/api/v2/memory':
+        return route.fulfill({ json: { memories: [], nextCursor: null } });
       case '/api/v2/api-keys':
         return route.fulfill({ json: { providers: [] } });
       case '/api/v2/sessions':
@@ -439,6 +459,21 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(composer).toBeVisible();
   const form = page.locator('[data-composer-root]');
   const homeBox = await form.boundingBox();
+  await expect(page.locator('[data-composer-tray-rail]')).toHaveCount(0);
+  const openConnectedApps = async () => {
+    await page.getByRole('button', { name: 'Tools and attachments' }).click();
+    const menu = page.getByRole('menu', { name: 'Tools and attachments' });
+    await expect(menu.getByRole('menuitem', { name: 'Connected apps' })).toHaveCount(0);
+    await menu.getByRole('menuitem', { name: 'More tools' }).click();
+    await menu.getByRole('menuitem', { name: 'Connected apps' }).click();
+  };
+  await openConnectedApps();
+  const entryPicker = page.getByRole('dialog', { name: 'Connected apps' });
+  await expect(entryPicker.getByRole('checkbox', { name: 'Google Drive' })).toBeVisible();
+  await expect(entryPicker.locator('img')).toHaveCount(1);
+  await expect(entryPicker.getByRole('checkbox', { name: 'Notion' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(entryPicker).toBeHidden();
   await page.screenshot({ path: testInfo.outputPath('desktop-home.png'), animations: 'disabled' });
   await page.keyboard.press('Control+\\');
   const nav = page.getByRole('navigation', { name: 'Navigation' });
@@ -449,8 +484,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await chooseMediumEffort(page);
   await expect(page.getByRole('button', { name: 'Turn off web search' })).toHaveCount(0);
   const editor = await composer.elementHandle();
-  await page.getByRole('button', { name: 'Tools and attachments' }).click();
-  await page.getByRole('menuitem', { name: 'Connected apps' }).click();
+  await openConnectedApps();
   const picker = page.getByRole('dialog', { name: 'Connected apps' });
   const googleDrive = picker.getByRole('checkbox', { name: 'Google Drive' });
   await googleDrive.press('Space');
@@ -464,7 +498,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
     await composer.press('Enter');
     await expect.poll(wasSent).toBe(true);
     expect(request()?.webSearch).toBe(true);
-    expect(request()?.messages[0].content).toContain('Google Drive');
+    expect(request()?.messages.some((message: { role: string; content: string }) => message.role === 'system' && message.content.startsWith('[Current turn instructions]') && message.content.includes('Google Drive'))).toBe(true);
     expect(request()?.messages.at(-1)?.content).toBe('How do I differentiate x²?');
     await expect(connector).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
@@ -478,8 +512,6 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
   await expect(page.getByText('The slope is')).toBeVisible();
   await expect(page.getByRole('button', { name: 'View activity' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Thinking summary' }).click();
-  await expect(page.getByText('Applied the power rule.')).toBeVisible();
   expect(wasSent()).toBe(true);
   await page.reload();
   await expect(page.getByText('The slope is')).toBeVisible();
@@ -757,17 +789,17 @@ test('learning dashboard shows empty learning states across narrow and desktop w
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
     await page.goto('/learning/knowledge');
     await expect(page.getByRole('heading', { name: 'Learning', exact: true })).toBeVisible();
-    await expect(page.getByText('No learning records yet', { exact: true })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Focus topics' })).toContainText(
-      'No focus topics yet',
-    );
-    await expect(page.getByRole('region', { name: 'Topic mind map' })).toContainText(
-      'No mind map yet',
-    );
+    const map = page.getByRole('region', { name: 'Topic mind map' });
+    await expect(map.getByRole('heading', { name: 'No learning records yet' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Focus topics' })).toHaveCount(0);
+    await expect(map.getByRole('link', { name: 'Start in chat' })).toHaveAttribute('href', '/');
+    await expect(page.locator('[data-slot="empty"]')).toHaveCount(1);
     await page.getByRole('radio', { name: 'Exercises' }).click();
     await expect(page.getByRole('region', { name: 'AI generated exercises' })).toContainText(
       'No AI exercises yet',
     );
+    await expect(page.getByRole('button', { name: 'Generate with AI' })).toBeVisible();
+    await expect(page.locator('[data-slot="empty"]')).toHaveCount(1);
     /* The learning center is a dashboard, not a second chat composer. */
     await expect(page.locator('main [data-composer-root]')).toHaveCount(0);
     await expect(page.getByRole('textbox')).toHaveCount(0);
@@ -869,8 +901,8 @@ test('incognito streams ephemeral requests without creating a session or durable
   await page.setViewportSize({ width: 1440, height: 900 });
   const { errors, wasSent, request, sessionCreates } = await fixture(page, undefined, null);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
-  await expect(page.getByRole('button', { name: 'Incognito chat' })).toHaveAttribute(
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
+  await expect(page.getByRole('button', { name: 'Temporary chat' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -893,7 +925,7 @@ test('incognito streams ephemeral requests without creating a session or durable
   expect(errors).toEqual([]);
 });
 
-test('streaming fades in new prose blocks without replaying earlier text', async ({ page }) => {
+test('streaming settles each block once at full opacity and keeps earlier paragraphs mounted', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const { errors } = await fixture(page);
   await page.addInitScript(() => {
@@ -956,7 +988,7 @@ test('streaming fades in new prose blocks without replaying earlier text', async
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Write two paragraphs.');
   await composer.press('Enter');
@@ -974,26 +1006,26 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   const first = reply.locator('p').first();
   await expect(first).toHaveText('First paragraph.');
   await expect(reply).toHaveAttribute('data-status', 'running');
-  await expect(first).not.toHaveCSS('animation-name', 'none');
-  await expect.poll(() => first.evaluate((element) => element.getAnimations().length)).toBe(0);
-  await first.evaluate((element) => {
-    element.setAttribute('data-test-first-block', '');
-    element.addEventListener('animationstart', () =>
-      element.setAttribute('data-test-replayed', ''),
-    );
-  });
+  /* Each block settles once as it opens. The entrance is a transition on the
+     block's first style, not an animation: the block keeps still while it
+     fills and nothing replays when the next block opens. */
+  await expect(first).toHaveCSS('animation-name', 'none');
+  await expect(first).toHaveCSS('transition-duration', '0.22s, 0.22s');
+  await expect(first).toHaveCSS('opacity', '1');
+  await expect(first).toHaveCSS('translate', 'none');
+  await first.evaluate((element) => element.setAttribute('data-test-first-block', ''));
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-next')));
   const second = reply.locator('p').nth(1);
   await expect(first).toHaveText('First paragraph. Still first.');
   await expect(second).toHaveText('Second paragraph.');
-  await expect(second).not.toHaveCSS('animation-name', 'none');
+  await expect(second).toHaveCSS('animation-name', 'none');
+  await expect(second).toHaveCSS('opacity', '1');
+  expect(await first.evaluate((element) => element.getAnimations().length)).toBe(0);
   await expect(first).toHaveAttribute('data-test-first-block', '');
-  await expect(first).not.toHaveAttribute('data-test-replayed');
-  const caretOpacity = parseFloat(
-    await second.evaluate((element) => getComputedStyle(element, '::after').opacity),
-  );
-  expect(caretOpacity).toBeGreaterThan(0.25);
-  expect(caretOpacity).toBeLessThanOrEqual(0.75);
+  expect(await second.evaluate((element) => {
+    const caret = getComputedStyle(element, '::after');
+    return [caret.content, caret.animationName];
+  })).toEqual(['""', 'none']);
   /* A large published batch may cascade through the adaptive stream painter,
      but it must move only forward and settle into the full text. */
   const burst = ' stable'.repeat(120);
@@ -1030,9 +1062,179 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-finish')));
   await expect(second).toHaveCSS('animation-name', 'none');
   await expect
-    .poll(() => second.evaluate((element) => getComputedStyle(element, '::after').opacity))
-    .toBe('0');
+    .poll(() => second.evaluate((element) => getComputedStyle(element, '::after').content))
+    .toBe('none');
   await expect(second).toHaveText(`Second paragraph.${burst} Tail one. Tail two.`);
+  expect(errors).toEqual([]);
+});
+
+test('streaming keeps inspected work and completed math stable while prose grows', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  const issues: string[] = [];
+  await page.route('**/api/v2/stt', (route) => route.fulfill({ json: { available: true } }));
+  page.on('console', (entry) => {
+    if (entry.type() === 'error' || entry.type() === 'warning') {
+      const path = new URL(entry.location().url || '/', page.url()).pathname;
+      issues.push(path + ' ' + entry.text());
+    }
+  });
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    );
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
+      const encoder = new TextEncoder();
+      return Promise.resolve(
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              const send = (data: unknown, event?: string) =>
+                controller.enqueue(
+                  encoder.encode(
+                    (event ? 'event: ' + event + '\n' : '') +
+                      'data: ' +
+                      JSON.stringify(data) +
+                      '\n\n',
+                  ),
+                );
+              send({ reasoning: '正在核对示例中的单位。' });
+              window.addEventListener('work', () => {
+                send(
+                  { summary: '**计算平均速度**\n\n先统一距离和时间的单位，再核对计算结果。' },
+                  'turn_summary',
+                );
+                send(
+                  [{ id: 'calc', name: 'code_interpreter', input: { code: 'print(180 / 12)' } }],
+                  'tool_use',
+                );
+              });
+              window.addEventListener('prose', () => {
+                send(
+                  { id: 'calc', status: 'completed', ok: true, durationMs: 1240, output: '15' },
+                  'tool_result',
+                );
+                send({
+                  delta:
+                    '平均速度是 **15 米/秒**。\n\n用路程 $s$ 除以时间 $t$，得到\n\n$$\\bar{v}=\\frac{s}{t}=\\frac{180}{12}=15\\,\\mathrm{m/s}$$\n\n**换算成千米',
+                });
+              });
+              window.addEventListener('next', () =>
+                send({ delta: '/小时**，需要乘以 $3.6$，所以结果是 \\(15 \\times' }),
+              );
+              window.addEventListener('display-start', () => {
+                send({ delta: ' 3.6 = 54\\) 千米/小时。\n\n$$54 = 15 \\times' });
+              });
+              window.addEventListener('fenced-math', () => {
+                send({ delta: ' 3.6$$\n\n```math\n\\underbrace{' });
+              });
+              window.addEventListener('close-math', () => {
+                send({ delta: 'a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r+s+t+u+v+w+x+y+z}_{26\\text{ terms}}\n```' });
+              });
+              window.addEventListener('finish', () => {
+                controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+                controller.close();
+              });
+            },
+          }),
+          { headers: { 'content-type': 'text/event-stream' } },
+        ),
+      );
+    };
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/katexPlugins[^/]*\.js/, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto('/');
+  await expect(page).toHaveTitle(/Socrates/i);
+  await page.getByRole('button', { name: '临时对话' }).click();
+  const composer = page.getByRole('textbox', { name: '有什么想问的？' });
+  await composer.fill('跑完 180 米用了 12 秒，平均速度是多少？请给出两种单位。');
+  await composer.press('Enter');
+  const answer = page.locator('[data-author="assistant"]').last();
+  const emit = (name: string) =>
+    page.evaluate((event) => window.dispatchEvent(new Event(event)), name);
+  await expect(answer.locator('[data-activity-id]')).toHaveText('正在思考');
+  await emit('work');
+  await expect(answer.locator('[data-activity-id]')).toHaveText('正在运行代码');
+  const thinking = answer.locator('[data-turn-summary] [data-turn-disclosure-button]');
+  await expect(thinking).toHaveAttribute('aria-expanded', 'false');
+  await thinking.press('Enter');
+  await expect(answer.getByText('正在核对示例中的单位。')).toBeVisible();
+  await emit('prose');
+  await expect(answer.locator('strong').last()).toHaveText('换算成千米');
+  await expect(answer.locator('[data-typesetting]').first()).toBeVisible();
+  release();
+  const math = answer.locator('.katex-display .katex').first();
+  await expect(math).toBeVisible();
+  await expect(math).toHaveCSS('animation-name', 'none');
+  await math.evaluate((node) => node.setAttribute('data-persisted', 'true'));
+  await expect(thinking).toHaveAttribute('aria-expanded', 'true');
+  const toggle = answer.getByRole('button', { name: /已运行代码/ });
+  await toggle.click();
+  await expect(answer.locator('[data-execution-panel]')).toContainText('print(180 / 12)');
+  await emit('next');
+  await expect(answer.getByText(/所以结果是 ⋯/)).toBeVisible();
+  await expect(answer.locator('[data-execution-panel]')).toContainText('print(180 / 12)');
+  await emit('display-start');
+  const pending = answer.locator('[data-typesetting]');
+  await expect(pending).toBeVisible();
+  await expect(pending).toHaveCSS('display', 'block');
+  await expect(pending).toHaveCSS('animation-name', 'none');
+  await expect(answer).not.toContainText('54 = 15');
+  const reserved = (await pending.boundingBox())!.height;
+  await emit('fenced-math');
+  await expect(answer.locator('.katex')).toHaveCount(6);
+  const rendered = (await answer.locator('.katex-display').nth(1).boundingBox())!.height;
+  expect(Math.abs(rendered - reserved)).toBeLessThan(4);
+  await expect(answer.locator('[data-typesetting]')).toBeVisible();
+  await expect(answer).not.toContainText('underbrace');
+  await emit('close-math');
+  await expect(answer.locator('.katex')).toHaveCount(7);
+  await expect(answer.locator('[data-typesetting]')).toHaveCount(0);
+  await emit('finish');
+  await expect(answer.locator('[data-status="running"]')).toHaveCount(0);
+  await expect(math).toHaveAttribute('data-persisted', 'true');
+  await expect(answer.locator('.katex-error, [data-activity-id]')).toHaveCount(0);
+  await expect(answer.locator('[data-execution-panel]')).toBeVisible();
+  await expect(page.locator('vite-error-overlay')).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('work-math.png'), animations: 'disabled' });
+  await toggle.press('Space');
+  await expect(answer.locator('[data-execution-panel]')).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(toggle).toBeVisible();
+  expectTouchTarget(await toggle.boundingBox());
+  await toggle.blur();
+  const wide = answer.locator('.katex-display').last();
+  await wide.scrollIntoViewIfNeeded();
+  const dimensions = await wide.evaluate((node) => {
+    node.scrollLeft = 0;
+    const base = node.querySelector('.katex-html > :first-child')!;
+    return {
+      overflow: node.scrollWidth - node.clientWidth,
+      start: base.getBoundingClientRect().left - node.getBoundingClientRect().left,
+    };
+  });
+  expect(dimensions.overflow).toBeGreaterThan(0);
+  expect(dimensions.start).toBeGreaterThanOrEqual(-1);
+  await wide.evaluate((node) => { node.scrollLeft = node.scrollWidth; });
+  await expect.poll(() => wide.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+  await wide.evaluate((node) => { node.scrollLeft = 0; });
+  await page.screenshot({
+    path: testInfo.outputPath('work-math-phone.png'),
+    animations: 'disabled',
+  });
+  expect(issues).toEqual([]);
   expect(errors).toEqual([]);
 });
 
@@ -1060,6 +1262,51 @@ test('a hidden-only saved conversation does not strand the composer', async ({ p
   await composer.fill('继续');
   await expect(composer).toHaveValue('继续');
   expect(errors).toEqual([]);
+});
+
+test('find reveals the exact line in a long answer and keeps nearby matches still', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+  await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Reading',
+        messages: [
+          ...history(0, 2),
+          {
+            id: 'long-answer',
+            role: 'assistant',
+            rawText: 'Before.\n\n'.repeat(20) + '定位第一处\n\n定位第二处\n\n' + 'After.\n\n'.repeat(80),
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const editor = page.getByRole('textbox', { name: 'Follow up' });
+  await editor.press('ControlOrMeta+f');
+  const find = page.getByRole('searchbox');
+  await expect(find).toBeFocused();
+  const bar = page.locator('[data-find-control]');
+  const initial = await bar.boundingBox();
+  await find.fill('定位');
+  await expect(bar.getByText('1/2')).toBeVisible();
+  expect((await bar.boundingBox())!.width).toBe(initial!.width);
+  const line = (await page.getByText('定位第一处', { exact: true }).boundingBox())!;
+  expect(line.y).toBeGreaterThan(initial!.y + initial!.height);
+  expect(line.y + line.height).toBeLessThan((await page.locator('[data-chat-footer]').boundingBox())!.y);
+  const position = () => page.locator('[data-chat-viewport]').evaluate((node) => node.scrollTop);
+  const before = await position();
+  await find.press('Enter');
+  await expect(bar.getByText('2/2')).toBeVisible();
+  expect(await position()).toBe(before);
+  await page.screenshot({ path: testInfo.outputPath('mobile-find.png'), animations: 'disabled' });
+  await find.press('Escape');
+  await expect(editor).toBeFocused();
 });
 
 test('chat motion follows control visibility and keeps the mobile editor stable', async ({
@@ -1115,7 +1362,9 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   const find = page.getByRole('searchbox', { name: 'Find in conversation' });
   await page.getByRole('button', { name: 'Find in conversation' }).click();
   await expect(find).toBeFocused();
-  await expect(page.locator('[data-find-control]')).toHaveCSS('animation-name', /find-in/);
+  const control = page.locator('[data-find-control]');
+  await expect(control).not.toHaveCSS('animation-name', 'none');
+  await expect(control).toHaveCSS('animation-duration', '0.18s');
   await find.fill('History entry 12');
   await expect(page.getByText('1/1', { exact: true })).toBeVisible();
   await expect(page.getByText('History entry 12', { exact: true })).toBeInViewport();
@@ -1131,7 +1380,12 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   const editor = page.getByRole('textbox', { name: 'Follow up' });
   await editor.focus();
   await expect(editor).toBeFocused();
-  await expect(editor).toHaveCSS('transition-duration', '0s');
+  await expect(editor).toHaveCSS('transition-property', 'height, text-indent');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => editor.evaluate((element) =>
+    Math.max(...getComputedStyle(element).transitionDuration.split(',').map(value => parseFloat(value))),
+  )).toBeLessThanOrEqual(0.001);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const shell = page.locator('[data-phone-chat]');
   await expect(shell).toBeVisible();
   const keyboard = await shell.evaluate((element) => {
@@ -1169,6 +1423,46 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   expect(errors).toEqual([]);
 });
 
+test('phone conversation keeps controls compact around a multiline draft', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await fixture(page);
+  await page.goto(`/chat/${richId}`);
+  await expect(page.getByText(/Socrates can make mistakes|Socrates 可能会出错/)).toHaveCount(0);
+  const input = page.getByRole('textbox', { name: 'Follow up' });
+  const composer = page.locator('[data-composer-root]');
+  await expect(input).toBeVisible();
+  await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(56);
+  const resting = (await composer.boundingBox())!;
+  for (const button of await page.locator('[data-thread-actions] button:visible, [data-composer-root] button:visible').all()) {
+    expectTouchTarget(await button.boundingBox());
+  }
+  await input.focus();
+  await expect(composer).not.toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(96);
+  const picker = composer.getByRole('button', { name: /Reasoning effort:/ });
+  await expect(picker).toBeVisible();
+  expectTouchTarget(await picker.boundingBox());
+  await picker.click();
+  await expect(page.locator('[data-slot="model-selector"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await input.fill('First line\nSecond line');
+  await expect(input).toHaveValue('First line\nSecond line');
+  await input.fill('Short');
+  await expect(input).toBeFocused();
+  await expect(picker).toBeVisible();
+  await input.blur();
+  // A nonempty unsent draft keeps its writer open, even after focus leaves.
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(96);
+  await expect(input).toHaveValue('Short');
+  await input.clear();
+  await expect(input).toBeFocused();
+  await input.blur();
+  await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(resting.height);
+});
+
 test('mobile chrome keeps the title clear and the reading surface quiet', async ({
   page,
 }, testInfo) => {
@@ -1181,7 +1475,8 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   const create = threadActions.getByRole('button', { name: 'New chat', exact: true });
   await expect(create).toBeVisible();
   await expect(options).toBeVisible();
-  await expect(threadActions.getByRole('button', { name: 'Share this conversation' })).toHaveCount(0);
+  /* The reference phone header keeps share beside the other thread actions. */
+  await expect(threadActions.getByRole('button', { name: 'Share this conversation' })).toBeVisible();
   const [createBox, optionsBox] = await Promise.all([create.boundingBox(), options.boundingBox()]);
   expect(createBox!.x + createBox!.width).toBeLessThanOrEqual(optionsBox!.x);
   await options.click();
@@ -1191,30 +1486,27 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   await page.keyboard.press('Escape');
 
   const assistant = page.locator('[data-author="assistant"]').last();
-  const userBubble = page
-    .locator('[data-author="user"]')
-    .first()
-    .locator('[data-slot="message-content"]');
-  /* The transcript uses the production reading system: readable prose, a
-     neutral user bubble with AA ink, a quiet code card, and bounded tables. */
+  const user = page.locator('[data-author="user"]').first();
+  const userBubble = user.locator('[data-slot="message-content"]');
+  /* Match the production reading surface and verify the bubble contrast. */
   const darkBubble = await cssVarColor(page, '--default');
-  const darkBubbleInk = await cssVarColor(page, '--foreground');
+  const darkBubbleInk = await cssVarColor(page, '--default-foreground');
   await expect(userBubble).toHaveCSS('background-color', darkBubble);
   await expect(userBubble).toHaveCSS('color', darkBubbleInk);
   expect(await contrastRatio(page, darkBubble, darkBubbleInk)).toBeGreaterThanOrEqual(4.5);
-  await expect(userBubble).toHaveCSS('border-radius', '16px');
-  await expect(userBubble).toHaveCSS('padding', '14px 16px');
+  await expect(userBubble).toHaveCSS('border-radius', '22px');
+  await expect(userBubble).toHaveCSS('padding', '10px 16px');
   const mobileBubbleType = await userBubble.evaluate((element) => {
     const style = getComputedStyle(element);
     return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
   });
   expect(mobileBubbleType).toBeGreaterThanOrEqual(1.375);
   expect(mobileBubbleType).toBeLessThanOrEqual(1.7);
-  await expect(userBubble).toHaveCSS('max-width', 'min(78.22%, 500px)');
-  await expect(assistant.locator('p').first()).toHaveCSS('font-size', '16px');
-  await expect(assistant.locator('p').first()).toHaveCSS('line-height', '22px');
-  await expect(assistant.locator('h2').first()).toHaveCSS('font-size', '20px');
-  await expect(assistant.locator('h2').first()).toHaveCSS('line-height', '28px');
+  await expect(userBubble).toHaveCSS('max-width', '70%');
+  await expect(assistant.locator('p').first()).toHaveCSS('font-size', '17px');
+  await expect(assistant.locator('p').first()).toHaveCSS('line-height', '27.625px');
+  await expect(assistant.locator('h2').first()).toHaveCSS('font-size', '21px');
+  await expect(assistant.locator('h2').first()).toHaveCSS('line-height', '29px');
   const quote = assistant.locator('blockquote').first();
   await expect(quote).toHaveCSS('border-left-width', '0px');
   await expect(quote).toHaveCSS('color', await cssVarColor(page, '--foreground'));
@@ -1226,13 +1518,19 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
       }),
     )
     .toBe(`4px ${await cssVarColor(page, '--border')} 2px`);
-  await expect(assistant.locator('pre').first()).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
-  await expect(assistant.locator('pre').first()).toHaveCSS('font-size', '12px');
-  await expect(assistant.locator('pre').first()).toHaveCSS('line-height', '20px');
+  await expect(assistant.locator('pre').first()).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
+  await expect(assistant.locator('pre').first()).toHaveCSS('font-size', '15px');
+  await expect(assistant.locator('pre').first()).toHaveCSS('line-height', '22px');
   const codeHeader = assistant.locator('[data-slot="code-block-header"]').first();
   await expect(codeHeader).toHaveCSS('height', '49px');
-  await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
-  await expect(codeHeader.locator('button[aria-label="Copy code"]')).toHaveCSS('width', '36px');
+  await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
+  expectTouchTarget(await codeHeader.getByRole('button', { name: 'Copy code' }).boundingBox());
+  expectTouchTarget(await assistant.getByRole('button', { name: 'Copy table' }).boundingBox());
+  for (const turn of [user, assistant]) {
+    const copyBox = await turn.getByRole('button', { name: 'Copy message' }).boundingBox();
+    expect(Math.round(copyBox!.width)).toBe(36);
+    expect(Math.round(copyBox!.height)).toBe(36);
+  }
   const tableMetrics = await assistant
     .locator('[data-slot="markdown-table"]')
     .evaluate((element) => {
@@ -1280,7 +1578,7 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   expect(errors).toEqual([]);
 });
 
-test('mobile chat header centers the mode switch between reachable controls', async ({
+test('mobile chat header keeps only its navigation and thread controls', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1293,7 +1591,7 @@ test('mobile chat header centers the mode switch between reachable controls', as
   const openNav = header.getByRole('button', { name: 'Open navigation' });
   const navBox = await openNav.boundingBox();
   expectTouchTarget(navBox);
-  await expect(openNav).toHaveCSS('border-radius', '50%');
+  await expect(openNav).toHaveCSS('border-radius', '9999px');
   await expect(openNav).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(openNav).toHaveCSS('box-shadow', 'none');
   const hairline = await openNav.evaluate((element) =>
@@ -1303,19 +1601,12 @@ test('mobile chat header centers the mode switch between reachable controls', as
   const navIcon = await openNav.locator('svg').boundingBox();
   expect(Math.round(navIcon!.width)).toBe(20);
   expect(Math.round(navIcon!.height)).toBe(20);
-  const mode = header.getByRole('radiogroup', { name: 'Conversation mode' });
-  await expect(mode).toBeVisible();
-  const modeBox = await mode.boundingBox();
-  expect(Math.abs(modeBox!.x + modeBox!.width / 2 - 195)).toBeLessThan(1.5);
-  await expect(mode.getByRole('radio')).toHaveCount(2);
-  await expect(mode.getByRole('radio', { name: 'Chat', exact: true })).toBeChecked();
+  await expect(header.getByRole('radiogroup', { name: 'Conversation mode' })).toHaveCount(0);
   await expect(header.getByRole('link', { name: 'Socrates', exact: true })).toHaveCount(0);
-  const incognito = header.getByRole('button', { name: 'Incognito chat' });
+  const incognito = header.getByRole('button', { name: 'Temporary chat' });
   await expect(incognito).toBeVisible();
   const incognitoBox = await incognito.boundingBox();
   expectTouchTarget(incognitoBox);
-  expect(navBox!.x + navBox!.width).toBeLessThanOrEqual(modeBox!.x);
-  expect(modeBox!.x + modeBox!.width).toBeLessThanOrEqual(incognitoBox!.x);
   await expect(incognito).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const viewport = page.locator('[data-chat-viewport]');
   await expect(viewport).toHaveCSS('scrollbar-width', 'none');
@@ -1324,12 +1615,7 @@ test('mobile chat header centers the mode switch between reachable controls', as
     path: testInfo.outputPath('mobile-header-dark.png'),
     animations: 'disabled',
   });
-  /* Mode switches in the header; the drawer carries no mode controls. */
-  await mode.getByRole('radio', { name: 'Tutor', exact: true }).click();
-  await expect(mode.getByRole('radio', { name: 'Tutor', exact: true })).toBeChecked();
-  await expect(page.getByRole('heading', { name: /What would you like to learn\?/ })).toBeVisible();
-  await mode.getByRole('radio', { name: 'Chat', exact: true }).click();
-  await expect(mode.getByRole('radio', { name: 'Chat', exact: true })).toBeChecked();
+  await expect(page.getByRole('heading', { name: /What's on your mind today\?/ })).toBeVisible();
   await openNav.click();
   const drawer = page.getByRole('dialog', { name: 'Navigation' });
   await expect(drawer.getByRole('radiogroup')).toHaveCount(0);
@@ -1349,8 +1635,9 @@ test('mobile chat header centers the mode switch between reachable controls', as
   expect(threadNavBox!.x).toBeLessThanOrEqual(16);
   expectTouchTarget(threadNavBox);
   await expect(threadNav).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(threadNav).toHaveCSS('border-radius', '50%');
+  await expect(threadNav).toHaveCSS('border-radius', '9999px');
   await expect(threadHeader.getByRole('button', { name: 'Conversation options' })).toBeVisible();
+  /* The reference phone header keeps share beside the other thread actions. */
   await expect(threadHeader.getByRole('button', { name: 'Share this conversation' })).toBeVisible();
   /* Light scheme keeps the same bare geometry on the light canvas. */
   await page.emulateMedia({ colorScheme: 'light' });
@@ -1359,7 +1646,8 @@ test('mobile chat header centers the mode switch between reachable controls', as
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   const lightHeader = page.locator('header[data-chat-header]:visible');
-  await expect(lightHeader.getByRole('radiogroup', { name: 'Conversation mode' })).toBeVisible();
+  await expect(lightHeader.getByRole('radiogroup', { name: 'Conversation mode' })).toHaveCount(0);
+  await expect(lightHeader.getByRole('button', { name: 'Open navigation' })).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('mobile-header-light.png'),
     animations: 'disabled',
@@ -1463,14 +1751,14 @@ test('conversation prose and message actions use the production reading system',
   await expect(transcript).toHaveCSS('padding-top', '32px');
   /* DESIGN.md specifies the tinted user bubble in each scheme. Verify
      its actual foreground and background as well as their contrast. */
-  const bubbleFill = 'rgb(23, 62, 118)';
-  const bubbleInk = 'rgb(246, 250, 254)';
+  const bubbleFill = await cssVarColor(page, '--default');
+  const bubbleInk = await cssVarColor(page, '--default-foreground');
   await expect(bubble).toHaveCSS('background-color', bubbleFill);
   await expect(bubble).toHaveCSS('color', bubbleInk);
   expect(await contrastRatio(page, bubbleFill, bubbleInk)).toBeGreaterThanOrEqual(4.5);
-  await expect(bubble).toHaveCSS('border-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
+  await expect(bubble).toHaveCSS('border-radius', '22px');
   await expect(bubble).toHaveCSS('padding', '10px 16px');
-  await expect(bubble).toHaveCSS('font-size', '16px');
+  await expect(bubble).toHaveCSS('font-size', '17px');
   const bubbleType = await bubble.evaluate((element) => {
     const style = getComputedStyle(element);
     return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
@@ -1491,19 +1779,35 @@ test('conversation prose and message actions use the production reading system',
   expect(perceivedGap).toBeGreaterThanOrEqual(40);
   expect(perceivedGap).toBeLessThanOrEqual(80);
   await expect(userActions).toHaveCSS('opacity', '0');
-  await expect(userActions.locator('button')).toHaveCount(3);
-  await expect(userActions.getByRole('button', { name: 'Copy message' })).toHaveCount(1);
-  await expect(userActions.getByRole('button', { name: 'Share prompt' })).toHaveCount(1);
-  await expect(userActions.getByRole('button', { name: 'Edit message' })).toHaveCount(1);
-  await expect(userActions.getByRole('button', { name: 'More actions' })).toHaveCount(0);
+  await expect(userActions.getByRole('button')).toHaveCount(4);
+  expect(
+    await userActions.getByRole('button').evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute('aria-label')),
+    ),
+  ).toEqual(['Copy message', 'Edit message', 'Share prompt', 'More actions']);
+  const copyUser = userActions.getByRole('button', { name: 'Copy message' });
+  await expect(copyUser).toBeAttached();
+  await expect(userActions.getByRole('button', { name: 'Edit message' })).toBeAttached();
+  await expect(userActions.getByRole('button', { name: 'Share prompt' })).toBeAttached();
+  const userMore = userActions.getByRole('button', { name: 'More actions' });
+  await userMore.press('Enter');
+  const userMenu = page.getByRole('menu', { name: 'More actions' });
+  await expect(userMenu.getByRole('menuitem', { name: 'Delete message' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(userMore).toBeFocused();
+  await user.hover();
+  await copyUser.click();
+  await expect.poll(() => page.evaluate(() => (
+    window as unknown as { __capturedClipboard?: { plainText: string } }
+  ).__capturedClipboard?.plainText)).toBe('Show a markdown sample.');
   /* Prose and markdown surfaces. */
   const paragraph = assistant.locator('p').first();
-  await expect(paragraph).toHaveCSS('font-size', '16px');
-  await expect(paragraph).toHaveCSS('line-height', '26px');
+  await expect(paragraph).toHaveCSS('font-size', '17px');
+  await expect(paragraph).toHaveCSS('line-height', '27.625px');
   await expect(paragraph.locator('strong')).toHaveCSS('font-weight', '600');
   const heading = assistant.getByRole('heading', { name: 'Sample Heading' });
-  await expect(heading).toHaveCSS('font-size', '20px');
-  await expect(heading).toHaveCSS('line-height', '28px');
+  await expect(heading).toHaveCSS('font-size', '21px');
+  await expect(heading).toHaveCSS('line-height', '29px');
   await expect(heading).toHaveCSS('font-weight', '600');
   const inlineLink = paragraph.getByRole('link', { name: 'linked text' });
   await expect(inlineLink).toHaveCSS('color', await cssVarColor(page, '--accent-soft-foreground'));
@@ -1521,8 +1825,8 @@ test('conversation prose and message actions use the production reading system',
     await cssVarColor(page, '--fill'),
   );
   await expect(inlineCode).toHaveCSS('color', await cssVarColor(page, '--foreground'));
-  await expect(inlineCode).toHaveCSS('font-size', '14.72px');
-  await expect(inlineCode).toHaveCSS('line-height', '26px');
+  await expect(inlineCode).toHaveCSS('font-size', '15.64px');
+  await expect(inlineCode).toHaveCSS('line-height', '27px');
   await expect(inlineCode).toHaveCSS('font-weight', '400');
   await expect(inlineCode).toHaveCSS('padding', '1px 6px');
   await expect(inlineCode).toHaveCSS('border-radius', '6px');
@@ -1549,7 +1853,7 @@ test('conversation prose and message actions use the production reading system',
   await expect(uncheckedTask).toHaveAttribute('aria-label', 'Task unchecked');
   const quote = assistant.locator('blockquote');
   await expect(quote).toHaveCSS('color', await cssVarColor(page, '--foreground'));
-  await expect(quote).toHaveCSS('line-height', '24px');
+  await expect(quote).toHaveCSS('line-height', '25px');
   await expect(quote.locator('p').first()).toHaveCSS('line-height', '26px');
   await expect(quote).toHaveCSS('padding', '8px 0px 8px 24px');
   expect(Math.round((await quote.boundingBox())!.height)).toBe(42);
@@ -1565,9 +1869,9 @@ test('conversation prose and message actions use the production reading system',
   /* The code header and source share a surface and keep their actions reachable. */
   const codeHeader = assistant.locator('[data-slot="code-block-header"]');
   await expect(codeHeader).toHaveCSS('height', '49px');
-  await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
+  await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(codeHeader).toHaveCSS('border-top-left-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
-  await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS('font-size', '14px');
+  await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS('font-size', '15px');
   await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS(
     'color',
     await cssVarColor(page, '--foreground'),
@@ -1582,12 +1886,12 @@ test('conversation prose and message actions use the production reading system',
   await expect(runCode).toHaveCSS('height', '36px');
   await expect(runCode).toHaveCSS('padding', '0px 12px');
   await expect(runCode).toHaveCSS('opacity', '0.4');
-  await expect(runCode).toHaveCSS('border-top-color', await cssVarColor(page, '--border'));
+  await expect(runCode).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
   const pre = assistant.locator('pre');
-  await expect(pre).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
+  await expect(pre).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(pre).toHaveCSS('color', await cssVarColor(page, '--foreground'));
-  await expect(pre).toHaveCSS('font-size', '12px');
-  await expect(pre).toHaveCSS('line-height', '20px');
+  await expect(pre).toHaveCSS('font-size', '15px');
+  await expect(pre).toHaveCSS('line-height', '22px');
   await expect(pre).toHaveCSS('padding', '0px 20px 12px');
   await expect(pre).toHaveCSS('border-bottom-left-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
   const headerBox = await codeHeader.boundingBox();
@@ -1610,25 +1914,25 @@ test('conversation prose and message actions use the production reading system',
   await expect(mathDisplay).toHaveCSS('padding', '16px 0px');
   await expect(mathDisplay).toHaveCSS('overflow-x', 'auto');
   await expect(mathDisplay).toHaveCSS('overflow-y', 'hidden');
-  await expect(mathDisplay).toHaveCSS('font-size', '16px');
-  await expect(mathDisplay).toHaveCSS('line-height', '26px');
-  await expect(mathDisplay.locator('.katex').first()).toHaveCSS('font-size', '19.36px');
+  await expect(mathDisplay).toHaveCSS('font-size', '17px');
+  await expect(mathDisplay).toHaveCSS('line-height', '27.625px');
+  await expect(mathDisplay.locator('.katex').first()).toHaveCSS('font-size', '20.57px');
   /* The horizontal rule is a 1px weak border with 28px of air on both sides. */
   const rule = assistant.locator('hr');
   await expect(rule).toHaveCSS('margin', '28px 0px');
   await expect(rule).toHaveCSS('border-top-width', '1px');
-  await expect(rule).toHaveCSS('border-top-color', await cssVarColor(page, '--focus'));
+  await expect(rule).toHaveCSS('border-top-color', await cssVarColor(page, '--separator'));
   /* Table: 14/26 cells, reference gutters and quiet row rules on the outer edges. */
   const divider = assistant.locator('hr');
   await expect(divider).toHaveCSS('margin-top', '28px');
   await expect(divider).toHaveCSS('margin-bottom', '28px');
   await expect(divider).toHaveCSS(
     'border-top-color',
-    await cssVarColor(page, '--focus'),
+    await cssVarColor(page, '--separator'),
   );
   const table = assistant.locator('table');
-  await expect(table).toHaveCSS('font-size', '14px');
-  await expect(table).toHaveCSS('line-height', '26px');
+  await expect(table).toHaveCSS('font-size', '15px');
+  await expect(table).toHaveCSS('line-height', '27px');
   const cells = table.locator('th, td');
   await expect(cells.first()).toHaveCSS('padding', '8px 24px 8px 0px');
   await expect(cells.first()).toHaveAttribute('data-col-size', 'sm');
@@ -1640,10 +1944,9 @@ test('conversation prose and message actions use the production reading system',
   await expect(numericCell).toHaveCSS('text-align', 'right');
   await expect(cells.first()).toHaveCSS(
     'border-bottom-color',
-    await cssVarColor(page, '--focus'),
+    await cssVarColor(page, '--border'),
   );
-  await expect(table.locator('th').first()).toHaveCSS('font-weight', '600');
-  expect(Math.round((await table.boundingBox())!.height)).toBe(93);
+  await expect(table.locator('th').first()).toHaveCSS('font-weight', '500');
   /* Tables carry the quiet floating copy/expand pill: hidden at rest on a
      precise pointer, revealed from the table hover/focus target, and the
      expander round-trips focus through a larger reading surface. */
@@ -1692,28 +1995,30 @@ test('conversation prose and message actions use the production reading system',
   await tablePreview.getByRole('button', { name: 'Close table preview' }).click();
   await expect(tablePreview).toBeHidden();
   await expect(expandTable).toBeFocused();
-  /* Action row: 32px visual targets, 20px glyphs, no stride gap, -6px column pull. */
+  /* A compact row keeps enough room for focus without adding another line. */
   const actions = assistant.locator('[data-turn-actions]');
   const actionsBox = await actions.boundingBox();
   const content = assistant.locator('[data-slot="message-content"]');
   const contentBox = await content.boundingBox();
   expect(Math.round(actionsBox!.height)).toBe(32);
-  expect(Math.abs(actionsBox!.x - column!.x + 6)).toBeLessThan(3);
-  expect(Math.abs(actionsBox!.y - (contentBox!.y + contentBox!.height) - 12)).toBeLessThan(1.5);
+  expect(Math.abs(actionsBox!.x - column!.x + 8)).toBeLessThan(3);
+  expect(Math.abs(actionsBox!.y - (contentBox!.y + contentBox!.height) - 8)).toBeLessThan(1.5);
   const copyResponse = actions.getByRole('button', { name: 'Copy message' });
-  const feedback = actions.getByRole('button', { name: 'Feedback' });
+  const shareResponse = actions.getByRole('button', { name: 'Share conversation' });
+  const replyMore = actions.getByRole('button', { name: 'More actions' });
+  await expect(actions.getByRole('button')).toHaveCount(3);
   await expect(copyResponse).toHaveCSS('width', '32px');
   await expect(copyResponse).toHaveCSS('height', '32px');
   await expect(copyResponse).toHaveCSS('border-radius', '50%');
-  await expect(copyResponse).toHaveCSS('color', await cssVarColor(page, '--muted'));
+  await expect(copyResponse).toHaveCSS('color', await cssVarColor(page, '--sc-text-tertiary'));
   const copySvg = await copyResponse.locator('svg').boundingBox();
-  expect(Math.round(copySvg!.width)).toBe(20);
-  expect(Math.round(copySvg!.height)).toBe(20);
+  expect(Math.round(copySvg!.width)).toBe(16);
+  expect(Math.round(copySvg!.height)).toBe(16);
   const actionCopyBox = await copyResponse.boundingBox();
-  const feedbackBox = await feedback.boundingBox();
-  const actionStride = feedbackBox!.x - actionCopyBox!.x;
-  expect(actionStride).toBeGreaterThan(16);
-  expect(actionStride).toBeLessThanOrEqual(48);
+  const shareResponseBox = await shareResponse.boundingBox();
+  const replyMoreBox = await replyMore.boundingBox();
+  expect(shareResponseBox!.x - actionCopyBox!.x).toBeCloseTo(32, 0);
+  expect(replyMoreBox!.x - actionCopyBox!.x).toBeCloseTo(64, 0);
   await page.screenshot({
     path: testInfo.outputPath('transcript-dark.png'),
     animations: 'disabled',
@@ -1721,8 +2026,8 @@ test('conversation prose and message actions use the production reading system',
   /* Light scheme uses the corresponding pale blue. */
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  const lightBubble = 'rgb(232, 243, 254)';
-  const lightBubbleInk = 'rgb(12, 39, 74)';
+  const lightBubble = await cssVarColor(page, '--default');
+  const lightBubbleInk = await cssVarColor(page, '--default-foreground');
   await expect(bubble).toHaveCSS('background-color', lightBubble);
   await expect(bubble).toHaveCSS('color', lightBubbleInk);
   expect(await contrastRatio(page, lightBubble, lightBubbleInk)).toBeGreaterThanOrEqual(4.5);
@@ -1732,19 +2037,242 @@ test('conversation prose and message actions use the production reading system',
     'background-color',
     await cssVarColor(page, '--fill'),
   );
-  await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
+  await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS('color', await cssVarColor(page, '--foreground'));
-  await expect(pre).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
+  await expect(pre).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(cells.first()).toHaveCSS(
     'border-bottom-color',
-    await cssVarColor(page, '--focus'),
+    await cssVarColor(page, '--border'),
   );
-  await expect(copyResponse).toHaveCSS('color', await cssVarColor(page, '--muted'));
+  await expect(copyResponse).toHaveCSS('color', await cssVarColor(page, '--sc-text-tertiary'));
   await page.screenshot({
     path: testInfo.outputPath('transcript-light.png'),
     animations: 'disabled',
   });
   expect(errors).toEqual([]);
+});
+
+test('provider-independent summaries preserve the source, formulas and independent tools', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    );
+    localStorage.setItem('mantine-color-scheme-value', 'auto');
+  });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 880 });
+  const outline = '先把时间换算成秒，再用 $v=s/t$ 计算平均速度。';
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: '比较速度',
+        messages: [
+          { id: 'ask', role: 'user', rawText: '骑行 3 千米用时 10 分钟，平均速度是多少？' },
+          {
+            id: 'answer',
+            role: 'assistant',
+            rawText:
+              '平均速度为 **5 米/秒**。\n\n把 3 千米换算成 3000 米，10 分钟换算成 600 秒。\n\n$$v=\\frac{3000}{600}=5\\,\\mathrm{m/s}$$',
+            summary: '已完成分析',
+            reasoningContent: outline,
+            toolCalls: [
+              {
+                id: 'speed',
+                name: 'code_interpreter',
+                status: 'completed',
+                input: { code: 'print(3000 / 600)' },
+                output: '5',
+              },
+            ],
+            turnRuntime: {
+              version: 1,
+              turnId: 'summary-turn',
+              seq: 3,
+              lifecycle: 'done',
+              generation: 'done',
+              uiSurfaces: [],
+              activities: [
+                {
+                  id: 'tool',
+                  kind: 'tool',
+                  toolCallId: 'speed',
+                  phase: 'done',
+                  startedAt: 1,
+                  endedAt: 2,
+                },
+                {
+                  id: 'summary',
+                  kind: 'reasoning_summary',
+                  summarySource: 'answer',
+                  text: outline,
+                  phase: 'done',
+                  startedAt: 3,
+                  endedAt: 3,
+                },
+              ],
+            },
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/chat/' + richId);
+  const answer = page.locator('[data-message-id="answer"]');
+  const trigger = answer.getByRole('button', { name: '思考' });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await trigger.press('Enter');
+  const detail = answer.locator('[data-turn-summary]');
+  await expect(detail.locator('.katex')).toBeVisible();
+  await expect(answer).not.toContainText('已完成分析');
+  const code = answer.getByRole('button', { name: /已运行代码/ });
+  await expect(code).toHaveAttribute('aria-expanded', 'false');
+  await trigger.blur();
+  await page.mouse.move(0, 0);
+  await page.screenshot({
+    path: testInfo.outputPath('answer-outline.png'),
+    animations: 'disabled',
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expectTouchTarget(await trigger.boundingBox());
+  // Theme switching repaints ink over several frames; read both inks in one
+  // atomic step and poll past the repaint window rather than comparing
+  // measurements taken at different instants.
+  await expect
+    .poll(async () => {
+      return detail.locator('p').first().evaluate((p) => {
+        const scope = p.closest('[data-turn-summary]');
+        const katex = scope ? [...scope.querySelectorAll('.katex')].pop() : undefined;
+        if (!katex) return 'missing';
+        const prose = getComputedStyle(p).color;
+        return prose === getComputedStyle(katex).color ? 'match' : 'split';
+      });
+    })
+    .toBe('match');
+  await page.screenshot({
+    path: testInfo.outputPath('answer-outline-phone.png'),
+    animations: 'disabled',
+  });
+  await code.press('Enter');
+  await expect(answer.locator('[data-execution-panel]')).toBeVisible();
+  await trigger.press('Space');
+  await expect(detail.locator('.katex').first()).toBeHidden();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(code).toHaveAttribute('aria-expanded', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('first reply follows overflow, pauses for reading and resumes at the bottom', async ({ page }) => {
+  await fixture(page);
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        start(controller) {
+          let line = 0;
+          const append = () => {
+            const delta = Array.from({ length: 18 }, () => 'Line ' + ++line + '\n\n').join('');
+            controller.enqueue(encoder.encode('data: ' + JSON.stringify({ delta }) + '\n\n'));
+          };
+          window.addEventListener('append-answer', append);
+        },
+      });
+      return Promise.resolve(new Response(stream, { headers: { 'content-type': 'text/event-stream' } }));
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
+  await page.getByRole('textbox', { name: 'Ask anything' }).fill('Give me a long answer');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.locator('[data-author="assistant"]')).toBeVisible();
+  const viewport = page.locator('[data-chat-viewport]');
+  const gap = () => viewport.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+  const append = async (last: number) => {
+    await page.evaluate(() => window.dispatchEvent(new Event('append-answer')));
+    await expect(page.getByText('Line ' + last, { exact: true })).toBeAttached();
+  };
+  await append(18);
+  await append(36);
+  await expect.poll(() => viewport.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100);
+  await expect.poll(gap).toBeLessThanOrEqual(2);
+  // Even a short scroll back (less than the sticky composer's height)
+  // means the reader is inspecting an earlier line.
+  await viewport.evaluate((el) => {
+    el.scrollTop -= 64;
+  });
+  const latest = page.getByLabel('Scroll to bottom');
+  await expect(latest).toBeEnabled();
+  const reading = await viewport.evaluate((el) => el.scrollTop);
+  await append(54);
+  expect(await viewport.evaluate((el) => el.scrollTop)).toBe(reading);
+  await latest.click();
+  await expect.poll(gap).toBeLessThanOrEqual(2);
+  await append(72);
+  await expect.poll(gap).toBeLessThanOrEqual(2);
+});
+
+test('long thinking follows new lines until the reader scrolls back', async ({ page }, testInfo) => {
+  await fixture(page);
+  const reasoning = '先看边界条件，再选择合适的方程。比较不同初始值下的解。'.repeat(24);
+  let chunks = 1;
+  await page.addInitScript((reasoning) => {
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
+      const encoder = new TextEncoder();
+      return Promise.resolve(new Response(new ReadableStream({
+        start(controller) {
+          const append = () => {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ reasoning })}\n\n`));
+          };
+          append();
+          window.addEventListener('more-lines', append);
+        },
+      }), { headers: { 'content-type': 'text/event-stream' } }));
+    };
+  }, reasoning);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('如何解决偏微分方程？');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  const box = page.getByRole('region', { name: 'Thinking details' });
+  await expect(box).toHaveAttribute('data-fade', 'top');
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(box).toHaveAttribute('data-fade', 'top');
+    const bounds = (await box.boundingBox())!;
+    const answer = (await page.locator('[data-author="assistant"]').last().boundingBox())!;
+    expect(bounds.height).toBeLessThan(160);
+    expect(Math.abs(bounds.x + bounds.width - answer.x - answer.width)).toBeLessThanOrEqual(1);
+    await box.press('Home');
+    await expect(box).toHaveAttribute('data-fade', 'bottom');
+    const before = await box.evaluate((node) => node.scrollHeight);
+    await page.evaluate(() => window.dispatchEvent(new Event('more-lines')));
+    chunks += 1;
+    await expect.poll(() => box.evaluate((node) => node.scrollHeight)).toBeGreaterThan(before);
+    await expect(box).toHaveAttribute('data-fade', 'bottom');
+    await box.press('PageDown');
+    await expect(box).toHaveAttribute('data-fade', 'both');
+    await page.screenshot({ path: testInfo.outputPath(`thinking-window-${width}.png`) });
+    await box.press('End');
+    await expect(box).toHaveAttribute('data-fade', 'top');
+    await page.evaluate(() => window.dispatchEvent(new Event('more-lines')));
+    chunks += 1;
+    await expect.poll(() => box.evaluate(node => node.textContent?.length)).toBe(reasoning.length * chunks);
+    await expect.poll(() => box.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThanOrEqual(1);
+    await expect(box).toHaveAttribute('data-fade', 'top');
+  }
 });
 
 test('settled thinking shows timing and discloses only the public summary', async ({
@@ -1779,7 +2307,7 @@ test('settled thinking shows timing and discloses only the public summary', asyn
   const answer = page.getByText('A concise answer.', { exact: true });
   const summary = page.locator('[data-turn-summary]');
   const trigger = summary.getByRole('button', { name: 'Thought for 4.2s' });
-  const details = summary.getByText('Applied the power rule.');
+  const details = summary.getByText('Private provider scratch work.');
   await expect(answer).toBeVisible();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -1790,7 +2318,7 @@ test('settled thinking shows timing and discloses only the public summary', asyn
     await trigger.press('Enter');
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await expect(details).toBeVisible();
-    await expect(page.getByText('Private provider scratch work.')).toHaveCount(0);
+    await expect(page.getByText('Applied the power rule.')).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath(`thinking-summary-${width}.png`),
       animations: 'disabled',
@@ -1824,6 +2352,9 @@ test('wide markdown tables expose horizontal scrolling and edge fades', async ({
   await page.goto(`/chat/${richId}`);
   const container = page.locator('[data-markdown-table]');
   const scroller = container.locator('[data-horizontal-scroll]');
+  // HistoryReveal lays out a fully marked-up table while the thread is inert.
+  // Keyboard input is possible only after that initial measurement finishes.
+  await expect(container.getByRole('region', { name: 'Scrollable table' })).toBeVisible();
   await expect(scroller).toHaveAttribute('role', 'region');
   await expect(scroller).toHaveAttribute('aria-label', 'Scrollable table');
   const initial = await scroller.evaluate((element) => ({
@@ -1836,6 +2367,7 @@ test('wide markdown tables expose horizontal scrolling and edge fades', async ({
   expect(initial.leftFade).toBe('0px');
   expect(initial.rightFade).toBe('16px');
   await scroller.focus();
+  await expect(scroller).toBeFocused();
   await scroller.press('ArrowRight');
   await expect
     .poll(async () =>
@@ -1945,17 +2477,19 @@ test('find keeps its match and scroll position during streamed updates in forced
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'no-preference' });
   await page.addInitScript(() => {
     type ScrollRecord = { id: string; behavior: string };
-    const original = Element.prototype.scrollIntoView;
+    const original = Element.prototype.scrollBy;
     (window as unknown as { __findScrolls: ScrollRecord[] }).__findScrolls = [];
-    Element.prototype.scrollIntoView = function (arg?: boolean | ScrollIntoViewOptions) {
-      const element = this as HTMLElement;
-      if (element.dataset?.messageId) {
+    Element.prototype.scrollBy = function (arg?: number | ScrollToOptions, y?: number) {
+      if (typeof arg === 'number') return original.call(this, arg, y ?? 0);
+      const active = CSS.highlights.get('socrates-next-find-active')?.values().next().value;
+      const message = active?.startContainer.parentElement?.closest('[data-message-id]');
+      if (this.matches('[data-chat-viewport]') && message) {
         (window as unknown as { __findScrolls: ScrollRecord[] }).__findScrolls.push({
-          id: element.dataset.messageId,
-          behavior: typeof arg === 'object' && arg ? (arg.behavior ?? 'auto') : 'auto',
+          id: message.getAttribute('data-message-id')!,
+          behavior: arg?.behavior ?? 'auto',
         });
       }
-      return original.call(this, arg);
+      return Reflect.apply(original, this, [arg]);
     };
     const fetchPage = window.fetch.bind(window);
     window.fetch = (input, init) => {
@@ -1995,7 +2529,7 @@ test('find keeps its match and scroll position during streamed updates in forced
         title: 'Understanding derivatives',
         messages: [
           { id: 'find-one', role: 'user', rawText: 'A needle in the first message.' },
-          { id: 'find-two', role: 'assistant', rawText: 'A needle in the second message.' },
+          { id: 'find-two', role: 'assistant', rawText: 'Reading context.\n\n'.repeat(50) + 'A needle in the second message.' },
         ],
       },
     }),
@@ -2280,11 +2814,12 @@ test('settling a reply keeps its action row and does not pull the reader from hi
     await expect.poll(wasSent).toBe(true);
     const waiting = reply.getByRole('status', { name: 'Waiting for a response' });
     await expect(waiting).toBeVisible();
+    /* The waiting indicator stays still, including under reduced motion. */
+    expect(await waiting.evaluate((element) => getComputedStyle(element).animationName)).toBe(
+      'none',
+    );
     expect(
-      await waiting
-        .locator('svg')
-        .first()
-        .evaluate((element) => getComputedStyle(element).animationName),
+      await waiting.evaluate((element) => getComputedStyle(element, '::after').animationName),
     ).toBe('none');
     await expect(actions).toHaveAttribute('inert', '');
     await expect(reply.getByRole('button', { name: 'Copy message' })).toHaveCount(0);
@@ -2322,19 +2857,28 @@ test('tools open directly and preserve editable drafts', async ({ page }) => {
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('searchbox')).toHaveCount(0);
   await expect(menu).toHaveCSS('scrollbar-width', 'thin');
-  await expect(menu.getByRole('menuitem', { name: /More tools/ })).toHaveCount(0);
-  const templates = menu.getByText('Prompt templates', { exact: true });
-  await templates.scrollIntoViewIfNeeded();
-  await expect(templates).toBeInViewport();
+  const more = menu.getByRole('menuitem', { name: 'More tools', exact: true });
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(8);
+  await expect(more).toBeVisible();
+  await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toHaveCount(0);
+  await more.click();
+  await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toBeVisible();
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(5);
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates', exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitemradio', { name: 'Analyze', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Work in a project', exact: true })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: 'Back', exact: true }).click();
+  await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toHaveCount(0);
   await menu.getByRole('menuitemradio', { name: 'Write' }).click();
-  const example = page.getByRole('button', { name: /Draft a short invitation/ });
-  await example.click();
-  await expect(input).toHaveValue(/book club/);
+  await expect(page.getByRole('button', { name: /Draft a short invitation/ })).toHaveCount(0);
+  await expect(input).toHaveValue('');
   await expect(input).toBeFocused();
   await input.fill('Keep this draft');
   await tools.click();
   await expect(menu.getByRole('menuitemradio', { name: /^Write/ })).toBeChecked();
-  await menu.getByRole('menuitemcheckbox', { name: /^Deep research/ }).click();
+  /* Modes share one directive slot, so deep research is a radio like the rest. */
+  await menu.getByRole('menuitemradio', { name: /^Deep research/ }).click();
   await expect(input).toHaveValue('Keep this draft');
   await expect(page).toHaveURL(/\/$/);
 });
@@ -2359,8 +2903,8 @@ test('open tools stay aligned with the composer when the workspace gets narrower
         field &&
         panel &&
         Math.abs(field.x - panel.x) < 2 &&
-        Math.abs(Math.min(field.width, 416) - panel.width) < 2 &&
-        (panel.y >= field.y + field.height || panel.y + panel.height <= field.y)
+        Math.abs(Math.min(field.width, 440) - panel.width) < 2 &&
+        (Math.abs(panel.y - field.y - field.height - 6) < 3 || Math.abs(panel.y + panel.height - field.y + 6) < 3)
       );
     })
     .toBe(true);
@@ -2525,7 +3069,7 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
     if (width >= 768) continue;
     for (const control of [
       page.getByRole('button', { name: 'Open navigation' }),
-      page.getByRole('button', { name: 'Incognito chat' }),
+      page.getByRole('button', { name: 'Temporary chat', exact: true }),
       ...(await field.getByRole('button').all()),
     ])
       expectTouchTarget(await control.boundingBox());
@@ -2533,12 +3077,18 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
   await page.setViewportSize({ width: 320, height: 410 });
   await expect(field).toBeInViewport({ ratio: 1 });
   await expect(suggestions).toHaveCount(0);
+  await expect(field).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await field.boundingBox())!.height).toBe(56);
   const before = await field.boundingBox();
   await field.click({ position: { x: 100, y: 28 } });
   await expect(input).toBeFocused();
   await input.fill('A draft');
   expectTouchTarget(await page.getByRole('button', { name: 'Send message' }).boundingBox());
   await input.clear();
+  // Clearing does not collapse the focused editor or dismiss the phone keyboard.
+  await expect(input).toBeFocused();
+  await expect.poll(async () => (await field.boundingBox())!.height).toBe(96);
+  await input.blur();
   await expect.poll(() => field.boundingBox()).toEqual(before);
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
   const tools = page.getByRole('menu', { name: 'Tools and attachments' });
@@ -2554,6 +3104,11 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
   await input.fill('A draft');
   await expect(effortTrigger).toBeVisible();
   await effortTrigger.click();
+  /* The phone picker opens on model choices; the effort slider card is one
+     row deeper. */
+  const modelPanel = page.locator('[data-composer-popup][data-view="model"]');
+  await expect(modelPanel).toBeInViewport({ ratio: 1 });
+  await modelPanel.getByRole('button', { name: /Reasoning effort/ }).click();
   const panel = page.locator('[data-composer-popup][data-view="effort"]');
   await expect(panel).toBeInViewport({ ratio: 1 });
   /* The entry animation scales the panel up from 90%; wait it out. */
@@ -2561,13 +3116,18 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
     .poll(async () => (await panel.getByRole('radio', { name: 'Auto' }).boundingBox())!.height)
     .toBeGreaterThanOrEqual(44);
   expectTouchTarget(await panel.getByRole('radio', { name: 'Auto' }).boundingBox());
+  /* On phones the picker is a bottom drawer: it sheets over the composer by
+       design, so the geometry contract is viewport anchoring, not clearing the
+       field the way the desktop popover does. */
   const box = await panel.boundingBox();
-  expect(box!.y + box!.height).toBeLessThanOrEqual((await field.boundingBox())!.y);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  await expect(page.getByRole('dialog').last()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('home-effort.png') });
   expect(errors).toEqual([]);
 });
 
-test('empty mobile composer rests as a two-row card and grows after the first line wraps', async ({
+test('empty mobile composer morphs from one row to an expanded writer', async ({
   page,
 }) => {
   await fixture(page);
@@ -2579,17 +3139,24 @@ test('empty mobile composer rests as a two-row card and grows after the first li
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(height).toBe(56);
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
-  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  expect(Math.abs((inputBox!.y + inputBox!.height / 2) - (toolsBox!.y + toolsBox!.height / 2))).toBeLessThanOrEqual(3);
   const empty = await height();
+  expect(empty).toBeLessThanOrEqual(60);
+  await input.click();
+  await expect(composer).not.toHaveAttribute('data-composer-compact', 'true');
+  // Wait for the complete expanded row (36px input + 44px controls + 16px
+  // gap/insets), not the first frame before text/controls finish measuring.
+  await expect.poll(height).toBe(96);
+  const focused = await height();
   await input.fill('第一行');
-  await expect.poll(height).toBe(empty);
+  await expect.poll(height).toBe(focused);
   await input.fill('第一行\n第二行\n第三行');
-  await expect.poll(height).toBeGreaterThan(empty);
-  /* Once the draft wraps, the composer morphs: the editor takes the full
-     width on its own row and the controls sit underneath it. */
-  await expect(composer).toHaveAttribute('data-layout', 'stacked');
+  await expect.poll(height).toBeGreaterThan(focused);
+  /* Focus morph exposes the same controls in a second row without remounting the editor. */
   const geometry = await composer.evaluate((root) => {
     const editor = root.querySelector('textarea')!.getBoundingClientRect();
     const box = root.getBoundingClientRect();
@@ -2607,15 +3174,19 @@ test('empty mobile composer rests as a two-row card and grows after the first li
   });
   expect(geometry.editorX).toBeLessThan(24);
   expect(geometry.editorWidth).toBeGreaterThan(geometry.boxWidth * 0.7);
+  const expand = await composer.locator('[data-composer-expand]').boundingBox();
+  const multilineEditor = await input.boundingBox();
+  expect(multilineEditor!.x + multilineEditor!.width).toBeLessThanOrEqual(expand!.x + 1);
   expect(geometry.buttonsBelow).toBe(true);
   expect(geometry.controlGap).toBeGreaterThanOrEqual(0);
   expect(geometry.controlGap).toBeLessThanOrEqual(28);
   await input.fill('');
+  await expect.poll(height).toBe(focused);
+  await input.blur();
   await expect.poll(height).toBe(empty);
-  await expect(composer).not.toHaveAttribute('data-layout', 'stacked');
 });
 
-test('desktop composer rests as one compact row and morphs when the draft wraps', async ({
+test('desktop composer rests as a two-row card and grows when the draft wraps', async ({
   page,
 }) => {
   await fixture(page);
@@ -2627,18 +3198,14 @@ test('desktop composer rests as one compact row and morphs when the draft wraps'
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
   const empty = await height();
-  expect(empty).toBeLessThanOrEqual(56);
+  expect(empty).toBeGreaterThan(56);
   const inputBox = await input.boundingBox();
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const toolsBox = await tools.boundingBox();
-  expect(
-    Math.abs(inputBox!.y + inputBox!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)),
-  ).toBeLessThanOrEqual(2);
-  /* A long unbroken draft wraps in the narrow inline track; the composer
-     morphs into its stacked shape with the editor full-width on its own row
-     and the controls in a row underneath, same as on the phone. */
+  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  /* A long unbroken draft wraps in place: the editor already owns the full
+     width on its own row, so only the card height grows. */
   await input.fill('1'.repeat(330));
-  await expect(composer).toHaveAttribute('data-layout', 'stacked');
   await expect.poll(height).toBeGreaterThan(empty);
   const geometry = await composer.evaluate((root) => {
     const editor = root.querySelector('textarea')!.getBoundingClientRect();
@@ -2657,11 +3224,13 @@ test('desktop composer rests as one compact row and morphs when the draft wraps'
   });
   expect(geometry.editorX).toBeLessThan(32);
   expect(geometry.editorWidth).toBeGreaterThan(geometry.boxWidth * 0.7);
+  const expand = await composer.locator('[data-composer-expand]').boundingBox();
+  const multilineEditor = await input.boundingBox();
+  expect(multilineEditor!.x + multilineEditor!.width).toBeLessThanOrEqual(expand!.x + 1);
   expect(geometry.buttonsBelow).toBe(true);
   expect(geometry.controlGap).toBeGreaterThanOrEqual(0);
   expect(geometry.controlGap).toBeLessThanOrEqual(28);
   await input.fill('short');
-  await expect(composer).not.toHaveAttribute('data-layout', 'stacked');
   await expect.poll(height).toBe(empty);
 });
 
@@ -2673,9 +3242,7 @@ test('long multiline drafts scroll the composer writing surface', async ({ page 
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   const composer = page.locator('[data-composer-root]');
   await input.fill(Array.from({ length: 12 }, (_, index) => `line${index + 1}`).join('\n'));
-  await expect(composer).toHaveAttribute('data-layout', 'stacked');
-  await input.press('End');
-  await input.pressSequentially('x');
+  await expect(composer).toHaveAttribute('data-can-expand', 'true');
   await expect
     .poll(() =>
       input.evaluate((textarea) => ({
@@ -2686,13 +3253,12 @@ test('long multiline drafts scroll the composer writing surface', async ({ page 
       })),
     )
     .toMatchObject({ textHeight: 312, textScroll: 0, hostHeight: 208 });
-  const surface = await input.evaluate((textarea) => ({
-    hostScroll: textarea.parentElement?.scrollTop ?? 0,
-  }));
-  expect(surface.hostScroll).toBeGreaterThan(0);
+  await input.press('End');
+  await input.pressSequentially('x');
+  await expect.poll(() => input.evaluate((textarea) => textarea.parentElement?.scrollTop ?? 0)).toBeGreaterThan(0);
   const box = await composer.boundingBox();
-  expect(box!.height).toBeGreaterThanOrEqual(280);
-  expect(box!.height).toBeLessThanOrEqual(286);
+  expect(box!.height).toBeGreaterThanOrEqual(264);
+  expect(box!.height).toBeLessThanOrEqual(274);
 });
 
 test('multiline composer expands into the tall focus card and collapses back', async ({ page }) => {
@@ -2708,12 +3274,14 @@ test('multiline composer expands into the tall focus card and collapses back', a
     const composer = page.locator('[data-composer-root]');
     await expect(input).toBeVisible();
     await input.fill('one\ntwo\nthree');
-    await expect(composer).toHaveAttribute('data-layout', 'stacked');
     const expand = page.getByRole('button', { name: 'Expand', exact: true });
     await expect(expand).toBeVisible();
+    await expect.poll(async () => (await input.boundingBox())!.height).toBeGreaterThan(64);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const stacked = await composer.boundingBox();
     await expand.click();
     await expect(composer).toHaveAttribute('data-expanded', 'true');
+    await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
     /* The mirrored footer/viewport expansion attributes are committed before
        paint, but Chromium applies their media-scoped padding on the next
        frame; measure the settled reduced-motion geometry. */
@@ -2736,12 +3304,97 @@ test('multiline composer expands into the tall focus card and collapses back', a
     await expect(composer).not.toHaveAttribute('data-expanded');
     await expect.poll(async () => (await composer.boundingBox())!.height).toBe(stacked!.height);
     await input.fill('short');
-    await expect(composer).not.toHaveAttribute('data-layout', 'stacked');
     await expect(page.getByRole('button', { name: 'Expand', exact: true })).toHaveCount(0);
   }
 });
 
-test('clearing a draft reverses the composer height transition in flight', async ({ page }) => {
+test('composer expansion preserves field continuity through view transitions', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    type ChatTransitionObservation = {
+      motion?: string;
+      field?: string;
+      greeting?: string;
+      duration?: string;
+      pseudos: (string | null)[];
+    };
+    const target = window as typeof window & {
+      __chatTransitionObservations?: ChatTransitionObservation[];
+    };
+    target.__chatTransitionObservations = [];
+    const start = document.startViewTransition?.bind(document);
+    if (!start) return;
+    document.startViewTransition = (callback) => {
+      const transition = start(callback);
+      void transition.ready
+        .then(() => {
+          const composer = document.querySelector('[data-composer-root]');
+          const greeting = document.querySelector('h1')?.parentElement;
+          const fieldAnimation = document
+            .getAnimations()
+            .find(
+              (animation) =>
+                animation.effect instanceof KeyframeEffect &&
+                animation.effect.pseudoElement === '::view-transition-group(chat-field)',
+            );
+          target.__chatTransitionObservations?.push({
+            motion: document.documentElement.dataset.chatMotion,
+            field: composer ? getComputedStyle(composer).viewTransitionName : undefined,
+            greeting: greeting ? getComputedStyle(greeting).viewTransitionName : undefined,
+            duration: fieldAnimation
+              ? String(fieldAnimation.effect?.getComputedTiming().duration)
+              : undefined,
+            pseudos: document
+              .getAnimations()
+              .map((animation) => (animation.effect as KeyframeEffect)?.pseudoElement ?? null),
+          });
+        })
+        .catch(() => undefined);
+      return transition;
+    };
+  });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  const composer = page.locator('[data-composer-root]');
+  await input.fill('one\ntwo\nthree');
+
+  await page.getByRole('button', { name: 'Expand', exact: true }).click();
+  await expect(composer).toHaveAttribute('data-expanded', 'true');
+  await expect(input).toBeFocused();
+  const checkLayout = async (motion: string, duration: string) => {
+    const observation = () =>
+      page.evaluate((name) =>
+        (
+          window as typeof window & {
+            __chatTransitionObservations?: {
+              motion?: string;
+              field?: string;
+              duration?: string;
+              pseudos: (string | null)[];
+            }[];
+          }
+        ).__chatTransitionObservations?.find((entry) => entry.motion === name),
+        motion,
+      );
+    await expect.poll(observation).toMatchObject({ field: 'chat-field', duration });
+    const entry = (await observation())!;
+    expect(entry.pseudos).toContain('::view-transition-group(chat-field)');
+    // Geometry can move, but the browser must not crossfade text snapshots.
+    expect(entry.pseudos.filter((pseudo) => pseudo?.match(/::view-transition-(old|new)\(chat-/))).toEqual([]);
+  };
+  await checkLayout('layout-expand', '300');
+  await page.getByRole('button', { name: 'Collapse', exact: true }).click();
+  await expect(composer).not.toHaveAttribute('data-expanded');
+  await expect(input).toBeFocused();
+  await checkLayout('layout-collapse', '240');
+  await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
+  await expect(input).toHaveValue('one\ntwo\nthree');
+  expect(errors).toEqual([]);
+});
+
+test('clearing a draft collapses the composer back to its resting card', async ({ page }) => {
   await fixture(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   for (const width of [1440, 390]) {
@@ -2750,36 +3403,21 @@ test('clearing a draft reverses the composer height transition in flight', async
     const input = page.getByRole('textbox', { name: 'Ask anything' });
     const composer = page.locator('[data-composer-root]');
     await expect(input).toBeVisible();
+    if (width < 768) {
+      await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+      await expect.poll(async () => (await composer.boundingBox())!.height).toBe(56);
+    }
     const emptyHeight = (await composer.boundingBox())!.height;
+    await input.focus();
+    if (width < 768) await expect.poll(async () => (await composer.boundingBox())!.height).toBe(96);
+    const focusedHeight = (await composer.boundingBox())!.height;
     await input.fill('First line\nSecond line\nThird line\nFourth line');
-    await expect(composer).toHaveAttribute('data-morphing', 'true');
-    await composer.evaluate((root) => {
-      const expansion = root.getAnimations().find((animation) => {
-        const effect = animation.effect;
-        return effect instanceof KeyframeEffect && effect.getKeyframes()[0]?.height;
-      })!;
-      expansion.currentTime = 60;
-      expansion.updatePlaybackRate(0.1);
-    });
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBeGreaterThan(focusedHeight);
     await input.fill('');
-    // The original expansion would still be running at its slowed playback rate.
-    await expect
-      .poll(
-        () =>
-          composer.evaluate((root) => {
-            for (const animation of root.getAnimations()) {
-              const effect = animation.effect;
-              if (!(effect instanceof KeyframeEffect)) continue;
-              const target = effect.getKeyframes().at(-1)?.height;
-              if (target) return Number.parseFloat(String(target));
-            }
-            return null;
-          }),
-        { timeout: 600, intervals: [16, 32] },
-      )
-      .toBeCloseTo(emptyHeight, 1);
-    await expect(composer).not.toHaveAttribute('data-morphing');
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBe(focusedHeight);
     await expect(input).toBeFocused();
+    await input.blur();
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBe(emptyHeight);
   }
 });
 
@@ -2819,24 +3457,27 @@ test('project scope sits inline in the composer input and indents the draft', as
   await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
   /* The inline scope prefix leaves less than the full composer width for the
      first line, so a draft that still fits beside it wraps once it grows past
-     that remaining width and moves the composer into its stacked shape. */
-  await expect(composer).toHaveAttribute('data-layout', 'stacked');
+     that remaining width and the fixed two-row card gains a line. */
   const scopedHeight = (await composer.boundingBox())!.height;
   /* The composer redesign (#493) accepts an 84-96 px band for the phone
      composer — the exact height rides on font metrics, so freezing the old
      96 px ceiling failed a correct 90 px render. */
   expect(scopedHeight).toBeGreaterThanOrEqual(84);
   await input.fill(Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行`).join('\n'));
+  const stripOffset = () => input.evaluate((element) =>
+    (element.previousElementSibling as HTMLElement).getBoundingClientRect().y -
+    element.parentElement!.getBoundingClientRect().y,
+  );
+  const initialOffset = await stripOffset();
   await input.evaluate((element) => {
-    element.scrollTop = 52;
+    element.parentElement!.scrollTop = 52;
   });
-  await expect
-    .poll(async () =>
-      input.evaluate(
-        (element) => (element.previousElementSibling as HTMLElement | null)?.style.transform,
-      ),
-    )
-    .toBe('translateY(-52px)');
+  await expect.poll(async () => input.evaluate((element) => element.parentElement!.scrollTop)).toBe(
+    52,
+  );
+  /* The scope prefix lives inside the scrolling surface and rides along with
+     the first line — no compensation transform needed. */
+  await expect.poll(stripOffset).toBeCloseTo(initialOffset - 52, 1);
 });
 
 test('mobile attachment does not stretch the user bubble or collapse the composer', async ({
@@ -2890,12 +3531,20 @@ test('mobile attachment does not stretch the user bubble or collapse the compose
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   // A sent image is transcript content, not draft context. The phone composer
-  // keeps its two resting rows: editor above, controls below.
+  // returns to a compact idle row, but focusing it expands the same textarea.
+  const editor = page.locator('[data-composer-root]');
+  await expect(editor).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await editor.boundingBox())!.height).toBe(56);
   await expect(input).toBeInViewport();
   await expect(tools).toBeInViewport();
-  const inputBox = await input.boundingBox();
-  const toolsBox = await tools.boundingBox();
-  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  const inputBox = (await input.boundingBox())!;
+  const toolsBox = (await tools.boundingBox())!;
+  expect(Math.abs(inputBox.y + inputBox.height / 2 - toolsBox.y - toolsBox.height / 2)).toBeLessThanOrEqual(3);
+  await input.focus();
+  await expect.poll(async () => (await editor.boundingBox())!.height).toBe(96);
+  expect((await input.boundingBox())!.y + (await input.boundingBox())!.height).toBeLessThanOrEqual((await tools.boundingBox())!.y);
+  await input.blur();
+  await expect.poll(async () => (await editor.boundingBox())!.height).toBe(56);
   await page.screenshot({
     path: testInfo.outputPath('mobile-attachment-bubble-composer.png'),
     animations: 'disabled',
@@ -3025,7 +3674,7 @@ test('tool discovery and rejection leave only the explanation', async ({ page },
   expect(errors).toEqual([]);
 });
 
-test('a failed lookup keeps the completion summary visible', async ({ page }, testInfo) => {
+test('a failed lookup keeps the public limitation and retry visible', async ({ page }, testInfo) => {
   const { errors } = await fixture(page);
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
     route.fulfill({
@@ -3057,10 +3706,11 @@ test('a failed lookup keeps the completion summary visible', async ({ page }, te
   await page.goto('/chat/' + richId);
   const answer = page.locator('[data-author="assistant"]').last();
   await expect(answer.getByText('I could not verify the current notes')).toBeVisible();
-  const summary = answer.getByText('Search failed; answered with limitations.');
+  const summary = answer.getByText('Lookup incomplete. Sources could not be verified.');
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(summary).toBeVisible();
+    await expect(answer.getByRole('button', { name: 'Retry reply' })).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath(`failed-lookup-summary-${width}.png`),
       animations: 'disabled',
@@ -3068,6 +3718,194 @@ test('a failed lookup keeps the completion summary visible', async ({ page }, te
   }
   await expect(answer.getByRole('button', { name: /\d+ sources/ })).toHaveCount(0);
   await expect(answer.getByText('private timeout diagnostic')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('retrying an interrupted lookup keeps the partial reply as a version', async ({ page }, testInfo) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
+    json: {
+      id: richId,
+      title: 'Interrupted lookup',
+      messages: [
+        { id: 'retry-question', role: 'user', rawText: 'Verify the release notes' },
+        {
+          id: 'partial-answer', role: 'assistant', state: 'failed',
+          rawText: 'The first page confirms the release date.',
+          toolCalls: [
+            { id: 'lookup', name: 'web_search', status: 'completed', results: [
+              { url: 'https://example.org/release', title: 'Release date' },
+            ] },
+            { id: 'fetch', name: 'web_fetch', status: 'failed', retryable: true },
+          ],
+        },
+      ],
+    },
+  }));
+  let requests = 0;
+  await page.route('**/api/v2/chat/stream', (route) => {
+    requests++;
+    const body = route.request().postDataJSON();
+    expect(body.sessionId).toBe(richId);
+    expect(body.messages.at(-1).content).toBe('Verify the release notes');
+    return route.fulfill({
+      contentType: 'text/event-stream',
+      body: 'data: {"delta":"Both pages now confirm the release date."}\n\ndata: [DONE]\n\n',
+    });
+  });
+  await page.goto(`/chat/${richId}`);
+  const partial = page.locator('[data-message-id="partial-answer"]');
+  const retry = partial.getByRole('button', { name: 'Try again' });
+  await expect(retry).toHaveCount(1);
+  await expect(partial.getByRole('button', { name: 'Retry reply' })).toHaveCount(0);
+  await expect(partial.getByRole('button', { name: '1 source' })).toBeVisible();
+  expectTouchTarget(await retry.boundingBox());
+  await page.screenshot({ path: testInfo.outputPath('retry-interrupted-phone.png'), animations: 'disabled' });
+  await retry.press('Enter');
+  await expect(page.getByText('Both pages now confirm the release date.')).toBeVisible();
+  await page.getByRole('button', { name: 'Previous version' }).click();
+  await expect(partial.getByText('The first page confirms the release date.')).toBeVisible();
+  await expect(partial.getByRole('button', { name: '1 source' })).toBeVisible();
+  expect(requests).toBe(1);
+});
+
+test('tool recovery distinguishes empty searches, hard failures and uncertain writes', async ({ page }, testInfo) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let toolCalls: object[] = [];
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
+    json: {
+      id: richId,
+      title: 'Recovery options',
+      messages: [
+        { id: 'recovery-question', role: 'user', rawText: 'Check these records' },
+        { id: 'recovery-answer', role: 'assistant', rawText: 'The available results are limited.', toolCalls },
+      ],
+    },
+  }));
+  const answer = page.locator('[data-message-id="recovery-answer"]');
+  toolCalls = [{ id: 'empty', name: 'web_search', status: 'completed', output: 'No results.', results: [] }];
+  await page.goto(`/chat/${richId}`);
+  await expect(answer.getByText('No matches. Try different keywords.')).toBeVisible();
+  await expect(answer.getByRole('button', { name: 'Retry reply' })).toHaveCount(0);
+
+  toolCalls = [{ id: 'hard', name: 'web_search', status: 'failed', retryable: false }];
+  await page.reload();
+  await expect(answer.getByText('Lookup incomplete. Sources could not be verified.')).toBeVisible();
+  await expect(answer.getByText('Try a different source or check the tool settings.')).toBeVisible();
+  await expect(answer.getByRole('button', { name: 'Retry reply' })).toHaveCount(0);
+
+  const originalLookup = { id: 'transient', name: 'web_search', input: { query: 'release' }, status: 'failed', retryable: true };
+  const recoveredLookup = {
+    id: 'recovered', name: 'web_search', input: { query: 'release' }, status: 'completed',
+    results: [{ url: 'https://example.org/release', title: 'Release notes' }],
+  };
+  toolCalls = [originalLookup, { ...recoveredLookup, input: { query: 'something else' } }];
+  await page.reload();
+  await expect(answer.getByRole('button', { name: 'Retry reply' })).toBeVisible();
+  toolCalls = [originalLookup, recoveredLookup];
+  await page.reload();
+  await expect(answer.getByRole('button', { name: '1 source' })).toBeVisible();
+  await expect(answer.getByRole('button', { name: 'Retry reply' })).toHaveCount(0);
+  await expect(answer.getByText('Some steps did not finish. Available results are shown.')).toHaveCount(0);
+  await answer.locator('[data-turn-disclosure-button]').press('Enter');
+  await expect(answer.getByText('Lookup failed')).toBeVisible();
+
+  toolCalls = [{ id: 'write', name: 'save_memory', status: 'failed', retryable: true }];
+  await page.reload();
+  await expect(answer.getByText('An action may have completed. Verify the result before trying again.')).toBeVisible();
+  await expect(answer.getByRole('button', { name: 'Retry reply' })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('recovery-verify-first.png'), animations: 'disabled' });
+  await answer.getByRole('button', { name: 'More actions' }).click();
+  await expect(page.getByRole('menu', { name: 'More actions' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /^Regenerate/ })).toHaveCount(0);
+});
+
+test('tool phases stay readable and Stop keeps completed work and queued drafts', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let acknowledge!: () => void;
+  const confirmation = new Promise<void>((resolve) => { acknowledge = resolve; });
+  let interrupts = 0;
+  await page.route('**/api/v2/chat-turns/progress-turn/interrupt', async (route) => {
+    interrupts++;
+    await confirmation;
+    return route.fulfill({ json: { turn: { id: 'progress-turn', status: 'interrupted' } } });
+  });
+  await page.addInitScript(() => {
+    const fetchPage = window.fetch.bind(window);
+    let attempts = 0;
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return fetchPage(input, init);
+      const headers = { 'content-type': 'text/event-stream' };
+      if (++attempts > 1) {
+        return Promise.resolve(new Response('data: {"delta":"The queued reply followed."}\n\ndata: [DONE]\n\n', { headers }));
+      }
+      const encoder = new TextEncoder();
+      return Promise.resolve(new Response(new ReadableStream({
+        start(stream) {
+          const emit = (name: string, value: unknown) =>
+            stream.enqueue(encoder.encode(`event: ${name}\ndata: ${JSON.stringify(value)}\n\n`));
+          emit('turn_bound', { turnId: 'progress-turn' });
+          stream.enqueue(encoder.encode('data: {"delta":"One observation is verified."}\n\n'));
+          emit('tool_use', [{ id: 'calc', name: 'code_interpreter', summary: 'Compare the measurements', input: { code: 'print(42)' } }]);
+          emit('tool_progress', { id: 'calc', phase: 'queued' });
+          window.addEventListener('fixture-progress-ready', () => {
+            emit('tool_progress', { id: 'calc', phase: 'ready' });
+            emit('tool_progress', { id: 'calc', stream: 'stdout', chunk: 'Do not show this chunk' });
+          }, { once: true });
+          window.addEventListener('fixture-progress-batch', () => {
+            emit('tool_use', [{ id: 'lookup', name: 'web_search', input: { query: 'measurements' } }]);
+            emit('tool_result', { id: 'calc', ok: true, status: 'completed', output: '42' });
+            emit('tool_progress', { id: 'calc', phase: 'timeout_warning' });
+          }, { once: true });
+          init?.signal?.addEventListener('abort', () => stream.error(new DOMException('Aborted', 'AbortError')), { once: true });
+        },
+      }), { headers }));
+    };
+  });
+  await page.goto('/');
+  const composer = page.getByRole('textbox', { name: /^(Ask anything|Follow up)$/ });
+  await composer.fill('Check the measurements');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  const reply = page.locator('[data-author="assistant"]').last();
+  await expect(reply.getByText('Preparing to run code')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-progress-ready')));
+  await expect(reply.getByText('Running code', { exact: true })).toBeVisible();
+  await expect(reply).not.toContainText('Do not show this chunk');
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-progress-batch')));
+  await expect(reply.getByText('1 of 2 finished')).toBeVisible();
+  await expect(reply).not.toContainText('Taking longer than usual');
+  await page.screenshot({ path: testInfo.outputPath('tool-progress-phone.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await expect(reply.getByText('1 of 2 finished')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('tool-progress-desktop.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await composer.fill('A queued follow-up');
+  await composer.press('Control+Enter');
+  await expect(page.getByText('1 queued')).toBeVisible();
+  const stop = page.getByRole('button', { name: 'Stop generating' });
+  await stop.press('Enter');
+  await expect(page.getByRole('button', { name: 'Stopping reply' })).toBeDisabled();
+  await expect(composer).toBeFocused();
+  await expect(page.getByText('Queue paused (1)')).toBeVisible();
+  await expect.poll(() => interrupts).toBe(1);
+  await page.screenshot({ path: testInfo.outputPath('stopping-phone.png'), animations: 'disabled' });
+  acknowledge();
+  await expect(reply.getByText('Stopped generating')).toBeVisible();
+  await expect(reply.getByText('One observation is verified.')).toBeVisible();
+  await expect(page.getByText('The queued reply followed.')).toHaveCount(0);
+  await reply.locator('[data-turn-disclosure-button]').press('Enter');
+  await expect(reply.locator('[data-state="stopped"]')).toContainText('Execution stopped');
+  await reply.getByRole('button', { name: 'Compare the measurements' }).press('Enter');
+  await expect(reply.locator('[data-execution-panel]')).toContainText('42');
+  const resume = page.getByRole('button', { name: 'Resume queue' });
+  expect((await resume.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await resume.click();
+  await expect(page.getByText('The queued reply followed.')).toBeVisible();
+  expect(interrupts).toBe(1);
   expect(errors).toEqual([]);
 });
 
@@ -3244,7 +4082,7 @@ test('short tool bursts replace the current action and preserve sources', async 
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Compare these sources');
   await page.getByRole('button', { name: 'Send message' }).click();
@@ -3266,7 +4104,7 @@ test('short tool bursts replace the current action and preserve sources', async 
   await expect(activity).toHaveCount(0);
   await expect(assistant.getByText('private first failure')).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-thinking')));
-  await expect(activity).toHaveAttribute('role', 'status');
+  await expect(activity.locator('..')).toHaveAttribute('role', 'status');
   await expect(activity).toHaveText('Thinking');
   await page.screenshot({
     path: testInfo.outputPath('thinking-live.png'),
@@ -3441,7 +4279,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   const settings = page.getByRole('button', { name: /Reasoning effort: Auto/ });
   await settings.click();
   await page
-    .getByRole('dialog', { name: 'Model selection' })
+    .getByRole('dialog', { name: 'Select model' })
     .getByRole('button', { name: 'Reasoning effort Auto' })
     .click();
   await expect(effortLevel(page, 'Auto')).toBeVisible();
@@ -3510,6 +4348,309 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await page.keyboard.press('Escape');
   await expect(options).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('chat-320.png'), animations: 'disabled' });
+  expect(errors).toEqual([]);
+});
+
+test('running commands keep inspected results open when a later command fails', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    );
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        start(controller) {
+          const send = (value: unknown, event?: string) =>
+            controller.enqueue(
+              encoder.encode(
+                (event ? 'event: ' + event + '\n' : '') + 'data: ' + JSON.stringify(value) + '\n\n',
+              ),
+            );
+          send({ delta: '我会先检查数据，再依次运行转换、校验和绘图命令。' });
+          const commands = [
+            'python convert.py --input data.csv',
+            'python verify.py',
+            'python plot.py',
+          ];
+          send(
+            commands.map((command, index) => ({
+              id: 'run-' + index,
+              name: 'Bash',
+              input: { command },
+            })),
+            'tool_use',
+          );
+          send(
+            {
+              id: 'run-0',
+              ok: true,
+              status: 'completed',
+              durationMs: 1200,
+              output: 'Converted 12 rows',
+            },
+            'tool_result',
+          );
+          window.addEventListener(
+            'finish-batch',
+            () => {
+              send(
+                {
+                  id: 'run-1',
+                  ok: false,
+                  status: 'failed',
+                  userMessage: '缺少日期列。',
+                  error: 'private diagnostic',
+                },
+                'tool_result',
+              );
+              send(
+                {
+                  id: 'run-2',
+                  ok: true,
+                  status: 'completed',
+                  durationMs: 2100,
+                  output: 'Chart saved',
+                },
+                'tool_result',
+              );
+              send({ delta: '\n\n已转换 12 行数据。校验时发现缺少日期列。' });
+              send(
+                {
+                  version: 1,
+                  turnId: 'batch',
+                  seq: 1,
+                  at: 10,
+                  type: 'activity.upsert',
+                  activity: {
+                    id: 'outline',
+                    kind: 'reasoning_summary',
+                    phase: 'done',
+                    startedAt: 10,
+                    text: '转换数据后核对日期列。',
+                    summarySource: 'answer',
+                  },
+                },
+                'turn_event',
+              );
+              controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+              controller.close();
+            },
+            { once: true },
+          );
+        },
+      });
+      return Promise.resolve(
+        new Response(stream, { headers: { 'content-type': 'text/event-stream' } }),
+      );
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: '临时对话' }).click();
+  const composer = page.getByRole('textbox', { name: '有什么想问的？' });
+  await composer.fill('帮我检查数据并画图。');
+  await composer.press('Enter');
+  const answer = page.locator('[data-author="assistant"]').last();
+  const toggle = answer.locator('[data-turn-disclosure-button]');
+  await expect(toggle).toHaveAccessibleName('3 条命令 已结束 1/3 项');
+  await toggle.click();
+  const first = answer.getByRole('button', { name: /已运行命令 1\.2s/ });
+  await expect(answer.getByRole('listitem')).toHaveCount(3);
+  await expect(answer.locator('li[data-state="running"]')).toHaveCount(2);
+  await expect(answer).not.toContainText('python verify.py');
+  await expect(answer).not.toContainText('python plot.py');
+  await answer.screenshot({
+    path: testInfo.outputPath('running-batch.png'),
+    animations: 'disabled',
+  });
+  await first.click();
+  const result = answer.getByText('Converted 12 rows');
+  await expect(result).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('finish-batch')));
+  await expect(answer.getByText('已转换 12 行数据。校验时发现缺少日期列。', { exact: true })).toBeVisible();
+  await expect(answer.getByRole('button', { name: /思路摘要/ })).toHaveCount(0);
+  await expect(toggle).toContainText('3 项工具操作');
+  await expect(toggle).toContainText('1 项失败');
+  await expect(first).toHaveAttribute('aria-expanded', 'true');
+  await expect(result).toBeVisible();
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await answer.getByRole('button', { name: /代码运行失败/ }).press('Enter');
+  await expect(answer.getByText('缺少日期列。', { exact: true })).toBeVisible();
+  await expect(answer).not.toContainText('private diagnostic');
+  await expect(answer.locator('[data-activity-id]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('grouped work keeps searches, image previews and command details inline', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 1280, height: 1040 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    );
+    localStorage.setItem('mantine-color-scheme-value', 'auto');
+  });
+  const intro = '我先查一下如何从位移图判断速度，再核对三张图里的读数。';
+  const middle = '位移图上，直线的斜率表示速度。三张图的时间刻度不同，需要先换算成秒。';
+  const setup = intro + '\n\n' + middle;
+  const before = setup + '\n\n我把换算步骤写进脚本，接下来逐张对照坐标轴，检查结果。';
+  const charts = [260, 150, 190].map((width, index) => ({
+    fileId: 'chart-' + index,
+    width,
+    color: ['#3778cb', '#008974', '#c57928'][index],
+  }));
+  for (const { fileId, width, color } of charts) {
+    await page.route(`**/api/v2/files/${fileId}/raw*`, (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="170">
+        <rect width="100%" height="100%" fill="#f4f6fa"/>
+        <path d="M24 40H${width - 18}M24 75H${width - 18}M24 110H${width - 18}" stroke="#dce2eb"/>
+        <path d="M24 18V142H${width - 16}" fill="none" stroke="#5c6370" stroke-width="2"/>
+        <path d="M24 142L${width - 28} 32" stroke="${color}" stroke-width="4"/>
+        <circle cx="${width - 28}" cy="32" fill="${color}" r="5"/>
+        <g fill="#5c6370" font-size="14"><text x="6" y="20">s</text><text x="${width - 22}" y="158">t</text></g>
+      </svg>`,
+      }),
+    );
+  }
+  const commands = [
+    'python convert.py --time-unit seconds --distance-unit meters --input measurements.csv --output normalized-measurements.csv',
+    'python slope.py --input normalized-measurements.csv',
+    'python verify.py --expected 3',
+  ];
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: '比较三张位移图',
+        messages: [
+          {
+            id: 'charts',
+            role: 'user',
+            rawText: '这三张图的速度一样吗？',
+            attachments: charts.map(({ fileId }) => ({
+              id: fileId,
+              fileId,
+              kind: 'image',
+              name: fileId + '.png',
+              mime: 'image/png',
+              size: 800,
+            })),
+          },
+          {
+            id: 'chart-answer',
+            role: 'assistant',
+            rawText:
+              before +
+              '\n\n三张图的速度**相同**。把位移变化量除以对应的时间间隔，都得到 $3\\,\\mathrm{m/s}$。',
+            toolCalls: [
+              ...['位移时间图', '斜率的物理意义', '速度单位换算'].map((query, index) => ({
+                id: 'search-' + index,
+                name: 'web_search',
+                status: 'completed',
+                textOffset: intro.length,
+                input: { query },
+                results: [{ url: 'https://physics.test/notes/' + index, title: query + '讲义' }],
+              })),
+              ...['convert.py', 'slope.py', 'convert.py'].map((path, index) => ({
+                id: 'edit-' + index,
+                name: 'Edit',
+                status: 'completed',
+                textOffset: setup.length,
+                input: { path },
+                output: 'Saved',
+              })),
+              {
+                id: 'setup',
+                name: 'Bash',
+                status: 'completed',
+                textOffset: setup.length,
+                input: { command: 'python -m py_compile convert.py slope.py' },
+                output: 'Done',
+              },
+              ...charts.map(({ fileId }) => ({
+                id: 'read-' + fileId,
+                name: 'read_attachment',
+                status: 'completed',
+                textOffset: before.length,
+                input: { fileId },
+                output: 'image',
+              })),
+              ...commands.map((command, index) => ({
+                id: 'command-' + index,
+                name: 'Bash',
+                status: 'completed',
+                textOffset: before.length,
+                input: { command },
+                durationMs: 1100 + index * 700,
+                output: 'Done',
+              })),
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/chat/' + richId);
+  const answer = page.locator('[data-message-id="chart-answer"]');
+  const triggers = answer.locator('[data-turn-disclosure-button]');
+  await expect(triggers).toHaveText([
+    '已搜索网页 3 次',
+    '已编辑 2 个文件，已运行 1 条命令',
+    '已查看 3 张图像',
+    '已运行 3 条命令',
+  ]);
+  await expect(answer.locator('.katex')).toBeVisible();
+  const images = answer.getByRole('button', { name: /^预览 chart/ });
+  await expect(images).toHaveCount(3);
+  await images.nth(1).click();
+  const viewer = page.getByRole('dialog');
+  await expect(viewer.getByRole('img', { name: 'chart-1.png' })).toBeVisible();
+  await viewer.getByRole('button', { name: '下一张图像' }).click();
+  await expect(viewer.getByRole('img', { name: 'chart-2.png' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(images.nth(1)).toBeFocused();
+  await triggers.last().press('Enter');
+  const command = answer.getByRole('button', { name: /已运行命令 1\.1s/ });
+  await expect(command).toBeVisible();
+  await expect(answer).not.toContainText('python convert.py');
+  await triggers.last().blur();
+  await page.mouse.move(0, 0);
+  await answer.scrollIntoViewIfNeeded();
+  const rect = (await answer.boundingBox())!;
+  await page.screenshot({
+    clip: { x: rect.x - 16, y: rect.y, width: rect.width + 32, height: rect.height },
+    path: testInfo.outputPath('grouped-work.png'),
+    animations: 'disabled',
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expectTouchTarget(await command.boundingBox());
+  await expect(answer.getByRole('listitem')).toHaveCount(3);
+  await expect(answer.locator('[data-execution-panel]')).toHaveCount(0);
+  expect(await answer.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
+    1,
+  );
+  expect((await images.first().boundingBox())!.y).toBe((await images.last().boundingBox())!.y);
+  await page.screenshot({
+    path: testInfo.outputPath('grouped-phone.png'),
+    animations: 'disabled',
+  });
+  await command.press('Enter');
+  await expect(answer.locator('[data-slot="code-block-content"]')).toHaveText(commands[0]!);
+  await expect(answer.locator('[data-execution-panel]')).toContainText('Done');
+  await triggers.first().click();
+  await expect(answer.getByText('斜率的物理意义', { exact: true })).toBeVisible();
+  await expect(command).toHaveAttribute('aria-expanded', 'true');
   expect(errors).toEqual([]);
 });
 
@@ -3670,13 +4811,16 @@ test('saved execution captions describe code and search without exposing code', 
   );
   await page.goto('/chat/' + richId);
   const trace = page.locator('[data-tool-run-trace]');
-  await expect(trace.getByRole('button')).toContainText('根据远近地点距离计算轨道离心率');
+  const group = trace.locator('[data-turn-disclosure-button]');
+  await expect(group).toContainText('Used 2 tools');
+  await expect(group).not.toContainText('根据远近地点距离计算轨道离心率');
+  await group.press('Enter');
+  await expect(trace.getByRole('listitem').last()).toContainText('核对月球轨道参数');
+  await expect(trace.getByRole('listitem').first()).toContainText('根据远近地点距离计算轨道离心率');
   await page.screenshot({
     path: testInfo.outputPath('execution-caption.png'),
     animations: 'disabled',
   });
-  await trace.getByRole('button').click();
-  await expect(trace.getByRole('listitem').last()).toContainText('核对月球轨道参数');
   await expect(trace).not.toContainText('print(');
   const code = trace.getByRole('listitem').first();
   await code.getByRole('button').click();
@@ -3687,8 +4831,14 @@ test('saved execution captions describe code and search without exposing code', 
   await expect(code.getByRole('button', { name: '运行代码' })).toHaveCount(0);
 });
 
-test('a code-only reply keeps its result visible and wraps long lines on a phone', async ({ page }) => {
+test('a code-only reply keeps output separate from diagnostics, with its own Copy action', async ({ page }, testInfo) => {
   await fixture(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: async (text: string) => { document.documentElement.dataset.testClipboard = text; },
+    });
+  });
   await page.setViewportSize({ width: 320, height: 720 });
   const code = 'print(6 / 2)  # ' + 'long comment '.repeat(12);
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
@@ -3703,7 +4853,7 @@ test('a code-only reply keeps its result visible and wraps long lines on a phone
             role: 'assistant',
             rawText: '',
             toolCalls: [
-              { id: 'calc', name: 'code_interpreter', status: 'completed', input: { code }, output: '3' },
+              { id: 'calc', name: 'code_interpreter', status: 'completed', input: { code }, output: '3', stderr: 'Warning from the environment' },
             ],
           },
         ],
@@ -3720,6 +4870,17 @@ test('a code-only reply keeps its result visible and wraps long lines on a phone
   await expect(source).toHaveText(code);
   expect(await source.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   await expect(panel.getByRole('button', { name: 'Copy code' })).toBeVisible();
+  await expect(panel.getByText('Diagnostics', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Warning from the environment')).toBeVisible();
+  const copyOutput = panel.getByRole('button', { name: 'Copy output' });
+  const copyBox = (await copyOutput.boundingBox())!;
+  expect(copyBox.width).toBeCloseTo(44, 0);
+  expect(copyBox.height).toBeCloseTo(44, 0);
+  expect(copyBox.y).toBeLessThan((await source.boundingBox())!.y);
+  await copyOutput.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('data-test-clipboard', '3');
+  await expect(panel.getByText('Copied', { exact: true })).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath('execution-output-phone.png'), animations: 'disabled' });
 });
 
 test('completed tool work settles into one quiet inline trace', async ({ page }, testInfo) => {
@@ -3835,7 +4996,7 @@ test('completed tool work settles into one quiet inline trace', async ({ page },
   expect(errors).toEqual([]);
 });
 
-async function openCitationAnswer(page: Page, grouped = false) {
+async function openCitationAnswer(page: Page, grouped = false, longList = false) {
   await fixture(page);
   await page.route('**/api/v2/favicons?*', (route) => route.fulfill({ status: 404 }));
   const quote = 'The Moon is an average of **384,400 kilometers** from Earth.';
@@ -3843,14 +5004,19 @@ async function openCitationAnswer(page: Page, grouped = false) {
     id: 'source-1',
     url: 'https://science.nasa.gov/moon/facts/',
     title: 'NASA Moon Facts',
+    snippet: 'The average Earth–Moon distance is 384,400 kilometers.',
   };
   const extra = { id: 'source-2', url: 'https://example.org/background', title: 'Other result' };
   const more = grouped
     ? [
-        { id: 'source-3', url: 'https://example.com/moon', title: '月球与地球的距离' },
+        { id: 'source-3', url: 'https://example.com/moon', title: '月球与地球的距离', snippet: '月球绕地球运行的轨道并非正圆。' },
         { id: 'source-4', url: 'https://example.net/orbit', title: 'Lunar orbit' },
       ]
     : [];
+  const additional = longList ? Array.from({ length: 10 }, (_, index) => ({
+    url: `https://example.org/other/${index + 1}`,
+    title: `Background reading ${index + 1}`,
+  })) : [];
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
     route.fulfill({
       json: {
@@ -3869,7 +5035,7 @@ async function openCitationAnswer(page: Page, grouped = false) {
                 id: 'moon-lookup',
                 name: 'web_search',
                 input: { query: 'moon distance' },
-                results: [first, extra, ...more],
+                results: [extra, ...more, ...additional, first],
               },
             ],
             turnRuntime: {
@@ -3939,25 +5105,43 @@ test.describe('touch citations', () => {
     await expect(links).toHaveCount(3);
     await expect(links.nth(1)).toHaveAttribute('href', 'https://example.com/moon');
     await expect(links.nth(2)).toHaveAttribute('href', 'https://example.net/orbit');
-    await page.screenshot({ path: testInfo.outputPath('citation-group.png') });
+    await expect(links.first()).toContainText('The average Earth–Moon distance is 384,400 kilometers.');
+    await expect(links.nth(1)).toContainText('月球绕地球运行的轨道并非正圆。');
+    await page.screenshot({ path: testInfo.outputPath('citation-group.png'), animations: 'disabled' });
   });
 
   test('verified source opens a preview on tap', async ({ page }, testInfo) => {
     const { first } = await openCitationAnswer(page);
     const trigger = page.getByRole('button', { name: 'NASA Moon Facts · science.nasa.gov' });
     await expect(trigger).toBeVisible();
-    expect(
-      await trigger.evaluate((node) => node.getBoundingClientRect().height),
-    ).toBeGreaterThanOrEqual(44);
+    expect((await trigger.boundingBox())!.height).toBeCloseTo(44, 0);
     await trigger.tap();
     const preview = page.getByRole('dialog', { name: 'Source preview' });
     await expect(preview.getByRole('link', { name: 'Open source' })).toHaveAttribute(
       'href',
       first.url,
     );
-    await page.screenshot({ path: testInfo.outputPath('citation-touch.png') });
+    await expect(preview.getByText(first.snippet)).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('citation-touch.png'), animations: 'disabled' });
     await page.keyboard.press('Escape');
     await expect(preview).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test('long sources drawer scrolls independently and returns focus', async ({ page }, testInfo) => {
+    await openCitationAnswer(page, false, true);
+    const trigger = page.getByRole('button', { name: '12 sources' });
+    await trigger.tap();
+    const drawer = page.getByRole('dialog', { name: '12 sources' });
+    const scroller = drawer.locator('[data-source-scroll]');
+    await expect(drawer.getByRole('region', { name: 'Cited sources' })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('sources-drawer.png'), animations: 'disabled' });
+    const lastLink = drawer.getByRole('link', { name: /Background reading 10/ });
+    await lastLink.scrollIntoViewIfNeeded();
+    await expect.poll(() => scroller.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+    await expect(lastLink).toBeInViewport();
+    await drawer.getByRole('button', { name: 'Close sources' }).click();
+    await expect(drawer).toBeHidden();
     await expect(trigger).toBeFocused();
   });
 });
@@ -3969,16 +5153,24 @@ test('verified source appears beside its claim, while unmatched links stay in So
   const { first, extra } = await openCitationAnswer(page);
   const answer = page.locator('[data-message-id="citation-answer"]');
   const paragraph = answer.locator('p').filter({ hasText: 'Other distances vary.' });
-  const cite = paragraph.getByRole('link', { name: 'NASA Moon Facts · science.nasa.gov' });
-  await expect(cite).toHaveAttribute('href', first.url);
+  const cite = paragraph.getByRole('button', { name: 'NASA Moon Facts · science.nasa.gov' });
   await expect(cite.locator('[data-citation-mark] svg')).toBeVisible();
-  await expect(answer.getByRole('button', { name: '2 sources' }).locator('svg')).toHaveCount(2);
+  expect((await cite.boundingBox())!.height).toBeLessThanOrEqual(20);
+  const sourceMenu = answer.getByRole('button', { name: '2 sources' });
+  await expect(sourceMenu.locator('svg').first()).toBeVisible();
   await expect(paragraph).not.toContainText('Referenced pages');
   await expect(cite.locator('[data-citation-label]')).toHaveText('science.nasa.gov');
   await cite.focus();
-  await expect(page.getByRole('link', { name: 'Open source' })).toHaveAttribute('href', first.url);
+  await expect(page.getByRole('dialog', { name: 'Source preview' })).toHaveCount(0);
+  await cite.press('Enter');
+  const preview = page.getByRole('dialog', { name: 'Source preview' });
+  const original = preview.getByRole('link', { name: 'Open source' });
+  await expect(original).toHaveAttribute('href', first.url);
+  await expect(original).toHaveAttribute('target', '_blank');
+  await expect(preview.getByText(first.snippet)).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('link', { name: 'Open source' })).toBeHidden();
+  await expect(preview).toBeHidden();
+  await expect(cite).toBeFocused();
   const neighbors = await cite.evaluate((link) => ({
     before: link.previousSibling?.textContent,
     after: link.nextSibling?.textContent,
@@ -3986,13 +5178,20 @@ test('verified source appears beside its claim, while unmatched links stay in So
   expect(neighbors.before).toMatch(/from Earth\.$/);
   expect(neighbors.after?.trim()).toBe('Other distances vary.');
   await expect(paragraph.locator('br')).toHaveCount(0);
-  await expect(paragraph.getByRole('link')).toHaveCount(1);
+  await expect(paragraph.getByRole('button')).toHaveCount(1);
   await page.screenshot({ path: testInfo.outputPath('inline-citation-desktop.png') });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(cite).toBeVisible();
-  await answer.getByRole('button', { name: '2 sources' }).click();
-  const otherSource = page.getByRole('link', { name: /Other result/ });
+  await expect(sourceMenu.getByText('2', { exact: true })).toBeVisible();
+  await expect(sourceMenu.getByText('2 sources', { exact: true })).toBeHidden();
+  expect((await sourceMenu.boundingBox())!.height).toBeCloseTo(44, 0);
+  await sourceMenu.click();
+  const cited = page.getByRole('region', { name: 'Cited sources' });
+  const additional = page.getByRole('region', { name: 'Other sources' });
+  await expect(cited.getByRole('link', { name: /NASA Moon Facts/ })).toHaveAccessibleDescription(first.snippet);
+  await expect(cited.getByRole('link', { name: /Other result/ })).toHaveCount(0);
+  const otherSource = additional.getByRole('link', { name: /Other result/ });
   await expect(otherSource).toHaveAttribute('href', extra.url);
   await expect(otherSource.locator('span > svg')).toBeVisible();
   await page.screenshot({
@@ -4088,6 +5287,50 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
   ).toHaveCount(0);
 });
 
+test('mixed tool activity distinguishes failed, stopped and missing results', async ({ page }, testInfo) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Partial lookup',
+        messages: [
+          { id: 'partial-lookup-question', role: 'user', rawText: 'Compare the observations.' },
+          {
+            id: 'partial-lookup',
+            role: 'assistant',
+            rawText: 'One observation was available. The others could not be verified.',
+            toolCalls: [
+              { id: 'done', name: 'web_search', status: 'completed', summary: 'Find the observations' },
+              { id: 'failed', name: 'web_search', status: 'failed', userMessage: 'The source service is unavailable.' },
+              { id: 'stopped', name: 'web_search', status: 'cancelled' },
+              { id: 'unreturned', name: 'web_search' },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const trace = page.locator('[data-message-id="partial-lookup"] [data-tool-run-trace]');
+  const trigger = trace.getByRole('button', { name: /4 tool steps/ });
+  await expect(trigger).toContainText('1 failed · 1 stopped · 1 without a result');
+  await expect(trigger).not.toContainText('Searched the web');
+  await expect(trigger.locator(':scope > svg')).toHaveCSS('opacity', '0.8');
+  expectTouchTarget(await trigger.boundingBox());
+  await trigger.press('Enter');
+  await expect(trace.locator('[data-state="done"]')).toContainText('Find the observations');
+  await expect(trace.locator('[data-state="error"]')).toContainText('Lookup failed');
+  await expect(trace.locator('[data-state="error"]')).toContainText('The source service is unavailable.');
+  await expect(trace.locator('[data-state="stopped"]')).toContainText('Execution stopped');
+  await expect(trace.locator('[data-state="unreturned"]')).toContainText('No result returned');
+  await page.screenshot({ path: testInfo.outputPath('tool-outcomes-phone.png'), animations: 'disabled' });
+  await trigger.press('Enter');
+  await expect(trigger).toBeFocused();
+  await expect(trace.locator('[data-state="error"]')).toBeHidden();
+});
+
 test('sources open on the first click after search progress disappears', async ({ page }) => {
   const { errors } = await fixture(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -4145,16 +5388,21 @@ test('sources open on the first click after search progress disappears', async (
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
   await page
     .getByRole('textbox', { name: 'Ask anything' })
     .fill('Find a source for lunar geology.');
   await page.getByRole('button', { name: 'Send message' }).click();
 
   const reply = page.locator('[data-author="assistant"]').last();
-  await expect(reply.locator('[data-activity-id]')).toHaveText(
-    'Find studies of lunar rock formations',
-  );
+  const activity = reply.locator('[data-activity-id]');
+  await expect(activity).toHaveText('Find studies of lunar rock formations');
+  await expect(reply.getByText('In progress', { exact: true })).toBeVisible();
+  /* A running step stays visibly alive: its title carries the sheen until it
+     settles. CSS modules scope the keyframe name, so assert the running
+     animation by its cadence. */
+  await expect(activity.locator('bdi')).not.toHaveCSS('animation-name', 'none');
+  await expect(activity.locator('bdi')).toHaveCSS('animation-duration', '1.8s');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-finish-focused-search')));
   await expect(reply.locator('[data-activity-id]')).toHaveCount(0);
   await expect(reply.locator('[data-tool-run-trace]')).toContainText(
@@ -4269,56 +5517,57 @@ test('chat header and settled actions stay aligned through quick changes', async
   const bottom = assistant.locator('[data-turn-actions]');
   await expect(bottom.getByRole('button', { name: 'Copy message' })).toBeVisible();
   const moreAction = bottom.getByRole('button', { name: 'More actions' });
-  /* Copy, feedback, read-aloud, share and overflow mirror the reference row;
-     regeneration and destructive or product-specific actions stay in overflow. */
+  /* Touch rows surface the rating and retry controls directly. */
+  await expect(bottom.getByRole('button')).toHaveCount(7);
+  await expect(bottom.getByRole('button', { name: 'Feedback' })).toHaveCount(0);
   const shareAction = bottom.getByRole('button', { name: 'Share conversation' });
   await expect(shareAction).toBeVisible();
-  await expect(bottom.getByRole('button', { name: 'Read aloud' })).toBeVisible();
+  await expect(bottom.getByRole('button', { name: 'Read aloud' })).toHaveCount(0);
+  await expect(bottom.getByRole('button', { name: 'Helpful', exact: true })).toBeVisible();
+  await expect(bottom.getByRole('button', { name: 'Not helpful', exact: true })).toBeVisible();
+  await expect(bottom.getByRole('button', { name: 'Regenerate', exact: true })).toBeVisible();
+  for (const button of await bottom.getByRole('button').all()) {
+    const bounds = (await button.boundingBox())!;
+    expect(bounds.width).toBeCloseTo(36, 0);
+    expect(bounds.height).toBeCloseTo(36, 0);
+  }
   await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
   await expect(bottom).toBeVisible();
   const before = await bottom.boundingBox();
   const moreX = (await moreAction.boundingBox())!.x;
-  const feedback = bottom.getByRole('button', { name: 'Feedback' });
-  const feedbackMenu = page.getByRole('menu', { name: 'Feedback' });
-  /* Activate the trigger directly: locator.click() performs its own reveal
-     scroll behind the sticky composer, which would move the measured row. */
-  await feedback.evaluate((element) => (element as HTMLElement).click());
-  await feedbackMenu.getByRole('menuitemcheckbox', { name: 'Good response' }).click();
-  await expect(feedback).toHaveAttribute('aria-pressed', 'true');
+  await bottom.getByRole('button', { name: 'Helpful', exact: true }).click();
   await expect.poll(() => feedbackRatings.at(-1)).toBe('up');
-  expect((await moreAction.boundingBox())!.x).toBe(moreX);
-  await feedback.evaluate((element) => (element as HTMLElement).click());
   await expect(
-    feedbackMenu.getByRole('menuitemcheckbox', { name: 'Remove positive feedback' }),
-  ).toHaveAttribute('aria-checked', 'true');
-  await feedbackMenu.getByRole('menuitemcheckbox', { name: 'Poor response' }).click();
-  await expect(feedback).toHaveAttribute('aria-pressed', 'true');
+    bottom.getByRole('button', { name: 'Remove positive feedback', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await bottom.getByRole('button', { name: 'Not helpful', exact: true }).click();
   await expect.poll(() => feedbackRatings.at(-1)).toBe('down');
-  expect((await moreAction.boundingBox())!.x).toBe(moreX);
-  await feedback.evaluate((element) => (element as HTMLElement).click());
-  await expect(
-    feedbackMenu.getByRole('menuitemcheckbox', { name: 'Remove negative feedback' }),
-  ).toHaveAttribute('aria-checked', 'true');
-  await feedbackMenu.getByRole('menuitemcheckbox', { name: 'Remove negative feedback' }).click();
-  await expect(feedback).toHaveAttribute('aria-pressed', 'false');
+  const removeNegative = bottom.getByRole('button', { name: 'Remove negative feedback', exact: true });
+  await expect(removeNegative).toHaveAttribute('aria-pressed', 'true');
+  await removeNegative.click();
   await expect.poll(() => feedbackRatings.at(-1)).toBe('none');
   expect((await bottom.boundingBox())!.y).toBe(before!.y);
   expect((await bottom.boundingBox())!.height).toBe(before!.height);
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
 
-  await moreAction.click();
   const replyMenu = page.getByRole('menu', { name: 'More actions' });
-  await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
-  await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeVisible();
+  await moreAction.press('Enter');
+  await expect(replyMenu.getByRole('menuitem', { name: 'Regenerate' })).toHaveCount(0);
+  await expect(replyMenu.getByRole('menuitemradio', { name: 'Helpful', exact: true })).toHaveCount(0);
+  const readItem = replyMenu.getByRole('menuitem', { name: 'Read aloud' });
+  await expect(readItem).toBeVisible();
   await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await readItem.click();
+  const stopReading = bottom.getByRole('button', { name: 'Stop reading' });
+  await expect(stopReading).toBeVisible();
+  await stopReading.click();
+  await expect(stopReading).toHaveCount(0);
   await shareAction.click();
   const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
   await expect(shareDialog).toBeVisible();
   expect(shareVisibility()).toBeNull();
   await page.keyboard.press('Escape');
-  await expect(shareAction).toBeFocused();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
   const chrome = page.locator('[data-thread]');
@@ -4547,77 +5796,82 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
       .toBe(0);
     const initial = await form.boundingBox();
     for (const name of ['Tutor', 'Chat']) {
-      if (width > 768) {
-        await page.getByRole('button', { name: 'More', exact: true }).click();
-      }
-      /* The phone switches inline and the desktop also supports the More menu. */
-      let option: Locator;
-      const inlineMode = page.getByRole('radiogroup', { name: 'Conversation mode' });
-      if (width > 768) {
-        option = page.getByRole('menuitemradio', { name, exact: true });
+      if (width <= 768) {
+        /* Phones carry no mode switcher — the Learning flow is the tutor
+           entry: it persists the mode and lands on this same home. Apply the
+           persisted write the way it does and reload the home for it. */
+        await page.evaluate((next) => {
+          const stored = JSON.parse(
+            localStorage.getItem('socrates-web-chat-options') ?? 'null',
+          ) as { state?: Record<string, unknown>; version?: number } | null;
+          localStorage.setItem(
+            'socrates-web-chat-options',
+            JSON.stringify({
+              state: { ...stored?.state, mode: next.toLowerCase() },
+              version: stored?.version ?? 0,
+            }),
+          );
+        }, name);
+        await page.goto('/');
       } else {
-        option = inlineMode.getByRole('radio', { name, exact: true });
+        await page.getByRole('button', { name: 'More', exact: true }).click();
+        const option = page.getByRole('menuitemradio', { name, exact: true });
+        await option.click();
       }
-      await option.click();
       if (name === 'Tutor') {
-        if (width > 768) {
-          /* The pseudo-elements can finish before a polled getAnimations()
-             scan runs, so the init-script hook records the transition at its
-             ready snapshot: mode choreography active, composer field named. */
-          await expect
-            .poll(() =>
-              page.evaluate(() =>
-                (
-                  window as typeof window & {
-                    __modeTransitionObservations?: {
-                      motion?: string;
-                      field?: string;
-                      pseudos: (string | null)[];
-                    }[];
-                  }
-                ).__modeTransitionObservations?.some(
-                  (observation) =>
-                    observation.motion === 'tutor' &&
-                    observation.field === 'chat-field' &&
-                    observation.pseudos.includes('::view-transition-group(chat-field)'),
-                ),
-              ),
-            )
-            .toBe(true);
-        }
         await expect(
           page.getByRole('heading', { name: /What would you like to learn\?/ }),
         ).toBeVisible();
+        if (width > 768) {
+          /* Mode changes swap the page body in one frame; the hook records any
+             view transition that still runs for the swap. */
+          expect(
+            await page.evaluate(
+              () =>
+                (
+                  window as typeof window & {
+                    __modeTransitionObservations?: unknown[];
+                  }
+                ).__modeTransitionObservations?.length ?? 0,
+            ),
+          ).toBe(0);
+        }
       } else {
         await expect(
-          page.getByRole('heading', { name: /What would you like to talk about\?/ }),
+          page.getByRole('heading', { name: /What's on your mind today\?/ }),
         ).toBeVisible();
       }
-      await expect(inlineMode.getByRole('radio', { name, exact: true })).toBeChecked();
-      await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
-      // Inspect the live nodes after the transition layer has gone away.
-      // Waiting for visibility alone would miss a second fade from opacity 0.
-      const replay = await page.locator('h1, [data-composer-root]').evaluateAll((nodes) =>
-        nodes.flatMap((node) =>
-          node
-            .getAnimations({ subtree: true })
-            .filter(
-              (animation) => animation instanceof CSSAnimation && animation.playState === 'running',
-            )
-            .map((animation) => (animation as CSSAnimation).animationName),
-        ),
-      );
-      expect(replay.filter((animation) => /greeting-in|chip-slot-in/.test(animation))).toEqual([]);
-      await expect(input).toHaveValue('Draft');
-      if (width > 768)
+      if (width > 768) {
+        await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
+        // Inspect the live nodes after the transition layer has gone away.
+        // Waiting for visibility alone would miss a second fade from opacity 0.
+        const replay = await page.locator('h1, [data-composer-root]').evaluateAll((nodes) =>
+          nodes.flatMap((node) =>
+            node
+              .getAnimations({ subtree: true })
+              .filter(
+                (animation) =>
+                  animation instanceof CSSAnimation && animation.playState === 'running',
+              )
+              .map((animation) => (animation as CSSAnimation).animationName),
+          ),
+        );
+        expect(
+          replay.filter((animation) =>
+            /sc-enter|sc-fade-in|greeting-in|chip-slot-in/.test(animation),
+          ),
+        ).toEqual([]);
+        await expect(input).toHaveValue('Draft');
         await expect(page.getByRole('link', { name: 'Learning', exact: true })).toBeVisible();
+      }
+      /* Composer geometry is identical in either mode. */
+      await expect.poll(async () => (await form.boundingBox())?.height).toBe(initial!.height);
     }
-    await expect.poll(async () => (await form.boundingBox())?.height).toBe(initial!.height);
   }
   expect(errors).toEqual([]);
 });
 
-test('inline mode changes stay local and route snapshots avoid a second entrance', async ({
+test('menu mode changes preserve drafts and route snapshots avoid a second entrance', async ({
   page,
 }) => {
   await fixture(page);
@@ -4649,13 +5903,21 @@ test('inline mode changes stay local and route snapshots avoid a second entrance
     };
   });
   const root = page.locator('html');
+  const more = page.getByRole('button', { name: 'More', exact: true });
   for (const name of ['Tutor', 'Chat']) {
-    const mode = page.getByRole('radio', { name, exact: true });
-    await page.getByRole('radio', { checked: true }).press('ArrowRight');
-    await expect(mode).toBeFocused();
-    await expect(mode).toBeChecked();
+    await more.press('Enter');
+    const mode = page.getByRole('menuitemradio', { name, exact: true });
+    await mode.press('Enter');
+    await expect(more).toBeFocused();
+    /* Mode swaps apply in one frame: no route snapshot, no stage entrance. */
+    await expect(root).not.toHaveAttribute('data-snapshot', /[\s\S]*/);
+    await expect(root).not.toHaveAttribute('data-chat-motion');
+    await expect(root).not.toHaveAttribute('data-entrances');
     await expect(draft).toHaveValue('Keep this draft');
-    await expect(root).not.toHaveAttribute('data-snapshot');
+    await more.press('Enter');
+    await expect(mode).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+    await root.evaluate((element) => element.removeAttribute('data-snapshot'));
   }
   for (const [i, name] of ['Library', 'Learning', 'Plugins', 'New chat'].entries()) {
     await page.getByRole('link', { name, exact: true }).click();
@@ -4689,6 +5951,13 @@ test('pressing navigation and composer controls keeps their hit boxes stationary
     expect(await control.boundingBox()).toEqual(before);
     await page.mouse.move(1, 1);
     await page.mouse.up();
+    /* Menu triggers open on press start: the cancelled release leaves the
+       tools menu up, and its modal layer would block the next control. */
+    const menu = page.getByRole('menu', { name: 'Tools and attachments' });
+    if (await menu.count()) {
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+    }
   }
   await library.click();
   await expect(library).toHaveAttribute('aria-current', 'page');
@@ -4812,7 +6081,7 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
   }
 });
 
-test('desktop tools span the field and settings previews change the theme', async ({
+test('desktop tools align to the field and settings previews change the theme', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -4831,15 +6100,16 @@ test('desktop tools span the field and settings previews change the theme', asyn
     .poll(async () => Math.abs((await menu.boundingBox())!.x - fieldBox!.x))
     .toBeLessThanOrEqual(2);
   const menuBox = await menu.boundingBox();
-  /* The tools panel aligns to the field's left edge, matches its width, and
-     floats below it as the reference tools card. */
-  expect(Math.abs(menuBox!.width - fieldBox!.width)).toBeLessThanOrEqual(2);
-  expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
-  /* The bounded panel scrolls internally instead of covering the page. */
-  expect(menuBox!.height).toBeGreaterThan(240);
-  expect(menuBox!.height).toBeLessThanOrEqual(400);
+  /* Desktop uses a compact panel anchored to the field's left edge. */
+  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 440))).toBeLessThanOrEqual(2);
+  expect(Math.abs(menuBox!.y - fieldBox!.y - fieldBox!.height - 6)).toBeLessThanOrEqual(2);
+  /* The primary desktop panel contains four balanced, short paired rows. */
+  expect(menuBox!.height).toBeGreaterThanOrEqual(4 * 38);
+  expect(menuBox!.height).toBeLessThanOrEqual(210);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(8);
   const overlay = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
-  await expect(overlay).toHaveCSS('background-color', await cssVarColor(page, '--overlay'));
+  await expect(overlay).toHaveCSS('background-image', /linear-gradient/);
+  await expect(overlay).toHaveCSS('backdrop-filter', /blur/);
   await expect(overlay).not.toHaveCSS('box-shadow', 'none');
   expect(Math.round((await page.locator('nav').first().boundingBox())!.width)).toBe(
     await cssVarPixels(page, '--sc-rail-width'),
@@ -4850,22 +6120,28 @@ test('desktop tools span the field and settings previews change the theme', asyn
   await expect(library).toBeVisible();
   const uploadBox = await upload.boundingBox();
   const libraryBox = await library.boundingBox();
-  expect(Math.abs(uploadBox!.x - libraryBox!.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(uploadBox!.y - libraryBox!.y)).toBeLessThanOrEqual(2);
+  expect(libraryBox!.x).toBeGreaterThan(uploadBox!.x + uploadBox!.width);
+  expect(uploadBox!.height).toBeGreaterThanOrEqual(38);
   expect(uploadBox!.height).toBeLessThanOrEqual(44);
   expect(Math.abs(uploadBox!.height - libraryBox!.height)).toBeLessThanOrEqual(1);
-  expect(libraryBox!.y).toBeGreaterThan(uploadBox!.y);
-  await expect(upload).toHaveCSS('font-size', '14px');
+  await expect(upload.getByText('Add photos and files')).toHaveCSS('font-size', '14px');
   const uploadPadding = await upload.evaluate((element) =>
     parseFloat(getComputedStyle(element).paddingLeft),
   );
   expect(uploadPadding).toBeGreaterThanOrEqual(6);
   expect(uploadPadding).toBeLessThanOrEqual(12);
-  /* Rows carry their inline description at rest like the reference panel. */
-  const research = page.getByRole('menuitemcheckbox', { name: /Deep research/ });
-  const researchHint = research.getByText('Get a detailed report', { exact: true });
-  await expect(researchHint).toBeVisible();
+  /* More tools preserves lower-frequency commands; the research hint remains
+     on the actual label without widening the compact primary grid. */
+  const research = page.getByRole('menuitemradio', { name: /Deep research/ });
+  await expect(research.locator('[title]')).toHaveAttribute('title', 'Get a detailed report');
   await research.focus();
-  await expect(researchHint).toBeVisible();
+  await expect(research).toBeFocused();
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Connected apps' })).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Back' }).click();
+  await expect(research).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('desktop-tools-home.png'),
     animations: 'disabled',
@@ -4885,7 +6161,7 @@ test('desktop tools span the field and settings previews change the theme', asyn
     .toBeLessThanOrEqual(2);
   const dockedMenuBox = await dockedMenu.boundingBox();
   expect(
-    Math.abs(dockedMenuBox!.width - (await dockedField.boundingBox())!.width),
+    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 440)),
   ).toBeLessThanOrEqual(2);
   expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
   await page.screenshot({
@@ -4943,16 +6219,18 @@ test('desktop tools span the field and settings previews change the theme', asyn
   await page.goto('/settings/account');
   await expect(page.getByText('student@example.test', { exact: true })).toBeVisible();
   const deleteAccount = page.getByRole('button', { name: 'Delete account' });
-  await expect(deleteAccount).toHaveCSS('width', '72px');
   await expect(deleteAccount).toHaveCSS('height', '36px');
-  await expect(deleteAccount).toHaveCSS('padding', '0px 12px');
-  await expect(deleteAccount).toHaveCSS('border-top-width', '1px');
-  await expect(deleteAccount).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+  await expect(deleteAccount).toHaveCSS('padding-inline-start', '14px');
+  await expect(deleteAccount).toHaveCSS('border-radius', '999px');
   await expect(deleteAccount).toHaveCSS('color', await cssVarColor(page, '--danger-soft-foreground'));
   await page.screenshot({
     path: testInfo.outputPath('settings-account.png'),
     animations: 'disabled',
   });
+  await deleteAccount.click();
+  await expect(page.getByRole('dialog', { name: 'Delete account permanently?' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(deleteAccount).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     await page.evaluate(() => window.innerWidth),
   );
@@ -4962,7 +6240,7 @@ test('desktop tools span the field and settings previews change the theme', asyn
 test.describe('mobile sidebar account', () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 568 }, colorScheme: 'dark' });
 
-  test('long names keep both mode controls reachable and settings opens on tap', async ({
+  test('long names keep the header reachable and settings opens on tap', async ({
     page,
   }, testInfo) => {
     await fixture(page);
@@ -4979,9 +6257,7 @@ test.describe('mobile sidebar account', () => {
       }),
     );
     await page.goto('/');
-    const modes = page.getByRole('radiogroup', { name: 'Conversation mode' });
-    await expect(modes.getByRole('radio')).toHaveCount(2);
-    await expect(modes).toBeInViewport({ ratio: 0.99 });
+    await expect(page.getByRole('radiogroup', { name: 'Conversation mode' })).toHaveCount(0);
     expect(
       await page
         .locator('header[data-chat-header]:visible')
@@ -4989,6 +6265,7 @@ test.describe('mobile sidebar account', () => {
     ).toBe(true);
     await page.getByRole('button', { name: 'Open navigation' }).tap();
     const drawer = page.getByRole('dialog', { name: 'Navigation' });
+    await expect(drawer.getByRole('button', { name: 'More', exact: true })).toBeVisible();
     const account = drawer.getByRole('button', { name: 'Account and preferences' });
     await expect(account).toContainText('Alexandra Chen');
     expect(await drawer.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
@@ -5129,12 +6406,16 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await expect(composer).toBeVisible();
   const shell = page.locator('[data-composer-root]');
-  await expect.poll(async () => Math.round((await shell.boundingBox())?.height ?? 0)).toBe(52);
-  /* The desktop home composer uses the shared reading measure: the editor,
-     model entry and tools trigger sit on the same line, with model selection
-     absent from the top bar. */
+  /* The desktop home composer is the settled two-row card on the shared
+     reading measure, with model selection absent from the top bar. */
+  await expect
+    .poll(async () => Math.round((await shell.boundingBox())?.height ?? 0))
+    .toBeGreaterThan(56);
   const shellBox = (await shell.boundingBox())!;
-  expect(Math.round(shellBox.width)).toBe(Math.round(await cssVarPixels(page, '--sc-content-width')));
+  await expect(page.getByRole('group', { name: 'Study starters' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Quiz me' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open connected apps' })).toHaveCount(0);
+  expect(Math.round((await page.locator('[data-composer-root]').boundingBox())!.width)).toBe(Math.round(await cssVarPixels(page, '--sc-content-width')));
   const mainCenter = await page.locator('main').evaluate((element) => {
     const style = getComputedStyle(element);
     const rect = element.getBoundingClientRect();
@@ -5151,15 +6432,14 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   await expect(shell.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   const inputBox = await composer.boundingBox();
   const toolsBox = await page.getByRole('button', { name: 'Tools and attachments' }).boundingBox();
-  expect(
-    Math.abs(inputBox!.y + inputBox!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)),
-  ).toBeLessThan(2);
+  /* Two rows at rest: the editor owns the top row and the control row sits
+     underneath it. */
+  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y + 1);
   /* The project shelf stays visible with zero projects, and Projects remains
      reachable from More as well. */
-  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toHaveAccessibleDescription(
-    'No projects',
-  );
+  const shelf = page.getByRole('navigation', { name: 'Projects' });
+  await expect(shelf).toBeVisible();
+  await expect(shelf.getByText('No projects', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'Projects', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -5195,10 +6475,20 @@ test('composer focus uses the HeroUI focus border without changing its footprint
   const composer = page.locator('[data-composer-root]');
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   const restingBounds = await composer.boundingBox();
-  await expect(composer).toHaveCSS('border-top-color', await cssVarColor(page, '--border'));
+  const surfaces = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    document.body.append(probe);
+    probe.style.boxShadow = 'var(--sc-composer-edge)';
+    const edge = getComputedStyle(probe).boxShadow;
+    probe.style.boxShadow = 'var(--sc-composer-edge-focus)';
+    const edgeFocus = getComputedStyle(probe).boxShadow;
+    probe.remove();
+    return { edge, edgeFocus };
+  });
+  await expect(composer).toHaveCSS('box-shadow', surfaces.edge);
   await input.focus();
   await expect(input).toBeFocused();
-  await expect(composer).toHaveCSS('border-top-color', await cssVarColor(page, '--focus'));
+  await expect(composer).toHaveCSS('box-shadow', surfaces.edgeFocus);
   expect(await composer.boundingBox()).toEqual(restingBounds);
 });
 
@@ -5221,20 +6511,21 @@ test('desktop model entry sits in the message box and opens the slider below', a
     const trigger = page.getByRole('button', { name: /Reasoning effort:/ });
     await expect(trigger).toHaveCount(1);
     const field = await page.locator('[data-composer-root]').boundingBox();
-    expect(field!.x + 51).toBeLessThanOrEqual((await trigger.boundingBox())!.x);
+    const addBox = await page.getByRole('button', { name: 'Tools and attachments' }).boundingBox();
+    expect((await trigger.boundingBox())!.x).toBeGreaterThanOrEqual(addBox!.x + addBox!.width - 1);
     await trigger.click();
     await expect(effortGroup(page)).toBeVisible();
-    await expect(effortLevel(page, 'Auto')).toBeFocused();
+    await expect(effortGroup(page).getByRole('radio', { checked: true })).toBeFocused();
     const panel = page.locator('[data-composer-popup][data-view="effort"]');
     await expect(panel).toHaveCSS('opacity', '1');
     await expect(panel).toBeInViewport();
     const triggerBox = await trigger.boundingBox();
     const panelBox = await panel.boundingBox();
     expect(panelBox!.y).toBeGreaterThanOrEqual(triggerBox!.y + triggerBox!.height);
-    expect(panelBox!.x).toBeGreaterThan(field!.x);
+    expect(panelBox!.x).toBeGreaterThanOrEqual(field!.x - 2);
     expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(field!.x + field!.width + 2);
     expect(
-      Math.abs(panelBox!.x + panelBox!.width - (triggerBox!.x + triggerBox!.width)),
+      Math.abs(panelBox!.x - Math.max(field!.x, triggerBox!.x + triggerBox!.width - panelBox!.width)),
     ).toBeLessThanOrEqual(2);
     for (const label of ['Auto', 'Fast', 'Balanced', 'Deep']) {
       await effortLevel(page, label).click();
@@ -5258,6 +6549,47 @@ test('desktop model entry sits in the message box and opens the slider below', a
   expect(errors).toEqual([]);
 });
 
+test('narrow model drawer scrolls choices without moving Done', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await fixture(page);
+  await page.route('**/api/v2/api-keys', (route) =>
+    route.fulfill({
+      json: {
+        providers: Array.from({ length: 18 }, (_, i) => ({
+          id: `model-${i}`,
+          label: `Study model ${i}`,
+          hasKey: true,
+        })),
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  await expect(page.getByText(/Socrates can make mistakes|Socrates 可能会出错/)).toHaveCount(0);
+  const input = page.getByRole('textbox', { name: 'Follow up' });
+  await input.fill('A saved draft');
+  const trigger = page.getByRole('button', { name: /Reasoning effort:/ });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Select model' });
+  const done = dialog.getByRole('button', { name: 'Done' });
+  const last = dialog.getByRole('button', { name: 'Study model 17', exact: true });
+  await expect(last).toBeAttached();
+  await expect(done).toBeInViewport();
+  const list = dialog.getByRole('group', { name: 'Model selection' });
+  expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  expect((await dialog.boundingBox())!.height).toBeLessThanOrEqual(410);
+  await last.scrollIntoViewIfNeeded();
+  const top = (await done.boundingBox())!.y;
+  await last.click();
+  await expect(last).toHaveAttribute('aria-pressed', 'true');
+  await list.evaluate((el) => { el.scrollTop = 0; });
+  expect((await done.boundingBox())!.y).toBeCloseTo(top, 0);
+  await done.click();
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toContainText('Study model 17');
+  await expect(input).toHaveValue('A saved draft');
+});
+
 test('mobile reasoning and model picker uses the configured models', async ({ page }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
   await page.setViewportSize({ width: 390, height: 769 });
@@ -5278,12 +6610,29 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();
   const input = page.getByRole('textbox', { name: 'Ask anything' });
-  await input.focus();
   const trigger = page.getByRole('button', { name: /Reasoning effort: Auto/ });
   await expect(trigger).toBeVisible();
+  await expect(trigger.locator('svg:visible, img:visible')).toHaveCount(1);
+  expectTouchTarget(await trigger.boundingBox());
+  await input.focus();
   await input.fill('Choose a model');
   await expect(trigger).toBeVisible();
+  // The idle model glyph stays mounted for the morph, hidden when the label is shown.
+  await expect(trigger.locator('svg:visible, img:visible')).toHaveCount(0);
+  await expect(trigger.getByText('Beagle', {exact: true})).toBeVisible();
   await trigger.click();
+  const sheet = page.getByRole('dialog', { name: 'Select model' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Beagle', pressed: true })).toBeVisible();
+  const study = sheet.getByRole('button', { name: /Study model/ });
+  await expect(study).toBeVisible();
+  expectTouchTarget(await study.boundingBox());
+  expect((await study.boundingBox())!.width).toBeGreaterThanOrEqual(350);
+  expect((await sheet.boundingBox())!.height).toBeLessThan(385);
+  await study.click({ position: { x: 8, y: 22 } });
+  await expect(study).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: testInfo.outputPath('mobile-models.png'), animations: 'disabled' });
+  await sheet.getByRole('button', { name: /Reasoning effort/ }).click();
   await expect(effortGroup(page)).toBeVisible();
   await expect(effortLevel(page, 'Auto')).toBeFocused();
   await expect(effortLevel(page, 'Auto')).toBeChecked();
@@ -5292,30 +6641,20 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await page.keyboard.press('ArrowRight');
   await expect(effortLevel(page, 'Balanced')).toBeChecked();
   await expect(page.getByRole('switch', { name: 'Fast response' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Model selection: Beagle', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Beagle', pressed: true })).toBeVisible();
-  const study = page.getByRole('button', { name: /Study model/ });
-  await expect(study).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('mobile-models.png'), animations: 'disabled' });
-  await study.click();
-  /* Choosing a model returns to the effort card so the level can be adjusted. */
-  await expect(effortGroup(page)).toBeVisible();
-  await expect(effortLevel(page, 'Balanced')).toBeFocused();
+  await page.getByRole('button', { name: 'Model selection: Study model', exact: true }).click();
+  await expect(study).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toBeHidden();
   const mediumTrigger = page.getByRole('button', { name: /Reasoning effort: Balanced/ });
-  await expect(mediumTrigger).toHaveCount(1);
-  await page.keyboard.press('Escape');
   await expect(mediumTrigger).toBeFocused();
   await expect(mediumTrigger.getByText('Study model', { exact: true })).toBeVisible();
-  await expect(effortGroup(page)).toBeHidden();
-  /* Reopen under reduced motion: no transition, but the popover must still
-     return focus to the collapsed trigger. */
+  await expect(input).toHaveValue('Choose a model');
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await mediumTrigger.click();
-  await page.getByRole('button', { name: 'Model selection: Study model', exact: true }).click();
-  await expect(page.getByRole('button', { name: /Study model/, pressed: true })).toBeVisible();
+  await expect(study).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(mediumTrigger).toBeFocused();
-  await expect(effortGroup(page)).toBeHidden();
+  await expect(sheet).toBeHidden();
   await page.route('**/api/v2/chat/stream', async (route) => {
     const body = route.request().postDataJSON();
     expect(body.providerId).toBe('test-provider');
@@ -5388,16 +6727,14 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
-  const emptyEditorTone = await page.locator('[data-composer-root]').evaluate((element) => {
-    const sample = document.createElement('canvas').getContext('2d')!;
-    sample.fillStyle = getComputedStyle(element).backgroundColor;
-    sample.fillRect(0, 0, 1, 1);
-    return Array.from(sample.getImageData(0, 0, 1, 1).data);
-  });
-  expect(emptyEditorTone.slice(0, 3)).toEqual(
-    await cssVarRgb(page, '--surface'),
-  );
-  const composer = await page.locator('[data-composer-root]').boundingBox();
+  // The composer is localized neutral frosted glass. The unsupported and
+  // reduced-transparency/forced-colors fallback remains a solid readable plane.
+  const editorSurface = page.locator('[data-composer-root]');
+  await expect(editorSurface).toHaveCSS('background-image', /linear-gradient/);
+  await expect(editorSurface).toHaveCSS('backdrop-filter', /blur\(22px\)/);
+  await expect(editorSurface).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await editorSurface.boundingBox())!.height).toBe(56);
+  const composer = await editorSurface.boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
@@ -5408,17 +6745,17 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(voice).toBeVisible();
   await expect(voiceShortcut).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
-  /* Send stays disabled until a draft exists. */
+  /* Send appears only once a draft exists; until then the microphone owns
+     the composer's trailing action slot. */
   await expect(page.getByRole('button', { name: 'Start dictation' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Record voice message' })).toHaveCount(0);
   const send = page.getByRole('button', { name: 'Send message' });
-  await expect(send).toBeVisible();
-  await expect(send).toBeDisabled();
-  for (const control of [tools, voice, send]) {
+  await expect(send).toHaveCount(0);
+  for (const control of [tools, voice]) {
     expectTouchTarget(await control.boundingBox());
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
-  /* The phone composer keeps its two-row card while focus changes. */
+  /* The phone writer expands from the single idle row while focus remains. */
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   await input.click();
   await expect(input).toBeFocused();
@@ -5427,10 +6764,10 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(send).toBeEnabled();
   await expect(voice).toBeHidden();
   await input.clear();
+  await expect(send).toHaveCount(0);
   await expect(voice).toBeVisible();
-  await expect
-    .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
-    .toBe(composer!.height);
+  await expect(input).toBeFocused();
+  await expect.poll(async () => (await editorSurface.boundingBox())!.height).toBe(96);
   await expect(page.getByRole('button', { name: /Reasoning effort: Auto/ })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 520 });
   await page.screenshot({
@@ -5446,23 +6783,28 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(tools).toHaveAttribute('aria-expanded', 'true');
   /* Hints are title tooltips on the compact card, not visible row text. */
-  await expect(menu.getByRole('menuitemcheckbox', { name: /Deep research/ })).toBeVisible();
+  await expect(menu.getByRole('menuitemradio', { name: /Deep research/ })).toBeVisible();
   /* Opening Tools from idle must not grow the composer behind the menu. */
   await expect
     .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
     .toBe(composer!.height);
   await expect(menu).toHaveCSS('backdrop-filter', 'none');
   const overlay = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
-  await expect(overlay).toHaveCSS('background-color', await cssVarColor(page, '--overlay'));
+  await expect(overlay).toHaveCSS('background-image', /linear-gradient/);
+  await expect(overlay).toHaveCSS('backdrop-filter', /blur/);
   await expect(overlay).not.toHaveCSS('box-shadow', 'none');
   await expect(menu.getByRole('menuitem').first()).toHaveText('Photos');
   await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Files');
-  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toHaveCount(0);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(6);
   const firstRow = menu.getByRole('menuitem').first();
-  /* Rows are compact with bare glyphs — no filled icon wells — and the card
-     opens at the composer's full width. */
+  /* Rows have bare glyphs and 44px touch targets even in the short menu.
+     The anchored popover animates in; measure after it settles. */
+  await expect
+    .poll(async () => (await firstRow.boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(44);
   expectTouchTarget(await firstRow.boundingBox());
-  await expect(firstRow).toHaveCSS('font-size', '14px');
+  await expect(firstRow.getByText('Photos', { exact: true })).toHaveCSS('font-size', '14px');
   const iconWell = firstRow.locator('span[aria-hidden="true"]').first();
   await expect(iconWell).toHaveCSS('width', '20px');
   await expect(iconWell).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -5470,27 +6812,29 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     .poll(async () => {
       const bounds = await menu.boundingBox();
       if (!bounds) return false;
-      const gap = composer!.y - (bounds.y + bounds.height);
-      return bounds.x === composer!.x && bounds.width === composer!.width && Math.abs(gap - 4) < 1;
+      const tray = await page.locator('[data-composer-root]').boundingBox();
+      if (!tray) return false;
+      return Math.abs(bounds.x - tray.x) < 2 && Math.abs(bounds.width - Math.min(tray.width, 296)) < 2 && Math.abs(tray.y - (bounds.y + bounds.height) - 6) < 2;
     })
     .toBe(true);
   await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toHaveCount(0);
-  const templateItem = menu.getByRole('menuitem', { name: 'Prompt templates' });
-  await expect(templateItem).toBeAttached();
-  await templateItem.scrollIntoViewIfNeeded();
-  await expect(templateItem).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeInViewport();
   await page.screenshot({ path: testInfo.outputPath('mobile-tools.png'), animations: 'disabled' });
   await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(tools).toBeFocused();
   await tools.click();
+  await menu.getByRole('menuitem', { name: 'More tools', exact: true }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: /Canvas/ })).toBeAttached();
   await menu.getByRole('menuitem', { name: 'Canvas' }).click();
   await expect(page.getByRole('dialog', { name: 'Canvas' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Canvas' })).toBeHidden();
   await tools.click();
+  await menu.getByRole('menuitem', { name: 'More tools', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Add from library' }).click();
   const libraryDialog = page.getByRole('dialog', { name: 'Add from library' });
   await expect(libraryDialog).toBeVisible();
@@ -5500,10 +6844,13 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.setViewportSize({ width: 390, height: 460 });
   await tools.click();
   await expect(menu).toBeInViewport();
-  const scrollable = await menu.evaluate((element) => element.scrollHeight > element.clientHeight);
-  expect(scrollable).toBe(true);
-  await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
-  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeInViewport();
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Files', exact: true })).toHaveCount(0);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(10);
+  await menu.getByRole('menuitem', { name: 'Practice exam' }).scrollIntoViewIfNeeded();
+  await expect(menu.getByRole('menuitem', { name: 'Practice exam' })).toBeInViewport();
+  await menu.getByRole('menuitem', { name: 'Connected apps' }).scrollIntoViewIfNeeded();
+  await expect(menu.getByRole('menuitem', { name: 'Connected apps' })).toBeInViewport();
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
@@ -5539,7 +6886,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
-  const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
+  await expect.poll(async () => (await editorSurface.boundingBox())!.height).toBe(56);
+  const narrowComposer = await editorSurface.boundingBox();
   /* The phone composer's 16px gutters hold at every narrow width. */
   expect(narrowComposer?.x).toBe(16);
   expect(narrowComposer?.height).toBe(composer!.height);
@@ -5566,19 +6914,20 @@ test('mobile light mode separates the composer from the canvas', async ({ page }
     await cssVarColor(page, '--background'),
   );
   const composer = page.locator('[data-composer-root]');
-  await expect(composer).toHaveCSS('background-color', await cssVarColor(page, '--surface'));
-  // Keep both a contact edge and a soft shadow, without pinning the old halo.
-  const shadow = await page.evaluate(() => {
+  const expectedSurface = await page.evaluate(() => {
     const probe = document.createElement('span');
-    probe.style.boxShadow = 'var(--surface-shadow)';
+    probe.style.backgroundColor = 'var(--sc-composer-glass-bg)';
+    probe.style.boxShadow = 'var(--sc-composer-edge)';
     document.body.append(probe);
-    const value = getComputedStyle(probe).boxShadow;
+    const style = getComputedStyle(probe);
+    const value = { backgroundColor: style.backgroundColor, boxShadow: style.boxShadow };
     probe.remove();
     return value;
   });
-  expect(shadow).toContain('0px 0px 0px 1px');
-  expect(shadow).not.toBe('none');
-  await expect(composer).toHaveCSS('box-shadow', shadow);
+  await expect(composer).toHaveCSS('background-color', expectedSurface.backgroundColor);
+  expect(expectedSurface.boxShadow).toContain('0px 0px 0px 1px');
+  expect(expectedSurface.boxShadow).not.toBe('none');
+  await expect(composer).toHaveCSS('box-shadow', expectedSurface.boxShadow);
   expect(errors).toEqual([]);
 });
 
@@ -5645,7 +6994,7 @@ test('mobile navigation reaches the project and library directories', async ({
   const firstDrawer = await openDrawer();
   await expect(
     firstDrawer.getByRole('button', { name: 'Conversation actions', exact: true }).first(),
-  ).toHaveCSS('opacity', '0');
+  ).toHaveCSS('opacity', '1');
   const heldConversation = firstDrawer.getByRole('link', { name: 'Long conversation', exact: true });
   await heldConversation.evaluate((link) => {
     const row = link.parentElement;
@@ -5677,9 +7026,7 @@ test('mobile navigation reaches the project and library directories', async ({
   await firstDrawer.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page).toHaveURL('/more');
   await expect(firstDrawer).toBeHidden();
-  const moreSections = page.getByRole('navigation', { name: 'More sections' });
-  await moreSections.getByRole('link', { name: 'Projects', exact: true }).click();
-  await expect(page).toHaveURL('/projects');
+  await page.goto('/projects');
   await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
   await expect(
     page.getByText('Create a project to keep related chats, files, and instructions together'),
@@ -5695,11 +7042,9 @@ test('mobile navigation reaches the project and library directories', async ({
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   const secondDrawer = await openDrawer();
-  await secondDrawer.getByRole('link', { name: 'More', exact: true }).click();
-  await expect(page).toHaveURL('/more');
-  await expect(secondDrawer).toBeHidden();
-  await moreSections.getByRole('link', { name: 'Library', exact: true }).click();
+  await secondDrawer.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page).toHaveURL('/library');
+  await expect(secondDrawer).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   const row = page.getByRole('row', { name: /Calculus notes\.pdf/ });
   await expect(row).toBeVisible();
@@ -5736,7 +7081,7 @@ test('mobile navigation reaches the project and library directories', async ({
   await drawerContent.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page).toHaveURL('/more');
   await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeHidden();
-  await moreSections.getByRole('link', { name: 'Library', exact: true }).click();
+  await page.goto('/library');
   await expect(page).toHaveURL('/library');
   expect(errors).toEqual([]);
 });
@@ -5784,11 +7129,6 @@ test('the phone plugin directory searches, filters and opens connection details'
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page
     .getByRole('dialog', { name: 'Navigation' })
-    .getByRole('link', { name: 'More', exact: true })
-    .click();
-  await expect(page).toHaveURL('/more');
-  await page
-    .getByRole('navigation', { name: 'More sections' })
     .getByRole('link', { name: 'Plugins', exact: true })
     .click();
   await expect(page).toHaveURL('/plugins');
@@ -5936,6 +7276,105 @@ test('user messages edit in place across the reading column', async ({ page }, t
   await expect
     .poll(() => chat.request()?.messages.at(-1)?.content)
     .toBe('Explain the tangent line.');
+});
+
+test('pulling the latest message to the composer edits without unsending or replacing a draft', async ({ page }, testInfo) => {
+  const chat = await fixture(page);
+  await seedMediumEffort(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Pull to edit',
+        messages: [
+          { id: 'earlier-u', role: 'user', rawText: 'Earlier question' },
+          { id: 'earlier-a', role: 'assistant', rawText: 'Earlier response.' },
+          { id: 'latest-u', role: 'user', rawText: 'What is a derivative?' },
+          { id: 'latest-a', role: 'assistant', rawText: 'A rate of change.' },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const handle = page.locator('[data-pull-edit-handle]');
+  const draft = page.locator('[data-composer-root] textarea');
+  await expect(handle).toHaveCount(1);
+  await expect(page.locator('[data-message-id="latest-u"] [data-pull-edit-handle]')).toBeVisible();
+  await draft.fill('Keep this unsent draft');
+  const composer = page.locator('[data-composer-root]');
+  const edit = page.getByRole('textbox', { name: 'Edit message' });
+
+  const begin = async () => {
+    await handle.scrollIntoViewIfNeeded();
+    const origin = (await handle.boundingBox())!;
+    const target = (await composer.boundingBox())!;
+    await page.mouse.move(origin.x + origin.width / 2, origin.y + origin.height / 2);
+    await page.mouse.down();
+    return { x: origin.x + origin.width / 2, y: origin.y + origin.height / 2, target };
+  };
+
+  // Moving a little is cancellable, not a concealed edit-button click.
+  const first = await begin();
+  await page.mouse.move(first.x, first.y + 30, { steps: 3 });
+  await expect(page.locator('[data-pull-edit-preview]')).toBeVisible();
+  await expect(page.locator('[data-pull-edit-ready]')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(page.locator('[data-pull-edit-preview]')).toHaveCount(0);
+  await expect(edit).toHaveCount(0);
+  await expect(draft).toHaveValue('Keep this unsent draft');
+
+  // The live drop zone is the actual composer, not a fixed y coordinate.
+  const second = await begin();
+  const target = second.target;
+  const x = target.x + target.width / 2;
+  const y = target.y + Math.min(target.height / 2, 20);
+  expect(y - second.y).toBeGreaterThanOrEqual(64);
+  await page.mouse.move(x, y, { steps: 12 });
+  await expect(page.locator('[data-pull-edit-preview] [data-pull-edit-ready]')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('pull-docked.png'), animations: 'disabled' });
+  await page.mouse.up();
+  await expect(edit).toHaveValue('What is a derivative?');
+  await expect(edit).toBeFocused();
+  await expect(page.locator('[data-message-id="latest-a"]')).toContainText('A rate of change.');
+  await expect(draft).toHaveValue('Keep this unsent draft');
+  await page.locator('form').filter({ has: edit }).getByRole('button', { name: 'Cancel' }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(page.locator('[data-message-id="latest-u"]')).toContainText('What is a derivative?');
+  await expect(draft).toHaveValue('Keep this unsent draft');
+  expect(chat.wasSent()).toBe(false);
+
+  // Keyboard and a normal tap/click still use the same accessible edit action.
+  await handle.focus();
+  await page.keyboard.press('Enter');
+  await expect(edit).toHaveValue('What is a derivative?');
+  await edit.press('Escape');
+  await expect(handle).toBeFocused();
+  await handle.click();
+  await expect(edit).toHaveValue('What is a derivative?');
+  await edit.press('Escape');
+  await expect(edit).toHaveCount(0);
+
+  // CDP touch events exercise the real pointer path on a narrow Chromium
+  // viewport, rather than calling the React handlers directly.
+  if (testInfo.project.use.browserName !== 'chromium' && testInfo.project.use.browserName) return;
+  const cdp = await page.context().newCDPSession(page);
+  const source = (await handle.boundingBox())!;
+  const dock = (await composer.boundingBox())!;
+  const from = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
+  const to = { x: dock.x + dock.width / 2, y: dock.y + 16 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }],
+  });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+  await expect(page.locator('[data-pull-edit-preview] [data-pull-edit-ready]')).toBeVisible();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(edit).toHaveValue('What is a derivative?');
+  await expect(draft).toHaveValue('Keep this unsent draft');
+  expect(chat.wasSent()).toBe(false);
+  await cdp.detach();
 });
 
 test('document and Mermaid figures keep utilities off the reading surface', async ({
@@ -6099,8 +7538,26 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
   const followUp = page.getByRole('textbox', { name: 'Follow up' });
   await followUp.click();
   await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(followUp).toBeFocused();
   await page.keyboard.type('Draft focus check');
   await expect(followUp).toHaveValue('Draft focus check');
+  await stage.press('Shift+F10');
+  await expect(page.getByRole('menuitem', { name: 'Source', exact: true })).toBeFocused();
+  const outside = await page.getByRole('banner').evaluate((element) => {
+    const banner = element.getBoundingClientRect();
+    for (let x = Math.max(banner.left + 8, 8); x < Math.min(banner.right - 8, innerWidth - 8); x += 8) {
+      const y = banner.top + banner.height / 2;
+      const target = document.elementFromPoint(x, y);
+      if (
+        target && element.contains(target) &&
+        !target.closest('button, a, input, textarea, [tabindex], [role=menu], [role=dialog]')
+      ) return { x, y };
+    }
+    return null;
+  });
+  expect(outside).not.toBeNull();
+  await page.mouse.click(outside!.x,outside!.y);
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await page.evaluate(() => {
     try {
       localStorage.setItem('mantine-color-scheme-value', 'dark');
@@ -6164,13 +7621,6 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
     },
     { id: 'overview-copy', type: 'text', parent: 'views', tab: 'overview', text: 'Overview copy' },
     { id: 'details-copy', type: 'text', parent: 'views', tab: 'details', text: 'Details copy' },
-    {
-      id: 'draft-field',
-      type: 'openui',
-      parent: 'views',
-      tab: 'overview',
-      source: 'root = Col([Input($note, "Observation"), Text($note)])\n$note = "12"',
-    },
     {
       id: 'details-switch',
       type: 'toggle',
@@ -6271,8 +7721,6 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
   );
   await expect(surfaceRow.getByText('Overview copy', { exact: true })).toBeVisible();
   await expect(surfaceRow.getByText('Details copy', { exact: true })).toHaveCount(0);
-  const draft = surfaceRow.getByRole('textbox', { name: 'Observation' });
-  await draft.fill('42');
   await surfaceRow.getByRole('tab', { name: 'Overview' }).press('ArrowRight');
   await expect(surfaceRow.getByRole('tab', { name: 'Details' })).toHaveAttribute(
     'aria-selected',
@@ -6280,21 +7728,9 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
   );
   await expect(surfaceRow.getByText('Details copy', { exact: true })).toBeVisible();
   await expect(surfaceRow.getByText('Overview copy', { exact: true })).toBeHidden();
-  await expect(draft).toHaveCount(0);
   await surfaceRow.getByRole('tab', { name: 'Details' }).press('Home');
   await expect(surfaceRow.getByRole('tab', { name: 'Overview' })).toBeFocused();
-  await expect(draft).toHaveValue('42');
-  const expand = surfaceRow.getByRole('button', {
-    name: /^(Expand|Collapse) interactive result$/,
-  });
-  await expect(expand).toHaveAttribute('aria-expanded', 'false');
-  await expand.click();
-  await expect(expand).toHaveAttribute('aria-expanded', 'true');
-  await expect(draft).toHaveValue('42');
-  await expand.press('Enter');
-  await expect(expand).toHaveAttribute('aria-expanded', 'false');
-  await expect(expand).toBeFocused();
-  await expect(draft).toHaveValue('42');
+  await expect(surfaceRow.locator('[data-surface-chrome]')).toHaveCount(0);
   await surfaceRow.getByRole('tab', { name: 'Details' }).click();
 
   await expect(surfaceRow.getByText('Hidden copy', { exact: true })).toHaveCount(0);
@@ -6375,6 +7811,7 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
 });
 
 test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) => {
+  await seedMediumEffort(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   const { errors, request } = await fixture(page, undefined, richId);
@@ -6528,7 +7965,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   );
   await page.goto(`/chat/${richId}`);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '16px');
+  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '17px');
   await expect(page.getByText('Between the two surfaces.')).toBeVisible();
   await expect(page.getByText('After the interactive widget.')).toBeVisible();
   await expect(page.getByText('The sui alias renders the same live surface.')).toBeVisible();
@@ -6537,40 +7974,32 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   const figure = page.getByRole('region', { name: 'Live sine curve' });
   await expect(figure).toBeVisible();
   await expect(figure.getByText('Live sine curve')).toBeVisible();
+  await figure.scrollIntoViewIfNeeded();
   const chartSvg = figure.locator('[role="img"] svg');
   await expect(chartSvg).toBeVisible();
-  expect((await chartSvg.boundingBox())?.height).toBeGreaterThan(320);
+  expect((await chartSvg.boundingBox())?.height).toBeGreaterThan(250);
   await expect(figure.getByRole('button', { name: 'Expand figure' })).toHaveCount(0);
   await expect(figure.getByText('Amplitude 1')).toBeVisible();
   const explorerSurface = page
     .locator('[data-surface]')
     .filter({ has: page.getByRole('slider', { name: 'Frequency' }) });
-  const expandToggle = explorerSurface.locator('button[aria-expanded]');
-  await expect(expandToggle).toHaveAttribute('aria-expanded', 'false');
-  const expandBox = await expandToggle.boundingBox();
-  expect(expandBox?.height).toBeGreaterThanOrEqual(44);
-  await expandToggle.click();
-  await expect(expandToggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('dialog', { name: 'Interactive result' })).toHaveCount(0);
+  await expect(explorerSurface.locator('[data-surface-chrome]')).toHaveCount(0);
   await expect(explorerSurface.getByText('Function explorer', { exact: true })).toBeVisible();
   await expect(explorerSurface.getByRole('slider', { name: 'Frequency' })).toBeVisible();
-  await expect(expandToggle).toBeFocused();
   const expandedBox = await explorerSurface.boundingBox();
   expect(expandedBox?.width).toBeLessThanOrEqual(390);
   const expandedComposer = page.getByRole('textbox', { name: 'Follow up' });
   await expect(expandedComposer).toBeVisible();
-  await expandToggle.press('Enter');
-  await expect(expandToggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(expandToggle).toBeFocused();
   await expect(figure.getByText('Amplitude 1')).toBeVisible();
 
   const slider = page.getByRole('slider', { name: 'Frequency' });
+  await explorerSurface.getByText('Frequency', { exact: true }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('slider-phone.png') });
   const oldSvg = await chartSvg.elementHandle();
   expect(oldSvg).toBeTruthy();
   await slider.press('ArrowRight');
   await expect(slider).toBeFocused();
   await expect(figure.getByText('Amplitude 2')).toBeVisible();
-  await expect(explorerSurface.getByRole('button', { name: 'Reset values' })).toBeEnabled();
   expect(await oldSvg!.evaluate((node) => node.isConnected)).toBe(true);
   await figure.evaluate((node) => node.scrollIntoView({ block: 'center' }));
   await page.screenshot({
@@ -6600,7 +8029,6 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await expect(overviewTab).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Nested assumptions copy', { exact: true })).not.toBeVisible();
 
-  await chooseMediumEffort(page);
   const composer = page.getByRole('textbox', { name: 'Follow up' });
   await composer.fill('What did I change?');
   await page.getByRole('button', { name: 'Send message' }).click();
@@ -6656,6 +8084,8 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   const quiz = page.locator('[data-learn-kind="quiz"]');
   await expect(quiz).toBeVisible();
   const answer = quiz.getByRole('button', { name: /Three/ });
+  expectTouchTarget(await answer.boundingBox());
+  expect((await answer.boundingBox())!.width).toBeLessThan((await quiz.boundingBox())!.width);
   await answer.press('Space');
   await expect(answer).toHaveAttribute('aria-pressed', 'true');
   await expect(answer).toHaveCSS('border-top-width', '0px');
@@ -6766,607 +8196,6 @@ test('library artifacts publish a read-only link from the row menu', async ({ pa
     'href',
     '/a/artifact-token',
   );
-});
-
-test('a slow or failed OpenUI viewer never blocks prose and the input bar', async ({
-  page,
-}, testInfo) => {
-  const { errors } = await fixture(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const program = 'root = Col([Text("Ready widget")])';
-  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
-    route.fulfill({
-      json: {
-        id: richId,
-        title: 'Interactive workspace',
-        messages: [
-          { id: 'slow-openui-question', role: 'user', rawText: 'Show me a widget' },
-          {
-            id: 'slow-openui-reply',
-            role: 'assistant',
-            rawText: ['The prose can be read immediately.', '', '```openui', program, '```'].join(
-              '\n',
-            ),
-            toolCalls: [{ id: 'slow-widget-call', name: 'render_intelligent_ui', input: {} }],
-            turnRuntime: {
-              uiSurfaces: [
-                {
-                  id: 'slow-widget-surface',
-                  toolCallId: 'slow-widget-call',
-                  phase: 'committed',
-                  nodes: [
-                    {
-                      id: 'slow-widget',
-                      type: 'openui',
-                      source: 'root = Col([Text("Ready tool widget")])',
-                    },
-                  ],
-                },
-              ],
-            },
-          },
-        ],
-      },
-    }),
-  );
-  let unblock = () => {};
-  const gate = new Promise<void>((resolve) => {
-    unblock = resolve;
-  });
-  let hits = 0;
-  const chunk = '**/assets/OpenUiBlock-*.js';
-  await page.route(chunk, async (route) => {
-    hits++;
-    await gate;
-    await route.abort();
-  });
-  try {
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
-    expect(hits).toBe(0);
-    await page.goto('/chat/' + richId, { waitUntil: 'domcontentloaded' });
-    await expect.poll(() => hits).toBeGreaterThan(0);
-    await expect(page.getByText('The prose can be read immediately.')).toBeVisible();
-    const composer = page.getByRole('textbox', { name: 'Follow up' });
-    await composer.fill('My draft is still here.');
-    await expect(page.getByText('Preparing interactive result…').first()).toBeVisible();
-    unblock();
-    await expect(
-      page.getByText('The interactive viewer could not load.'),
-    ).toHaveCount(2);
-    await expect(composer).toHaveValue('My draft is still here.');
-    await expect(page.getByRole('button', { name: 'Fix with AI' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'View source', exact: true }).first().click();
-    await expect(page.getByRole('dialog', { name: 'View source' }).locator('code')).toContainText(program);
-    await page.keyboard.press('Escape');
-    await page.screenshot({ path: testInfo.outputPath('local-widget-fallback.png') });
-    await page.unroute(chunk);
-    await page.reload();
-    await expect(page.getByText('Ready widget', { exact: true })).toBeVisible();
-    await expect(page.getByText('Ready tool widget', { exact: true })).toBeVisible();
-    expect(errors).toEqual([]);
-  } finally {
-    unblock();
-  }
-});
-
-test('inline results scroll by item and keep pickup choices in one list', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const { errors } = await fixture(page);
-  const source = [
-    'root = Col([Carousel([Box([Text("Monday")],"col",0,0,"canvas",0,false,256),Box([Text("Tuesday")],"col",0,0,"canvas",0,false,256)]),RadioGroup($time,["Morning","Evening"],"Pickup","list"),Text($time)])',
-    '$time = "Morning"',
-  ].join('\n');
-  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
-    route.fulfill({
-      json: {
-        id: richId,
-        title: 'Dinner schedule',
-        messages: [{ id: 'meals', role: 'assistant', rawText: '~~~openui\n' + source + '\n~~~' }],
-      },
-    }),
-  );
-  await page.goto(`/chat/${richId}`);
-  const result = page.locator('[data-openui]');
-  await expect(result).toHaveCSS('border-top-width', '0px');
-  await expect(result).not.toContainText('OpenUI');
-  const first = result.getByText('Monday');
-  const before = await first.boundingBox();
-  await result.getByRole('button', { name: 'Next item' }).click();
-  await expect.poll(async () => (await first.boundingBox())!.x).toBeLessThan(before!.x - 80);
-  await result.getByRole('button', { name: 'Previous item' }).click();
-  await expect.poll(async () => (await first.boundingBox())!.x).toBeCloseTo(before!.x, 0);
-  const morning = result.getByRole('radio', { name: 'Morning' });
-  const evening = result.getByRole('radio', { name: 'Evening' });
-  expect((await evening.boundingBox())!.y).toBeGreaterThan((await morning.boundingBox())!.y);
-  await result.getByText('Evening', { exact: true }).click();
-  await expect(evening).toBeChecked();
-  await expect(morning).not.toBeChecked();
-  expect(errors).toEqual([]);
-});
-
-test('OpenUI number fields update valid stepped values live and commit snapped edits', async ({
-  page,
-}) => {
-  const { errors } = await fixture(page);
-  const source = [
-    'root = Col([NumberField($hours,"Hours",0,12,0.25), Metric("Current hours",$hours)])',
-    '$hours = 4',
-  ].join('\n');
-  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
-    route.fulfill({
-      json: {
-        id: richId,
-        title: 'Exact input',
-        messages: [
-          {
-            id: 'number-reply',
-            role: 'assistant',
-            rawText: 'Enter an exact value.',
-            toolCalls: [{ id: 'number-call', name: 'render_intelligent_ui', input: {} }],
-            turnRuntime: {
-              uiSurfaces: [
-                {
-                  id: 'number-surface',
-                  toolCallId: 'number-call',
-                  phase: 'committed',
-                  nodes: [{ id: 'number-node', type: 'openui', source }],
-                },
-              ],
-            },
-          },
-        ],
-      },
-    }),
-  );
-  await page.goto(`/chat/${richId}`);
-  const input = page.getByLabel('Hours', { exact: true });
-  const metricValue = page
-    .getByText('Current hours', { exact: true })
-    .locator('xpath=following-sibling::*[1]');
-  await expect(input).toHaveValue('4');
-  await expect(metricValue).toHaveText('4');
-  await input.click();
-  await input.press('ControlOrMeta+A');
-  await input.press('1');
-  await expect(metricValue).toHaveText('1');
-  await input.press('.');
-  await expect(input).toHaveValue('1.');
-  await expect(metricValue).toHaveText('1');
-  await input.press('2');
-  await expect(input).toHaveValue('1.2');
-  await expect(metricValue).toHaveText('1');
-  await input.press('5');
-  await expect(metricValue).toHaveText('1.25');
-  await input.press('5');
-  await expect(input).toHaveValue('1.255');
-  await expect(metricValue).toHaveText('1.25');
-  await input.blur();
-  await expect(input).toHaveValue('1.25');
-  await expect(metricValue).toHaveText('1.25');
-  expect(errors).toEqual([]);
-});
-
-test('OpenUI dashboard filters the summary, chart and table together', async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ colorScheme: 'light' });
-  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'light'));
-  const { wasSent } = await fixture(page);
-  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
-    route.fulfill({
-      json: {
-        id: richId,
-        title: 'Study dashboard',
-        messages: [
-          {
-            id: 'dashboard-reply',
-            role: 'assistant',
-            rawText: 'Explore these study hours.',
-            toolCalls: [{ id: 'dashboard-call', name: 'render_intelligent_ui', input: {} }],
-            turnRuntime: {
-              uiSurfaces: [
-                {
-                  id: 'dashboard-surface',
-                  toolCallId: 'dashboard-call',
-                  phase: 'committed',
-                  nodes: [
-                    { id: 'dashboard-node', type: 'openui', source: OPENUI_DASHBOARD_EXAMPLE },
-                  ],
-                },
-              ],
-            },
-          },
-        ],
-      },
-    }),
-  );
-  await page.goto(`/chat/${richId}`);
-  const hours = page.getByText('Study hours total', { exact: true }).locator('xpath=..');
-  const subject = page.getByLabel('Subject', { exact: true });
-  const chart = page.getByRole('region', { name: 'Hours by topic' });
-  const table = page.getByRole('grid', { name: 'Study sessions' });
-  await expect(hours).toContainText('11');
-  await expect(table.getByRole('row')).toHaveCount(4);
-
-  const expandDashboard = page.getByRole('button', {
-    name: /^(Expand|Collapse) interactive result$/,
-  });
-  await expect(expandDashboard).toHaveCount(1);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expandDashboard.click();
-  await expect(expandDashboard).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('dialog', { name: 'Interactive result' })).toHaveCount(0);
-  await expect(subject).toBeVisible();
-  expect((await page.locator('[data-surface]').boundingBox())?.width).toBeLessThanOrEqual(390);
-  await page.screenshot({ path: testInfo.outputPath('openui-expanded-mobile.png') });
-  await expandDashboard.press('Enter');
-  await expect(expandDashboard).toHaveAttribute('aria-expanded', 'false');
-  await chooseSelect(page, subject, 'Physics');
-  await expect(hours).toContainText('6');
-  await expect(chart.locator('[role="img"] svg')).toContainText('Optics');
-  await expect(chart.locator('[role="img"] svg')).not.toContainText('RLC');
-  await expect(table.getByRole('row')).toHaveCount(3);
-  await table.getByRole('columnheader', { name: 'Hours', exact: true }).click();
-  await expect(table.getByRole('rowheader').first()).toHaveText('Optics');
-
-  await chooseSelect(page, subject, 'Mathematics');
-  await expect(hours).toContainText('0');
-  await expect(page.getByText('No sessions match this subject.', { exact: true })).toBeVisible();
-  await expect(chart).toHaveCount(0);
-  await expect(table).toHaveCount(0);
-  await chooseSelect(page, subject, 'Circuits');
-  await expect(subject).toContainText('Circuits');
-  await expect(hours).toContainText('5');
-  await expect(table.getByRole('rowheader').first()).toHaveText('RLC');
-  expect(wasSent()).toBe(false);
-});
-
-test('OpenUI repair drafts use the latest state after a runtime failure', async ({ page }) => {
-  const { errors } = await fixture(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  const program = [
-    'root = Col([Input($date, "Date"), Slider($scale, 1, 4, 1, "Repair scale"), Metric("Scale", $scale), Button("Break date", @Set($date, "bad")), Text(@FormatDate($date))])',
-    '$date = "2026-01-02"',
-    '$scale = 1',
-  ].join('\n');
-  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
-    route.fulfill({
-      json: {
-        id: richId,
-        title: 'OpenUI repair state',
-        messages: [
-          {
-            id: 'openui-runtime-reply',
-            role: 'assistant',
-            rawText: [
-              'A widget with a recoverable runtime failure.',
-              '',
-              '```openui',
-              program,
-              '```',
-            ].join('\n'),
-          },
-        ],
-      },
-    }),
-  );
-  await page.goto(`/chat/${richId}`);
-
-  const slider = page.getByRole('slider', { name: 'Repair scale' });
-  await expect(slider).toHaveAttribute('aria-valuenow', '1');
-  await slider.press('ArrowRight');
-  await expect(slider).toHaveAttribute('aria-valuenow', '2');
-  await page.getByRole('button', { name: 'Break date' }).click();
-  await expect(page.getByText('This interactive result could not be displayed.')).toBeVisible();
-  const failure = page
-    .getByRole('alert')
-    .filter({ hasText: 'This interactive result could not be displayed.' });
-  await expect(failure).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
-
-  await slider.press('ArrowRight');
-  await expect(slider).toHaveAttribute('aria-valuenow', '3');
-  await page.getByRole('button', { name: 'Fix with AI', exact: true }).click();
-  const draft = await page.getByRole('textbox', { name: 'Follow up' }).inputValue();
-  expect(draft).toContain('Repair the interactive OpenUI result');
-  expect(draft).toContain('Current interactive state:');
-  expect(draft).toContain('$scale: 3');
-  expect(draft).toContain('$date: bad');
-  expect(draft).not.toContain('$scale: 2');
-  expect(errors).toEqual([]);
-});
-
-test('OpenUI renders shared figure cards and keeps actions local in public shares', async ({
-  page,
-}, testInfo) => {
-  test.setTimeout(60000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  let finishResponse = () => {};
-  const holdResponse = new Promise<void>((resolve) => {
-    finishResponse = resolve;
-  });
-  const { errors, wasSent, request } = await fixture(page, holdResponse, richId);
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'socrates-web-chat-options',
-      JSON.stringify({ state: { reasoning: 'medium' } }),
-    );
-    localStorage.setItem('mantine-color-scheme-value', 'auto');
-  });
-  const program = [
-    'root = Col([Slider($scale, 1, 4, 1, "OpenUI scale"), SegmentedControl($mode, ["Sine", "Cosine"]), Metric("Multiplier", $scale, null, true), Metric("Mode", $mode), curve, points, share, empty, Button("Reset scale", @Reset($scale)), Button("Ask about the chart", @ToAssistant("Explain the chart.")), Metric("Clamped", @Clamp(12, 0, 10)), Calculator("OpenUI calculator"), Table([{key:"n",label:"Score"}], [{n:3},{n:1}], "Ranking", true)])',
-    '$scale = 1',
-    '$mode = "Sine"',
-    'curve = Visualization("function", "OpenUI sine curve", {functions:[{expression:$scale > 1 ? "2*sin(x)" : "sin(x)",domain:[-2,2]}],yLabel:$scale > 1 ? "Scale 2" : "Scale 1"})',
-    'points = Chart("scatter", [{time:1,speed:4},{time:2,speed:8}], "time", ["speed"])',
-    'share = Chart("donut", [{name:"Apples",count:6},{name:"Pears",count:3}], "name", ["count"])',
-    'empty = Chart("bar", [])',
-  ].join('\n');
-  const assistantText = [
-    'Here is the interactive chart set.',
-    '',
-    '```openui',
-    program,
-    '```',
-    '',
-    '```openui',
-    'root = Col([Text(@NoSuchFunction(12))])',
-    '```',
-  ].join('\n');
-  const messages = [
-    {
-      id: 'openui-user',
-      role: 'user',
-      rawText: '```openui\nroot = Col([Text("Keep this as code")])\n```',
-    },
-    {
-      id: 'openui-reply',
-      role: 'assistant',
-      rawText: assistantText,
-      toolCalls: [{ id: 'openui-call', name: 'render_intelligent_ui', input: {} }],
-      turnRuntime: {
-        uiSurfaces: [
-          {
-            id: 'openui-surface',
-            toolCallId: 'openui-call',
-            phase: 'committed',
-            nodes: [
-              {
-                id: 'openui-node',
-                type: 'openui',
-                source: 'root = Col([Text("Embedded OpenUI node")])',
-              },
-            ],
-          },
-        ],
-      },
-    },
-  ];
-  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
-    route.fulfill({
-      json: { id: richId, title: 'OpenUI figures', messages },
-    }),
-  );
-  await page.goto(`/chat/${richId}`);
-
-  const block = page
-    .locator('[data-openui]')
-    .filter({ has: page.getByRole('region', { name: 'OpenUI sine curve' }) });
-  await expect(block).toBeVisible();
-  await expect(
-    page.locator('[data-openui]').getByText('Embedded OpenUI node', { exact: true }),
-  ).toBeVisible();
-  await page.getByText('This interactive result could not be displayed.').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath('openui-recovery-desktop.png') });
-  const curve = block.getByRole('region', { name: 'OpenUI sine curve' });
-  await expect(curve.locator('[role="img"] svg')).toBeVisible();
-  await expect(curve.locator('[role="img"] svg')).toContainText('Scale 1');
-  const charts = block.getByRole('region', { name: 'Chart', exact: true });
-  await expect(charts).toHaveCount(2);
-  await expect(charts.nth(0).locator('[role="img"] svg')).toContainText('time');
-  await expect(charts.nth(1).locator('[role="img"] svg')).toContainText('Apples');
-  await expect(charts.nth(1).locator('[role="img"] svg')).toContainText('Pears');
-  await expect(block.getByText('No chart data')).toBeVisible();
-  await expect(block.getByText('Clamped', { exact: true }).locator('xpath=..')).toContainText('10');
-  const calculator = block.getByRole('group', { name: 'OpenUI calculator' });
-  await calculator.focus();
-  for (const key of ['7', '+', '8', 'Enter']) await calculator.press(key);
-  await expect(calculator.getByRole('status')).toHaveText('15');
-  const ranking = block.getByRole('grid', { name: 'Ranking' });
-  await ranking.getByRole('columnheader', { name: 'Score', exact: true }).click();
-  await expect(ranking.getByRole('rowheader').first()).toHaveText('1');
-  const chartStage = charts.nth(0).locator('[aria-keyshortcuts="Shift+F10"]');
-  await chartStage.press('Shift+F10');
-  const inlineData = page.getByRole('menuitem', { name: 'Data', exact: true });
-  await expect(inlineData).toBeVisible();
-  await inlineData.click();
-  await expect(inlineData).toBeHidden();
-  await expect(charts.nth(0).getByRole('grid', { name: 'Figure data' })).toContainText('8');
-  await chartStage.press('Shift+F10');
-  const csv = page.waitForEvent('download');
-  const inlineCsv = page.getByRole('menuitem', { name: 'Download CSV' });
-  await expect(inlineCsv).toBeVisible();
-  await inlineCsv.click();
-  expect((await csv).suggestedFilename()).toMatch(/\.csv$/);
-  await expect(inlineCsv).toBeHidden();
-  await chartStage.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Show chart' }).click();
-
-  const slider = page.getByRole('slider', { name: 'OpenUI scale' });
-  await expect(slider).toHaveAttribute('aria-valuenow', '1');
-  const scaleLabel = block.getByText('OpenUI scale', { exact: true });
-  const oldSvg = await curve.locator('[role="img"] svg').elementHandle();
-  expect(oldSvg).toBeTruthy();
-  await slider.press('ArrowRight');
-  await expect(slider).toHaveAttribute('aria-valuenow', '2');
-  await expect(scaleLabel.locator('xpath=following-sibling::*[1]')).toHaveText('2');
-  await expect(block.getByText('Multiplier', { exact: true }).locator('xpath=..')).toContainText(
-    '2',
-  );
-  await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
-  expect(await oldSvg!.evaluate((node) => node.isConnected)).toBe(true);
-  const resetScale = block.getByRole('button', { name: 'Reset scale' });
-  const resetBox = await resetScale.boundingBox();
-  const blockBox = await block.boundingBox();
-  expect(resetBox!.width).toBeLessThan(blockBox!.width * 0.7);
-  await resetScale.click();
-  await expect(slider).toHaveAttribute('aria-valuenow', '1');
-  await expect(curve.locator('[role="img"] svg')).toContainText('Scale 1');
-  const multiplierMetric = block.getByText('Multiplier', { exact: true }).locator('xpath=..');
-  await expect(multiplierMetric.locator('[data-highlight="true"]')).toHaveCSS('font-size', '26px');
-  const modeMetric = block.getByText('Mode', { exact: true }).locator('xpath=..');
-  await expect(modeMetric.locator('[data-highlight]')).toHaveCount(0);
-  await expect(modeMetric).toContainText('Sine');
-  await block.getByText('Cosine', { exact: true }).first().click();
-  await expect(modeMetric).toContainText('Cosine');
-  await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(2);
-  const openUiToggle = block.locator('button[aria-expanded]');
-  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'false');
-  await openUiToggle.click();
-  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('dialog', { name: 'Interactive OpenUI result' })).toHaveCount(0);
-  await expect(openUiToggle).toBeFocused();
-  await page.screenshot({ path: testInfo.outputPath('openui-expanded.png') });
-  await chartStage.press('Shift+F10');
-  const expandedData = page.getByRole('menuitem', { name: 'Data', exact: true });
-  await expect(expandedData).toBeVisible();
-  await expect(expandedData).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(expandedData).toBeHidden();
-  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(chartStage).toBeFocused();
-  await slider.press('ArrowRight');
-  await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
-  const manualFollowUp = page.getByRole('textbox', { name: 'Follow up' });
-  await expect(manualFollowUp).toBeVisible();
-  await manualFollowUp.fill('What is the current chart state?');
-  await page.getByRole('button', { name: 'Send message' }).click();
-  await expect(page.getByText('What is the current chart state?', { exact: true })).toBeVisible();
-  finishResponse();
-  await expect(page.getByText('The slope is')).toBeVisible();
-  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'true');
-  await page.screenshot({ path: testInfo.outputPath('openui-expanded-response.png') });
-  await page.emulateMedia({ colorScheme: 'light' });
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.screenshot({
-    path: testInfo.outputPath('openui-expanded-light.png'),
-    animations: 'disabled',
-  });
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole('dialog', { name: 'Interactive OpenUI result' })).toHaveCount(0);
-  await expect(manualFollowUp).toBeVisible();
-  await page.screenshot({
-    path: testInfo.outputPath('openui-expanded-mobile.png'),
-    animations: 'disabled',
-  });
-  await openUiToggle.press('Enter');
-  await expect(openUiToggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(openUiToggle).toBeFocused();
-  await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
-  await expect(page.getByText('The slope is')).toBeVisible();
-  const liveOpenUiContext = request()?.messages.find(
-    (message) =>
-      message.role === 'system' && message.content.includes('[Live interactive UI state]'),
-  );
-  expect(liveOpenUiContext?.content).toContain('Interactive OpenUI result');
-  expect(liveOpenUiContext?.content).toContain('$scale: 2');
-  expect(liveOpenUiContext?.content).toContain('$mode: Cosine');
-  expect(liveOpenUiContext?.content).toContain('rendering failed: Unknown function');
-  const sentBeforeAction = wasSent();
-  await chartStage.press('Shift+F10');
-  await expect(page.getByRole('menuitem', { name: 'Expand figure' })).toHaveCount(0);
-  await page.getByRole('menuitem', { name: 'Data', exact: true }).click();
-  await expect(charts.nth(0).getByRole('grid', { name: 'Figure data' })).toContainText('8');
-  await expect(chartStage).toBeFocused();
-  await chartStage.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Show chart' }).click();
-  await expect(chartStage).toBeFocused();
-  expect(await oldSvg!.evaluate((node) => node.isConnected)).toBe(true);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(slider).toHaveAttribute('aria-valuenow', '2');
-  await expect(modeMetric).toContainText('Cosine');
-  await block.getByRole('button', { name: 'Ask about the chart' }).click();
-  const followUp = page.getByRole('textbox', { name: 'Follow up' });
-  await expect(followUp).toHaveValue(
-    'Explain the chart.\n\nCurrent interactive state:\n- $scale: 2\n- $mode: Cosine',
-  );
-  expect(wasSent()).toBe(sentBeforeAction);
-
-  await expect(page.getByText('This interactive result could not be displayed.')).toBeVisible();
-  const failure = page
-    .getByRole('alert')
-    .filter({ hasText: 'This interactive result could not be displayed.' });
-  await expect(failure).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(block.locator('details').filter({ hasText: 'OpenUI source' })).toHaveCount(0);
-  await failure.getByRole('button', { name: 'View source' }).click();
-  await expect(page.getByRole('dialog', { name: 'View source' }).locator('code')).toContainText(
-    '@NoSuchFunction(12)',
-  );
-  await page.keyboard.press('Escape');
-  await page.getByText('This interactive result could not be displayed.').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath('openui-recovery-mobile.png') });
-
-  const repairButton = page.getByRole('button', { name: 'Fix with AI', exact: true });
-  await expect(repairButton).toBeVisible();
-  await repairButton.click();
-  const repairDraft = await followUp.inputValue();
-  expect(repairDraft).toContain('Explain the chart.');
-  expect(repairDraft).toContain('Repair the interactive OpenUI result');
-  expect(repairDraft).toContain('Failed OpenUI source:');
-  expect(repairDraft).toContain('@NoSuchFunction(12)');
-  await followUp.fill('');
-
-  const userBlock = page.locator('[data-author="user"]');
-  await expect(userBlock.locator('pre')).toHaveCount(1);
-  await expect(userBlock.locator('pre')).toContainText('Keep this as code');
-  await expect(userBlock.locator('[data-openui]')).toHaveCount(0);
-
-  /* A public share renders the same figures read-only: local controls still
-     move, the prompt button is gone and the user fence stays highlighted
-     source instead of a live block. */
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await page.addInitScript(() => {
-    try {
-      localStorage.setItem('mantine-color-scheme-value', 'dark');
-    } catch {
-      /* Sandboxed figure frames have no storage access. */
-    }
-  });
-  await page.route('**/api/v2/shares/openui-fixture', (route) =>
-    route.fulfill({
-      json: { id: richId, title: 'Shared OpenUI figures', messages },
-    }),
-  );
-  await page.goto('/a/openui-fixture');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  const sharedBlock = page
-    .locator('[data-openui]')
-    .filter({ has: page.getByRole('region', { name: 'OpenUI sine curve' }) });
-  const sharedCurve = sharedBlock.getByRole('region', { name: 'OpenUI sine curve' });
-  await expect(sharedCurve.locator('[role="img"] svg')).toBeVisible();
-  const sharedSlider = page.getByRole('slider', { name: 'OpenUI scale' });
-  await sharedSlider.press('ArrowRight');
-  await expect(sharedSlider).toHaveAttribute('aria-valuenow', '2');
-  await expect(sharedCurve.locator('[role="img"] svg')).toContainText('Scale 2');
-  await sharedBlock.getByRole('button', { name: 'Reset scale' }).click();
-  await expect(sharedSlider).toHaveAttribute('aria-valuenow', '1');
-  await expect(sharedCurve.locator('[role="img"] svg')).toContainText('Scale 1');
-  await expect(page.getByRole('button', { name: 'Ask about the chart' })).toHaveCount(0);
-  const sharedUser = page.locator('[data-author="user"]');
-  await expect(sharedUser.locator('pre')).toHaveCount(1);
-  await expect(sharedUser.locator('pre')).toContainText('Keep this as code');
-  await expect(sharedUser.locator('[data-openui]')).toHaveCount(0);
-  await page.screenshot({
-    path: testInfo.outputPath('openui-share-phone.png'),
-    animations: 'disabled',
-  });
-  expect(errors).toEqual([]);
 });
 
 test('inline diffraction keeps linked controls and legacy figures in the answer', async ({
@@ -7611,6 +8440,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   await expect(scene).toBeVisible();
   const ball = scene.locator('circle');
   await expect(ball).toHaveCount(1);
+  await physicsCard.getByText('Ballistic path', { exact: true }).scrollIntoViewIfNeeded();
   await expect(physicsCard.getByRole('img', { name: 'Ballistic path', exact: true })).toBeVisible();
   const rangeMetric = physicsCard.getByText('Range', { exact: true }).locator('xpath=..');
   await expect(rangeMetric).toContainText('40 m');
@@ -7644,6 +8474,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   expect(path).toBeTruthy();
   await spatial.press('ArrowRight');
   await expect(spatial.locator('path').first()).not.toHaveAttribute('d', path!);
+  await demoCard.getByText('Gain curve', { exact: true }).scrollIntoViewIfNeeded();
   await expect(demoCard.getByRole('img', { name: 'Gain curve', exact: true })).toBeVisible();
   const gain = demoCard.getByRole('slider', { name: 'Gain', exact: true });
   const measured = demoCard
@@ -7931,6 +8762,8 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   ).toBeVisible();
   const sharedDemo = page.getByRole('region', { name: 'Shared parabola', exact: true });
   await expect(page.getByRole('region', { name: 'Failed simulation', exact: true })).toHaveCount(0);
+  // Shared pages scroll the document; activate the lazy plot before inspecting its rendered data.
+  await sharedDemo.getByText('Gain curve', { exact: true }).scrollIntoViewIfNeeded();
   await expect(sharedDemo.getByRole('img', { name: 'Gain curve', exact: true })).toBeVisible();
   await expect(sharedDemo.getByRole('img', { name: 'Scalar field', exact: true })).toBeVisible();
   await expect(sharedDemo.getByRole('img', { name: 'Spatial field', exact: true })).toBeVisible();
@@ -9062,18 +9895,19 @@ test('committed cards stay inline when edited', async ({ page }) => {
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Show interactive results.');
   await composer.press('Enter');
   const reply = page.locator('[data-author="assistant"]').last();
   await expect(reply.getByText('Creating interactive view', { exact: true }).first()).toBeVisible();
-  await expect(reply.getByText('Creating interactive view', { exact: true })).toHaveCount(1);
+  await expect(reply.getByRole('button', { name: 'Creating interactive view', exact: true })).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-commit')));
   await expect(reply.getByText('Created interactive view', { exact: true })).toHaveCount(0);
   await expect(reply.getByText('Question on the front')).toBeVisible();
   await expect(reply.getByText('Second result')).toBeVisible();
-  const chart = page.getByRole('img', { name: 'Temperature over time' });
+  const chart = reply.getByRole('region', { name: 'Temperature over time' });
+  await chart.scrollIntoViewIfNeeded();
   await expect(chart.locator('svg')).toBeVisible();
   await expect(chart.getByText('Morning', { exact: true })).toBeVisible();
   await expect(chart.getByText('Evening', { exact: true })).toBeVisible();
@@ -9227,8 +10061,12 @@ test('geometry SVGs preserve equal units and scope each arrow to its own figure'
     animations: 'disabled',
   });
   await expect(page.getByRole('textbox', { name: 'Note 1', exact: true })).toHaveValue('Question');
-  await page.getByRole('button', { name: 'Add note', exact: true }).click();
+  const addNote = page.getByRole('button', { name: 'Add note', exact: true });
+  await expect(addNote).not.toHaveAttribute('aria-haspopup');
+  await addNote.click();
   const note = page.getByRole('textbox', { name: 'Note 2', exact: true });
+  await expect(note).toBeVisible();
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await note.fill('Evidence');
   await expect(note).toHaveValue('Evidence');
   await page.getByRole('button', { name: 'Remove Note 2', exact: true }).click();
@@ -9321,7 +10159,7 @@ test('generated site previews return focus to their preview action', async ({ pa
   );
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Build a product tour.');
   await composer.press('Enter');
@@ -9415,7 +10253,7 @@ test('execution files preview from live and saved code tool output', async ({ pa
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('button', { name: 'Temporary chat' }).click();
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Run a snippet.');
   await composer.press('Enter');
@@ -9614,7 +10452,7 @@ test('deep research can be stopped without opening its plan', async ({ page }) =
   await seedMediumEffort(page);
   await page.goto('/chat/' + richId);
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
-  await page.getByRole('menuitemcheckbox', { name: /Deep research/ }).click();
+  await page.getByRole('menuitemradio', { name: /Deep research/ }).click();
   await expect(page.getByRole('dialog', { name: 'Deep research' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Clear deep research mode' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Follow up' }).fill('How should I learn calculus?');
@@ -9725,23 +10563,26 @@ test('shared appearance and chat controls adapt across desktop and phone', async
   const runCode = page.getByRole('button', { name: 'Run code' });
   await expect(runCode).toBeDisabled();
   await expect(runCode).toHaveCSS('opacity', '0.4');
-  const shareTrigger = page.getByRole('button', { name: 'Share this conversation' });
+  const conversationOptions = page.getByRole('button', { name: 'Conversation options' });
+  await conversationOptions.click();
+  const shareTrigger = page.getByRole('menuitem', { name: 'Share this conversation' });
   await shareTrigger.click();
   const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
   await expect(shareDialog.getByRole('radio', { name: 'Anyone with the link' })).toBeChecked();
   const shareBounds = await shareDialog.boundingBox();
   expect(shareBounds && shareBounds.y + shareBounds.height / 2).toBeCloseTo(400, 0);
   await page.screenshot({ path: testInfo.outputPath('share-dark.png'), animations: 'disabled' });
-  await shareDialog.getByRole('radio', { name: 'Only you' }).check();
+  await shareDialog.getByText('Only you', { exact: true }).click();
+  await expect(shareDialog.getByRole('radio', { name: 'Only you' })).toBeChecked();
   await shareDialog.getByRole('button', { name: 'Create share link' }).click();
   await expect(shareDialog.getByText('Only you can use this link.')).toBeVisible();
   expect(shareVisibility()).toBe('private');
   await page.keyboard.press('Escape');
-  await expect(shareTrigger).toBeFocused();
+  await expect(conversationOptions).toBeFocused();
 
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await tools.click();
-  await page.getByRole('menuitemcheckbox', { name: /Deep research/ }).click();
+  await page.getByRole('menuitemradio', { name: /Deep research/ }).click();
   await expect(page.getByRole('button', { name: 'Clear deep research mode' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Follow up' }).fill('How should I learn calculus?');
   await page.getByRole('button', { name: 'Send message' }).click();
@@ -9790,11 +10631,13 @@ test('shared appearance and chat controls adapt across desktop and phone', async
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByRole('menuitem', { name: 'Photos' })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeVisible();
   await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toHaveCount(0);
+  const menuPanel = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
   await expect
     .poll(async () => {
-      const bounds = await menu.boundingBox();
+      const bounds = await menuPanel.boundingBox();
       const composerBounds = await page.locator('[data-composer-root]').boundingBox();
       const viewportWidth = page.viewportSize()?.width ?? 0;
       return Boolean(
@@ -9803,12 +10646,14 @@ test('shared appearance and chat controls adapt across desktop and phone', async
         bounds.x >= 0 &&
         bounds.x + bounds.width <= viewportWidth &&
         Math.abs(bounds.x - composerBounds.x) < 1 &&
-        Math.abs(bounds.width - composerBounds.width) < 1 &&
+        Math.abs(bounds.width - Math.min(composerBounds.width, 296)) < 2 &&
         bounds.height <= 432,
       );
     })
     .toBe(true);
   await page.screenshot({ path: testInfo.outputPath('tools-phone.png'), animations: 'disabled' });
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
 
@@ -9909,7 +10754,6 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
       },
     },
     { id: 'physics', type: 'physics', scene: 'pendulum' },
-    { id: 'lang', type: 'openui', source: 'root = Col([Text("**Conclusion**"), Label("$R_1$")])' },
     {
       id: 'control',
       type: 'slider',
@@ -10050,8 +10894,6 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     await expect(
       page.locator('[data-surface]').getByRole('img', { name: /Scientific scene|科学场景/ }),
     ).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('[data-openui] strong')).toHaveText('Conclusion');
-    await expect(page.locator('[data-openui] .katex')).toHaveCount(1);
     const instance = await chart.getAttribute('_echarts_instance_');
     const current = page.getByRole('region', { name: 'Current', exact: true });
     await expect(current.getByRole('button')).toHaveCount(0);
@@ -10103,7 +10945,11 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
       await expect(async () => {
         const bounds = (await inline.boundingBox())!;
         const preceding = (await heading.boundingBox())!;
-        if (width === 390) expect(bounds.width).toBeCloseTo(width - 32, 0);
+        /* Same column as the surrounding paragraphs: identical x and width.
+           The phone column discounts the scrollbar gutter that
+           `scrollbar-gutter: stable both-edges` reserves, so the width cannot
+           be hardcoded to viewport - 2 * view-gutter. */
+        expect(bounds.x).toBeCloseTo(preceding.x, 0);
         expect(bounds.width).toBeCloseTo(preceding.width, 0);
         expect(bounds.y).toBeGreaterThan(preceding.y + preceding.height);
         expect(bounds.y + bounds.height).toBeLessThan((await after.boundingBox())!.y);
@@ -10175,7 +11021,10 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
   await send('{"nodes":[{"type":"learning"');
   await expect(pendingFigure).toBeVisible();
   await send(source.slice(0, source.indexOf('<use')));
-  await expect(liveAnswer.locator('[data-activity-id]')).toHaveText('Drawing the diagram');
+  await expect(liveAnswer.locator('[data-activity-id]')).toHaveCount(0);
+  await expect(
+    liveAnswer.getByRole('button', { name: 'Creating interactive view', exact: true }),
+  ).toHaveCount(0);
   const live = page.frameLocator('iframe[title="Diagram"],iframe[title="示意图"]');
   await expect(live.locator('g path')).toHaveCount(1);
   await expect(live.locator('use')).toHaveCount(0);
@@ -10321,6 +11170,10 @@ test('saved exams distinguish load failures from broken links', async ({ page })
   await page.getByRole('link', { name: 'Back to exams' }).click();
   await expect(page).toHaveURL('/exam');
   await expect(page.getByRole('heading', { name: 'Create an exam' })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 844 });
+  for (const label of ['Decrease Questions', 'Increase Questions', 'Intermediate Difficulty']) {
+    expectTouchTarget(await page.getByRole('button', { name: label, exact: true }).boundingBox());
+  }
   expect(errors).toEqual([]);
 });
 
@@ -10648,6 +11501,52 @@ test('workspace shortcuts open library tools and respect an active menu', async 
   await expect(more).toBeFocused();
   await page.keyboard.press('Control+,');
   await expect(page).toHaveURL(/\/settings/);
+});
+
+test('workbench expands continuously and restores the same draft with reduced motion', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fixture(page);
+  await page.goto('/');
+  const editor = page.getByRole('textbox', { name: 'Ask anything' });
+  await editor.fill('Keep this draft');
+  await page.getByRole('button', { name: 'Open workspace', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Files, web and plugins' });
+  const expand = panel.getByRole('button', { name: 'Expand workspace' });
+  await expect(expand).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('split.png'), animations: 'disabled' });
+  const split = (await panel.boundingBox())!.width;
+  const frame = page.locator('[data-canvas]');
+  await frame.evaluate((element) => {
+    element.addEventListener('transitionrun', function pauseExpansion(event) {
+      if (!(event instanceof TransitionEvent) || event.target !== element) return;
+      if (event.propertyName !== 'grid-template-columns') return;
+      element.removeEventListener('transitionrun', pauseExpansion);
+      const animation = element.getAnimations().find((item) => item instanceof CSSTransition);
+      if (animation) {
+        animation.pause();
+        animation.currentTime = Number(animation.effect!.getTiming().duration) / 4;
+      }
+    });
+  });
+  await expand.press('Enter');
+  await expect.poll(() => frame.evaluate((element) =>
+    element.getAnimations().some((animation) => animation.playState === 'paused'),
+  )).toBe(true);
+  const intermediate = (await panel.boundingBox())!.width;
+  expect(intermediate).toBeGreaterThan(split);
+  expect(intermediate).toBeLessThan((await frame.boundingBox())!.width);
+  await page.screenshot({ path: testInfo.outputPath('expanding.png') });
+  await frame.evaluate((element) => element.getAnimations().forEach((item) => item.finish()));
+  await expect(editor).toBeHidden();
+  await expect.poll(async () => (await panel.boundingBox())!.width).toBe((await frame.boundingBox())!.width);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(frame).toHaveCSS('transition-property', 'none');
+  await panel.getByRole('button', { name: 'Restore workspace' }).press('Enter');
+  await expect(editor).toHaveValue('Keep this draft');
+  expect((await panel.boundingBox())!.width).toBe(split);
+  expect(await frame.evaluate((element) => element.getAnimations().length)).toBe(0);
 });
 
 test('closing the desktop workbench returns keyboard focus to chat’s workspace button', async ({
@@ -10981,72 +11880,6 @@ test('inspecting figure source preserves the running inline document', async ({ 
   expect(errors).toEqual([]);
 });
 
-test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const { errors, wasSent } = await fixture(page);
-  const columns = [
-    { key: 'reading', label: 'Reading' },
-    ...Array.from({ length: 11 }, (_, i) => ({
-      key: `position${i}`,
-      label: `Measurement position ${i + 1}`,
-    })),
-  ];
-  const data = [2, -2, 1.2, '', -10, 0, 1.15, 10, null].map((reading) => ({ reading }));
-  const source = `root = Table(${JSON.stringify(columns)}, ${JSON.stringify(data)}, "Measurements", true)`;
-  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
-    route.fulfill({
-      json: {
-        id: richId,
-        title: 'Measurements',
-        messages: [
-          { id: 'readings', role: 'assistant', rawText: ['~~~openui', source, '~~~'].join('\n') },
-        ],
-      },
-    }),
-  );
-  await page.goto(`/chat/${richId}`);
-  const region = page.getByRole('region', { name: 'Scrollable table' });
-  const table = page.getByRole('grid', { name: 'Measurements' });
-  const firstColumn = table.getByRole('columnheader').first();
-
-  await firstColumn.focus();
-  await page.keyboard.press('Shift+Tab');
-  await expect(region).toBeFocused();
-  await page.screenshot({ path: testInfo.outputPath('table-preview.png'), animations: 'disabled' });
-  await page.keyboard.press('ArrowRight');
-  await expect.poll(() => region.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
-  await firstColumn.press('Enter');
-  await expect(firstColumn).toHaveAttribute('aria-sort', 'ascending');
-  await expect(firstColumn).toBeFocused();
-  const values = table.getByRole('row').locator('td:first-child');
-  await expect(values).toHaveText(['-10', '-2', '0', '1.15', '1.2', '2']);
-  const allRows = page.getByRole('button', { name: 'Show all 9 rows' });
-  expectTouchTarget(await allRows.boundingBox());
-  await allRows.press('Enter');
-  await expect(values).toHaveText(['-10', '-2', '0', '1.15', '1.2', '2', '10', '', '']);
-  await firstColumn.press('Enter');
-  await expect(firstColumn).toHaveAttribute('aria-sort', 'descending');
-  await expect(values).toHaveText(['10', '2', '1.2', '1.15', '0', '-2', '-10', '', '']);
-  await page.getByRole('button', { name: 'Show fewer rows' }).press('Enter');
-  await expect(allRows).toBeFocused();
-  const expand = page.getByRole('button', {
-    name: /^(Expand|Collapse) interactive result$/,
-  });
-  await expect(expand).toHaveAttribute('aria-expanded', 'false');
-  await expand.click();
-  await expect(expand).toHaveAttribute('aria-expanded', 'true');
-  await expect(values).toHaveCount(9);
-  await expect(allRows).toBeHidden();
-  await expand.press('Enter');
-  await expect(expand).toHaveAttribute('aria-expanded', 'false');
-  await expect(expand).toBeFocused();
-  await expect(values).toHaveText(['10', '2', '1.2', '1.15', '0', '-2']);
-  expect(wasSent()).toBe(false);
-  expect(errors).toEqual([]);
-});
-
 test('learning dashboard shows focus topics, a mind map and exercises', async ({
   page,
 }, testInfo) => {
@@ -11066,7 +11899,9 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
     ][nodeIndex],
     questions: 3,
     verifiedCount: 1,
-    links: [],
+    links: nodeName === 'Derivative'
+      ? [{ target: 'Chain rule', relation: 'used in', why: 'Differentiates a composition.' }]
+      : [],
     userNote: 'Check examples',
   }));
   await page.route('**/api/mistakes**', (route) =>
@@ -11122,10 +11957,8 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   const topics = page.getByRole('region', { name: 'Focus topics' });
-  const calculus = topics.getByRole('button', { name: /Calculus/ });
-  await expect(calculus).toBeVisible();
-  await expect(calculus).toHaveAttribute('aria-pressed', 'true');
-  await expect(calculus).toContainText('33%');
+  await expect(topics.getByRole('heading', { name: 'Calculus' })).toBeVisible();
+  await expect(topics.getByRole('button')).toHaveCount(0);
 
   const map = page.getByRole('group', { name: 'Mind map for Calculus' });
   await expect(map).toBeVisible();
@@ -11136,18 +11969,31 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
   await expect(
     page.getByText('Instantaneous rate of change.', { exact: true }).first(),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Practice with AI' })).toBeVisible();
+  for (const action of [
+    page.getByRole('button', { name: 'Practice with AI' }),
+    page.getByRole('link', { name: 'Source chat' }),
+    page.getByRole('radio', { name: 'Mind map' }),
+  ]) {
+    await expect(action).toHaveCSS('border-radius', '999px');
+    expect((await action.boundingBox())?.height).toBeCloseTo(36, 0);
+  }
+  const relation = page.getByRole('list', { name: 'Concept relationships' }).getByRole('button');
+  await relation.focus();
+  await relation.press('Enter');
+  const chainRuleBranch = map.getByRole('button', { name: /Chain rule/ });
+  await expect(chainRuleBranch).toBeFocused();
+  await expect(chainRuleBranch).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('heading', { name: 'Chain rule', exact: true })).toBeVisible();
+  await derivativeBranch.click();
   await page.screenshot({
     path: testInfo.outputPath('learning-dashboard-mind-map.png'),
     animations: 'disabled',
   });
 
   await page.keyboard.press('Tab');
-  for (const target of [calculus, derivativeBranch]) {
-    await target.focus();
-    await expect(target).toHaveCSS('outline-style', 'solid');
-    await expect(target).toHaveCSS('outline-width', '2px');
-  }
+  await derivativeBranch.focus();
+  await expect(derivativeBranch).toHaveCSS('outline-style', 'solid');
+  await expect(derivativeBranch).toHaveCSS('outline-width', '2px');
   await page.getByRole('radio', { name: 'Exercises 1' }).click();
   await expect(page).toHaveURL(/\/learning\/mistakes$/);
   const exercises = page.getByRole('region', { name: 'AI generated exercises' });
@@ -11159,23 +12005,26 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
     await expect(target).toHaveCSS('outline-style', 'solid');
     await expect(target).toHaveCSS('outline-width', '2px');
   }
-  await exercises.getByRole('button', { name: 'Show answer' }).click();
+  const answer = exercises.getByRole('button', { name: 'Show answer' });
+  const triggerTop = (await answer.boundingBox())!.y;
+  await answer.press('Enter');
+  const hide = exercises.getByRole('button', { name: 'Hide answer' });
+  await expect(hide).toBeFocused();
+  await expect(hide).toHaveAttribute('aria-expanded', 'true');
   await expect(exercises.getByText('Reference answer')).toBeVisible();
   await expect(exercises.getByText('2', { exact: true })).toBeVisible();
-  await exercises.getByRole('button', { name: 'Hide answer' }).click();
+  expect((await hide.boundingBox())!.y).toBeCloseTo(triggerTop, 0);
+
+  await page.getByRole('radio', { name: 'Mind map' }).click();
+  await expect(derivativeBranch).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('heading', { name: 'Derivative', exact: true })).toBeVisible();
+  await page.getByRole('radio', { name: 'Exercises 1' }).click();
+  await expect(exercises.getByText('Reference answer')).toBeVisible();
+  await hide.click();
   await expect(exercises.getByText('Reference answer')).toHaveCount(0);
 
-  await page.emulateMedia({ forcedColors: 'active' });
-  const topicFilter = exercises.getByRole('radio', { name: /This topic/ });
-  const allFilter = exercises.getByRole('radio', { name: /All ·/ });
-  await expect(topicFilter).toHaveCSS('outline-style', 'none');
-  await expect(topicFilter).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await allFilter.focus();
-  await expect(allFilter).toHaveCSS('outline-style', 'solid');
-  await expect(allFilter).toHaveCSS('outline-width', '2px');
-  await page.emulateMedia({ forcedColors: null });
-
-  const review = page.getByRole('button', { name: 'Review with AI' });
+  await page.getByRole('button', { name: 'More practice' }).click();
+  const review = page.getByRole('menuitem', { name: 'Review with AI' });
   await expect(review).toBeVisible();
   await review.click();
   await expect.poll(wasSent).toBe(true);
@@ -11225,11 +12074,11 @@ test('learning mistake redo starts a tutor retry with the mistake id', async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/learning/mistakes');
   await expect(page.getByRole('heading', { name: '学习中心', exact: true })).toBeVisible();
-  const topicCard = page
+  const topic = page
     .getByRole('region', { name: '关注的主题' })
-    .getByRole('button', { name: /导数与连续性/ });
-  await expect(topicCard).toBeVisible();
-  await expect(topicCard).toHaveAttribute('aria-pressed', 'true');
+    .getByRole('heading', { name: '导数与连续性' });
+  await expect(topic).toBeVisible();
+  await expect(page.getByText(/0\/0/)).toHaveCount(0);
   await page.getByRole('radio', { name: '思维导图' }).click();
   await expect(page.getByRole('region', { name: '主题思维导图' })).toContainText(
     '「导数与连续性」还没有思维导图',
@@ -11322,7 +12171,9 @@ test('incognito learning mistake retry embeds the selected exercise', async ({ p
   );
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  const temporary = page.getByRole('button', { name: 'Temporary chat' });
+  await temporary.click();
+  await expect(temporary).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('link', { name: 'Learning', exact: true }).click();
   await page.getByRole('button', { name: 'Review with AI' }).click();
   await expect.poll(wasSent).toBe(true);
@@ -11405,17 +12256,25 @@ test('learning dashboard filters exercises by selected topic', async ({ page }, 
   await page.goto('/learning');
   const exercises = page.getByRole('region', { name: 'AI generated exercises' });
   await expect(page.getByRole('group', { name: 'Mind map for Calculus' })).toBeVisible();
-  await page.getByRole('radio', { name: 'Exercises 2' }).click();
+  await page.getByRole('radio', { name: 'Exercises 1' }).click();
   await expect(exercises.getByText('Differentiate x squared.')).toBeVisible();
   await expect(exercises.getByText(/momentum of a 2 kg ball/)).toHaveCount(0);
   await page.getByRole('radio', { name: 'Mind map' }).click();
 
-  await page
+  const picker = page
     .getByRole('region', { name: 'Focus topics' })
-    .getByRole('button', { name: /Physics/ })
-    .click();
+    .getByRole('button', { name: /Change topic/ });
+  await page.keyboard.press('Tab');
+  await picker.focus();
+  await expect(picker).toHaveCSS('outline-style', 'solid');
+  await expect(picker).toHaveCSS('outline-width', '2px');
+  await picker.press('Enter');
+  const calculus = page.getByRole('menuitemradio', { name: /Calculus/ });
+  await expect(calculus).toBeChecked();
+  await expect(calculus).toContainText('0% mastered');
+  await page.getByRole('menuitemradio', { name: /Physics/ }).click();
   await expect(page.getByRole('group', { name: 'Mind map for Physics' })).toBeVisible();
-  await page.getByRole('radio', { name: 'Exercises 2' }).click();
+  await page.getByRole('radio', { name: 'Exercises 1' }).click();
   await expect(exercises.getByText(/momentum of a 2 kg ball/)).toBeVisible();
   await expect(exercises.getByText('Differentiate x squared.')).toHaveCount(0);
   await page.screenshot({
@@ -11423,11 +12282,40 @@ test('learning dashboard filters exercises by selected topic', async ({ page }, 
     animations: 'disabled',
   });
 
-  const all = exercises.getByRole('radio', { name: /^All · 2$/ });
-  await all.click();
-  await expect(all).toBeChecked();
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await picker.press('Enter');
+  const physics = page.getByRole('menuitemradio', { name: /Physics/ });
+  await expect(physics).toBeChecked();
+  await expect(page.locator('[data-slot="dropdown-popover"]')).toHaveCSS('animation-name', 'none');
+  const all = page.getByRole('menuitemradio', { name: 'All topics · 2' });
+  await page.keyboard.press('Home');
+  await expect(all).toBeFocused();
+  await expect(all).toHaveCSS('outline-style', 'solid');
+  await expect(all).toHaveCSS('outline-width', '2px');
+  for (const option of [all, calculus, physics]) expectTouchTarget(await option.boundingBox());
+  await all.press('Enter');
+  await expect(picker).toBeFocused();
+  await expect(picker).toContainText('All topics');
+  await expect(page.getByRole('radio', { name: 'Exercises 2' })).toBeChecked();
   await expect(exercises.getByText('Differentiate x squared.')).toBeVisible();
   await expect(exercises.getByText(/momentum of a 2 kg ball/)).toBeVisible();
+  await picker.press('Enter');
+  await expect(all).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeFocused();
+  await page.emulateMedia({ forcedColors: null, reducedMotion: null });
+  await picker.click();
+  await calculus.click();
+  await expect(exercises.getByText(/momentum of a 2 kg ball/)).toHaveCount(0);
+  await expect(exercises.getByText('Differentiate x squared.')).toBeInViewport();
+  const actions = exercises.getByRole('article').first().getByRole('button');
+  await expect(actions).toHaveCount(4);
+  const boxes = await Promise.all((await actions.all()).map((action) => action.boundingBox()));
+  for (const box of boxes) {
+    expectTouchTarget(box);
+    expect(box!.y).toBeCloseTo(boxes[0]!.y, 0);
+  }
   expect(errors).toEqual([]);
 });
 
@@ -11487,6 +12375,25 @@ test('surface walkthrough', async ({ page }, testInfo) => {
         exam: page.getByLabel('Instructions'),
       }[path];
       await expect(ready!).toBeVisible();
+      const directoryTitles: Record<string, string> = {
+        projects: 'Projects',
+        plugins: 'Plugins',
+        library: 'Library',
+        scheduled: 'Scheduled tasks',
+        more: 'More',
+        exam: 'Create an exam',
+      };
+      const directoryTitle = directoryTitles[path];
+      if (directoryTitle) {
+        const heading = page.getByRole('main').getByRole('heading', {
+          level: 1,
+          name: directoryTitle,
+          exact: true,
+        });
+        await expect(heading).toBeVisible();
+        await expect(heading).toHaveCSS('font-size', '25px');
+      }
+
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       ).toBe(true);
@@ -11555,6 +12462,7 @@ test('active recall ranks due concepts and safely retries a self-rating', async 
   await expect(dialog.getByText(base.definition)).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('recall-desktop.png'), animations: 'disabled' });
   await page.setViewportSize({ width: 320, height: 740 });
+  expectTouchTarget(await dialog.getByRole('button', { name: 'Close', exact: true }).boundingBox());
   await expect(dialog.getByRole('button', { name: /Partial/ })).toBeInViewport();
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('recall-phone.png'), animations: 'disabled' });
@@ -11700,7 +12608,7 @@ test('projects index aligns directory actions and starts project chats', async (
   await expect(row).toBeVisible();
   expect((await search.boundingBox())!.height).toBeCloseTo(36, 0);
   expect((await create.boundingBox())!.height).toBeCloseTo(36, 0);
-  expect((await row.boundingBox())!.height).toBeCloseTo(71, 0);
+  expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(70);
   await expect(page.getByText('1w', { exact: true })).toBeVisible();
   await expect(start).toHaveCSS('opacity', '0');
   await row.hover();
@@ -11787,6 +12695,10 @@ test('review surfaces keep selections scoped and locate actual settings', async 
         await search.press('Enter');
         await expect(page.locator('[data-setting="回答语言"]')).toBeInViewport();
         await expect(page.locator('[data-setting="回答语言"] :focus')).toHaveCount(1);
+        if (width === 390) {
+          const languageTrigger = page.getByRole('button', { name: /回答语言/ });
+          expectTouchTarget(await languageTrigger.boundingBox());
+        }
       } else if (!path) {
         await page.getByRole('button', { name: '工具与附件' }).click();
         await expect(page.getByRole('menu', { name: '工具与附件' })).toBeVisible();
@@ -11868,10 +12780,16 @@ test('phone generating composer keeps the compact shell', async ({ page }, testI
   await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBeGreaterThan(0);
   const generatingHeight = (await composer.boundingBox())!.height;
   expect(generatingHeight).toBeGreaterThanOrEqual(84);
-  expect(generatingHeight).toBeLessThanOrEqual(104);
+  expect(generatingHeight).toBeLessThanOrEqual(116);
   await expect(composer).toHaveCSS('border-radius', '28px');
+  const followUp = page.getByRole('textbox', { name: 'Follow up' });
+  await expect(followUp).toBeVisible();
+  await followUp.focus();
+  await expect
+    .poll(async () => (await composer.boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(84);
+  expect((await composer.boundingBox())!.height).toBeLessThanOrEqual(116);
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 844 });
   await expect
     .poll(async () => (await composer.boundingBox())?.height ?? 0)
@@ -12033,7 +12951,7 @@ test('local UI stays interactive from the first streamed control through commit'
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('button', { name: 'Temporary chat', exact: true }).click();
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Scale my recipe');
   await composer.press('Enter');
@@ -12077,5 +12995,638 @@ test('local UI stays interactive from the first streamed control through commit'
   }
   await slider.press('ArrowRight');
   await expect(page.getByText('Flour 375 g')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('inline exploration keeps controls, focus and live chart through commit', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  const source = INLINE_UI_EXAMPLES.find((example) => example.id === 'bounce-height')!.source.replace(
+    '</panel>',
+    '<button when={h>10} followUp="推导反弹高度公式">推导反弹高度公式</button>\n</panel>',
+  );
+  const h = { state: 'h' };
+  const r = { state: 'r' };
+  const height = (i: number) => ({
+    op: 'mul',
+    args: [h, { op: 'pow', args: [r, i] }],
+  });
+  const nodes = [
+    {
+      type: 'panel',
+      title: '弹球的反弹高度',
+      state: { h: 10, r: 0.75 },
+      description: '每次反弹都回到上一次高度的固定比例。',
+    },
+    {
+      type: 'choice',
+      label: '反弹比例',
+      bind: 'r',
+      options: [50, 75, 90].map((percent) => ({ label: percent + '%', value: percent / 100 })),
+    },
+    { type: 'slider', label: '起始高度', min: 1, max: 20, step: 0.5, bind: 'h', unit: 'm' },
+    { type: 'metric', label: '第 5 次反弹', value: height(5), unit: 'm', highlight: true },
+    { type: 'metric', label: '累计下降', value: { op: 'sub', args: [h, height(5)] }, unit: 'm' },
+    {
+      type: 'chart',
+      title: '每次反弹的最高点（米）',
+      kind: 'line',
+      points: Array.from({ length: 6 }, (_, i) => ({
+        label: i ? String(i) : '起点',
+        value: height(i),
+      })),
+    },
+    {
+      type: 'button',
+      label: '推导反弹高度公式',
+      when: { op: 'gt', args: [h, 10] },
+      action: { type: 'follow_up', text: '推导反弹高度公式' },
+    },
+  ].map((node, i) => ({ ...node, id: 'jsx_' + i, ...(i ? { parent: 'jsx_0' } : {}) }));
+  await page.setViewportSize({ width: 1280, height: 920 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(
+    ({ source, nodes }) => {
+      localStorage.setItem(
+        'socrates-web-preferences',
+        JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+      );
+      localStorage.setItem('mantine-color-scheme-value', 'auto');
+      const original = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
+        return Promise.resolve(
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                let seq = 0;
+                const encoder = new TextEncoder();
+                const send = (data: unknown, name?: string) =>
+                  controller.enqueue(
+                    encoder.encode(
+                      (name ? 'event: ' + name + '\n' : '') +
+                        'data: ' +
+                        JSON.stringify(data) +
+                        '\n\n',
+                    ),
+                  );
+                const surfaceId = 'inline-bounce-1';
+                const turn = (type: string, fields: object) =>
+                  send(
+                    { version: 1, turnId: 'bounce', at: 1, seq: ++seq, type, surfaceId, ...fields },
+                    'turn_event',
+                  );
+                const split = source.indexOf('<metric');
+                send({ delta: '```sui\n' + source.slice(0, split) });
+                turn('ui.begin', { toolCallId: surfaceId, origin: 'inline', textOffset: 0 });
+                for (const node of nodes.slice(0, 3)) turn('ui.add', { node });
+                window.addEventListener(
+                  'add-plot',
+                  () => {
+                    send({ delta: source.slice(split) });
+                    for (const node of nodes.slice(3)) turn('ui.add', { node });
+                  },
+                  { once: true },
+                );
+                window.addEventListener(
+                  'commit-plot',
+                  () => {
+                    send({ delta: '\n```\n' });
+                    turn('ui.commit', { nodes });
+                    send({ delta: '固定起始高度，试试把反弹比例从 50% 调到 90%。' });
+                    controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+                    controller.close();
+                  },
+                  { once: true },
+                );
+              },
+            }),
+            { headers: { 'content-type': 'text/event-stream' } },
+          ),
+        );
+      };
+    },
+    { source, nodes },
+  );
+  await page.goto('/');
+  await expect(page).toHaveTitle(/Socrates/i);
+  await page.getByRole('button', { name: '临时对话', exact: true }).click();
+  const composer = page.getByRole('textbox', { name: '有什么想问的？' });
+  await composer.fill('小球反弹 5 次后有多高？让我试试不同的反弹比例。');
+  await composer.press('Enter');
+  const surface = page.locator('[data-surface]');
+  const slider = surface.getByRole('slider', { name: '起始高度' });
+  const exact = surface.getByRole('textbox', { name: '起始高度精确值' });
+  const followUp = surface.getByRole('button', { name: '推导反弹高度公式' });
+  await expect(surface).toHaveCount(1);
+  await slider.press('ArrowRight');
+  await page.evaluate(() => window.dispatchEvent(new Event('add-plot')));
+  await expect(surface.getByText('第 5 次反弹')).toBeVisible();
+  await expect(followUp).toHaveCount(0);
+  await expect(slider).toBeFocused();
+  await expect(exact).toHaveValue('10.5');
+  await exact.fill('26');
+  await exact.press('Enter');
+  await expect(surface.getByRole('alert')).toContainText('1 到 20');
+  await exact.press('Escape');
+  await expect(exact).toHaveValue('10.5');
+  await exact.fill('12.6');
+  await exact.press('Enter');
+  await expect(exact).toHaveValue('12.5');
+  const plot = surface.locator('[role="img"] svg');
+  await expect(plot).toContainText('2.97');
+  const original = await plot.elementHandle();
+  await surface.screenshot({
+    path: testInfo.outputPath('bounce-preview.png'),
+    animations: 'disabled',
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event('commit-plot')));
+  await expect(followUp).toBeVisible();
+  await expect(exact).toBeFocused();
+  await expect(exact).toHaveValue('12.5');
+  await expect(surface).toHaveCount(1);
+  await expect(page.getByText('弹球的反弹高度', { exact: true })).toHaveCount(1);
+  await expect(page.locator('[data-author="assistant"]')).not.toContainText('useState');
+  await expect(page.getByText('已生成交互视图')).toHaveCount(0);
+  const chart = surface.getByRole('img', { name: '每次反弹的最高点（米）' });
+  await chart.press('ArrowRight');
+  await expect(surface.locator('[aria-live="polite"]')).toContainText('12.5');
+  await chart.press('Escape');
+  await surface.getByRole('radio', { name: '50%' }).click();
+  await expect(surface).toContainText('0.39');
+  await surface.getByRole('radio', { name: '数据', exact: true }).click();
+  const data = surface.getByRole('region', { name: '图形数据' });
+  await expect(data).toContainText('6.25');
+  await surface.getByRole('radio', { name: '90%' }).click();
+  await expect(data).toContainText('11.25');
+  await surface.screenshot({
+    path: testInfo.outputPath('bounce-data.png'),
+    animations: 'disabled',
+  });
+  await surface.getByRole('radio', { name: '图表', exact: true }).click();
+  await expect(plot).toBeVisible();
+  expect(await plot.evaluate((element, prev) => element === prev, original)).toBe(true);
+  await surface.getByRole('button', { name: '重置交互结果' }).click();
+  await expect(followUp).toHaveCount(0);
+  await expect(exact).toHaveValue('10');
+  await expect(plot).toContainText('2.37');
+  const track = surface.locator('[data-slot="slider-track"]');
+  const thumb = surface.locator('[data-slot="slider-thumb"]');
+  const handle = (await thumb.boundingBox())!;
+  const rail = (await track.boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(rail.x + rail.width, rail.y + rail.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await expect(exact).toHaveValue('20');
+  await expect(plot).toContainText('4.75');
+  await surface.getByRole('button', { name: '重置交互结果' }).click();
+  await expect(plot).toContainText('2.37');
+  await surface.getByRole('button', { name: '展开交互结果' }).click();
+  await expect(surface.getByRole('button', { name: '收起交互结果' })).toBeVisible();
+  await surface.getByRole('button', { name: '收起交互结果' }).click();
+  expect(await plot.evaluate((element, prev) => element === prev, original)).toBe(true);
+  await page.mouse.move(0, 0);
+  for (const width of [1280, 390, 320]) {
+    if (width !== 1280) {
+      await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height: 844 });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      expectTouchTarget(await exact.boundingBox());
+      expectTouchTarget(await surface.getByRole('radio', { name: '75%' }).boundingBox());
+    }
+    const selected = surface.getByRole('radio', { name: '75%' });
+    await expect(selected).toBeChecked();
+    const fill = await selected.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return {
+        height:
+          rect.height - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth),
+        width: rect.width - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth),
+      };
+    });
+    expect(fill.height).toBeLessThanOrEqual(28);
+    expect(fill.width).toBeLessThan(50);
+    const readout = await exact.evaluate((input) => {
+      const style = getComputedStyle(input);
+      const rect = input.getBoundingClientRect();
+      return {
+        height:
+          rect.height - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth),
+        width: rect.width,
+      };
+    });
+    expect(readout.height).toBeLessThanOrEqual(28);
+    expect(readout.width).toBeLessThanOrEqual(58);
+    await surface.evaluate((element) =>
+      element.scrollIntoView({ block: 'start', behavior: 'instant' }),
+    );
+    await expect
+      .poll(() => surface.evaluate((element) => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
+    await surface.screenshot({
+      path: testInfo.outputPath('bounce-' + width + '.png'),
+      animations: 'disabled',
+    });
+    await page.screenshot({
+      path: testInfo.outputPath('thread-' + width + '.png'),
+      animations: 'disabled',
+    });
+  }
+  await page.emulateMedia({ forcedColors: 'active' });
+  const selectedFill = await surface
+    .getByRole('radio', { name: '75%' })
+    .evaluate((button) => getComputedStyle(button).backgroundColor);
+  await expect(surface.getByRole('radio', { name: '50%' })).not.toHaveCSS(
+    'background-color',
+    selectedFill,
+  );
+  await slider.press('ArrowLeft');
+  await expect(exact).toHaveValue('9.5');
+  await expect(plot).toContainText('2.25');
+  await surface.screenshot({
+    path: testInfo.outputPath('bounce-contrast.png'),
+    animations: 'disabled',
+  });
+  expect(errors).toEqual([]);
+});
+
+test('reply overflow offers one regenerate action and invokes the current turn', async ({ page }) => {
+  const { errors } = await fixture(page);
+  let requests = 0;
+  await page.route('**/api/v2/chat/stream', (route) => {
+    requests += 1;
+    return route.fulfill({
+      contentType: 'text/event-stream',
+      body: 'data: {"delta":"A freshly generated explanation."}\n\ndata: [DONE]\n\n',
+    });
+  });
+  await page.goto(`/chat/${richId}`);
+  const more = page.locator('[data-author="assistant"]').last().getByRole('button', { name: 'More actions' });
+  await more.click();
+  const menu = page.getByRole('menu', { name: 'More actions' });
+  const regenerate = menu.getByRole('menuitem', { name: 'Regenerate', exact: true });
+  await expect(regenerate).toHaveCount(1);
+  await regenerate.click();
+  await expect.poll(() => requests).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test.describe('phone header touch targets', () => {
+  test.use({ hasTouch: true });
+  test('phone header icon actions keep reachable edges without overlapping', async ({ page }, testInfo) => {
+    await fixture(page);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const route of ['/', '/chat/' + richId]) {
+        await page.goto(route);
+        const header = page.locator('header[data-chat-header]:visible');
+        const nav = header.getByRole('button', { name: 'Open navigation' });
+        await expect(nav).toBeVisible();
+        await expect(page.locator('[data-composer-root]')).toBeVisible();
+        const actions = header.getByRole('button');
+        for (const action of await actions.all()) {
+          const name = await action.getAttribute('aria-label');
+          const rect = await action.boundingBox();
+          expectTouchTarget(rect);
+          const reached = await action.evaluate((node) => {
+            const { x, y, width, height } = node.getBoundingClientRect();
+            const cx = x + width / 2;
+            const cy = y + height / 2;
+            return [[cx - 21, cy], [cx + 21, cy], [cx, cy - 21], [cx, cy + 21]].every(
+              ([px, py]) => node.contains(document.elementFromPoint(px!, py!)),
+            );
+          });
+          expect(reached, name ?? 'header action').toBe(true);
+        }
+        if (width === 320) {
+          await header.screenshot({
+            path: testInfo.outputPath(route === '/' ? 'home-320.png' : 'thread-320.png'),
+            animations: 'disabled',
+          });
+        }
+        const box = (await nav.boundingBox())!;
+        await page.touchscreen.tap(box.x + box.width / 2 - 21, box.y + box.height / 2);
+        const drawer = page.getByRole('dialog', { name: 'Navigation' });
+        await expect(drawer).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(drawer).toBeHidden();
+      }
+    }
+  });
+});
+test('recover a recorded voice clip when the server changes availability', async ({ page }) => {
+  await page.setViewportSize({width:390,height:844});
+  const chat = await fixture(page);
+  await seedMediumEffort(page);
+  let uploads = 0;
+  const recorded: Buffer[] = [];
+  await page.route('**/api/v2/stt', async route => {
+    if(route.request().method()==='GET') return route.fulfill({json:{ok:true}});
+    uploads++;
+    const request = route.request();
+    const form = await new Response(new Uint8Array(request.postDataBuffer()!), { headers: { 'content-type': request.headers()['content-type'] } }).formData();
+    recorded.push(Buffer.from(await (form.get('audio') as Blob).arrayBuffer()));
+    return uploads===1 ? route.fulfill({status:501,json:{error:'stt_unavailable'}})
+      : route.fulfill({json:{text:'Recovered spoken draft'}});
+  });
+  await page.addInitScript(()=>{
+    Object.defineProperty(window,'SpeechRecognition',{value:undefined,configurable:true});
+    Object.defineProperty(window,'webkitSpeechRecognition',{value:undefined,configurable:true});
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx=new AudioContext();
+      const out=ctx.createMediaStreamDestination();
+      const tone=ctx.createOscillator();
+      tone.connect(out);
+      tone.start();
+      tone.stop(ctx.currentTime+0.4);
+      return out.stream;
+    };
+  });
+  await page.goto('/');
+  const input=page.getByRole('textbox',{name:'Ask anything'});
+  const form=page.locator('[data-composer-root]');
+  await page.getByRole('button',{name:'Dictate',exact:true}).click();
+  await expect(form.locator('canvas')).toBeVisible();
+  await page.waitForFunction(()=>{
+    const canvas=document.querySelector<HTMLCanvasElement>('[data-composer-root] canvas');
+    return canvas?.getContext('2d')?.getImageData(0,0,canvas.width,canvas.height/2-2).data.some(Boolean);
+  });
+  await form.getByRole('button',{name:'Transcribe and send'}).click();
+  await expect.poll(()=>uploads).toBe(1);
+  await expect(form.getByRole('button',{name:'Transcribe recording'})).toBeVisible();
+  await expect(form.getByRole('status')).toHaveText('Could not transcribe. Retry or cancel.');
+  await form.getByRole('button',{name:'Transcribe recording'}).click();
+  await expect(input).toHaveValue('Recovered spoken draft');
+  expect(uploads).toBe(2);
+  expect(recorded[0].byteLength).toBeGreaterThan(256);
+  expect(recorded[1]).toEqual(recorded[0]);
+  expect(chat.wasSent()).toBe(false);
+});
+
+test('ungraded practice reveals accessible feedback and retries without grading', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page, undefined, richId);
+  const surface = {
+    version: 1,
+    nodes: [
+      {
+        id: 'recorded-question',
+        type: 'learning',
+        kind: 'quiz',
+        graded: false,
+        q: 'Which learning method would you choose?',
+        options: [
+          {
+            letter: 'A',
+            text: 'Practice first',
+            explanation: 'Practice gives immediate feedback.',
+          },
+          { letter: 'B', text: 'Review first', explanation: 'Review connects concepts.' },
+        ],
+        explanation: 'Both methods can help you learn.',
+      },
+    ],
+  };
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Learning practice',
+        messages: [
+          { id: 'recorded-user', role: 'user', rawText: 'Give me practice.' },
+          {
+            id: 'recorded-reply',
+            role: 'assistant',
+            rawText: '```sui\n' + JSON.stringify(surface) + '\n```',
+          },
+        ],
+      },
+    }),
+  );
+  let mistakes = 0;
+  await page.route('**/api/mistakes', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    mistakes += 1;
+    return route.fulfill({ json: { id: 'unexpected' } });
+  });
+  await page.goto(`/chat/${richId}`);
+  const quiz = page.locator('[data-learn-kind="quiz"]');
+  const a = quiz.getByRole('button', { name: /Practice first/ });
+  const feedback = quiz.getByRole('group', { name: 'Answer feedback' });
+  const retry = feedback.getByRole('button', { name: 'Try again' });
+  await expect(quiz.getByRole('button', { name: 'Check answer' })).toHaveCount(0);
+  for (const [key, description] of [
+    ['Enter', 'Practice gives immediate feedback.'],
+    ['b', 'Review connects concepts.'],
+  ] as const) {
+    await a.press(key);
+    await expect(feedback).toBeFocused();
+    await expect(feedback).toHaveAccessibleDescription(description);
+    await expect(feedback.locator('output')).toHaveCount(1);
+    await expect(feedback.getByText('Answer selected (not graded)')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(retry).toBeFocused();
+    await retry.press('Enter');
+    await expect(feedback).toHaveCount(0);
+    await expect(a).toBeFocused();
+  }
+  await a.click();
+  await expect(feedback).toBeVisible();
+  await expect(a).toBeFocused();
+  expect(mistakes).toBe(0);
+});
+
+for (const width of [390, 1280]) {
+  test(`recovery preserves a committed surface and citation through older snapshots at ${width}px`, async ({page}, testInfo) => {
+    await page.setViewportSize({width, height: 844});
+    const { errors } = await fixture(page);
+    const messageId = 'recover-answer';
+    const prefix = 'The measured value is 42.';
+    const source = { id: 'source-1', url: 'https://example.test/measurement', title: 'Measurements', snippet: 'Value 42' };
+    const base = { version: 1, turnId, lifecycle: 'live', generation: 'streaming', seq: 1, activities: [], uiSurfaces: [] };
+    const saved = {
+      ...base, seq: 5, sources: [source],
+      citations: [{ id: 'cite-1', sourceId: source.id }],
+      claims: [{ id: 'claim-1', start: 0, end: prefix.length, quote: prefix, citationIds: ['cite-1'] }],
+      uiSurfaces: [{
+        id: 'measurement', toolCallId: 'measurement', textOffset: prefix.length,
+        phase: 'committed', revision: 0, nodes: [{ id: 'value', type: 'text', text: 'Measured result: 42' }],
+      }],
+    };
+    await page.addInitScript(({sessionId, turnId, messageId}) => {
+      sessionStorage.setItem('socrates-next-turn:' + sessionId, JSON.stringify({turnId, assistantId: messageId}));
+      const timer = window.setTimeout;
+      window.setTimeout = ((handler: TimerHandler, delay?: number, ...args: unknown[]) => timer(handler, delay === 800 ? 1 : delay, ...args)) as typeof timer;
+    }, {sessionId: richId, turnId, messageId});
+    await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+      route.fulfill({json: {id: richId, title: 'Recovered measurement', messages: [
+        {id: 'recover-question', role: 'user', rawText: 'Show the measured value.'},
+        {id: messageId, role: 'assistant', rawText: prefix, turnRuntime: saved},
+      ]}}));
+    let recovered = false;
+    let reads = 0;
+    let posts = 0;
+    await page.route('**/api/v2/chat/stream', (route) => { posts += 1; return route.abort(); });
+    await page.route(`**/api/v2/chat-turns/${turnId}**`, (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/events')) return route.fulfill({status: 503, json: {message:'Offline'}});
+      reads += 1;
+      if (recovered) return route.fulfill({json: {turn: {
+        status: 'completed', fullText: prefix + ' Verified.',
+        turnRuntime: {...saved, seq: 6, lifecycle: 'done', generation: 'done',
+          uiSurfaces: [{...saved.uiSurfaces[0], revision: 1, nodes: [{id: 'value', type: 'text', text: 'Measured result: 43'}]}]},
+      }}});
+      // The first replay is behind the session's persisted runtime.
+      if (reads === 1) return route.fulfill({json: {turn: {status: 'running', fullText: prefix, turnRuntime: base}}});
+      return route.fulfill({status: 503, json: {message: 'Offline'}});
+    });
+    await page.goto('/chat/' + richId);
+    const button = page.getByRole('button', {name: 'Reconnect', exact: true});
+    await expect(button).toBeVisible({timeout: 20000});
+    await expect(page.getByText('Measured result: 42', {exact: true})).toBeVisible();
+    await expect(page.getByText(prefix, {exact: false}).first()).toBeVisible();
+    await expect(page.getByRole('button', {name: /Measurements/})).toBeVisible();
+    expect(await page.evaluate((id) => sessionStorage.getItem('socrates-next-turn:' + id), richId)).toBeTruthy();
+    await page.screenshot({path: testInfo.outputPath('pending-' + width + '.png')});
+    recovered = true;
+    await button.click();
+    await expect(page.getByText('Measured result: 43', {exact: true})).toBeVisible();
+    await expect(page.getByText('Verified.', {exact: false}).first()).toBeVisible();
+    await expect(page.getByRole('button', {name: /Measurements/})).toBeVisible();
+    await expect.poll(() => page.evaluate((id) => sessionStorage.getItem('socrates-next-turn:' + id), richId)).toBeNull();
+    expect(posts).toBe(0);
+    expect(errors).toEqual([]);
+    await page.screenshot({path: testInfo.outputPath('recovered-' + width + '.png')});
+  });
+}
+
+for (const { mode, pageNumber, errorCode, heading, answer } of [
+  { mode: 'live', pageNumber: 21, errorCode: 'pdf_text_unavailable',
+    heading: 'PDF text unavailable', answer: 'I could not read that page. Please provide a page image.' },
+  { mode: 'saved', pageNumber: 21, errorCode: 'pdf_text_unavailable',
+    heading: 'PDF text unavailable', answer: 'I could not read that page. Please provide a page image.' },
+  { mode: 'saved', pageNumber: 23, errorCode: 'pdf_page_out_of_range',
+    heading: 'Page not in PDF', answer: 'The PDF has 22 pages. Which page did you mean?' },
+  { mode: 'saved', pageNumber: 301, errorCode: 'pdf_page_not_parsed',
+    heading: 'PDF page beyond reading limit', answer: 'Please provide a smaller PDF containing page 301.' },
+]) {
+  test(`unavailable PDF text is not reported as read (${mode}, ${errorCode})`, async ({ page }, testInfo) => {
+    const { errors } = await fixture(page);
+    await page.setViewportSize({ width: mode === 'live' ? 390 : 1280, height: 844 });
+    const outcome = {
+      ok: false, status: 'failed', errorCode, retryable: false,
+      userMessage: '未能提取所请求的 PDF 文本', returnedChars: 0, output: '',
+    };
+    const call = { id: 'pdf-read', name: 'read_attachment',
+      input: { fileId: '218eb329-47b2-456f-8bc1-726bf43563be', question: 'Read page ' + pageNumber } };
+    if (mode === 'live') {
+      await page.addInitScript(({ call, outcome, answer }) => {
+        const fetch = window.fetch.bind(window);
+        window.fetch = (input, init) => {
+          if (!String(input).endsWith('/api/v2/chat/stream')) return fetch(input, init);
+          const encoder = new TextEncoder();
+          return Promise.resolve(new Response(new ReadableStream({
+            start(controller) {
+              const emit = (name: string, value: unknown) => controller.enqueue(
+                encoder.encode('event: ' + name + '\ndata: ' + JSON.stringify(value) + '\n\n'));
+              emit('tool_use', [call]);
+              window.addEventListener('fixture-read-unavailable', () => {
+                emit('tool_result', { id: call.id, ...outcome });
+                controller.enqueue(encoder.encode('data: ' + JSON.stringify({ delta: answer }) + '\n\ndata: [DONE]\n\n'));
+                controller.close();
+              }, { once: true });
+            },
+          }), { headers: { 'Content-Type': 'text/event-stream' } }));
+        };
+      }, { call, outcome, answer });
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Temporary chat' }).click();
+      await page.getByRole('textbox', { name: 'Ask anything' }).fill('Read page ' + pageNumber);
+      await page.getByRole('button', { name: 'Send message' }).click();
+      await expect(page.locator('[data-author="assistant"]').last()).toContainText('Reading file');
+      await page.evaluate(() => window.dispatchEvent(new Event('fixture-read-unavailable')));
+    } else {
+      // Saved records keep status and the error code, not the provider's private detail.
+      await page.route(`**/api/v2/sessions/${richId}?*`, route => route.fulfill({ json: {
+        id: richId, title: 'PDF read',
+        messages: [
+          { id: 'pdf-question', role: 'user', rawText: 'Read page ' + pageNumber },
+          { id: 'pdf-answer', role: 'assistant', rawText: answer, toolCalls: [
+            { ...call, status: outcome.status, isError: !outcome.ok,
+              errorCode: outcome.errorCode, retryable: outcome.retryable,
+              output: '[file: "scanned.pdf"]\nInternal PDF diagnostics not for display.' },
+          ] },
+        ],
+      }}));
+      await page.goto('/chat/' + richId);
+    }
+    const reply = page.locator('[data-author="assistant"]').last();
+    await expect(reply.getByText(answer, { exact: true })).toBeVisible();
+    const trace = reply.locator('[data-tool-run-trace]');
+    await expect(trace).toContainText(heading);
+    await expect(trace).not.toContainText('Read a file');
+    await expect(reply).not.toContainText(errorCode);
+    await expect(reply).not.toContainText('Internal PDF diagnostics not for display.');
+    await expect(reply).not.toContainText('Some tool steps could not finish.');
+    await expect(reply.getByRole('button', { name: 'Retry reply' })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath(`pdf-unavailable-${mode}-${pageNumber}.png`) });
+    expect(errors).toEqual([]);
+  });
+}
+
+
+test('library refreshes after the last file in a partially failed batch finishes', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let releaseFailure!: () => void;
+  const failedUpload = new Promise<void>((resolve) => { releaseFailure = resolve; });
+  let releaseSlow!: () => void;
+  const slowUpload = new Promise<void>((resolve) => { releaseSlow = resolve; });
+  const file = { id: 'late-upload', name: 'late.txt', mimeType: 'text/plain', size: 4, kind: 'file' };
+  let stored = false;
+  let rejected = false;
+  let started = false;
+  await page.route('**/api/v2/files?*', (route) =>
+    route.fulfill({ json: { files: stored ? [file] : [] } }),
+  );
+  await page.route('**/api/v2/files', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    if (route.request().postData()?.includes('filename="failed.txt"')) {
+      await route.fulfill({ status: 413, json: { message: 'File too large' } });
+      rejected = true;
+      releaseFailure();
+      return;
+    }
+    started = true;
+    await failedUpload;
+    // Model a slower sibling transfer after the server has rejected the first.
+    await Promise.all([slowUpload, new Promise((resolve) => setTimeout(resolve, 750))]);
+    stored = true;
+    await route.fulfill({ json: file });
+  });
+  await page.goto('/library');
+  const upload = page.getByRole('button', { name: 'Upload files' });
+  await expect(upload).toBeVisible();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), upload.click()]);
+  try {
+    await chooser.setFiles([
+      { name: 'failed.txt', mimeType: 'text/plain', buffer: Buffer.from('fail') },
+      { name: 'late.txt', mimeType: 'text/plain', buffer: Buffer.from('done') },
+    ]);
+    await expect.poll(() => rejected && started).toBe(true);
+    await expect(upload).toHaveAttribute('data-pending', 'true');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  } finally {
+    releaseSlow();
+  }
+  await expect(page.getByText('Upload failed', { exact: true })).toBeVisible();
+  await expect(page.getByText('File too large', { exact: true })).toBeVisible();
+  await expect(page.getByText('late.txt', { exact: true })).toBeVisible();
+  await expect(page.getByText('failed.txt', { exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

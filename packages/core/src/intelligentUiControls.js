@@ -40,7 +40,7 @@ const numeric = (value) =>
 
 /** Shared with model guidance; deliberately portable to providers without oneOf. */
 export const INTELLIGENT_UI_CONTROL_GUIDANCE =
-  'slider/choice/toggle require a safe bind state key. Slider defaults to min:0,max:100,step:1; min < max and step > 0. Choice needs 1–8 unique {label,value} scalar options. Button needs label and action: set(key,value), increment(key,amount?), prompt(prompt), follow_up(text), open_url(url). Table needs 1–8 columns (strings or {key,label}) and 0–24 keyed object rows; [] is an explicit empty state. Chart takes the same template and payload as a visualization node (functions, axes, legend, any series length), or the compact kind:bar|line with 1–50 {label,value} numeric points. Tabs needs 1–8 unique {id,label}; bind is optional; child.tab must name a tab on its tabs parent.';
+  'slider/choice/toggle require a safe bind state key. Slider defaults to min:0,max:100,step:1; min < max and step > 0. Choice needs 1–8 unique {label,value} scalar options. Button needs label and action: set(key,value), increment(key,amount?), prompt(prompt), follow_up(text), open_url(url). Table needs 1–8 columns (strings or {key,label}) and 0–24 keyed object rows; [] is an explicit empty state. Chart takes the same template and payload as a visualization node (functions, axes, legend, any series length), or the compact kind:bar|line with 1–50 {label,value} points; use null for missing observations, never zero. Tabs needs 1–8 unique {id,label}; bind is optional; child.tab must name a tab on its tabs parent.';
 
 /** Only coerce known numeric positions; never invent bindings, actions or data. */
 export function normalizeIntelligentUiControl(raw) {
@@ -65,7 +65,14 @@ export function normalizeIntelligentUiControl(raw) {
     if (!node.kind) node.kind = 'bar';
     if (Array.isArray(node.points))
       node.points = node.points.map((point) =>
-        record(point) ? { ...point, value: number(point.value) } : point,
+        record(point)
+          ? {
+              ...point,
+              value: typeof point.value === 'string' && !point.value.trim()
+                ? null
+                : number(point.value),
+            }
+          : point,
       );
   }
   if (node.type === 'choice' && Array.isArray(node.options)) {
@@ -196,10 +203,11 @@ export function intelligentUiControlIssues(node) {
     if (Array.isArray(node.points))
       node.points.forEach((point, i) =>
         require(record(point) &&
-          numeric(
-            point.value,
-          ), `points.${i}.value`, 'Expected a finite number or value expression'),
+          (point.value === null || numeric(point.value)), `points.${i}.value`, 'Expected a finite number, value expression or null for a gap'),
       );
+    if (!full && Array.isArray(node.points) && node.points.length)
+      require(!node.points.every((point) => record(point) && point.value === null),
+        'points', 'At least one measurement or value expression is required; otherwise explain the missing data without a chart');
   }
   if (node.type === 'tabs') {
     require(Array.isArray(node.tabs) &&

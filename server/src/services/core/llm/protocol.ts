@@ -88,6 +88,7 @@ export function requestBodyVariants(opts: ChatCompletionRequestOptions, stream: 
   if (remembered?.has('stream_options')) delete withTools.stream_options;
   if (remembered?.has('auto_choice') && withTools.tool_choice === 'auto')
     delete withTools.tool_choice;
+  if (remembered?.has('reasoning')) delete withTools.reasoning;
   const speedApplied =
     response_speed === 'fast' && withTools.service_tier === 'priority' ? 'fast' : 'standard';
 
@@ -170,8 +171,10 @@ export function requestBodyVariants(opts: ChatCompletionRequestOptions, stream: 
   /* Optional reasoning fields are another common source of 400s on generic
    * gateways. Only try this stricter form after the previous compatibility
    * variant, never on a successful request. */
-  if (reasoning_effort || extra_body) {
+  if (reasoning_effort || extra_body || 'reasoning' in withTools) {
     const withoutOptional: Record<string, unknown> = { ...withTools };
+    /* The summary request is decoration, never the caller's intent. */
+    delete withoutOptional.reasoning;
     if (base.reasoning_effort !== 'none' && !capability.defaultEffort)
       delete withoutOptional.reasoning_effort;
     for (const key of Object.keys(extra_body || {})) {

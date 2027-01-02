@@ -1,4 +1,5 @@
 .reader {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -28,7 +29,7 @@
 .counter {
   min-inline-size: 3.25rem;
   text-align: center;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -46,7 +47,7 @@
 }
 .pageTotal {
   white-space: nowrap;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -73,6 +74,56 @@
   margin-inline: auto;
   box-shadow: 0 1px 3px var(--border);
 }
+/* PDF.js TextLayer geometry (pdfjs-dist/web/pdf_viewer.css). Keep the
+   paper and text layer in CSS pixels; the canvas can use a different DPR. */
+.paper {
+  position: relative;
+  margin-inline: auto;
+}
+.textLayer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: clip;
+  color-scheme: only light;
+  text-align: initial;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  -webkit-text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+  transform-origin: 0 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(var(--min-font-size-inv));
+}
+.textLayer[data-main-rotation='90'] {
+  transform: rotate(90deg) translateY(-100%);
+}
+.textLayer[data-main-rotation='180'] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+.textLayer[data-main-rotation='270'] {
+  transform: rotate(270deg) translateX(-100%);
+}
+.textLayer ::selection {
+  background: color-mix(in srgb, AccentColor, transparent 50%);
+  color: transparent;
+}
+.textLayer br::selection {
+  background: transparent;
+}
 .skeleton {
   position: absolute;
   inset: 0.75rem 0.75rem auto;
@@ -84,12 +135,40 @@
   pointer-events: none;
 }
 .skeleton i {
+  position: relative;
   display: block;
+  overflow: hidden;
   height: 0.6rem;
   width: 94%;
   margin-block-end: 0.7rem;
   border-radius: 999px;
-  background: var(--separator);
+  background: var(--surface-secondary);
+}
+.skeleton i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--foreground) 7%, transparent) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .skeleton i::after {
+    animation: pdf-skeleton-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
+@keyframes pdf-skeleton-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
 }
 .skeleton i:first-child {
   width: 48%;
@@ -113,6 +192,19 @@
   .group button,
   .pageNumber input {
     min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    font-size: 1.0625rem;
+  }
+}
+
+.quoteAction {
+  position: absolute;
+  inset-inline-end: 1rem;
+  inset-block-end: 1rem;
+  z-index: 1;
+}
+@media (pointer: coarse) {
+  .quoteAction button {
     min-height: var(--sc-control-touch);
   }
 }

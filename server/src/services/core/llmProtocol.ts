@@ -113,6 +113,29 @@ export function applyProviderControls(
     protectedKeys.add('thinking');
   }
 
+  /* Every thinking turn asks the provider for a public reasoning summary —
+     the OpenAI-compatible `reasoning.summary` request OpenRouter documents.
+     Endpoints that know the field (OpenRouter, some OpenAI-compatible
+     gateways) return `reasoning.summary` details the stream already
+     publishes to the UI; endpoints that reject unknown fields get the
+     compatibility variant with it stripped, so it is never protected. */
+  const thinkingOff =
+    body.reasoning_effort === 'none' ||
+    (typeof body.thinking === 'object' &&
+      body.thinking !== null &&
+      (body.thinking as { type?: string }).type === 'disabled') ||
+    body.enable_thinking === false ||
+    (typeof body.chat_template_kwargs === 'object' &&
+      body.chat_template_kwargs !== null &&
+      (body.chat_template_kwargs as { enable_thinking?: boolean }).enable_thinking === false);
+  if (!thinkingOff && capability.thinking !== 'not_applicable') {
+    const requested =
+      typeof body.reasoning === 'object' && body.reasoning !== null
+        ? (body.reasoning as Record<string, unknown>)
+        : {};
+    body.reasoning = { ...requested, summary: 'auto' };
+  }
+
   /* ── Token accounting ────────────────────────────────────────────── */
   if (capability.maxTokensParam === 'max_completion_tokens') {
     const maxTokens = body.max_tokens;
@@ -208,7 +231,7 @@ export function permitsCompatibilityFallback(body: string, reason: string): bool
             ? 'stream_options|include_usage'
             : reason === 'provider-400-with-cache-options'
               ? 'prompt_cache_key|session_id|cache_control'
-              : 'reasoning_effort|reasoning_split|thinking|enable_thinking|chat_template_kwargs';
+              : 'reasoning_effort|reasoning_split|reasoning|thinking|enable_thinking|chat_template_kwargs';
   return (
     new RegExp(`(?:${field})`, 'i').test(body) &&
     /unsupported|not supported|unknown|unrecognized|unexpected|not allowed|not permitted|extra (?:input|field)|reject/i.test(

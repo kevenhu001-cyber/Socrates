@@ -1,5 +1,4 @@
 import { buttonVariants } from '@heroui/styles';
-import { Kbd } from '@heroui/react/kbd';
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Button as HeroButton } from '@heroui/react/button';
 import { Link as HeroLink } from '@heroui/react/link';
@@ -15,12 +14,10 @@ import {
   useThreadViewportStore,
 } from '@assistant-ui/react';
 
-import { Drawer } from '../../ui/Drawer';
 import { Menu } from '../../ui/Menu';
 import { Alert } from '../../ui/Alert';
 import { ButtonLink } from '../../ui/Button';
 import { Radio } from '../../ui/ChoiceControls';
-import { Textarea } from '../../ui/Fields';
 import { Modal } from '../../ui/Modal';
 
 import { Disclosure } from '@heroui/react/disclosure';
@@ -76,28 +73,34 @@ import {
 } from './messages';
 import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import {
+  applyChatEffortPreference,
   ComposerModelControls,
-  HeaderModelSelector,
+  isChatEffortPreference,
   ModelLookupNotice,
+  transitionChatView,
   useChatOptions,
   useModels,
 } from './models';
-import { ScrollToBottom, Transcript } from './Transcript';
+import { LiveTurnContext, ScrollToBottom, Transcript } from './Transcript';
 import { ComposerAttachmentList } from './ComposerAttachmentList';
 import { DraftAttachmentRecovery } from './DraftAttachmentRecovery';
 import { ConversationFileDock, ConversationOutputsMenu } from './ConversationFileDock';
 import { conversationOutputs, type ConversationFile } from './conversationFiles';
 import { DictationButton, setComposerText } from './Dictation';
+import { VoiceModeButton } from './VoiceModeButton';
+import { MemoryContextChip } from './MemoryContextChip';
+import { CanvasPanel } from './CanvasPanel';
 import { composerPromptInsertion } from './composerPrompt';
 import { TemplatesManager, useSlashTemplates } from './composerTools';
 import { ResearchTimeline } from './ResearchExperience';
-import { isResearchDirective, RESEARCH_MODE } from './researchMode';
-import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
+import { RESEARCH_MODE } from './researchMode';
+import { ComposerConnectorToken, ComposerConnectors } from './ComposerConnectors';
 import { useConversation, type QueuedPrompt } from './useConversation';
 import { useSendAnchor } from './useSendAnchor';
 import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
 import { fetchProjects } from '../projects/api';
+import { getOfficeFileText } from '../library/studio/officeApi';
 import { ShareConversationContext, type MessageActionHandlers } from './sessionContext';
 import {
   CopyIcon,
@@ -108,6 +111,8 @@ import {
   CameraIcon,
   CheckIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CodeIcon,
   CollapseArrowsIcon,
   DiagramIcon,
@@ -116,6 +121,7 @@ import {
   FileTextIcon,
   ImageIcon,
   IncognitoIcon,
+  TemporaryChatIcon,
   LinkIcon,
   ListIcon,
   MoreAppsIcon,
@@ -126,7 +132,6 @@ import {
   PhotosIcon,
   PluginsIcon,
   ComposerPlusIcon,
-  ProjectsIcon,
   ReloadIcon,
   ResearchIcon,
   SearchIcon,
@@ -138,9 +143,6 @@ import {
   TextIcon,
   WorkspaceIcon,
   XmarkIcon,
-  ImageCreateColorIcon,
-  ResearchTelescopeColorIcon,
-  CanvasScribbleColorIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 import menuStyles from './composerMenus.module.css';
@@ -168,6 +170,7 @@ void import('./Markdown');
 
 type ChatRouteState = {
   composePrompt?: unknown;
+  composeDocumentId?: unknown;
   incognitoComposePrompt?: unknown;
   composeSend?: unknown;
   adoptedFrom?: unknown;
@@ -239,6 +242,49 @@ export default function ChatPage() {
     );
   }, [initialPrompt, location.pathname, location.search, navigate]);
 
+  const documentId =
+    typeof routeState?.composeDocumentId === 'string' ? routeState.composeDocumentId : undefined;
+  const userId = account.data?.id;
+  useEffect(() => {
+    if (!documentId || !userId) return;
+    const controller = new AbortController();
+    const isIncognito = useIncognito.getState().on;
+    const destination = location.pathname + location.search;
+    const finish = (prompt?: string) => {
+      if (controller.signal.aborted) return;
+      void navigate(destination, {
+        replace: true,
+        state: prompt && useIncognito.getState().on === isIncognito
+          ? { composePrompt: prompt }
+          : null,
+      });
+    };
+    void getOfficeFileText(documentId, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        if (result.ok === false || !result.text?.trim()) throw new Error('No readable document');
+        const text = result.text.length > 28000
+          ? result.text.slice(0, 28000) + '\n…'
+          : result.text;
+        finish(t({
+          en: 'Help me with this document. You can suggest edits, answer questions about it, or rewrite sections — I will apply changes in the editor.\n\nDocument text:\n',
+          zh: '请帮我处理这份文档。你可以给出修改建议、回答相关问题或改写段落——我会在编辑器里应用修改。\n\n文档内容：\n',
+        }) + text);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        toast({
+          tone: 'error',
+          message: t({
+            en: 'Could not read the document. Return to the editor and try again.',
+            zh: '无法读取文档，请返回编辑器重试。',
+          }),
+        });
+        finish();
+      });
+    return () => controller.abort();
+  }, [documentId, userId, location.key, location.pathname, location.search, navigate, t]);
+
   if (!account.data) {
     return (
       <div className={styles.guestHome}>
@@ -287,7 +333,8 @@ export default function ChatPage() {
 // Remember the transition on the mounted node. Clearing the temporary root
 // marker must not restart its CSS entrance once the snapshot disappears.
 function markModeEntrance(node: HTMLElement | null) {
-  if (node && document.documentElement.dataset.chatMotion) node.dataset.modeEntrance = 'true';
+  const root = document.documentElement.dataset;
+  if (node && (root.chatMotion || root.modeSwap)) node.dataset.modeEntrance = 'true';
 }
 
 function HomeTitle({ signedIn = false }: Readonly<{ signedIn?: boolean }>) {
@@ -296,7 +343,7 @@ function HomeTitle({ signedIn = false }: Readonly<{ signedIn?: boolean }>) {
   const invitation =
     signedIn && mode === 'tutor'
       ? t({ en: 'What would you like to learn?', zh: '今天想学点什么？' })
-      : t({ en: 'What would you like to talk about?', zh: '今天想聊点什么？' });
+      : t({ en: "What's on your mind today?", zh: '今天想聊点什么？' });
   return (
     <div className={styles.homeGreeting}>
       <Typography.Heading
@@ -352,7 +399,7 @@ function ThreadHeader({
   const workspaceLabel = workspaceOpen
     ? t({ en: 'Close workspace', zh: '关闭工作区' })
     : t({ en: 'Open workspace', zh: '展开工作区' });
-  const incognitoLabel = t({ en: 'Incognito chat', zh: '隐秘聊天' });
+  const incognitoLabel = t({ en: 'Temporary chat', zh: '临时对话' });
   const workspaceButton = (
     <IconButton
       ref={mobile ? undefined : workspaceTriggerRef}
@@ -383,8 +430,9 @@ function ThreadHeader({
     if (!mobileHeaderSlot) return null;
     if (!modeLocked)
       return createPortal(
-        <>
+        <div className={styles.mobileThreadBar} data-thread-actions style={{ justifyContent: 'flex-end', gap: 8 }}>
           <IconButton
+            className={styles.mobileIconButton}
             label={incognitoLabel}
             tooltip={incognitoLabel}
             aria-pressed={incognito}
@@ -395,7 +443,7 @@ function ThreadHeader({
           {/* The tools menu opens the workspace on phones. Keep its close action here. */}
           {workspaceOpen && workspaceButton}
           {outputsButton}
-        </>,
+        </div>,
         mobileHeaderSlot,
       );
     return createPortal(
@@ -404,9 +452,8 @@ function ThreadHeader({
           {title}
         </Typography.Heading>
         <div className={styles.mobileThreadBar} data-thread-actions>
-          <HeaderModelSelector />
           <IconButton
-            className={styles.threadNewChat}
+            className={`${styles.threadNewChat} ${styles.mobileIconButton}`}
             label={newChatLabel}
             tooltip={newChatLabel}
             onClick={() => {
@@ -415,17 +462,20 @@ function ThreadHeader({
               );
             }}
           >
-            <NewChatIcon size={16} />
+            <NewChatIcon size={20} />
           </IconButton>
-          <Menu position="bottom-end" width={244}>
+          <Menu position="bottom-start" width={244}>
             <Menu.Target>
               <button
                 type="button"
                 ref={setFindButton}
                 className={styles.mobileThreadTitleButton}
-                aria-label={t({ en: 'Conversation options', zh: '对话选项' })}
+                aria-label={titleOptionsLabel}
               >
-                <MoreActionsIcon size={20} aria-hidden />
+                <span className={styles.mobileThreadTitleText} data-thread-title>
+                  {title}
+                </span>
+                <ChevronDownIcon size={12} aria-hidden />
               </button>
             </Menu.Target>
             <Menu.Dropdown className={styles.messageActionMenu} data-conversation-menu>
@@ -457,7 +507,20 @@ function ThreadHeader({
               )}
             </Menu.Dropdown>
           </Menu>
-          {outputsButton && <span className={styles.mobileThreadTrail}>{outputsButton}</span>}
+          <span className={styles.mobileThreadSpacer} aria-hidden />
+          {showShare && (
+            <IconButton
+              className={`${styles.mobileIconButton} ${styles.mobileShareButton}`}
+              label={shareLabel}
+              tooltip={shareLabel}
+              onClick={showShare}
+            >
+              <ShareIcon size={20} />
+            </IconButton>
+          )}
+          {outputFiles.length > 0 && (
+            <span className={styles.mobileThreadTrail}>{outputsButton}</span>
+          )}
         </div>
       </>,
       mobileHeaderSlot,
@@ -468,18 +531,17 @@ function ThreadHeader({
       {!session && (
         <div
           className={['flex items-center', styles.threadActions].filter(Boolean).join(' ')}
-          style={{ gap: 4, flexWrap: 'nowrap' }}
+          style={{ gap: 8, flexWrap: 'nowrap' }}
         >
+          {workspaceButton}
           <IconButton
             label={incognitoLabel}
             tooltip={incognitoLabel}
             aria-pressed={incognito}
             onClick={() => useIncognito.getState().setIncognito(!incognito)}
           >
-            <IncognitoIcon size={20} />
+            <TemporaryChatIcon size={20} />
           </IconButton>
-          {workspaceButton}
-          {outputsButton}
         </div>
       )}
       {session && (
@@ -493,7 +555,7 @@ function ThreadHeader({
                   className={styles.threadTitleButton}
                   aria-label={titleOptionsLabel}
                 >
-                  <span className={styles.threadTitleText}>
+                  <span className={styles.threadTitleText} data-thread-title>
                     <Suspense
                       fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}
                     >
@@ -550,20 +612,11 @@ function ThreadHeader({
           </Typography.Heading>
           <div
             className={['flex items-center', styles.threadActions].filter(Boolean).join(' ')}
-            style={{ gap: 4, flexWrap: 'nowrap' }}
+            style={{ gap: 8, flexWrap: 'nowrap' }}
           >
             {workspaceButton}
             {findButton}
             {outputsButton}
-            {showShare && (
-              <IconButton
-                label={shareLabel}
-                tooltip={shareLabel}
-                onClick={showShare}
-              >
-                <ShareIcon size={20} />
-              </IconButton>
-            )}
           </div>
         </>
       )}
@@ -589,6 +642,11 @@ function Conversation({
   redoMistakeId?: string;
 }>) {
   const { model, pending, loadFailure } = useModels();
+  const account = useAccount();
+  const defaultEffort = account.data?.preferences?.defaultEffort;
+  useEffect(() => {
+    if (isChatEffortPreference(defaultEffort)) applyChatEffortPreference(defaultEffort);
+  }, [defaultEffort]);
   const conversation = useConversation({
     session,
     userId,
@@ -644,6 +702,7 @@ function overlayPanel(
 function ConversationSidePanel({
   previewFile,
   onClosePreview,
+  quotePdf,
   workspaceOpen,
   closeWorkspace,
   workspaceExpanded,
@@ -666,6 +725,7 @@ function ConversationSidePanel({
 }: Readonly<{
   previewFile: ConversationFile | null;
   onClosePreview: () => void;
+  quotePdf?: MessageActionHandlers['quotePdf'];
   workspaceOpen: boolean;
   closeWorkspace: () => void;
   workspaceExpanded: boolean;
@@ -687,7 +747,7 @@ function ConversationSidePanel({
   onSave: () => void;
 }>) {
   if (previewFile) {
-    return <ConversationFileDock file={previewFile} onClose={onClosePreview} />;
+    return <ConversationFileDock file={previewFile} onClose={onClosePreview} quotePdf={quotePdf} />;
   }
   if (workspaceOpen) {
     return (
@@ -710,6 +770,7 @@ function ConversationSidePanel({
               kind: file.kind,
             })
           }
+          quotePdf={quotePdf}
           cite={async (text, image) => {
             if (image) await aui.composer.addAttachment(image);
             const root = dock.current?.querySelector('[data-composer-root]') ?? null;
@@ -763,12 +824,23 @@ function ConversationBody({
 }>) {
   const incognito = useIncognito((state) => state.on);
   const viewport = useRef<HTMLDivElement>(null);
+  // A shrinking composer changes scrollHeight while the reader is clicking
+  // earlier content. Do not mistake that shrink for following the latest turn.
+  const [readingHistory, setReadingHistory] = useState(false);
   const viewportScrollToBottom = useRef<((behavior?: ScrollBehavior) => void) | null>(null);
   const dock = useRef<HTMLDivElement>(null);
   const homeDockBottom = useRef<number | null>(null);
   const isEmpty = useAuiState((state) => state.thread.isEmpty);
   const sessionId = conversation.activeSessionId ?? session?.id;
   const home = isEmpty && !sessionId;
+  /* Turns the conversation already held when it opened are history and never
+     play the entrance; rows appended afterwards are live. Captured once: a
+     draft adopting its server id keeps this component (adoptedFrom holds the
+     key), so the first turn of a fresh chat stays live. */
+  const [liveTurnGate] = useState(() => {
+    const tail = conversation.visibleMessages.at(-1);
+    return { tailId: tail ? messageId(tail) : null, claimed: new Set<string>() };
+  });
   const draftKey =
     session?.id ?? conversation.activeSessionId ?? (projectId ? `project:${projectId}` : 'new');
   const findButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -782,7 +854,7 @@ function ConversationBody({
   const findReturnFocus = useRef<HTMLElement | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [shareOpen, { open: showShare, close: closeShare }] = useDisclosure(false);
-  const shareId = !incognito ? session?.id : undefined;
+  const shareId = !incognito ? sessionId : undefined;
   const [pendingInitialPrompt, setPendingInitialPrompt] = useState<{
     text: string;
     autoSend: boolean;
@@ -804,7 +876,27 @@ function ConversationBody({
   };
   /* Message-level actions: branch/re-explain fork a durable session, so they
      stay off in incognito where no session row exists to fork from. */
-  const { deleteMessage, branchAt, saveFeedback } = conversation;
+  const t = useLanguage();
+  const quotePdf = useCallback<NonNullable<MessageActionHandlers['quotePdf']>>((title, page, text) => {
+    const root = dock.current?.querySelector('[data-composer-root]') ?? null;
+    const input = root?.querySelector('textarea');
+    if (!input || !text.trim()) return false;
+    const label = title.replace(/\s+/g, ' ').trim();
+    const heading = t({
+      en: `Selected passage from ${label} · PDF page ${page}`,
+      zh: `选自 ${label} · PDF 第 ${page} 页`,
+    });
+    const quote = text.split(/\r?\n/).map((line) => `> ${line}`).join('\n');
+    const next = composerPromptInsertion(input.value, `${heading}\n${quote}`);
+    setComposerText(root, next);
+    requestAnimationFrame(() => {
+      if (!input.isConnected) return;
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(next.length, next.length);
+    });
+    return true;
+  }, [t]);
+  const { deleteMessage, branchAt, saveFeedback, reconnect } = conversation;
   const messageActions = useMemo<MessageActionHandlers>(
     () => ({
       remove: (id) => void deleteMessage(id),
@@ -812,11 +904,13 @@ function ConversationBody({
         ? {}
         : {
             saveFeedback,
+            quotePdf,
+            reconnect,
             branch: (id) => void branchAt(id),
             reExplain: (id) => void branchAt(id, { reExplain: true }),
           }),
     }),
-    [deleteMessage, branchAt, incognito, saveFeedback],
+    [deleteMessage, branchAt, incognito, saveFeedback, quotePdf, reconnect],
   );
   /* Canvas: a per-conversation scratch document beside the chat. On desktop
      it docks as a side panel that pushes the transcript; on phones it stays
@@ -947,17 +1041,16 @@ function ConversationBody({
     if (Math.abs(delta) < 12) return;
     // Move the whole footer, not just the composer: the glass backdrop and
     // bottom treatment travel with the control instead of the input appearing
-    // to detach and fly across an already-docked footer. Long-distance travel
-    // uses an ease-in-out curve; the small-control ease-out curve covers most
-    // of the distance in its first frames and reads as a jump here.
+    // to detach and fly across an already-docked footer.
     const target = element.parentElement ?? element;
     const flight = target.animate(
       [{ transform: `translateY(${delta}px)` }, { transform: 'none' }],
       {
         duration: motion.dock,
         easing:
-          getComputedStyle(target).getPropertyValue('--ease-in-out').trim() ||
-          'cubic-bezier(.4, 0, .2, 1)',
+          getComputedStyle(target).getPropertyValue('--sc-composer-morph-ease').trim() ||
+          getComputedStyle(target).getPropertyValue('--ease-out-fluid').trim() ||
+          'cubic-bezier(0.32, 0.72, 0, 1)',
       },
     );
     return () => flight.cancel();
@@ -1001,104 +1094,126 @@ function ConversationBody({
         persistent={!incognito}
       />
       <ShareConversationContext.Provider value={shareId ? showShare : undefined}>
-        <ThreadPrimitive.Root
-          className={styles.thread}
-          inert={Boolean(previewFile || (workspaceOpen && workspaceExpanded)) || undefined}
-        >
-          <ThreadHeader
-            workspaceOpen={workspaceOpen}
-            workspaceTriggerRef={workspaceTrigger}
-            onWorkspace={workspaceOpen ? () => closeWorkspace() : openWorkspace}
-            session={session}
-            modeLocked={!home}
-            findOpen={findOpen}
-            onFind={openFind}
-            outputFiles={outputs}
-            onPreview={openPreview}
-            setFindButton={(node) => {
-              findButtonRef.current = node;
-            }}
-          />
-          <ThreadPrimitive.Viewport
-            ref={viewport}
-            className={styles.viewport}
-            data-chat-viewport
-            data-empty={home || undefined}
-            autoScroll={sendAnchorHolding ? false : undefined}
-            scrollToBottomOnRunStart={false}
+        <LiveTurnContext.Provider value={liveTurnGate}>
+          <ThreadPrimitive.Root
+            className={styles.thread}
+            inert={Boolean(previewFile || (workspaceOpen && workspaceExpanded)) || undefined}
           >
-            <ViewportScrollBridge target={viewportScrollToBottom} />
-            {isEmpty ? (
-              home && (
-                <div className={styles.home}>
-                  <HomeTitle signedIn />
-                </div>
-              )
-            ) : (
-              <Transcript
-                viewport={viewport}
-                sessionId={sessionId}
-                storedMessages={conversation.messages}
-                freshIds={conversation.freshIds}
-                variantInfo={conversation.variantInfo}
-                onSwitchVariant={conversation.switchVariant}
-                messageActions={messageActions}
-                onPreview={openPreview}
-                findOpen={findOpen}
-                onFindClose={closeFind}
-                hasEarlier={conversation.hasEarlier}
-                loadAllEarlier={conversation.loadAllEarlier}
-              />
-            )}
-            {!incognito && sessionId && (
-              <ResearchTimeline
-                sessionId={sessionId}
-                userId={userId}
-                shownMessages={new Set(conversation.visibleMessages.map(messageId))}
-              />
-            )}
-            <ThreadPrimitive.ViewportFooter
-              className={styles.footer}
-              data-chat-footer
+            <ThreadHeader
+              workspaceOpen={workspaceOpen}
+              workspaceTriggerRef={workspaceTrigger}
+              onWorkspace={workspaceOpen ? () => closeWorkspace() : openWorkspace}
+              session={session}
+              modeLocked={!home}
+              findOpen={findOpen}
+              onFind={openFind}
+              outputFiles={outputs}
+              onPreview={openPreview}
+              setFindButton={(node) => {
+                findButtonRef.current = node;
+              }}
+            />
+            <ThreadPrimitive.Viewport
+              ref={viewport}
+              className={styles.viewport}
+              data-chat-viewport
               data-empty={home || undefined}
+              autoScroll={sendAnchorHolding || readingHistory ? false : undefined}
+              onPointerDownCapture={(event) => {
+                const node = event.currentTarget;
+                if (
+                  event.target instanceof Element &&
+                  !event.target.closest('[data-chat-footer]') &&
+                  node.scrollHeight - node.clientHeight - node.scrollTop > 1
+                ) {
+                  setReadingHistory(true);
+                }
+              }}
+              onScroll={(event) => {
+                const node = event.currentTarget;
+                if (node.scrollHeight - node.clientHeight - node.scrollTop <= 1) {
+                  setReadingHistory(false);
+                }
+              }}
+              scrollToBottomOnRunStart={false}
             >
-              {!isEmpty && <ScrollToBottom />}
-              <div ref={dock}>
-                {conversation.error && (
-                  <Alert color="red" role="alert" mb="sm">
-                    {conversation.error}
-                  </Alert>
-                )}
-                <TurnNotices conversation={conversation} />
-                <QueueBanner
-                  items={conversation.queued}
-                  onRecall={recallQueued}
-                  onRemove={conversation.removeQueued}
-                  onClear={conversation.clearQueued}
-                />
-                <ConversationComposer
-                  disabled={noModel}
-                  modelLoadFailure={modelLoadFailure}
-                  followUp={Boolean(sessionId)}
-                  home={home}
+              <ViewportScrollBridge target={viewportScrollToBottom} />
+              {isEmpty ? (
+                home && (
+                  <div className={styles.home}>
+                    <HomeTitle signedIn />
+                  </div>
+                )
+              ) : (
+                <Transcript
+                  viewport={viewport}
                   sessionId={sessionId}
-                  conversation={conversation}
-                  draftKey={draftKey}
-                  userId={userId}
-                  projectId={projectId}
-                  initialPrompt={pendingInitialPrompt?.text}
-                  initialAutoSend={pendingInitialPrompt?.autoSend}
-                  onInitialPromptConsumed={consumeInitialPrompt}
-                  onOpenCanvas={openCanvas}
-                  onWorkspace={openWorkspace}
+                  storedMessages={conversation.messages}
+                  variantInfo={conversation.variantInfo}
+                  onSwitchVariant={conversation.switchVariant}
+                  messageActions={messageActions}
+                  onPreview={openPreview}
+                  findOpen={findOpen}
+                  onFindClose={closeFind}
+                  hasEarlier={conversation.hasEarlier}
+                  loadAllEarlier={conversation.loadAllEarlier}
                 />
+              )}
+              {!incognito && sessionId && (
+                <ResearchTimeline
+                  sessionId={sessionId}
+                  userId={userId}
+                  shownMessages={new Set(conversation.visibleMessages.map(messageId))}
+                />
+              )}
+              {/* The sticky composer occupies its full height in the scroll flow.
+                  Registering a second viewport inset hides the last lines early. */}
+              <div
+                className={styles.footer}
+                data-chat-footer
+                data-empty={home || undefined}
+              >
+                {!isEmpty && <ScrollToBottom />}
+                <div ref={dock}>
+                  {conversation.error && (
+                    <Alert color="red" role="alert" mb="sm">
+                      {conversation.error}
+                    </Alert>
+                  )}
+                  <TurnNotices conversation={conversation} />
+                  <QueueBanner
+                    items={conversation.queued}
+                    paused={conversation.queuePaused}
+                    onResume={conversation.running || conversation.offline ? undefined : conversation.resumeQueued}
+                    onRecall={recallQueued}
+                    onRemove={conversation.removeQueued}
+                    onClear={conversation.clearQueued}
+                  />
+                  <ConversationComposer
+                    disabled={noModel}
+                    modelLoadFailure={modelLoadFailure}
+                    followUp={Boolean(sessionId)}
+                    home={home}
+                    sessionId={sessionId}
+                    conversation={conversation}
+                    draftKey={draftKey}
+                    userId={userId}
+                    projectId={projectId}
+                    initialPrompt={pendingInitialPrompt?.text}
+                    initialAutoSend={pendingInitialPrompt?.autoSend}
+                    onInitialPromptConsumed={consumeInitialPrompt}
+                    onOpenCanvas={openCanvas}
+                    onWorkspace={openWorkspace}
+                  />
+                </div>
               </div>
-            </ThreadPrimitive.ViewportFooter>
-          </ThreadPrimitive.Viewport>
-        </ThreadPrimitive.Root>
+            </ThreadPrimitive.Viewport>
+          </ThreadPrimitive.Root>
+        </LiveTurnContext.Provider>
         <ConversationSidePanel
           previewFile={previewFile}
           onClosePreview={closePreview}
+          quotePdf={incognito ? undefined : quotePdf}
           workspaceOpen={workspaceOpen}
           closeWorkspace={closeWorkspace}
           workspaceExpanded={workspaceExpanded}
@@ -1121,98 +1236,6 @@ function ConversationBody({
         />
         {shareId && <ShareConversation id={shareId} open={shareOpen} close={closeShare} />}
       </ShareConversationContext.Provider>
-    </div>
-  );
-}
-
-function CanvasPanel({
-  opened,
-  onClose,
-  text,
-  onChange,
-  saved,
-  saving,
-  saveError,
-  incognito,
-  onAsk,
-  onSave,
-}: Readonly<{
-  opened: boolean;
-  onClose: () => void;
-  text: string;
-  onChange: (value: string) => void;
-  saved: boolean;
-  saving: boolean;
-  saveError: Error | null;
-  incognito: boolean;
-  onAsk: () => void;
-  onSave: () => void;
-}>) {
-  const t = useLanguage();
-  const mobile = useMediaQuery('(max-width: 47.999em)');
-  const body = (
-    <div
-      className={['flex flex-col', styles.canvasStack].filter(Boolean).join(' ')}
-      style={{ gap: '1rem' }}
-    >
-      <Textarea
-        variant="unstyled"
-        aria-label={t({ en: 'Draft', zh: '草稿' })}
-        autosize
-        minRows={10}
-        maxRows={30}
-        value={text}
-        placeholder={t({ en: 'Write or paste a draft here…', zh: '在这里写作或粘贴草稿…' })}
-        onChange={(e) => onChange(e.currentTarget.value)}
-      />
-      {saveError && <Alert color="red">{saveError.message}</Alert>}
-      {saved && (
-        <output className="text-sm text-success">
-          {t({ en: 'Saved to your library.', zh: '已存入资料空间。' })}
-        </output>
-      )}
-      <div className="flex items-center flex-wrap" style={{ gap: '0.5rem', justifyContent: 'end' }}>
-        <HeroButton variant="ghost" size="sm" isDisabled={!text.trim()} onPress={onAsk}>
-          {t({ en: 'Ask AI about this', zh: '向 AI 提问' })}
-        </HeroButton>
-        <HeroButton
-          size="sm"
-          isDisabled={!text.trim() || incognito}
-          isPending={saving}
-          onPress={onSave}
-        >
-          {saving ? <HeroSpinner size="sm" color="current" /> : null}
-          {t({ en: 'Save to library', zh: '存入资料空间' })}
-        </HeroButton>
-      </div>
-    </div>
-  );
-  if (mobile) {
-    return (
-      <Drawer
-        opened={opened}
-        onClose={onClose}
-        position="right"
-        size="lg"
-        title={t({ en: 'Canvas', zh: '画布' })}
-      >
-        {body}
-      </Drawer>
-    );
-  }
-  return (
-    <div className={styles.canvasTrack} inert={!opened} aria-hidden={!opened || undefined}>
-      <aside className={styles.canvasPanel} aria-label={t({ en: 'Canvas', zh: '画布' })}>
-        <header className={styles.canvasHeader}>
-          <Typography.Paragraph size="sm" style={{ fontWeight: 600 }}>
-            {t({ en: 'Canvas', zh: '画布' })}
-          </Typography.Paragraph>
-          <IconButton compact onClick={onClose} label={t({ en: 'Close canvas', zh: '关闭画布' })}>
-            <XmarkIcon size={16} />
-          </IconButton>
-        </header>
-        <div className={styles.canvasBody}>{body}</div>
-      </aside>
     </div>
   );
 }
@@ -1312,19 +1335,24 @@ function TurnNotices({
           })}
         </Alert>
       )}
+      {conversation.stopping && (
+        <Alert component="output" color="gray" mb="sm">
+          {t({ en: 'Stopping the reply…', zh: '正在停止回复…' })}
+        </Alert>
+      )}
+      {conversation.stopUnconfirmed && (
+        <Alert color="yellow" role="alert" mb="sm">
+          {t({
+            en: 'Updates stopped here, but the server did not confirm the stop. Check any external action before trying again.',
+            zh: '此处已停止接收更新，但服务端未确认停止。再次尝试前，请先确认外部操作的结果。',
+          })}
+        </Alert>
+      )}
       {conversation.retryNotice && (
         <Alert component="output" color="gray" mb="sm">
           {t({
             en: `Connection hiccup — retrying (${conversation.retryNotice.attempt}/${conversation.retryNotice.maxAttempts})…`,
             zh: `连接波动，正在重试（${conversation.retryNotice.attempt}/${conversation.retryNotice.maxAttempts}）…`,
-          })}
-        </Alert>
-      )}
-      {conversation.approvalWaiting && (
-        <Alert color="yellow" role="alert" mb="sm">
-          {t({
-            en: 'A tool is waiting for approval before it can run.',
-            zh: '有一个工具正在等待批准后才能运行。',
           })}
         </Alert>
       )}
@@ -1342,11 +1370,15 @@ function TurnNotices({
 
 function QueueBanner({
   items,
+  paused,
+  onResume,
   onRecall,
   onRemove,
   onClear,
 }: Readonly<{
   items: QueuedPrompt[];
+  paused: boolean;
+  onResume?: () => void;
   onRecall: (item: QueuedPrompt) => void;
   onRemove: (id: string) => void;
   onClear: () => void;
@@ -1363,11 +1395,24 @@ function QueueBanner({
         <Disclosure.Trigger className={composerUi.queueTrigger}>
           <StackIcon size={16} aria-hidden />
           <output className={composerUi.queueLabel}>
-            <span>{t({ en: `${count} queued`, zh: `${count} 条排队` })}</span>
+            <span>{paused
+              ? t({ en: `Queue paused (${count})`, zh: `排队已暂停（${count} 条）` })
+              : t({ en: `${count} queued`, zh: `${count} 条排队` })}</span>
             <strong dir="auto">{pendingText(head)}</strong>
           </output>
           <ChevronDownIcon size={14} className={composerUi.queueChevron} aria-hidden />
         </Disclosure.Trigger>
+        {paused && (
+          <HeroButton
+            variant="ghost"
+            size="sm"
+            className={composerUi.queueResume}
+            onPress={onResume}
+            isDisabled={!onResume}
+          >
+            {t({ en: 'Resume queue', zh: '继续发送' })}
+          </HeroButton>
+        )}
         <IconButton
           compact
           className={composerUi.queueQuickRemove}
@@ -1410,10 +1455,6 @@ function QueueBanner({
   );
 }
 
-function composerHeight(rootEl: HTMLElement) {
-  return rootEl.getBoundingClientRect().height;
-}
-
 type Translate = ReturnType<typeof useLanguage>;
 
 function composerExamContext(
@@ -1441,14 +1482,14 @@ function composerPlaceholderText({
   followUp,
   incognito,
   running,
-  directive,
+  preset,
   mobile,
 }: Readonly<{
   t: Translate;
   followUp: boolean;
   incognito: boolean;
   running: boolean;
-  directive: string | null;
+  preset: { placeholder: { en: string; zh: string } } | undefined;
   mobile: boolean;
 }>): { inputLabel: string; composerPlaceholder: string } {
   const inputLabel = followUp
@@ -1466,11 +1507,9 @@ function composerPlaceholderText({
       en: mobile ? 'Follow up' : 'Queue a follow-up',
       zh: '继续跟进',
     });
-  } else if (isResearchDirective(directive)) {
-    composerPlaceholder = t({
-      en: 'Describe what you want researched',
-      zh: '说说你想调研的问题',
-    });
+  } else if (preset) {
+    // The hint names the picked mode: the strongest confirmation that it took.
+    composerPlaceholder = t(preset.placeholder);
   }
   return { inputLabel, composerPlaceholder };
 }
@@ -1512,13 +1551,6 @@ function composerInputPlaceholder(
   placeholder: string,
 ): string {
   return project && !draft ? '' : placeholder;
-}
-
-function composerLayoutAttr(
-  selectedCount: number,
-  multilineDraft: boolean,
-): 'stacked' | undefined {
-  return selectedCount > 0 || multilineDraft ? 'stacked' : undefined;
 }
 
 function composerSubmitMode(mobile: boolean): 'ctrlEnter' | 'enter' {
@@ -1598,29 +1630,6 @@ function ComposerExpandButton({
   );
 }
 
-function ComposerStarterExample({
-  starter,
-  draft,
-  attachmentCount,
-  running,
-  onPick,
-  t,
-}: Readonly<{
-  starter: ReturnType<typeof presetForDirective>;
-  draft: string;
-  attachmentCount: number;
-  running: boolean;
-  onPick: () => void;
-  t: Translate;
-}>) {
-  if (!starter || draft.trim() || attachmentCount || running) return null;
-  return (
-    <HeroButton variant="ghost" size="sm" onPress={onPick}>
-      {t(starter.example)}
-    </HeroButton>
-  );
-}
-
 function ComposerModelNotice({
   modelLoadFailure,
   disabled,
@@ -1652,6 +1661,7 @@ function ComposerModelNotice({
 
 function ComposerSendControls({
   preparingSend,
+  stopping,
   rejectedAttachments,
   draft,
   attachmentCount,
@@ -1659,18 +1669,21 @@ function ComposerSendControls({
   t,
 }: Readonly<{
   preparingSend: boolean;
+  stopping: boolean;
   rejectedAttachments: boolean;
   draft: string;
   attachmentCount: number;
   root: RefObject<HTMLFormElement | null>;
   t: Translate;
 }>) {
+  const hasPayload = Boolean(draft.trim()) || attachmentCount > 0;
   return (
     <div className={`${styles.sendControl} ${composerUi.sendActions}`}>
       <AuiIf condition={(state) => state.thread.isRunning || Boolean(state.composer.submission)}>
         <ComposerPrimitive.Cancel
           className={sendButtonClass}
           data-generating
+          disabled={stopping}
           onClick={(event) => {
             const stop = event.currentTarget;
             // Give keyboard users their editor back before this control is removed.
@@ -1683,7 +1696,9 @@ function ComposerSendControls({
             }
           }}
           aria-label={
-            preparingSend
+            stopping
+              ? t({ en: 'Stopping reply', zh: '正在停止回复' })
+              : preparingSend
               ? t({ en: 'Cancel upload', zh: '取消上传' })
               : t({ en: 'Stop generating', zh: '停止生成' })
           }
@@ -1693,7 +1708,7 @@ function ComposerSendControls({
       </AuiIf>
       <AuiIf condition={(state) => !state.thread.isRunning && !state.composer.submission}>
         <ComposerPrimitive.Send
-          disabled={rejectedAttachments || (!draft.trim() && attachmentCount === 0)}
+          disabled={!hasPayload || rejectedAttachments}
           className={sendButtonClass}
           aria-label={t({ en: 'Send message', zh: '发送消息' })}
         >
@@ -1736,7 +1751,7 @@ function ConversationComposer({
 }>) {
   const t = useLanguage();
   const aui = useAui();
-  const { addLibraryFile, selectedConnectors, toggleConnector } = conversation;
+  const { addLibraryFile, selectedConnectors, toggleConnector, replaceConnector, removeConnector } = conversation;
   const root = useRef<HTMLFormElement | null>(null);
   const incognito = useIncognito((state) => state.on);
   const sendBlocked = useAuiState((state) => state.thread.isSendDisabled);
@@ -1864,7 +1879,9 @@ function ConversationComposer({
   /* Slash menu: a lone `/token` at the start of the draft offers prompt
      templates. Picking one replaces the draft with the template body. */
   const draft = useAuiState((state) => state.composer.text);
-  const mobile = useMediaQuery('(max-width: 47.999em)');
+  // The SPA composer should render in its actual responsive mode on mount.
+  // Waiting for the media effect animates a fictitious desktop-to-phone collapse.
+  const mobile = useMediaQuery('(max-width: 47.999em)', undefined, { getInitialValueInEffect: false });
   const directive = useChatOptions((state) => state.directive);
   const projects = useQuery({
     queryKey: ['projects'],
@@ -1885,7 +1902,7 @@ function ConversationComposer({
   );
   const canSend = useAuiState((state) => state.composer.canSend && !state.thread.isDisabled);
   const canQueueFollowUp =
-    conversation.running && canSend && !preparingSend && !rejectedAttachments;
+    conversation.running && !conversation.stopping && canSend && !preparingSend && !rejectedAttachments;
   const queueFollowUp = () => {
     if (!canQueueFollowUp) return;
     // The runtime owns the queue; take the same attachment-aware send path
@@ -1893,17 +1910,7 @@ function ConversationComposer({
     aui.composer.send();
     root.current?.querySelector('textarea')?.focus({ preventScroll: true });
   };
-  const composerLayout = useRef<number | null>(null);
-  const composerMorph = useRef<Animation | null>(null);
-  const composerMorphFrame = useRef<number | null>(null);
-  const composerFlipFrame = useRef<number | null>(null);
-  const composerFlipAt = useRef(new Map<HTMLElement, { x: number; y: number }>());
-  const composerFlipRuns = useRef(new Map<HTMLElement, Animation>());
-  const composerFlipShape = useRef<string | null>(null);
-  const lineProbe = useRef<HTMLDivElement | null>(null);
-  const inlineEditorWidth = useRef(0);
   const [multilineDraft, setMultilineDraft] = useState(false);
-  const [pointerFocus, setPointerFocus] = useState(false);
   const [composerExpanded, setComposerExpanded] = useState(false);
   useEffect(() => {
     if (!multilineDraft) setComposerExpanded(false);
@@ -1923,110 +1930,6 @@ function ConversationComposer({
       delete viewport.dataset.expandedComposer;
     };
   }, [expandedComposer]);
-  // Measure after textarea sizing and the grid shape have both committed.
-  // When the draft changes mid-transition, start from the visible height.
-  useLayoutEffect(() => {
-    const rootEl = root.current;
-    if (!rootEl || composerMorphFrame.current != null) return;
-    composerMorphFrame.current = requestAnimationFrame(() => {
-      composerMorphFrame.current = null;
-      if (!rootEl.isConnected) return;
-      const running = composerMorph.current;
-      const effect = running?.effect;
-      const previous = composerLayout.current;
-      const current = composerHeight(rootEl);
-      // Temporarily detach the height effect to measure the natural grid size.
-      let next = current;
-      if (effect instanceof KeyframeEffect) {
-        effect.target = null;
-        next = composerHeight(rootEl);
-        effect.target = rootEl;
-      }
-      composerLayout.current = next;
-      if (previous === null) return;
-      const reduce = shouldReduceMotion();
-      if (!reduce && Math.abs(previous - next) <= 0.5) return;
-      running?.cancel();
-      const from = running ? current : previous;
-      if (reduce || Math.abs(from - next) <= 0.5) return;
-      rootEl.dataset.morphing = 'true';
-      const animation = rootEl.animate([{ height: `${from}px` }, { height: `${next}px` }], {
-        duration: motion.editor,
-        easing: getComputedStyle(rootEl).getPropertyValue('--ease-out-quint').trim(),
-      });
-      composerMorph.current = animation;
-      const settle = () => {
-        if (composerMorph.current !== animation) return;
-        composerMorph.current = null;
-        delete rootEl.dataset.morphing;
-      };
-      animation.finished.then(settle, settle);
-    });
-  });
-  /* Positional continuity while the composer reshapes: when the draft wraps
-     and the capsule morphs into the stacked shape (or back), the editor track
-     and every control slide to their new row instead of teleporting, in time
-     with the frame's height easing. Compensation only fires when the grid
-     structure itself changes — growing the composer line by line is not a
-     rearrangement, and the bottom-anchored controls do not move at all, so
-     animating them would be a ghost bounce. Positions are measured in
-     absolute viewport coordinates: relative-to-frame measurement mistakes
-     the frame's own growth for child movement, which read as exactly that
-     bounce. The running transform is subtracted back out so a keystroke
-     mid-slide chains from the true layout position. */
-  useLayoutEffect(() => {
-    const rootEl = root.current;
-    if (!rootEl || composerFlipFrame.current != null) return;
-    composerFlipFrame.current = requestAnimationFrame(() => {
-      composerFlipFrame.current = null;
-      if (!rootEl.isConnected) return;
-      const shape = getComputedStyle(rootEl).gridTemplateAreas;
-      const reshaped = composerFlipShape.current !== null && shape !== composerFlipShape.current;
-      composerFlipShape.current = shape;
-      const previous = composerFlipAt.current;
-      const next = new Map<HTMLElement, { x: number; y: number }>();
-      const reduce = shouldReduceMotion();
-      for (const part of rootEl.children) {
-        if (!(part instanceof HTMLElement)) continue;
-        const rect = part.getBoundingClientRect();
-        let liftX = 0;
-        let liftY = 0;
-        const transform = getComputedStyle(part).transform;
-        if (transform.startsWith('matrix(')) {
-          const values = transform.slice(7, -1).split(',').map(Number);
-          liftX = values[4] || 0;
-          liftY = values[5] || 0;
-        }
-        const at = { x: rect.x - liftX, y: rect.y - liftY };
-        if (rect.width && rect.height) next.set(part, at);
-        const before = previous.get(part);
-        if (!before || reduce || !reshaped || !rect.width || !rect.height) continue;
-        const moveX = before.x - at.x;
-        const moveY = before.y - at.y;
-        if (Math.abs(moveX) < 0.5 && Math.abs(moveY) < 0.5) continue;
-        /* Chain from wherever the previous slide visibly reached: the running
-           transform still applies on top of the new layout position. */
-        const dx = moveX + liftX;
-        const dy = moveY + liftY;
-        composerFlipRuns.current.get(part)?.cancel();
-        const animation = part.animate(
-          [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }],
-          {
-            duration: motion.editor,
-            easing:
-              getComputedStyle(rootEl).getPropertyValue('--ease-out-quint').trim() || 'ease-out',
-          },
-        );
-        composerFlipRuns.current.set(part, animation);
-        const settle = () => {
-          if (composerFlipRuns.current.get(part) === animation)
-            composerFlipRuns.current.delete(part);
-        };
-        animation.finished.then(settle, settle);
-      }
-      composerFlipAt.current = next;
-    });
-  });
   /* textarea-autosize listens to window resizing, not grid-track resizing.
      Reissue that signal when the sidebar or viewport changes the editor track. */
   useLayoutEffect(() => {
@@ -2049,6 +1952,33 @@ function ConversationComposer({
   const setDirective = useChatOptions((state) => state.setDirective);
   const [templatesOpened, templatesDisclosure] = useDisclosure(false);
   const [connectorsOpened, connectorsDisclosure] = useDisclosure(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [editorFocused, setEditorFocused] = useState(false);
+  const compactIdle = Boolean(
+    mobile && !editorFocused && !draft && !attachmentCount && !directive &&
+    !project && !selectedConnectors.length && !conversation.running && !preparingSend &&
+    !expandedComposer
+  );
+  // Keep the very same input and actions mounted through the compact/focus
+  // morph. Animate only a real change of the editor's local height, never the
+  // visual viewport or surrounding page. A new draft stays editable throughout.
+  const idleLayout = useRef<{ compact: boolean; height: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    const previous = idleLayout.current;
+    const current = { compact: compactIdle, height: element.offsetHeight, width: element.offsetWidth };
+    idleLayout.current = current;
+    if (!previous || previous.compact === current.compact || previous.width !== current.width ||
+        Math.abs(previous.height - current.height) < 12 || Math.abs(previous.height - current.height) > 80 ||
+        shouldReduceMotion()) return;
+    const animation = element.animate(
+      [{ height: previous.height + 'px' }, { height: current.height + 'px' }],
+      { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
+    return () => animation.cancel();
+  }, [compactIdle, draft, attachmentCount]);
+
   const slash = useSlashTemplates(slashQuery, {
     onPick: (template) => {
       setComposerText(root.current, template.body);
@@ -2067,7 +1997,7 @@ function ConversationComposer({
     followUp,
     incognito,
     running: conversation.running,
-    directive,
+    preset: starter,
     mobile,
   });
   const examContext = composerExamContext(
@@ -2088,38 +2018,25 @@ function ConversationComposer({
     const node = inlineContext.current;
     if (!node) return undefined;
     const measure = () => {
-      setDirectiveIndent(Math.ceil(node.getBoundingClientRect().width + 6));
+      // Layout width, not the bounding box: the chip's entrance scales it.
+      const width = Number.parseFloat(getComputedStyle(node).width);
+      setDirectiveIndent(Number.isFinite(width) ? Math.ceil(width + 6) : 0);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
   }, [directive, directiveLabel, project]);
-  /* Inline context belongs to the first visual line, so it scrolls with the
-     textarea instead of floating over whichever line reaches the top. Direct
-     style writes keep the high-frequency scroll path out of React state. */
-  const syncInlineContextScroll = useCallback((textarea: HTMLTextAreaElement) => {
-    inlineContext.current?.style.setProperty('transform', `translateY(${-textarea.scrollTop}px)`);
-  }, []);
-  useLayoutEffect(() => {
-    const textarea = root.current?.querySelector('textarea');
-    if (textarea) syncInlineContextScroll(textarea);
-  }, [draft, directive, project, syncInlineContextScroll]);
-  /* A draft that wraps past one line in the inline capsule needs the stacked
-     layout: the editor takes the full width and the controls drop to their own
-     row instead of squeezing wrapped text between the buttons. Measuring in
-     the current layout would oscillate — text that wraps in the narrow inline
-     track can fit on one full-width line once stacked — so the line count is
-     always measured at the inline width in a hidden probe, which makes the
-     layout decision independent of the layout itself. */
+  /* A draft taller than one rendered line unlocks the expand affordance —
+     the composer itself stays in its fixed two-row card at every width. The
+     count is measured in a hidden probe at the live editor width, which stays
+     accurate even while the expanded card stretches the textarea. */
+  const lineProbe = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const textarea = root.current?.querySelector('textarea');
     const probe = lineProbe.current;
     if (!textarea || !probe) return;
-    if (root.current?.dataset.layout !== 'stacked') {
-      inlineEditorWidth.current = textarea.clientWidth;
-    }
-    const width = inlineEditorWidth.current;
+    const width = textarea.clientWidth;
     if (!width) {
       if (multilineDraft) setMultilineDraft(false);
       return;
@@ -2129,8 +2046,7 @@ function ConversationComposer({
     probe.style.lineHeight = `${lineHeight}px`;
     probe.style.textIndent = `${directiveIndent}px`;
     probe.textContent = draft ? `${draft}\u200b` : '';
-    const height = probe.getBoundingClientRect().height;
-    const next = Boolean(draft) && height > lineHeight * 1.5;
+    const next = Boolean(draft) && probe.getBoundingClientRect().height > lineHeight * 1.5;
     if (next !== multilineDraft) setMultilineDraft(next);
   }, [directiveIndent, draft, multilineDraft]);
 
@@ -2144,20 +2060,22 @@ function ConversationComposer({
           addLibraryFile={addLibraryFile}
         />
       )}
-      <div>
         <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
           <ComposerPrimitive.Root
             className={styles.composer}
             data-composer-root
-            data-pointer-focus={pointerFocus || undefined}
-            onPointerDownCapture={() => setPointerFocus(true)}
-            onBlurCapture={() => setPointerFocus(false)}
             data-home={home || undefined}
             ref={root}
             data-draft={Boolean(draft.trim() || attachmentCount) || undefined}
-            data-layout={composerLayoutAttr(selectedConnectors.length + attachmentCount, multilineDraft)}
             data-can-expand={multilineDraft || undefined}
             data-expanded={expandedComposer || undefined}
+            data-composer-compact={compactIdle || undefined}
+            onFocusCapture={(event) => {
+              if (event.target instanceof HTMLTextAreaElement) setEditorFocused(true);
+            }}
+            onBlurCapture={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setEditorFocused(false);
+            }}
             onClick={(event) => {
               // The blank part of the writing surface is also a target for the editor.
               const target = event.target;
@@ -2179,6 +2097,8 @@ function ConversationComposer({
               userId={userId}
               examContext={examContext}
               incognito={incognito}
+              toolsOpen={toolsOpen}
+              onToolsOpenChange={setToolsOpen}
               onOpenConnectors={connectorsDisclosure.open}
               onOpenTemplates={templatesDisclosure.open}
               onOpenCanvas={onOpenCanvas}
@@ -2213,7 +2133,6 @@ function ConversationComposer({
               aria-label={inputLabel}
               submitMode={composerSubmitMode(mobile)}
               cancelOnEscape={!slash.menu}
-              onScroll={(event) => syncInlineContextScroll(event.currentTarget)}
               onKeyDown={(event) => {
                 slash.inputProps.onKeyDown(event);
                 if (
@@ -2257,7 +2176,10 @@ function ConversationComposer({
             <ComposerExpandButton
               expanded={expandedComposer}
               onToggle={() => {
-                setComposerExpanded((current) => !current);
+                transitionChatView(
+                  () => setComposerExpanded((current) => !current),
+                  expandedComposer ? 'layout-collapse' : 'layout-expand',
+                );
                 root.current?.querySelector('textarea')?.focus({ preventScroll: true });
               }}
               t={t}
@@ -2270,22 +2192,15 @@ function ConversationComposer({
             />
           </div>
           <div className={styles.composerContext}>
+            <MemoryContextChip />
             {selectedConnectors.map((connector) => (
-              <HeroButton
-                variant="ghost"
-                size="sm"
+              <ComposerConnectorToken
                 key={connector.id}
-                className={`${styles.composerChip} ${styles.contextChip}`}
-                aria-label={t({
-                  en: `Remove ${connector.name} from next message`,
-                  zh: `不在下一条消息中使用 ${connector.name}`,
-                })}
-                onPress={() => toggleConnector(connector)}
-              >
-                {<ConnectorIcon id={connector.id} />}
-                {connector.name}
-                {<XmarkIcon size={12} />}
-              </HeroButton>
+                connector={connector}
+                selected={selectedConnectors}
+                onReplace={replaceConnector}
+                onRemove={removeConnector}
+              />
             ))}
           </div>
           <div className={styles.composerOptions}>
@@ -2301,9 +2216,26 @@ function ConversationComposer({
                     }
               }
             />
+            <VoiceModeButton
+              prominent={!draft.trim() && attachmentCount === 0 && !conversation.running}
+              disabled={disabled || sendBlocked || rejectedAttachments || preparingSend}
+              running={conversation.running}
+              lastAssistantText={() => {
+                const last = [...conversation.visibleMessages]
+                  .reverse()
+                  .find((message) => message.role === 'assistant');
+                return last ? textOf(last) : '';
+              }}
+              onSend={(text) => {
+                aui.composer.setText(text);
+                if (aui.composer.getState().canSend && !aui.thread.getState().isSendDisabled)
+                  aui.composer.send();
+              }}
+            />
           </div>
           <ComposerSendControls
             preparingSend={preparingSend}
+            stopping={conversation.stopping}
             rejectedAttachments={rejectedAttachments}
             draft={draft}
             attachmentCount={attachmentCount}
@@ -2312,18 +2244,6 @@ function ConversationComposer({
           />
           </ComposerPrimitive.Root>
         </ComposerPrimitive.AttachmentDropzone>
-      </div>
-      <ComposerStarterExample
-        starter={starter}
-        draft={draft}
-        attachmentCount={attachmentCount}
-        running={conversation.running}
-        onPick={() => {
-          setComposerText(root.current, t(starter!.example));
-          root.current?.querySelector('textarea')?.focus({ preventScroll: true });
-        }}
-        t={t}
-      />
       <ComposerConnectors
         opened={connectorsOpened}
         onClose={connectorsDisclosure.close}
@@ -2346,92 +2266,71 @@ function ConversationComposer({
 
 const MODE_PRESETS = [
   {
-    example: {
-      en: 'Compare the cost and lifespan of three home energy storage options',
-      zh: '比较三种家庭储能方案的成本与使用寿命',
-    },
     id: 'research',
     Icon: ResearchIcon,
     label: { en: 'Deep research', zh: '深度调研' },
     hint: { en: 'Get a detailed report', zh: '获取详细报告' },
+    placeholder: { en: 'Describe what you want researched', zh: '说说你想调研的问题' },
     instruction: RESEARCH_MODE,
   },
   {
-    example: {
-      en: 'Draft a short invitation to a book club for my team',
-      zh: '写一封邀请同事参加读书会的简短邮件',
-    },
     id: 'write',
     Icon: PencilIcon,
     label: { en: 'Write', zh: '写作' },
     hint: { en: 'Draft and edit', zh: '起草改写' },
+    placeholder: { en: 'What would you like to write?', zh: '想写点什么？' },
     instruction: writingInstruction,
   },
   {
-    example: {
-      en: 'Explore different perspectives on free will',
-      zh: '从不同角度探讨自由意志是否存在',
-    },
     id: 'explore',
     Icon: DiagramIcon,
     label: { en: 'Explore', zh: '探索' },
     hint: { en: 'Broad view', zh: '广泛梳理' },
+    placeholder: { en: 'What topic should we explore?', zh: '想探讨什么话题？' },
     instruction: {
       en: 'Explore this topic broadly first: map the main schools, key terms and open questions, then go deep on the most important thread and note what remains uncertain.',
       zh: '先广度探索这个主题：梳理主要流派、关键概念与未决问题，再深入最重要的线索，并指出仍不确定的部分。',
     },
   },
   {
-    example: {
-      en: 'How many cups must a café sell each day to break even?',
-      zh: '分析一家咖啡店每天卖多少杯才能收支平衡',
-    },
     id: 'analyze',
     Icon: ListIcon,
     label: { en: 'Analyze', zh: '分析' },
     hint: { en: 'Step by step', zh: '逐步推理' },
+    placeholder: { en: 'What should we work through?', zh: '想分析什么问题？' },
     instruction: {
       en: 'Analyze this step by step: state the givens, break the problem into parts, work through each part explicitly, then give the conclusion and how you would check it.',
       zh: '分步骤分析：先列已知条件，把问题拆解，逐项明确推理，最后给出结论与验证方法。',
     },
   },
   {
-    example: {
-      en: 'Plan my first week of studying probability',
-      zh: '为零基础学习概率论安排一周学习计划',
-    },
     id: 'study',
     Icon: NotebookIcon,
     label: { en: 'Study outline', zh: '学习提纲' },
     hint: { en: 'Structured plan', zh: '结构化学习' },
+    placeholder: { en: 'What would you like to study?', zh: '想学什么？' },
     instruction: {
       en: 'Turn this into a study outline: prerequisites first, concepts in dependency order, with the key formulas/definitions and one practice question per section.',
       zh: '整理成学习提纲：前置知识优先，概念按依赖顺序排列，列出关键公式/定义，每节配一道练习题。',
     },
   },
   {
-    example: {
-      en: 'Paint a watercolor of a seaside lighthouse at sunrise',
-      zh: '画一幅清晨海边灯塔的水彩画',
-    },
     id: 'image',
     Icon: ImageIcon,
     label: { en: 'Create image', zh: '创建图像' },
     hint: { en: 'Visualize your ideas', zh: '可视化呈现你的想法' },
+    placeholder: { en: 'Describe the image you want', zh: '描述你想生成的画面' },
     instruction: {
       en: 'You are in image creation mode. The user has just submitted an image brief. Do not generate anything until the user submits a prompt. For each submitted request, call generate_image with a detailed visual prompt preserving the subject, style, composition, language, and constraints the user asked for. The tool returns exact Markdown for the stored image — include it verbatim on its own line in your reply, then briefly acknowledge. Never claim success or invent an image URL. If generate_image is unavailable or fails as unconfigured, say in one plain sentence that no image model is configured and point to Settings; only then fall back to a connected image app when one exists.',
       zh: '你处于图像生成模式。用户会提交图像需求，在用户提交前不要生成任何内容。每次收到需求时，调用 generate_image，编写详细的视觉描述，保留用户要求的主题、风格、构图、语言与约束。工具会返回所存图片的精确 Markdown——在回复中原样独占一行嵌入，再简要确认。绝不要声称成功或编造图片链接。如果 generate_image 不可用或提示未配置，用一句话说明尚未配置图像模型并指向设置；仅在此之后才回退到已连接的图像应用。',
     },
   },
   {
-    example: {
-      en: 'Build a minimal photography portfolio homepage',
-      zh: '创建一个简洁的摄影作品集首页',
-    },
     id: 'site',
     Icon: CodeIcon,
     label: { en: 'Create site', zh: '创建站点' },
     hint: { en: 'Build a page', zh: '生成页面' },
+    placeholder: { en: 'Describe the page you want to build', zh: '描述你想搭建的页面' },
     instruction: {
       en: "You are in site creation mode. The user describes a page or small site they want to build. Build the request as ONE complete, self-contained HTML document: inline <style> in <head>, no JavaScript, no remote scripts, fonts, images, forms, or credentials. Keep it clean, responsive, and readable in both light and dark browser defaults (declare an explicit color scheme). Match the user's language for all copy. When the brief is clear enough to build, call create_site with a short title and the full HTML source. Save it privately unless the user asks to share or publish. Ask a focused question if the brief is missing an essential detail. Never claim success without a tool result. If a URL is returned, share it as a Markdown link. Otherwise tell the user the site was created. If the call fails, explain that creation failed.",
       zh: '你处于站点创建模式。用户会描述想搭建的页面或小型网站。把需求构建为一个完整自包含的 HTML 文档：<style> 内联在 <head> 中，不使用 JavaScript、远程脚本、字体、图片、表单或凭据；保持简洁、响应式，并在明暗浏览器默认下都可读（声明 color-scheme）。文案使用用户的语言。需求足够明确时，调用 create_site 并给出简短标题和完整 HTML 源码；除非用户要求分享或发布，否则私密保存。若缺少关键信息，提出一个聚焦的问题。没有工具结果绝不声称成功；返回 URL 时以 Markdown 链接分享，否则告知站点已创建。调用失败时说明创建失败。',
@@ -2447,6 +2346,10 @@ function presetForDirective(directive: string | null) {
   );
 }
 
+/* How long the tools menu stays up after a mode is picked, so the check mark
+   is seen landing on the row before the menu closes. */
+const MODE_PICK_HOLD_MS = 160;
+
 function examSourceLabel(examContext: ExamContext | undefined, t: Translate): string {
   if (examContext?.source === 'draft') return t({ en: 'From draft', zh: '用草稿出题' });
   if (examContext?.source === 'reply') return t({ en: 'Latest reply', zh: '围绕回答' });
@@ -2458,6 +2361,8 @@ function AttachmentMenu({
   userId,
   examContext,
   incognito,
+  toolsOpen,
+  onToolsOpenChange,
   onOpenTemplates,
   onOpenConnectors,
   onOpenCanvas,
@@ -2467,6 +2372,8 @@ function AttachmentMenu({
   userId?: string;
   examContext?: ExamContext;
   incognito: boolean;
+  toolsOpen: boolean;
+  onToolsOpenChange: (open: boolean) => void;
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
   onWorkspace: () => void;
@@ -2476,13 +2383,23 @@ function AttachmentMenu({
   const setDirective = useChatOptions((state) => state.setDirective);
   const t = useLanguage();
   const [open, { open: show, close }] = useDisclosure(false);
-  const mobile = useMediaQuery('(max-width: 47.999em)');
+  const mobile = useMediaQuery('(max-width: 47.999em)', undefined, { getInitialValueInEffect: false });
   const aui = useAui();
-  const research = presetForDirective(directive)?.id === 'research';
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [toolsOpen, setToolsOpen] = useState(false);
-  const [menuOverflow, setMenuOverflow] = useState(false);
+  const [moreTools, setMoreTools] = useState(false);
+  const showToolPage = (next: boolean) => {
+    setMoreTools(next);
+    requestAnimationFrame(() =>
+      dropdownRef.current?.querySelector<HTMLElement>(`[data-tool="${next ? 'back' : 'more'}"]`)?.focus({ preventScroll: true }),
+    );
+  };
+  const setToolsOpen = (next: boolean) => {
+    if (!next) setMoreTools(false);
+    onToolsOpenChange(next);
+  };
+  const modeCloseTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(modeCloseTimer.current), []);
   const [placement, setPlacement] = useState<{
     position: 'top-start' | 'bottom-start';
     offset: { mainAxis: number; crossAxis: number };
@@ -2494,13 +2411,16 @@ function AttachmentMenu({
     if (!trigger || !composer) return;
     const button = trigger.getBoundingClientRect();
     const field = composer.getBoundingClientRect();
-    const width = mobile ? field.width : Math.min(field.width, 416);
+    // Compact command surface: desktop uses balanced paired rows, phone a
+    // short single list. Anchor just outside the writing/context surface.
+    const width = Math.min(field.width, mobile ? 296 : 440);
+    const gap = 6;
     const spaceBelow = document.documentElement.clientHeight - field.bottom;
-    const openBelow = !mobile && (spaceBelow >= 160 || spaceBelow >= field.top);
+    const openBelow = !mobile && (spaceBelow >= 184 || spaceBelow >= field.top);
     const position = openBelow ? 'bottom-start' : 'top-start';
-    const mainAxis = (openBelow ? field.bottom - button.bottom : button.top - field.top) + 4;
+    const mainAxis = (openBelow ? field.bottom - button.bottom : button.top - field.top) + gap;
     const crossAxis = field.left - button.left;
-    const padding = mobile ? 64 : 12;
+    const padding = 12;
     const available = Math.max(
       0,
       openBelow
@@ -2529,23 +2449,6 @@ function AttachmentMenu({
       window.removeEventListener('resize', measureMenuAnchor);
     };
   }, [measureMenuAnchor, toolsOpen]);
-  const syncMenuOverflow = useCallback(() => {
-    const node = dropdownRef.current;
-    if (!node) return;
-    setMenuOverflow(node.scrollHeight - node.scrollTop - node.clientHeight > 2);
-  }, []);
-  useEffect(() => {
-    if (!toolsOpen) return undefined;
-    const frame = requestAnimationFrame(syncMenuOverflow);
-    const node = dropdownRef.current;
-    const observer =
-      node && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncMenuOverflow) : null;
-    if (node) observer?.observe(node);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer?.disconnect();
-    };
-  }, [toolsOpen, syncMenuOverflow, mobile]);
   const images = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
@@ -2584,8 +2487,6 @@ function AttachmentMenu({
     ],
     [],
   );
-  const uploadShortcut =
-    typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent) ? '⌘U' : 'Ctrl+U';
   const menuRow = (icon: ReactNode, label: string, hint?: string, trailing?: ReactNode) => (
     <span className={menuStyles.menuRow}>
       <span className={menuStyles.menuIcon} aria-hidden="true">
@@ -2594,19 +2495,35 @@ function AttachmentMenu({
       <span className={menuStyles.menuRowTitle} title={hint}>
         {label}
       </span>
-      {hint && <span className={menuStyles.menuRowHint}>{hint}</span>}
       {trailing}
     </span>
   );
   const activePreset = presetForDirective(directive);
+  /* Picking a mode keeps the menu for one beat so the check lands on the row
+     under the pointer, then closes and hands focus back to the editor. A menu
+     that already closed by another route (Escape, outside press) is left
+     alone so focus stays where the user put it. */
   function selectToolMode(next: string | null) {
     setDirective(next);
-    // Keep the phone keyboard closed and restore the invoking desktop editor.
-    if (mobile) return;
-    const composer = toolsTrigger.current?.closest('[data-composer-root]');
-    requestAnimationFrame(() => composer?.querySelector('textarea')?.focus());
+    window.clearTimeout(modeCloseTimer.current);
+    if (mobile) {
+      setToolsOpen(false);
+      return;
+    }
+    modeCloseTimer.current = window.setTimeout(() => {
+      if (toolsTrigger.current?.getAttribute('aria-expanded') !== 'true') return;
+      setToolsOpen(false);
+      requestAnimationFrame(() =>
+        toolsTrigger.current
+          ?.closest('[data-composer-root]')
+          ?.querySelector('textarea')
+          ?.focus({ preventScroll: true }),
+      );
+    }, MODE_PICK_HOLD_MS);
   }
-  /* Activating the selected mode again clears the directive. */
+  /* Activating the selected mode again clears the directive. Modes share one
+     directive slot, so every row is a radio; deep research only adds the
+     incognito restriction because it files a durable research job. */
   const preset = (id: (typeof MODE_PRESETS)[number]['id']) => {
     const item = MODE_PRESETS.find((entry) => entry.id === id)!;
     const instruction = t(item.instruction);
@@ -2617,15 +2534,12 @@ function AttachmentMenu({
         data-preset={item.id}
         value={item.id}
         checked={active}
-        closeMenuOnClick
+        closeMenuOnClick={false}
+        disabled={item.id === 'research' && incognito}
         onClick={() => selectToolMode(active ? null : instruction)}
       >
         {menuRow(
-          mobile && item.id === 'image' ? (
-            <ImageCreateColorIcon size={20} />
-          ) : (
-            <item.Icon size={20} />
-          ),
+          <item.Icon size={20} />,
           t(item.label),
           'hint' in item ? t(item.hint) : undefined,
         )}
@@ -2633,7 +2547,7 @@ function AttachmentMenu({
     );
   };
   const libraryItem = (
-    <Menu.Item onClick={show} disabled={incognito}>
+    <Menu.Item key="tool-library" id="tool-library" onClick={show} disabled={incognito}>
       {menuRow(
         <StackIcon size={20} />,
         mobile
@@ -2643,34 +2557,10 @@ function AttachmentMenu({
       )}
     </Menu.Item>
   );
-  const researchItem = (
-    <Menu.CheckboxItem
-      checked={research}
-      closeMenuOnClick
-      disabled={incognito}
-      data-preset="research"
-      onChange={(checked) => selectToolMode(checked ? t(RESEARCH_MODE) : null)}
-    >
-      {menuRow(
-        mobile ? <ResearchTelescopeColorIcon size={20} /> : <ResearchIcon size={20} />,
-        t({ en: 'Deep research', zh: '深度调研' }),
-        t({ en: 'Get a detailed report', zh: '获取详细报告' }),
-      )}
-    </Menu.CheckboxItem>
-  );
-  const workProjectItem = (
-    <Menu.Item component={Link} to="/projects" disabled={incognito}>
-      {menuRow(
-        <ProjectsIcon size={20} />,
-        t({ en: 'Work in a project', zh: '在项目中工作' }),
-        t({ en: 'Start a chat in a project', zh: '在项目中开始聊天' }),
-      )}
-    </Menu.Item>
-  );
   const canvasItem = (
-    <Menu.Item data-tool="canvas" onClick={() => onOpenCanvas(toolsTrigger.current)}>
+    <Menu.Item key="tool-canvas" id="tool-canvas" data-tool="canvas" onClick={() => onOpenCanvas(toolsTrigger.current)}>
       {menuRow(
-        mobile ? <CanvasScribbleColorIcon size={20} /> : <FileTextIcon size={20} />,
+        <FileTextIcon size={20} />,
         t({ en: 'Canvas', zh: '草稿画布' }),
         t({ en: 'Scratchpad', zh: '草稿纸' }),
       )}
@@ -2678,6 +2568,8 @@ function AttachmentMenu({
   );
   const practiceExamItem = (
     <Menu.Item
+      key="tool-exam"
+      id="tool-exam"
       data-tool="exam"
       component={Link}
       to="/exam"
@@ -2691,7 +2583,7 @@ function AttachmentMenu({
     </Menu.Item>
   );
   const connectedAppsItem = (
-    <Menu.Item data-tool="apps" onClick={onOpenConnectors}>
+    <Menu.Item key="tool-apps" id="tool-apps" data-tool="apps" onClick={onOpenConnectors}>
       {menuRow(
         <PluginsIcon size={20} />,
         t({ en: 'Connected apps', zh: '已连接的应用' }),
@@ -2700,7 +2592,7 @@ function AttachmentMenu({
     </Menu.Item>
   );
   const templatesItem = (
-    <Menu.Item data-tool="templates" onClick={onOpenTemplates}>
+    <Menu.Item key="tool-templates" id="tool-templates" data-tool="templates" onClick={onOpenTemplates}>
       {menuRow(
         <TextIcon size={20} />,
         t({ en: 'Prompt templates', zh: '提示词模板' }),
@@ -2708,15 +2600,7 @@ function AttachmentMenu({
       )}
     </Menu.Item>
   );
-  const workspaceItem = (
-    <Menu.Item onClick={onWorkspace}>
-      {menuRow(
-        <MoreAppsIcon size={20} />,
-        t({ en: 'Files, web and plugins', zh: '文件、网页与插件' }),
-        mobile ? undefined : t({ en: 'Open the workspace', zh: '打开工作区' }),
-      )}
-    </Menu.Item>
-  );
+
 
   return (
     <>
@@ -2764,13 +2648,18 @@ function AttachmentMenu({
         <Menu.Target>
           <HeroButton
             variant="ghost"
-            size="lg"
             ref={toolsTrigger}
             isIconOnly
             className={styles.composerIconButton}
             aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
+            data-active-mode={activePreset?.id}
           >
-            <ComposerPlusIcon size={20} />
+            {/* The trigger wears the picked mode's glyph, as the reference
+                tools button does, so the active mode stays visible on the
+                composer after the menu has closed. */}
+            <span className={styles.composerToolGlyph} data-open={toolsOpen || undefined}>
+              {activePreset ? <activePreset.Icon size={20} /> : <ComposerPlusIcon size={20} />}
+            </span>
           </HeroButton>
         </Menu.Target>
         <Menu.Dropdown
@@ -2778,85 +2667,58 @@ function AttachmentMenu({
           shouldFlip={false}
           inert={!toolsOpen}
           data-composer-popup
-          data-overflow={menuOverflow || undefined}
-          onScroll={syncMenuOverflow}
+          data-tools-page={moreTools ? 'more' : 'primary'}
           aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
-          menuClassName={`${menuStyles.composerMenu} ${menuStyles.toolsMenu} ${
-            mobile ? menuStyles.mobileToolsList : menuStyles.desktopToolsList
-          }`}
+          menuClassName={`${menuStyles.composerMenu} ${menuStyles.toolsMenu}`}
         >
-          {mobile ? (
-            /* Keep the full row tappable around the compact glyph and label. */
+          {moreTools ? (
             <>
-              <Menu.Label className={menuStyles.menuGroupLabel}>
-                {t({ en: 'Add to chat', zh: '添加到对话' })}
-              </Menu.Label>
-              <Menu.Item disabled={incognito} onClick={() => images.current?.click()}>
-                {menuRow(<PhotosIcon size={20} />, t({ en: 'Photos', zh: '照片' }))}
+              <Menu.Item key="tool-back" id="tool-back" data-tool="back" closeMenuOnClick={false} onClick={() => showToolPage(false)}>
+                {menuRow(<ChevronLeftIcon size={20} />, t({ en: 'Back', zh: '返回' }))}
               </Menu.Item>
-              <Menu.Item disabled={incognito} onClick={openFilePicker}>
-                {menuRow(<PaperclipIcon size={20} />, t({ en: 'Files', zh: '文件' }))}
-              </Menu.Item>
-              <Menu.Item disabled={incognito} onClick={() => camera.current?.click()}>
-                {menuRow(<CameraIcon size={20} />, t({ en: 'Camera', zh: '相机' }))}
-              </Menu.Item>
-              {libraryItem}
-              <Menu.Label className={menuStyles.menuGroupLabel}>
-                {t({ en: 'Modes', zh: '回答模式' })}
-              </Menu.Label>
-              {preset('image')}
-              {researchItem}
-              {preset('write')}
+              {mobile && (
+                <>
+                  <Menu.Item key="tool-camera" id="tool-camera" disabled={incognito} onClick={() => camera.current?.click()}>
+                    {menuRow(<CameraIcon size={20} />, t({ en: 'Camera', zh: '相机' }))}
+                  </Menu.Item>
+                  {libraryItem}
+                  {preset('write')}
+                  {canvasItem}
+                  <Menu.Item key="tool-workspace" id="tool-workspace" data-tool="workspace" onClick={onWorkspace}>
+                    {menuRow(<WorkspaceIcon size={20} />, t({ en: 'Files, web and plugins', zh: '文件、网页与插件' }))}
+                  </Menu.Item>
+                </>
+              )}
               {preset('site')}
-              {preset('study')}
-              {preset('analyze')}
-              {preset('explore')}
-              <Menu.Label className={menuStyles.menuGroupLabel}>
-                {t({ en: 'Tools', zh: '工具' })}
-              </Menu.Label>
-              {workProjectItem}
-              {canvasItem}
               {practiceExamItem}
-              {workspaceItem}
-              {connectedAppsItem}
               {templatesItem}
+              {connectedAppsItem}
             </>
           ) : (
-            /* Show inline hints as space allows. */
             <>
-              <Menu.Label className={menuStyles.menuGroupLabel}>
-                {t({ en: 'Add to chat', zh: '添加到对话' })}
-              </Menu.Label>
-              <Menu.Item disabled={incognito} onClick={openFilePicker}>
-                {menuRow(
-                  <PaperclipIcon size={20} />,
-                  t({ en: 'Add photos and files', zh: '添加照片和文件' }),
-                  undefined,
-                  <Kbd className={styles.menuKbd}>
-                    <Kbd.Content>{uploadShortcut}</Kbd.Content>
-                  </Kbd>,
-                )}
-              </Menu.Item>
-              {libraryItem}
-              <Menu.Label className={menuStyles.menuGroupLabel}>
-                {t({ en: 'Modes', zh: '回答模式' })}
-              </Menu.Label>
+              {mobile ? (
+                <>
+                  <Menu.Item key="tool-photos" id="tool-photos" disabled={incognito} onClick={() => images.current?.click()}>
+                    {menuRow(<PhotosIcon size={20} />, t({ en: 'Photos', zh: '照片' }))}
+                  </Menu.Item>
+                  <Menu.Item key="tool-files" id="tool-files" disabled={incognito} onClick={openFilePicker}>
+                    {menuRow(<PaperclipIcon size={20} />, t({ en: 'Files', zh: '文件' }))}
+                  </Menu.Item>
+                </>
+              ) : (
+                <Menu.Item key="tool-upload" id="tool-upload" disabled={incognito} onClick={openFilePicker} aria-keyshortcuts="Control+U Meta+U">
+                  {menuRow(<PaperclipIcon size={20} />, t({ en: 'Add photos and files', zh: '照片和文件' }))}
+                </Menu.Item>
+              )}
+              {!mobile && libraryItem}
               {preset('image')}
-              {researchItem}
-              {preset('write')}
-              {preset('site')}
+              {preset('research')}
+              {!mobile && preset('write')}
               {preset('study')}
-              {preset('analyze')}
-              {preset('explore')}
-              <Menu.Label className={menuStyles.menuGroupLabel}>
-                {t({ en: 'Tools', zh: '工具' })}
-              </Menu.Label>
-              {workProjectItem}
-              {canvasItem}
-              {practiceExamItem}
-              {connectedAppsItem}
-              {templatesItem}
-              {workspaceItem}
+              {!mobile && canvasItem}
+              <Menu.Item key="tool-more" id="tool-more" data-tool="more" closeMenuOnClick={false} onClick={() => showToolPage(true)}>
+                {menuRow(<MoreAppsIcon size={20} />, t({ en: 'More tools', zh: '更多功能' }), undefined, <ChevronRightIcon size={14} className={menuStyles.moreToolsChevron} />)}
+              </Menu.Item>
             </>
           )}
         </Menu.Dropdown>

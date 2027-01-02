@@ -1,4 +1,4 @@
-import { Spinner as HeroSpinner } from '@heroui/react/spinner';
+import { Drawer } from '../../ui/Drawer';
 import { Link as HeroLink } from '@heroui/react/link';
 import { Button, Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
@@ -10,21 +10,13 @@ import { ToggleButton } from '@heroui/react/toggle-button';
 import { ToggleButtonGroup } from '@heroui/react/toggle-button-group';
 
 import { useQuery } from '@tanstack/react-query';
-import { ProviderMark } from '../../ui/ProviderMark';
-import { useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useCallback, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { shouldReduceMotion } from '../../lib/motionPreference';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import {
-  ChevronDownIcon,
-  ChevronRightIcon,
-  CheckIcon,
-  GearIcon,
-  ImageIcon,
-  SearchIcon,
-  ThinkingIcon,
-} from '../../ui/icons';
+import { CheckIcon, ModelIcon } from '../../ui/icons';
+import { ProviderMark } from '../../ui/ProviderMark';
 import styles from './chat.module.css';
 import menuStyles from './composerMenus.module.css';
 import composerUi from './composerUi.module.css';
@@ -53,7 +45,7 @@ const effortOptions = [
   {
     id: 'auto',
     label: { en: 'Auto', zh: '自动' },
-    hint: { en: 'Use the model default', zh: '跟随模型默认设置' },
+    hint: { en: 'Balanced depth by default', zh: '默认均衡深度' },
   },
   {
     id: 'fast',
@@ -100,10 +92,9 @@ function applyEffortOption(
 /* Elevated picker surface with the dialog radius rather than a compact menu box. */
 const pickerStyles = {
   dropdown: {
-    backgroundColor: 'var(--overlay)',
     border: 'none',
     borderColor: 'transparent',
-    borderRadius: 'var(--radius-xl)',
+    borderRadius: 'var(--radius-2xl)',
     boxShadow: 'var(--overlay-shadow)',
   },
 };
@@ -179,25 +170,24 @@ function ModelChoices({
           value={query}
           aria-label={searchLabel}
           placeholder={searchLabel}
-          leftSection={<SearchIcon size={16} />}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
       )}
-      <fieldset
+      <div
+        role="group"
+        data-picker-scroll
         className={menuStyles.modelChoices}
         aria-label={t({ en: 'Model selection', zh: '模型选择' })}
       >
         {visible.map((item) => {
           const name = modelName(item);
           const active = item.id === model?.id;
-          const duplicate = models.some(
-            (other) => other.id !== item.id && modelName(other) === name,
-          );
           const detail = [item.providerName ?? item.providerId, item.model]
             .filter((part) => part && part !== name)
             .join(' · ');
-          const showDetail =
-            detail && (duplicate || (needle && !name.toLowerCase().includes(needle)));
+          // Real provider/model metadata helps distinguish configured models;
+          // built-in models without metadata retain a single compact line.
+          const showDetail = Boolean(detail);
           return (
             <HeroButton
               variant="ghost"
@@ -213,13 +203,15 @@ function ModelChoices({
                 className={menuStyles.modelIdentity}
                 title={detail ? name + ' · ' + detail : name}
               >
+                <span className={menuStyles.modelMark} aria-hidden="true">
+                  <ProviderMark providerId={item.providerId} size={18} />
+                </span>
                 <span className={menuStyles.menuColumn}>
                   <span className={menuStyles.menuColumnTitle}>{name}</span>
                   {showDetail && <span className={menuStyles.menuColumnSub}>{detail}</span>}
                 </span>
                 {item.isMultimodal && (
                   <span title={visionLabel}>
-                    <ImageIcon size={15} />
                     <span className="sr-only">{visionLabel}</span>
                   </span>
                 )}
@@ -233,7 +225,7 @@ function ModelChoices({
             {emptyMessage}
           </Typography.Paragraph>
         )}
-      </fieldset>
+      </div>
       {loadFailure && (
         <div className={styles.configureModel}>
           <ModelLookupNotice action={loadFailure} />
@@ -317,6 +309,18 @@ export const useChatOptions = create<{
   ),
 );
 
+export type ChatEffortPreference = EffortOptionId;
+
+export function isChatEffortPreference(value: unknown): value is ChatEffortPreference {
+  return effortOptions.some((option) => option.id === value);
+}
+
+/** Apply the account's saved default effort to the composer store. */
+export function applyChatEffortPreference(id: ChatEffortPreference) {
+  const state = useChatOptions.getState();
+  applyEffortOption(id, state.setReasoning, state.setSpeed);
+}
+
 export function useModels() {
   const selected = useChatOptions((state) => state.modelId);
   /* Neither endpoint needs the account object — the cookie authenticates
@@ -376,85 +380,46 @@ export function useModels() {
   };
 }
 
-// A menu selection closes a portal over the workspace. The inline switch
-// already moves its own thumb and the new heading has a local CSS entrance.
-let modeTransition: ViewTransition | undefined;
+// Mode changes and composer resizing share the same named-element transition.
+let chatTransition: ViewTransition | undefined;
 
-export function changeMode(next: 'chat' | 'tutor', source: 'menu' | 'inline') {
+export function transitionChatView(
+  update: () => void,
+  motion: 'chat' | 'tutor' | 'layout-expand' | 'layout-collapse' | null,
+) {
   const root = document.documentElement;
-  modeTransition?.skipTransition();
-  const apply = () => useChatOptions.getState().setMode(next);
-  if (source === 'inline' || !document.startViewTransition || shouldReduceMotion()) {
-    modeTransition = undefined;
+  chatTransition?.skipTransition();
+  chatTransition = undefined;
+  if (!motion || !document.startViewTransition || shouldReduceMotion()) {
     delete root.dataset.chatMotion;
-    apply();
+    update();
     return;
   }
-  root.dataset.chatMotion = next;
+
+  root.dataset.chatMotion = motion;
   const transition = document.startViewTransition(() => {
-    // A skipped transition can still run its update after a newer selection.
-    if (modeTransition === transition) flushSync(apply);
+    if (chatTransition === transition) flushSync(update);
   });
-  modeTransition = transition;
+  chatTransition = transition;
   const finish = () => {
-    if (modeTransition !== transition) return;
-    modeTransition = undefined;
+    if (chatTransition !== transition) return;
+    chatTransition = undefined;
     delete root.dataset.chatMotion;
   };
   void transition.ready.catch(() => undefined);
   void transition.finished.then(finish, finish);
 }
 
-export function ChatModeSwitch({
-  className,
-  onSelect,
-}: Readonly<{
-  className: string;
-  onSelect?: () => void;
-}>) {
-  const t = useLanguage();
-  const mode = useChatOptions((state) => state.mode);
-  function selectMode(next: 'chat' | 'tutor') {
-    if (next === mode) return;
-    changeMode(next, 'inline');
-    onSelect?.();
-  }
-  function handleModeKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    const next = mode === 'chat' ? 'tutor' : 'chat';
-    event.preventDefault();
-    event.stopPropagation();
-    selectMode(next);
-    event.currentTarget
-      .querySelector<HTMLButtonElement>(`[data-chat-mode-option="${next}"]`)
-      ?.focus();
-  }
-  return (
-    <ToggleButtonGroup
-      size="md"
-      fullWidth
-      isDetached
-      data-pill-segments
-      className={className}
-      data-chat-mode-switch
-      selectionMode="single"
-      disallowEmptySelection
-      selectedKeys={[mode]}
-      render={(attributes) => <div {...attributes} onKeyDownCapture={handleModeKey} />}
-      onSelectionChange={(keys) => {
-        const next = keys.values().next().value;
-        if (next === 'chat' || next === 'tutor') selectMode(next);
-      }}
-      aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
-    >
-      <ToggleButton id="chat" data-chat-mode-option="chat">
-        {t({ en: 'Chat', zh: '聊天' })}
-      </ToggleButton>
-      <ToggleButton id="tutor" data-chat-mode-option="tutor">
-        {t({ en: 'Tutor', zh: '辅导' })}
-      </ToggleButton>
-    </ToggleButtonGroup>
-  );
+export function changeMode(next: 'chat' | 'tutor') {
+  /* A mode change swaps the page body; the old cross-fade and translate
+     view-transition read as a flicker rather than a transition. Swap state
+     directly so the new home appears in one frame. The marker tells the
+     remounting home pieces to keep their entrance animations suppressed. */
+  const root = document.documentElement;
+  delete root.dataset.chatMotion;
+  root.dataset.modeSwap = 'true';
+  useChatOptions.getState().setMode(next);
+  requestAnimationFrame(() => delete root.dataset.modeSwap);
 }
 
 type PickerView = 'model' | 'effort';
@@ -483,17 +448,34 @@ function ModelPicker({
   const withEffort = entry !== 'exam';
   const header = entry === 'header';
   const above = mobile && !header || (composer && docked);
-  const initialView: PickerView = composer ? 'effort' : 'model';
+  const initialView: PickerView = composer && !mobile ? 'effort' : 'model';
   const [view, setView] = useState<PickerView>(initialView);
+  /* Set only while moving between the pages of an open popover: the first
+     page arrives with the popover itself and does not slide. */
+  const [slide, setSlide] = useState<'forward' | 'back' | null>(null);
   const [opened, setOpened] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const [drawerMounted, setDrawerMounted] = useState(false);
+  const drawerPanel = useCallback((node: HTMLDivElement | null) => {
+    panel.current = node;
+    if (node) {
+      setDrawerMounted(true);
+      return;
+    }
+    // The compact composer hides the trigger when it loses focus. Keep it
+    // expanded until the drawer has released its focus scope.
+    requestAnimationFrame(() => {
+      if (panel.current) return;
+      trigger.current?.focus({ preventScroll: true });
+      setDrawerMounted(false);
+    });
+  }, []);
   const [offset, setOffset] = useState({ mainAxis: 6, crossAxis: 0 });
   const activeEffort = effortOptionId(reasoning, speed);
   const activeEffortIndex = effortOptions.findIndex((option) => option.id === activeEffort);
   const selectedEffort = effortOptions[activeEffortIndex]!;
   const effort = t(selectedEffort.label);
-  const triggerEffort = activeEffort === 'auto' ? t({ en: 'Think', zh: '思考' }) : effort;
   const effortLabel = t({ en: 'Reasoning effort', zh: '思考强度' });
   const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
   const modelTitle = model ? modelName(model) : t({ en: 'Choose a model', zh: '选择模型' });
@@ -501,6 +483,9 @@ function ModelPicker({
   function toggle(next: boolean) {
     if (next) {
       setView(initialView);
+      setSlide(null);
+    }
+    if (next && !mobile) {
       // Clear the entire field, including a multiline draft above the trigger.
       const element = trigger.current;
       const button = element?.getBoundingClientRect();
@@ -519,8 +504,8 @@ function ModelPicker({
         const top = centerY - height / 2;
         const bottom = centerY + height / 2;
         setOffset({
-          mainAxis: above ? top - field.top + 8 : field.bottom - bottom,
-          crossAxis: right - PICKER_WIDTH - left,
+          mainAxis: above ? top - field.top + 6 : field.bottom - bottom + 6,
+          crossAxis: Math.min(Math.max(right - PICKER_WIDTH, field.left), field.right - PICKER_WIDTH) - left,
         });
       }
     }
@@ -529,13 +514,17 @@ function ModelPicker({
 
   function closeToTrigger() {
     setOpened(false);
-    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+    if (!mobile) requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   }
 
   function show(next: PickerView) {
     /* flushSync commits the next view before focus moves, so a fast keypress
-       can never land in the gap where the removed row still owned focus. */
-    flushSync(() => setView(next));
+       can never land in the gap where the removed row still owned focus. The
+       effort page is one level deeper than the model list. */
+    flushSync(() => {
+      setView(next);
+      setSlide(next === 'effort' ? 'forward' : 'back');
+    });
     const target =
       panel.current?.querySelector<HTMLElement>('[data-autofocus]') ??
       panel.current?.querySelector<HTMLElement>('input, button');
@@ -604,6 +593,95 @@ function ModelPicker({
   if (header) position = 'bottom-start';
   else if (above) position = 'top-start';
   else if (entry === 'composer') position = 'bottom-start';
+  const pickerTrigger = (
+    <ModelTrigger
+      composer={composer}
+      mobile={mobile}
+      header={header}
+      pending={pending}
+      model={model}
+      modelTitle={modelTitle}
+      triggerEffort={effort}
+      triggerLabel={triggerLabel}
+      triggerTitle={triggerTitle}
+      selectedModelId={selectedModelId}
+      triggerRef={trigger}
+      onKeyDown={handleTriggerKey}
+      drawerOpen={mobile ? opened || drawerMounted : undefined}
+      onOpen={mobile ? () => toggle(true) : undefined}
+    />
+  );
+  const choices = view === 'model' ? (
+    <ModelViewPanel
+      mobile={mobile}
+      models={models}
+      model={model}
+      pending={pending}
+      loadFailure={loadFailure}
+      withEffort={withEffort}
+      effortLabel={effortLabel}
+      effort={effort}
+      onSelect={(id) => {
+        select(id);
+        if (mobile) return;
+        if (withEffort) show('effort');
+        else closeToTrigger();
+      }}
+      onShowEffort={() => show('effort')}
+      onClose={() => toggle(false)}
+    />
+  ) : (
+    <EffortViewPanel
+      modelLabel={modelLabel}
+      modelTitle={modelTitle}
+      effortLabel={effortLabel}
+      activeEffort={activeEffort}
+      selectedEffort={selectedEffort}
+      triggerTitle={triggerTitle}
+      onShowModel={() => show('model')}
+      onEffortSelect={(next) => applyEffortOption(next, setReasoning, setSpeed)}
+      onKeyDownCapture={handleEffortKey}
+    />
+  );
+  // Keyed by page so a page reached while open plays its entrance once.
+  const pages = (
+    <div key={view} className={composerUi.pickerView} data-slide={slide ?? undefined}>
+      {choices}
+    </div>
+  );
+
+  if (mobile) {
+    const title = view === 'model' ? t({ en: 'Select model', zh: '选择模型' }) : effortLabel;
+    return (
+      <>
+        {pickerTrigger}
+        <Drawer
+          opened={opened}
+          onClose={closeToTrigger}
+          position="bottom"
+          aria-label={title}
+          withCloseButton={false}
+          classNames={{ content: menuStyles.modelDrawer, body: menuStyles.modelDrawerBody }}
+        >
+          <h2 className={menuStyles.modelDrawerTitle}>{title}</h2>
+          <div
+            ref={drawerPanel}
+            className={menuStyles.modelSettingsPanel}
+            data-slot="model-selector"
+            data-composer-popup
+            data-view={view}
+            data-mobile
+            onKeyDownCapture={handlePanelKey}
+          >
+            {pages}
+          </div>
+          <HeroButton fullWidth variant="primary" onPress={closeToTrigger}>
+            {t({ en: 'Done', zh: '完成' })}
+          </HeroButton>
+        </Drawer>
+      </>
+    );
+  }
   return (
     <Popover
       opened={opened}
@@ -616,20 +694,7 @@ function ModelPicker({
       styles={pickerStyles}
     >
       <Popover.Target>
-        <ModelTrigger
-          composer={composer}
-          mobile={mobile}
-            header={header}
-          pending={pending}
-          model={model}
-          modelTitle={modelTitle}
-          triggerEffort={triggerEffort}
-          triggerLabel={triggerLabel}
-          triggerTitle={triggerTitle}
-          selectedModelId={selectedModelId}
-          triggerRef={trigger}
-          onKeyDown={handleTriggerKey}
-        />
+        {pickerTrigger}
       </Popover.Target>
       <Popover.Dropdown
         ref={panel}
@@ -641,38 +706,7 @@ function ModelPicker({
         data-view={view}
         data-mobile={mobile || undefined}
       >
-        {view === 'model' ? (
-          <ModelViewPanel
-            mobile={mobile}
-            models={models}
-            model={model}
-            pending={pending}
-            loadFailure={loadFailure}
-            withEffort={withEffort}
-            effortLabel={effortLabel}
-            effort={effort}
-            onSelect={(id) => {
-              select(id);
-              if (withEffort) show('effort');
-              else closeToTrigger();
-            }}
-            onShowEffort={() => show('effort')}
-            onClose={() => toggle(false)}
-            showMode={header}
-          />
-        ) : (
-          <EffortViewPanel
-            modelLabel={modelLabel}
-            modelTitle={modelTitle}
-            effortLabel={effortLabel}
-            activeEffort={activeEffort}
-            selectedEffort={selectedEffort}
-            triggerTitle={triggerTitle}
-            onShowModel={() => show('model')}
-            onEffortSelect={(next) => applyEffortOption(next, setReasoning, setSpeed)}
-            onKeyDownCapture={handleEffortKey}
-          />
-        )}
+        {pages}
       </Popover.Dropdown>
     </Popover>
   );
@@ -690,6 +724,8 @@ function ModelTrigger({
   triggerTitle,
   selectedModelId,
   triggerRef,
+  drawerOpen,
+  onOpen,
   onKeyDown,
 }: Readonly<{
   composer: boolean;
@@ -703,11 +739,14 @@ function ModelTrigger({
   triggerTitle: string;
   selectedModelId: string | null;
   triggerRef: RefObject<HTMLButtonElement | null>;
+  drawerOpen?: boolean;
+  onOpen?: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }>) {
   const triggerProps = {
     ref: triggerRef,
     'aria-label': triggerLabel,
+    ...(onOpen && { 'aria-haspopup': 'dialog' as const, 'aria-expanded': drawerOpen, onPress: onOpen }),
     onKeyDown,
   };
   if (composer) {
@@ -723,8 +762,8 @@ function ModelTrigger({
         data-selected-model={model?.id === selectedModelId || undefined}
         render={(attributes) => <button {...attributes} title={triggerTitle} />}
       >
+        <span className={styles.compactModelGlyph} aria-hidden="true"><ModelIcon size={18} /></span>
         <span className={styles.composerModelText}>
-          <ThinkingIcon size={20} aria-hidden />
           <span className={styles.composerModelName}>{modelTitle}</span>
           <span className={styles.composerModelMode}>{triggerEffort}</span>
         </span>
@@ -739,13 +778,7 @@ function ModelTrigger({
       isPending={pending && !model}
       className={header ? styles.headerModelTrigger : undefined}
     >
-      {pending && !model ? (
-        <HeroSpinner size="sm" color="current" />
-      ) : (
-        !header && model && <ProviderMark providerId={model.providerId} size={17} />
-      )}
       {modelTitle}
-      {<ChevronDownIcon size={14} aria-hidden />}
     </Button>
   );
 }
@@ -762,7 +795,6 @@ function ModelViewPanel({
   onSelect,
   onShowEffort,
   onClose,
-  showMode,
 }: Readonly<{
   mobile: boolean;
   models: Model[];
@@ -775,7 +807,6 @@ function ModelViewPanel({
   onSelect: (id: string) => void;
   onShowEffort: () => void;
   onClose: () => void;
-  showMode: boolean;
 }>) {
   const t = useLanguage();
   return (
@@ -801,7 +832,6 @@ function ModelViewPanel({
           <span>{effortLabel}</span>
           <span className={menuStyles.modelMenuTrail}>
             {effort}
-            <ChevronRightIcon size={13} aria-hidden />
           </span>
         </HeroButton>
       )}
@@ -810,15 +840,8 @@ function ModelViewPanel({
         className={menuStyles.modelManageRow}
         onClick={onClose}
       >
-        <GearIcon size={16} aria-hidden />
         {t({ en: 'Manage models', zh: '管理模型' })}
       </HeroLink>
-      {showMode && (
-        <div className={styles.headerModePicker}>
-          <span>{t({ en: 'Conversation mode', zh: '对话模式' })}</span>
-          <ChatModeSwitch className={styles.headerModeOptions} />
-        </div>
-      )}
     </>
   );
 }
@@ -857,7 +880,6 @@ function EffortViewPanel({
         onClick={onShowModel}
       >
         <span className={styles.effortValueLabel}>{modelTitle}</span>
-        <ChevronRightIcon size={12} aria-hidden />
       </HeroButton>
       <div className={styles.effortHeading}>
         <span>{effortLabel}</span>

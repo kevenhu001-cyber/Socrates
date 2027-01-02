@@ -1,8 +1,4 @@
-/* Learning center: a calm, reading-first learning workspace. The page keeps
-   one clear hierarchy — next step, focus topics, mind map, exercises — on
-   neutral surfaces separated by proximity and hairlines rather than nested
-   cards. All structural roles come from --sc-* tokens. */
-
+/* Keep the page summary, review and current topic on the directory measure. */
 .page {
   display: flex;
   flex-direction: column;
@@ -24,286 +20,137 @@
 .inner {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  width: min(100%, var(--sc-directory-width));
-  margin-inline: auto;
-  padding: var(--sc-directory-top) var(--sc-view-gutter) 3rem;
+  gap: calc(var(--spacing) * 6);
 }
 
 .header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-width: 0;
+  display: grid;
+  gap: var(--spacing);
 }
 
-.headerText {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  min-width: 0;
-}
-
-.title {
-  display: flex;
-  align-items: center;
-  min-height: 2.25rem;
-  margin: 0;
-  color: var(--foreground);
-  font-size: 1.5rem;
-  font-weight: 500;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-}
-
-.subtitle {
-  text-wrap: balance;
-  max-width: 46rem;
+.subtitle,
+.progress {
   margin: 0;
   color: var(--muted);
-  font-size: 1rem;
+  font-size: var(--text-sm);
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 
-/* ---- Next step: one quiet surface, one primary action, compact tools ---- */
+.overview,
+.workspaceTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 3) calc(var(--spacing) * 6);
+  min-width: 0;
+}
 
 .overview {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-  min-width: 0;
-  padding: 1.25rem;
-  border-radius: var(--radius-xl);
-  background: var(--surface);
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-2xl);
+  background: color-mix(in srgb, var(--default) 26%, var(--background));
 }
 
 .nextStep {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.75rem 1.5rem;
-  min-width: 0;
-}
-
-.nextStepCopy {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  min-width: 0;
-}
-
-.overviewTitle {
   margin: 0;
-  color: var(--foreground);
-  font-size: 1rem;
-  font-weight: 500;
-  line-height: 1.375;
-}
-
-.nextStepText {
-  max-width: 44rem;
-  margin: 0;
-  color: var(--muted);
-  font-size: 1rem;
-  line-height: 1.625;
+  max-inline-size: 52ch;
+  font-size: var(--text-sm);
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .stepActions {
   display: flex;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: var(--spacing);
+  min-inline-size: 0;
 }
 
-.learningActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
-  padding-block-start: 0.75rem;
-  border-block-start: 1px solid var(--separator);
-}
-.learningActions svg {
-  flex: none;
-}
-
-/* Buttons here are plain HeroUI variants; the classes only carry layout
-   adjustments the variant cannot know about. */
-.quietAction {
+.stepActions > button {
+  block-size: auto;
+  min-block-size: var(--sc-command-height);
+  max-inline-size: 100%;
+  padding-block: var(--spacing);
   white-space: normal;
 }
 
-.topicCard:focus-visible,
-.answerToggle:is(:focus-visible, [data-focus-visible]),
-.exerciseFilter button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
 .actionCount {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.25rem;
-  height: 1.25rem;
-  padding-inline: 0.25rem;
-  border-radius: 999px;
-  background: var(--default-hover);
-  color: var(--foreground);
-  font-size: 0.75rem;
+  color: var(--muted);
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- Shared section rhythm ---- */
-
+/* The topic is the scope of both views. Its menu takes the full collection
+   out of the reading path, even for learners with years of history. */
 .topicSection,
 .mapSection,
 .section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-width: 0;
-  scroll-margin-block-start: 1.5rem;
-}
-
-/* The panel sits closer to the tabs that own it than to the blocks above. */
-.mapSection,
-.section {
-  margin-block-start: calc(1rem * -1);
-}
-
-.sectionHead {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
   min-width: 0;
 }
 
-.sectionTitle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
+.topicSection {
+  flex: 1 1 auto;
+}
+
+.topicSection > .progress {
+  font-size: var(--text-xs);
+}
+
+.topicTitle {
   margin: 0;
-  color: var(--foreground);
-  font-size: 1.125rem;
-  font-weight: 500;
-  line-height: 1.375;
-}
-
-.sectionTitle svg {
-  flex: none;
-  color: var(--muted);
-}
-
-.count {
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---- Focus topics: compact selectors, not a wall of cards ---- */
-
-.topicGrid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.topicCard {
-  display: flex;
-  flex: 1 1 13.5rem;
-  flex-direction: column;
-  gap: 0.5rem;
-  min-width: 0;
-  max-width: 22rem;
-  min-height: 0;
-  padding: 0.75rem 0.875rem;
-  border: 0;
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  color: var(--foreground);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  transition: background-color 150ms var(--ease-out);
-}
-
-.topicCard:hover {
-  background: var(--surface-secondary);
-}
-
-.topicCard[data-active] {
-  background: var(--segment);
-}
-
-.topicCardTop {
-  display: flex;
-  width: 100%;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-.topicCardTitle {
-  min-width: 0;
-  color: var(--foreground);
-  font-size: 1rem;
-  font-weight: 500;
+  font-size: var(--text-lg);
+  font-weight: 600;
   line-height: 1.375;
   overflow-wrap: anywhere;
 }
 
-.topicCardPercent {
-  flex: none;
-  color: var(--muted);
-  font-size: 0.875rem;
-  line-height: 1.375;
-  font-variant-numeric: tabular-nums;
-}
-
-.topicMasteryTrack {
-  display: block;
-  height: 3px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--default-hover);
-}
-
-/* The fill is progress chrome, not a status signal — the percentage and the
-   per-concept mastery colors carry the data, so it stays neutral. */
-.topicMasteryTrack > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--foreground);
-  transition: width 200ms var(--ease-out);
-}
-
-.topicCardMeta {
-  margin-block-start: auto;
-  color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1.375;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---- Topic mind map ---- */
-
-.mapStage {
-  min-width: 0;
-}
-
-/* ---- AI exercises: a single editorial list instead of a card grid ---- */
-
-.exerciseFilter {
-  align-self: flex-end;
+.topicTrigger {
   max-inline-size: 100%;
+  block-size: auto;
+  min-block-size: var(--sc-command-height);
+  margin-inline-start: calc(var(--spacing) * -2);
+  padding: 0 calc(var(--spacing) * 2);
+  text-align: start;
+  white-space: normal;
+  font: inherit;
 }
 
+.topicName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.topicTrigger svg {
+  flex: none;
+}
+
+.topicOption {
+  display: grid;
+  gap: var(--spacing);
+  overflow-wrap: anywhere;
+}
+
+.topicOption .progress {
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+.workspaceTools > :last-child {
+  flex: none;
+}
+
+.topicTrigger:is(:focus-visible, [data-focus-visible]),
+.answerToggle:is(:focus-visible, [data-focus-visible]) {
+  box-shadow: none;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Exercises stay in reading order, including the revealed comparison. */
 .exerciseList {
   display: flex;
   flex-direction: column;
@@ -314,26 +161,16 @@
 .exerciseRow {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: calc(var(--spacing) * 2);
   min-width: 0;
-  padding: 1rem 0.625rem;
+  padding-block: 1rem;
   border-block-end: 1px solid var(--separator);
-  background: transparent;
-  transition: background-color 150ms var(--ease-out);
-}
-
-.exerciseRow:hover {
-  background: var(--fill-hover);
-}
-
-.exerciseRow[data-resolved] .question {
-  color: var(--muted);
 }
 
 .question {
   flex: 1;
   color: var(--foreground);
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.625;
   overflow-wrap: anywhere;
 }
@@ -347,32 +184,31 @@
 }
 
 .answerPanel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-width: 0;
-  padding: 0.75rem 1rem;
-  border-radius: var(--field-radius);
-  background: var(--surface-secondary);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: calc(var(--spacing) * 4);
+  padding-block: calc(var(--spacing) * 3) calc(var(--spacing) * 2);
 }
 
 .answerRow {
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  gap: var(--spacing);
   min-width: 0;
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: calc(var(--spacing) * 3);
 }
 
 .answerLabel {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.375;
 }
 
 .answerText {
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
   line-height: 1.625;
   overflow-wrap: anywhere;
 }
@@ -388,7 +224,7 @@
 .answerMissing {
   margin: 0;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
 }
 
@@ -402,20 +238,19 @@
 }
 
 .exerciseMetaText {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
   min-width: 0;
   color: var(--muted);
-  font-size: 0.875rem;
-  line-height: 1.375;
+  font-size: var(--text-xs);
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .exerciseMetaText::before {
-  flex: none;
-  width: 7px;
-  height: 7px;
+  display: inline-block;
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  margin-inline-end: calc(var(--spacing) * 1.5);
+  vertical-align: 0.1em;
   border-radius: 50%;
   background: var(--sc-data-4);
   content: '';
@@ -434,19 +269,6 @@
   margin-inline-start: auto;
 }
 
-.topicCard:active {
-  background: var(--default-hover);
-  transition-duration: 100ms;
-}
-
-.answerToggle svg {
-  transition: transform 150ms var(--ease-out);
-}
-
-.answerToggle svg[data-open] {
-  transform: rotate(180deg);
-}
-
 .rowIcon {
   color: var(--muted);
 }
@@ -454,40 +276,6 @@
 .rowIcon:hover,
 .rowIcon[aria-pressed='true'] {
   color: var(--foreground);
-}
-
-/* ---- Empty states ---- */
-
-.emptyBox {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
-  padding-block: 1rem;
-  border-block-start: 1px solid var(--separator);
-  color: var(--muted);
-}
-
-.emptyBox > svg {
-  flex: none;
-  color: var(--muted);
-}
-
-.emptyText {
-  display: flex;
-  flex: 1 1 16rem;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-
-.emptyText strong {
-  color: var(--foreground);
-  font-size: 0.875rem;
-  font-weight: 500;
 }
 
 /* ---- Guest + modal surfaces ---- */
@@ -502,41 +290,6 @@
   margin-inline: auto;
   padding: clamp(1.5rem, 4vh, 3rem) var(--sc-view-gutter)
     var(--sc-page-bottom);
-}
-
-.guestEmpty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 2.5rem 1.25rem;
-  text-align: center;
-}
-
-.guestIcon {
-  display: inline-grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--surface-secondary);
-  color: var(--foreground);
-}
-
-.guestTitle {
-  margin: 0;
-  color: var(--foreground);
-  font-size: 1.25rem;
-  font-weight: 500;
-  line-height: 1.375;
-}
-
-.guestText {
-  max-width: 30rem;
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-  line-height: 1.625;
 }
 
 .alertBody {
@@ -556,7 +309,7 @@
 .modalBody p {
   margin: 0;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
 }
 
@@ -575,7 +328,7 @@
 
 .recallPrompt h3 {
   margin: 0;
-  font-size: 1.375rem;
+  font-size: 1.4375rem;
   line-height: 1.35;
 }
 
@@ -595,18 +348,28 @@
 
 .recallGrades > button span {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
-@container learning (max-width: 48rem) {
-  .nextStep {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
+@container learning (max-width: 42rem) {
+  .overview,
+  .workspaceTools {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .learningActions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .stepActions > button {
+    padding-inline: calc(var(--spacing) * 3);
+  }
+
+  .exerciseFoot {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .exerciseActions {
+    justify-content: flex-start;
+    margin-inline-start: calc(var(--spacing) * -2);
   }
 }
 
@@ -616,103 +379,47 @@
   }
 
   .inner {
-    padding-block-start: 1rem;
+    gap: calc(var(--spacing) * 5);
+  }
+}
+
+/* Let the four exercise actions use the field gutter on compact phones. */
+@container learning (max-width: 24rem) {
+  .exerciseActions {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) repeat(2, var(--sc-control-touch));
+    align-self: stretch;
+    align-items: stretch;
+    column-gap: 0;
+    margin-inline-end: calc(var(--spacing) * -2);
+  }
+
+  .exerciseActions button:not(.rowIcon) {
+    min-inline-size: 0;
+    block-size: auto;
+    padding: var(--spacing) calc(var(--spacing) * 2);
+    white-space: normal;
+  }
+
+  .answerToggle > [data-slot='disclosure-indicator'] {
+    display: none;
   }
 
   .overview {
-    padding: 1rem;
-  }
-
-  .emptyBox {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: start;
-  }
-  .emptyBox :is(a, button) {
-    grid-column: 2;
-    justify-self: start;
-  }
-
-  .stepActions > button {
-    flex: 1 1 auto;
-  }
-
-  .quietAction {
-    justify-content: flex-start;
-    text-align: start;
-    overflow-wrap: anywhere;
-  }
-
-  .topicGrid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .topicCard {
-    max-width: none;
-  }
-
-  .exerciseRow {
-    padding-inline: 0.25rem;
-  }
-
-  .exerciseFoot {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .exerciseActions {
-    width: 100%;
-    justify-content: flex-start;
-    margin-inline-start: 0;
+    padding-inline: calc(var(--spacing) * 3);
   }
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
-  .emptyBox :is(a, button),
   .stepActions button,
-  .quietAction,
-  .exerciseFilter button,
-  .answerToggle {
-    min-height: var(--sc-control-touch);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .exerciseList,
-  .mapStage,
-  .answerPanel {
-    animation: var(--sc-anim-fade-in) 150ms var(--ease-out);
-  }
-
-  .rowIcon[aria-pressed='true'] svg {
-    animation: var(--sc-anim-fade-in) 150ms var(--ease-out);
-  }
-}
-
-@media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .topicCard,
-  .exerciseFilter button,
-  .answerToggle svg,
-  .topicMasteryTrack > span {
-    transition: none;
+  .topicTrigger {
+    min-block-size: var(--sc-control-touch);
   }
 }
 
 @media (forced-colors: active) {
-  .topicCard[data-active] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-
-  .exerciseFilter button[aria-checked='true'] {
-    background: Highlight;
-    color: HighlightText;
-  }
-
-  .topicCard:focus-visible,
-  .answerToggle:is(:focus-visible, [data-focus-visible]),
-  .exerciseFilter button:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
+  .topicTrigger:is(:focus-visible, [data-focus-visible]),
+  .answerToggle:is(:focus-visible, [data-focus-visible]) {
+    outline-color: Highlight;
   }
 }

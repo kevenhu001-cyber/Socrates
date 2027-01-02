@@ -1,8 +1,13 @@
 import type { Root } from 'mdast';
+import type { Root as HastRoot, Element as HastElement } from 'hast';
 import type { Plugin } from 'unified';
-import { MarkdownTextPrimitive, type SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
+import {
+  MarkdownTextPrimitive,
+  memoizeMarkdownComponents,
+  type SyntaxHighlighterProps,
+} from '@assistant-ui/react-markdown';
 import { useAuiState } from '@assistant-ui/react';
-import ReactMarkdown, { type ExtraProps } from 'react-markdown';
+import type { ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import {
@@ -10,6 +15,7 @@ import {
   cloneElement,
   isValidElement,
   lazy,
+  memo,
   Suspense,
   useCallback,
   useContext,
@@ -26,7 +32,6 @@ import {
 import { useLanguage } from '../../lib/language';
 
 import { useMediaQuery } from '@mantine/hooks';
-import { Skeleton } from '../../ui/Skeleton';
 import { useDisplayPrefs } from '../../lib/display';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { CodeBlockHeader, HighlightedCode } from '../../ui/ai/CodeBlock';
@@ -40,14 +45,14 @@ import {
 } from './citations';
 import { isSearchTool } from './messages';
 import { mathText } from '../../lib/mathText';
-import { MATH_HINT, loadedKatex, preloadKatexPlugins } from '../../lib/mathHint';
+import { MATH_HINT, loadedFormulaRenderer, preloadKatexPlugins } from '../../lib/mathHint';
+import { closeMarkdownTail } from './streamMarkdown';
 import { EvidenceCitation } from '../../ui/ai/EvidenceCitation';
 import { IconButton } from '../../ui/IconButton';
 import { Modal } from '../../ui/Modal';
 import { AlertIcon, CodeCopiedIcon, CodeCopyIcon, ExpandIcon } from '../../ui/icons';
 import { emptyToolRecords, MessageToolRecordsContext } from './sessionContext';
 import { PendingFigure } from './PendingFigure';
-import OpenUiView from './surface/openui/OpenUiView';
 import { isFileReference, TranscriptFileLink, TranscriptImage } from './ExecutionArtifacts';
 
 const VizCard = lazy(() => import('./VizCard'));
@@ -58,18 +63,60 @@ const PdfCitation = lazy(() =>
 
 const mathRemarkPlugins = [remarkGfm, remarkMath];
 
-type RehypePlugins = NonNullable<ComponentPropsWithoutRef<typeof ReactMarkdown>['rehypePlugins']>;
+// Keep the Markdown tree small. Pass only the formula and display mode
+// through React, so typing after a formula never rebuilds its KaTeX tree.
+const isolateFormulas: Plugin<[], HastRoot> = () => (tree) => {
+  function visit(parent: HastRoot | HastElement) {
+    for (const node of parent.children) {
+      if (node.type !== 'element') continue;
+      const display = node.tagName === 'pre';
+      const code = display ? node.children[0] : node;
+      const classes = code?.type === 'element' ? code.properties.className : null;
+      if (
+        code?.type === 'element' &&
+        code.tagName === 'code' &&
+        Array.isArray(classes) &&
+        classes.includes('language-math')
+      ) {
+        node.tagName = 'span';
+        node.properties = {
+          className: [
+            node.properties.dataPendingMath || code.properties.dataPendingMath
+              ? 'math-pending'
+              : display ? 'math-display' : 'math-inline',
+          ],
+        };
+        node.children = code.children;
+      } else {
+        visit(node);
+      }
+    }
+  }
+  visit(tree);
+};
 
-// A warm cache must typeset on the first render, including virtualized rows.
-function useKatexPlugins(active: boolean) {
-  const [plugins, setPlugins] = useState<RehypePlugins | undefined>(() => loadedKatex);
+const formulaPlugins = [isolateFormulas];
+
+function PendingFormula({ display }: Readonly<{ display: boolean }>) {
+  return (
+    <span className={display ? styles.displayFormula : undefined} data-typesetting aria-busy="true">
+      ⋯
+    </span>
+  );
+}
+
+const Formula = memo(function Formula({
+  source,
+  display,
+}: Readonly<{ source: string; display: boolean }>) {
+  const [renderer, setRenderer] = useState(() => loadedFormulaRenderer);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!active || plugins) return;
+    if (renderer) return;
     let live = true;
     void preloadKatexPlugins().then(
-      (loaded) => {
-        if (live) setPlugins(loaded);
+      () => {
+        if (live) setRenderer(() => loadedFormulaRenderer);
       },
       () => {
         if (live) setFailed(true);
@@ -78,8 +125,32 @@ function useKatexPlugins(active: boolean) {
     return () => {
       live = false;
     };
-  }, [active, plugins]);
-  return { plugins: active ? plugins : undefined, pending: active && !plugins && !failed };
+  }, [renderer]);
+  const className = display ? styles.displayFormula : undefined;
+  if (!renderer && !failed) return <PendingFormula display={display} />;
+  const html = renderer?.(source, display);
+  if (!html) return <span className={className}>{source}</span>;
+  // Only KaTeX output (trust: false) enters this node. Source and failures
+  // use React text nodes above, never HTML from the model.
+  return <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+});
+
+function MarkdownSpan({
+  node,
+  className,
+  children,
+  ...props
+}: ComponentPropsWithoutRef<'span'> & ExtraProps) {
+  void node;
+  if (className === 'math-pending') return <PendingFormula display />;
+  if (className === 'math-inline' || className === 'math-display') {
+    return <Formula source={markdownTextOf(children)} display={className === 'math-display'} />;
+  }
+  return (
+    <span className={className} {...props}>
+      {children}
+    </span>
+  );
 }
 
 /** Fences that render as their own card own their chrome: a code header strip
@@ -89,7 +160,7 @@ const CARD_LANGUAGES = new Set(['plot', 'html', 'viz', 'mermaid', 'pendingfigure
 /* Assistant fences in the legacy socrates-ui/sui dialects render through the
    same committed Surface renderer as tool outputs; every other message keeps
    the plain highlighted source. */
-const SURFACE_LANGUAGES = new Set(['socrates-ui', 'sui', 'openui', 'svg']);
+const SURFACE_LANGUAGES = new Set(['socrates-ui', 'sui', 'svg']);
 
 function CodeHeader({ language, code }: Readonly<{ language?: string; code: string }>) {
   const assistant = useAuiState((state) => state.message.role === 'assistant');
@@ -115,7 +186,6 @@ function SurfaceSyntax(props: Readonly<SyntaxHighlighterProps>) {
   const messageId = useAuiState((state) => state.message.id);
   const tools = useContext(MessageToolRecordsContext).get(messageId) ?? emptyToolRecords;
   if (!assistant) return <CodeSyntax {...props} />;
-  if (props.language === 'openui') return <OpenUiView source={props.code} streaming={streaming} />;
   const pending = (
     <output data-typesetting={!streaming || undefined} className={styles.inlineSurfacePending}>
       {t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}
@@ -575,25 +645,28 @@ function CitationAnchor({
   const citation = Boolean(className?.split(/\s+/).includes(styles.citationLink));
   if (!citation && isFileReference(href))
     return <TranscriptFileLink href={href}>{children}</TranscriptFileLink>;
-  const snippet = typeof citationSnippet === 'string' ? citationSnippet : '';
   if (citation && href) {
+    const snippet = node?.properties.citationSnippet ?? citationSnippet;
     // React Markdown joins array props into strings. Read the original verified arrays.
     const urls = node?.properties.citationUrls;
     const titles = node?.properties.citationTitles;
+    const snippets = node?.properties.citationSnippets;
     const group =
       Array.isArray(urls) && Array.isArray(titles)
-        ? urls.map((url, i) => ({ url: String(url), title: String(titles[i]) }))
+        ? urls.map((url, i) => ({
+            url: String(url),
+            title: String(titles[i]),
+            snippet: Array.isArray(snippets) ? String(snippets[i] ?? '') : undefined,
+          }))
         : undefined;
     return (
       <EvidenceCitation
         href={href}
         className={className}
-        description={snippet}
+        description={typeof snippet === 'string' ? snippet : undefined}
         group={group}
         title={rest.title}
-        aria-label={rest['aria-label']}
-        target="_blank"
-        rel="noopener noreferrer"
+        label={rest['aria-label']}
       >
         {children}
       </EvidenceCitation>
@@ -622,23 +695,29 @@ function CitationAnchor({
 const markdownComponents = {
   CodeHeader,
   SyntaxHighlighter: CodeSyntax,
-  table: MarkdownTable,
+  ...memoizeMarkdownComponents({
+    table: MarkdownTable,
+    ol: MarkdownOrderedList,
+    li: MarkdownListItem,
+  }),
+  span: MarkdownSpan,
   td: MarkdownTableCell,
-  ol: MarkdownOrderedList,
-  li: MarkdownListItem,
   input: MarkdownCheckbox,
   a: CitationAnchor,
   img: MarkdownImage,
 };
 const plainRemarkPlugins = [remarkGfm];
-const noRehypePlugins: RehypePlugins = [];
 
 // Inspect the same deferred document the parser received. Reading the
 // latest SSE buffer here can accidentally execute an older unfinished fence.
-const deferIncompleteFigures: Plugin<[], Root> = () => (tree, file) => {
+const deferIncompleteFences: Plugin<[{ typesetMath: boolean }], Root> = ({ typesetMath }) => (tree, file) => {
   const raw = String(file.value);
   const visit = (parent: Root | Root['children'][number]) => {
-    if (parent.type === 'code' && parent.lang && /^(html|viz|mermaid|plot)$/i.test(parent.lang)) {
+    if (
+      parent.type === 'code' &&
+      parent.lang &&
+      (/^(html|viz|mermaid|plot)$/i.test(parent.lang) || (typesetMath && parent.lang === 'math'))
+    ) {
       const source = raw.slice(parent.position?.start.offset, parent.position?.end.offset);
       const marker = /^(\x60{3,}|~{3,})/.exec(source)?.[1];
       if (!marker) return;
@@ -651,9 +730,18 @@ const deferIncompleteFigures: Plugin<[], Root> = () => (tree, file) => {
         !close.startsWith(marker) ||
         [...close].some((char) => char !== marker[0])
       ) {
-        parent.lang = 'pendingfigure';
-        parent.value = '…';
+        if (parent.lang === 'math') {
+          // The same placeholder reserves space while receiving TeX and while KaTeX loads.
+          parent.data = { ...parent.data, hProperties: { dataPendingMath: true } };
+          parent.value = '';
+        } else {
+          parent.lang = 'pendingfigure';
+          parent.value = '…';
+        }
       }
+    } else if (parent.type === 'math' && !parent.value && !parent.meta) {
+      // A lone opening display fence is the preview for incomplete TeX.
+      parent.data = { ...parent.data, hProperties: { dataPendingMath: true } };
     } else if ('children' in parent) {
       for (const child of parent.children) visit(child as Root['children'][number]);
     }
@@ -680,7 +768,6 @@ const componentsByLanguage = {
   svg: { SyntaxHighlighter: SurfaceSyntax },
   'socrates-ui': { SyntaxHighlighter: SurfaceSyntax },
   sui: { SyntaxHighlighter: SurfaceSyntax },
-  openui: { SyntaxHighlighter: SurfaceSyntax },
 };
 
 function retrievedSourceKeyText(content: unknown): string {
@@ -733,21 +820,19 @@ export default function Markdown({ assistant }: Readonly<{ assistant: boolean }>
   );
   const partText = useAuiState((state) => (state.part.type === 'text' ? state.part.text : ''));
   const wantsMath = showMath && MATH_HINT.test(partText);
-  const { plugins: katex, pending } = useKatexPlugins(wantsMath);
-  const mathReady = wantsMath && katex != null;
   const prepare = useCallback(
     (text: string) => {
-      if (pending && streaming) return text.slice(0, text.search(MATH_HINT)) + '⋯';
-      return showMath ? mathText(text, streaming) : text;
+      const normalized = showMath ? mathText(text, streaming) : text;
+      return streaming ? closeMarkdownTail(normalized) : normalized;
     },
-    [pending, showMath, streaming],
+    [showMath, streaming],
   );
   const plugins = useMemo<
     NonNullable<Parameters<typeof MarkdownTextPrimitive>[0]['remarkPlugins']>
   >(() => {
-    const syntax = mathReady ? mathRemarkPlugins : plainRemarkPlugins;
+    const syntax = wantsMath ? mathRemarkPlugins : plainRemarkPlugins;
     let plugins: NonNullable<Parameters<typeof MarkdownTextPrimitive>[0]['remarkPlugins']> =
-      streaming ? [...syntax, deferIncompleteFigures] : [...syntax];
+      streaming ? [...syntax, [deferIncompleteFences, { typesetMath: wantsMath }]] : [...syntax];
     if (assistant && !part) plugins.push([remarkVerifiedCitations, [], styles.citationLink]);
     if (part) {
       const normalized = prepare(part.text);
@@ -767,17 +852,15 @@ export default function Markdown({ assistant }: Readonly<{ assistant: boolean }>
     if (retrievedSourceKeys.size)
       plugins = [...plugins, [remarkRedundantSourceList, retrievedSourceKeys]];
     return plugins;
-  }, [assistant, part, mathReady, streaming, prepare, retrievedSourceKeys]);
-  if (pending && !streaming) return <Skeleton data-typesetting className={styles.proseSkeleton} />;
-  /* Reveal pacing lives upstream in streamPaint (adaptive backlog drain);
-     assistant-ui's own smoothing would double-meter the text. */
+  }, [assistant, part, wantsMath, streaming, prepare, retrievedSourceKeys]);
+  // streamPaint already meters prose; render each commit at full opacity.
   return (
     <MarkdownTextPrimitive
       className={styles.markdown}
       containerProps={{ 'aria-busy': streaming || undefined }}
       preprocess={prepare}
       remarkPlugins={plugins}
-      rehypePlugins={mathReady && katex ? katex : noRehypePlugins}
+      rehypePlugins={wantsMath ? formulaPlugins : undefined}
       components={markdownComponents}
       smooth={false}
       defer

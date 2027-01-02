@@ -153,7 +153,7 @@ test('stream readiness waits for the closing tag and a parsable body', () => {
   assert.equal(scaffoldReadiness('theorem', '<title>t</title>', true), 'partial');
 });
 
-test('single-choice quiz: select replaces, submit, resolve and retry only after a wrong answer', () => {
+test('graded single-choice quiz: select replaces, submit, resolve and retry only after a wrong answer', () => {
   let state: QuizState = initialQuizState;
   state = quizReducer(state, { type: 'submit' });
   assert.equal(state.phase, 'choosing', 'nothing selected cannot submit');
@@ -214,6 +214,11 @@ test('a failed host submission unlocks the quiz; recorded picks never mark right
   });
   assert.equal(quizOptionMark('A', state, []), 'selected');
   assert.equal(quizOptionMark('B', state, []), 'muted');
+  const retried = quizReducer(state, { type: 'retry' });
+  assert.equal(retried.phase, 'choosing');
+  assert.deepEqual(retried.selected, []);
+  assert.equal(retried.verdict, null);
+  assert.equal(retried.attempts, 1);
 });
 
 test('flashcard flips both ways and only takes a rating after the back was seen', () => {

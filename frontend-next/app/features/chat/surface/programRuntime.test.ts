@@ -48,6 +48,12 @@ describe('isolated program runtime', () => {
     expect(frame.rows.find((row) => row.type === 'button')!.id).toBe(button!.id);
   });
 
+  it('separates metric labels for native typography and preserves combined text for replay', () => {
+    const ui = mount('render(h("metric", {label:"Score",value:0}))');
+    const frame = JSON.parse(ui.draw()) as Frame;
+    expect(frame.rows[0]).toMatchObject({ label: 'Score 0', metricLabel: 'Score', value: 0 });
+  });
+
   it('supplies safe defaults when control properties are omitted', () => {
     const ui = mount(
       'render(h("box",null,h("checkbox",{label:"Accept"}),h("slider",{label:"Level"}),h("input",{label:"Name"}),h("metric",{label:"Score"})))',

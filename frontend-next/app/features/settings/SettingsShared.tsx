@@ -112,6 +112,8 @@ export function PreferenceSelect<T extends string>({
   return (
     <Select
       aria-label={label}
+      variant="secondary"
+      className={styles.selectQuiet}
       value={value}
       onChange={(key) => {
         const choice = options.find((option) => option.value === key);

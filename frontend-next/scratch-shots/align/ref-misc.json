@@ -1,0 +1,214 @@
+{
+ "thinkRest": {
+  "opacity": "0.4",
+  "color": "rgb(175, 175, 175)",
+  "gap": "4px",
+  "padding": "0px 12px 0px 14px",
+  "fontSize": "16px",
+  "fontWeight": "400"
+ },
+ "thinkHover": {
+  "opacity": "0.4",
+  "color": "rgb(175, 175, 175)",
+  "bg": "rgba(0, 0, 0, 0)"
+ },
+ "thinkHoverHTML": "<button type=\"button\" class=\"no-drag cursor-interaction items-center select-none disabled:cursor-default aria-disabled:cursor-default focus:outline-hidden disabled:opacity-40 aria-disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 whitespace-nowrap flex border gap-1 rounded-full text-tertiary border-transparent browser:not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover desktop:not-disabled:not-aria-disabled:hover:bg-secondary-ghost-hover desktop:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active data-[state=open]:bg-secondary-ghost-hover [[data-control-group]_&amp;]:not-disabled:not-aria-disabled:active:bg-secondary-ghost-active h-token-button-composer px-(--padding-button-composer-inline,calc(var(--spacing)*2)) py-0 text-(l",
+ "addRest": {
+  "color": "rgb(175, 175, 175)",
+  "svgColor": "rgb(237, 237, 237)",
+  "fill": "rgb(0, 0, 0)"
+ },
+ "addHover": {
+  "color": "rgb(175, 175, 175)",
+  "bg": "rgba(255, 255, 255, 0.1)",
+  "svgColor": "rgb(237, 237, 237)"
+ },
+ "threadHeader": [
+  {
+   "aria": null,
+   "text": "Skip to content",
+   "rect": {
+    "x": 5,
+    "y": 7,
+    "w": 34,
+    "h": 32
+   },
+   "color": "rgb(13, 13, 13)",
+   "radius": "9999px",
+   "gap": "4px",
+   "fontSize": "16px",
+   "fontWeight": "400",
+   "svgs": []
+  },
+  {
+   "aria": "Search",
+   "text": "",
+   "rect": {
+    "x": 172,
+    "y": 8,
+    "w": 36,
+    "h": 36
+   },
+   "color": "rgb(175, 175, 175)",
+   "radius": "9999px",
+   "gap": "6px",
+   "fontSize": "14px",
+   "fontWeight": "500",
+   "svgs": [
+    {
+     "rect": {
+      "x": 180,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "color": "rgb(175, 175, 175)",
+     "vb": "0 0 20 20",
+     "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-magnifying-glass-lg-light-20"
+    }
+   ]
+  },
+  {
+   "aria": "Hide sidebar",
+   "text": "",
+   "rect": {
+    "x": 216,
+    "y": 8,
+    "w": 36,
+    "h": 36
+   },
+   "color": "rgb(175, 175, 175)",
+   "radius": "9999px",
+   "gap": "6px",
+   "fontSize": "14px",
+   "fontWeight": "500",
+   "svgs": [
+    {
+     "rect": {
+      "x": 224,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "color": "rgb(175, 175, 175)",
+     "vb": "0 0 20 20",
+     "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-sidebar-light-20"
+    }
+   ]
+  },
+  {
+   "aria": null,
+   "text": "Local tool-flow demo",
+   "rect": {
+    "x": 276,
+    "y": 8,
+    "w": 199.7,
+    "h": 36
+   },
+   "color": "rgb(237, 237, 237)",
+   "radius": "8px",
+   "gap": "6px",
+   "fontSize": "15px",
+   "fontWeight": "510",
+   "svgs": [
+    {
+     "rect": {
+      "x": 450.7,
+      "y": 20,
+      "w": 12,
+      "h": 12
+     },
+     "color": "rgb(237, 237, 237)",
+     "vb": "0 0 12 12",
+     "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-chevron-down-md-light-12"
+    }
+   ]
+  },
+  {
+   "aria": null,
+   "text": "Upgrade",
+   "rect": {
+    "x": 1279.1,
+    "y": 9,
+    "w": 108.9,
+    "h": 34
+   },
+   "color": "rgb(99, 168, 248)",
+   "radius": "8px",
+   "gap": "3px",
+   "fontSize": "14px",
+   "fontWeight": "500",
+   "svgs": [
+    {
+     "rect": {
+      "x": 1292.1,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "color": "rgb(99, 168, 248)",
+     "vb": "0 0 20 20",
+     "href": null
+    }
+   ]
+  },
+  {
+   "aria": "Share",
+   "text": "",
+   "rect": {
+    "x": 1396,
+    "y": 8,
+    "w": 36,
+    "h": 36
+   },
+   "color": "rgb(237, 237, 237)",
+   "radius": "9999px",
+   "gap": "4px",
+   "fontSize": "14px",
+   "fontWeight": "400",
+   "svgs": [
+    {
+     "rect": {
+      "x": 1404,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "color": "rgb(237, 237, 237)",
+     "vb": "0 0 20 20",
+     "href": "/cdn/assets/startup-v2/optimized/assets/icons-c804824bcec0de16.svg#codex-icon-arrow-up-open-base-light-20"
+    }
+   ]
+  }
+ ],
+ "threadActions": [],
+ "light": {
+  "bodyBg": "rgb(252, 252, 252)",
+  "asideBg": "rgb(252, 252, 252)",
+  "composer": {
+   "bg": "rgb(255, 255, 255)",
+   "border": "0px none rgb(13, 13, 13)",
+   "shadow": "rgba(0, 0, 0, 0.04) 0px 0px 0px 1px, rgba(0, 0, 0, 0.04) 0px 2px 8px 0px, rgba(0, 0, 0, 0.024) 0px 4px 80px 8px",
+   "radius": "26px",
+   "padding": "0px"
+  },
+  "greeting": {
+   "color": "rgb(13, 13, 13)",
+   "fontSize": "24px",
+   "fontWeight": "400"
+  },
+  "newChat": {
+   "color": "rgb(13, 13, 13)",
+   "bg": "rgba(0, 0, 0, 0.05)"
+  },
+  "subRow": {
+   "color": "oklab(0.159065 0.00000723451 0.00000317395 / 0.8)"
+  },
+  "send": {
+   "bg": "rgb(44, 103, 197)",
+   "color": "rgb(255, 255, 255)",
+   "opacity": "0.5",
+   "radius": "9999px"
+  }
+ }
+}

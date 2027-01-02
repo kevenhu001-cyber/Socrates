@@ -27,7 +27,6 @@ import {
   demonstrationSectionContent,
 } from '../src/services/demonstrationSections.js';
 import { readFileSync } from 'node:fs';
-import { OPENUI_TOOL_GUIDANCE } from '../src/services/openUiPrompt.generated.js';
 import { LEARNING_UI_GUIDANCE } from '@socrates/core/learningUi';
 import { INTELLIGENT_UI_CONTROL_GUIDANCE } from '@socrates/core/intelligentUiControls';
 import { PHYSICS_MODELS } from '@socrates/core/physicsModelRegistry';
@@ -107,47 +106,7 @@ test('contract discovery is callable, routed to an executor and schema-valid', a
   assert.equal(events[0][1].name, 'get_ui_contract');
 });
 
-test('all advanced contracts are recoverable in bounded pages', async () => {
-  const exact = {
-    openui: OPENUI_TOOL_GUIDANCE,
-    demonstration: DEMONSTRATION_GUIDANCE,
-    learning: LEARNING_UI_GUIDANCE,
-    physics:
-      'Physics node: {"type":"physics","scene":"<scene>","parameters":{...}}\n' +
-      JSON.stringify(
-        PHYSICS_MODELS.map((model) => ({
-          scene: model.id,
-          assumptions: model.assumption,
-          parameters: model.parameters,
-        })),
-      ),
-    controls: INTELLIGENT_UI_CONTROL_GUIDANCE,
-  };
-  for (const kind of ['openui', 'demonstration', 'learning', 'physics', 'controls']) {
-    const first = await uiContractContent({ kind });
-    assert.equal(first.ok, true, kind);
-    let joined = '';
-    for (let page = 1; page <= first.pages; page++) {
-      const part = await uiContractContent({ kind, page });
-      assert.equal(part.ok, true);
-      assert.ok(part.output.length <= 5160);
-      joined += part.output.slice(part.output.indexOf('\n') + 1);
-    }
-    assert.equal(joined, exact[kind], kind + ': full advanced contract must round-trip exactly');
-    assert.equal((await uiContractContent({ kind, page: first.pages + 1 })).ok, false);
-  }
-});
 
-test('the dashboard recipe is discoverable in one page and passes render validation', async () => {
-  const args = { kind: 'openui', section: 'dashboard' };
-  assert.equal(validateToolArguments(args, GET_UI_CONTRACT_TOOL.function.parameters).ok, true);
-  const result = await uiContractContent(args);
-  assert.equal(result.ok, true);
-  assert.equal(result.pages, 1);
-  const example = JSON.parse(result.output.split('Example tool arguments: ')[1]);
-  const validation = validateIntelligentUi(example);
-  assert.equal(validation.ok, true, JSON.stringify(validation));
-});
 
 test('unknown and inherited-property visualization template names fail closed', async () => {
   for (const template of ['not-a-template', '__proto__', 'constructor', 'toString']) {

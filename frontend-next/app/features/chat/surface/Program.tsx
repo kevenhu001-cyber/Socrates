@@ -2,13 +2,15 @@ import { Separator } from '@heroui/react/separator';
 import { Typography } from '@heroui/react/typography';
 
 import { Badge, Progress } from '../../../ui/Status';
-import { Button } from '@heroui/react/button';
 import { Switch } from '../../../ui/ChoiceControls';
 import { TextInput } from '../../../ui/Fields';
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLanguage } from '../../../lib/language';
 import { isRecord } from './runtime';
 import SurfaceSlider from './SurfaceSlider';
+import { SurfaceAction, SurfaceMetric } from './SurfaceControls';
+import { FigureStatus } from '../viz/FigureCard';
+import styles from '../chat.module.css';
 import { ProgramContext } from './programState';
 
 type Input = number | boolean | string | null;
@@ -16,6 +18,7 @@ type Row = {
   id: string;
   type: string;
   label: string;
+  metricLabel?: string;
   value: Input;
   min: number;
   max: number;
@@ -83,6 +86,10 @@ function tree(data: unknown): Row[] {
       id,
       type,
       label,
+      metricLabel:
+        typeof raw.metricLabel === 'string' && raw.metricLabel.length <= 4000
+          ? raw.metricLabel
+          : undefined,
       min,
       max,
       step,
@@ -251,31 +258,39 @@ export default function Program({ source }: Readonly<{ source: string }>) {
         <Typography.Paragraph>
           {t({ en: 'Interactive view stopped.', zh: '交互界面已停止。' })}
         </Typography.Paragraph>
-        <Button
-          variant="tertiary"
-          onClick={() => restart((n) => n + 1)}
-          style={{ width: 'fit-content' }}
-        >
+        <SurfaceAction onPress={() => restart((n) => n + 1)}>
           {t({ en: 'Retry', zh: '重试' })}
-        </Button>
+        </SurfaceAction>
       </div>
     );
   if (!items)
-    return <output>{t({ en: 'Loading interactive view…', zh: '正在加载交互界面…' })}</output>;
-  function render({ id, type, label, value, min, max, step, children, columns }: Row): ReactNode {
+    return (
+      <FigureStatus>{t({ en: 'Loading interactive view…', zh: '正在加载交互界面…' })}</FigureStatus>
+    );
+  function render({
+    id,
+    type,
+    label,
+    metricLabel,
+    value,
+    min,
+    max,
+    step,
+    children,
+    columns,
+  }: Row): ReactNode {
     const send = (next: Input) => dispatch.current(id, next);
     switch (type) {
       case 'button':
         return (
-          <Button
-            variant="tertiary"
-            key={id}
-            onClick={() => send(null)}
-            style={{ width: 'fit-content' }}
-          >
+          <SurfaceAction key={id} onPress={() => send(null)}>
             {label}
-          </Button>
+          </SurfaceAction>
         );
+      case 'metric':
+        if (metricLabel === undefined || value == null || value === '')
+          return <Typography.Paragraph key={id}>{label}</Typography.Paragraph>;
+        return <SurfaceMetric key={id} label={metricLabel} value={String(value)} />;
       case 'slider':
         return (
           <SurfaceSlider
@@ -283,7 +298,6 @@ export default function Program({ source }: Readonly<{ source: string }>) {
             key={id}
             label={label}
             value={Number(value)}
-            readout={String(value)}
             min={min}
             max={max}
             step={step}
@@ -293,6 +307,7 @@ export default function Program({ source }: Readonly<{ source: string }>) {
       case 'checkbox':
         return (
           <Switch
+            className={styles.surfaceToggle}
             key={id}
             label={label}
             checked={value === true}
@@ -321,14 +336,16 @@ export default function Program({ source }: Readonly<{ source: string }>) {
       case 'box':
       case 'grid':
         return (
-          <div className="flex flex-col" style={{ gap: 8 }} key={id}>
+          <div className={styles.surfacePanel} key={id}>
             {label && (
-              <Typography.Paragraph style={{ fontWeight: 600 }}>{label}</Typography.Paragraph>
+              <Typography.Paragraph className={styles.surfacePanelTitle}>
+                {label}
+              </Typography.Paragraph>
             )}
             {type === 'grid' ? (
               <div
-                className="grid grid-cols-1 sm:grid-cols-[repeat(var(--columns),minmax(0,1fr))]"
-                style={{ '--columns': columns, gap: '1rem' } as React.CSSProperties}
+                className={styles.surfaceGrid}
+                style={{ '--surface-columns': columns } as React.CSSProperties}
               >
                 {children.map(render)}
               </div>
@@ -341,9 +358,5 @@ export default function Program({ source }: Readonly<{ source: string }>) {
         return <Typography.Paragraph key={id}>{label}</Typography.Paragraph>;
     }
   }
-  return (
-    <div className="flex flex-col" style={{ gap: 10 }}>
-      {items.map(render)}
-    </div>
-  );
+  return <div className={styles.surfaceRoots}>{items.map(render)}</div>;
 }

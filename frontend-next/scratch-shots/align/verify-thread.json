@@ -1,0 +1,447 @@
+{
+ "ref": {
+  "url": "/c/local-demo-conversation",
+  "title": {
+   "tag": "BUTTON",
+   "text": "Local tool-flow demo",
+   "rect": {
+    "x": 276,
+    "y": 8,
+    "w": 199.7,
+    "h": 36
+   },
+   "style": {
+    "fontSize": "15px",
+    "fontWeight": "510",
+    "lineHeight": "20px",
+    "color": "rgb(237, 237, 237)",
+    "borderRadius": "8px",
+    "padding": "0px 12px",
+    "height": "36px"
+   }
+  },
+  "headerRight": [
+   {
+    "tag": "BUTTON",
+    "text": "Upgrade",
+    "aria": null,
+    "rect": {
+     "x": 1279.1,
+     "y": 9,
+     "w": 108.9,
+     "h": 34
+    },
+    "style": {
+     "borderRadius": "8px",
+     "padding": "0px 12px",
+     "gap": "3px",
+     "fontSize": "14px",
+     "fontWeight": "500",
+     "color": "rgb(99, 168, 248)",
+     "height": "34px",
+     "width": "108.859px",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": {
+     "rect": {
+      "x": 1292.1,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "vb": "0 0 20 20",
+     "color": "rgb(99, 168, 248)",
+     "pathFill": "rgb(99, 168, 248)",
+     "pathStroke": "none",
+     "pathSw": "1px"
+    }
+   },
+   {
+    "tag": "BUTTON",
+    "text": "",
+    "aria": "Share",
+    "rect": {
+     "x": 1396,
+     "y": 8,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "borderRadius": "9999px",
+     "padding": "0px",
+     "gap": "4px",
+     "fontSize": "14px",
+     "fontWeight": "400",
+     "color": "rgb(237, 237, 237)",
+     "height": "36px",
+     "width": "36px",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": {
+     "rect": {
+      "x": 1404,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "vb": "0 0 20 20",
+     "color": "rgb(237, 237, 237)",
+     "pathFill": null,
+     "pathStroke": null,
+     "pathSw": null
+    }
+   }
+  ],
+  "msgs": [
+   {
+    "cls": "group/thread-scroll-layout [--thread-composer-disclaimer-vis",
+    "rect": {
+     "x": 261,
+     "y": 0,
+     "w": 1179,
+     "h": 900
+    },
+    "style": {
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "0px",
+     "padding": "0px",
+     "maxWidth": "none",
+     "width": "1179px",
+     "fontSize": "16px",
+     "lineHeight": "24px",
+     "color": "rgb(237, 237, 237)"
+    }
+   },
+   {
+    "cls": "group/user-message flex flex-col items-end gap-2",
+    "rect": {
+     "x": 466.5,
+     "y": 136,
+     "w": 768,
+     "h": 82
+    },
+    "style": {
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "0px",
+     "padding": "0px",
+     "maxWidth": "none",
+     "width": "768px",
+     "fontSize": "16px",
+     "lineHeight": "24px",
+     "color": "rgb(237, 237, 237)"
+    }
+   },
+   {
+    "cls": "group/user-message flex w-full flex-col gap-1 print:group-da",
+    "rect": {
+     "x": 466.5,
+     "y": 136,
+     "w": 768,
+     "h": 82
+    },
+    "style": {
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "0px",
+     "padding": "0px",
+     "maxWidth": "none",
+     "width": "768px",
+     "fontSize": "16px",
+     "lineHeight": "24px",
+     "color": "rgb(237, 237, 237)"
+    }
+   },
+   {
+    "cls": "bg-user-message text-user-message min-w-0 max-w-(--user-chat",
+    "rect": {
+     "x": 748,
+     "y": 136,
+     "w": 486.5,
+     "h": 46
+    },
+    "style": {
+     "backgroundColor": "rgb(23, 62, 118)",
+     "borderRadius": "22px",
+     "padding": "10px 16px",
+     "maxWidth": "70%",
+     "width": "486.469px",
+     "fontSize": "16px",
+     "lineHeight": "24px",
+     "color": "rgb(246, 250, 254)"
+    }
+   },
+   {
+    "cls": "flex items-center gap-0.5 browser:gap-0 opacity-(--actions-o",
+    "rect": {
+     "x": 1134.5,
+     "y": 186,
+     "w": 96,
+     "h": 32
+    },
+    "style": {
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "0px",
+     "padding": "0px",
+     "maxWidth": "none",
+     "width": "96px",
+     "fontSize": "16px",
+     "lineHeight": "24px",
+     "color": "rgb(237, 237, 237)"
+    }
+   }
+  ],
+  "bubbles": [
+   {
+    "tag": "DIV",
+    "cls": "bg-user-message text-user-message min-w-0 max-w-(-",
+    "rect": {
+     "x": 748,
+     "y": 136,
+     "w": 486.5,
+     "h": 46
+    },
+    "style": {
+     "backgroundColor": "rgb(23, 62, 118)",
+     "borderRadius": "22px",
+     "padding": "10px 16px"
+    }
+   },
+   {
+    "tag": "SPAN",
+    "cls": "pointer-events-none flex h-full shrink-0 items-cen",
+    "rect": {
+     "x": 834.5,
+     "y": 768,
+     "w": 32,
+     "h": 32
+    },
+    "style": {
+     "backgroundColor": "rgb(0, 0, 0)",
+     "borderRadius": "9999px",
+     "padding": "0px"
+    }
+   },
+   {
+    "tag": "DIV",
+    "cls": "XCKS7OCP iOXqZity cbzV0LN9 rsXF_0Ez kBJVbEci CzJdY",
+    "rect": {
+     "x": 466.5,
+     "y": 824,
+     "w": 768,
+     "h": 52
+    },
+    "style": {
+     "backgroundColor": "color(srgb 0.105882 0.105882 0.105882 / 0.95)",
+     "borderRadius": "26px",
+     "padding": "0px"
+    }
+   },
+   {
+    "tag": "DIV",
+    "cls": "min-w-0 z-30 rounded-full bg-(--composer-layout-su",
+    "rect": {
+     "x": 1050.7,
+     "y": 832,
+     "w": 175.8,
+     "h": 36
+    },
+    "style": {
+     "backgroundColor": "rgb(27, 27, 27)",
+     "borderRadius": "9999px",
+     "padding": "0px"
+    }
+   },
+   {
+    "tag": "BUTTON",
+    "cls": "cursor-interaction size-token-button-composer flex",
+    "rect": {
+     "x": 1190.5,
+     "y": 832,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "backgroundColor": "rgb(44, 103, 197)",
+     "borderRadius": "9999px",
+     "padding": "2px"
+    }
+   }
+  ],
+  "scrollBtn": {
+   "aria": "Scroll to bottom",
+   "rect": {
+    "x": 834.5,
+    "y": 768,
+    "w": 32,
+    "h": 32
+   },
+   "style": {
+    "borderRadius": "9999px",
+    "width": "32px",
+    "height": "32px",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "border": "0px solid rgb(205, 205, 205)",
+    "boxShadow": "none"
+   },
+   "svg": {
+    "rect": {
+     "x": 840.5,
+     "y": 774,
+     "w": 20,
+     "h": 20
+    },
+    "vb": "0 0 20 20",
+    "color": "rgb(237, 237, 237)",
+    "pathFill": null,
+    "pathStroke": null,
+    "pathSw": null
+   }
+  },
+  "text": "Skip to content\nChatGPT\nNew chat\nImages\nPlugins\nMore\nProjects\nNo projects\nRecents\nLocal demo conversation\nLD\nLocal Dev\nFree\nUpgrade\nLocal tool-flow demo\nUpgrade\nThursday 8:38 AM\nYou said:\nResearch the local demo data and summarize the result.\nWorked for 1s\nChatGPT said:\n\nLocal example flow complete."
+ },
+ "next": {
+  "url": "/",
+  "title": null,
+  "headerRight": [
+   {
+    "tag": "A",
+    "text": "Upgrade",
+    "aria": null,
+    "rect": {
+     "x": 1277,
+     "y": 9,
+     "w": 107,
+     "h": 34
+    },
+    "style": {
+     "borderRadius": "8px",
+     "padding": "0px 12px",
+     "gap": "3px",
+     "fontSize": "14px",
+     "fontWeight": "500",
+     "color": "rgb(99, 168, 248)",
+     "height": "34px",
+     "width": "107px",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": {
+     "rect": {
+      "x": 1289,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "vb": "0 0 20 20",
+     "color": "rgb(99, 168, 248)",
+     "pathFill": "rgb(99, 168, 248)",
+     "pathStroke": "none",
+     "pathSw": "1px"
+    }
+   },
+   {
+    "tag": "BUTTON",
+    "text": "",
+    "aria": "Temporary chat",
+    "rect": {
+     "x": 1392,
+     "y": 8,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "borderRadius": "9999px",
+     "padding": "0px",
+     "gap": "6px",
+     "fontSize": "14px",
+     "fontWeight": "500",
+     "color": "rgb(175, 175, 175)",
+     "height": "36px",
+     "width": "36px",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": {
+     "rect": {
+      "x": 1400,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "vb": "0 0 20 20",
+     "color": "rgb(175, 175, 175)",
+     "pathFill": "rgb(175, 175, 175)",
+     "pathStroke": "none",
+     "pathSw": "1px"
+    }
+   },
+   {
+    "tag": "BUTTON",
+    "text": "",
+    "aria": "Close canvas",
+    "rect": {
+     "x": 1515,
+     "y": 8,
+     "w": 32,
+     "h": 32
+    },
+    "style": {
+     "borderRadius": "24px",
+     "padding": "0px",
+     "gap": "8px",
+     "fontSize": "14px",
+     "fontWeight": "500",
+     "color": "rgb(255, 255, 255)",
+     "height": "32px",
+     "width": "32px",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": {
+     "rect": {
+      "x": 1523,
+      "y": 16,
+      "w": 16,
+      "h": 16
+     },
+     "vb": "0 0 16 16",
+     "color": "rgb(255, 255, 255)",
+     "pathFill": "rgb(255, 255, 255)",
+     "pathStroke": "none",
+     "pathSw": "1px"
+    }
+   }
+  ],
+  "msgs": [],
+  "bubbles": [
+   {
+    "tag": "BUTTON",
+    "cls": "button button--icon-only button--md button--primar",
+    "rect": {
+     "x": 1190,
+     "y": 432,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "backgroundColor": "rgb(44, 103, 197)",
+     "borderRadius": "9999px",
+     "padding": "2px"
+    }
+   },
+   {
+    "tag": "BUTTON",
+    "cls": "button button--sm button--primary",
+    "rect": {
+     "x": 1332,
+     "y": 594,
+     "w": 125,
+     "h": 32
+    },
+    "style": {
+     "backgroundColor": "rgb(237, 237, 237)",
+     "borderRadius": "24px",
+     "padding": "0px 12px"
+    }
+   }
+  ],
+  "scrollBtn": null,
+  "text": "Skip to content\nSocrates\nNew chat\nLearning\nLibrary\nPlugins\nMore\nProjects\nNo projects\nRecents\n品质因数与带宽\nUnderstanding derivatives\nHigher-order thinking about limits\nLD\nLocal Dev\nPro\nUpgrade\nUpgrade\nWhat would you like to talk about?\nThink"
+ }
+}

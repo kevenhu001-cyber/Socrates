@@ -3216,6 +3216,84 @@
         }
       }
     },
+    "/api/mistakes/exam/{id}": {
+      "get": {
+        "tags": [
+          "mistakes"
+        ],
+        "operationId": "examEvidence",
+        "summary": "Objective results and remaining retry links for an owned exam",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Empty for historical exams without evidence or inaccessible sessions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "questionIndex",
+                          "correct",
+                          "mistakeId",
+                          "isResolved",
+                          "questionContent"
+                        ],
+                        "properties": {
+                          "questionIndex": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "correct": {
+                            "type": "boolean"
+                          },
+                          "mistakeId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "isResolved": {
+                            "type": "boolean",
+                            "nullable": true
+                          },
+                          "questionContent": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exam ID"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
     "/api/mistakes": {
       "get": {
         "tags": [
@@ -3223,6 +3301,14 @@
         ],
         "operationId": "listMistakes",
         "parameters": [
+          {
+            "in": "query",
+            "name": "openFirst",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
           {
             "in": "query",
             "name": "resolved",
@@ -3266,6 +3352,10 @@
                     },
                     "total": {
                       "type": "integer"
+                    },
+                    "openTotal": {
+                      "type": "integer",
+                      "description": "Unresolved count across all matching pages."
                     }
                   }
                 }
@@ -6999,7 +7089,19 @@
         "tags": [
           "archive"
         ],
-        "summary": "EXISTING — create session"
+        "summary": "Create or update a session",
+        "description": "Submitting a saved exam records objective attempts. Wrong answers from standalone exams enter the mistake book. Submitted questions and answers cannot be replaced. Replaying an identical submission is safe.",
+        "responses": {
+          "200": {
+            "description": "Updated session summary"
+          },
+          "201": {
+            "description": "Created session summary"
+          },
+          "409": {
+            "description": "Stale questions or conflicting exam submission"
+          }
+        }
       },
       "delete": {
         "tags": [
@@ -7416,7 +7518,7 @@
     "/api/browser": {
       "post": {
         "summary": "Control an authenticated, temporary Chromium session",
-        "description": "Start with an HTTPS URL. Pass the returned id to all later commands. Grant exchanges a revision for an AI lease. Observe returns numbered controls and a snapshot. Act consumes a snapshot. Take revokes the lease and returns the next revision. Stream returns newline-delimited JSON frames with a base64 JPEG image and URL.",
+        "description": "Start with an HTTPS URL. Pass the returned id to all later commands. Grant exchanges a revision for an AI lease. Observe returns numbered controls and a snapshot. Act consumes a snapshot. Take revokes the lease and returns the next revision. Stream returns newline-delimited JSON frames with a base64 JPEG image, URL without query or fragment, and viewport width and height in CSS pixels. Resize changes the manual viewport. Pointer coordinates refer to the displayed frame.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7438,6 +7540,7 @@
                       "take",
                       "close",
                       "navigate",
+                      "resize",
                       "pointer",
                       "scroll",
                       "type",
@@ -7465,6 +7568,16 @@
                   },
                   "revision": {
                     "type": "integer"
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 320,
+                    "maximum": 1440
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 240,
+                    "maximum": 1080
                   },
                   "index": {
                     "type": "integer"
@@ -7562,7 +7675,7 @@
             "description": "Opt into incremental tool_call_delta frames. The first, corrected and final arguments are full snapshots. Intermediate frames may instead carry argumentsDelta and offset in UTF-16 units per call id. Ignore mismatched offsets until the next snapshot. Omit for full snapshots."
           }
         ],
-        "description": "The server injects the native tool contract from the exact tool registry for the current turn. Tool arguments are one JSON object that matches the supplied function schema, without an input or arguments wrapper. The stream shares the authenticated chat rate-limit bucket. Clients may send an optional IANA `clientTimeZone` to resolve local times when a user requests a scheduled task in chat. Clients may send an optional `replyLanguage` of `auto`, `zh` or `en`. `auto` (and an absent field) answers in the language of the user's message; `zh` or `en` pins the answer language for that turn. The field is optional and additive. Tutor-mode requests may carry an optional `redoMistakeId` (uuid) naming the mistake-book entry the learner is reworking in this conversation. The server links it to the session, injects the retry context on later turns (so the field need only be sent once), and the tutor closes the loop through the resolve_mistake tool once the learner verifiably corrects the exercise. The field is optional and additive. `ephemeral: true` requests an incognito live stream: the server does not create a chat turn, mirror turn events, checkpoint content, or write session message rows for the stream. The answer exists only while the socket lives and cannot be resumed after a disconnect. Ephemeral requests are rejected when combined with a session, project, RAG or turn binding. Saved memory and tutor knowledge-map context are neither recalled nor updated, and durable memory, knowledge-map, site, scheduled-task or code-execution write tools are unavailable for the turn. The field is optional and additive; omitting it preserves the durable-turn contract. Instant uses the same provider-specific no-thinking controls as `/api/chat`. A successful priority-service fallback emits `preference_fallback` before content frames. Provider retries share an eight-second automatic backoff budget per upstream call, including compatibility variants. A longer Retry-After is reported without waiting or retrying before the provider cooldown. Named `error` frames retain `status`, `code`, `message`, and `retryable`; provider failures additionally carry optional `upstreamStatus` and `retryAfterMs` (milliseconds, a retry hint rather than guaranteed availability). Exhausted provider retries set `retryable: false` so clients do not replay the whole turn. Older clients may ignore the additional fields. The same fields are used by JSON provider errors. Optional `turn_event` frames provide the version 1 public turn runtime. Every event has `version: 1`, `turnId`, strictly increasing `seq`, `at` (Unix milliseconds), and `type`. Payloads are `activity.upsert` with an `activity` (stable id, kind, phase, startedAt, optional endedAt, public text, toolCallId and toolName), `generation` with phase streaming, `ui.begin` with surfaceId/toolCallId/textOffset, `ui.add` with surfaceId/node, `ui.patch` with surfaceId/nodeId/props, `ui.commit` with surfaceId/nodes, `ui.abort` with surfaceId, or `turn.done` with phase done/failed/stopped and optional durationMs. Additive evidence events are `source.upsert` with source `{id,url,title,snippet}` and `claim.annotate` with claim `{id,start,end,quote,citationIds}` plus citations `[{id,sourceId}]`. Claim offsets are UTF-16 indices into raw assistant text, end-exclusive; quote must match visible prose exactly. Sources originate only from successful web_search/web_fetch results; annotation does not imply independent verification of a claim. The native cite_sources tool binds already-written prose to registered source IDs. Unknown sources, ambiguous quotes, private/code/math spans and overlapping claims reject the complete tool batch. Sources/citations/claims persist in turnRuntime (limits 80/80/128). The SPA renders inline references, source previews and a Sources disclosure; legacy clients may continue showing tool cards. `ui.edit` carries surfaceId, baseRevision and atomic operations `[{op:patch,nodeId,props}|{op:add,node}|{op:remove,nodeId}]`. The native patch_intelligent_ui tool edits committed surfaces in the current live turn only. Revision starts at 0 and increments once per accepted transaction; stale revisions reject all operations. Remove also removes descendants. Full graph, URL, size and safety validation applies; at least one node must remain. Surviving node IDs and local control state are preserved. Activity phases are running/done/failed/stopped; kinds are waiting/reasoning/tool/synthesis/reasoning_summary. Only reasoning_summary entries carry public model-provided text. A generation event does not finish activities or tools. Clients deduplicate by turnId and seq; unknown versions/types may be ignored. UI patches cannot change node identity/type/parent and must pass the full UI validator. UI commit replaces the preview with the validated final document; abort retracts it. Only complete validated nodes stream before tool_use. Incomplete nodes and unresolved parents wait. Tool failure or malformed arguments retract the preview; successful execution commits it. Existing tool_use/tool_result frames and stored toolCalls remain the compatible final representation. The bounded turnRuntime snapshot is saved/restored on session messages. Detached turn event replay includes these same public runtime events. Optional `turn_activity` frames report public observations: `{type: thinking}`, `{type: tool, toolCallId, toolName}`, `{type: synthesizing}`, or `{type: done, durationMs}`. Clients must wait for stream playback to settle before mounting answer actions. Private reasoning is never activity copy. Older clients may ignore this additive event. Optional `turn_summary` frames carry `{summary}` for a completed activity retrospective. Completed summaries use observed execution facts and do not require another model request before the closing frame. Plain answers without reasoning or tools may omit the retrospective. Learning cards use native `type: learning` nodes with `kind` selecting quiz, practice, definition, flashcard, example, theorem, proof, derivation, key-point or step. Quiz nodes require q, 2-8 unique letter/text options, and correct using only existing A-H letters; multi-answer keys use AC. Explicit graded:false questions omit the key and record without grading. Practice uses problem; definition uses body and optional term; flashcard requires front/back. Markdown and LaTeX stay in string fields, without nested XML or OpenUI Quiz/Question/KnowledgeCard calls. Common field aliases normalize before validation; ambiguous rubrics return located learning errors instead of guessing. Unknown session/message wire fields remain preserved and older clients retain their generic tool-result fallback. Mathematical demonstration views also support `kind: scene` with x/y axis ranges and 1-32 declarative objects: body (center/radius), block (center/width/height/optional angle), and rod/spring/vector (from/to). Coordinate pairs, sizes and angles use bounded mathematical expressions; units follow the axes, y points upward and angles use radians. These objects share demonstration parameters, definitions, ODE state and time. A scene path has 2-64 expression coordinate pairs and optional closed/dashed booleans. Presets can compute their parameter values with expressions against current parameters/definitions at time zero; results apply atomically only when finite and within each parameter range. All new physics uses the demonstration program format; historical physics and OpenUI Rayleigh nodes adapt to the same renderer without changing persisted wire fields. Existing node kinds and unknown session/message fields remain preserved. The native `render_intelligent_ui` tool accepts `{version: 1, nodes: [...]}` with 1–80 unique typed nodes. A `type: demonstration` node contains a version-1 `program`: shared numeric parameters, ordered mathematical definitions, optional bounded RK4 dynamics, and ordered views for plots, algorithmic pixel fields, vectors, trajectories, controls and metrics. Models may define new equations, finite sums and recurrences without a preset model ID. The native tool supplies the exact expression grammar, units, view contracts and resource limits. Mathematical data never runs as JavaScript, HTML or a remote plugin. Unsupported syntax/identifiers, unsafe values and excessive work are rejected or bounded locally. Existing clients preserve unknown fields and display generic tool results. A native `type: physics` node has a `scene` (rayleigh, wave-interference, electric-field, harmonic-oscillator, pendulum or projectile), optional plain-text title, and optional numeric `parameters` object. Exact parameter names, units, ranges, defaults and model assumptions are supplied in the native tool schema. Unknown model IDs or parameter names and nonfinite/out-of-range numbers are rejected. For example `{scene: pendulum, parameters: {length: 2, angle: 60}}` uses metres and degrees. Rayleigh also accepts the earlier top-level separation (0.2–3 reference Airy radii), wavelength (380–750 nm) and aperture (10–300 mm) fields. The SPA computes fields, vectors, trajectories, time plots and metrics locally without remote simulation services or OpenUI parsing. Existing clients keep their generic tool result fallback; unknown wire fields remain preserved. Server validation rejects unsafe keys, URLs, invalid parents and cycles. UI data travels through ordinary tool_use/tool_result frames and stored toolCalls, separate from prose. Existing clients can display a generic tool result; legacy UI fences remain readable on the web for old sessions. Nodes may additionally use `type: openui` with a nonempty `source` string (maximum 50000 characters) containing OpenUI Lang 1.0. The SPA lazily renders the curated declarative library; existing clients may display the generic tool result. Native patch operations can update source. Local OpenUI state survives source extensions on the same node ID. The SPA also recognizes streamed fenced `openui` programs in prose; these fences are removed from copy and speech output like existing socrates-ui fences. Same-origin map and image-search endpoints are supplied under /api/intelligent-ui; no additional provider key, arbitrary Query/Mutation provider or executable HTML is supplied. Shared packages carry only data; the React OpenUI renderer belongs to the SPA until Universal App artifact migration signs off."
+        "description": "The server injects the native tool contract from the exact tool registry for the current turn. Tool arguments are one JSON object that matches the supplied function schema, without an input or arguments wrapper. The stream shares the authenticated chat rate-limit bucket. Clients may send an optional IANA `clientTimeZone` to resolve local times when a user requests a scheduled task in chat. Clients may send an optional `replyLanguage` of `auto`, `zh` or `en`. `auto` (and an absent field) answers in the language of the user's message; `zh` or `en` pins the answer language for that turn. The field is optional and additive. Tutor-mode requests may carry an optional `redoMistakeId` (uuid) naming the mistake-book entry the learner is reworking in this conversation. The server links it to the session, injects the retry context on later turns (so the field need only be sent once), and the tutor closes the loop through the resolve_mistake tool once the learner verifiably corrects the exercise. The field is optional and additive. `ephemeral: true` requests an incognito live stream: the server does not create a chat turn, mirror turn events, checkpoint content, or write session message rows for the stream. The answer exists only while the socket lives and cannot be resumed after a disconnect. Ephemeral requests are rejected when combined with a session, project, RAG or turn binding. Saved memory and tutor knowledge-map context are neither recalled nor updated, and durable memory, knowledge-map, site, scheduled-task or code-execution write tools are unavailable for the turn. The field is optional and additive; omitting it preserves the durable-turn contract. Instant uses the same provider-specific no-thinking controls as `/api/chat`. A successful priority-service fallback emits `preference_fallback` before content frames. Provider retries share an eight-second automatic backoff budget per upstream call, including compatibility variants. A longer Retry-After is reported without waiting or retrying before the provider cooldown. Named `error` frames retain `status`, `code`, `message`, and `retryable`; provider failures additionally carry optional `upstreamStatus` and `retryAfterMs` (milliseconds, a retry hint rather than guaranteed availability). Exhausted provider retries set `retryable: false` so clients do not replay the whole turn. Older clients may ignore the additional fields. The same fields are used by JSON provider errors. Optional `turn_event` frames provide the version 1 public turn runtime. Every event has `version: 1`, `turnId`, strictly increasing `seq`, `at` (Unix milliseconds), and `type`. Payloads are `activity.upsert` with an `activity` (stable id, kind, phase, startedAt, optional endedAt, public text, toolCallId and toolName), `generation` with phase streaming, `ui.begin` with surfaceId/toolCallId/textOffset, `ui.add` with surfaceId/node, `ui.patch` with surfaceId/nodeId/props, `ui.commit` with surfaceId/nodes, `ui.abort` with surfaceId, or `turn.done` with phase done/failed/stopped and optional durationMs. Additive evidence events are `source.upsert` with source `{id,url,title,snippet}` and `claim.annotate` with claim `{id,start,end,quote,citationIds}` plus citations `[{id,sourceId}]`. Claim offsets are UTF-16 indices into raw assistant text, end-exclusive; quote must match visible prose exactly. Sources originate only from successful web_search/web_fetch results; annotation does not imply independent verification of a claim. The native cite_sources tool binds already-written prose to registered source IDs. Unknown sources, ambiguous quotes, private/code/math spans and overlapping claims reject the complete tool batch. Sources/citations/claims persist in turnRuntime (limits 80/80/128). The SPA renders inline references, source previews and a Sources disclosure; legacy clients may continue showing tool cards. `ui.edit` carries surfaceId, baseRevision and atomic operations `[{op:patch,nodeId,props}|{op:add,node}|{op:remove,nodeId}]`. The native patch_intelligent_ui tool edits committed surfaces in the current live turn only. Revision starts at 0 and increments once per accepted transaction; stale revisions reject all operations. Remove also removes descendants. Full graph, URL, size and safety validation applies; at least one node must remain. Surviving node IDs and local control state are preserved. Activity phases are running/done/failed/stopped; kinds are waiting/reasoning/tool/synthesis/reasoning_summary. Only reasoning_summary entries carry public summary text. The optional summarySource is \"answer\" for an outline based on published prose or \"activity\" for execution facts. Older native summaries omit this field. A generation event does not finish activities or tools. Clients deduplicate by turnId and seq; unknown versions/types may be ignored. UI patches cannot change node identity/type/parent and must pass the full UI validator. UI commit replaces the preview with the validated final document; abort retracts it. Only complete validated nodes stream before tool_use. Incomplete nodes and unresolved parents wait. Tool failure or malformed arguments retract the preview; successful execution commits it. Existing tool_use/tool_result frames and stored toolCalls remain the compatible final representation. The bounded turnRuntime snapshot is saved/restored on session messages. Detached turn event replay includes these same public runtime events. Optional `turn_activity` frames report public observations: `{type: thinking}`, `{type: tool, toolCallId, toolName}`, `{type: synthesizing}`, or `{type: public_reasoning_summary, text, summarySource?}` or `{type: done, durationMs}`. Clients must wait for stream playback to settle before mounting answer actions. Private reasoning is never activity copy. Older clients may ignore this additive event. Optional `turn_summary` frames carry `{summary}` for a completed activity retrospective. Prefer public reasoning_summary activities if present. A successful response without a native summary can use its published answer or observed work. Interrupted turns need not have a summary. Learning cards use native `type: learning` nodes with `kind` selecting quiz, practice, definition, flashcard, example, theorem, proof, derivation, key-point or step. Quiz nodes require q, 2-8 unique letter/text options, and correct using only existing A-H letters; multi-answer keys use AC. Explicit graded:false questions omit the key and record without grading. Practice uses problem; definition uses body and optional term; flashcard requires front/back. Markdown and LaTeX stay in string fields, without nested XML or OpenUI Quiz/Question/KnowledgeCard calls. Common field aliases normalize before validation; ambiguous rubrics return located learning errors instead of guessing. Unknown session/message wire fields remain preserved and older clients retain their generic tool-result fallback. Mathematical demonstration views also support `kind: scene` with x/y axis ranges and 1-32 declarative objects: body (center/radius), block (center/width/height/optional angle), and rod/spring/vector (from/to). Coordinate pairs, sizes and angles use bounded mathematical expressions; units follow the axes, y points upward and angles use radians. These objects share demonstration parameters, definitions, ODE state and time. A scene path has 2-64 expression coordinate pairs and optional closed/dashed booleans. Presets can compute their parameter values with expressions against current parameters/definitions at time zero; results apply atomically only when finite and within each parameter range. All new physics uses the demonstration program format; historical physics and OpenUI Rayleigh nodes adapt to the same renderer without changing persisted wire fields. Existing node kinds and unknown session/message fields remain preserved. The native `render_intelligent_ui` tool accepts `{version: 1, nodes: [...]}` with 1–80 unique typed nodes. A `type: demonstration` node contains a version-1 `program`: shared numeric parameters, ordered mathematical definitions, optional bounded RK4 dynamics, and ordered views for plots, algorithmic pixel fields, vectors, trajectories, controls and metrics. Models may define new equations, finite sums and recurrences without a preset model ID. The native tool supplies the exact expression grammar, units, view contracts and resource limits. Mathematical data never runs as JavaScript, HTML or a remote plugin. Unsupported syntax/identifiers, unsafe values and excessive work are rejected or bounded locally. Existing clients preserve unknown fields and display generic tool results. A native `type: physics` node has a `scene` (rayleigh, wave-interference, electric-field, harmonic-oscillator, pendulum or projectile), optional plain-text title, and optional numeric `parameters` object. Exact parameter names, units, ranges, defaults and model assumptions are supplied in the native tool schema. Unknown model IDs or parameter names and nonfinite/out-of-range numbers are rejected. For example `{scene: pendulum, parameters: {length: 2, angle: 60}}` uses metres and degrees. Rayleigh also accepts the earlier top-level separation (0.2–3 reference Airy radii), wavelength (380–750 nm) and aperture (10–300 mm) fields. The SPA computes fields, vectors, trajectories, time plots and metrics locally without remote simulation services or OpenUI parsing. Existing clients keep their generic tool result fallback; unknown wire fields remain preserved. Server validation rejects unsafe keys, URLs, invalid parents and cycles. UI data travels through ordinary tool_use/tool_result frames and stored toolCalls, separate from prose. Existing clients can display a generic tool result; legacy UI fences remain readable on the web for old sessions. Nodes may additionally use `type: openui` with a nonempty `source` string (maximum 50000 characters) containing OpenUI Lang 1.0. The SPA lazily renders the curated declarative library; existing clients may display the generic tool result. Native patch operations can update source. Local OpenUI state survives source extensions on the same node ID. The SPA also recognizes streamed fenced `openui` programs in prose; these fences are removed from copy and speech output like existing socrates-ui fences. Same-origin map and image-search endpoints are supplied under /api/intelligent-ui; no additional provider key, arbitrary Query/Mutation provider or executable HTML is supplied. Shared packages carry only data; the React OpenUI renderer belongs to the SPA until Universal App artifact migration signs off."
       }
     },
     "/api/intelligent-ui/images": {
@@ -8109,6 +8222,33 @@
                       "auto",
                       "zh-CN",
                       "en-US"
+                    ]
+                  },
+                  "defaultEffort": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "fast",
+                      "balanced",
+                      "deep"
+                    ]
+                  },
+                  "chatTemperature": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "maxOutputTokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32000
+                  },
+                  "imageSize": {
+                    "type": "string",
+                    "enum": [
+                      "1024x1024",
+                      "1536x1024",
+                      "1024x1536"
                     ]
                   }
                 }
@@ -10115,6 +10255,85 @@
         }
       }
     },
+    "/api/knowledge-boundary/recall-history": {
+      "post": {
+        "tags": [
+          "knowledge"
+        ],
+        "operationId": "recentConceptRecall",
+        "summary": "Latest five self-ratings for one concept in an owned session",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sessionId",
+                  "name"
+                ],
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 180
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Newest first. Unavailable concepts return an empty list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "grade",
+                          "reviewedAt"
+                        ],
+                        "properties": {
+                          "grade": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 5
+                          },
+                          "reviewedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid session ID or concept name"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
     "/api/knowledge-boundary/node": {
       "patch": {
         "tags": [
@@ -10140,6 +10359,28 @@
                   "nodeIndex": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "expectedName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 180
+                  },
+                  "recallGrade": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 5,
+                    "description": "Self-rating for scheduling only. Send with recordReview."
+                  },
+                  "attemptId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Reuse for retries of one self-rating."
+                  },
+                  "previousReview": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true,
+                    "description": "Last seen review timestamp or null for first recall."
                   },
                   "confidenceScore": {
                     "type": "integer",
@@ -10192,6 +10433,16 @@
                       "type": "string",
                       "format": "date-time",
                       "nullable": true
+                    },
+                    "replayed": {
+                      "type": "boolean",
+                      "description": "True instead of node fields for an already recorded attempt."
+                    },
+                    "recallGrade": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 5,
+                      "nullable": true
                     }
                   }
                 }
@@ -10200,6 +10451,10 @@
           },
           "400": {
             "description": "Invalid node index or session"
+          },
+          "409": {
+            "description": "Stale concept or review",
+            "or conflicting attempt ID": null
           }
         }
       }
@@ -11612,6 +11867,12 @@
       "KnowledgeNode": {
         "type": "object",
         "properties": {
+          "recallGrade": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "nullable": true
+          },
           "nodeName": {
             "type": "string",
             "nullable": true
@@ -11672,7 +11933,8 @@
             "enum": [
               "quiz",
               "practice",
-              "manual"
+              "manual",
+              "exam"
             ]
           },
           "isResolved": {

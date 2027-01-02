@@ -2,6 +2,7 @@
  * Finalise one chat turn: abort paths, usage, turn status, assistant message
  * persistence and streaming_text cleanup.
  */
+import { publicAnswerOutline, summaryLine } from '@socrates/core/thinkingModel';
 import { rebaseTurnRuntimeText } from '@socrates/core/turnRuntimeText';
 import { settleTurnRuntime } from '@socrates/core/turnRuntime';
 import type { TurnRuntime } from '@socrates/contracts';
@@ -16,7 +17,12 @@ import { ApiError } from '../../../lib/errors.js';
 import { containsUniqueEvidence, sealKnowledgeEvidence } from '../../../lib/knowledgeEvidence.js';
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import { watchdogError, watchdogExpiryFromReason } from '../../../lib/turnWatchdog.js';
-import { completedActivitySummary } from '../../../services/turnSummary.js';
+import {
+  completedActivitySummary,
+  generateReasoningSummary,
+} from '../../../services/turnSummary.js';
+import { getReasoningSummaryPrompt } from '../../../lib/prompts.js';
+import { callChatCompletion } from '../../../services/core/llm/complete.js';
 import type { SseEmitter } from './sseEmitter.js';
 import type { ChatStreamPipelineContext } from './types.js';
 import { hasVisibleAnswer, type ExecutedToolCall } from './turnState.js';
@@ -27,6 +33,7 @@ interface FinalizeTurnEvents {
 
 interface FinalizeTurnActivity {
   done(elapsedMs: number): void;
+  publicSummary?(text: string, summarySource?: 'answer' | 'activity'): void;
 }
 
 export interface FinalizeTurnInput {
@@ -42,6 +49,10 @@ export interface FinalizeTurnInput {
   fullText: string;
   fullReasoning: string;
   turnRuntime: TurnRuntime | null | undefined;
+  /* Activities emitted during finalize land on the reducer-owned runtime —
+     this accessor returns the latest object so persistence does not lose
+     them. */
+  currentTurnRuntime?: () => TurnRuntime | null | undefined;
   executedToolCalls: ExecutedToolCall[];
   promptTokens: number;
   completionTokens: number;
@@ -260,6 +271,45 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
         )
       : null;
 
+  // Only a provider-declared summary can describe the provider's reasoning.
+  // For all other successful replies publish an explicitly attributed outline.
+  // The same text travels in the compatibility frame and the saved message.
+  let turnSummary =
+    [...(turnRuntime?.activities ?? [])]
+      .reverse()
+      .find((entry) => entry.kind === 'reasoning_summary' && entry.text?.trim())
+      ?.text?.trim() ?? null;
+  if (turnSummary) turnSummary = summaryLine(turnSummary);
+  if (!failure && !abortController.signal.aborted && !turnSummary) {
+    const material = publicAnswerOutline(fullText, 1600);
+    const outline = summaryLine(material);
+    // Keep the existing same-provider compression pass for reasoning turns.
+    // Plain and instant replies require no extra network request.
+    const compressed =
+      outline && fullReasoning.trim()
+        ? await synthesizeReasoningSummary({
+            req,
+            provider,
+            answer: material,
+            signal: abortController.signal,
+          })
+        : null;
+    turnSummary =
+      compressed ||
+      outline ||
+      completedActivitySummary({
+        question: userPrompt,
+        answer: fullText,
+        toolCalls: executedToolCalls.filter((call) => !call.uiInline),
+        hasReasoning: Boolean(fullReasoning.trim()),
+        hasSurface: turnRuntime?.uiSurfaces.some((surface) => surface.phase === 'committed'),
+      });
+    if (turnSummary && !abortController.signal.aborted) {
+      activity.publicSummary?.(turnSummary, outline ? 'answer' : 'activity');
+      turnRuntime = input.currentTurnRuntime?.() ?? turnRuntime;
+    }
+  }
+
   /* Abort guard — with no turn bound, a client disconnect during tool
    * execution skips finalisation (writing [DONE] to a closed socket would
    * throw, and the recordUsage below would charge for an incomplete
@@ -336,17 +386,6 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
     return;
   }
 
-  /* Retrospectives use observed execution facts. Never keep generation
-     active after the answer merely to await a decorative provider call. */
-  const turnSummary = completedActivitySummary({
-    question: userPrompt,
-    // Synthetic inline-UI records position the surface for replay; the model
-    // never invoked a tool, so they must not read as one in the summary line.
-    toolCalls: executedToolCalls.filter(
-      (call) => !(call as { uiInline?: boolean }).uiInline,
-    ),
-    hasReasoning: Boolean(fullReasoning.trim()),
-  });
   if (failure) {
     // Session history does not replay the terminal SSE event. Persist the same
     // failed runtime lifecycle that the live transcript already received.
@@ -499,4 +538,43 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
   activity.done(Date.now() - activityStartedAt);
   if (turnSummary) emitter.event('turn_summary', { summary: turnSummary });
   emitter.finish();
+}
+
+/** The completion may be unavailable for streaming-only providers. */
+async function synthesizeReasoningSummary(args: {
+  req: FinalizeTurnInput['req'];
+  provider: FinalizeTurnInput['provider'];
+  answer: string;
+  signal: AbortSignal;
+}): Promise<string | null> {
+  const { req, provider } = args;
+  if (!provider.keyPlaintext) return null;
+  const keyPlaintext = provider.keyPlaintext;
+  try {
+    const systemPrompt = await getReasoningSummaryPrompt();
+    if (!systemPrompt) return null;
+    return await generateReasoningSummary(args.answer, {
+      systemPrompt,
+      signal: args.signal,
+      complete: async (prompt, signal) => {
+        const { content } = await callChatCompletion({
+          apiBase: provider.url,
+          apiKey: keyPlaintext,
+          model: provider.model,
+          userId: req.userId,
+          instantEncoding: provider.instantEncoding ?? null,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: prompt },
+          ],
+          maxTokens: 128,
+          temperature: 0.3,
+          signal,
+        });
+        return content;
+      },
+    });
+  } catch {
+    return null;
+  }
 }

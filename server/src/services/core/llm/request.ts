@@ -156,6 +156,12 @@ async function sendRequest<T>(
           case 'provider-400-with-tool-choice':
             if (variant.body.tool_choice === 'auto') learned.add('auto_choice');
             break;
+          /* The strictest variant drops every optional reasoning field —
+             remember only the decorative summary request the other
+             fields do not map to a tracked key. */
+          case 'provider-400-with-optional-fields':
+            learned.add('reasoning');
+            break;
         }
         console.warn(
           '[LLM] provider rejected optional request fields; retrying with compatibility payload',

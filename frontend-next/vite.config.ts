@@ -201,8 +201,6 @@ export default defineConfig({
     dedupe: [
       'react',
       'react-dom',
-      '@openuidev/react-lang',
-      '@openuidev/lang-core',
       'zod',
       'maplibre-gl',
       // Mermaid, rehype-katex and visualization formulas share renderToString.

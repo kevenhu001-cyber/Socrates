@@ -24,7 +24,17 @@ router.get('/me/preferences', async (req, res, next) => {
 
 router.patch('/me/preferences', async (req, res, next) => {
   try {
-    const allowed = ['theme', 'language', 'notifications', 'imageModel', 'voiceLanguage'];
+    const allowed = [
+      'theme',
+      'language',
+      'notifications',
+      'imageModel',
+      'voiceLanguage',
+      'defaultEffort',
+      'chatTemperature',
+      'maxOutputTokens',
+      'imageSize',
+    ];
     const input =
       req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
     const patch: Record<string, unknown> = {};
@@ -49,6 +59,42 @@ router.patch('/me/preferences', async (req, res, next) => {
       return res
         .status(400)
         .json({ code: 'INVALID_PREFERENCE', message: 'Invalid voice language' });
+    if (
+      patch.defaultEffort !== undefined &&
+      !['auto', 'fast', 'balanced', 'deep'].includes(String(patch.defaultEffort))
+    )
+      return res
+        .status(400)
+        .json({ code: 'INVALID_PREFERENCE', message: 'Invalid default effort' });
+    if (patch.chatTemperature !== undefined) {
+      if (
+        typeof patch.chatTemperature !== 'number' ||
+        !Number.isFinite(patch.chatTemperature) ||
+        patch.chatTemperature < 0 ||
+        patch.chatTemperature > 2
+      )
+        return res
+          .status(400)
+          .json({ code: 'INVALID_PREFERENCE', message: 'Invalid chat temperature' });
+    }
+    if (patch.maxOutputTokens !== undefined) {
+      if (
+        typeof patch.maxOutputTokens !== 'number' ||
+        !Number.isInteger(patch.maxOutputTokens) ||
+        patch.maxOutputTokens < 0 ||
+        patch.maxOutputTokens > 32000
+      )
+        return res
+          .status(400)
+          .json({ code: 'INVALID_PREFERENCE', message: 'Invalid max output tokens' });
+    }
+    if (
+      patch.imageSize !== undefined &&
+      !['1024x1024', '1536x1024', '1024x1536'].includes(String(patch.imageSize))
+    )
+      return res
+        .status(400)
+        .json({ code: 'INVALID_PREFERENCE', message: 'Invalid image size' });
 
     return await durableJsonWrite(req, res, 'users.me.preferences.patch.v1', async (tx) => {
       const [user] = await tx
