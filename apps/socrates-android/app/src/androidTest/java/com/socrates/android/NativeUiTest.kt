@@ -317,6 +317,9 @@ class NativeUiTest {
     }
 
     private fun waitHome() {
+        if (compose.onAllNodesWithTag("first-run-skip").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("first-run-skip").performClick()
+        }
         compose.waitUntil(10_000) {
             compose.onAllNodesWithContentDescription("消息输入框").fetchSemanticsNodes().isNotEmpty()
         }

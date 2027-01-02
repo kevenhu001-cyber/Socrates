@@ -142,6 +142,24 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     val ui by vm.state.collectAsStateWithLifecycle()
     val composerDraft = ui.composerDraft.currentText
     val context = LocalContext.current
+    val firstRunPreferences = remember(context.applicationContext) {
+        context.applicationContext.getSharedPreferences("socrates_native_settings", 0)
+    }
+    var firstRunSeen by rememberSaveable { mutableStateOf(firstRunPreferences.getBoolean(FIRST_RUN_SEEN, false)) }
+    fun finishFirstRun() {
+        firstRunSeen = true
+        firstRunPreferences.edit().putBoolean(FIRST_RUN_SEEN, true).apply()
+    }
+    LaunchedEffect(ui.loggedIn) {
+        if (ui.loggedIn && !firstRunSeen) finishFirstRun()
+    }
+    if (!firstRunSeen && !ui.loggedIn && !ui.showAuth) {
+        FirstRunScreen(
+            onLogin = { finishFirstRun(); vm.showAuth(true) },
+            onSkip = ::finishFirstRun,
+        )
+        return
+    }
     val scope = rememberCoroutineScope()
     val drawer = rememberSocratesDrawerState()
     val focus = LocalFocusManager.current

@@ -2,7 +2,6 @@ package com.socrates.android.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -13,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -22,6 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import com.socrates.android.R
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -62,7 +65,7 @@ fun AuthFlowSheet(
 
     BackHandler(enabled = !busy) { close() }
 
-    Box(Modifier.fillMaxSize().background(SocratesDesign.Page).testTag("auth-flow-viewport")) {
+    Box(Modifier.fillMaxSize().background(SocratesDesign.ChatPage).testTag("auth-flow-viewport")) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             AuthHeader(onClose = { if (!busy) close() })
             NativeLoginSurface(
@@ -140,9 +143,9 @@ private fun NativeLoginSurface(
             .testTag("native-login-surface"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(30.dp))
-        BrandMark(Modifier.size(44.dp).testTag("auth-brand"), animated = busy)
         Spacer(Modifier.height(18.dp))
+        BrandMark(Modifier.size(40.dp).testTag("auth-brand"), animated = busy)
+        Spacer(Modifier.height(14.dp))
         Text(
             if (mfaRequired) "两步验证" else if (registerMode) "创建账户" else "登录 Socrates",
             Modifier.semantics { heading() },
@@ -161,7 +164,7 @@ private fun NativeLoginSurface(
             color = SocratesDesign.Muted,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(20.dp))
 
         Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
             if (!mfaRequired) {
@@ -324,17 +327,16 @@ private fun NativeLoginSurface(
 @Composable
 private fun AuthMethodSelector(codeMode: Boolean, enabled: Boolean, onSelect: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(46.dp).clip(CircleShape)
-            .background(SocratesDesign.CardSurface)
-            .border(1.dp, SocratesDesign.LineSubtle, CircleShape)
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).height(IntrinsicSize.Min).clip(CircleShape)
+            .background(SocratesDesign.PhoneControl)
             .padding(4.dp)
             .testTag("native-login-method-selector"),
     ) {
         listOf(false to "密码", true to "邮箱验证码").forEach { (code, label) ->
             val active = codeMode == code
             Box(
-                Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
-                    .background(if (active) SocratesDesign.ComposerSurface else androidx.compose.ui.graphics.Color.Transparent)
+                Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).clip(CircleShape)
+                    .background(if (active) (if (isSystemInDarkTheme()) SocratesDesign.ComposerControlSurface else SocratesDesign.Surface) else Color.Transparent)
                     .selectable(active, enabled = enabled, role = Role.Tab) { onSelect(code) }
                     .semantics { selected = active }
                     .testTag(if (code) "native-login-method-code" else "native-login-method-password"),
@@ -349,16 +351,22 @@ private fun AuthMethodSelector(codeMode: Boolean, enabled: Boolean, onSelect: (B
 
 @Composable
 private fun OAuthButton(label: String, provider: String, busy: Boolean, onOAuth: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 52.dp).clip(CircleShape)
-            .background(SocratesDesign.Surface)
-            .border(1.dp, SocratesDesign.Line, CircleShape)
-            .clickable(enabled = !busy, role = Role.Button) { onOAuth(provider) }
-            .padding(horizontal = 18.dp, vertical = 13.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+    SocratesButton(
+        onClick = { onOAuth(provider) },
+        enabled = !busy,
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
+        containerColor = SocratesDesign.PhoneControl,
+        contentColor = SocratesDesign.ChatInk,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.titleSmall, color = SocratesDesign.Ink, textAlign = TextAlign.Center)
+        Icon(
+            painterResource(if (provider == "github") R.drawable.connector_mark_github else R.drawable.auth_google_mark),
+            contentDescription = null,
+            modifier = Modifier.size(19.dp),
+            tint = if (provider == "github") SocratesDesign.ChatInk else Color.Unspecified,
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(label, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
     }
 }
 

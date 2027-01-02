@@ -10,6 +10,7 @@ adb install -r -t "$test_apk"
 adb shell getprop ro.build.version.sdk > native-runtime-results/android-api.txt
 pkg=com.socrates.android
 light=(
+  "$pkg.FirstRunUiTest#optionalGuideLeadsToNativeLoginAndDoesNotRepeat"
   "$pkg.MarkdownRenderingTest#normalizedInlineAndDisplayMathProduceLatexDrawableSpansNotTexText"
   "$pkg.MarkdownRenderingTest#webMacrosInsideRepairedEnvironmentFinishNativeDrawing"
   "$pkg.MarkdownRenderingTest#tableMathPipesRestoreOriginalTexAndFinishNativeDrawables"
@@ -25,6 +26,7 @@ light=(
   "$pkg.AgentActivityUiTest#completionReplacesRunningLabelWithoutResettingExpandedActivity"
 )
 dark=(
+  "$pkg.FirstRunUiTest#optionalGuideLeadsToNativeLoginAndDoesNotRepeat"
   "$pkg.NativeReadingColorsUiTest#themeRolesSharePaletteAndNativeBodyListQuoteAndTableCellsUsePrimaryText"
   "$pkg.NativeReadingColorsUiTest#markdownSourcePreviewAndStreamingToFinalRevisionRemainStable"
   "$pkg.NativeUiTest#tappingTranscriptReturnsSingleLineDraftToCompactComposer"
