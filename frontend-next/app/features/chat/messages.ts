@@ -1,5 +1,11 @@
 import type { ExamData } from '@socrates/contracts';
-import { createToolMarkupFilter } from '@socrates/core/turnRuntimeText';
+import { hasUiContent } from '@socrates/core/turnRuntime';
+import {
+  createToolMarkupFilter,
+  hasVisibleAnswerText,
+  inlineUiFenceSpan,
+  unrenderableAbortedInlineSpan,
+} from '@socrates/core/turnRuntimeText';
 import type { AttachmentAdapter, CompleteAttachment, ThreadMessageLike } from '@assistant-ui/react';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
@@ -7,7 +13,8 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { api, ApiError } from '../../lib/api';
 import type { Localized } from '../../lib/language';
-import { executionResultOf } from './executionResult';
+import { executionResultOf, isCodeExecutionTool } from './executionResult';
+import { prepareImageForUpload } from './imageAttachment';
 import type { ChatRequestMessage } from './transport';
 import { verifiedCitationRanges, type CitationPart, type TurnEvidenceView } from './citations';
 
@@ -29,6 +36,7 @@ export interface UiSurface {
   toolCallId: string;
   phase: 'pending' | 'committed' | 'aborted' | string;
   textOffset?: number;
+  revision?: number;
   origin?: 'inline' | 'tool' | string;
   nodes: unknown[];
 }
@@ -42,6 +50,7 @@ export interface TurnActivityView {
   startedAt?: number;
   endedAt?: number;
   text?: string;
+  summarySource?: 'answer' | 'activity';
 }
 
 export interface TurnRuntimeView extends TurnEvidenceView {
@@ -64,6 +73,7 @@ export interface StoredMessage {
    *  document instead of an empty bubble. */
   html?: string | null;
   reasoningContent?: string | null;
+  reasoningActive?: boolean;
   summary?: string | null;
   attachments?: StoredAttachment[] | null;
   toolCalls?: unknown[] | null;
@@ -71,6 +81,7 @@ export interface StoredMessage {
   createdAt?: string;
   state?: 'working' | 'failed' | 'cancelled';
   failure?: string;
+  recoveryPending?: boolean;
   feedback?: 'up' | 'down' | null;
 }
 
@@ -133,7 +144,7 @@ const retrySafeTools = new Set([
   'cite_sources',
 ]);
 
-export function canRetryIncompleteTurn(message: StoredMessage) {
+function canReplayReplyTools(message: StoredMessage) {
   return (
     (message.toolCalls ?? []).every((call) => {
       const { name, tool, toolName } = record(call);
@@ -144,6 +155,27 @@ export function canRetryIncompleteTurn(message: StoredMessage) {
       (entry) => entry.kind !== 'tool' || retrySafeTools.has(entry.toolName ?? ''),
     )
   );
+}
+
+/** Guard both the recovery button and the ordinary Regenerate action. A
+ * finished answer can still contain an uncertain tool outcome. */
+export function canRegenerateReply(message: StoredMessage) {
+  if (message.recoveryPending) return false;
+  const state = messageState(message);
+  const calls = message.toolCalls ?? [];
+  const incomplete = state === 'failed' || state === 'cancelled';
+  const toolIssue = calls.some((entry) => {
+    const call = record(entry);
+    if (call.isError === true || call.ok === false) return true;
+    if (['failed', 'cancelled', 'stopped', 'running', 'timeout'].includes(String(call.status))) {
+      return true;
+    }
+    return call.status !== 'completed' && call.ok !== true &&
+      call.output == null && call.result == null && !Array.isArray(call.results);
+  }) || (message.turnRuntime?.activities ?? []).some(
+    (entry) => entry.kind === 'tool' && (entry.phase === 'failed' || entry.phase === 'stopped'),
+  );
+  return !(incomplete || toolIssue) || canReplayReplyTools(message);
 }
 
 export function isVisibleMessage(message: StoredMessage) {
@@ -202,9 +234,10 @@ export function createAttachmentAdapter(
       upload: Promise<CompleteAttachment>;
     }
   >();
-  const upload = (pending: { id: string; file: File }, signal?: AbortSignal) => {
+  const upload = async (pending: { id: string; file: File }, signal?: AbortSignal) => {
+    const file = await prepareImageForUpload(pending.file);
     const form = new FormData();
-    form.append('file', pending.file);
+    form.append('file', file);
     if (sessionId) form.append('sessionId', sessionId);
     return api<{ id: string; name: string; kind: string; mimeType: string; size: number }>(
       '/api/v2/files',
@@ -337,6 +370,10 @@ export function isSearchTool(name: unknown) {
   return name === 'web_search' || name === 'arxiv_search';
 }
 
+export function webActivityKind(name: unknown) {
+  return isSearchTool(name) ? 'search' : name === 'web_fetch' ? 'read' : undefined;
+}
+
 const markdownBlocks = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
 
 /** A tool belongs after the Markdown block the model was writing. Splitting
@@ -352,6 +389,22 @@ function toolPlacement(text: string, calls: unknown[]) {
       : 0;
   });
   if (offsets.every((offset) => offset === 0 || offset === text.length)) return offsets;
+
+  // A common turn has a plain progress sentence, then tools, then a long
+  // Markdown answer. Once a blank line separates the sentence, the growing
+  // answer cannot change its boundary. Keep the parser for structured
+  // prefixes, ambiguous offsets and possible link/footnote definitions.
+  const last = offsets.reduce((end, offset) => Math.max(end, offset), 0);
+  if (
+    offsets.every(
+      (offset) =>
+        !offset || (/[。！？.!?]/.test(text[offset - 1]!) && text.startsWith('\n\n', offset)),
+    ) &&
+    !text.includes('[') &&
+    /^[\p{L}\p{N}][\p{L}\p{N} \n，。：！？、,.!?]*$/u.test(text.slice(0, last)) &&
+    !text.slice(0, last).includes('\n    ')
+  )
+    return offsets;
 
   const blocks = markdownBlocks.parse(text).children;
   // Separate Markdown parts can't share link or footnote definitions.
@@ -389,114 +442,81 @@ export type TurnObservationPart = {
   type: 'data';
   name: 'turn-activity';
   id: string;
-  data: { kind: 'reasoning' | 'synthesis'; phase: string; summary?: string; durationMs?: number };
+  data: {
+    kind: 'thinking';
+    phase: string;
+    durationMs?: number;
+    /** The model's own reasoning text, rendered verbatim in the thinking panel. */
+    text?: string;
+  };
 };
 
-/** Place each public observation before the next tool we can actually render.
- * A trailing observation remains in the turn when generation finishes.
- * Provider scratch work is only a presence signal for older streams. */
-function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
-  const beforeTool = new Map<string, TurnObservationPart[]>();
-  const activities = message.turnRuntime?.activities ?? [];
-  const initial: TurnObservationPart[] = [];
-  let pending: TurnObservationPart[] = [];
+/** One thinking block per turn. `reasoningContent` is the body; the activity
+ *  feed only contributes the total timed interval and the live phase. Public
+ *  summary rows and provider-derived outlines are gone by design — the panel
+ *  shows the raw thought, nothing else. */
+function thinkingObservation(message: StoredMessage): TurnObservationPart | undefined {
   const messageStatus = messageState(message);
-  const settled =
-    messageStatus === 'working'
-      ? 'running'
-      : messageStatus === 'cancelled'
-        ? 'stopped'
+  const activities = message.turnRuntime?.activities ?? [];
+  let durationMs = 0;
+  let reasoningRunning = false;
+  for (const entry of activities) {
+    if (entry.kind !== 'reasoning') continue;
+    if (entry.phase === 'running') reasoningRunning = true;
+    const span = (entry.endedAt ?? 0) - (entry.startedAt ?? 0);
+    if (span > 0) durationMs += span;
+  }
+  const text = message.reasoningContent?.trim() ? message.reasoningContent : '';
+  /* Live while a reasoning interval is open, or while a working turn has
+   * reasoning but no visible prose yet (older streams lack timed entries). */
+  const live =
+    messageStatus === 'working' &&
+    (reasoningRunning ||
+      ((message.reasoningActive ?? Boolean(text)) && !textOf(message).trim()));
+  if (!text && !live) return undefined;
+  return {
+    type: 'data',
+    name: 'turn-activity',
+    id: 'activity:thinking',
+    data: {
+      kind: 'thinking',
+      phase: live
+        ? 'running'
         : messageStatus === 'failed'
           ? 'failed'
-          : 'done';
-  const activityId = (entry: TurnActivityView, index: number) => 'activity:' + (entry.id || index);
-  const knownReasoning = activities.some(
-    (entry) =>
-      entry.kind === 'reasoning' || (entry.kind === 'reasoning_summary' && entry.text?.trim()),
-  );
-
-  const completionSummary = message.summary?.trim();
-  if (
-    completionSummary ||
-    (!knownReasoning && !visibleTools.size && message.reasoningContent?.trim())
-  ) {
-    initial.push({
-      type: 'data',
-      name: 'turn-activity',
-      id: 'activity:reasoning',
-      data: {
-        kind: 'reasoning',
-        phase:
-          settled === 'running' && (visibleTools.size || textOf(message).trim())
-            ? 'done'
-            : settled,
-        summary: completionSummary,
-      },
-    });
-  }
-
-  /* Consecutive thought intervals are one stage of work. Without this a turn
-     that thinks between tools, or after its prose, prints a column of
-     near-identical rows that each say nothing on their own. */
-  const pushObservation = (observation: TurnObservationPart) => {
-    const last = pending[pending.length - 1];
-    if (
-      last &&
-      !last.data.summary?.trim() &&
-      !observation.data.summary?.trim() &&
-      last.data.kind === 'reasoning' &&
-      observation.data.kind === 'reasoning' &&
-      last.data.phase === 'done' &&
-      observation.data.phase === 'done'
-    ) {
-      const total = (last.data.durationMs ?? 0) + (observation.data.durationMs ?? 0);
-      pending[pending.length - 1] = {
-        ...last,
-        data: { ...last.data, durationMs: total > 0 ? total : undefined },
-      };
-      return;
-    }
-    pending.push(observation);
+          : messageStatus === 'cancelled'
+            ? 'stopped'
+            : 'done',
+      ...(durationMs > 0 ? { durationMs } : {}),
+      ...(text ? { text } : {}),
+    },
   };
+}
 
-  activities.forEach((entry, index) => {
-    if (entry.kind === 'tool' && entry.toolCallId && visibleTools.has(entry.toolCallId)) {
-      if (pending.length) beforeTool.set(entry.toolCallId, pending);
-      pending = [];
+function inlineFenceSpan(
+  text: string,
+  id: string,
+  tool: Record<string, unknown>,
+  surface: UiSurface | undefined,
+  working: boolean,
+) {
+  const live =
+    surface && (surface.phase === 'committed' || (working && surface.phase === 'streaming'));
+  if (surface?.origin === 'tool') return;
+  const marked = surface?.origin === 'inline' || tool.uiInline || id.startsWith('inline-');
+  if (!marked || (tool.name ?? tool.tool ?? tool.toolName) !== 'render_intelligent_ui') return;
+  if (!live || !surface.nodes?.length) {
+    const nodes = record(tool.input ?? tool.args).nodes;
+    if (
+      tool.isError ||
+      tool.ok === false ||
+      !(tool.status === 'completed' || tool.ok === true) ||
+      !Array.isArray(nodes) ||
+      !nodes.length
+    )
       return;
-    }
-    const summary = entry.kind === 'reasoning_summary' ? entry.text?.trim() : undefined;
-    if (entry.kind !== 'reasoning' && entry.kind !== 'synthesis' && !summary) return;
-    const next = activities[index + 1];
-    if (entry.kind === 'reasoning' && next?.kind === 'reasoning_summary' && next.text?.trim())
-      return;
-    const previous = activities[index - 1];
-    const timed = summary && previous?.kind === 'reasoning' ? previous : entry;
-    const duration = (timed.endedAt ?? 0) - (timed.startedAt ?? 0);
-    const phase = entry.phase === 'running' ? settled : (entry.phase ?? 'done');
-    // Brief internal hand-offs convey nothing the answer or its tools don't show.
-    // Keep meaningful public summaries and explicit failed/stopped observations.
-    if (phase === 'done' && !summary && (entry.kind === 'synthesis' || duration < 1000)) return;
-    // A synthesis marker between tools is not a separate live stage worth flashing.
-    if (phase === 'running' && entry.kind === 'synthesis') return;
-    pushObservation({
-      type: 'data',
-      name: 'turn-activity',
-      id: activityId(timed, timed === entry ? index : index - 1),
-      data: {
-        kind: entry.kind === 'synthesis' ? 'synthesis' : 'reasoning',
-        phase,
-        summary,
-        durationMs: timed.startedAt != null && duration > 0 ? duration : undefined,
-      },
-    });
-  });
-
-  if (!visibleTools.size) {
-    initial.push(...pending);
-    pending = [];
   }
-  return { initial, beforeTool, trailing: pending };
+  return inlineUiFenceSpan(text, surface?.textOffset ?? tool.textOffset);
 }
 
 export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
@@ -519,52 +539,49 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const verified = verifiedCitationRanges(message.turnRuntime);
   const citationParts: CitationPart[] = [];
   const filter = /dsml/i.test(text) ? createToolMarkupFilter() : undefined;
-  /* Inline single-pass surfaces (ADR 0031): the server parsed a ```sui fence
-     in the prose into a live surface anchored at the fence's text offset. The
-     fence source must not render again as a code block — strip its span from
-     the visible prose. Aborted surfaces keep the source visible as fallback. */
-  const inlineStripSpans: Array<[number, number]> = [];
-  for (const surface of message.turnRuntime?.uiSurfaces ?? []) {
-    if (surface.phase === 'aborted') continue;
-    const start = surface.textOffset;
-    if (!start || start >= text.length) continue;
-    if (!/^```(?:sui|socrates-ui)[ \t]*\r?\n/.test(text.slice(start, start + 48))) continue;
-    const bodyStart = start + text.slice(start).indexOf('\n') + 1;
-    const closeRe = /^```[ \t]*\r?$/gm;
-    closeRe.lastIndex = bodyStart;
-    const closeMatch = closeRe.exec(text);
-    const end = closeMatch ? closeRe.lastIndex + (text[closeRe.lastIndex] === '\n' ? 1 : 0) : text.length;
-    inlineStripSpans.push([start, end]);
-  }
-  inlineStripSpans.sort((a, b) => a[0] - b[0]);
-  const stripInlineFences = (start: number, end: number) => {
-    if (!inlineStripSpans.length) return { value: text.slice(start, end), stripped: false };
-    let value = '';
-    let cursor = start;
-    let stripped = false;
-    for (const [spanStart, spanEnd] of inlineStripSpans) {
-      if (spanEnd <= start || spanStart >= end) continue;
-      if (spanStart > cursor) value += text.slice(cursor, Math.min(spanStart, end));
-      cursor = Math.max(cursor, Math.min(spanEnd, end));
-      stripped = true;
-    }
-    if (cursor < end) value += text.slice(cursor, end);
-    return { value, stripped };
-  };
-  const appendText = (start: number, end: number) => {
-    const slice = stripInlineFences(start, end);
-    const raw = slice.value;
+  const appendTextSlice = (start: number, end: number) => {
+    const raw = text.slice(start, end);
     const part = filter ? filter.push(raw) + (end === text.length ? filter.finish() : '') : raw;
     if (!part.trim()) return;
     content.push({ type: 'text', text: part });
-    // Stripped spans shift every later offset; dropping the citation for a
-    // segment that lost a fence beats anchoring it to the wrong words.
-    if (verified.length && raw === part && !slice.stripped) {
+    if (verified.length && raw === part) {
       const ranges = verified
-        .filter((claim) => claim.start >= start && claim.end <= end)
+        .filter((claim) =>
+          claim.start >= start && claim.end <= end && text.slice(claim.start, claim.end) === claim.quote,
+        )
         .map((claim) => ({ ...claim, start: claim.start - start, end: claim.end - start }));
       if (ranges.length) citationParts.push({ text: part, ranges });
     }
+  };
+  // A definitively rejected program has no renderable fallback.
+  // Keep its source in rawText, but do not flash an obsolete failure card
+  // while the model supplies a readable alternative. Leave legacy JSON alone.
+  const rejected = (message.turnRuntime?.uiSurfaces ?? [])
+    .flatMap((surface) => {
+      const span = unrenderableAbortedInlineSpan(text, surface, messageStatus !== 'working');
+      return span ? [span] : [];
+    })
+    .sort((a, b) => a.start - b.start);
+  // Historical turns may have been saved as completed before the server
+  // learned to reject the empty answer. Keep their limitation visible rather
+  // than making a formerly failed card into a completely blank reply.
+  const hideRejected = rejected.length > 0 && (
+    messageStatus === 'working' ||
+    messageStatus === 'failed' ||
+    messageStatus === 'cancelled' ||
+    hasVisibleAnswerText(text, message.turnRuntime) ||
+    message.turnRuntime?.uiSurfaces?.some(
+      (surface) => surface.phase === 'committed' && hasUiContent(surface.nodes),
+    ));
+  const appendText = (start: number, end: number) => {
+    if (!hideRejected || !rejected.length) return appendTextSlice(start, end);
+    let cursor = start;
+    for (const span of rejected) {
+      if (span.end <= cursor || span.start >= end) continue;
+      if (cursor < span.start) appendTextSlice(cursor, span.start);
+      cursor = Math.max(cursor, span.end);
+    }
+    if (cursor < end) appendTextSlice(cursor, end);
   };
   // This tool annotates the prose itself. Do not print its arguments or
   // duplicate its output as an execution row.
@@ -598,20 +615,44 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     }
   }
   const callIds = calls.map((item, index) => toolId(item) || `${id}-tool-${index}`);
-  const observations = turnObservations(message, new Set(callIds));
-  content.push(...observations.initial);
-  const placements = toolPlacement(text, calls);
+  const thinking = thinkingObservation(message);
+  if (thinking) content.push(thinking);
+  // Inline programs already have an exact Markdown boundary, including
+  // position zero. Skip their source in the original coordinate system so
+  // subsequent citations and tools keep their offsets. A replay can carry
+  // only the synthetic, completed tool record.
+  const surfaces = new Map(
+    message.turnRuntime?.uiSurfaces?.map((surface) => [surface.toolCallId, surface]),
+  );
+  const spans = calls.map((item, index) =>
+    inlineFenceSpan(
+      text,
+      callIds[index],
+      record(item),
+      surfaces.get(callIds[index]),
+      messageStatus === 'working',
+    ),
+  );
+  const placements = toolPlacement(
+    text,
+    calls.map((call, index) => (spans[index] ? null : call)),
+  );
   const order = placements
-    .map((offset, index) => ({ offset, index }))
+    .map((offset, index) => ({ offset: spans[index]?.start ?? offset, index }))
     .sort((a, b) => a.offset - b.offset);
   let cursor = 0;
   for (const { offset, index } of order) {
-    appendText(cursor, offset);
-    cursor = offset;
+    if (cursor < offset) appendText(cursor, offset);
+    cursor = Math.max(cursor, spans[index]?.end ?? offset);
     const item = calls[index];
     const tool = record(item);
     const callId = callIds[index]!;
-    content.push(...(observations.beforeTool.get(callId) ?? []));
+    const surface = surfaces.get(callId);
+    // Keep anchor/fence offsets, but do not insert a zero-content tool block
+    // into a recovered answer (or restore one after reconnect).
+    // Show a material image limitation beside any useful prose, but do not
+    // let that status count as a completed answer in transport.
+    if (surface?.phase === 'committed' && !hasUiContent(surface.nodes, true)) continue;
     let input = tool.draft
       ? { drawing: tool.drawing, exercise: tool.exercise }
       : (tool.input ?? tool.args);
@@ -636,14 +677,14 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     const isError =
       !stopped && (tool.isError === true || tool.ok === false || tool.status === 'failed');
     let result = tool.output ?? tool.result;
-    if (name === 'code_interpreter') result = executionResultOf(tool, result, isError);
+    if (isCodeExecutionTool(name)) result = executionResultOf(tool, result, isError);
     // Both the server's SSE and saved sessions put public page data in
     // results, alongside the long provider-facing output string.
     if (isSearchTool(name) && (Array.isArray(tool.results) || isError)) {
       if (Array.isArray(tool.results) && tool.results.length) result = { results: tool.results };
       else if (isError)
         result = tool.userMessage || tool.errorText || tool.detail || tool.error || result;
-      else if (result == null && (tool.ok === true || tool.status === 'completed')) result = [];
+      else if (tool.ok === true || tool.status === 'completed') result = [];
     }
     if (result === undefined && (tool.ok === true || tool.status === 'completed')) result = null;
     content.push({
@@ -656,20 +697,6 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     });
   }
   if (cursor < text.length) appendText(cursor, text.length);
-  /* Thought intervals that trail the finished prose report work the reader
-     can no longer act on — the answer is already final. A public summary, a
-     failure or a user-requested stop still belongs to the turn. */
-  const answered = !messageStatus && text.trim().length > 0;
-  content.push(
-    ...(answered
-      ? observations.trailing.filter(
-          (part) =>
-            Boolean(part.data.summary?.trim()) ||
-            part.data.phase === 'failed' ||
-            part.data.phase === 'stopped',
-        )
-      : observations.trailing),
-  );
   const status =
     messageStatus === 'working'
       ? { type: 'running' as const }
@@ -686,13 +713,14 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
       content.filter((entry) => entry.type === 'text' && entry.text === part).length === 1,
   );
   if (unambiguous.length) custom.citationParts = unambiguous;
+  const inlineUiCalls = callIds.filter((_, index) => spans[index]);
+  if (inlineUiCalls.length) custom.inlineUiCalls = inlineUiCalls;
   if (message.feedback === 'up' || message.feedback === 'down') custom.feedback = message.feedback;
+  /* reasoningContent renders in the collapsible thinking block; it is never
+     replayed — buildProviderHistory only sends the visible text. */
   if (messageStatus === 'failed' && message.failure) custom.failure = message.failure;
-  if (
-    (messageStatus === 'failed' || messageStatus === 'cancelled') &&
-    !canRetryIncompleteTurn(message)
-  )
-    custom.retryUnsafe = true;
+  if (!canRegenerateReply(message)) custom.retryUnsafe = true;
+  if (message.recoveryPending) custom.recoveryPending = true;
   if (filter?.detected) {
     custom.filteredToolMarkup = !content.some(
       (entry) => entry.type === 'text' && entry.text.trim(),

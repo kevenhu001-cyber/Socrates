@@ -27,7 +27,6 @@ import {
   PPTX_MIME,
   XLSX_MIME,
   getOfficeFileBytes,
-  getOfficeFileText,
   isDocxMime,
   saveOfficeFile,
   type OfficeEditorHandle,
@@ -70,13 +69,17 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
   const [loadError, setLoadError] = useState('');
   const [name, setName] = useState(stripExt(file.name));
   const [dirty, setDirty] = useState(false);
+  const [pendingEdit, setPendingEdit] = useState(false);
+  const hasChanges = dirty || pendingEdit;
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [downloadError, setDownloadError] = useState('');
   const [savedTick, setSavedTick] = useState(false);
   const editorRef = useRef<OfficeEditorHandle>(null);
   const readyAt = useRef(0);
   const nameRef = useRef(name);
   const dirtyRef = useRef(false);
+  const pendingEditRef = useRef(false);
   const revision = useRef(0);
   const saveInFlight = useRef(false);
 
@@ -85,6 +88,11 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
     dirtyRef.current = true;
     setDirty(true);
     setSavedTick(false);
+  }, []);
+
+  const notePendingEdit = useCallback((pending: boolean) => {
+    pendingEditRef.current = pending;
+    setPendingEdit(pending);
   }, []);
 
   const editName = useCallback(
@@ -97,9 +105,8 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
     [noteEdit],
   );
 
-  /* Both vendors emit change notifications while the document mounts
-     (layout, font resolution, slide rail init). Ignore the first second
-     after bytes arrive so a freshly opened file is not "dirty". */
+  /* Vendor initialization may emit change notifications. The native XLSX
+     editor only emits actual mutations and bypasses this vendor-only gate. */
   const markDirty = useCallback(() => {
     if (!saveInFlight.current && readyAt.current && Date.now() - readyAt.current < 1000) return;
     noteEdit();
@@ -123,8 +130,10 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
   }, [file.id]);
 
   const save = useCallback(async () => {
+    if (!editorRef.current || saveInFlight.current) return;
+    editorRef.current.commitPendingEdit?.();
     const handle = editorRef.current;
-    if (!handle || saveInFlight.current) return;
+    if (!handle) return;
     saveInFlight.current = true;
     const snapshotRevision = revision.current;
     const snapshotName = nameRef.current.trim() || stripExt(file.name) || 'Untitled';
@@ -157,37 +166,39 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
   }, [client, ext, file.id, file.mimeType, file.name, t]);
 
   const download = useCallback(async () => {
+    setDownloadError('');
+    const clean = !dirtyRef.current && !pendingEditRef.current;
     try {
-      const out = await editorRef.current?.save();
-      if (!out) return;
+      // A clean file can be downloaded without a working renderer. Reuse
+      // its loaded source, or fetch the persisted bytes after a save.
+      let out: Uint8Array | null | undefined;
+      if (clean) {
+        out = bytes && !savedTick ? bytes : await getOfficeFileBytes(file.id);
+      } else {
+        editorRef.current?.commitPendingEdit?.();
+        out = await editorRef.current?.save();
+      }
+      if (!out || (!clean && !out.byteLength)) throw new Error('Document unavailable');
       const blob = new Blob([out.buffer as ArrayBuffer], { type: file.mimeType });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
       anchor.download = (nameRef.current.trim() || 'document') + ext;
       anchor.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1_000);
     } catch {
-      /* empty-catch: intentional — download is best-effort */
+      // Never silently replace unsaved edits with a download of the old file.
+      setDownloadError(clean
+        ? t({ en: 'Could not download this file. Try again.', zh: '无法下载此文件，请重试。' })
+        : t({ en: 'Could not download the edited file. Save your changes and try again.', zh: '无法下载已编辑的文件。请保存修改后重试。' }));
     }
-  }, [ext, file.mimeType]);
+  }, [bytes, ext, file.id, file.mimeType, savedTick, t]);
 
-  const askSocrates = useCallback(async () => {
-    let text = '';
-    try {
-      const result = await getOfficeFileText(file.id);
-      text = result.text ?? '';
-    } catch {
-      /* empty-catch: intentional — document context is best-effort */
-    }
-    if (text.length > 28000) text = text.slice(0, 28000) + '\n…';
-    const prompt =
-      t({
-        en: 'Help me with this document. You can suggest edits, answer questions about it, or rewrite sections — I will apply changes in the editor.\n\nDocument text:\n',
-        zh: '请帮我处理这份文档。你可以给出修改建议、回答相关问题或改写段落——我会在编辑器里应用修改。\n\n文档内容：\n',
-      }) + text;
-    void navigate('/', { state: { composePrompt: prompt } });
-  }, [file.id, navigate, t]);
+  const askSocrates = useCallback(() => {
+    // The navigation may be blocked while the user saves or discards edits.
+    // Read the persisted document at the destination, not before that choice.
+    void navigate('/', { state: { composeDocumentId: file.id } });
+  }, [file.id, navigate]);
 
   const captureAi = useCallback(() => {
     if (!docx) {
@@ -239,15 +250,15 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
 
   useBeforeUnload(
     useCallback((event) => {
-      if (!dirtyRef.current) return;
+      if (!dirtyRef.current && !pendingEditRef.current) return;
       event.preventDefault();
       event.returnValue = '';
     }, []),
   );
-  const blocker = useBlocker(dirty);
+  const blocker = useBlocker(hasChanges);
   useEffect(() => {
-    if (!dirty && blocker.state === 'blocked') blocker.proceed();
-  }, [blocker, dirty]);
+    if (!hasChanges && blocker.state === 'blocked') blocker.proceed();
+  }, [blocker, hasChanges]);
 
   const title = name.trim() || t({ en: 'Untitled', zh: '未命名' });
   const fileType = docx ? 'DOCX' : xlsx ? 'XLSX' : 'PPTX';
@@ -255,7 +266,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
     ? t({ en: 'Saving…', zh: '正在保存…' })
     : saveError
       ? t({ en: 'Not saved', zh: '尚未保存' })
-      : dirty
+      : hasChanges
         ? t({ en: 'Unsaved changes', zh: '有未保存的修改' })
         : savedTick
           ? t({ en: 'Saved', zh: '已保存' })
@@ -283,8 +294,8 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
           />
         </span>
         <span className={styles.status} role="status">
-          {!saving && !saveError && (dirty || savedTick) ? (
-            dirty ? (
+          {!saving && !saveError && (hasChanges || savedTick) ? (
+            hasChanges ? (
               status
             ) : (
               <CheckCircleIcon size={15} aria-label={status} />
@@ -311,7 +322,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
           <HeroButton
             size="sm"
             isPending={saving}
-            isDisabled={!dirty && !saveError}
+            isDisabled={!hasChanges && !saveError}
             onPress={() => void save()}
           >
             {saving ? <HeroSpinner size="sm" color="current" /> : null}
@@ -323,6 +334,11 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
       {saveError && (
         <Alert className={styles.notice} color="red" role="alert">
           {saveError}
+        </Alert>
+      )}
+      {downloadError && (
+        <Alert className={styles.notice} color="red" role="alert">
+          {downloadError}
         </Alert>
       )}
       {loadError && (
@@ -356,7 +372,8 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
               title={title}
               colorMode={colorScheme === 'dark' ? 'dark' : 'light'}
               chinese={document.documentElement.lang.startsWith('zh')}
-              onChange={markDirty}
+              onChange={noteEdit}
+              onPendingChange={notePendingEdit}
               onRequestSave={() => void save()}
             />
           ) : docx ? (

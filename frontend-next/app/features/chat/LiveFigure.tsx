@@ -58,13 +58,41 @@ type DrawingRefs = {
   measured: { current: string };
 };
 
+/* The drawing is right-sized by its own labels: the display width puts the
+   median <text> at transcript-reading size (~15px) instead of stretching
+   every viewBox to a fixed measure. Artwork without text keeps the old
+   natural size, capped so a huge canvas does not force the full column. */
+const TARGET_LABEL_PX = 15;
+const MIN_MEASURE = 280;
+const MAX_MEASURE = 780;
+
+function medianLabelUnits(svg: SVGSVGElement): number | null {
+  const sizes: number[] = [];
+  for (const text of svg.querySelectorAll('text')) {
+    const raw = text.getAttribute('font-size') ?? text.style.fontSize;
+    const size = raw ? Number.parseFloat(raw) : Number.NaN;
+    // Sub-4-unit values are almost always em/keyword noise, not real labels.
+    if (Number.isFinite(size) && size >= 4) sizes.push(size);
+  }
+  if (!sizes.length) return null;
+  sizes.sort((a, b) => a - b);
+  return sizes[sizes.length >> 1]!;
+}
+
 function applySvgBox(svg: SVGSVGElement, element: Element | null, setRatio: (ratio: number) => void) {
   const box = svg.viewBox.baseVal;
   if (!box.width || !box.height) return;
   setRatio(box.width / box.height);
-  // Keep a compact diagram proportional on desktop and fit narrow columns.
-  if (element instanceof HTMLElement)
-    element.style.setProperty('--drawing-measure', Math.max(520, box.width) + 'px');
+  if (element instanceof HTMLElement) {
+    const label = medianLabelUnits(svg);
+    const measure = label
+      ? (box.width * TARGET_LABEL_PX) / label
+      : Math.min(Math.max(520, box.width), MAX_MEASURE);
+    element.style.setProperty(
+      '--drawing-measure',
+      Math.round(Math.min(Math.max(measure, MIN_MEASURE), MAX_MEASURE)) + 'px',
+    );
+  }
 }
 
 // Preserve finished layers on append-only snapshots. Never move untrusted

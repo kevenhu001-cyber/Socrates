@@ -1,0 +1,582 @@
+{
+ "desktop-ref-home": {
+  "newchat": {
+   "leaf": {
+    "x": 42,
+    "y": 67.5,
+    "w": 65.6,
+    "h": 20
+   },
+   "leafStyle": {
+    "fontSize": "14px",
+    "lineHeight": "20px",
+    "fontWeight": "400",
+    "color": "rgb(237, 237, 237)"
+   },
+   "row": {
+    "x": 6,
+    "y": 60,
+    "w": 238,
+    "h": 35
+   },
+   "rowStyle": {
+    "backgroundColor": "rgba(255, 255, 255, 0.1)",
+    "borderRadius": "8px",
+    "padding": "6px 8px 6px 10px",
+    "gap": "8px"
+   }
+  },
+  "projects": {
+   "leaf": {
+    "x": 16,
+    "y": 233,
+    "w": 55.2,
+    "h": 18
+   },
+   "leafStyle": {
+    "fontSize": "14px",
+    "lineHeight": "18px",
+    "fontWeight": "500",
+    "color": "rgb(175, 175, 175)"
+   },
+   "row": {
+    "x": 12,
+    "y": 224,
+    "w": 218,
+    "h": 36
+   },
+   "rowStyle": {
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "borderRadius": "6px",
+    "padding": "2px 4px",
+    "gap": "4px"
+   }
+  },
+  "recents": {
+   "leaf": {
+    "x": 16,
+    "y": 330,
+    "w": 55.7,
+    "h": 18
+   },
+   "leafStyle": {
+    "fontSize": "14px",
+    "lineHeight": "18px",
+    "fontWeight": "500",
+    "color": "rgb(175, 175, 175)"
+   },
+   "row": {
+    "x": 12,
+    "y": 321,
+    "w": 218,
+    "h": 36
+   },
+   "rowStyle": {
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "borderRadius": "6px",
+    "padding": "2px 4px",
+    "gap": "4px"
+   }
+  },
+  "noprojects": null,
+  "navBtn": {
+   "rect": {
+    "x": 172,
+    "y": 8,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "color": "rgb(175, 175, 175)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "borderRadius": "9999px"
+   }
+  },
+  "addBtn": {
+   "rect": {
+    "x": 474.5,
+    "y": 432,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "width": "36px",
+    "height": "36px",
+    "color": "rgb(175, 175, 175)",
+    "borderRadius": "9999px"
+   }
+  },
+  "modelBtn": null,
+  "header": {
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 1440,
+    "h": 52
+   },
+   "buttons": [
+    {
+     "label": "Temporary chat",
+     "rect": {
+      "x": 1396,
+      "y": 8,
+      "w": 36,
+      "h": 36
+     },
+     "style": {
+      "color": "rgb(175, 175, 175)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "9999px",
+      "fontSize": "14px"
+     }
+    }
+   ]
+  },
+  "greeting": {
+   "text": "Skip to contentNew chatSearchLoading pro",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 1440,
+    "h": 900
+   },
+   "style": {
+    "fontSize": "16px",
+    "lineHeight": "24px",
+    "color": "rgb(237, 237, 237)"
+   }
+  }
+ },
+ "ref-addHover": {
+  "bg": "rgba(255, 255, 255, 0.1)",
+  "color": "rgb(175, 175, 175)",
+  "radius": "9999px"
+ },
+ "ref-newchatHover": {
+  "bg": "rgba(255, 255, 255, 0.1)",
+  "color": "rgb(237, 237, 237)"
+ },
+ "desktop-next-home": {
+  "newchat": {
+   "leaf": {
+    "x": 46,
+    "y": 67.5,
+    "w": 67,
+    "h": 20
+   },
+   "leafStyle": {
+    "fontSize": "14px",
+    "lineHeight": "20px",
+    "fontWeight": "500",
+    "color": "rgb(237, 237, 237)"
+   },
+   "row": {
+    "x": 8,
+    "y": 60,
+    "w": 244,
+    "h": 35
+   },
+   "rowStyle": {
+    "backgroundColor": "rgba(255, 255, 255, 0.1)",
+    "borderRadius": "12px",
+    "padding": "6px 8px 6px 10px",
+    "gap": "10px"
+   }
+  },
+  "projects": null,
+  "recents": null,
+  "noprojects": null,
+  "navBtn": {
+   "rect": {
+    "x": 176,
+    "y": 8,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "color": "rgb(175, 175, 175)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "borderRadius": "50%"
+   }
+  },
+  "addBtn": null,
+  "modelBtn": null,
+  "header": {
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0
+   },
+   "buttons": []
+  }
+ },
+ "next-newchatHover": {
+  "bg": "rgba(255, 255, 255, 0.1)",
+  "color": "rgb(237, 237, 237)"
+ },
+ "mobile-ref-home": {
+  "newchat": null,
+  "projects": null,
+  "recents": null,
+  "noprojects": null,
+  "addBtn": {
+   "rect": {
+    "x": 24,
+    "y": 776,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "width": "36px",
+    "height": "36px",
+    "color": "rgb(175, 175, 175)",
+    "borderRadius": "9999px"
+   }
+  },
+  "modelBtn": null,
+  "header": {
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 52
+   },
+   "buttons": [
+    {
+     "label": "Show sidebar",
+     "rect": {
+      "x": 8,
+      "y": 8,
+      "w": 36,
+      "h": 36
+     },
+     "style": {
+      "color": "rgb(175, 175, 175)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "9999px",
+      "fontSize": "14px"
+     }
+    },
+    {
+     "label": "Temporary chat",
+     "rect": {
+      "x": 346,
+      "y": 8,
+      "w": 36,
+      "h": 36
+     },
+     "style": {
+      "color": "rgb(175, 175, 175)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "9999px",
+      "fontSize": "14px"
+     }
+    }
+   ]
+  }
+ },
+ "mobile-next-home": {
+  "newchat": null,
+  "projects": null,
+  "recents": null,
+  "noprojects": null,
+  "addBtn": null,
+  "modelBtn": null,
+  "header": {
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 52
+   },
+   "buttons": [
+    {
+     "label": "Open navigation",
+     "rect": {
+      "x": 8,
+      "y": 4,
+      "w": 44,
+      "h": 44
+     },
+     "style": {
+      "color": "rgb(175, 175, 175)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "borderRadius": "50%",
+      "fontSize": "14px"
+     }
+    },
+    {
+     "label": "Sign in",
+     "rect": {
+      "x": 302,
+      "y": 4,
+      "w": 80,
+      "h": 44
+     },
+     "style": {
+      "color": "rgb(0, 0, 0)",
+      "backgroundColor": "rgb(237, 237, 237)",
+      "borderRadius": "24px",
+      "fontSize": "14px"
+     }
+    }
+   ]
+  }
+ },
+ "desktop-ref-thread": {
+  "bubbles": [
+   {
+    "text": "Research the local demo data a",
+    "rect": {
+     "x": 748,
+     "y": 136,
+     "w": 486.5,
+     "h": 46
+    },
+    "style": {
+     "backgroundColor": "rgb(23, 62, 118)",
+     "color": "rgb(246, 250, 254)",
+     "fontSize": "16px",
+     "lineHeight": "24px",
+     "borderRadius": "22px",
+     "padding": "10px 16px",
+     "maxWidth": "70%"
+    }
+   },
+   {
+    "text": "Think",
+    "rect": {
+     "x": 1050.7,
+     "y": 832,
+     "w": 175.8,
+     "h": 36
+    },
+    "style": {
+     "backgroundColor": "rgb(27, 27, 27)",
+     "color": "rgb(237, 237, 237)",
+     "fontSize": "16px",
+     "lineHeight": "24px",
+     "borderRadius": "9999px",
+     "padding": "0px",
+     "maxWidth": "100%"
+    }
+   }
+  ],
+  "actions": [
+   {
+    "label": "Copy message",
+    "rect": {
+     "x": 1134.5,
+     "y": 186,
+     "w": 32,
+     "h": 32
+    },
+    "style": {
+     "color": "rgb(175, 175, 175)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "9999px",
+     "opacity": "1"
+    }
+   },
+   {
+    "label": "Share prompt",
+    "rect": {
+     "x": 1166.5,
+     "y": 186,
+     "w": 32,
+     "h": 32
+    },
+    "style": {
+     "color": "rgb(175, 175, 175)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "9999px",
+     "opacity": "1"
+    }
+   },
+   {
+    "label": "Edit message",
+    "rect": {
+     "x": 1198.5,
+     "y": 186,
+     "w": 32,
+     "h": 32
+    },
+    "style": {
+     "color": "rgb(175, 175, 175)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "9999px",
+     "opacity": "1"
+    }
+   },
+   {
+    "label": "Copy",
+    "rect": {
+     "x": 460.5,
+     "y": 338,
+     "w": 32,
+     "h": 32
+    },
+    "style": {
+     "color": "rgb(175, 175, 175)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "9999px",
+     "opacity": "1"
+    }
+   },
+   {
+    "label": "Feedback",
+    "rect": {
+     "x": 492.5,
+     "y": 338,
+     "w": 32,
+     "h": 32
+    },
+    "style": {
+     "color": "rgb(175, 175, 175)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "9999px",
+     "opacity": "1"
+    }
+   },
+   {
+    "label": "Read aloud",
+    "rect": {
+     "x": 524.5,
+     "y": 338,
+     "w": 32,
+     "h": 32
+    },
+    "style": {
+     "color": "rgb(175, 175, 175)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "9999px",
+     "opacity": "1"
+    }
+   },
+   {
+    "label": "Share",
+    "rect": {
+     "x": 556.5,
+     "y": 338,
+     "w": 32,
+     "h": 32
+    },
+    "style": {
+     "color": "rgb(175, 175, 175)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "9999px",
+     "opacity": "1"
+    }
+   },
+   {
+    "label": "More actions",
+    "rect": {
+     "x": 588.5,
+     "y": 338,
+     "w": 32,
+     "h": 32
+    },
+    "style": {
+     "color": "rgb(205, 205, 205)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "9999px",
+     "opacity": "1"
+    }
+   },
+   {
+    "label": "Scroll to bottom",
+    "rect": {
+     "x": 834.5,
+     "y": 768,
+     "w": 32,
+     "h": 32
+    },
+    "style": {
+     "color": "rgb(205, 205, 205)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "9999px",
+     "opacity": "0"
+    }
+   },
+   {
+    "label": "Add files and more",
+    "rect": {
+     "x": 474.5,
+     "y": 832,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "color": "rgb(175, 175, 175)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "9999px",
+     "opacity": "1"
+    }
+   },
+   {
+    "label": "Dictate",
+    "rect": {
+     "x": 1146.5,
+     "y": 832,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "color": "rgb(175, 175, 175)",
+     "backgroundColor": "rgba(0, 0, 0, 0)",
+     "borderRadius": "9999px",
+     "opacity": "1"
+    }
+   },
+   {
+    "label": "Send",
+    "rect": {
+     "x": 1190.5,
+     "y": 832,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "color": "rgb(255, 255, 255)",
+     "backgroundColor": "rgb(44, 103, 197)",
+     "borderRadius": "9999px",
+     "opacity": "0.5"
+    }
+   }
+  ],
+  "titleBtn": {
+   "rect": {
+    "x": 238,
+    "y": 230,
+    "w": 24,
+    "h": 24
+   },
+   "style": {
+    "borderRadius": "9999px",
+    "fontSize": "14px",
+    "fontWeight": "500"
+   }
+  },
+  "scrollBtn": {
+   "rect": {
+    "x": 834.5,
+    "y": 768,
+    "w": 32,
+    "h": 32
+   },
+   "style": {
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "color": "rgb(205, 205, 205)",
+    "borderRadius": "9999px",
+    "boxShadow": "none",
+    "opacity": "0"
+   }
+  }
+ },
+ "desktop-next-thread": {
+  "bubbles": [],
+  "actions": [],
+  "titleBtn": null
+ }
+}

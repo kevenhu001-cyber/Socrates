@@ -27,7 +27,7 @@ export function OutcomeHeading({
         <strong className={styles.name} dir="auto" title={title}>
           {title}
         </strong>
-        <span className={styles.meta}>{children}</span>
+        {children != null && children !== '' && <span className={styles.meta}>{children}</span>}
       </span>
     </>
   );

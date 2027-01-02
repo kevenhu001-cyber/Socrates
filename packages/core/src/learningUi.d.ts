@@ -42,8 +42,4 @@ export interface LearningUiNode {
 }
 export function normalizeLearningUiNode(input: unknown): unknown;
 export function learningUiIssues(input: unknown): Array<{ path: string; message: string }>;
-/** OpenUI component names that only exist because the model wanted a learning card. */
-export const LEARNING_UI_MISUSE_COMPONENTS: readonly string[];
-/** The learning component names an OpenUI inspection complained about. */
-export function openUiLearningMisuse(issues: unknown): string[];
 export const LEARNING_UI_GUIDANCE: string;

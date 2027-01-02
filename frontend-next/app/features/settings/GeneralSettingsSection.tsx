@@ -8,6 +8,11 @@ import { useMediaQuery } from '@mantine/hooks';
 import { useAppearance, useDisplayPrefs } from '../../lib/display';
 import { useLanguage, usePreferences } from '../../lib/language';
 import {
+  hasReducedMotionOverride,
+  setReducedMotionPreference,
+  useMotionSuppressed,
+} from '../../lib/motionPreference';
+import {
   normalizeReplyLanguage,
   readReplyLanguage,
   writeReplyLanguage,
@@ -40,6 +45,8 @@ export function GeneralSettingsSection() {
   const setShowMath = useDisplayPrefs((state) => state.setShowMath);
   const [replyLanguage, setReplyLanguage] = useState<ReplyLanguage>(() => readReplyLanguage());
   const [storageUnavailable, setStorageUnavailable] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(() => hasReducedMotionOverride());
+  const motionSuppressed = useMotionSuppressed();
 
   useEffect(() => {
     const stored = account.data?.user.preferences.language;
@@ -212,6 +219,30 @@ export function GeneralSettingsSection() {
             })}
           >
             <Switch id="settings-math" checked={showMath} onCheckedChange={setShowMath} />
+          </PreferenceRow>
+          <PreferenceRow
+            title={t(settingFields.reduceMotion.label)}
+            htmlFor="settings-reduce-motion"
+            description={
+              motionSuppressed && !reduceMotion
+                ? t({
+                    en: 'Your device already asks for reduced motion; this switch forces it on other devices too.',
+                    zh: '系统已请求减少动效；此开关可在其他设备上也强制启用。',
+                  })
+                : t({
+                    en: 'Reduce interface animation and streaming motion on this device.',
+                    zh: '减少此设备上的界面动画和流式动态效果。',
+                  })
+            }
+          >
+            <Switch
+              id="settings-reduce-motion"
+              checked={reduceMotion || motionSuppressed}
+              onCheckedChange={(checked) => {
+                setReduceMotion(checked);
+                setReducedMotionPreference(checked);
+              }}
+            />
           </PreferenceRow>
           {storageUnavailable && (
             <div className={styles.status} role="status">

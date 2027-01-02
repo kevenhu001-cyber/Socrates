@@ -3,4 +3,5 @@
 @import './chat-transcript.css';
 @import './chat-docking.css';
 @import './chat-results.css';
+@import './surface/surface-controls.css';
 @import './chat-workbench.css';

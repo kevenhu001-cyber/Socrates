@@ -4,17 +4,9 @@ import { Typography } from '@heroui/react/typography';
 import { ProgramContext, ProgramState } from './programState';
 import { Table } from '@heroui/react/table';
 import { Progress } from '../../../ui/Status';
-import { Button } from '@heroui/react/button';
 import { Switch } from '../../../ui/ChoiceControls';
 
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  CodeIcon,
-  CopyIcon,
-  ExternalLinkIcon,
-} from '../../../ui/icons';
-import { useCopyFeedback } from '../../../lib/clipboard';
+import { ChevronDownIcon, ExternalLinkIcon } from '../../../ui/icons';
 import { Modal } from '../../../ui/Modal';
 import {
   Component,
@@ -32,6 +24,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  displayIntelligentUiValue,
   initialStateForNodes,
   isSafeIntelligentUiStateKey,
   normalizeIntelligentUiImageUrl,
@@ -39,10 +32,9 @@ import {
   parseIntelligentUiRecords,
   resolveIntelligentUiValue,
   type IntelligentUiNode,
-  type IntelligentUiNodeType,
   type IntelligentUiState,
 } from '@socrates/core/intelligentUi';
-import { bindFunctionExpression, bindingKey } from '@socrates/core/visualizationNormalize';
+import { bindFunctionExpression, bindingKey, coerceNumber } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
 import { TranscriptReadOnlyContext } from '../sessionContext';
 import styles from '../chat.module.css';
@@ -51,8 +43,9 @@ import Visualization from '../viz/Visualization';
 import Learning from './Learning';
 import { ResultTable } from './ResultTable';
 import SurfaceSlider from './SurfaceSlider';
+import { SurfaceAction, SurfaceMetric, SurfaceSegments } from './SurfaceControls';
+import { formatMetricValue } from './simulation/valueFormat';
 import { ExpandableSurface } from './ExpandableSurface';
-import OpenUiView from './openui/OpenUiView';
 import { publishWidgetContext, unpublishWidgetContext } from './widgetContext';
 import {
   asNumber,
@@ -79,7 +72,7 @@ import { RichText } from '../RichText';
  * component set covers the server-exposed primitives: control panels,
  * metrics, tables, steps, tabbed content, entity and gallery media, prose,
  * learning cards, the native `visualization` card and bounded declarative
- * `openui` programs — plus the `physics`/`demonstration` simulations, whose
+ * plus the `physics`/`demonstration` simulations, whose
  * shared compiler runs in a dedicated worker so the main thread only lays
  * out pre-sampled frames. Unsupported future node types still render an
  * explicit placeholder: a surface never silently disappears.
@@ -88,17 +81,6 @@ import { RichText } from '../RichText';
 const Program = lazy(() => import('./Program'));
 const Simulation = lazy(() => import('./simulation/Simulation'));
 const NO_TOOLS: ReadonlyArray<unknown> = [];
-const EXPANDABLE_NODE_TYPES = new Set<IntelligentUiNodeType>([
-  'chart',
-  'demonstration',
-  'entity',
-  'image-gallery',
-  'openui',
-  'physics',
-  'table',
-  'tabs',
-  'visualization',
-]);
 
 function surfaceNodes(source: string): IntelligentUiNode[] {
   const text = String(source || '').trim();
@@ -277,9 +259,9 @@ function metricTrend(nodeTrend: unknown, delta: string) {
 }
 
 function metricTrendColor(trend: string) {
-  if (trend === 'down') return 'red';
-  if (trend === 'flat') return 'dimmed';
-  return 'teal';
+  if (trend === 'down') return 'var(--danger)';
+  if (trend === 'flat') return 'var(--muted)';
+  return 'var(--success)';
 }
 
 function metricTrendGlyph(trend: string) {
@@ -312,30 +294,27 @@ function SurfaceText({ text }: Readonly<{ text: string }>) {
 
 function Metric({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const label = asText(resolve(node.label, context));
-  const value = asText(resolve(node.value, context));
+  const raw = resolve(node.value, context);
+  const value = typeof raw === 'number' ? formatMetricValue(raw) : asText(raw);
+  const display = asText(resolve(node.displayValue, context));
   const prefix = asText(resolve(node.prefix, context));
   const suffix = asText(resolve(node.suffix, context));
+  const unit = asText(resolve(node.unit, context)).trim();
   const delta = asText(resolve(node.delta, context));
   const trend = metricTrend(node.trend, delta);
   return (
-    <div className={styles.surfaceMetric}>
-      {label && (
-        <Typography.Paragraph className={styles.surfaceMetricLabel}>
-          <RichText inline text={label} />
-        </Typography.Paragraph>
-      )}
-      <Typography.Paragraph
-        className={styles.surfaceMetricValue}
-        data-highlight={node.highlight === true || undefined}
-      >
-        <RichText inline text={prefix + value + suffix} />
-      </Typography.Paragraph>
+    <SurfaceMetric
+      label={label && <RichText inline text={label} />}
+      value={<RichText inline text={display || prefix + (value || '—') + (unit ? '' : suffix)} />}
+      unit={!display && unit && <RichText inline text={unit} />}
+      highlight={node.highlight === true}
+    >
       {delta && (
         <Typography.Paragraph size="xs" style={{ color: metricTrendColor(trend) }}>
           {metricTrendGlyph(trend)} {delta}
         </Typography.Paragraph>
       )}
-    </div>
+    </SurfaceMetric>
   );
 }
 
@@ -363,11 +342,13 @@ function MarkdownSafeTable({
     );
   // Align the entire column, including its header. Mixed labels stay left-aligned.
   const cells = rows.map((row) =>
-    normalized.map(({ key }) => asText(resolve(isRecord(row) ? row[key] : undefined, context))),
+    normalized.map(({ key }) =>
+      displayIntelligentUiValue(resolve(isRecord(row) ? row[key] : undefined, context), 'exact'),
+    ),
   );
   const numeric = normalized.map((_, index) => {
     const values = cells.map((row) => row[index].trim()).filter(Boolean);
-    return index > 0 && values.length > 0 && values.every((value) => /^-?\d[\d.,]*%?$/.test(value));
+    return index > 0 && values.length > 0 && values.every((value) => /^[-+]?\d[\d.,]*(?:[eE][-+]?\d+)?%?$/.test(value));
   });
   const rowKeys = stableContentKeys(rows, `${node.id}-row`);
   return (
@@ -449,8 +430,10 @@ function resolvePayloadValue(
     return copy ?? value;
   }
   if (isRecord(value)) {
-    if (typeof value.op === 'string' ||
-        (typeof value.state === 'string' && Object.keys(value).length <= 2))
+    if (
+      typeof value.op === 'string' ||
+      (typeof value.state === 'string' && Object.keys(value).length <= 2)
+    )
       return resolve(value, context);
     let copy: Record<string, unknown> | undefined;
     for (const [key, entry] of Object.entries(value)) {
@@ -483,8 +466,9 @@ function visualizationTemplate(node: IntelligentUiNode, shorthand: boolean) {
 function pointEntries(points: readonly unknown[], context: RenderContext) {
   return points.slice(0, 50).flatMap((point, index) => {
     if (!isRecord(point)) return [];
-    const value = asNumber(resolve(point.value, context), Number.NaN);
-    if (!Number.isFinite(value)) return [];
+    // Preserve the category even when its value is missing or cannot be
+    // resolved. The chart and data table share this exact gap.
+    const value = coerceNumber(resolve(point.value, context)) ?? null;
     return [{ label: asText(resolve(point.label, context)) || String(index + 1), value }];
   });
 }
@@ -548,17 +532,26 @@ function VisualizationNode({
     print it twice; identical titles collapse to the panel's, anything else
     keeps its own heading. The region stays labelled either way. */
   const parent = node.parent ? context.nodesById.get(node.parent) : undefined;
-  const showTitle = parent?.type !== 'panel' || title !== asText(resolve(parent.title, context));
-  return (
+  const panelTitle = parent?.type === 'panel' ? asText(resolve(parent.title, context)) : '';
+  const showTitle = Boolean(title && title !== panelTitle);
+  const figure = (
     <Visualization
       template={template}
-      title={title}
+      title={title || panelTitle}
       payload={payload}
       showTitle={showTitle}
       embedded
+      live={shorthand}
       caption={caption || undefined}
-      accessibilitySummary={visualizationSummary(node, shorthand, title, caption)}
+      accessibilitySummary={visualizationSummary(node, shorthand, title || panelTitle, caption)}
     />
+  );
+  return shorthand ? (
+    <div className={styles.surfacePlot} inert={context.preview || undefined}>
+      {figure}
+    </div>
+  ) : (
+    figure
   );
 }
 
@@ -765,7 +758,7 @@ function SurfaceImage({
           onClose={() => setState('closing')}
           onExitTransitionEnd={() => {
             setState('inline');
-            trigger.current?.focus({ preventScroll: true });
+            requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
           }}
           size="xl"
           title={<span className={styles.surfaceGalleryTitle}>{caption || alt}</span>}
@@ -1052,11 +1045,7 @@ function renderChildren(nodes: readonly IntelligentUiNode[], context: RenderCont
 /* A run of metrics is one stat strip across the column; stacking them
    full-width turned every value into its own slab. Everything else
    keeps its own row in document order. */
-function panelBlocks(
-  kids: readonly IntelligentUiNode[],
-  primary: readonly IntelligentUiNode[],
-  context: RenderContext,
-) {
+function panelBlocks(kids: readonly IntelligentUiNode[], context: RenderContext) {
   const blocks: ReactNode[] = [];
   let metricRun: IntelligentUiNode[] = [];
   const flushMetrics = () => {
@@ -1070,7 +1059,8 @@ function panelBlocks(
     );
   };
   for (const child of kids) {
-    if (primary.includes(child) || child.type === 'badge') continue;
+    if (child.type === 'button' || child.type === 'badge' || !resolveVisible(child, context))
+      continue;
     if (child.type === 'metric') {
       metricRun.push(child);
       continue;
@@ -1086,12 +1076,22 @@ function PanelNode({ node, context }: NodeProps) {
   const kids = context.children.get(node.id) || [];
   const title = asText(resolve(node.title, context));
   const description = asText(resolve(node.description, context));
-  const primary = kids.filter((child) => child.type === 'button');
+  const primary = kids.filter(
+    (child) =>
+      child.type === 'button' &&
+      resolveVisible(child, context) &&
+      !(
+        context.readOnly &&
+        isRecord(child.action) &&
+        (child.action.type === 'prompt' || child.action.type === 'follow_up')
+      ),
+  );
   /* A badge child is the panel's live readout chip: it belongs in the
      head row opposite the title (the "Q = 5.0" slot), not as a body row.
      Tool activity names the action, not the content. A title-only
      panel may itself be the entire result, including after an edit. */
-  const badges = kids.filter((child) => child.type === 'badge');
+  const badges = kids.filter((child) => child.type === 'badge' && resolveVisible(child, context));
+  const blocks = panelBlocks(kids, context);
   const hasViz = kids.some((child) => child.type === 'visualization' || child.type === 'chart');
   const className = hasViz
     ? `${styles.surfacePanel} ${styles.surfacePanelWidget}`
@@ -1119,13 +1119,9 @@ function PanelNode({ node, context }: NodeProps) {
           )}
         </div>
       )}
-      <div className="flex flex-col" style={{ gap: 12 }}>
-        {panelBlocks(kids, primary, context)}
-      </div>
+      {blocks.length > 0 && <div className={styles.surfacePanelContent}>{blocks}</div>}
       {primary.length > 0 && (
-        <div className="flex items-center flex-wrap" style={{ gap: 6, marginTop: '0.75rem' }}>
-          {renderChildren(primary, context)}
-        </div>
+        <div className={styles.surfacePanelActions}>{renderChildren(primary, context)}</div>
       )}
     </div>
   );
@@ -1135,10 +1131,7 @@ function GridNode({ node, context }: NodeProps) {
   const kids = context.children.get(node.id) || [];
   const columns = Math.min(4, Math.max(1, Math.round(asNumber(resolve(node.columns, context), 2))));
   return (
-    <div
-      className="grid grid-cols-1 sm:grid-cols-[repeat(var(--columns),minmax(0,1fr))]"
-      style={{ '--columns': columns, gap: 10 } as React.CSSProperties}
-    >
+    <div className={styles.surfaceGrid} style={{ '--surface-columns': columns } as CSSProperties}>
       {renderChildren(kids, context)}
     </div>
   );
@@ -1165,7 +1158,7 @@ function ProgressNode({ node, context }: NodeProps) {
           </Typography.Paragraph>
         </div>
       )}
-      <Progress value={(value / max) * 100} size="sm" />
+      <Progress aria-label={label || readout} value={(value / max) * 100} size="sm" />
     </div>
   );
 }
@@ -1208,51 +1201,40 @@ function SliderNode({ node, context }: NodeProps) {
   const step = Math.max(Number.EPSILON, asNumber(resolve(node.step, context), 1));
   const value = Math.max(min, Math.min(max, asNumber(context.state[bind], min)));
   const label = asText(resolve(node.label, context));
-  const display = asText(resolve(node.displayValue, context)) || String(value);
+  const unit = asText(resolve(node.unit ?? node.suffix, context)).trim();
+  const formatted = asText(resolve(node.displayValue, context));
   return (
     <SurfaceSlider
       label={label}
-      readout={display}
+      unit={unit}
+      readout={(!bind || (formatted && !unit)) ? formatted || String(value) : undefined}
       min={min}
       max={max}
       step={step}
       value={value}
-      onChange={(next) => {
-        if (bind) setBoundValue(context, bind, next);
-      }}
+      onChange={(next) => setBoundValue(context, bind, next)}
     />
   );
 }
 
 function ChoiceNode({ node, context }: NodeProps) {
+  const t = useLanguage();
   const bind = typeof node.bind === 'string' ? node.bind : '';
   const label = asText(resolve(node.label, context));
   const options = (Array.isArray(node.options) ? node.options : []).filter(isRecord).slice(0, 8);
+  const values = options.map((option) => resolve(option.value, context));
+  const selected = values.findIndex((item) => item === context.state[bind]);
   return (
-    <div className={styles.surfaceControl}>
-      {label && (
-        <Typography.Paragraph size="xs" color="muted">
-          <RichText inline text={label} />
-        </Typography.Paragraph>
-      )}
-      <div className="flex items-center flex-wrap" style={{ gap: 6, marginTop: 6 }}>
-        {options.map((option, index) => {
-          const optionValue = resolve(option.value, context);
-          const selected = context.state[bind] === optionValue;
-          return (
-            <Button
-              key={`${node.id}-${index}`}
-              size="sm"
-              variant={selected ? 'primary' : 'tertiary'}
-              aria-pressed={selected}
-              onClick={() => bind && setBoundValue(context, bind, optionValue)}
-            >
-              <RichText inline text={asText(resolve(option.label ?? option.value, context))} />
-            </Button>
-          );
-        })}
-      </div>
-    </div>
+    <SurfaceSegments
+      aria-label={label || t({ en: 'Choose an option', zh: '选择选项' })}
+      label={label && <RichText inline text={label} />}
+      value={String(selected)}
+      onChange={(index) => setBoundValue(context, bind, values[Number(index)])}
+      options={options.map((option, index) => ({
+        value: String(index),
+        label: <RichText inline text={asText(resolve(option.label ?? option.value, context))} />,
+      }))}
+    />
   );
 }
 
@@ -1262,35 +1244,15 @@ function ToggleNode({ node, context }: NodeProps) {
   const label = asText(resolve(node.label, context));
   const description = asText(resolve(node.description, context));
   const bound = context.state[bind];
-  const checked = typeof bound === 'boolean' ? bound : node.checked === true;
   return (
-    <div
-      className="flex"
-      style={{
-        gap: 12,
-        alignItems: 'flex-start',
-        justifyContent: 'space-between',
-        flexWrap: 'nowrap',
-      }}
-    >
-      <div>
-        {label && (
-          <Typography.Paragraph size="sm">
-            <RichText inline text={label} />
-          </Typography.Paragraph>
-        )}
-        {description && (
-          <Typography.Paragraph size="xs" color="muted">
-            <RichText inline text={description} />
-          </Typography.Paragraph>
-        )}
-      </div>
-      <Switch
-        checked={checked}
-        aria-label={label || t({ en: 'Toggle', zh: '开关' })}
-        onChange={(event) => bind && setBoundValue(context, bind, event.currentTarget.checked)}
-      />
-    </div>
+    <Switch
+      className={styles.surfaceToggle}
+      checked={typeof bound === 'boolean' ? bound : node.checked === true}
+      aria-label={label || t({ en: 'Toggle', zh: '开关' })}
+      label={label && <RichText inline text={label} />}
+      description={description && <RichText inline text={description} />}
+      onCheckedChange={(next) => setBoundValue(context, bind, next)}
+    />
   );
 }
 
@@ -1300,13 +1262,12 @@ function ButtonNode({ node, context }: NodeProps) {
   if (!label || !action) return null;
   if (context.readOnly && (action.type === 'prompt' || action.type === 'follow_up')) return null;
   return (
-    <Button
-      size="sm"
+    <SurfaceAction
       variant={node.primary === true ? 'primary' : 'tertiary'}
-      onClick={() => executeAction(action, context)}
+      onPress={() => executeAction(action, context)}
     >
       <RichText inline text={label} />
-    </Button>
+    </SurfaceAction>
   );
 }
 
@@ -1316,11 +1277,6 @@ function PendingOutput({ children }: Readonly<{ children: ReactNode }>) {
       {children}
     </output>
   );
-}
-
-function OpenUiNode({ node }: Readonly<{ node: IntelligentUiNode }>) {
-  if (typeof node.source !== 'string') return <Unsupported node={node} />;
-  return <OpenUiView source={node.source} expandable={false} />;
 }
 
 function simulationSource(node: IntelligentUiNode) {
@@ -1400,7 +1356,6 @@ const renderers = new Map<string, (props: NodeProps) => ReactNode>([
   ['chart', DeferredChart],
   ['learning', Learning],
   ['ui-program', ({ node }) => <Program source={String(node.source)} />],
-  ['openui', OpenUiNode],
   ['physics', SimulationNode],
   ['demonstration', SimulationNode],
 ]);
@@ -1495,15 +1450,14 @@ class SurfaceErrorBoundary extends Component<
   }
 }
 
-function Surface({
-  source,
-  title,
-  tools = NO_TOOLS,
-}: Readonly<{
+type SurfaceProps = Readonly<{
   source: string;
   title?: string;
+  preview?: boolean;
   tools?: ReadonlyArray<unknown>;
-}>) {
+}>;
+
+function Surface({ source, title, preview = false, tools = NO_TOOLS }: SurfaceProps) {
   const t = useLanguage();
   const readOnly = useContext(TranscriptReadOnlyContext);
   const widgetId = useId();
@@ -1530,23 +1484,11 @@ function Surface({
       ? contextText(resolveIntelligentUiValue(titled.title, { state, tools }), 80)
       : undefined;
   }, [title, nodes, state, tools]);
-  const expandable = nodes.some((node) => {
-    if (
-      (node.type === 'visualization' || node.type === 'chart') &&
-      visualizationTemplate(node, false) === 'svg_illustration'
-    )
-      return false;
-    return nodes.length >= 8 || EXPANDABLE_NODE_TYPES.has(node.type);
-  });
   useEffect(() => {
     publishWidgetContext(widgetId, documentTitle, details);
     return () => unpublishWidgetContext(widgetId);
   }, [widgetId, documentTitle, details]);
   const roots = nodes.filter((node) => !node.parent);
-  const resettable = nodes.some((node) => typeof node.bind === 'string');
-  const changed = Object.keys(state).some((key) => !Object.is(defaults[key], state[key]));
-  const [defining, setDefining] = useState(false);
-  const definitionLabel = t({ en: 'View definition', zh: '查看定义' });
   if (!roots.length)
     return (
       <output className={styles.surfaceUnsupported}>
@@ -1554,137 +1496,50 @@ function Surface({
       </output>
     );
   return (
-    <>
-      <ExpandableSurface
-        label={t({ en: 'Interactive result', zh: '交互结果' })}
-        expandable={expandable}
-        objectActions={
-          <Button
-            variant="ghost"
-            size="sm"
-            className={styles.surfaceIconAction}
-            aria-label={definitionLabel}
-            onClick={() => setDefining(true)}
-            render={(attributes) => <button {...attributes} title={definitionLabel} />}
-          >
-            <CodeIcon size={16} />
-          </Button>
-        }
-        data-surface
-        actions={
-          resettable ? (
-            <HeroButton
-              variant="secondary"
-              size="sm"
-              isDisabled={!changed}
-              className={styles.surfaceReset}
-              onPress={() => setState(defaults)}
-            >
-              {t({ en: 'Reset values', zh: '重置参数' })}
-            </HeroButton>
-          ) : undefined
-        }
-      >
-        {(expanded) => (
-          <ProgramContext.Provider value={programState}>
-            <div className="flex flex-col" style={{ gap: 10 }}>
-              {roots.map((node) => (
-                <Node
-                  key={node.id}
-                  node={node}
-                  context={{
-                    state,
-                    setState,
-                    viewState,
-                    setViewState: (key, value) =>
-                      setViewState((previous) =>
-                        Object.is(previous[key], value) ? previous : { ...previous, [key]: value },
-                      ),
-                    children,
-                    nodesById,
-                    tools,
-                    readOnly,
-                    expanded,
-                  }}
-                />
-              ))}
-            </div>
-          </ProgramContext.Provider>
-        )}
-      </ExpandableSurface>
-      {/* Stay mounted across the close transition: unmounting on close would
-          drop the modal before it can return focus to the opener. */}
-      <SurfaceDefinition
-        opened={defining}
-        source={source}
-        title={documentTitle}
-        onClose={() => setDefining(false)}
-      />
-    </>
-  );
-}
-
-/* The view-definition escape hatch (ADR 0031 phase 3): the surface reads as
- * part of the answer, so the document that produced it stays one click away
- * rather than framing the widget as a tool artifact. */
-function SurfaceDefinition({
-  opened,
-  source,
-  title,
-  onClose,
-}: Readonly<{ opened: boolean; source: string; title?: string; onClose: () => void }>) {
-  const t = useLanguage();
-  const { copy, status } = useCopyFeedback();
-  const pretty = useMemo(() => {
-    if (!opened) return '';
-    try {
-      return JSON.stringify(JSON.parse(source), null, 2);
-    } catch {
-      return source;
-    }
-  }, [opened, source]);
-  const copyLabel =
-    status === 'copied'
-      ? t({ en: 'Copied', zh: '已复制' })
-      : status === 'failed'
-        ? t({ en: 'Copy failed', zh: '复制失败' })
-        : t({ en: 'Copy definition', zh: '复制定义' });
-  return (
-    <Modal
-      opened={opened}
-      onClose={onClose}
-      size="lg"
-      title={
-        <span className={styles.surfaceDefinitionTitle}>
-          {t({ en: 'Surface definition', zh: '组件定义' })}
-          {title ? ` · ${title}` : ''}
-        </span>
+    <ExpandableSurface
+      label={t({ en: 'Interactive result', zh: '交互结果' })}
+      expandable={false}
+      data-surface
+      data-panel-heading={
+        (roots.length === 1 &&
+          roots[0].type === 'panel' &&
+          !!roots[0].title &&
+          !nodes.some((node) => node.type === 'badge' && node.parent === roots[0].id)) ||
+        undefined
       }
     >
-      <div className={styles.surfaceDefinitionBar}>
-        <HeroButton variant="secondary" size="sm" onPress={() => void copy(pretty)}>
-          {status === 'copied' ? (
-            <CheckIcon size={14} data-no-autosize />
-          ) : (
-            <CopyIcon size={14} data-no-autosize />
-          )}
-          {copyLabel}
-        </HeroButton>
-      </div>
-      <pre className={styles.surfaceDefinitionCode} tabIndex={0}>
-        {pretty}
-      </pre>
-    </Modal>
+      {(expanded) => (
+        <ProgramContext.Provider value={programState}>
+          <div className={styles.surfaceRoots}>
+            {roots.map((node) => (
+              <Node
+                key={node.id}
+                node={node}
+                context={{
+                  state,
+                  setState,
+                  viewState,
+                  setViewState: (key, value) =>
+                    setViewState((previous) =>
+                      Object.is(previous[key], value) ? previous : { ...previous, [key]: value },
+                    ),
+                  children,
+                  nodesById,
+                  tools,
+                  readOnly,
+                  preview,
+                  expanded,
+                }}
+              />
+            ))}
+          </div>
+        </ProgramContext.Provider>
+      )}
+    </ExpandableSurface>
   );
 }
 
-function SurfaceWithBoundary(
-  props: Readonly<{
-    source: string;
-    title?: string;
-    tools?: ReadonlyArray<unknown>;
-  }>,
-) {
+function SurfaceWithBoundary(props: SurfaceProps) {
   return (
     <SurfaceErrorBoundary
       resetKey={props.source}

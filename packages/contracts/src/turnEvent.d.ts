@@ -5,8 +5,9 @@ export interface TurnActivityEntry {
   phase: 'running' | 'done' | 'failed' | 'stopped';
   startedAt: number;
   endedAt?: number;
-  /** Only public provider summaries may populate text. */
+  /** Only public summaries may populate text. Unmarked summaries are provider supplied. */
   text?: string;
+  summarySource?: 'answer' | 'activity';
   toolCallId?: string;
   toolName?: string;
 }

@@ -1,3 +1,4 @@
+import { SurfaceAction } from './SurfaceControls';
 import { Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
 
@@ -5,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useReducer,
@@ -110,6 +112,15 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
   const options = card.options ?? [];
   const multi = Boolean(card.multi);
   const answered = state.phase === 'answered';
+  const immediateRecord = !multi && !key.length;
+  const explanationId = useId();
+  const recordedDescriptions =
+    state.verdict === 'recorded'
+      ? options
+          .filter((option) => option.explanation && state.selected.includes(option.letter))
+          .map((option) => `${explanationId}-${option.letter}`)
+          .join(' ')
+      : '';
   const keepKeyboardFocus = (event: MouseEvent<Element>, next: 'feedback' | 'choices') => {
     if (event.detail === 0 && document.activeElement === event.currentTarget)
       pendingFocus.current = next;
@@ -117,11 +128,16 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
   useLayoutEffect(() => {
     if (pendingFocus.current !== (answered ? 'feedback' : 'choices')) return;
     pendingFocus.current = null;
-    // Only replace focus that was lost when the keyboard action unmounted.
-    if (document.activeElement !== document.body) return;
+    // Graded submission removes the keyboard action. A single ungraded
+    // pick instead leaves its option mounted; move focus from that choice
+    // into the newly revealed feedback, but never steal unrelated focus.
+    const active = document.activeElement;
+    const remainsInChoices =
+      answered && state.verdict === 'recorded' && choices.current?.contains(active);
+    if (active !== document.body && !remainsInChoices) return;
     if (answered) feedback.current?.focus();
     else choices.current?.querySelector<HTMLButtonElement>('button[data-letter]')?.focus();
-  }, [answered]);
+  }, [answered, state.verdict]);
 
   const saveIncorrectAnswer = async (answer: readonly string[]) => {
     if (savedMistakeId.current || recordState === 'saving') return;
@@ -158,12 +174,13 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
     dispatch({ type: 'resolve', verdict, feedback: '' });
     if (verdict === 'incorrect' && !readOnly) void saveIncorrectAnswer(state.selected);
   };
-  const pick = (letter: string) => {
+  const pick = (letter: string, keyboard = false) => {
     if (answered) return;
     dispatch({ type: 'toggle', letter, multi });
     /* With no answer key there is nothing to grade, so a single pick is the
        answer and the explanation is the whole payoff. */
-    if (!multi && !key.length) {
+    if (immediateRecord) {
+      if (keyboard) pendingFocus.current = 'feedback';
       dispatch({ type: 'submit' });
       dispatch({ type: 'resolve', verdict: 'recorded', feedback: '' });
     }
@@ -181,7 +198,8 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
       index >= 0 ? options[index] : options.find((item) => item.letter.toLowerCase() === typed);
     if (!option) return;
     event.preventDefault();
-    pick(option.letter);
+    pick(option.letter, true);
+    if (immediateRecord) return;
     const buttons = choices.current?.querySelectorAll<HTMLButtonElement>('button[data-letter]');
     if (!buttons) return;
     for (const button of buttons) {
@@ -245,7 +263,12 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
                 data-letter={option.letter}
                 aria-pressed={state.selected.includes(option.letter)}
                 aria-keyshortcuts={option.letter}
-                onPress={() => pick(option.letter)}
+                onPress={(event) =>
+                  pick(
+                    option.letter,
+                    event.pointerType === 'keyboard' || event.pointerType === 'virtual',
+                  )
+                }
               >
                 <span className={styles.surfaceLearnLetter}>{option.letter}</span>
                 <span className={styles.surfaceLearnOptionText}>
@@ -253,7 +276,10 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
                 </span>
               </HeroButton>
               {explanation && (
-                <div className={styles.surfaceLearnOptionExplanation}>
+                <div
+                  id={`${explanationId}-${option.letter}`}
+                  className={styles.surfaceLearnOptionExplanation}
+                >
                   <RichText text={explanation} components={explanationComponents} />
                 </div>
               )}
@@ -262,21 +288,14 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
         })}
       </fieldset>
       {!answered && (key.length > 0 || multi) && (
-        <div
-          className={['flex items-center flex-wrap', styles.surfaceLearnActions]
-            .filter(Boolean)
-            .join(' ')}
-          style={{ gap: 6 }}
-        >
-          <HeroButton
-            variant="secondary"
-            size="sm"
-            className={styles.surfaceLearnAction}
+        <div className={styles.surfaceLearnActions}>
+          <SurfaceAction
+            variant="primary"
             isDisabled={!state.selected.length}
             onClick={(event) => settle(event as MouseEvent<HTMLButtonElement>)}
           >
-            {strings.quizSubmit}
-          </HeroButton>
+            {key.length ? strings.quizSubmit : strings.answerSubmit}
+          </SurfaceAction>
         </div>
       )}
       {answered && (
@@ -284,33 +303,44 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
           ref={feedback}
           className={styles.surfaceLearnFeedback}
           aria-label={t({ en: 'Answer feedback', zh: '答题反馈' })}
+          aria-describedby={recordedDescriptions || undefined}
           tabIndex={-1}
         >
-          {(state.verdict === 'correct' || state.verdict === 'incorrect') && (
+          {state.verdict !== null && (
             <div className={styles.surfaceLearnOutcome}>
               <output className={styles.surfaceLearnVerdict}>
                 <Typography.Paragraph
                   size="sm"
-                  className={state.verdict === 'correct' ? 'text-success' : 'text-danger'}
+                  className={
+                    state.verdict === 'correct'
+                      ? 'text-success'
+                      : state.verdict === 'incorrect'
+                        ? 'text-danger'
+                        : undefined
+                  }
                 >
-                  {state.verdict === 'correct' ? strings.quizCorrect : strings.quizIncorrect}
+                  {state.verdict === 'correct'
+                    ? strings.quizCorrect
+                    : state.verdict === 'incorrect'
+                      ? strings.quizIncorrect
+                      : strings.quizRecorded}
                 </Typography.Paragraph>
-                <Typography.Paragraph size="sm">
-                  {strings.quizAnswerIs.replace('{answer}', formatAnswerKey(key))}
-                </Typography.Paragraph>
+                {state.verdict !== 'recorded' && (
+                  <Typography.Paragraph size="sm">
+                    {strings.quizAnswerIs.replace('{answer}', formatAnswerKey(key))}
+                  </Typography.Paragraph>
+                )}
               </output>
-              {state.verdict === 'incorrect' && (
-                <HeroButton
-                  size="sm"
+              {state.verdict !== 'correct' && (
+                <SurfaceAction
                   variant="secondary"
-                  className={styles.surfaceLearnAction}
                   onClick={(event) => {
                     keepKeyboardFocus(event, 'choices');
                     dispatch({ type: 'retry' });
                   }}
                 >
                   {strings.quizRetry}
-                </HeroButton>
+                </SurfaceAction>
               )}
             </div>
           )}
@@ -341,14 +371,12 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
               <Typography.Paragraph size="xs" color="muted">
                 {tSaveLabel('failed')}
               </Typography.Paragraph>
-              <HeroButton
+              <SurfaceAction
                 variant="ghost"
-                size="sm"
-                className={styles.surfaceLearnAction}
                 onPress={() => void saveIncorrectAnswer(state.selected)}
               >
                 {tSaveLabel('retry')}
-              </HeroButton>
+              </SurfaceAction>
             </output>
           )}
         </fieldset>
@@ -396,13 +424,9 @@ function Flashcard({ card }: Readonly<{ card: LearningUiNode }>) {
         </div>
       </div>
       <div className={styles.surfaceLearnActions}>
-        <HeroButton
-          size="sm"
-          className={`${styles.surfaceLearnFlip} ${styles.surfaceLearnAction}`}
-          onPress={() => setTurns((value) => value + 1)}
-        >
+        <SurfaceAction variant="primary" onPress={() => setTurns((value) => value + 1)}>
           {action}
-        </HeroButton>
+        </SurfaceAction>
       </div>
     </Frame>
   );
@@ -431,29 +455,22 @@ function Practice({ card }: Readonly<{ card: LearningUiNode }>) {
       {(shown < hints.length || card.solution) && (
         <div className={styles.surfaceLearnActions}>
           {shown < hints.length && (
-            <HeroButton
-              variant="secondary"
-              size="sm"
-              className={styles.surfaceLearnAction}
-              onPress={() => setShown((value) => value + 1)}
-            >
+            <SurfaceAction variant="secondary" onPress={() => setShown((value) => value + 1)}>
               {shown
                 ? strings.hintNext
                     .replace('{n}', String(shown + 1))
                     .replace('{total}', String(hints.length))
                 : strings.hintShow}
-            </HeroButton>
+            </SurfaceAction>
           )}
           {card.solution && (
-            <HeroButton
+            <SurfaceAction
               variant="secondary"
-              size="sm"
-              className={styles.surfaceLearnAction}
               aria-expanded={solutionOpen}
               onPress={() => setSolutionOpen((value) => !value)}
             >
               {solutionOpen ? strings.solutionHide : strings.solutionShow}
-            </HeroButton>
+            </SurfaceAction>
           )}
         </div>
       )}
@@ -488,15 +505,13 @@ function Example({ card }: Readonly<{ card: LearningUiNode }>) {
       {card.solution && (
         <>
           <div className={styles.surfaceLearnActions}>
-            <HeroButton
+            <SurfaceAction
               variant="secondary"
-              size="sm"
-              className={styles.surfaceLearnAction}
               aria-expanded={solutionOpen}
               onPress={() => setSolutionOpen((value) => !value)}
             >
               {solutionOpen ? strings.solutionHide : strings.solutionShow}
-            </HeroButton>
+            </SurfaceAction>
           </div>
           {solutionOpen && (
             <div className={`${styles.surfaceLearnNote} ${styles.surfaceLearnBody}`}>
@@ -515,15 +530,13 @@ function Proof({ card }: Readonly<{ card: LearningUiNode }>) {
   return (
     <Frame kind="proof" label={strings.label.proof} title={card.title}>
       <div className={styles.surfaceLearnActions}>
-        <HeroButton
+        <SurfaceAction
           variant="secondary"
-          size="sm"
-          className={styles.surfaceLearnAction}
           aria-expanded={open}
           onPress={() => setOpen((value) => !value)}
         >
           {open ? strings.proofHide : strings.proofShow}
-        </HeroButton>
+        </SurfaceAction>
       </div>
       {open && (
         <div className={`${styles.surfaceLearnNote} ${styles.surfaceLearnBody}`}>

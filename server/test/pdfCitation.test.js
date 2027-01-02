@@ -5,7 +5,7 @@ import { test, before } from 'node:test';
 before(() => { process.env.SESSION_SECRET ||= randomBytes(32).toString('hex'); });
 import { openPdfPageProof, sealPdfPage } from '../src/lib/pdfCitation.js';
 import { addAttachedText, attachedPdfPage } from '../src/routes/chat/prepare/attachments.js';
-import { pdfPageBodyRanges } from '../src/services/embeddings/attachmentReader.js';
+import { pdfPageBodyRanges, pdfReadLimitation, pdfPartialPageNote } from '../src/services/embeddings/attachmentReader.js';
 import { createTurnEventController } from '../src/services/turnEvents.js';
 import { sharedCitationEvidence } from '../src/routes/content/publicShares.js';
 import { reduceTurnEvent } from '@socrates/core/turnRuntime';
@@ -66,14 +66,15 @@ test('only pages whose real text reached the prompt can be cited', () => {
   assert.ok(!JSON.stringify(shared).includes(sources[0].reference));
 });
 
-test('an owned scan or unavailable target yields only availability; OCR does not mint a citation', () => {
+test('scanned targets distinguish unavailable, partial native and OCR text without minting citations', () => {
   const { owner, id, sha256 } = ownership;
   const body = 'Readable page one; different value: 128 Hz.';
   const pointer = '[Attached file: "lab.pdf" (application/pdf, 92 bytes) — fileId: ' + id +
     '. Call read_attachment with this fileId to read its contents.]';
   for (const [pages, missing, meta, ocrPages, expected] of [
     [[''], [1], { scanned: true }, new Map(), /has no text layer/],
-    [[body, ''], [2], { pagesWithoutText: '2' }, new Map(), /PDF page 2 has no extractable text/],
+    [[body, ''], [2], { pagesWithoutText: '2' }, new Map(), /PDF page 2 has no extractable body text/],
+    [[body, 'Worksheet header only'], [2], { pagesWithoutText: '2' }, new Map(), /partial embedded text only/],
     [[body, 'Target transcription 217 Hz.'], [], { ocrPages: '2' },
       new Map([[2, 'Target transcription 217 Hz.']]), /Target transcription 217 Hz/],
   ]) {
@@ -89,12 +90,92 @@ test('an owned scan or unavailable target yields only availability; OCR does not
     }, 1200, { owner, sources });
     assert.match(output[0].content, expected);
     assert.doesNotMatch(output[0].content, /128 Hz|Verified PDF page/);
+    if (pages[1] === 'Worksheet header only') assert.match(output[0].content, /Worksheet header only/);
     assert.deepEqual(sources, []);
     if (missing.length) assert.match(output[0].content, /Call read_attachment/);
   }
 });
 
-test('only one explicit page on the attached file narrows a tool read', () => {
+test('PDF availability guidance distinguishes invalid pages from pages past the parse cap', () => {
+  const { owner, id, sha256 } = ownership;
+  const pointer = '[Attached file: "lab.pdf" (application/pdf, 92 bytes) — fileId: ' + id +
+    '. Call read_attachment with this fileId to read its contents.]';
+  const extracted = {
+    readable: true, text: '[Page 1]\n(no extractable text on this page)',
+    meta: { scanned: true, pageCount: 302, pagesParsed: 300 }, truncated: true,
+    pdfPages: [], pdfMissingPages: [1],
+  };
+  for (const [page, expected, recover] of [
+    [303, /PDF has 302 pages; page 303 does not exist/, /Confirm the page number/],
+    [301, /PDF page 301 exists but is beyond the first 300 parsed pages/, /Use read_attachment with question="page 301"/],
+  ]) {
+    const question = 'Read page ' + page;
+    const sources = [];
+    const result = addAttachedText([{ role: 'user', content: question + '\n' + pointer }], {
+      question, sources: [{ id, sha256, name: 'lab.pdf', mimeType: 'application/pdf', extracted }],
+    }, 1200, { owner, sources });
+    assert.match(result[0].content, expected);
+    assert.match(result[0].content, recover);
+    assert.doesNotMatch(result[0].content, /Verified PDF page|has no text layer/);
+    if (page === 301) assert.match(result[0].content, /Call read_attachment/);
+    else assert.doesNotMatch(result[0].content, /Call read_attachment/);
+    assert.deepEqual(sources, []);
+    if (page === 303) assert.doesNotMatch(result[0].content, /image of the page|smaller PDF|searchable PDF/);
+  }
+});
+
+test('a large illustrated page retains its selectable caption without claiming the image was read', async () => {
+  const mupdf = await import('mupdf');
+  const fs = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { extract } = await import('../src/services/fileParsers/pdf.ts');
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'pdf-caption-'));
+  const doc = new mupdf.PDFDocument();
+  const { owner, id, sha256 } = ownership;
+  try {
+    const raster = new mupdf.Pixmap(mupdf.ColorSpace.DeviceGray, [0, 0, 900, 1250], false);
+    raster.clear(210);
+    const image = new mupdf.Image(raster);
+    const resources = doc.addObject({
+      XObject: { Photo: doc.addImage(image) },
+      Font: { F1: doc.addSimpleFont(new mupdf.Font('Helvetica')) },
+    });
+    image.destroy();
+    raster.destroy();
+    doc.insertPage(-1, doc.addPage([0, 0, 595, 842], 0, resources,
+      'BT /F1 12 Tf 35 700 Td (Different page: ridge elevation 128 m.) Tj ET'));
+    doc.insertPage(-1, doc.addPage([0, 0, 595, 842], 0, resources,
+      'q 545 0 0 735 25 55 cm /Photo Do Q BT /F1 12 Tf 35 25 Td (Northern ridge, viewed from the east trail.) Tj ET'));
+    const file = path.join(directory, 'guide.pdf');
+    await fs.writeFile(file, doc.saveToBuffer('compress').asUint8Array());
+    const parsed = await extract(file);
+    assert.deepEqual(parsed.pagesMissingText, [2]);
+    const pdfPages = pdfPageBodyRanges(parsed.pages, parsed.pagesMissingText, parsed.text);
+    const extracted = { ...parsed, readable: true, pdfPages, pdfMissingPages: parsed.pagesMissingText };
+    assert.equal(pdfReadLimitation(extracted, 2), undefined);
+    assert.equal(pdfPages[1].partial, true);
+    assert.match(pdfPartialPageNote(2), /image content has not been read/);
+    const question = 'What is the caption on page 2?';
+    const pointer = '[Attached file: "guide.pdf" — fileId: ' + id +
+      '. Call read_attachment with this fileId to read its contents.]';
+    const sources = [];
+    const output = addAttachedText([{ role: 'user', content: question + '\n' + pointer }], {
+      question, sources: [{ name: 'guide.pdf', id, sha256, mimeType: 'application/pdf',
+        extracted }],
+    }, 1200, { owner, sources });
+    assert.match(output[0].content, /Northern ridge, viewed from the east trail/);
+    assert.match(output[0].content, /partial embedded text/);
+    assert.match(output[0].content, /Call read_attachment/);
+    assert.doesNotMatch(output[0].content, /128 m|Verified PDF page/);
+    assert.deepEqual(sources, []);
+  } finally {
+    doc.destroy();
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('only one explicit page on the attached file narrows a tool read', async () => {
   const { id } = ownership;
   const other = '218eb329-47b2-456f-8bc1-726bf43563be';
   const pointer = (fileId) => '[Attached file: "lab.pdf" (application/pdf, 92 bytes) — fileId: ' +
@@ -103,11 +184,15 @@ test('only one explicit page on the attached file narrows a tool read', () => {
     role: 'user', content: [question, ...ids.map(pointer)].join('\n'),
     attachments: ids.map((fileId) => ({ fileId })),
   }];
-  assert.equal(attachedPdfPage(turn('第 2 页'), id), 2);
-  assert.equal(attachedPdfPage(turn('page 2, 159 Hz'), id), 2);
-  assert.equal(attachedPdfPage(turn('page 2'), other), undefined);
-  assert.equal(attachedPdfPage(turn('page 2', [id, other]), id), undefined);
-  for (const text of ['page 2–3', 'page 2 and 3', 'page 2, 3', '第2页和3页', '第2页到第3页']) {
-    assert.equal(attachedPdfPage(turn(text), id), undefined, text);
+  assert.equal(await attachedPdfPage(turn('第 2 页'), id, ownership.owner), 2);
+  for (const [text, page] of [
+    ['读第二页', 2], ['请读第二十二页', 22], ['第十页', 10],
+    ['第一百零三页', 103], ['第二百三十六页', 236], ['第两百页', 200],
+    ['第二〇二页', 202], ['第２２页', 22], ['第22页（第二十二页）', 22],
+  ]) assert.equal(await attachedPdfPage(turn(text), id, ownership.owner), page, text);
+  assert.equal(await attachedPdfPage(turn('page 2, 159 Hz'), id, ownership.owner), 2);
+  assert.equal(await attachedPdfPage(turn('page 2'), other, ownership.owner), undefined);
+  for (const text of ['page 2–3', 'page 2 and 3', 'page 2, 3', '第2页和3页', '第2页到第3页', '第二页和第三页', '第二页和3页', '第2页到三页', '第二至第三页', '第二页、三页', '第二页，第三页', '第二页和第十百页', '第一百二页', '第一千二页']) {
+    assert.equal(await attachedPdfPage(turn(text), id, ownership.owner), undefined, text);
   }
 });

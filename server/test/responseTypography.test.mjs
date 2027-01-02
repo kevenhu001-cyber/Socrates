@@ -11,7 +11,13 @@ import {
 
 function assertProseDefaults(prompt) {
   assert.match(prompt, /Prefer connected paragraphs/);
-  assert.match(prompt, /Follow explicit requests for language, length, depth, format or punctuation/);
+  assert.match(prompt, /Avoid dashes as prose punctuation/);
+  assert.match(prompt, /Skip (?:stock )?praise/);
+  assert.match(prompt, /(?:Honor|Respect) text-only requests/);
+  assert.match(
+    prompt,
+    /Follow explicit requests for language(?: \(including translation\))?, length, depth, format (?:and|or) punctuation/,
+  );
   assert.match(prompt, /complete sentences.*colons or dashes/);
   assert.match(prompt, /Use LaTeX: `\$\.\.\.\$` inline and `\$\$\.\.\.\$\$` for display/i);
   assert.doesNotMatch(prompt, /Do not use colons|three or more items|scare quotes|bullet walls/);
@@ -29,7 +35,7 @@ test('new conversations receive Chinese prose punctuation without changing code 
   assert.match(prompt, /prose and UI labels/);
   assert.match(prompt, /Keep English passages in normal English punctuation/);
   assert.match(prompt, /Preserve exact quotations and required syntax.*ASCII Markdown/);
-  for (const literal of ['code', 'JSON', 'OpenUI', 'URLs', 'paths', 'numbers', 'tool data']) {
+  for (const literal of ['code', 'JSON', 'URLs', 'paths', 'numbers', 'tool data']) {
     assert.ok(prompt.includes(literal), literal);
   }
   assert.ok(prompt.endsWith(FINAL_OUTPUT_CONSTRAINTS));

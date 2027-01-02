@@ -16,6 +16,7 @@ import { IconButton } from '../../ui/IconButton';
 import { AlertIcon, CheckIcon, CopyIcon, KeyIcon, PlusIcon, TrashIcon } from '../../ui/icons';
 import { useLanguage, type Localized } from '../../lib/language';
 import { QueryBoundary, SettingsSection } from './SettingsShared';
+import { SettingsEmptyState } from './SettingsEmptyState';
 import {
   useAccountQuery,
   useAgentKeysQuery,
@@ -358,19 +359,16 @@ export function PermissionsSettingsSection() {
               loadingLabel={t({ en: 'Loading agent keys', zh: '正在加载代理密钥' })}
             >
               {rows.length === 0 ? (
-                <div className="flex flex-col" style={{ gap: 4 }}>
-                  <Typography.Paragraph size="sm" color="muted">
-                    {t({ en: 'No agent keys yet.', zh: '还没有代理密钥。' })}
-                  </Typography.Paragraph>
-                  <Typography.Paragraph size="xs" color="muted">
-                    {t({
-                      en: 'A new key’s full credential is shown once in the next dialog.',
-                      zh: '新密钥的完整凭证会在下一个对话框中显示一次。',
-                    })}
-                  </Typography.Paragraph>
-                </div>
+                <SettingsEmptyState
+                  illustration="keys"
+                  title={t({ en: 'No agent keys yet.', zh: '还没有代理密钥。' })}
+                  description={t({
+                    en: 'Create a key to let an agent act on your behalf. Its full credential appears once in the next dialog.',
+                    zh: '创建密钥后，代理即可代表你执行操作。完整凭证会在下一个对话框中显示一次。',
+                  })}
+                />
               ) : (
-                <div className="flex flex-col" style={{ gap: '0.5rem' }}>
+                <div className={styles.recordList}>
                   {rows.map((key) => {
                     const status = keyStatus(key);
                     return (

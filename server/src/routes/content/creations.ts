@@ -13,6 +13,7 @@ import {
   ImageProviderError,
   requestImageGeneration,
   resolveImageModel,
+  resolveImageSize,
   storeGeneratedImage,
 } from '../../services/core/imageGeneration.js';
 
@@ -250,6 +251,8 @@ router.post('/images', async (req, res, next) => {
         { url: provider.url, keyPlaintext: provider.keyPlaintext },
         model,
         prompt,
+        undefined,
+        await resolveImageSize(req.userId!),
       );
       res.status(201).json(await storeGeneratedImage(req.userId!, prompt, encoded));
     } catch (error) {

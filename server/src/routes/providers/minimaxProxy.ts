@@ -15,6 +15,7 @@ import { chatLimiter } from '../../middleware/rateLimit.js';
 import { sanitizeExtraBody } from '../../lib/sanitize.js';
 import { openSseStream } from '../../lib/sse.js';
 import { getBeagleSystemPrompt, getTeacherModePrompt } from '../../lib/prompts.js';
+import { resolvePromptReasoningEffort } from '../chat/prepare/autoEffort.js';
 import { composeChatTurnPrompt, resolveAssistantInstructions } from '../chat/prepare/prompts.js';
 import { resolveMemoryContext } from '../chat/prepare/context.js';
 import { enforceServerSystemBoundary } from '../chat/prepare/clientSystem.js';
@@ -98,6 +99,13 @@ router.post('/v1/chat/completions', requireAuth, chatLimiter, async (req, res, n
     // /chat and /chat/stream. Switching transport must not replace the prefix.
     const mode = req.body.mode === 'tutor' ? 'tutor' : 'chat';
     const context = splitPromptContext(Array.isArray(rawMessages) ? rawMessages : [], mode);
+    const explicitEffort =
+      reasoning_effort === 'none' || reasoning_effort === 'low' ||
+      reasoning_effort === 'medium' || reasoning_effort === 'high'
+        ? reasoning_effort : undefined;
+    /* Auto resolves to one stable, moderate level; explicit choices win. */
+    const effectiveEffort = explicitEffort ?? 'medium';
+
     /* the built-in provider identity
      * (prompts/beagle.md) must NOT be frozen into the shared session
      * snapshot. This session may later be served by the user's own BYOK
@@ -131,7 +139,7 @@ router.post('/v1/chat/completions', requireAuth, chatLimiter, async (req, res, n
       [promptPromise, memoryPromise, teacherPromise, assistantPromise, getBeagleSystemPrompt()],
     );
     const prompt = composeChatTurnPrompt(storedPrompt, context, {
-      reasoningEffort: reasoning_effort === 'high' ? 'high' : undefined,
+      reasoningEffort: resolvePromptReasoningEffort(provider.model, effectiveEffort),
       teacherPrompt,
       assistantPrompt,
       recall: [memoryBlock?.prompt],
@@ -225,7 +233,7 @@ router.post('/v1/chat/completions', requireAuth, chatLimiter, async (req, res, n
           signal: abortController.signal,
           /* forward reasoning flags so the upstream
              emits reasoning_content chunks. */
-          reasoning_effort,
+          reasoning_effort: effectiveEffort,
           response_speed: responseSpeed,
           extra_body: safeExtraBody,
           onPreferenceFallback: (detail) => {
@@ -338,7 +346,7 @@ router.post('/v1/chat/completions', requireAuth, chatLimiter, async (req, res, n
         maxTokens: max_tokens,
         temperature: temperature ?? 0.3,
         /* forward reasoning flags. */
-        reasoning_effort,
+        reasoning_effort: effectiveEffort,
         response_speed: responseSpeed,
         extra_body: safeExtraBody,
       });

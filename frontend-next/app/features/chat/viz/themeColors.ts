@@ -25,12 +25,14 @@ const FALLBACK = {
   muted: { light: '#5c5c5c', dark: '#b3b3b3' },
   line: { light: 'rgba(0, 0, 0, 0.12)', dark: 'rgba(255, 255, 255, 0.16)' },
   grid: { light: 'rgba(0, 0, 0, 0.05)', dark: 'rgba(255, 255, 255, 0.07)' },
-  primary: { light: '#1874cc', dark: '#60b5ff' },
-  secondary: { light: '#00a240', dark: '#04b84c' },
-  comparison: { light: '#8046d9', dark: '#ad7bf9' },
-  highlight: { light: '#e25507', dark: '#fb6a22' },
+  primary: { light: '#2f6fdb', dark: '#79b8ff' },
+  secondary: { light: '#0e8f6f', dark: '#4ec9a0' },
+  comparison: { light: '#6b5bd2', dark: '#b4a2f5' },
+  highlight: { light: '#b8730a', dark: '#f0b06a' },
   neutral: { light: '#8f8f8f', dark: '#8f8f8f' },
-  danger: { light: '#e02e2a', dark: '#fa423e' },
+  danger: { light: '#c94444', dark: '#f07c7c' },
+  axis: { light: '#9a9a9a', dark: '#777777' },
+  axisLabel: { light: '#666666', dark: '#a8a8a8' },
   link: { light: '#2563eb', dark: '#7cb7ff' },
 } satisfies Record<string, Fallback>;
 
@@ -78,6 +80,8 @@ export function chartPalette(dark: boolean): VizColors {
     baseline: readThemeColor('--default', pick(FALLBACK.neutral, dark)),
     success: readThemeColor('--sc-data-2', pick(FALLBACK.secondary, dark)),
     danger: readThemeColor('--sc-data-5', pick(FALLBACK.danger, dark)),
+    axis: readThemeColor('--sc-chart-axis', pick(FALLBACK.axis, dark)),
+    axisLabel: readThemeColor('--sc-chart-axis-label', pick(FALLBACK.axisLabel, dark)),
   };
 }
 

@@ -4,7 +4,7 @@ import { Typography } from '@heroui/react/typography';
 import { Table } from '@heroui/react/table';
 import { TextInput } from '../../../../ui/Fields';
 
-import { SegmentedControl } from '../../../../ui/ChoiceControls';
+import { SurfaceSegments } from '../SurfaceControls';
 
 import type { DemonstrationParameter } from '@socrates/core/demonstration';
 import { useEffect, useRef, useState } from 'react';
@@ -446,8 +446,11 @@ export default function ParameterScan({
     <div className="flex flex-col" style={{ gap: '0.75rem' }}>
       {can2d && (
         <div className={styles.scanHeader}>
-          <SegmentedControl
-            size="sm"
+          <SurfaceSegments
+            options={[
+              { value: '1d', label: t({ en: '1D curve', zh: '一维曲线' }) },
+              { value: '2d', label: t({ en: '2D heatmap', zh: '二维热力图' }) },
+            ]}
             value={mode}
             disabled={busy}
             aria-label={t({ en: 'Scan dimensions', zh: '扫描维度' })}
@@ -457,14 +460,7 @@ export default function ParameterScan({
                 setError('');
               }
             }}
-          >
-            <SegmentedControl.Option value="1d">
-              {t({ en: '1D curve', zh: '一维曲线' })}
-            </SegmentedControl.Option>
-            <SegmentedControl.Option value="2d">
-              {t({ en: '2D heatmap', zh: '二维热力图' })}
-            </SegmentedControl.Option>
-          </SegmentedControl>
+          />
         </div>
       )}
 

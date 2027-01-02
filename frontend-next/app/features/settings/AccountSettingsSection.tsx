@@ -414,7 +414,6 @@ export function AccountSettingsSection() {
             >
               <HeroButton
                 variant="danger-soft"
-                className={styles.toolbarAction}
                 aria-label={t(settingFields.deleteAccount.label)}
                 onPress={() => setDeleteOpen(true)}
               >

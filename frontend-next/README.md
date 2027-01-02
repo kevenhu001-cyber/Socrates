@@ -74,6 +74,25 @@ sources remain available after generation, figures and interactive results prese
 position, and rich surfaces use the existing state-preserving expansion behavior. Streaming should
 not steal scroll position from a reader who has moved into history.
 
+### Streaming prose and math
+
+[Claude’s Messages API](https://platform.claude.com/docs/en/build-with-claude/streaming)
+exposes text as SSE `text_delta` events inside content blocks. A delta is not a complete
+Markdown or LaTeX token. Anthropic’s [open-source assistant-ui quickstart](https://github.com/anthropics/anthropic-quickstarts/blob/main/managed-agents/assistant-ui/components/assistant-ui/markdown-text.tsx)
+uses `MarkdownTextPrimitive` with `defer` and `remark-gfm`, with no math plugin in that example.
+That is sample code, not the Claude web app; Anthropic’s [help article on equations](https://support.claude.com/en/articles/10366421-how-does-claude-handle-mathematical-equations-and-calculations)
+does not identify the app’s typesetting engine or buffering strategy.
+
+Socrates keeps the existing frame-paced prose stream. Each new block settles in once as it
+opens (`@starting-style`, so a block never restarts while it fills) and then streams at full
+opacity; a live turn rises in once and loaded history never animates.
+Incomplete display equations reserve a centered line from the opening fence. Inline
+math keeps a small placeholder once the text can be distinguished from a price. Completed
+formulas use the existing memoized KaTeX renderer. Short display equations stay centered,
+while equations wider than the reading column scroll from their start. These display-only
+choices do not change the stored text or transport. Composer docking and user-triggered
+controls retain their own motion.
+
 Use the theme's spacing, type, motion, and semantic color roles where they are reused. Honor
 reduced motion, forced colors, keyboard access, focus return, safe areas, text wrapping, zoom, and
 both English and Chinese copy. Visual tests should check behavior and relationships rather than
@@ -112,11 +131,6 @@ sandboxed frame that stays 320px below the viewport for 45s is parked: its
 and restored when it scrolls back (never while the tab is hidden or the frame
 is fullscreen).
 
-The OpenUI reader uses the same 53-component catalog and 59 custom functions
-advertised by the server. It renders calculators, sortable tables, step players,
-charts, form controls, SVG diagrams and simulation adapters. Remote photos and maps
-use the existing same-origin media endpoints and their authentication. MapLibre
-loads when a map is rendered and preserves the place list when tiles are unavailable.
 
 Structured chart and diagram templates use ECharts, Plotly, Mermaid, Three.js,
 native SVG or a sandboxed HTML frame. ECharts registers the chart families the app
@@ -140,7 +154,39 @@ Tool results use the turn's text offsets. They land between Markdown blocks, nev
 code fence, table or equation. Older tools without offsets remain before the answer. Source chips
 belong to paragraphs with server-verified quote ranges; a model's numeric markers never invent a
 link. The public reader receives those associations only for URLs already present in its shared
-web-search results, not private runtime or connector data.
+web-search results, not private runtime or connector data. Clicking, tapping or
+activating a verified citation by keyboard opens an excerpt preview; external
+navigation is a separate action. The reply’s Sources panel puts cited pages
+before other retrieved pages and shows excerpts only where a verified citation
+supplied one. Execution results are shown before the code; output can be copied
+without including code or diagnostics.
+
+The reply action row keeps Copy, a source count when available, and More.
+Feedback, sharing, reading aloud and regeneration live in More; stopping active
+speech stays directly reachable. Sent prompts keep Edit and More, with copy and
+share inside the menu. Icons are compact without enlarging the 44px touch targets.
+
+The transcript labels activity from the actual call state. Single actions can show a
+short public caption; groups name the batch and report failures, stopped calls, or
+missing results separately. Commands and execution output stay behind the step’s
+disclosure. Caption text is optional metadata, not an executable argument or a
+replacement for the result. The answer explains the result and any limitations,
+without repeating the activity log.
+
+Recovery offers one action per reply. Empty searches suggest changing keywords;
+explicit non-retryable tool failures do not get a one-click retry. A recovered read
+with the same arguments clears the reply-level warning, not the trace of the
+failed attempt. If a failed or interrupted reply may have changed external state,
+neither the recovery row nor
+Regenerate replays it. A retry of an interrupted reply with visible prose starts
+another version, leaving the partial reply and its sources accessible.
+
+Live tool rows show reported stages and group counts, not estimated percentages
+or uncommitted console output. Stop closes the local stream immediately and waits
+briefly for the durable interruption acknowledgement. If unconfirmed, the UI
+says so. Completed work remains visible and queued follow-ups stay paused until
+the reader explicitly resumes them. Active page reads also receive the turn’s
+abort signal.
 
 Public search tools are available to the model automatically when relevant.
 Connected apps with chat actions are discovered by the server's connector

@@ -28,10 +28,20 @@
   font-weight: 400;
 }
 
+::selection {
+  background: color-mix(in srgb, var(--foreground) 18%, transparent);
+  color: var(--foreground);
+}
+
 :root {
   --sc-font-cjk:
     'Noto Sans SC', 'Source Han Sans SC', 'PingFang SC', 'Noto Sans CJK SC',
     SimHei;
+  /* The measured reference work/system surfaces use platform UI type; prose
+     elsewhere keeps the product's Inter stack. */
+  --sc-work-font:
+    -apple-system-body, ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica,
+    'Apple Color Emoji', Arial, sans-serif, 'Segoe UI Emoji', 'Segoe UI Symbol';
   /* Reading measure shared by the transcript and composer (set by the
      reader's width preference) and the shell's fixed dimensions. */
   --sc-content-width: 48rem;
@@ -55,10 +65,28 @@
   --sc-z-boot: 190;
   --sc-z-overlays: 300;
   --sc-z-lightbox: 320;
+  /* Shared motion cadence for product-owned transitions. */
+  --sc-motion-fast: 150ms;
+  --sc-motion-base: 220ms;
+  --sc-motion-slow: 300ms;
+  /* Spring-family easing for interactive micro-motion: hover lifts, chips,
+     confirmations and small control transitions. The decelerating curves
+     above remain the owner for layout, route and content entrance motion. */
+  --sc-spring-soft: cubic-bezier(0.22, 1.25, 0.36, 1);
+  --sc-spring-snappy: cubic-bezier(0.34, 1.5, 0.64, 1);
+  --sc-spring-pop: cubic-bezier(0.5, 1.8, 0.5, 1);
+  --sc-motion-spring: 260ms;
   /* Entrance travel for content that rises into place. */
   --sc-enter-rise: 4px;
   --sc-enter-rise-lg: 8px;
   --sc-enter-scale: 0.985;
+  /* Shared composer geometry and morph motion (benchmark: conversation view). */
+  --sc-composer-radius: 26px;
+  --sc-composer-radius-card: 28px;
+  --sc-composer-morph-duration: 320ms;
+  --sc-composer-morph-ease: var(--ease-out-fluid);
+  --sc-composer-blur: blur(22px) saturate(115%);
+
   /* Shared keyframe names referenced from CSS modules (global() breaks lint). */
   --sc-anim-enter: sc-enter;
   --sc-anim-fade-in: sc-fade-in;
@@ -81,6 +109,7 @@
   --sc-media-download: rgb(0 0 0 / 55%);
   --sc-media-download-hover: rgb(0 0 0 / 75%);
   --sc-on-saturated: #fff;
+  --sc-send-accent: #2c67c5;
   --sc-mark-tile: #f4f4f5;
   /* Fullscreen presenter stage in the slide editor. */
   --sc-presenter-stage: #111;
@@ -114,27 +143,72 @@
 /* Secondary and tertiary ink for navigation and inactive controls. */
 :root[data-theme='light'] {
   --sc-text-secondary: #5d5d5d;
-  --sc-text-tertiary: #8f8f8f;
+  /* Keep informative tertiary ink at AA contrast on the paper canvas. */
+  --sc-text-tertiary: #737373;
   /* Sidebar row fills from the reference's alpha ramp. */
   --sc-row-fill: rgb(0 0 0 / 5%);
   --sc-row-fill-hover: rgb(0 0 0 / 8%);
+  /* Reference sidebar ink: oklab-emphasis at 80%. */
+  --sc-nav-ink: oklab(0.159065 0.00000723451 0.00000317395 / 0.8);
+  /* Ink for the particle sign-in scene; mirrors the scheme's foreground. */
+  --sc-scene-ink: 30 30 30;
+  /* Unified frosted composer surface across home, thread, edit and studio. */
+  --sc-composer-bg: var(--field-background);
+  --sc-composer-glass-bg: color-mix(in srgb, var(--field-background) 88%, transparent);
+  --sc-composer-sheen: linear-gradient(
+    160deg,
+    rgb(255 255 255 / 48%),
+    transparent 38%,
+    transparent 66%,
+    rgb(0 0 0 / 3%)
+  );
+  --sc-composer-edge:
+    inset 0 1px 0 rgb(255 255 255 / 64%),
+    inset 0 0 0 1px rgb(0 0 0 / 8%),
+    0 3px 14px rgb(0 0 0 / 5%);
+  --sc-composer-edge-focus:
+    inset 0 1px 0 rgb(255 255 255 / 70%),
+    inset 0 0 0 1px rgb(0 0 0 / 9%),
+    0 5px 18px rgb(0 0 0 / 7%);
 }
 
 :root[data-theme='dark'] {
   --sc-text-secondary: #cdcdcd;
   --sc-text-tertiary: #afafaf;
   --sc-row-fill: rgb(255 255 255 / 10%);
-  --sc-row-fill-hover: rgb(255 255 255 / 10%);
+  --sc-row-fill-hover: rgb(255 255 255 / 15%);
+  --sc-nav-ink: oklab(0.946099 0.0000428557 0.0000189543 / 0.8);
+  --sc-scene-ink: 236 238 242;
+  /* Dark frosted glass benchmarked to the mobile conversation screenshot. */
+  --sc-composer-bg: #1e1e20;
+  --sc-composer-glass-bg: rgb(30 30 32 / 84%);
+  --sc-composer-sheen: linear-gradient(
+    160deg,
+    rgb(255 255 255 / 9%),
+    transparent 38%,
+    transparent 72%,
+    rgb(255 255 255 / 4%)
+  );
+  --sc-composer-edge:
+    inset 0 1px 0 rgb(255 255 255 / 10%),
+    inset 0 0 0 1px rgb(255 255 255 / 5%),
+    0 5px 20px rgb(0 0 0 / 25%);
+  --sc-composer-edge-focus:
+    inset 0 1px 0 rgb(255 255 255 / 14%),
+    inset 0 0 0 1px rgb(255 255 255 / 8%),
+    0 7px 24px rgb(0 0 0 / 32%);
 }
 
 /* Data-viz series and syntax highlighting use scheme-specific colors. */
 :root[data-theme='light'] {
-  --sc-chart-primary: #1874cc;
-  --sc-data-2: var(--color-green-500);
-  --sc-data-3: var(--color-purple-500);
-  --sc-data-4: var(--color-orange-500);
-  --sc-data-5: var(--color-red-500);
-  --sc-data-6: var(--color-pink-500);
+  --sc-chart-primary: #2f6fdb;
+  --sc-chart-axis: #9a9a9a;
+  --sc-chart-axis-label: #666666;
+  --sc-data-2: #0e8f6f;
+  --sc-data-3: #6b5bd2;
+  --sc-data-4: #b8730a;
+  --sc-data-5: #c94444;
+  --sc-data-6: #b84a86;
   --sc-file-video-ink: #7d43cf;
   --sc-file-presentation-ink: #b94923;
   --sc-file-spreadsheet-ink: #147d51;
@@ -146,15 +220,18 @@
   --sc-code-attribute: #b8802b;
   --sc-code-name: #1f4e94;
   --sc-code-error: #ba2623;
+  --sc-work-focus-ring: #0169cc;
 }
 
 :root[data-theme='dark'] {
-  --sc-chart-primary: #60b5ff;
-  --sc-data-2: var(--color-green-400);
-  --sc-data-3: var(--color-purple-300);
-  --sc-data-4: var(--color-orange-400);
-  --sc-data-5: var(--color-red-400);
-  --sc-data-6: var(--color-pink-400);
+  --sc-chart-primary: #79b8ff;
+  --sc-chart-axis: #777777;
+  --sc-chart-axis-label: #a8a8a8;
+  --sc-data-2: #4ec9a0;
+  --sc-data-3: #b4a2f5;
+  --sc-data-4: #f0b06a;
+  --sc-data-5: #f07c7c;
+  --sc-data-6: #e58fbb;
   --sc-file-video-ink: #ad74ff;
   --sc-file-presentation-ink: #ef9269;
   --sc-file-spreadsheet-ink: #5fd5a7;
@@ -166,6 +243,7 @@
   --sc-code-attribute: #f9dc78;
   --sc-code-name: #63a8f8;
   --sc-code-error: #ff8583;
+  --sc-work-focus-ring: #0285ff;
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
@@ -204,7 +282,23 @@
   }
 }
 
-/* Only mode changes use this choreography. Theme changes retain the root fade. */
+/* One expand/collapse rhythm for every HeroUI disclosure (learning answers,
+   mind-map history, queued prompts): the measured height keeps React Aria's
+   behaviour, while the spatial ease matches the app's other panels. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .disclosure__content {
+    transition:
+      height 240ms var(--ease-out-fluid),
+      opacity 200ms var(--ease-out-fluid);
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .disclosure__content {
+    transition: none;
+  }
+}
+
+/* Chat and composer changes use named elements; theme changes retain the root fade. */
 html[data-chat-motion]::view-transition {
   pointer-events: none;
 }
@@ -217,6 +311,12 @@ html[data-chat-motion]::view-transition-new(*) {
   animation-duration: 200ms;
   animation-timing-function: var(--ease-out);
 }
+html[data-chat-motion='layout-expand']::view-transition-group(*) {
+  animation-duration: 300ms;
+}
+html[data-chat-motion='layout-collapse']::view-transition-group(*) {
+  animation-duration: 240ms;
+}
 html[data-chat-motion]::view-transition-old(chat-history),
 html[data-chat-motion]::view-transition-new(chat-history),
 html[data-chat-motion]::view-transition-old(chat-input),
@@ -224,15 +324,22 @@ html[data-chat-motion]::view-transition-new(chat-input) {
   object-fit: none;
   object-position: top left;
 }
-html[data-chat-motion]::view-transition-old(chat-greeting),
-html[data-chat-motion]::view-transition-old(chat-learning),
-html[data-chat-motion]::view-transition-old(chat-directory) {
-  animation: mode-leave 150ms var(--ease-out) both;
+/* Only the groups move. Use one crisp snapshot for the text and controls. */
+html[data-chat-motion^='layout']::view-transition-old(*),
+html[data-chat-motion]::view-transition-old(chat-greeting) {
+  display: none;
 }
-html[data-chat-motion]::view-transition-new(chat-greeting),
-html[data-chat-motion]::view-transition-new(chat-learning),
-html[data-chat-motion]::view-transition-new(chat-directory) {
-  animation: mode-enter 200ms var(--ease-out) 35ms
+html[data-chat-motion^='layout']::view-transition-new(*),
+html[data-chat-motion]::view-transition-new(chat-greeting) {
+  animation: none;
+}
+html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-old(chat-learning),
+html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-old(chat-directory) {
+  animation: mode-leave 160ms var(--ease-out-fluid) both;
+}
+html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-new(chat-learning),
+html[data-chat-motion]:not([data-chat-motion^='layout'])::view-transition-new(chat-directory) {
+  animation: mode-enter 220ms var(--ease-out-fluid) 20ms
     both;
 }
 @keyframes mode-enter {
@@ -248,6 +355,17 @@ html[data-chat-motion]::view-transition-new(chat-directory) {
   }
 }
 
+/* A chat title morphs from its sidebar row into the thread heading. The
+   group box travels between the two positions; the text itself crossfades. */
+::view-transition-group(session-title) {
+  animation-duration: var(--sc-motion-spring);
+  animation-timing-function: var(--sc-spring-soft);
+}
+::view-transition-old(session-title),
+::view-transition-new(session-title) {
+  animation-duration: var(--sc-motion-base);
+  animation-timing-function: var(--ease-out);
+}
 /* Route changes animate the main stage while the surrounding shell stays
    still. Theme switches fade the whole surface, and chat-mode switches let
    the named elements inside the stage own the motion. */
@@ -271,7 +389,7 @@ html:not([data-chat-motion])::view-transition {
   animation: none;
 }
 ::view-transition-new(route-stage) {
-  animation: sc-view-rise-in 220ms var(--ease-out-quart) both;
+  animation: sc-view-rise-in 220ms var(--ease-out-fluid) both;
 }
 /* Settings brings its own rail, so its stage only fades. */
 html:has([data-settings-stage])::view-transition-new(route-stage) {

@@ -10,6 +10,7 @@ import { useAccount } from '../auth/session';
 import type { TopicConcept } from './learningTopics';
 import { RichText } from '../chat/RichText';
 import { ChatIcon } from '../../ui/icons';
+import { ButtonLink } from '../../ui/Button';
 import styles from './topicMindMap.module.css';
 
 export type TopicMindMapNode = {
@@ -153,24 +154,24 @@ function ConceptBranch({
 export function TopicMindMap({
   title,
   nodes,
+  selectedName,
+  onSelect,
   onPractice,
   onEvidence,
 }: Readonly<{
   title: string;
   nodes: TopicMindMapNode[];
+  selectedName: string | null;
+  onSelect: (name: string) => void;
   onPractice: (node: TopicMindMapNode) => void;
   onEvidence: (node: TopicMindMapNode, button: HTMLButtonElement) => void;
 }>) {
   const t = useLanguage();
-  const [selectedName, setSelectedName] = useState<string | null>(null);
   const mapKey = `${title}\u0000${nodes.map((node) => node.nodeName ?? '').join('\u0001')}`;
-  useEffect(() => {
-    setSelectedName(null);
-  }, [mapKey]);
   const selected =
-    nodes.find((node) => (node.nodeName ?? '') === (selectedName ?? '')) ?? nodes[0] ?? null;
+    nodes.find((node) => (node.nodeName ?? '') === selectedName) ?? nodes[0] ?? null;
   const selectedLabel = selected?.nodeName || t({ en: 'Untitled concept', zh: '未命名知识点' });
-  const selectedKey = (selected?.nodeName ?? '').trim().toLocaleLowerCase();
+  const selectedKey = nodeKey(selected?.nodeName);
   const confidenceText =
     selected && selected.confidenceScore > 0
       ? t({
@@ -187,8 +188,7 @@ export function TopicMindMap({
         source.links
           .filter(
             (link) =>
-              (source.nodeName ?? '').trim().toLocaleLowerCase() === selectedKey ||
-              link.target.trim().toLocaleLowerCase() === selectedKey,
+              nodeKey(source.nodeName) === selectedKey || nodeKey(link.target) === selectedKey,
           )
           .map((link) => ({ source: source.nodeName || '', ...link })),
       )
@@ -217,26 +217,30 @@ export function TopicMindMap({
   );
   const left = nodes.filter((_, index) => index % 2 === 0);
   const right = nodes.filter((_, index) => index % 2 === 1);
-  const mastered = nodes.filter((node) => node.status === 'internalized').length;
-  const mapRef = useRef<HTMLFieldSetElement | null>(null);
+  const mapRef = useRef<HTMLDivElement | null>(null);
+  const connectorsRef = useRef<SVGSVGElement | null>(null);
   const centerRef = useRef<HTMLDivElement | null>(null);
-  const branchRefs = useRef(new Map<string, HTMLButtonElement>());
-  const [connectors, setConnectors] = useState<string[]>([]);
+  const branchRefs = useRef(
+    new Map<string, { element: HTMLButtonElement; side: 'left' | 'right' }>(),
+  );
+  const [connectors, setConnectors] = useState<Array<{ key: string; path: string }>>([]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     let frame = 0;
+    let active = true;
     const update = () => {
+      if (!active) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const center = centerRef.current;
-        if (!center) return;
-        const mapRect = map.getBoundingClientRect();
+        if (!center?.offsetWidth) return;
+        const mapRect = connectorsRef.current?.getBoundingClientRect();
+        if (!mapRect) return;
         const centerRect = center.getBoundingClientRect();
-        const next: string[] = [];
-        for (const [key, element] of branchRefs.current) {
-          const side = key.startsWith('left:') ? 'left' : 'right';
+        const next: typeof connectors = [];
+        for (const [key, { element, side }] of branchRefs.current) {
           const rect = element.getBoundingClientRect();
           const startX = (side === 'left' ? centerRect.left : centerRect.right) - mapRect.left;
           const centerY = centerRect.top + centerRect.height / 2 - mapRect.top;
@@ -250,9 +254,10 @@ export function TopicMindMap({
           const delta = endX - startX;
           const controlOne = startX + delta * 0.58;
           const controlTwo = endX - delta * 0.58;
-          next.push(
-            `M ${startX} ${startY} C ${controlOne} ${startY}, ${controlTwo} ${endY}, ${endX} ${endY}`,
-          );
+          next.push({
+            key,
+            path: `M ${startX} ${startY} C ${controlOne} ${startY}, ${controlTwo} ${endY}, ${endX} ${endY}`,
+          });
         }
         setConnectors(next);
       });
@@ -261,10 +266,11 @@ export function TopicMindMap({
     const observer = new ResizeObserver(update);
     observer.observe(map);
     if (centerRef.current) observer.observe(centerRef.current);
-    for (const element of branchRefs.current.values()) observer.observe(element);
+    for (const { element } of branchRefs.current.values()) observer.observe(element);
     window.addEventListener('resize', update);
     void document.fonts?.ready.then(update);
     return () => {
+      active = false;
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener('resize', update);
@@ -272,19 +278,18 @@ export function TopicMindMap({
   }, [mapKey]);
 
   const renderBranch = (node: TopicMindMapNode, side: 'left' | 'right') => {
-    const isSelected = node === selected;
-    const key = `${side}:${nodeKey(node.nodeName)}`;
+    const key = nodeKey(node.nodeName);
     return (
       <ConceptBranch
         key={key}
         node={node}
         branchRef={(element) => {
-          if (element) branchRefs.current.set(key, element);
+          if (element) branchRefs.current.set(key, { element, side });
           else branchRefs.current.delete(key);
         }}
-        selected={isSelected}
-        related={relatedKeys.has(nodeKey(node.nodeName))}
-        onSelect={() => setSelectedName(node.nodeName ?? '')}
+        selected={node === selected}
+        related={relatedKeys.has(key)}
+        onSelect={() => onSelect(node.nodeName ?? '')}
       />
     );
   };
@@ -292,17 +297,23 @@ export function TopicMindMap({
   return (
     <div className={styles.root}>
       <div className={styles.board}>
-        <fieldset
+        <div
           ref={mapRef}
           className={styles.map}
+          role="group"
           aria-label={t({
             en: `Mind map for ${title}`,
             zh: `「${title}」主题思维导图`,
           })}
         >
-          <svg className={styles.connectors} aria-hidden="true">
-            {connectors.map((path, index) => (
-              <path key={`${index}:${path}`} pathLength={1} d={path} />
+          <svg ref={connectorsRef} className={styles.connectors} aria-hidden="true">
+            {connectors.map(({ key, path }) => (
+              <path
+                key={key}
+                pathLength={1}
+                d={path}
+                data-selected={key === selectedKey || undefined}
+              />
             ))}
           </svg>
           {left.length > 0 && (
@@ -315,12 +326,6 @@ export function TopicMindMap({
               <span className={styles.topicTitle}>
                 <RichText inline text={title} />
               </span>
-              <span className={styles.topicMeta}>
-                {t({
-                  en: `${mastered}/${nodes.length} mastered`,
-                  zh: `${mastered}/${nodes.length} 已掌握`,
-                })}
-              </span>
             </div>
           </div>
           {right.length > 0 && (
@@ -328,7 +333,7 @@ export function TopicMindMap({
               {right.map((node) => renderBranch(node, 'right'))}
             </div>
           )}
-        </fieldset>
+        </div>
 
         {selected && (
           <div
@@ -337,11 +342,11 @@ export function TopicMindMap({
             aria-live="polite"
           >
             <div className={styles.detailHead}>
-              <span className={styles.statusDot} data-status={selected.status} aria-hidden="true" />
               <h3 className={styles.detailTitle}>
                 <RichText inline text={selectedLabel} />
               </h3>
               <span className={styles.detailMeta}>
+                <span className={styles.statusDot} data-status={selected.status} aria-hidden="true" />
                 {statusLabel(selected.status, t)}
                 {confidenceText ? ` · ${confidenceText}` : ''}
               </span>
@@ -392,7 +397,11 @@ export function TopicMindMap({
                         title={
                           other ? t({ en: 'Show this concept', zh: '查看这个知识点' }) : undefined
                         }
-                        onClick={() => other && setSelectedName(other.nodeName ?? '')}
+                        onClick={() => {
+                          if (!other) return;
+                          onSelect(other.nodeName ?? '');
+                          branchRefs.current.get(otherKey)?.element.focus();
+                        }}
                       >
                         <span className={styles.relationHead}>
                           <RichText inline text={relation.source} />
@@ -418,7 +427,6 @@ export function TopicMindMap({
             <div className={styles.detailActions}>
               <HeroButton
                 variant="secondary"
-                size="sm"
                 className={styles.detailAction}
                 onPress={() => onPractice(selected)}
               >
@@ -427,7 +435,6 @@ export function TopicMindMap({
               {selected.evidenceMessageId && selected.sessionId && (
                 <HeroButton
                   className={styles.detailAction}
-                  size="sm"
                   variant="ghost"
                   aria-haspopup="dialog"
                   onClick={(event) => {
@@ -439,13 +446,15 @@ export function TopicMindMap({
                 </HeroButton>
               )}
               {selected.sessionId && (
-                <Link
-                  className={styles.detailLink}
+                <ButtonLink
+                  as={Link}
+                  variant="ghost"
+                  className={styles.detailAction}
                   to={`/chat/${encodeURIComponent(selected.sessionId)}`}
                 >
                   <ChatIcon size={15} aria-hidden="true" />
                   {t({ en: 'Source chat', zh: '原对话' })}
-                </Link>
+                </ButtonLink>
               )}
             </div>
           </div>

@@ -1,0 +1,362 @@
+{
+ "url": "/chat/local-stub-rlc",
+ "title": null,
+ "headerRight": [
+  {
+   "tag": "BUTTON",
+   "text": "",
+   "aria": "Open workspace",
+   "rect": {
+    "x": 1312,
+    "y": 8,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "borderRadius": "9999px",
+    "padding": "0px",
+    "gap": "6px",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "color": "rgb(237, 237, 237)",
+    "height": "36px",
+    "width": "36px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   },
+   "svg": {
+    "rect": {
+     "x": 1320,
+     "y": 16,
+     "w": 20,
+     "h": 20
+    },
+    "vb": "0 0 16 16",
+    "color": "rgb(237, 237, 237)",
+    "pathFill": "rgb(237, 237, 237)",
+    "pathStroke": "none",
+    "pathSw": "1px"
+   }
+  },
+  {
+   "tag": "BUTTON",
+   "text": "",
+   "aria": "Find in conversation (Ctrl+F)",
+   "rect": {
+    "x": 1352,
+    "y": 8,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "borderRadius": "9999px",
+    "padding": "0px",
+    "gap": "6px",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "color": "rgb(237, 237, 237)",
+    "height": "36px",
+    "width": "36px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   },
+   "svg": {
+    "rect": {
+     "x": 1360,
+     "y": 16,
+     "w": 20,
+     "h": 20
+    },
+    "vb": "0 0 20 20",
+    "color": "rgb(237, 237, 237)",
+    "pathFill": "rgb(237, 237, 237)",
+    "pathStroke": "none",
+    "pathSw": "1px"
+   }
+  },
+  {
+   "tag": "BUTTON",
+   "text": "",
+   "aria": "Share this conversation",
+   "rect": {
+    "x": 1392,
+    "y": 8,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "borderRadius": "9999px",
+    "padding": "0px",
+    "gap": "6px",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "color": "rgb(237, 237, 237)",
+    "height": "36px",
+    "width": "36px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   },
+   "svg": {
+    "rect": {
+     "x": 1400,
+     "y": 16,
+     "w": 20,
+     "h": 20
+    },
+    "vb": "0 0 20 20",
+    "color": "rgb(237, 237, 237)",
+    "pathFill": "rgb(237, 237, 237)",
+    "pathStroke": "none",
+    "pathSw": "1px"
+   }
+  },
+  {
+   "tag": "BUTTON",
+   "text": "",
+   "aria": "Close canvas",
+   "rect": {
+    "x": 1515,
+    "y": 8,
+    "w": 32,
+    "h": 32
+   },
+   "style": {
+    "borderRadius": "24px",
+    "padding": "0px",
+    "gap": "8px",
+    "fontSize": "14px",
+    "fontWeight": "500",
+    "color": "rgb(255, 255, 255)",
+    "height": "32px",
+    "width": "32px",
+    "backgroundColor": "rgba(0, 0, 0, 0)"
+   },
+   "svg": {
+    "rect": {
+     "x": 1523,
+     "y": 16,
+     "w": 16,
+     "h": 16
+    },
+    "vb": "0 0 16 16",
+    "color": "rgb(255, 255, 255)",
+    "pathFill": "rgb(255, 255, 255)",
+    "pathStroke": "none",
+    "pathSw": "1px"
+   }
+  }
+ ],
+ "bubbles": [
+  {
+   "tag": "DIV",
+   "cls": "_MYO2wC_userMessage",
+   "rect": {
+    "x": 871,
+    "y": 84,
+    "w": 363,
+    "h": 44
+   },
+   "style": {
+    "backgroundColor": "rgb(23, 62, 118)",
+    "borderRadius": "16px",
+    "padding": "10px 16px",
+    "color": "rgb(246, 250, 254)",
+    "fontSize": "16px",
+    "lineHeight": "24px"
+   }
+  },
+  {
+   "tag": "OUTPUT",
+   "cls": "_MYO2wC_toolPending",
+   "rect": {
+    "x": 466,
+    "y": 188,
+    "w": 768,
+    "h": 336
+   },
+   "style": {
+    "backgroundColor": "rgb(65, 65, 65)",
+    "borderRadius": "12px",
+    "padding": "0px",
+    "color": "rgb(237, 237, 237)",
+    "fontSize": "16px",
+    "lineHeight": "26px"
+   }
+  },
+  {
+   "tag": "FORM",
+   "cls": "_MYO2wC_composer",
+   "rect": {
+    "x": 466,
+    "y": 824,
+    "w": 768,
+    "h": 52
+   },
+   "style": {
+    "backgroundColor": "rgb(27, 27, 27)",
+    "borderRadius": "26px",
+    "padding": "8px",
+    "color": "rgb(237, 237, 237)",
+    "fontSize": "16px",
+    "lineHeight": "24px"
+   }
+  },
+  {
+   "tag": "BUTTON",
+   "cls": "button button--icon-only button--md button--primar",
+   "rect": {
+    "x": 1190,
+    "y": 832,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "backgroundColor": "rgb(44, 103, 197)",
+    "borderRadius": "999px",
+    "padding": "2px",
+    "color": "rgb(255, 255, 255)",
+    "fontSize": "14px",
+    "lineHeight": "20px"
+   }
+  },
+  {
+   "tag": "BUTTON",
+   "cls": "button button--sm button--primary",
+   "rect": {
+    "x": 1332,
+    "y": 594,
+    "w": 125,
+    "h": 32
+   },
+   "style": {
+    "backgroundColor": "rgb(237, 237, 237)",
+    "borderRadius": "24px",
+    "padding": "0px 12px",
+    "color": "rgb(0, 0, 0)",
+    "fontSize": "14px",
+    "lineHeight": "20px"
+   }
+  },
+  {
+   "tag": "SPAN",
+   "cls": "skeleton skeleton--shimmer scSkeletonLine",
+   "rect": {
+    "x": 911.5,
+    "y": 108,
+    "w": 322.5,
+    "h": 41.6
+   },
+   "style": {
+    "backgroundColor": "oklab(0.375297 0.0000170767 0.00000751019 / 0.7)",
+    "borderRadius": "999px",
+    "padding": "0px",
+    "color": "rgb(237, 237, 237)",
+    "fontSize": "16px",
+    "lineHeight": "24px"
+   }
+  },
+  {
+   "tag": "SPAN",
+   "cls": "skeleton skeleton--shimmer scSkeletonLine",
+   "rect": {
+    "x": 911.5,
+    "y": 320.8,
+    "w": 322.5,
+    "h": 41.6
+   },
+   "style": {
+    "backgroundColor": "oklab(0.375297 0.0000170767 0.00000751019 / 0.7)",
+    "borderRadius": "999px",
+    "padding": "0px",
+    "color": "rgb(237, 237, 237)",
+    "fontSize": "16px",
+    "lineHeight": "24px"
+   }
+  }
+ ],
+ "msgs": [
+  {
+   "cls": "_MYO2wC_message",
+   "rect": {
+    "x": 466,
+    "y": 84,
+    "w": 768,
+    "h": 80
+   },
+   "fs": "16px"
+  },
+  {
+   "cls": "_MYO2wC_userMessage",
+   "rect": {
+    "x": 871,
+    "y": 84,
+    "w": 363,
+    "h": 44
+   },
+   "fs": "16px"
+  },
+  {
+   "cls": "_MYO2wC_message",
+   "rect": {
+    "x": 466,
+    "y": 164,
+    "w": 768,
+    "h": 472
+   },
+   "fs": "16px"
+  },
+  {
+   "cls": "_MYO2wC_assistantMessage",
+   "rect": {
+    "x": 466,
+    "y": 188,
+    "w": 768,
+    "h": 404
+   },
+   "fs": "16px"
+  }
+ ],
+ "scrollBtn": {
+  "aria": "Scroll to bottom",
+  "rect": {
+   "x": 834,
+   "y": 768,
+   "w": 32,
+   "h": 32
+  },
+  "style": {
+   "borderRadius": "9999px",
+   "width": "32px",
+   "height": "32px",
+   "backgroundColor": "rgba(0, 0, 0, 0)",
+   "border": "0px solid rgba(255, 255, 255, 0.15)",
+   "boxShadow": "none"
+  },
+  "svg": {
+   "rect": {
+    "x": 842,
+    "y": 776,
+    "w": 16,
+    "h": 16
+   },
+   "vb": "0 0 20 20",
+   "color": "rgb(205, 205, 205)",
+   "pathFill": "rgb(205, 205, 205)",
+   "pathStroke": "none",
+   "pathSw": "1px"
+  }
+ },
+ "composer": {
+  "rect": {
+   "x": 466,
+   "y": 824,
+   "w": 768,
+   "h": 52
+  },
+  "style": {
+   "backgroundColor": "rgb(27, 27, 27)",
+   "borderRadius": "26px",
+   "padding": "8px",
+   "border": "0px none rgb(237, 237, 237)",
+   "boxShadow": "rgba(255, 255, 255, 0.2) 0px 0px 1px 0px inset"
+  }
+ },
+ "text": "Skip to content\nSocrates\nNew chat\nLearning\nLibrary\nPlugins\nMore\nProjects\nNo projects\nRecents\n品质因数与带宽\nUnderstanding derivatives\nHigher-order thinking about limits\nLD\nLocal Dev\nPro\nUpgrade\nWe respect your privacy\n\nWe use strictly necessary cookies to keep Socrates working. Optional cookies, such as analytics cookies, are used only with your permission. Learn more in our Privacy policy and Terms of s"
+}

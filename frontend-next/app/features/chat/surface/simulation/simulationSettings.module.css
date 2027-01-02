@@ -1,18 +1,3 @@
-.inputGroup {
-  max-inline-size: 100%;
-  min-inline-size: 0;
-}
-
-.numberInput {
-  inline-size: 8.5rem;
-  max-inline-size: 100%;
-}
-
-.numberInput input {
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-}
-
 .settings {
   border-block-start: 1px solid var(--border);
 }
@@ -26,7 +11,7 @@
 
 .stats dt {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .stats dd {
@@ -42,7 +27,6 @@
 }
 
 @media (pointer: coarse) {
-  .numberInput input,
   .settings :is(summary, select) {
     min-block-size: var(--sc-control-touch);
   }

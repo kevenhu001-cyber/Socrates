@@ -11,6 +11,7 @@ import { ButtonLink } from '../../ui/Button';
 import { DownloadIcon, LibraryIcon, PluginsIcon } from '../../ui/icons';
 import { Link } from 'react-router';
 import { api } from '../../lib/api';
+import styles from './settings.module.css';
 import { useLanguage } from '../../lib/language';
 import { QueryBoundary, SettingsSection } from './SettingsShared';
 import { useAccountQuery } from './settings.queries';
@@ -102,7 +103,7 @@ export function DataSettingsSection() {
                   void exportData();
                 }}
               >
-                <div className="flex flex-col" style={{ gap: '1rem' }}>
+                <div className={styles.formCard}>
                   <PasswordInput
                     variant="filled"
                     label={t({ en: 'Current password', zh: '当前密码' })}

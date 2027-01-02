@@ -1,0 +1,434 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Orbiter";
+  src: url("./fonts/orbiter.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: block;
+  unicode-range: U+0000-00FF;
+}
+/* 西文标点单独成族，避免中文里的省略号和引号被西文字形抢走 */
+@font-face {
+  font-family: "OrbiterP";
+  src: url("./fonts/orbiter.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: block;
+  unicode-range: U+2000-206F;
+}
+@font-face {
+  font-family: "Glow";
+  src: url("./fonts/glow-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+/* 首屏标题的衬线：西文走 Newsreader 斜体的字面，不声明 italic，
+   中文不触发合成斜体；中文走思源宋体，只在内容子集内命中 */
+@font-face {
+  font-family: "Editorial";
+  src: url("./fonts/newsreader-italic.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+2000-206F, U+FB00-FB04;
+}
+@font-face {
+  font-family: "Editorial";
+  src: url("./fonts/notoserifsc.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+3000-303F, U+3400-9FFF, U+FF00-FFEF, U+2018-201D, U+2026;
+}
+
+/* 固定章节的版式同时取决于宽度和比例：竖着的平板用竖屏版式 */
+@custom-variant wide (@media (min-width: 768px) and (min-aspect-ratio: 4/5));
+@custom-variant tall {
+  @media (max-width: 767.98px), (max-aspect-ratio: 4/5) {
+    @slot;
+  }
+}
+
+@theme {
+  --font-sans: "Orbiter", "Glow", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --font-display: "Editorial", "Glow", "PingFang SC", "Microsoft YaHei", serif;
+  --color-ink: #060606;
+  --color-moon: #eceeee;
+}
+
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --gut: clamp(20px, 2.8vw, 48px);
+  --hero: min(9.4vw, 18.5svh);
+}
+:lang(en) {
+  --hero: min(8.4vw, 16.5svh);
+  font-family: "Orbiter", "OrbiterP", "Glow", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+@media (max-width: 767.98px), (max-aspect-ratio: 4/5) {
+  :root {
+    --hero: min(18.5vw, 8.8svh);
+  }
+  :lang(en) {
+    --hero: min(16vw, 7.4svh);
+  }
+}
+
+html {
+  background: var(--color-ink);
+  color: var(--color-moon);
+  font-family: var(--font-sans);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-size-adjust: 100%;
+  /* 1440 以下保持 16px，超宽屏上正文随视口放大 */
+  font-size: clamp(100%, 68.75% + 0.35vw, 137.5%);
+}
+body {
+  overflow-x: clip;
+}
+::selection {
+  background: var(--color-moon);
+  color: var(--color-ink);
+}
+p,
+dd {
+  text-wrap: pretty;
+}
+button,
+a,
+[role="button"] {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid #68b7f0;
+  outline-offset: 5px;
+  border-radius: 4px;
+}
+button.rounded-full:focus-visible {
+  border-radius: 999px;
+}
+/* 访客输入的字不在子集里，统一交给系统字体 */
+input,
+textarea {
+  font-family: "Orbiter", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+}
+input:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
+.gut {
+  padding-inline: var(--gut);
+}
+.skip {
+  position: fixed;
+  left: 16px;
+  top: -80px;
+  z-index: 100;
+  padding: 12px 18px;
+  background: var(--color-moon);
+  color: var(--color-ink);
+}
+.skip:focus {
+  top: 16px;
+}
+
+/* —— 字阶 —— */
+.t-hero {
+  font-size: var(--hero);
+  line-height: 1.07;
+  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  font-weight: 340;
+}
+/* :lang(en) 会给每个元素直指定 sans 字族，压过 h1 的继承，
+   hero 内的行/词 span 显式取回父级字族 */
+.t-hero .line,
+.t-hero .unit {
+  font-family: inherit;
+}
+.t-big {
+  /* 小屏上保证「颜色只出现在交界处。」十个字排在一行 */
+  font-size: clamp(min(38px, 8.5vw), 7vw, 124px);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+}
+.t-title {
+  font-size: clamp(34px, 4.6vw, 82px);
+  line-height: 1.17;
+  letter-spacing: -0.02em;
+}
+.t-ask {
+  font-size: clamp(25px, 3vw, 50px);
+  line-height: 1.28;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.t-question {
+  font-size: clamp(28px, 4vw, 70px);
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.t-row {
+  font-size: clamp(22px, 2.35vw, 38px);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+:lang(en) .t-hero {
+  line-height: 1.02;
+  letter-spacing: -0.018em;
+}
+:lang(en) .t-big {
+  font-size: clamp(36px, 6.2vw, 112px);
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+}
+:lang(en) .t-title {
+  font-size: clamp(32px, 4.3vw, 76px);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+:lang(en) .t-ask {
+  line-height: 1.16;
+  letter-spacing: -0.028em;
+}
+:lang(en) .t-question {
+  font-size: clamp(27px, 3.7vw, 64px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+:lang(en) .t-row {
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+}
+
+/* 中文大字只在标点处换行，避免把一个词拆成两半 */
+:lang(zh) .t-ask,
+:lang(zh) .t-question,
+:lang(zh) .t-row {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* —— 进场 —— */
+.line {
+  display: block;
+  overflow: clip;
+  padding-block: 0.08em 0.2em;
+  margin-block: -0.08em -0.2em;
+}
+.unit {
+  display: inline-block;
+  opacity: 0;
+  transform: translate3d(0, 128%, 0) rotate(7deg);
+  transform-origin: 0 100%;
+  transition:
+    transform 1.2s var(--ease-out),
+    opacity 0.35s ease;
+  transition-delay: calc(var(--d, 0ms) + var(--i) * 30ms);
+}
+.unit.word {
+  margin-right: 0.24em;
+}
+.unit.word:last-of-type {
+  margin-right: 0;
+}
+.in .unit {
+  opacity: 1;
+  transform: none;
+}
+.fade {
+  opacity: 0;
+  transition: opacity 1.1s ease;
+  transition-delay: var(--d, 0ms);
+}
+.fade.in {
+  opacity: 1;
+}
+.rise {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition:
+    opacity 1s ease,
+    transform 1.2s var(--ease-out);
+  transition-delay: var(--d, 0ms);
+}
+.rise.in {
+  opacity: 1;
+  transform: none;
+}
+.chrome-in {
+  opacity: 0;
+  transition:
+    opacity 1.2s ease 0.5s,
+    transform 0.8s var(--ease-out);
+}
+.is-in .chrome-in {
+  opacity: 1;
+}
+.chrome-in.away:not(:focus-within) {
+  transform: translate3d(0, -100%, 0);
+}
+.swap {
+  animation: swap 0.8s var(--ease-out) both;
+}
+@keyframes swap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+}
+
+/* —— 链接与按钮 —— */
+.link {
+  background: linear-gradient(currentColor, currentColor) 100% 100% / 0 1px no-repeat;
+  padding-bottom: 2px;
+  transition: background-size 0.6s var(--ease-out);
+}
+.link:hover,
+.group:hover .link {
+  background-position: 0 100%;
+  background-size: 100% 1px;
+}
+.hit {
+  position: relative;
+}
+.hit::after {
+  content: "";
+  position: absolute;
+  inset: -12px -8px;
+}
+.reply {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 9px 0;
+  text-align: left;
+  font-size: clamp(18px, 1.4vw, 30px);
+  line-height: 1.5;
+}
+.reply-dot {
+  position: relative;
+  top: 1px;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border: 1px solid currentColor;
+  border-radius: 99px;
+  transition:
+    background-color 0.3s,
+    transform 0.6s var(--ease-out);
+}
+.reply:hover .reply-dot,
+.reply:focus-visible .reply-dot {
+  background: currentColor;
+  transform: scale(1.35);
+}
+.link-fill {
+  transition: transform 0.6s var(--ease-out);
+}
+.reply:hover .link-fill {
+  transform: translate3d(8px, 0, 0);
+}
+.nudge {
+  animation: nudge 2.4s var(--ease-out) infinite;
+}
+@keyframes nudge {
+  0%,
+  45% {
+    transform: rotate(90deg) translateX(-3px);
+  }
+  75%,
+  100% {
+    transform: rotate(90deg) translateX(3px);
+  }
+}
+.sway {
+  animation: sway 2.6s ease-in-out infinite;
+}
+@keyframes sway {
+  50% {
+    transform: translateX(10px);
+  }
+}
+@media (hover: none) {
+  .hoverable {
+    display: none;
+  }
+}
+
+/* —— 几何图形 —— */
+.draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.figure.on .draw {
+  animation: draw 1.5s var(--ease-out);
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.ripple {
+  transform-origin: 100px 100px;
+  opacity: 0;
+}
+.figure.on .ripple {
+  animation: ripple 2.6s ease-out infinite;
+}
+@keyframes ripple {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(11);
+    opacity: 0;
+  }
+}
+
+/* —— 从点展开的提问页 —— */
+.iris {
+  clip-path: circle(var(--r, 0px) at var(--x, 50%) var(--y, 50%));
+  transition: clip-path 0.85s cubic-bezier(0.7, 0, 0.2, 1);
+}
+.iris.on {
+  clip-path: circle(150vmax at var(--x, 50%) var(--y, 50%));
+  transition-duration: 1.1s;
+}
+.iris > * {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0);
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease;
+}
+.iris.on > * {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.8s ease 0.45s,
+    transform 1s var(--ease-out) 0.45s;
+}
+
+/* 没有 WebGL2 时，白昼仍然是白的 */
+.no-gl .day {
+  background: var(--color-moon);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}

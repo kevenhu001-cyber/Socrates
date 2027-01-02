@@ -9,7 +9,7 @@ export const DEFAULT_MAX_TOKENS = Math.max(
 );
 
 export type TurnCompatibility = Set<
-  'stream_options' | 'temperature' | 'service_tier' | 'auto_choice'
+  'stream_options' | 'temperature' | 'service_tier' | 'auto_choice' | 'reasoning'
 >;
 
 export interface ChatCompletionRequestOptions {

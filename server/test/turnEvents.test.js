@@ -4,6 +4,8 @@ import { createIntelligentUiNodeStream } from '../src/services/intelligentUiStre
 import { createTurnEventController } from '../src/services/turnEvents.js';
 import { INTELLIGENT_UI_TOOL } from '../src/services/intelligentUi.js';
 import { repairToolArguments } from '../src/services/tools/toolCallSafety.js';
+import { executePatchIntelligentUi } from '../src/routes/chat/pipeline/executors/turnRuntime.js';
+import { createToolTurnPolicy } from '../src/services/tools/toolTurnPolicy.js';
 import { reduceTurnEvent } from '../../packages/core/src/turnRuntime.js';
 const root = {
   id: 'root',
@@ -288,20 +290,42 @@ test('model-authored UI transactions validate revisions, remove subtrees and rol
   assert.deepEqual(f.ctl.registerSources([{ url: 'https://example.test/late' }]), []);
 });
 
-test('invalid OpenUI source patches are rejected atomically without changing the revision', () => {
+
+test('patch feedback only invites correctable transactions while a retry remains', async () => {
   const f = fixture();
-  const node = { id: 'app', type: 'openui', source: 'root = Col([Calculator("Calculator")])' };
-  f.ctl.toolResult('ui', true, { version: 1, nodes: [node] });
+  f.ctl.toolResult('ui', true, { version: 1, nodes: [root, child] });
   const before = f.runtime();
-  const result = f.ctl.patchUi({
-    surfaceId: 'ui',
-    revision: 0,
-    operations: [{ op: 'patch', nodeId: 'app', props: { source: 'root = Col([Button("=")])' } }],
-  });
-  assert.equal(result.ok, false);
-  assert.match(result.error, /explicit action/);
+  const policy = createToolTurnPolicy({ perToolFailureLimit: 2 });
+  const abort = new AbortController();
+  const events = [];
+  const ctx = {
+    publicRuntime: f.ctl,
+    abortSignal: abort.signal,
+    toolPolicy: policy,
+    emitter: { event: (_name, data) => events.push(data) },
+  };
+  const bad = { surfaceId: 'ui', revision: 0, operations: [{ op: 'remove', nodeId: 'missing' }] };
+  const run = async (args, override = {}) => {
+    const { result } = await executePatchIntelligentUi(args, { id: 'patch' }, { ...ctx, ...override });
+    assert.equal(events.at(-1).retryable, result.retryable);
+    return result;
+  };
+  const first = await run(bad);
+  assert.equal(first.retryable, true);
+  assert.match(first.correction, /Unknown node/);
   assert.deepEqual(f.runtime(), before);
+  // The dispatcher records this attempt before the next hop.
+  policy.recordResult('patch_intelligent_ui', false, first.errorCode);
+  assert.equal((await run(bad)).retryable, false, 'the last slot cannot advertise a further retry');
+  const available = { toolPolicy: createToolTurnPolicy({ perToolFailureLimit: 2 }) };
+  assert.equal((await run({ ...bad, surfaceId: 'missing' }, available)).retryable, false);
+  assert.equal((await run(bad, { ...available, publicRuntime: undefined })).retryable, false);
+  f.ctl.done('stopped');
+  assert.equal((await run(bad, available)).retryable, false);
+  abort.abort();
+  assert.equal((await run(bad, available)).retryable, false);
 });
+
 
 test('streamed demonstration nodes are normalized before the live preview', () => {
   const f = fixture();
@@ -495,5 +519,27 @@ test('JSX rejects undeclared effects and malformed layouts', () => {
     const f = fixture();
     f.ctl.toolResult('ui', true, { nodes: [{ type: 'jsx', source }] });
     assert.equal(f.runtime().uiSurfaces[0].phase, 'aborted');
+  }
+});
+
+test('escaped and partial JSX strings publish the same stable leaves at every split', () => {
+  const source =
+    '<panel title="Bread">\n<text>分量 "A" 🍞</text>\n<image query="bagels"/>\n</panel>';
+  const encoded = JSON.stringify({ nodes: [{ type: 'jsx', source }] }).replace('分', '\\u5206');
+  for (let i = 1; i <= encoded.length; i++) {
+    const parser = createIntelligentUiNodeStream();
+    const rows = new Map();
+    for (const chunk of [encoded.slice(0, i), encoded]) {
+      const frame = parser.push(chunk);
+      assert.equal(frame.failed, false, 'split ' + i);
+      for (const node of frame.nodes) {
+        assert.equal(rows.has(node.id), false);
+        rows.set(node.id, node);
+      }
+      for (const { nodeId, props } of frame.patches) Object.assign(rows.get(nodeId), props);
+    }
+    assert.equal(rows.size, 3);
+    assert.equal(rows.get('jsx_1').text, '分量 "A" 🍞');
+    assert.equal(rows.get('jsx_2').photoQuery, 'bagels');
   }
 });

@@ -25,7 +25,7 @@ export function ArcTabs({ active, label, tabs, onChange, children }: Props) {
       onSelectionChange={(key) => onChange(String(key))}
       className={styles.surfaceTabs}
     >
-      <Tabs.ListContainer>
+      <Tabs.ListContainer className={styles.surfaceTabList}>
         <Tabs.List aria-label={label}>
           {tabs.map((tab) => (
             <Tabs.Tab key={tab.id} id={tab.id} className={styles.surfaceTabTarget}>

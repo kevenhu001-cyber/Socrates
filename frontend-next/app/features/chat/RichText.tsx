@@ -22,7 +22,7 @@ function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>
 const plainMarkdownComponents = { table: MarkdownTable };
 
 /* Transcript-adjacent prose keeps the chat markdown typography while the
-   renderer itself stays reusable for OpenUI, visualization, library and
+   renderer itself stays reusable for visualization, library and
    public artifact surfaces that cannot import the streaming Markdown module
    without creating a renderer cycle. */
 export const RichText = memo(function RichText({

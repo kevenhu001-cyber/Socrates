@@ -1,44 +1,63 @@
 .mark {
+  position: relative;
   display: inline-block;
+  overflow: hidden;
   mask: url('./brandMark.svg?inline') center / contain no-repeat;
   flex: none;
   vertical-align: middle;
-  background-color: color-mix(in srgb, var(--foreground) 45%, transparent);
+  background-color: color-mix(in srgb, var(--foreground) 34%, transparent);
 }
 
 .shimmer {
+  position: absolute;
+  inset: -15% -60%;
   display: block;
-  width: 100%;
-  height: 100%;
+  pointer-events: none;
   background-image: linear-gradient(
-    112deg,
-    transparent 22%,
-    color-mix(in srgb, var(--foreground) 4%, transparent) 38%,
-    color-mix(in srgb, var(--foreground) 48%, transparent) 49%,
-    color-mix(in srgb, var(--foreground) 8%, transparent) 56%,
-    transparent 74%
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--foreground) 12%, transparent) 36%,
+    color-mix(in srgb, var(--foreground) 88%, transparent) 50%,
+    color-mix(in srgb, var(--foreground) 12%, transparent) 64%,
+    transparent 100%
   );
-  background-repeat: no-repeat;
-  background-size: 220% 100%;
-  background-position: 140% 0;
+  transform: translateX(-100%) skewX(-18deg);
+  will-change: transform;
 }
 
 :global([data-theme='dark']) .mark {
-  background-color: color-mix(in srgb, var(--foreground) 68%, transparent);
+  background-color: color-mix(in srgb, var(--foreground) 42%, transparent);
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .mark {
+    animation: mark-breathe 2.4s var(--ease-in-out) infinite;
+  }
   .shimmer {
-    animation: shimmer 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    /* Same cadence as the breathe so the sweep never drifts against it. */
+    animation: shimmer 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 }
 
 @keyframes shimmer {
   0% {
-    background-position: 140% 0;
+    transform: translateX(-100%) skewX(-18deg);
   }
+  42%,
   100% {
-    background-position: -105% 0;
+    transform: translateX(100%) skewX(-18deg);
+  }
+}
+
+@keyframes mark-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.015);
+    opacity: 1;
   }
 }
 
@@ -46,5 +65,8 @@
   .mark {
     forced-color-adjust: none;
     background-color: CanvasText;
+  }
+  .shimmer {
+    display: none;
   }
 }

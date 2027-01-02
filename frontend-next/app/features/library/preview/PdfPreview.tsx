@@ -13,7 +13,7 @@ import {
   PlusIcon,
 } from '../../../ui/icons';
 import { IconButton } from '../../../ui/IconButton';
-import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask, TextLayer } from 'pdfjs-dist';
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import type { Translate } from '../types';
 import styles from './pdfPreview.module.css';
@@ -25,6 +25,7 @@ type PdfProps = {
   revision?: string;
   t: Translate;
   onAnnotate?: (canvas: HTMLCanvasElement, page: number, origin: Element) => void;
+  onQuote?: (page: number, text: string) => void;
 } & (
   | { reference: string; onReturnToAnswer: () => void }
   | { reference?: undefined; onReturnToAnswer?: undefined }
@@ -391,6 +392,9 @@ function PdfPageFrame({
           }
         }}
         className={styles.frame}
+        role="region"
+        aria-label={t({ en: 'PDF page', zh: 'PDF 页面' })}
+        tabIndex={0}
         aria-busy={busy}
       >
         {busy && (
@@ -405,9 +409,8 @@ function PdfPageFrame({
           ref={sheetRef}
           className={styles.sheet}
           style={{ visibility: busy ? 'hidden' : 'visible' }}
-          aria-hidden="true"
         />
-        {!busy && accessiblePage.page === page && (
+        {!busy && accessiblePage.page === page && accessiblePage.text && (
           <div className={styles.srOnly}>{accessiblePage.text}</div>
         )}
       </div>
@@ -423,6 +426,7 @@ function PdfReader({
   onRetry,
   onReturnToAnswer,
   onAnnotate,
+  onQuote,
 }: PdfProps & { onRetry: () => void }) {
   const client = useQueryClient();
   const place = useRef<ReadingPlace | null>(null);
@@ -439,6 +443,25 @@ function PdfReader({
   const [paintedPage, setPaintedPage] = useState(0);
   const [accessiblePage, setAccessiblePage] = useState({ page: 0, text: '' });
   const zoom = zoomSteps[zoomIndex];
+  const activeTextLayer = useRef<HTMLDivElement | null>(null);
+  const [selection, setSelection] = useState<{ layer: HTMLElement; page: number; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!onQuote) return;
+    const update = () => {
+      const layer = activeTextLayer.current;
+      const range = document.getSelection();
+      if (!layer || !range || range.isCollapsed ||
+          !layer.contains(range.anchorNode) || !layer.contains(range.focusNode)) {
+        setSelection(null);
+        return;
+      }
+      const text = range.toString();
+      setSelection(text.trim() ? { layer, page, text } : null);
+    };
+    document.addEventListener('selectionchange', update);
+    return () => document.removeEventListener('selectionchange', update);
+  }, [onQuote, page]);
 
   useEffect(() => {
     let disposed = false;
@@ -514,11 +537,16 @@ function PdfReader({
     const host = sheet.current;
     const viewport = frame.current;
     if (!doc || !host || !viewport || width <= 24) return;
+    activeTextLayer.current = null;
+    setSelection(null);
     let disposed = false;
     let render: RenderTask | undefined;
+    let textRender: TextLayer | undefined;
     void (async () => {
       const pdfPage = await doc.getPage(page);
       if (disposed) return;
+      // Extract text in parallel with the bitmap, but never block the paint.
+      const textContent = pdfPage.getTextContent().catch(() => null);
       const natural = pdfPage.getViewport({ scale: 1 });
       const scale = (Math.min(width - 24, 960) / natural.width) * zoom;
       const box = pdfPage.getViewport({ scale });
@@ -536,15 +564,22 @@ function PdfReader({
       canvas.height = Math.max(1, Math.ceil(pixels.height));
       canvas.style.width = box.width + 'px';
       canvas.style.height = box.height + 'px';
+      canvas.setAttribute('aria-hidden', 'true');
+      const paper = document.createElement('div');
+      paper.className = styles.paper;
+      paper.style.width = box.width + 'px';
+      paper.style.height = box.height + 'px';
+      paper.append(canvas);
       render = pdfPage.render({ canvas, viewport: pixels });
       await render.promise;
       if (disposed) return;
-      host.replaceChildren(canvas);
+      host.replaceChildren(paper);
+      setAccessiblePage({ page, text: '' });
       const saved = place.current;
       if (saved?.page === page) {
-        const centerX = canvas.offsetLeft + saved.x * canvas.clientWidth - viewport.clientWidth / 2;
+        const centerX = paper.offsetLeft + saved.x * canvas.clientWidth - viewport.clientWidth / 2;
         const centerY =
-          canvas.offsetTop + saved.y * canvas.clientHeight - viewport.clientHeight / 2;
+          paper.offsetTop + saved.y * canvas.clientHeight - viewport.clientHeight / 2;
         /* A resize can turn a top-aligned page into one taller than the viewport.
            Being at the top is a reading position in its own right, not a
            request to centre the enlarged page, so keep the reading start
@@ -557,32 +592,49 @@ function PdfReader({
       }
       place.current = { page, zoomIndex, ...centre(viewport, canvas) };
       setPaintedPage(page);
+
+      // The bitmap is already visible. PDF.js lays out the real text at the
+      // CSS viewport, not the higher-density raster viewport. If extraction
+      // fails (or a scanned page has no text), keep the painted page intact.
+      let fallback = '';
+      try {
+        const content = await textContent;
+        if (disposed || !content) return;
+        fallback = content.items.map((item) => ('str' in item ? item.str : '')).join(' ');
+        if (!fallback.trim()) return;
+        const { TextLayer } = await import('pdfjs-dist');
+        if (disposed) return;
+        const layer = document.createElement('div');
+        layer.className = styles.textLayer;
+        const totalScale = box.scale * box.userUnit;
+        layer.style.setProperty('--total-scale-factor', String(totalScale));
+        textRender = new TextLayer({ textContentSource: content, container: layer, viewport: box });
+        // Match the unrounded paper dimensions, including rotated/user-unit
+        // pages. PDF.js supplies the text transforms and rotation attribute.
+        const quarterTurn = box.rotation % 180 !== 0;
+        layer.style.width = (quarterTurn ? box.height : box.width) + 'px';
+        layer.style.height = (quarterTurn ? box.width : box.height) + 'px';
+        await textRender.render();
+        textRender = undefined;
+        if (!disposed) {
+          paper.append(layer);
+          activeTextLayer.current = layer;
+        }
+      } catch {
+        // Only use the screen-reader text when the positioned layer failed;
+        // exposing both would read the page twice.
+        if (!disposed) setAccessiblePage({ page, text: fallback });
+      }
     })().catch(() => {
       if (!disposed) setError('load');
     });
     return () => {
       disposed = true;
+      activeTextLayer.current = null;
       render?.cancel();
+      textRender?.cancel();
     };
   }, [doc, page, width, zoom, zoomIndex]);
-
-  // Canvas alone exposes no document text. Read the current page independently;
-  // a scanned or untagged PDF can still paint even if it has no extractable text.
-  useEffect(() => {
-    if (!doc) return;
-    let active = true;
-    void doc
-      .getPage(page)
-      .then((p) => p.getTextContent())
-      .then(({ items }) => {
-        if (active)
-          setAccessiblePage({ page, text: items.map((i) => ('str' in i ? i.str : '')).join(' ') });
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [doc, page]);
 
   if (error) {
     return (
@@ -629,6 +681,23 @@ function PdfReader({
         page={page}
         accessiblePage={accessiblePage}
       />
+      {onQuote && !busy && selection?.page === page && (
+        <div className={styles.quoteAction}>
+          <HeroButton
+            variant="secondary"
+            size="md"
+            onPointerDown={(event) => {
+              // Keep the browser's selection until the command is activated.
+              if (event.pointerType === 'mouse') event.preventDefault();
+            }}
+            onPress={() => {
+              if (activeTextLayer.current === selection.layer) onQuote(page, selection.text);
+            }}
+          >
+            {t({ en: 'Ask about selection', zh: '追问选中文本' })}
+          </HeroButton>
+        </div>
+      )}
     </section>
   );
 }

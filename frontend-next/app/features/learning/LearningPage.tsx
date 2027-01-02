@@ -1,4 +1,4 @@
-import { SegmentedControl } from '../../ui/ChoiceControls';
+import { Disclosure } from '@heroui/react/disclosure';
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Button as HeroButton } from '@heroui/react/button';
 import { reviewUrgencyDays } from '@socrates/core/studyModel';
@@ -6,7 +6,6 @@ import { reviewUrgencyDays } from '@socrates/core/studyModel';
 import { Menu } from '../../ui/Menu';
 import { Alert } from '../../ui/Alert';
 import { ButtonLink } from '../../ui/Button';
-import { useMediaQuery } from '@mantine/hooks';
 import { Modal } from '../../ui/Modal';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -31,7 +30,8 @@ import {
   StarIcon,
   TrashIcon,
 } from '../../ui/icons';
-import { DirectoryRowsSkeleton, DirectorySegments } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty, DirectoryRowsSkeleton, DirectorySegments } from '../workspace/DirectoryFrame';
+import directory from '../workspace/directory.module.css';
 import styles from './learning.module.css';
 import { TopicMindMap, type TopicMindMapNode } from './TopicMindMap';
 import { RecallDeck, dueRecall, recallDeck } from './RecallDeck';
@@ -109,12 +109,10 @@ function statusBand(item: TopicConcept) {
 function nextStepText({
   featuredWeakName,
   hasOpenMistakes,
-  hasLearningActivity,
   t,
 }: Readonly<{
   featuredWeakName: string | null;
   hasOpenMistakes: boolean;
-  hasLearningActivity: boolean;
   t: Translate;
 }>): string {
   if (featuredWeakName) {
@@ -129,40 +127,35 @@ function nextStepText({
       zh: '重做一道错题，先作答，再看讲解。',
     });
   }
-  if (hasLearningActivity) {
-    return t({
-      en: 'Nothing due right now. Try a Feynman challenge to explain an idea in your own words.',
-      zh: '暂时没有到期的复习任务。可以试试费曼挑战，用自己的话讲清一个概念。',
-    });
-  }
   return t({
-    en: 'Learn with Socrates once, and AI will turn the conversation into topics, a concept map and exercises here.',
-    zh: '先和 Socrates 学习一次，AI 会把对话整理成这里的主题、思维导图和习题。',
+    en: 'Nothing due right now. Explain a concept in your own words.',
+    zh: '暂无待复习的内容。试试用自己的话讲清一个概念。',
   });
 }
 
 function learningSummaryText({
   topicCount,
-  mistakeCount,
   mastered,
   total,
   openMistakeCount,
   t,
 }: Readonly<{
   topicCount: number;
-  mistakeCount: number;
   mastered: number;
   total: number;
   openMistakeCount: number;
   t: Translate;
 }>): string {
-  if (topicCount === 0 && mistakeCount === 0) {
-    return t({ en: 'No learning records yet', zh: '还没有学习记录' });
-  }
-  return t({
-    en: `${topicCount} topic${topicCount === 1 ? '' : 's'} · ${mastered}/${total} concepts mastered · ${openMistakeCount} ${openMistakeCount === 1 ? 'exercise' : 'exercises'} to review`,
-    zh: `${topicCount} 个主题 · 已掌握 ${mastered}/${total} 个知识点 · ${openMistakeCount} 道待复习`,
+  const topics = t({ en: `${topicCount} topic${topicCount === 1 ? '' : 's'}`, zh: `${topicCount} 个主题` });
+  const progress = total ? t({
+    en: `${mastered}/${total} concept${total === 1 ? '' : 's'} mastered`,
+    zh: `已掌握 ${mastered}/${total} 个知识点`,
+  }) : null;
+  const review = t({
+    en: `${openMistakeCount} ${openMistakeCount === 1 ? 'exercise' : 'exercises'} to review`,
+    zh: `${openMistakeCount} 道待复习`,
   });
+  return [topics, progress, review].filter(Boolean).join(' · ');
 }
 
 function practiceStatusLabel(
@@ -180,16 +173,6 @@ function sourceLabelFor(source: string | null, t: Translate): string {
   return t({ en: 'AI quiz', zh: 'AI 测验' });
 }
 
-function visibleExercisesFor(
-  showAll: boolean,
-  selectedTopic: LearningTopic | null,
-  mistakeItems: readonly Mistake[],
-  topicExercises: readonly Mistake[],
-): readonly Mistake[] {
-  if (showAll || !selectedTopic) return mistakeItems;
-  return topicExercises;
-}
-
 function hasActivity(topics: readonly unknown[], mistakes: readonly unknown[]): boolean {
   return topics.length > 0 || mistakes.length > 0;
 }
@@ -198,23 +181,15 @@ function isReviewable(openMistakeCount: number, weakTopicCount: number): boolean
   return openMistakeCount > 0 || weakTopicCount > 0;
 }
 
-function topicTitle(selectedTopic: LearningTopic | null, fallbackTopic: string): string {
-  return selectedTopic?.title || fallbackTopic;
-}
-
 function LearningOverview({
-  dueCount,
   nextStepDescription,
-  canReview,
-  mobile,
+  actionLabel,
   exercises,
   onStartSuggested,
   t,
 }: Readonly<{
-  dueCount: number;
   nextStepDescription: string;
-  canReview: boolean;
-  mobile: boolean;
+  actionLabel: string;
   exercises: ReactNode;
   onStartSuggested: () => void;
   t: Translate;
@@ -224,116 +199,110 @@ function LearningOverview({
       className={styles.overview}
       aria-label={t({ en: 'Learning overview', zh: '学习概览' })}
     >
-      <div className={styles.nextStep}>
-        <div className={styles.nextStepCopy}>
-          <h2 className={styles.overviewTitle}>
-            {t({ en: 'Today’s study', zh: '今日学习' })}
-          </h2>
-          <p className={styles.nextStepText}>{nextStepDescription}</p>
-        </div>
-        {(canReview || mobile) && (
-          <div className={styles.stepActions}>
-            {canReview && (
-              <HeroButton
-                variant="primary"
-                type="button"
-                onPress={onStartSuggested}
-              >
-                {dueCount
-                  ? t({ en: 'Active recall', zh: '主动回忆' })
-                  : t({ en: 'Review with AI', zh: '让 AI 带我复习' })}
-              </HeroButton>
-            )}
-            {mobile && (
-              <Menu position="bottom-end">
-                <Menu.Target>
-                  <HeroButton type="button" variant="secondary" size="sm">
-                    {t({ en: 'More practice', zh: '更多练习' })}
-                    <ChevronDownIcon size={16} />
-                  </HeroButton>
-                </Menu.Target>
-                <Menu.Dropdown>{exercises}</Menu.Dropdown>
-              </Menu>
-            )}
-          </div>
-        )}
+      <p className={styles.nextStep}>{nextStepDescription}</p>
+      <div className={styles.stepActions}>
+        <HeroButton variant="primary" type="button" onPress={onStartSuggested}>
+          {actionLabel}
+        </HeroButton>
+        <Menu position="bottom-end">
+          <Menu.Target>
+            <HeroButton type="button" variant="ghost">
+              {t({ en: 'More practice', zh: '更多练习' })}
+              <ChevronDownIcon size={16} />
+            </HeroButton>
+          </Menu.Target>
+          <Menu.Dropdown>{exercises}</Menu.Dropdown>
+        </Menu>
       </div>
-      {!mobile && <div className={styles.learningActions}>{exercises}</div>}
     </section>
   );
 }
 
+function topicProgress(topic: LearningTopic, t: Translate) {
+  const review = t({
+    en: `${topic.openExercises} to review`,
+    zh: `${topic.openExercises} 道待复习`,
+  });
+  if (!topic.total) return review;
+  return t({
+    en: `${topic.total} concept${topic.total === 1 ? '' : 's'} · ${topic.masteryPercent}% mastered · ${review}`,
+    zh: `${topic.total} 个知识点 · 已掌握 ${topic.masteryPercent}% · ${review}`,
+  });
+}
+
 function FocusTopics({
   topics,
-  selectedTopicId,
+  selectedTopic,
+  allExercises,
+  showAll,
   onSelect,
   t,
 }: Readonly<{
   topics: readonly LearningTopic[];
-  selectedTopicId: string | null;
-  onSelect: (id: string) => void;
+  selectedTopic: LearningTopic | null;
+  allExercises: number;
+  showAll: boolean;
+  onSelect: (id: string | null) => void;
   t: Translate;
 }>) {
+  const label = t({ en: 'Focus topics', zh: '关注的主题' });
+  if (!selectedTopic) return null;
+
+  const allLabel = t({ en: 'All topics', zh: '全部主题' });
+  const title = showAll ? allLabel : selectedTopic.title;
   return (
-    <section
-      className={styles.topicSection}
-      aria-label={t({ en: 'Focus topics', zh: '关注的主题' })}
-    >
-      <div className={styles.sectionHead}>
-        <h2 className={styles.sectionTitle}>
-          {t({ en: 'Focus topics', zh: '关注的主题' })}
-          {topics.length > 0 && <span className={styles.count}>{topics.length}</span>}
-        </h2>
-      </div>
-      {topics.length > 0 ? (
-        <div className={styles.topicGrid}>
-          {topics.map((topic) => {
-            const active = topic.id === selectedTopicId;
-            return (
-              <button
-                key={topic.id}
-                type="button"
-                className={styles.topicCard}
-                data-active={active || undefined}
-                aria-pressed={active}
-                title={topic.title}
-                onClick={() => onSelect(topic.id)}
+    <section className={styles.topicSection} aria-label={label}>
+      <h2 className={styles.topicTitle}>
+        {topics.length === 1 ? (
+          <RichText inline text={title} />
+        ) : (
+          <Menu position="bottom-start" width="min(22rem, calc(100vw - 2rem))">
+            <Menu.Target>
+              <HeroButton
+                variant="ghost"
+                className={styles.topicTrigger}
+                aria-label={t({ en: `Change topic, ${title}`, zh: `切换主题，${title}` })}
               >
-                <span className={styles.topicCardTop}>
-                  <span className={styles.topicCardTitle}>
-                    <RichText inline text={topic.title} />
-                  </span>
-                  <span className={styles.topicCardPercent}>{topic.masteryPercent}%</span>
+                <span className={styles.topicName}>
+                  <RichText inline text={title} />
                 </span>
-                <span className={styles.topicMasteryTrack} aria-hidden="true">
-                  <span style={{ width: `${topic.masteryPercent}%` }} />
-                </span>
-                <span className={styles.topicCardMeta}>
-                  {t({
-                    en: `${topic.total} concepts · ${topic.openExercises} to review`,
-                    zh: `${topic.total} 个知识点 · ${topic.openExercises} 道待复习`,
-                  })}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <div className={styles.emptyBox}>
-          <BulbIcon size={20} aria-hidden="true" />
-          <div className={styles.emptyText}>
-            <strong>{t({ en: 'No focus topics yet', zh: '还没有关注的主题' })}</strong>
-            <span>
-              {t({
-                en: 'Start a conversation to build your first topic.',
-                zh: '开始一段学习对话，这里会出现你的第一个主题。',
-              })}
-            </span>
-          </div>
-          <ButtonLink as={Link} to="/" variant="tertiary" size="sm">
-            {t({ en: 'Start in chat', zh: '去对话开始' })}
-          </ButtonLink>
-        </div>
+                <ChevronDownIcon size={18} />
+              </HeroButton>
+            </Menu.Target>
+            <Menu.Dropdown aria-label={label}>
+              <Menu.RadioGroup
+                value={showAll ? 'all' : selectedTopic.id}
+                onChange={(id) => onSelect(id === 'all' ? null : id)}
+              >
+                {allExercises > 0 && (
+                  <Menu.RadioItem value="all" textValue={allLabel} closeMenuOnClick>
+                    {allLabel} · {allExercises}
+                  </Menu.RadioItem>
+                )}
+                {topics.map((topic) => (
+                  <Menu.RadioItem
+                    key={topic.id}
+                    value={topic.id}
+                    textValue={topic.title}
+                    closeMenuOnClick
+                  >
+                    <span className={styles.topicOption}>
+                      <RichText inline text={topic.title} />
+                      <span className={styles.progress}>{topicProgress(topic, t)}</span>
+                    </span>
+                  </Menu.RadioItem>
+                ))}
+              </Menu.RadioGroup>
+            </Menu.Dropdown>
+          </Menu>
+        )}
+      </h2>
+      {topics.length > 1 && (
+        <p className={styles.progress}>
+          {showAll
+            ? t({ en: `${topics.length} topics`, zh: `${topics.length} 个主题` })
+            : topicProgress(selectedTopic, t)}
+        </p>
       )}
     </section>
   );
@@ -341,12 +310,16 @@ function FocusTopics({
 
 function MindMapSection({
   selectedTopic,
+  selectedName,
+  onSelect,
   onPractice,
   onEvidence,
   onStudy,
   t,
 }: Readonly<{
   selectedTopic: LearningTopic | null;
+  selectedName: string | null;
+  onSelect: (name: string) => void;
   onPractice: (node: TopicMindMapNode) => void;
   onEvidence: (node: TopicMindMapNode, button: HTMLButtonElement) => void;
   onStudy: (title: string) => void;
@@ -358,43 +331,38 @@ function MindMapSection({
       aria-label={t({ en: 'Topic mind map', zh: '主题思维导图' })}
     >
       {selectedTopic && selectedTopic.nodes.length > 0 ? (
-        <div key={selectedTopic.id} className={styles.mapStage}>
-          <TopicMindMap
-            title={selectedTopic.title}
-            nodes={selectedTopic.nodes}
-            onPractice={onPractice}
-            onEvidence={onEvidence}
-          />
-        </div>
+        <TopicMindMap
+          key={selectedTopic.id}
+          title={selectedTopic.title}
+          nodes={selectedTopic.nodes}
+          selectedName={selectedName}
+          onSelect={onSelect}
+          onPractice={onPractice}
+          onEvidence={onEvidence}
+        />
       ) : (
-        <div className={styles.emptyBox}>
-          <DiagramIcon size={20} aria-hidden="true" />
-          <div className={styles.emptyText}>
-            <strong>
-              {selectedTopic
-                ? t({
-                    en: `No mind map for “${selectedTopic.title}” yet`,
-                    zh: `「${selectedTopic.title}」还没有思维导图`,
-                  })
-                : t({ en: 'No mind map yet', zh: '还没有思维导图' })}
-            </strong>
-            <span>
-              {t({
-                en: 'As you learn, the map connects related concepts.',
-                zh: '学习过程中，导图会逐步展示知识点之间的联系。',
-              })}
-            </span>
-          </div>
-          {selectedTopic && (
-            <HeroButton
-              variant="secondary"
-              size="sm"
-              onPress={() => onStudy(selectedTopic.title)}
-            >
+        <DirectoryEmpty
+          icon={<DiagramIcon size={22} />}
+          title={selectedTopic
+            ? t({
+                en: `No mind map for “${selectedTopic.title}” yet`,
+                zh: `「${selectedTopic.title}」还没有思维导图`,
+              })
+            : t({ en: 'No learning records yet', zh: '还没有学习记录' })}
+          description={t({
+            en: 'Study a topic in chat to see how its concepts connect here.',
+            zh: '和 Socrates 学习一个主题后，就能在这里查看知识点之间的联系。',
+          })}
+          action={selectedTopic ? (
+            <HeroButton variant="secondary" onPress={() => onStudy(selectedTopic.title)}>
               {t({ en: 'Study with AI', zh: '和 AI 学习' })}
             </HeroButton>
+          ) : (
+            <ButtonLink as={Link} to="/">
+              {t({ en: 'Start in chat', zh: '去对话开始' })}
+            </ButtonLink>
           )}
-        </div>
+        />
       )}
     </section>
   );
@@ -417,116 +385,139 @@ function ExerciseRow({
   onDelete: () => void;
   t: Translate;
 }>) {
+  // Keep the answer measurable through HeroUI's exit, then remove it so
+  // find-in-page cannot reveal a collapsed answer. Reduced motion settles immediately.
+  const panel = useRef<HTMLDivElement>(null);
+  const [closing, setClosing] = useState(false);
+  useEffect(() => {
+    if (!closing) return;
+    let current = true;
+    const animations = panel.current?.getAnimations?.() ?? [];
+    void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+      if (current) setClosing(false);
+    });
+    return () => {
+      current = false;
+    };
+  }, [closing]);
+
   return (
     <article className={styles.exerciseRow} data-resolved={item.isResolved || undefined}>
       <div className={styles.question}>
         <RichText text={item.questionContent} />
       </div>
-      {expanded && (
-        <div className={styles.answerPanel} aria-live="polite">
-          {item.userAnswer && (
-            <div className={styles.answerRow}>
-              <span className={styles.answerLabel}>
-                {t({ en: 'My answer', zh: '我的作答' })}
-              </span>
-              <div className={styles.answerText}>
-                <RichText text={item.userAnswer} />
-              </div>
-            </div>
-          )}
-          {item.correctAnswer ? (
-            <div className={styles.answerRow}>
-              <span className={styles.answerLabel}>
-                {t({ en: 'Reference answer', zh: '参考答案' })}
-              </span>
-              <div className={styles.answerText}>
-                <RichText text={item.correctAnswer} />
-              </div>
-            </div>
-          ) : (
-            <p className={styles.answerMissing}>
-              {t({
-                en: 'No reference answer was saved for this exercise.',
-                zh: '这道习题没有保存参考答案。',
-              })}
-            </p>
-          )}
-        </div>
-      )}
-      <div className={styles.exerciseFoot}>
-        <span className={styles.exerciseMetaText}>
-          {sourceLabelFor(item.source, t)}
-          {item.nodeName && (
-            <>
-              {' · '}
-              <RichText inline text={item.nodeName} />
-            </>
-          )}
-          {' · '}
-          {item.isResolved
-            ? t({ en: 'Reviewed', zh: '已复习' })
-            : t({ en: 'To review', zh: '待复习' })}
-        </span>
-        <div className={styles.exerciseActions}>
-          <HeroButton
-            variant="ghost"
-            type="button"
-            className={styles.answerToggle}
-            aria-expanded={expanded}
-            onPress={onToggle}
-          >
-            {expanded
-              ? t({ en: 'Hide answer', zh: '收起答案' })
-              : t({ en: 'Show answer', zh: '查看答案' })}
-            <ChevronDownIcon size={14} data-open={expanded || undefined} />
-          </HeroButton>
-          <HeroButton variant="ghost" type="button" onPress={onRedo}>
-            {t({ en: 'Redo with AI', zh: '和 AI 重做' })}
-          </HeroButton>
-          <IconButton
-            compact
-            className={styles.rowIcon}
-            label={
-              item.isFavorite
-                ? t({ en: 'Remove from favorites', zh: '取消收藏' })
-                : t({ en: 'Add to favorites', zh: '加入收藏' })
-            }
-            aria-pressed={item.isFavorite}
-            onClick={onFavorite}
-          >
-            {item.isFavorite ? <StarFilledIcon size={16} /> : <StarIcon size={16} />}
-          </IconButton>
-          <Menu position="bottom-end" width={200}>
-            <Menu.Target>
-              <IconButton
-                compact
-                className={styles.rowIcon}
-                label={t({ en: 'More exercise actions', zh: '更多习题操作' })}
-              >
-                <EllipsisIcon size={16} />
-              </IconButton>
-            </Menu.Target>
-            <Menu.Dropdown>
-              {item.sessionId && (
-                <Menu.Item
-                  component={Link}
-                  to={`/chat/${encodeURIComponent(item.sessionId)}`}
-                  leftSection={<ChatIcon size={16} />}
+      <Disclosure
+        isExpanded={expanded}
+        onExpandedChange={(open) => {
+          setClosing(!open);
+          onToggle();
+        }}
+      >
+        <div className={styles.exerciseFoot}>
+          <span className={styles.exerciseMetaText}>
+            {sourceLabelFor(item.source, t)}
+            {item.nodeName && (
+              <>
+                {' · '}
+                <RichText inline text={item.nodeName} />
+              </>
+            )}
+            {' · '}
+            {item.isResolved
+              ? t({ en: 'Reviewed', zh: '已复习' })
+              : t({ en: 'To review', zh: '待复习' })}
+          </span>
+          <div className={styles.exerciseActions}>
+            <HeroButton
+              variant="ghost"
+              type="button"
+              className={styles.answerToggle}
+              slot="trigger"
+            >
+              {expanded
+                ? t({ en: 'Hide answer', zh: '收起答案' })
+                : t({ en: 'Show answer', zh: '查看答案' })}
+              <Disclosure.Indicator />
+            </HeroButton>
+            <HeroButton variant="ghost" type="button" onPress={onRedo}>
+              {t({ en: 'Redo with AI', zh: '和 AI 重做' })}
+            </HeroButton>
+            <IconButton
+              className={styles.rowIcon}
+              label={
+                item.isFavorite
+                  ? t({ en: 'Remove from favorites', zh: '取消收藏' })
+                  : t({ en: 'Add to favorites', zh: '加入收藏' })
+              }
+              aria-pressed={item.isFavorite}
+              onClick={onFavorite}
+            >
+              {item.isFavorite ? <StarFilledIcon size={16} /> : <StarIcon size={16} />}
+            </IconButton>
+            <Menu position="bottom-end" width={200}>
+              <Menu.Target>
+                <IconButton
+                  className={styles.rowIcon}
+                  label={t({ en: 'More exercise actions', zh: '更多习题操作' })}
                 >
-                  {t({ en: 'Open conversation', zh: '打开对话' })}
+                  <EllipsisIcon size={16} />
+                </IconButton>
+              </Menu.Target>
+              <Menu.Dropdown>
+                {item.sessionId && (
+                  <Menu.Item
+                    component={Link}
+                    to={`/chat/${encodeURIComponent(item.sessionId)}`}
+                    leftSection={<ChatIcon size={16} />}
+                  >
+                    {t({ en: 'Open conversation', zh: '打开对话' })}
+                  </Menu.Item>
+                )}
+                <Menu.Item
+                  color="red"
+                  leftSection={<TrashIcon size={16} />}
+                  onClick={onDelete}
+                >
+                  {t({ en: 'Delete', zh: '删除' })}
                 </Menu.Item>
-              )}
-              <Menu.Item
-                color="red"
-                leftSection={<TrashIcon size={16} />}
-                onClick={onDelete}
-              >
-                {t({ en: 'Delete', zh: '删除' })}
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+              </Menu.Dropdown>
+            </Menu>
+          </div>
         </div>
-      </div>
+        <Disclosure.Content ref={panel}>
+          {(expanded || closing) && (
+            <div className={styles.answerPanel} aria-live="polite">
+              {item.userAnswer && (
+                <div className={styles.answerRow}>
+                  <span className={styles.answerLabel}>
+                    {t({ en: 'My answer', zh: '我的作答' })}
+                  </span>
+                  <div className={styles.answerText}>
+                    <RichText text={item.userAnswer} />
+                  </div>
+                </div>
+              )}
+              {item.correctAnswer ? (
+                <div className={styles.answerRow}>
+                  <span className={styles.answerLabel}>
+                    {t({ en: 'Reference answer', zh: '参考答案' })}
+                  </span>
+                  <div className={styles.answerText}>
+                    <RichText text={item.correctAnswer} />
+                  </div>
+                </div>
+              ) : (
+                <p className={styles.answerMissing}>
+                  {t({
+                    en: 'No reference answer was saved for this exercise.',
+                    zh: '这道习题没有保存参考答案。',
+                  })}
+                </p>
+              )}
+            </div>
+          )}
+        </Disclosure.Content>
+      </Disclosure>
     </article>
   );
 }
@@ -554,27 +545,21 @@ function ExerciseEmpty({
     title = t({ en: 'No AI exercises yet', zh: '还没有 AI 习题' });
   }
   return (
-    <div className={styles.emptyBox}>
-      <LearningIcon size={20} aria-hidden="true" />
-      <div className={styles.emptyText}>
-        <strong>{title}</strong>
-        <span>
-          {t({
-            en: 'Generate practice questions or revisit mistakes here.',
-            zh: '让 AI 生成练习题，或在这里重做错题。',
-          })}
-        </span>
-      </div>
-      {showTopicEmpty ? (
-        <HeroButton variant="secondary" size="sm" onPress={onShowAll}>
-          {t({ en: 'Show all', zh: '查看全部' })}
+    <DirectoryEmpty
+      icon={<LearningIcon size={22} />}
+      title={title}
+      description={t({
+        en: 'Generate practice questions or revisit mistakes here.',
+        zh: '让 AI 生成练习题，或在这里重做错题。',
+      })}
+      action={
+        <HeroButton variant="secondary" onPress={showTopicEmpty ? onShowAll : onGenerate}>
+          {showTopicEmpty
+            ? t({ en: 'Show all', zh: '查看全部' })
+            : t({ en: 'Generate with AI', zh: '让 AI 出题' })}
         </HeroButton>
-      ) : (
-        <HeroButton variant="secondary" size="sm" onPress={onGenerate}>
-          {t({ en: 'Generate with AI', zh: '让 AI 出题' })}
-        </HeroButton>
-      )}
-    </div>
+      }
+    />
   );
 }
 
@@ -582,11 +567,8 @@ function ExercisesSection({
   mistakeItems,
   visibleExercises,
   selectedTopic,
-  topicExercises,
   showAllExercises,
   openAnswers,
-  topicLabel: currentTopicLabel,
-  onShowAllChange,
   onToggleAnswer,
   onRedo,
   onFavorite,
@@ -598,11 +580,8 @@ function ExercisesSection({
   mistakeItems: readonly Mistake[];
   visibleExercises: readonly Mistake[];
   selectedTopic: LearningTopic | null;
-  topicExercises: readonly Mistake[];
   showAllExercises: boolean;
   openAnswers: ReadonlySet<string>;
-  topicLabel: string;
-  onShowAllChange: (showAll: boolean) => void;
   onToggleAnswer: (id: string) => void;
   onRedo: (item: Mistake) => void;
   onFavorite: (item: Mistake) => void;
@@ -613,36 +592,11 @@ function ExercisesSection({
 }>) {
   const topicEmpty =
     Boolean(selectedTopic) && !showAllExercises && mistakeItems.length > 0;
-  const filterValue = selectedTopic && !showAllExercises ? 'topic' : 'all';
   return (
     <section
       className={styles.section}
       aria-label={t({ en: 'AI generated exercises', zh: 'AI 生成的习题' })}
     >
-      {mistakeItems.length > 0 && (
-        <SegmentedControl
-          className={styles.exerciseFilter}
-          aria-label={t({ en: 'Exercise filter', zh: '习题筛选' })}
-          value={filterValue}
-          onChange={(value) => onShowAllChange(value === 'all')}
-          size="sm"
-        >
-          {selectedTopic && (
-            <SegmentedControl.Option value="topic" aria-description={currentTopicLabel}>
-              {t({
-                en: `This topic · ${topicExercises.length}`,
-                zh: `当前主题 · ${topicExercises.length}`,
-              })}
-            </SegmentedControl.Option>
-          )}
-          <SegmentedControl.Option value="all">
-            {t({
-              en: `All · ${mistakeItems.length}`,
-              zh: `全部 · ${mistakeItems.length}`,
-            })}
-          </SegmentedControl.Option>
-        </SegmentedControl>
-      )}
       {visibleExercises.length > 0 ? (
         <div
           key={`${selectedTopic?.id ?? 'all'}:${showAllExercises ? 'all' : 'topic'}`}
@@ -782,9 +736,6 @@ function ExplanationModal({
    exercises collected from tutor conversations. Actions that need the tutor
    hand off to the main chat with a prepared prompt. */
 export default function LearningPage() {
-  const mobile = useMediaQuery('(max-width: 47.999em)', undefined, {
-    getInitialValueInEffect: false,
-  });
   const t = useLanguage();
   const status = useStatusStrings();
   const navigate = useNavigate();
@@ -799,6 +750,7 @@ export default function LearningPage() {
   const [openAnswers, setOpenAnswers] = useState<ReadonlySet<string>>(() => new Set());
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
   const [showAllExercises, setShowAllExercises] = useState(false);
+  const [concept, setConcept] = useState<{ topicId: string; name: string } | null>(null);
 
   const evidence = useQuery({
     queryKey: [
@@ -916,29 +868,18 @@ export default function LearningPage() {
     () => topics.find((topic) => topic.id === selectedTopicId) ?? topics[0] ?? null,
     [topics, selectedTopicId],
   );
-  const topicExercises = useMemo(
-    () =>
-      selectedTopic ? mistakeItems.filter((item) => topicMatchesExercise(selectedTopic, item)) : [],
-    [mistakeItems, selectedTopic],
+  // A single topic has no scope picker. Include exercises with no session
+  // or concept key in that case so they are still reachable.
+  const visibleExercises = useMemo(
+    () => showAllExercises || topics.length < 2 || !selectedTopic
+      ? mistakeItems
+      : mistakeItems.filter((item) => topicMatchesExercise(selectedTopic, item)),
+    [mistakeItems, selectedTopic, showAllExercises, topics.length],
   );
-  const visibleExercises = visibleExercisesFor(
-    showAllExercises,
-    selectedTopic,
-    mistakeItems,
-    topicExercises,
+  const mastered = useMemo(
+    () => mergedKnowledge.filter((node) => node.status === 'internalized').length,
+    [mergedKnowledge],
   );
-  const conceptSummary = useMemo(() => {
-    const mastered = mergedKnowledge.filter((node) => node.status === 'internalized').length;
-    const fuzzy = mergedKnowledge.filter((node) => node.status === 'fuzzy').length;
-    const blank = mergedKnowledge.length - mastered - fuzzy;
-    return {
-      total: mergedKnowledge.length,
-      mastered,
-      fuzzy,
-      blank,
-      percent: mergedKnowledge.length ? Math.round((mastered / mergedKnowledge.length) * 100) : 0,
-    };
-  }, [mergedKnowledge]);
 
   const loading = account.isPending || mistakes.isPending || knowledge.isPending;
   const loadError = mistakes.error || knowledge.error;
@@ -952,14 +893,12 @@ export default function LearningPage() {
   }) : nextStepText({
     featuredWeakName,
     hasOpenMistakes: openMistakes.length > 0,
-    hasLearningActivity,
     t,
   });
   const summaryText = learningSummaryText({
     topicCount: topics.length,
-    mistakeCount: mistakeItems.length,
-    mastered: conceptSummary.mastered,
-    total: conceptSummary.total,
+    mastered,
+    total: mergedKnowledge.length,
     openMistakeCount: openMistakes.length,
     t,
   });
@@ -1091,7 +1030,7 @@ export default function LearningPage() {
   if (!account.data && !account.isPending)
     return (
       <div className={styles.guest}>
-        <GuestEmpty
+        <DirectoryEmpty
           icon={<LearningIcon size={24} />}
           title={t({ en: 'Sign in to view your learning data', zh: '登录后查看学习数据' })}
           description={t({
@@ -1107,72 +1046,64 @@ export default function LearningPage() {
       </div>
     );
 
-  const topicLabel = topicTitle(selectedTopic, fallbackTopic);
   const canReview = isReviewable(openMistakes.length, weakTopics.length);
   const startDeck = () => {
     if (account.data) setDeck({ owner: account.data.id, cards: recallDeck(knowledgeItems, Date.now()) });
   };
+  const recall = {
+    label: t({ en: 'Active recall', zh: '主动回忆' }),
+    Icon: MemoryIcon,
+    onClick: startDeck,
+  };
+  const review = {
+    label: t({ en: 'Review with AI', zh: '让 AI 带我复习' }),
+    Icon: MemoryIcon,
+    onClick: canReview ? startSuggestedNextStep : startAiRecall,
+  };
+  const feynman = {
+    label: t({ en: 'Feynman challenge', zh: '费曼挑战' }),
+    Icon: BulbIcon,
+    onClick: startFeynman,
+  };
+  const suggested = firstDue ? recall : canReview ? review : feynman;
   const exercises = [
-    {
-      label: t({ en: 'Feynman challenge', zh: '费曼挑战' }),
-      Icon: BulbIcon,
-      onClick: startFeynman,
-    },
+    feynman,
     {
       label: t({ en: 'Blind spots', zh: '盲区诊断' }),
       Icon: ResearchIcon,
       onClick: startBlindSpots,
       count: blindSpots.length,
     },
-    firstDue ? {
-      label: t({ en: 'Review with AI', zh: '让 AI 带我复习' }),
-      Icon: MemoryIcon,
-      onClick: canReview ? startSuggestedNextStep : startAiRecall,
-    } : {
-      label: t({ en: 'Active recall', zh: '主动回忆' }),
-      Icon: MemoryIcon,
-      onClick: startDeck,
-    },
+    firstDue ? review : recall,
     {
       label: t({ en: 'New AI exercises', zh: 'AI 出新题' }),
       Icon: LearningIcon,
       onClick: startNewExercises,
     },
-  ].map(({ label, Icon, onClick, count }) => {
-    const badge = count ? <span className={styles.actionCount}>{count}</span> : null;
-    return mobile ? (
+  ]
+    .filter((action) => action !== suggested)
+    .map((action) => (
       <Menu.Item
-        key={label}
-        leftSection={<Icon size={16} />}
-        rightSection={badge}
-        onClick={onClick}
+        key={action.label}
+        leftSection={<action.Icon size={16} />}
+        rightSection={'count' in action && action.count ? (
+          <span className={styles.actionCount}>{action.count}</span>
+        ) : null}
+        onClick={action.onClick}
       >
-        {label}
+        {action.label}
       </Menu.Item>
-    ) : (
-      <HeroButton
-        variant="ghost"
-        key={label}
-        type="button"
-        className={styles.quietAction}
-        onPress={onClick}
-      >
-        <Icon size={16} />
-        {label}
-        {badge}
-      </HeroButton>
-    );
-  });
+    ));
 
   return (
     <div className={styles.page}>
       <div className={styles.scroll}>
-        <div className={styles.inner}>
+        <div className={`${directory.page} ${styles.inner}`}>
           <header className={styles.header}>
-            <div className={styles.headerText}>
-              <h1 className={styles.title}>{t({ en: 'Learning', zh: '学习中心' })}</h1>
+            <h1 className={directory.title}>{t({ en: 'Learning', zh: '学习中心' })}</h1>
+            {!loading && !loadError && hasLearningActivity && (
               <p className={styles.subtitle}>{summaryText}</p>
-            </div>
+            )}
           </header>
 
           {loadError && (
@@ -1202,56 +1133,62 @@ export default function LearningPage() {
               rows={6}
               label={t({ en: 'Loading learning data', zh: '正在加载学习数据' })}
             />
-          ) : (
+          ) : loadError && !hasLearningActivity ? null : (
             <>
               {hasLearningActivity && (
                 <LearningOverview
-                  dueCount={due.length}
                   nextStepDescription={nextStepDescription}
-                  canReview={canReview || due.length > 0}
-                  mobile={mobile}
+                  actionLabel={suggested.label}
                   exercises={exercises}
-                  onStartSuggested={firstDue ? startDeck : startSuggestedNextStep}
+                  onStartSuggested={suggested.onClick}
                   t={t}
                 />
               )}
 
-              <FocusTopics
-                topics={topics}
-                selectedTopicId={selectedTopic?.id ?? null}
-                onSelect={(id) => {
-                  setSelectedTopicId(id);
-                  setShowAllExercises(false);
-                }}
-                t={t}
-              />
+              <div className={styles.workspaceTools}>
+                <FocusTopics
+                  topics={topics}
+                  selectedTopic={selectedTopic}
+                  allExercises={tab === 'exercises' ? mistakeItems.length : 0}
+                  showAll={tab === 'exercises' && showAllExercises && topics.length > 1}
+                  onSelect={(id) => {
+                    if (id !== null) setSelectedTopicId(id);
+                    setShowAllExercises(id === null);
+                  }}
+                  t={t}
+                />
 
-              <DirectorySegments
-                value={tab}
-                aria-label={t({ en: 'Learning view', zh: '学习内容' })}
-                onChange={(next) =>
-                  void navigate(next === 'exercises' ? '/learning/mistakes' : '/learning', {
-                    replace: true,
-                    preventScrollReset: true,
-                  })
-                }
-              >
-                <DirectorySegments.Option value="map">
-                  {t({ en: 'Mind map', zh: '思维导图' })}
-                </DirectorySegments.Option>
-                <DirectorySegments.Option value="exercises">
-                  {mistakeItems.length > 0
-                    ? t({
-                        en: `Exercises ${mistakeItems.length}`,
-                        zh: `习题 ${mistakeItems.length}`,
-                      })
-                    : t({ en: 'Exercises', zh: '习题' })}
-                </DirectorySegments.Option>
-              </DirectorySegments>
+                <DirectorySegments
+                  value={tab}
+                  aria-label={t({ en: 'Learning view', zh: '学习内容' })}
+                  onChange={(next) =>
+                    void navigate(next === 'exercises' ? '/learning/mistakes' : '/learning', {
+                      replace: true,
+                      preventScrollReset: true,
+                    })
+                  }
+                >
+                  <DirectorySegments.Option value="map">
+                    {t({ en: 'Mind map', zh: '思维导图' })}
+                  </DirectorySegments.Option>
+                  <DirectorySegments.Option value="exercises">
+                    {visibleExercises.length > 0
+                      ? t({
+                          en: `Exercises ${visibleExercises.length}`,
+                          zh: `习题 ${visibleExercises.length}`,
+                        })
+                      : t({ en: 'Exercises', zh: '习题' })}
+                  </DirectorySegments.Option>
+                </DirectorySegments>
+              </div>
 
               {tab === 'map' ? (
                 <MindMapSection
                   selectedTopic={selectedTopic}
+                  selectedName={concept && concept.topicId === selectedTopic?.id ? concept.name : null}
+                  onSelect={(name) => {
+                    if (selectedTopic) setConcept({ topicId: selectedTopic.id, name });
+                  }}
                   onPractice={practiceKnowledgeNode}
                   onEvidence={(node, button) => {
                     explanationButton.current = button;
@@ -1265,11 +1202,8 @@ export default function LearningPage() {
                   mistakeItems={mistakeItems}
                   visibleExercises={visibleExercises}
                   selectedTopic={selectedTopic}
-                  topicExercises={topicExercises}
                   showAllExercises={showAllExercises}
                   openAnswers={openAnswers}
-                  topicLabel={topicLabel}
-                  onShowAllChange={setShowAllExercises}
                   onToggleAnswer={toggleAnswer}
                   onRedo={redoExercise}
                   onFavorite={(item) =>
@@ -1316,29 +1250,6 @@ export default function LearningPage() {
         onExited={() => explanationButton.current?.focus()}
         t={t}
       />
-    </div>
-  );
-}
-
-function GuestEmpty({
-  icon,
-  title,
-  description,
-  action,
-}: Readonly<{
-  icon: ReactNode;
-  title: string;
-  description: string;
-  action?: ReactNode;
-}>) {
-  return (
-    <div className={styles.guestEmpty}>
-      <span className={styles.guestIcon} aria-hidden="true">
-        {icon}
-      </span>
-      <h2 className={styles.guestTitle}>{title}</h2>
-      <p className={styles.guestText}>{description}</p>
-      {action}
     </div>
   );
 }

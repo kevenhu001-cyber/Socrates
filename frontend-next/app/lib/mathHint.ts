@@ -9,18 +9,18 @@
  */
 import type { RehypePlugins } from './katexPlugins';
 
-/* Any of these hints can introduce a math node: `$…$`/`$$…$$`, `\(`/`\[` and
-   the legacy `[/math]` tags the preprocess pass rewrites. A false positive
-   (a `$` in code or prose) only costs one background chunk fetch; a false
-   negative would leave real math untypeset, so the test stays liberal. */
-export const MATH_HINT = /\$|\\\(|\\\[|\\begin\{|\[\/(?:math|inline)\]/;
+/* Delimiters, bare environments, legacy tags, or fenced math. A false
+   positive (e.g. a price) only costs one background chunk fetch. */
+export const MATH_HINT = /\$|\\\(|\\\[|\\begin\{|\[\/(?:math|inline)\]|(?:`{3,}|~{3,})[ \t]*math(?=\s|$)/;
 
 export let loadedKatex: RehypePlugins | undefined;
+export let loadedFormulaRenderer: typeof import('./katexPlugins').renderFormula | undefined;
 let katexRequest: Promise<RehypePlugins> | undefined;
 
 export function preloadKatexPlugins() {
   katexRequest ??= import('./katexPlugins')
     .then((mod) => {
+      loadedFormulaRenderer = mod.renderFormula;
       loadedKatex = mod.katexRehypePlugins;
       return loadedKatex;
     })

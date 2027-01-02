@@ -178,7 +178,7 @@ export default function SentImageLightbox({
       transitionProps={{ transition: 'fade', duration: reduced ? 0 : motion.overlay }}
       withCloseButton={false}
       aria-label={image.name}
-      classNames={{ content: styles.dialog }}
+      classNames={{ content: styles.dialog, body: styles.body }}
       styles={{
         overlay: { backgroundColor: 'rgb(0 0 0 / 90%)', backdropFilter: 'blur(2px)' },
         content: { backgroundColor: 'transparent', border: 0, boxShadow: 'none', padding: 0 },

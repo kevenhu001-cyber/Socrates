@@ -110,8 +110,24 @@ function installHighlights(matches: FindMatch[], activeIndex: number) {
 }
 
 function reveal(match: FindMatch | undefined) {
-  match?.message.scrollIntoView({
-    block: 'center',
+  if (!match) return;
+  const viewport = match.message.closest('[data-chat-viewport]');
+  const rect = match.range.getClientRects()[0];
+  if (!viewport || !rect) {
+    match.message.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    return;
+  }
+
+  // Keep nearby results stationary. A single answer can span many screens,
+  // so use the matched line and the space between the sticky controls.
+  const bounds = viewport.getBoundingClientRect();
+  const bar = viewport.querySelector('[data-find-control]');
+  const footer = viewport.querySelector('[data-chat-footer]');
+  const top = (bar?.getBoundingClientRect().bottom ?? bounds.top) + 12;
+  const bottom = (footer?.getBoundingClientRect().top ?? bounds.bottom) - 12;
+  if (rect.top >= top && rect.bottom <= bottom) return;
+  viewport.scrollBy({
+    top: (rect.top + rect.bottom - top - bottom) / 2,
     behavior: shouldReduceMotion() ? 'instant' : 'smooth',
   });
 }
@@ -173,7 +189,7 @@ export function FindInConversation({
   const pendingScan = useRef<number | null>(null);
   const [draft, setDraft] = useState(query);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [matchCount, setMatchCount] = useState(0);
+  const [matchCount, setMatchCount] = useState<number | null>(null);
   const [historyStatus, setHistoryStatus] = useState<'idle' | 'loading' | 'partial' | 'ready'>(
     'idle',
   );
@@ -202,7 +218,7 @@ export function FindInConversation({
       historyAttempted.current = false;
       setHistoryStatus('idle');
       setActiveIndex(0);
-      setMatchCount(0);
+      setMatchCount(null);
       matches.current = [];
       selected.current = 0;
       scannedQuery.current = '';
@@ -234,7 +250,7 @@ export function FindInConversation({
       selected.current = 0;
       scannedQuery.current = '';
       setActiveIndex(0);
-      setMatchCount(0);
+      setMatchCount(null);
       clearHighlights();
       return;
     }
@@ -304,7 +320,7 @@ export function FindInConversation({
     scannedQuery.current = '';
     selected.current = 0;
     setActiveIndex(0);
-    setMatchCount(0);
+    setMatchCount(null);
     matches.current = [];
     clearHighlights();
   }
@@ -355,7 +371,7 @@ export function FindInConversation({
         en: 'Some earlier messages could not be searched.',
         zh: '部分较早消息无法搜索。',
       });
-    else if (!matchCount) status = t({ en: 'No matches', zh: '没有匹配项' });
+    else if (matchCount === 0) status = t({ en: 'No matches', zh: '没有匹配项' });
   }
 
   return (

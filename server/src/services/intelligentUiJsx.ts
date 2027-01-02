@@ -25,7 +25,26 @@ function invalid(): never {
 }
 
 const layouts = ['box', 'panel', 'grid', 'stack'];
-const leaves = ['text', 'button', 'slider', 'checkbox', 'metric', 'divider', 'progress', 'badge'];
+const leaves = [
+  'text',
+  'button',
+  'slider',
+  'checkbox',
+  'choice',
+  'chart',
+  'metric',
+  'divider',
+  'progress',
+  'badge',
+];
+const attributes = new Map<string, string[]>([
+  ['button', ['onClick', 'followUp']],
+  ['slider', ['bind', 'min', 'max', 'step', 'label', 'unit']],
+  ['toggle', ['bind', 'label', 'description']],
+  ['choice', ['bind', 'label', 'options']],
+  ['chart', ['kind', 'title', 'points']],
+  ['metric', ['value', 'label', 'unit', 'highlight', 'max']],
+]);
 
 /** Find the end of a JSX opening tag while skipping quoted strings and attribute braces. */
 function scanTagEnd(source: string, start: number): number {
@@ -441,6 +460,40 @@ export function createUiCompiler() {
     setters.set(set.name, key.name);
     state[key.name] = initial;
   }
+  // Keep arrays local to these properties. Expressions, actions and state
+  // never acquire arbitrary array/object construction or property access.
+  function labeledValues(arg: Node, choice: boolean) {
+    if (
+      arg.type !== 'ArrayExpression' ||
+      !arg.elements.length ||
+      arg.elements.length > (choice ? 8 : 50)
+    )
+      invalid();
+    const seen = new Set<unknown>();
+    return arg.elements.map((entry) => {
+      if (!entry) invalid();
+      let item: unknown;
+      let label: string;
+      if (entry.type === 'ArrayExpression') {
+        const [key, expression] = entry.elements;
+        if (entry.elements.length !== 2 || key?.type !== 'StringLiteral' || !expression) invalid();
+        label = key.value.trim();
+        // Missing observations are data gaps, not a numeric zero. Only a
+        // chart pair may use a literal null; the value grammar is unchanged.
+        item = !choice && expression.type === 'NullLiteral' ? null : value(expression);
+      } else {
+        if (!choice) invalid();
+        item = value(entry);
+        label = String(item).trim();
+      }
+      if (!label) invalid();
+      if (choice) {
+        if (typeof item === 'object' || seen.has(item)) invalid();
+        seen.add(item);
+      } else if (typeof item !== 'number' && typeof item !== 'object') invalid();
+      return { label, value: item };
+    });
+  }
   function element(el: JSXElement, open = false) {
     if (
       nodes.length >= 80 ||
@@ -483,20 +536,14 @@ export function createUiCompiler() {
     else if (nodes.length && !scripts) invalid();
     else row.state = state;
     const allowed = layout
-      ? ['title', 'columns']
-      : type === 'button'
-        ? ['onClick', 'followUp']
-        : type === 'slider'
-          ? ['bind', 'min', 'max', 'step', 'label']
-          : type === 'toggle'
-            ? ['bind', 'label']
-            : ['value', 'label', 'max', 'unit'];
+      ? ['title', 'description', 'columns']
+      : (attributes.get(type) ?? ['value', 'label', 'max', 'unit']);
     const seen = new Set<string>();
     for (const attr of el.openingElement.attributes) {
       if (attr.type !== 'JSXAttribute' || attr.name.type !== 'JSXIdentifier' || !attr.value)
         invalid();
       const key = attr.name.name;
-      if (!allowed.includes(key) || seen.has(key)) invalid();
+      if ((key !== 'when' && !allowed.includes(key)) || seen.has(key)) invalid();
       seen.add(key);
       const arg = attr.value.type === 'JSXExpressionContainer' ? attr.value.expression : attr.value;
       if (key === 'onClick') {
@@ -520,14 +567,37 @@ export function createUiCompiler() {
       } else if (key === 'bind') {
         if (
           arg.type !== 'Identifier' ||
-          typeof state[arg.name] !== (type === 'slider' ? 'number' : 'boolean')
+          !Object.hasOwn(state, arg.name) ||
+          (type === 'slider' && typeof state[arg.name] !== 'number') ||
+          (type === 'toggle' && typeof state[arg.name] !== 'boolean')
         )
           invalid();
         row.bind = arg.name;
+      } else if (key === 'options' || key === 'points') {
+        row[key] = labeledValues(arg, key === 'options');
       } else row[key] = value(arg);
     }
+    if (type === 'choice') {
+      const initial = state[String(row.bind)];
+      if (
+        !Array.isArray(row.options) ||
+        !row.options.some((option) => option.value === initial) ||
+        row.options.some((option) => typeof option.value !== typeof initial)
+      )
+        invalid();
+    }
+    if (type === 'chart') {
+      row.kind ??= 'bar';
+      if (!row.points || (row.kind !== 'bar' && row.kind !== 'line')) invalid();
+    }
+    if (typeof row.unit === 'string' && row.unit.trim()) {
+      // Native readers already know suffix and displayValue.
+      row.suffix = ' ' + row.unit.trim();
+      if (type === 'slider')
+        row.displayValue = { op: 'concat', args: [{ state: row.bind }, row.suffix] };
+    }
     if (
-      ((type === 'slider' || type === 'toggle') && !row.bind) ||
+      ((type === 'slider' || type === 'toggle' || type === 'choice') && !row.bind) ||
       (type === 'button' && !row.action) ||
       /* A button is one action. Both attributes present means the later one
          would silently overwrite the earlier — reject instead of guessing. */

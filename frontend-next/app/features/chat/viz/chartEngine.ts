@@ -18,10 +18,12 @@ import {
   MarkLineComponent,
   MarkPointComponent,
   RadarComponent,
+  TitleComponent,
   TooltipComponent,
   VisualMapContinuousComponent,
 } from 'echarts/components';
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers';
+import { LabelLayout } from 'echarts/features';
 
 registerEcharts([
   CanvasRenderer,
@@ -39,11 +41,13 @@ registerEcharts([
   LegendComponent,
   DataZoomInsideComponent,
   RadarComponent,
+  TitleComponent,
   MarkAreaComponent,
   MarkLineComponent,
   MarkPointComponent,
   VisualMapContinuousComponent,
   AriaComponent,
+  LabelLayout,
 ]);
 
 export { init };

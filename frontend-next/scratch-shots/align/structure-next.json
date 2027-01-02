@@ -1,0 +1,107 @@
+{
+ "aside": [
+  {
+   "tag": "NAV",
+   "cls": "_q9EJdT_rail",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 260,
+    "h": 900
+   },
+   "style": {
+    "width": "260px",
+    "padding": "0px",
+    "backgroundColor": "color(srgb 0.0371765 0.0371765 0.0371765)",
+    "overflowY": "visible",
+    "scrollbarGutter": "auto"
+   }
+  }
+ ],
+ "heads": [],
+ "headerButtons": [
+  {
+   "aria": "Search chats",
+   "rect": {
+    "x": 176,
+    "y": 8,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "color": "rgb(175, 175, 175)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "borderRadius": "50%",
+    "padding": "0px",
+    "width": "36px",
+    "height": "36px",
+    "gap": "8px"
+   },
+   "svgs": [
+    {
+     "rect": {
+      "x": 184,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "color": "rgb(175, 175, 175)",
+     "vb": "0 0 24 24",
+     "href": null
+    }
+   ]
+  },
+  {
+   "aria": "Collapse sidebar",
+   "rect": {
+    "x": 216,
+    "y": 8,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "color": "rgb(175, 175, 175)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "borderRadius": "50%",
+    "padding": "0px",
+    "width": "36px",
+    "height": "36px",
+    "gap": "8px"
+   },
+   "svgs": [
+    {
+     "rect": {
+      "x": 224,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "color": "rgb(175, 175, 175)",
+     "vb": "0 0 24 24",
+     "href": null
+    }
+   ]
+  }
+ ],
+ "brand": {
+  "tag": "A",
+  "text": "Socrates",
+  "rect": {
+   "x": 18,
+   "y": 10,
+   "w": 105,
+   "h": 32
+  },
+  "style": {
+   "fontSize": "18px",
+   "fontWeight": "600",
+   "lineHeight": "26px",
+   "color": "rgb(237, 237, 237)",
+   "gap": "8px",
+   "padding": "0px",
+   "display": "flex",
+   "alignItems": "center"
+  }
+ },
+ "topRight": []
+}

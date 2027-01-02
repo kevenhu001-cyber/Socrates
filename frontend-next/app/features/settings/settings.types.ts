@@ -30,6 +30,8 @@ export function isSettingsSection(value: string | undefined): value is SettingsS
 export type AccountTheme = 'system' | 'light' | 'dark';
 export type AccountLanguage = 'zh' | 'en';
 export type VoiceLanguage = 'auto' | 'zh-CN' | 'en-US';
+export type DefaultEffort = 'auto' | 'fast' | 'balanced' | 'deep';
+export type ImageSize = '1024x1024' | '1536x1024' | '1024x1536';
 
 export interface AccountPreferences {
   theme?: AccountTheme | string;
@@ -37,6 +39,10 @@ export interface AccountPreferences {
   notifications?: boolean;
   imageModel?: string;
   voiceLanguage?: VoiceLanguage | string;
+  defaultEffort?: DefaultEffort | string;
+  chatTemperature?: number;
+  maxOutputTokens?: number;
+  imageSize?: ImageSize | string;
   /** Payment metadata and other future server-owned keys travel through here. */
   [key: string]: unknown;
 }
@@ -70,6 +76,10 @@ export interface PreferencesPatch {
   notifications?: boolean;
   imageModel?: string;
   voiceLanguage?: VoiceLanguage;
+  defaultEffort?: DefaultEffort;
+  chatTemperature?: number;
+  maxOutputTokens?: number;
+  imageSize?: ImageSize;
 }
 
 export interface ProfilePatch {

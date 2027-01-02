@@ -11,20 +11,24 @@
 }
 .pageIntro {
   margin-block-end: var(--settings-section-gap);
+  padding-block-end: 1.125rem;
+  border-block-end: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
 }
 .pageIntro h1 {
   margin: 0;
-  font-size: var(--text-2xl);
-  font-weight: 500;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  font-size: clamp(1.625rem, 1.35rem + 1vw, 2rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 .pageIntro p {
-  margin: 0.375rem 0 0;
-  max-inline-size: 60ch;
-  color: var(--muted);
+  margin: 0.5rem 0 0;
+  max-inline-size: 62ch;
+  color: color-mix(in srgb, var(--muted) 84%, var(--foreground));
   font-size: 1rem;
-  line-height: 1.5;
+  line-height: 1.55;
+  text-wrap: pretty;
 }
 /* The heading is focused after navigation, not an interactive control. */
 .page h1[tabindex='-1']:focus {
@@ -39,6 +43,15 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+@media (min-width: 48em) {
+  .rail {
+    margin-block: 0.625rem;
+    margin-inline-start: 0.625rem;
+    border-radius: var(--radius-2xl);
+    background: var(--sc-composer-sheen), color-mix(in srgb, var(--foreground) 14%, transparent);
+    box-shadow: var(--sc-composer-edge);
+  }
 }
 .search {
   min-inline-size: 0;
@@ -84,33 +97,35 @@
   display: block;
   margin-block-start: 0.125rem;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 400;
 }
 .category h2 {
   margin: 0;
-  padding: 0 10px 6px;
-  color: var(--muted);
+  padding: 0 12px 6px;
+  color: color-mix(in srgb, var(--muted) 82%, var(--foreground));
   font-size: 0.75rem;
   line-height: 1.4;
-  font-weight: 500;
-  letter-spacing: 0.01em;
+  font-weight: 600;
+  letter-spacing: 0.045em;
 }
 .returnLink,
 .tab {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 38px;
+  padding: 7px 12px;
   border-radius: var(--field-radius);
-  color: var(--foreground);
-  font-size: 0.875rem;
+  color: color-mix(in srgb, var(--foreground) 88%, var(--muted));
+  font-size: 0.9375rem;
   line-height: 1.45;
   text-decoration: none;
   transition:
-    background-color 150ms var(--ease-out),
-    color 150ms var(--ease-out);
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
 }
 .returnLink {
   margin-block-end: 1rem;
@@ -121,10 +136,32 @@
 .tab svg {
   flex: none;
   color: var(--muted);
-  transition: color 150ms var(--ease-out);
+  transition:
+    color 150ms var(--ease-out),
+    transform 220ms var(--ease-out-fluid);
 }
 .tab[data-selected] svg {
   color: inherit;
+}
+@media (hover: hover) {
+  .tab:hover svg {
+    transform: translateY(-1px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tab[data-selected] svg {
+    animation: settings-icon-lit 320ms var(--ease-out-fluid) both;
+  }
+}
+@keyframes settings-icon-lit {
+  from {
+    opacity: 0.4;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 .tab > span {
   min-inline-size: 0;
@@ -147,10 +184,26 @@
 }
 .tab[data-selected] {
   font-weight: 500;
-  background: var(--default);
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
   color: var(--foreground);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.tab[data-selected]::before {
+  content: '';
+  position: absolute;
+  inset-block: 24%;
+  inset-inline-start: 4px;
+  inline-size: 3px;
+  border-radius: 999px;
+  background: var(--sc-chart-primary, var(--accent));
+}
+.tab[data-selected] {
+  padding-inline-start: 14px;
 }
 @media (forced-colors: active) {
+  .rail {
+    border: 1px solid CanvasText;
+  }
   .tab[data-selected] {
     outline: 1px solid Highlight;
     outline-offset: -2px;
@@ -163,7 +216,7 @@
   color: var(--muted);
   padding: 0.5rem;
   text-align: center;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 .panel {
   grid-area: panel;
@@ -193,8 +246,18 @@
   display: grid;
   gap: calc(var(--spacing) * 4);
   padding: calc(var(--spacing) * 4);
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
   border-radius: var(--radius-xl);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface-secondary) 46%, var(--background));
+}
+.formCard {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--surface-secondary) 46%, var(--background));
 }
 .panelContent[data-settings-section='models'] > .pageIntro {
   margin-block-end: 1.375rem;
@@ -215,26 +278,50 @@
   display: grid;
   gap: 0.625rem;
   padding: 0.75rem 0.875rem;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
   border-radius: var(--radius-xl);
-  background: var(--surface-secondary);
+  background: color-mix(in srgb, var(--surface-secondary) 58%, var(--background));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 3%);
+}
+.modelCard[data-preferences] {
+  padding: 0 1rem;
+  gap: 0;
+}
+.modelCard[data-preferences] .preference + .preference {
+  border-block-start: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
 }
 /* One calm list: the active connection first, then every saved provider,
-   on plain rows instead of cards-in-cards. */
+   inside a single framed surface instead of cards-in-cards. */
 .providerList {
   display: grid;
-  gap: 2px;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--surface-secondary) 46%, var(--background));
 }
 .providerRow {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  padding-block: 0.625rem;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  transition: background-color 160ms var(--ease-out);
+}
+.providerRow + .providerRow {
+  border-block-start: 1px solid color-mix(in srgb, var(--border) 46%, transparent);
 }
 .providerRow[data-current] {
-  background: var(--surface-secondary);
-  margin-inline: calc(-1 * 0.625rem);
-  padding-inline: 0.625rem;
-  border-radius: var(--field-radius);
+  border-inline-start: 3px solid var(--sc-chart-primary, var(--accent));
+  padding-inline-start: calc(1rem - 3px);
+  background: color-mix(in srgb, var(--sc-chart-primary) 8%, var(--surface-secondary));
+}
+@media (hover: hover) {
+  .providerRow:not([data-current]):hover {
+    background: var(--fill-hover);
+  }
+}
+.providerList > .providerEmpty {
+  padding: 1rem;
 }
 .providerCopy {
   flex: 1 1 auto;
@@ -259,10 +346,13 @@
   align-items: center;
   gap: 5px;
   flex: none;
-  color: var(--muted);
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  color: color-mix(in srgb, var(--muted) 76%, var(--foreground));
   font-size: 0.75rem;
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.35;
   white-space: nowrap;
 }
 .statusTag::before {
@@ -285,7 +375,7 @@
 .providerFlag {
   flex: none;
   color: var(--danger);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.25;
   white-space: nowrap;
@@ -294,7 +384,7 @@
   display: block;
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -305,13 +395,13 @@
 }
 .scopeList {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .countLabel {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
 .providerActions {
@@ -347,6 +437,10 @@
 .section {
   min-inline-size: 0;
 }
+.panelContent > div > .section + .section {
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid color-mix(in srgb, var(--border) 44%, transparent);
+}
 .sectionHeader {
   display: flex;
   flex-wrap: wrap;
@@ -361,7 +455,7 @@
 }
 .sectionIntro h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.5;
   font-weight: 600;
 }
@@ -369,11 +463,15 @@
 .preferenceCopy p {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.9375rem;
   line-height: 20px;
 }
 .sectionIntro p {
-  display: none;
+  display: block;
+  max-inline-size: 62ch;
+  margin-block-start: 0.125rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
 .preference,
 .record {
@@ -385,6 +483,64 @@
   min-inline-size: 0;
   padding-block: 12px;
 }
+.recordList {
+  display: grid;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--surface-secondary) 46%, var(--background));
+}
+.recordList > .record {
+  padding: 0.875rem 1rem;
+}
+.recordList > .record + .record {
+  border-block-start: 1px solid color-mix(in srgb, var(--border) 46%, transparent);
+}
+.emptyState {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+  padding: 1.5rem 1.25rem;
+  border: 1px dashed color-mix(in srgb, var(--border) 85%, transparent);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--surface-secondary) 30%, transparent);
+  text-align: center;
+}
+.emptyStateTitle {
+  font-weight: 500;
+  color: var(--foreground);
+}
+.emptyStateAction {
+  margin-block-start: 0.5rem;
+}
+.emptyArt {
+  width: 8.25rem;
+  height: 5.75rem;
+  margin-block-end: 0.25rem;
+  overflow: visible;
+  color: var(--muted);
+}
+.emptyArtLine {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.emptyArtSoft {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: 0.45;
+}
+.emptyArtAccent {
+  fill: var(--sc-chart-primary, var(--accent));
+}
+.emptyArtAccentDot {
+  fill: color-mix(in srgb, var(--sc-chart-primary, var(--accent)) 55%, transparent);
+}
 .preference {
   flex-wrap: wrap;
 }
@@ -395,7 +551,7 @@
   flex: 1 1 9rem;
   min-inline-size: 0;
   padding-block: 2px;
-  font-size: 14px;
+  font-size: 0.9375rem;
   line-height: 20px;
 }
 .preferenceTitle {
@@ -512,8 +668,10 @@
 .detailValue {
   min-inline-size: 0;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   text-align: end;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .nameDisplay {
   display: flex;
@@ -544,7 +702,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   color: var(--muted);
   cursor: pointer;
 }
@@ -563,10 +721,20 @@
   min-inline-size: 0;
   max-inline-size: 100%;
 }
-.toolbarAction {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
+.selectQuiet [data-slot='select-trigger'],
+.selectQuiet
+  [data-slot='select-trigger']:is(
+    :hover,
+    :focus,
+    :focus-visible,
+    [data-hovered='true'],
+    [data-focus-visible='true'],
+    [data-pressed='true']
+  ) {
+  border-color: transparent;
+}
+.selectQuiet [data-slot='select-trigger'] {
+  border-radius: 999px;
 }
 .preferenceControl > *,
 .segments {
@@ -581,7 +749,7 @@
   gap: 0.5rem;
   align-items: center;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
 }
 .status[data-error] {
@@ -601,20 +769,40 @@
 .readingPreview {
   margin: 0;
   padding: 1rem 1.25rem 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--border) 68%, transparent);
   border-radius: var(--radius-xl);
-  background: var(--surface);
+  background:
+    radial-gradient(
+        circle at 1px 1px,
+        color-mix(in srgb, var(--foreground) 4%, transparent) 1px,
+        transparent 0
+      )
+      0 0 / 18px 18px,
+    color-mix(in srgb, var(--surface-secondary) 40%, var(--background));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 3%);
 }
 .readingPreview figcaption {
-  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: color-mix(in srgb, var(--muted) 82%, var(--foreground));
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.readingPreview figcaption::before {
+  content: '';
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 50%;
+  background: var(--sc-chart-primary, var(--accent));
 }
 .readingSample {
   display: grid;
   gap: 0.875rem;
   inline-size: 82%;
   margin: 1rem auto 0;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.6;
   text-align: start;
 }
@@ -642,14 +830,14 @@
   gap: 0.5rem;
   min-height: 44px;
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   list-style: none;
 }
 .advanced > summary::-webkit-details-marker {
   display: none;
 }
 .advanced > summary svg {
-  transition: transform 150ms var(--ease-out);
+  transition: transform 200ms var(--ease-out-fluid);
 }
 .advanced[open] > summary svg {
   transform: rotate(180deg);
@@ -660,11 +848,11 @@
 .field {
   display: grid;
   gap: 0.375rem;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 @media (min-width: 48em) {
   .sectionIntro h2 {
-    font-size: 16px;
+    font-size: 1.0625rem;
     font-weight: 500;
   }
   .preference {
@@ -697,7 +885,7 @@
   .topbar h1 {
     margin: 0;
     text-align: center;
-    font-size: 1rem;
+    font-size: 1.0625rem;
     font-weight: 600;
   }
   .back {
@@ -732,7 +920,7 @@
     position: relative;
     min-height: var(--sc-control-touch);
     padding-inline: 0.875rem;
-    font-size: 1rem;
+    font-size: 1.0625rem;
   }
   .categoryChevron {
     display: block;
@@ -750,12 +938,20 @@
   }
   .preferenceCopy {
     flex: 1 1 0;
-    font-size: 14px;
+    font-size: 0.9375rem;
     line-height: 20px;
+  }
+  .preferenceGroup > .preference:has(+ .preference)::after {
+    position: absolute;
+    inset: auto 0 0;
+    block-size: 1px;
+    background: var(--border);
+    content: '';
+    pointer-events: none;
   }
   .preferenceCopy p {
     margin-block-start: 4px;
-    font-size: 14px;
+    font-size: 0.9375rem;
     line-height: 20px;
   }
   .preferenceTitle {
@@ -773,6 +969,13 @@
   }
 }
 @media (max-width: 26em) {
+  .preference:has(.selectQuiet) .preferenceCopy {
+    flex-basis: 100%;
+  }
+  .preference:has(.selectQuiet) .preferenceControl {
+    margin-inline-start: 0;
+    inline-size: 100%;
+  }
   .preferenceControl:has(.segments),
   .segments {
     inline-size: 100%;

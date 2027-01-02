@@ -229,7 +229,7 @@ test(
 );
 
 test(
-  'native fetch → prose → citation and UI patch tools publish ordered runtime events',
+  'native fetch, citation and corrected UI patch publish ordered runtime events',
   { timeout: 15000 },
   async () => {
     const dns = await import('node:dns/promises');
@@ -310,6 +310,23 @@ test(
             }),
             call(1, 'patch', 'patch_intelligent_ui', {
               surfaceId: 'ui',
+              revision: 7,
+              operations: [{ op: 'patch', nodeId: 'panel', props: { title: 'Confirmed result' } }],
+            }),
+          ],
+        });
+      }
+      if (providerRequests === 3) {
+        const stale = body.messages.find(
+          (message) => message.role === 'tool' && message.tool_call_id === 'patch',
+        );
+        assert.match(stale.content, /Stale revision; current revision is 0/);
+        assert.match(stale.content, /\[retryable: yes\]/);
+        assert.match(stale.content, /corrected atomic patch/);
+        return response({
+          tool_calls: [
+            call(0, 'patch-corrected', 'patch_intelligent_ui', {
+              surfaceId: 'ui',
               revision: 0,
               operations: [{ op: 'patch', nodeId: 'panel', props: { title: 'Confirmed result' } }],
             }),
@@ -317,7 +334,7 @@ test(
         });
       }
       const patched = body.messages.find(
-        (message) => message.role === 'tool' && message.tool_call_id === 'patch',
+        (message) => message.role === 'tool' && message.tool_call_id === 'patch-corrected',
       );
       assert.match(patched.content, /revision 1/);
       return response({ content: 'The source supports the result.' }, 'stop');
@@ -350,7 +367,7 @@ test(
       .filter((text) => text.startsWith('event: turn_event'))
       .map((text) => JSON.parse(text.split('data: ')[1]));
     const runtime = events.reduce(reduceTurnEvent, null);
-    assert.equal(providerRequests, 3);
+    assert.equal(providerRequests, 4);
     const use = frames.find((text) => text.startsWith('event: tool_use'));
     const [fetchCall] = JSON.parse(use.split('data: ')[1]);
     assert.equal(fetchCall.summary, 'Check the official result in the guide');
@@ -362,10 +379,11 @@ test(
     assert.equal(runtime.uiSurfaces[0].revision, 1);
     assert.equal(runtime.uiSurfaces[0].nodes[0].title, 'Confirmed result');
     assert.ok(frames.some((text) => text.includes('The source supports the result.')));
-    assert.equal(
-      frames.some((frame) => frame.includes('"status":"failed"')),
-      false,
-    );
+    const failures = frames.filter((frame) => frame.startsWith('event: tool_result') && frame.includes('"status":"failed"'));
+    assert.equal(failures.length, 1);
+    assert.match(failures[0], /"id":"patch"/);
+    assert.match(failures[0], /"retryable":true/);
+    assert.equal(events.filter((event) => event.type === 'ui.edit').length, 1);
     assert.deepEqual(
       events.map((event) => event.seq),
       events.map((_, index) => index + 1),

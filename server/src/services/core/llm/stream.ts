@@ -12,7 +12,7 @@ import {
   createToolArgumentStream,
   mergeToolNameDelta,
 } from './toolArgs.js';
-import { isRecord, reasoningText, visibleTypedText } from './values.js';
+import { isRecord, publicSummaryText, reasoningText, visibleTypedText } from './values.js';
 
 export async function streamChatCompletion(
   opts: ChatCompletionRequestOptions & { usedToolCallIds?: Set<string> },
@@ -63,10 +63,26 @@ export async function streamChatCompletion(
         let finishReason: string | null = null;
         const reasoningDetails: Record<string, unknown>[] = [];
         let pendingPublicSummary = '';
+        let publishedSummary = '';
+        const acceptSummary = (text: string, snapshot = false) => {
+          if (!text || !onPublicSummary) return;
+          const next = text.slice(0, 500);
+          if (snapshot && (publishedSummary || !next.startsWith(pendingPublicSummary))) return;
+          // Some gateways stream growing snapshots instead of suffixes.
+          if (next.startsWith(pendingPublicSummary)) pendingPublicSummary = next;
+          else pendingPublicSummary += next.slice(0, 500 - pendingPublicSummary.length);
+        };
         const flushPublicSummary = () => {
           const summary = pendingPublicSummary.trim();
           pendingPublicSummary = '';
-          if (summary) onPublicSummary?.(summary);
+          if (
+            !summary ||
+            summary === publishedSummary ||
+            /<\/?(?:think|thinking|reasoning|analysis)\b/i.test(summary)
+          )
+            return;
+          publishedSummary = summary;
+          onPublicSummary?.(summary);
         };
         /* Raw `usage` object from the upstream, if it sent one. Kept raw rather
            than normalised here so services/core/usageTracker.ts owns the
@@ -239,7 +255,23 @@ export async function streamChatCompletion(
             providerUsage = json.usage;
             committed = true;
           }
-          if (!isRecord(choice)) return 'continue';
+          if (!isRecord(choice)) {
+            // A gateway may forward the typed Responses summary alongside
+            // Chat Completions deltas. The final snapshot repeats the deltas.
+            if (finishReason !== 'content_filter' && onPublicSummary) {
+              if (
+                json.type === 'response.reasoning_summary_text.delta' &&
+                typeof json.delta === 'string'
+              )
+                acceptSummary(json.delta);
+              if (
+                json.type === 'response.reasoning_summary_text.done' &&
+                typeof json.text === 'string'
+              )
+                acceptSummary(json.text, true);
+            }
+            return 'continue';
+          }
           /* content_filter is terminal output suppression — a later
              finish_reason must never reopen it, and deltas after the filter
              frame stay suppressed. The frame carrying the finish_reason
@@ -263,6 +295,11 @@ export async function streamChatCompletion(
               ? message
               : undefined;
           const delta = isRecord(choice.delta) ? choice.delta : snapshot;
+          // A final message snapshot can be the only source of a public
+          // summary even if prose and private reasoning already streamed.
+          if (message && finishReason !== 'content_filter' && onPublicSummary) {
+            acceptSummary(publicSummaryText(message), true);
+          }
           if (!isRecord(delta) || alreadyFiltered) return 'continue';
           const content =
             typeof delta.content === 'string' ? delta.content : visibleTypedText(delta.content);
@@ -300,12 +337,8 @@ export async function streamChatCompletion(
           // Buffer only typed public summaries, never reasoning.text,
           // reasoning_content or encrypted blocks. Publish at a phase boundary
           // so the transcript doesn't reflow for every streamed token.
-          if (onPublicSummary) {
-            for (const detail of details) {
-              if (detail.type === 'reasoning.summary' && typeof detail.summary === 'string') {
-                pendingPublicSummary += detail.summary.slice(0, 500 - pendingPublicSummary.length);
-              }
-            }
+          if (onPublicSummary && finishReason !== 'content_filter') {
+            if (!snapshot) acceptSummary(publicSummaryText(delta));
             if (content || hasTools) flushPublicSummary();
           }
           /* A filtered finish never dispatches its calls, so accumulating
@@ -416,7 +449,7 @@ export async function streamChatCompletion(
           }
         }
 
-        if (!signal?.aborted) flushPublicSummary();
+        if (!signal?.aborted && finishReason !== 'content_filter') flushPublicSummary();
         observePromptCacheUsage(providerUsage);
         return {
           reply:

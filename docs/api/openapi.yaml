@@ -4142,7 +4142,9 @@ paths:
         applies; at least one node must remain. Surviving node IDs and local
         control state are preserved. Activity phases are running/done/failed/stopped;
         kinds are waiting/reasoning/tool/synthesis/reasoning_summary. Only
-        reasoning_summary entries carry public model-provided text. A generation
+        reasoning_summary entries carry public summary text. The optional
+        summarySource is "answer" for an outline based on published prose or
+        "activity" for execution facts. Older native summaries omit this field. A generation
         event does not finish activities or tools. Clients deduplicate by turnId
         and seq; unknown versions/types may be ignored. UI patches cannot change
         node identity/type/parent and must pass the full UI validator. UI commit
@@ -4155,13 +4157,14 @@ paths:
         Detached turn event replay includes these same public runtime events.
         Optional `turn_activity` frames report public observations: `{type: thinking}`,
         `{type: tool, toolCallId, toolName}`, `{type: synthesizing}`, or
+        `{type: public_reasoning_summary, text, summarySource?}` or
         `{type: done, durationMs}`. Clients must wait for stream playback to
         settle before mounting answer actions. Private reasoning is never
         activity copy. Older clients may ignore this additive event.
         Optional `turn_summary` frames carry `{summary}` for a completed activity
-        retrospective. Completed summaries use observed execution facts and
-        do not require another model request before the closing frame. Plain
-        answers without reasoning or tools may omit the retrospective.
+        retrospective. Prefer public reasoning_summary activities if present.
+        A successful response without a native summary can use its published
+        answer or observed work. Interrupted turns need not have a summary.
         Learning cards use native `type: learning` nodes with `kind` selecting quiz,
         practice, definition, flashcard, example, theorem, proof, derivation,
         key-point or step. Quiz nodes require q, 2-8 unique letter/text options,
@@ -4467,6 +4470,10 @@ paths:
                 notifications: { type: boolean }
                 imageModel: { type: string, maxLength: 120 }
                 voiceLanguage: { type: string, enum: [auto, zh-CN, en-US] }
+                defaultEffort: { type: string, enum: [auto, fast, balanced, deep] }
+                chatTemperature: { type: number, minimum: 0, maximum: 2 }
+                maxOutputTokens: { type: integer, minimum: 0, maximum: 32000 }
+                imageSize: { type: string, enum: [1024x1024, 1536x1024, 1024x1536] }
       responses:
         '200': { description: Merged user preference object }
   /api/creations/items/{type}/{id}:

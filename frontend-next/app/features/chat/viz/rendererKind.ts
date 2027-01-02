@@ -1,5 +1,5 @@
 /* Which engine draws a visualization template. Kept DOM-free and tiny so the
- * OpenUI streaming skeleton can reserve the same stage height as the card the
+ * Streaming skeletons can reserve the same stage height as the card the
  * engine will mount, without loading the engine module itself. */
 import { MATH_LABEL_TRIGGER } from '../../../lib/latex';
 

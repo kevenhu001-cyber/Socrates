@@ -1,0 +1,444 @@
+{
+ "ref": {
+  "header": [
+   {
+    "tag": "A",
+    "text": "Skip to content",
+    "aria": null,
+    "rect": {
+     "x": 5,
+     "y": 7,
+     "w": 34,
+     "h": 32
+    },
+    "style": {
+     "borderRadius": "9999px",
+     "padding": "6px 16px",
+     "gap": "4px",
+     "fontSize": "16px",
+     "fontWeight": "400",
+     "color": "rgb(13, 13, 13)",
+     "backgroundColor": "rgb(237, 237, 237)"
+    },
+    "svg": null
+   },
+   {
+    "tag": "BUTTON",
+    "text": "",
+    "aria": "Show sidebar",
+    "rect": {
+     "x": 8,
+     "y": 8,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "borderRadius": "9999px",
+     "padding": "0px",
+     "gap": "6px",
+     "fontSize": "14px",
+     "fontWeight": "500",
+     "color": "rgb(175, 175, 175)",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": null
+   },
+   {
+    "tag": "BUTTON",
+    "text": "Upgrade",
+    "aria": null,
+    "rect": {
+     "x": 229.1,
+     "y": 6,
+     "w": 108.9,
+     "h": 40
+    },
+    "style": {
+     "borderRadius": "8px",
+     "padding": "0px 12px",
+     "gap": "3px",
+     "fontSize": "14px",
+     "fontWeight": "500",
+     "color": "rgb(99, 168, 248)",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": {
+     "rect": {
+      "x": 242.1,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "vb": "0 0 20 20",
+     "color": "rgb(99, 168, 248)"
+    }
+   },
+   {
+    "tag": "BUTTON",
+    "text": "",
+    "aria": "Temporary chat",
+    "rect": {
+     "x": 346,
+     "y": 8,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "borderRadius": "9999px",
+     "padding": "0px",
+     "gap": "6px",
+     "fontSize": "14px",
+     "fontWeight": "500",
+     "color": "rgb(175, 175, 175)",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": null
+   }
+  ],
+  "tabbar": [],
+  "composer": {
+   "rect": {
+    "x": 16,
+    "y": 693,
+    "w": 358,
+    "h": 127
+   },
+   "style": {
+    "backgroundColor": "rgb(27, 27, 27)",
+    "borderRadius": "26px",
+    "padding": "0px",
+    "boxShadow": "rgba(255, 255, 255, 0.2) 0px 0px 1px 0px inset",
+    "border": "0px none rgb(237, 237, 237)"
+   }
+  },
+  "composerBtns": [
+   {
+    "aria": "Add files and more",
+    "text": "",
+    "rect": {
+     "x": 24,
+     "y": 776,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "borderRadius": "9999px",
+     "color": "rgb(175, 175, 175)",
+     "opacity": "1",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": null
+   },
+   {
+    "aria": "Dictate",
+    "text": "",
+    "rect": {
+     "x": 286,
+     "y": 776,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "borderRadius": "9999px",
+     "color": "rgb(175, 175, 175)",
+     "opacity": "1",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": null
+   },
+   {
+    "aria": "Send",
+    "text": "",
+    "rect": {
+     "x": 330,
+     "y": 776,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "borderRadius": "9999px",
+     "color": "rgb(255, 255, 255)",
+     "opacity": "0.5",
+     "backgroundColor": "rgb(44, 103, 197)"
+    },
+    "svg": {
+     "rect": {
+      "x": 338,
+      "y": 784,
+      "w": 20,
+      "h": 20
+     },
+     "vb": "0 0 20 20",
+     "color": "rgb(255, 255, 255)"
+    }
+   }
+  ],
+  "greeting": {
+   "text": "Where should we begin?",
+   "rect": {
+    "x": 20,
+    "y": 336.5,
+    "w": 350,
+    "h": 42
+   },
+   "style": {
+    "fontSize": "24px",
+    "fontWeight": "400",
+    "lineHeight": "28.8px",
+    "color": "rgb(237, 237, 237)"
+   }
+  }
+ },
+ "next": {
+  "header": [
+   {
+    "tag": "A",
+    "text": "Skip to content",
+    "aria": null,
+    "rect": {
+     "x": 8,
+     "y": -52,
+     "w": 134,
+     "h": 40
+    },
+    "style": {
+     "borderRadius": "12px",
+     "padding": "8px 12px",
+     "gap": "normal",
+     "fontSize": "16px",
+     "fontWeight": "400",
+     "color": "rgb(237, 237, 237)",
+     "backgroundColor": "rgb(47, 47, 47)"
+    },
+    "svg": null
+   },
+   {
+    "tag": "BUTTON",
+    "text": "",
+    "aria": "Open navigation",
+    "rect": {
+     "x": 8,
+     "y": 8,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "borderRadius": "9999px",
+     "padding": "0px",
+     "gap": "8px",
+     "fontSize": "14px",
+     "fontWeight": "500",
+     "color": "rgb(175, 175, 175)",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": {
+     "rect": {
+      "x": 16,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "vb": "0 0 20 20",
+     "color": "rgb(175, 175, 175)"
+    }
+   },
+   {
+    "tag": "A",
+    "text": "Upgrade",
+    "aria": null,
+    "rect": {
+     "x": 231,
+     "y": 6,
+     "w": 107,
+     "h": 40
+    },
+    "style": {
+     "borderRadius": "8px",
+     "padding": "0px 12px",
+     "gap": "3px",
+     "fontSize": "14px",
+     "fontWeight": "500",
+     "color": "rgb(99, 168, 248)",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": {
+     "rect": {
+      "x": 243,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "vb": "0 0 20 20",
+     "color": "rgb(99, 168, 248)"
+    }
+   },
+   {
+    "tag": "BUTTON",
+    "text": "",
+    "aria": "Temporary chat",
+    "rect": {
+     "x": 346,
+     "y": 8,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "borderRadius": "9999px",
+     "padding": "0px",
+     "gap": "8px",
+     "fontSize": "14px",
+     "fontWeight": "500",
+     "color": "rgb(175, 175, 175)",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": {
+     "rect": {
+      "x": 354,
+      "y": 16,
+      "w": 20,
+      "h": 20
+     },
+     "vb": "0 0 20 20",
+     "color": "rgb(175, 175, 175)"
+    }
+   }
+  ],
+  "tabbar": [],
+  "composer": {
+   "rect": {
+    "x": 16,
+    "y": 693,
+    "w": 358,
+    "h": 127
+   },
+   "style": {
+    "backgroundColor": "rgb(27, 27, 27)",
+    "borderRadius": "26px",
+    "padding": "8px",
+    "boxShadow": "rgba(255, 255, 255, 0.2) 0px 0px 1px 0px inset",
+    "border": "0px none rgb(237, 237, 237)"
+   }
+  },
+  "composerBtns": [
+   {
+    "aria": "Tools and attachments",
+    "text": "",
+    "rect": {
+     "x": 24,
+     "y": 772,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "borderRadius": "9999px",
+     "color": "rgb(175, 175, 175)",
+     "opacity": "1",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": {
+     "rect": {
+      "x": 32,
+      "y": 780,
+      "w": 20,
+      "h": 20
+     },
+     "vb": "0 0 20 20",
+     "color": "rgb(175, 175, 175)"
+    }
+   },
+   {
+    "aria": "Model selection: Beagle · Reasoning effort: Auto",
+    "text": "BeagleThink",
+    "rect": {
+     "x": 174,
+     "y": 770,
+     "w": 112,
+     "h": 40
+    },
+    "style": {
+     "borderRadius": "9999px",
+     "color": "rgb(175, 175, 175)",
+     "opacity": "0.4",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": {
+     "rect": {
+      "x": 198,
+      "y": 780,
+      "w": 20,
+      "h": 20
+     },
+     "vb": "0 0 20 20",
+     "color": "rgb(175, 175, 175)"
+    }
+   },
+   {
+    "aria": "Dictate",
+    "text": "",
+    "rect": {
+     "x": 290,
+     "y": 772,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "borderRadius": "9999px",
+     "color": "rgb(175, 175, 175)",
+     "opacity": "1",
+     "backgroundColor": "rgba(0, 0, 0, 0)"
+    },
+    "svg": {
+     "rect": {
+      "x": 298,
+      "y": 780,
+      "w": 20,
+      "h": 20
+     },
+     "vb": "0 0 20 20",
+     "color": "rgb(175, 175, 175)"
+    }
+   },
+   {
+    "aria": "Send message",
+    "text": "",
+    "rect": {
+     "x": 330,
+     "y": 772,
+     "w": 36,
+     "h": 36
+    },
+    "style": {
+     "borderRadius": "999px",
+     "color": "rgb(255, 255, 255)",
+     "opacity": "0.5",
+     "backgroundColor": "rgb(44, 103, 197)"
+    },
+    "svg": {
+     "rect": {
+      "x": 338,
+      "y": 780,
+      "w": 20,
+      "h": 20
+     },
+     "vb": "0 0 20 20",
+     "color": "rgb(255, 255, 255)"
+    }
+   }
+  ],
+  "greeting": {
+   "text": "What would you like to talk about?",
+   "rect": {
+    "x": 16,
+    "y": 328.7,
+    "w": 358,
+    "h": 57.6
+   },
+   "style": {
+    "fontSize": "24px",
+    "fontWeight": "400",
+    "lineHeight": "28.8px",
+    "color": "rgb(237, 237, 237)"
+   }
+  }
+ }
+}

@@ -1,0 +1,26 @@
+# Composer-only design scope
+
+The owner withdrew all non-composer visual redesigns on 2027-01-02. The current mainline DESIGN.md remains authoritative. This branch keeps the local glass surface, composer type (16px input, 14px menu), contextual attachments, model/effort picker, compact + menu with More/Back, and removal of permanent rails and idle prompts. Android changes remain restricted to the native composer. Research notes describe historical experiments, not active specifications for other pages.
+
+## Approved composer interaction additions
+
+- **Known Chat Input:** Mobile Web rests as one 56px glass row with proportional 36px visible actions (44px targets), a 16px writing line, and a small icon-only model button with its real accessible model/effort label. Focus or content expands into the unchanged two-row composer. Attachments/context are integrated only when present; no permanent tray or prompt presets. The same textarea remains mounted. Local height transition uses 240ms fluid ease; Android's intrinsic composer size uses 320ms and 48dp touch targets. Reduced motion takes precedence. Desktop original approved form remains.
+- **Swappable Prompt Tools:** Genuine selected app context is a small removable/replaceable token, not raw inserted text. 13px labels, 16px marks, 28px visual chip, 44px mobile hit areas; compact neutral popover. Replace one selection atomically, preserve draft and other selections, use actual available connected chat-capable apps, no fake permissions or connection claims.
+- **AI Agent App Screens:** The existing composer app picker presents real accessible selection, connection status, concise management link and one Done action. No paywall, fake trial, or extra idle connection bar.
+- **Pull to Unsend:** Adaptation is pull-to-edit, never unsend/delete. The latest eligible user message's established edit affordance accepts a deliberate drag toward the composer (64px plus 24px docking margin); incomplete drag returns; keyboard/direct edit stays available. Release activates the existing editable message form, no mutation until the user chooses to send. Neutral 13px guidance, 22→26px preview radius and short 260ms return, reduced motion respected.
+
+These changes apply only to the composer and the explicitly approved associated edit gesture. Other views use mainline appearance.
+- **Iconists micro-interactions (explicit additional request):** keep the existing navigation surface layout; 20px glyph within its existing 44px mobile target, rounded 1.7px stroke, transparent idle, existing tonal hover/focus. Menu-to-arrow form follows actual navigation state with approximately 220ms fluid easing. Running tools only use small semantic motion, about 1.4–1.8s per cycle, and static completed/error icons. Reduced motion and forced colors are supported. No new layout or fabricated task state.
+
+App selection is a **single-turn preference** on both clients. It uses the server's existing `[Current turn instructions]` suffix, not the frozen initialization/system persona. Queued requests capture their own selections; removing the selection from the current draft cannot silently alter an already queued request. Authorization remains server-owned.
+
+## Native reading and material acceptance
+Native menus and floating sheets share a localized translucent neutral material (99% base opacity with gentle directional highlight and a hairline edge), preserving their existing shape and layout. Android 26+ gets compatible layered paint rather than a claim of physical backdrop refraction. Nonfloating sheets and the existing page layout are unchanged. Running status icons and spinners read animation state in the draw/layer phase; text styles do not churn per animation frame. Native math preserves exact formula source through macro normalization; a table's AndroidView and horizontal scroll survive the streaming-to-final boundary.
+
+Native runtime acceptance is opt-in with `[android-runtime-smoke]` in the PR body or manual Android workflow dispatch. The API 35 emulator installs the same APK/test APK built in CI, uses real instrumentation (animations enabled), exercises focused LaTeX, table/streaming, typography, composer, drawer and tool states in light/dark, and preserves actual results. This is not physical-device or GPU-framerate certification.
+
+Android composer sheet keeps an opaque transition layer over undimmed content so background words do not bleed through its local glass gradient during entry. Use the same semantic image (purple), research (teal), writing (warm) and study (blue) icon accents as the Web menu; all other glyphs, labels and selected fills remain neutral.
+
+The compact Android attachment menu follows the same logical leading edge and 16dp outer gutter as the mobile Web composer, caps panel width at 296dp, uses equal 8dp vertical surface padding, and preserves 48dp touch rows (Web uses 44px). The light runtime suite retains the narrow default emulator; the dark suite uses a 393dp-wide phone for direct layout comparison.
+
+For the native compact attachment menu, the fallback glass gradient renders over an opaque neutral base (not a backdrop blur); the platform dialog-window fade is disabled because the Compose surface provides its own anchored entrance. This avoids ghost text under the menu without removing the gradient or edge reflection.

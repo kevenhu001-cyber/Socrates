@@ -2,6 +2,7 @@ import { Card } from '@heroui/react/card';
 import { Spinner as HeroSpinner } from '@heroui/react/spinner';
 import { Button as HeroButton } from '@heroui/react/button';
 import styles from './auth.module.css';
+import { AuthScene, type SceneState } from './AuthScene';
 
 import { Alert } from '../../ui/Alert';
 import { ButtonLink } from '../../ui/Button';
@@ -263,12 +264,38 @@ export default function AuthPage() {
     }),
   };
 
+  const sceneState = useRef<SceneState>({ energy: 0, pulse: 0 });
+  const sceneFocused = useRef(false);
+  const sceneBusy = action.isPending || passkeyBusy;
+  useEffect(() => {
+    sceneState.current.energy = sceneBusy ? 1 : sceneFocused.current ? 0.35 : 0;
+  }, [sceneBusy]);
+  const sceneFieldProps = {
+    onFocusCapture: () => {
+      sceneFocused.current = true;
+      if (!sceneBusy) sceneState.current.energy = 0.35;
+    },
+    onBlurCapture: (e: React.FocusEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+        sceneFocused.current = false;
+        if (!sceneBusy) sceneState.current.energy = 0;
+      }
+    },
+    onKeyDownCapture: (e: React.KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      const typing = e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete';
+      if (typing && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+        sceneState.current.pulse += 1;
+      }
+    },
+  };
+
   const githubStart = `/api/v2/auth/oauth/github/start?return_to=${encodeURIComponent(oauthReturn)}`;
   const googleStart = `/api/v2/auth/oauth/google/start?return_to=${encodeURIComponent(oauthReturn)}`;
 
   if (androidCallback) {
     return (
-      <div className={styles.page}>
+      <div className={styles.page} data-auth-page="">
         <header className={styles.header}>
           <span className={styles.brand}>
             <BrandMark size={28} />
@@ -276,6 +303,7 @@ export default function AuthPage() {
           </span>
         </header>
         <main className={styles.main}>
+          <AuthScene />
           <Card className={styles.authPanel}>
             <div className={styles.intro}>
               <h1 className={styles.title}>
@@ -364,7 +392,7 @@ export default function AuthPage() {
   const errorMessage = action.error?.message ?? oauthError;
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-auth-page="">
       <header className={styles.header}>
         <Link
           className={styles.brand}
@@ -375,7 +403,8 @@ export default function AuthPage() {
           Socrates
         </Link>
       </header>
-      <main className={styles.main}>
+      <main className={styles.main} {...sceneFieldProps}>
+        <AuthScene state={sceneState} />
         <Card className={styles.authPanel} aria-labelledby="auth-title">
           {verifyToken ? (
             <VerificationPanel
@@ -457,7 +486,7 @@ function NativeHandoffCard({
 }>) {
   const t = useLanguage();
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-auth-page="">
       <header className={styles.header}>
         <span className={styles.brand}>
           <BrandMark size={28} />
@@ -465,6 +494,7 @@ function NativeHandoffCard({
         </span>
       </header>
       <main className={styles.main}>
+        <AuthScene />
         <Card className={styles.authPanel} aria-live="polite">
           <div className={styles.intro}>
             <h1 className={styles.title}>
@@ -700,18 +730,33 @@ function AuthLinks({
             <HeroButton variant="ghost" type="button" size="sm" onPress={() => onOpenMode('code')}>
               {headingCode}
             </HeroButton>
-            <HeroButton variant="ghost" type="button" size="sm" onPress={() => onOpenMode('forgot')}>
+            <HeroButton
+              variant="ghost"
+              type="button"
+              size="sm"
+              onPress={() => onOpenMode('forgot')}
+            >
               {headingForgot}
             </HeroButton>
           </>
         )}
         {mode !== 'password' && mode !== 'reset' && mode !== 'mfa' && (
-          <HeroButton variant="ghost" type="button" size="sm" onPress={() => onOpenMode('password')}>
+          <HeroButton
+            variant="ghost"
+            type="button"
+            size="sm"
+            onPress={() => onOpenMode('password')}
+          >
             {t({ en: 'Back to password sign-in', zh: '返回密码登录' })}
           </HeroButton>
         )}
         {mode === 'mfa' && (
-          <HeroButton variant="ghost" type="button" size="sm" onPress={() => onOpenMode('password')}>
+          <HeroButton
+            variant="ghost"
+            type="button"
+            size="sm"
+            onPress={() => onOpenMode('password')}
+          >
             {t({ en: 'Start over', zh: '重新开始' })}
           </HeroButton>
         )}
@@ -824,13 +869,9 @@ function AuthEntry({
 
       <p className={styles.agreement}>
         {t({ en: 'Read our ', zh: '请阅读 Socrates 的' })}
-        <a href="https://topodrive.top/terms">
-          {t({ en: 'Terms of service', zh: '服务条款' })}
-        </a>
+        <a href="https://topodrive.top/terms">{t({ en: 'Terms of service', zh: '服务条款' })}</a>
         {t({ en: ' and ', zh: '与' })}
-        <a href="https://topodrive.top/privacy">
-          {t({ en: 'Privacy policy', zh: '隐私政策' })}
-        </a>
+        <a href="https://topodrive.top/privacy">{t({ en: 'Privacy policy', zh: '隐私政策' })}</a>
         {t({ en: '.', zh: '。' })}
       </p>
     </>

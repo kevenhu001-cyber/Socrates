@@ -27,6 +27,8 @@ export type ExtractResult = {
      right `[Page N]` blocks. Absent on every other parser. */
   pages?: string[];
   pagesMissingText?: number[];
+  /** Physical page of the first body for a bounded targeted PDF read. */
+  pdfFirstPage?: number;
   /** XLSX only: normalized extraction offsets from the worksheet writer, never cell markup. */
   xlsxSheets?: import('./xlsx.js').WorksheetSpan[];
 };
@@ -59,14 +61,14 @@ export const PARSERS = new Map<string, Parser>([
 
 export const SUPPORTED_MIMES = [...PARSERS.keys()];
 
-export async function dispatchParser(mimeType: string, filepath: string): Promise<ExtractResult> {
+export async function dispatchParser(mimeType: string, filepath: string, requestedPdfPage?: number): Promise<ExtractResult> {
   /* Keep dispatch as direct calls instead of invoking a function retrieved
      from a user-selected map key. PARSERS remains exported for capability
      reporting; this switch makes executable targets explicit to reviewers
      and static analysis. */
   switch (mimeType) {
     case 'application/pdf':
-      return await pdfExtract(filepath);
+      return await pdfExtract(filepath, requestedPdfPage);
     case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
       return await docxExtract(filepath);
     case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':

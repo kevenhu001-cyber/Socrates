@@ -1,6 +1,4 @@
-/* Topic-rooted mind map: measured SVG curves connect the central topic to
-   tactile concept nodes. The selected concept reads in an adjacent editorial
-   panel on desktop and below the map on touch layouts. */
+/* The selected concept reads beside the map, or underneath when space is tight. */
 
 .root {
   display: flex;
@@ -10,25 +8,24 @@
 
 .board {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(16rem, 0.55fr);
+  grid-template-columns: minmax(0, 1.65fr) minmax(17rem, 1fr);
+  align-items: start;
+  gap: calc(var(--spacing) * 6);
   min-width: 0;
-  border-radius: var(--radius-xl);
-  background: var(--surface);
 }
 
 .map {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr) minmax(0, 1fr);
   align-items: center;
+  min-height: 17rem;
   min-width: 0;
   margin: 0;
-  min-height: 18rem;
-  padding: 1.5rem 1.25rem;
-  overflow: hidden;
-  border-start-start-radius: var(--radius-xl);
-  border-end-start-radius: var(--radius-xl);
-  background: var(--surface-secondary);
+  padding: calc(var(--spacing) * 5);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-2xl);
+  background: color-mix(in srgb, var(--default) 17%, var(--background));
 }
 
 .connectors {
@@ -43,9 +40,13 @@
 .connectors path {
   fill: none;
   stroke: var(--muted);
-  stroke-width: 1.5px;
+  stroke-width: 1px;
   stroke-linecap: round;
-  opacity: 0.5;
+  opacity: 0.4;
+}
+
+.connectors path[data-selected] {
+  opacity: 0.9;
 }
 
 .side,
@@ -64,65 +65,50 @@
 
 .leftSide {
   align-items: flex-start;
-  padding-inline-end: 1.25rem;
 }
 
 .rightSide {
   align-items: flex-end;
-  padding-inline-start: 1.25rem;
 }
 
 .center {
   display: flex;
   justify-content: center;
-  padding-inline: 0.5rem;
+  padding-inline: calc(var(--spacing) * 3);
 }
 
 .topicNode {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.125rem;
-  max-width: 15rem;
-  min-width: 8rem;
-  padding: 0.75rem 1.25rem;
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface-tertiary);
+  min-width: 0;
+  max-width: 100%;
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+  border-radius: var(--radius-xl);
+  background: var(--surface-secondary);
   text-align: center;
 }
 
 .topicTitle {
-  min-width: 0;
+  display: block;
   color: var(--foreground);
-  font-size: 1rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   line-height: 1.375;
   overflow-wrap: anywhere;
 }
 
-.topicMeta {
-  color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1.375;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .branch {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: calc(var(--spacing) * 1.5);
   max-width: 100%;
   min-width: 0;
   min-height: 2.25rem;
   padding: 0.5rem 0.75rem;
-  border: 0;
+  border: 1px solid var(--separator);
   border-radius: 999px;
-  background: var(--surface-tertiary);
+  background: color-mix(in srgb, var(--default) 35%, var(--background));
   color: var(--foreground);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 400;
   line-height: 1.375;
   text-align: start;
@@ -132,20 +118,13 @@
     color 150ms var(--ease-out);
 }
 
-.branch:hover {
-  background: var(--default);
-}
-
-/* Related branches lift one neutral step; the selected branch uses the
-   same raised chip as the other selection controls in the app. */
-.branch[data-related] {
-  background: var(--default);
+.branch:is(:hover, [data-related]) {
+  background: var(--fill-hover);
 }
 
 .branch[aria-current='true'] {
-  background: var(--segment);
-  color: var(--segment-foreground);
-  font-weight: 500;
+  background: var(--default);
+  border-color: transparent;
 }
 
 .branch:focus-visible,
@@ -169,8 +148,8 @@
    the semantic mastery colors. */
 .statusDot {
   flex: none;
-  width: 8px;
-  height: 8px;
+  width: 0.375rem;
+  height: 0.375rem;
   border-radius: 50%;
   background: var(--muted);
   opacity: 0.55;
@@ -191,17 +170,14 @@
 .detail {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: calc(var(--spacing) * 3);
   min-width: 0;
-  padding: 1.25rem;
-  border-inline-start: 1px solid var(--separator);
+  padding-block: calc(var(--spacing) * 3);
 }
 
 .detailHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem 0.5rem;
+  display: grid;
+  gap: var(--spacing);
   min-width: 0;
 }
 
@@ -209,22 +185,25 @@
   min-width: 0;
   margin: 0;
   color: var(--foreground);
-  font-size: 1.125rem;
-  font-weight: 500;
+  font-size: 1.1875rem;
+  font-weight: 600;
   line-height: 1.375;
   overflow-wrap: anywhere;
 }
 
 .detailMeta {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 1.5);
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.375;
   font-variant-numeric: tabular-nums;
 }
 
 .detailBody {
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
   line-height: 1.625;
   overflow-wrap: anywhere;
 }
@@ -239,21 +218,20 @@
 
 .detailNote,
 .detailEvidence {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
   margin: 0;
   padding-block-start: 0.5rem;
   border-block-start: 1px solid var(--separator);
   color: var(--muted);
-  font-size: 0.875rem;
-  line-height: 1.375;
+  font-size: 0.9375rem;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .detailNote strong,
 .detailEvidence strong {
-  color: var(--foreground);
+  display: block;
+  margin-block-end: var(--spacing);
+  font-size: var(--text-xs);
   font-weight: 500;
 }
 
@@ -278,7 +256,7 @@
   gap: 2px;
   width: 100%;
   min-width: 0;
-  padding: 0.375rem 0.5rem;
+  padding: 0.375rem 0;
   border: 0;
   border-radius: var(--radius);
   background: transparent;
@@ -299,7 +277,7 @@
 
 .relationHead {
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.375;
 }
@@ -311,13 +289,13 @@
 
 .relationWhy {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.375;
 }
 
 .history {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
@@ -345,13 +323,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin-block-start: auto;
-  padding-block-start: 0.5rem;
+  gap: var(--spacing);
+  padding-block-start: var(--spacing);
 }
 
 .detailAction {
-  min-height: 2.25rem;
+  max-inline-size: 100%;
+  height: auto;
+  min-height: var(--sc-command-height);
+  padding-block: var(--spacing);
+  white-space: normal;
 }
 .detailLink {
   display: inline-flex;
@@ -361,7 +342,7 @@
   padding-inline: 0.5rem;
   border-radius: var(--radius);
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   text-decoration: none;
   transition:
     background-color 150ms var(--ease-out),
@@ -382,73 +363,58 @@
   }
 }
 
-@media (max-width: 64em) {
+@container learning (max-width: 52rem) {
   .board {
     grid-template-columns: minmax(0, 1fr);
+    gap: calc(var(--spacing) * 4);
   }
 
   .map {
-    min-height: auto;
-    border-end-start-radius: 0;
-    border-start-end-radius: var(--radius-xl);
+    min-height: 13rem;
   }
+
   .detail {
-    border-inline-start: 0;
+    padding-block: calc(var(--spacing) * 4);
     border-block-start: 1px solid var(--separator);
   }
 }
 
-@media (max-width: 47.999em) {
+/* With no room for connecting lines the scope above already names the root.
+   Keep the concept controls together and put the definition directly below. */
+@container learning (max-width: 40rem) {
   .map {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-    padding: 1rem;
-    overflow: visible;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: calc(var(--spacing) * 1.5);
+    min-height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
   }
 
-  .connectors {
+  .connectors,
+  .center {
     display: none;
   }
 
-  .center {
-    order: -1;
-    padding-inline: 0;
-    padding-block-end: 0.5rem;
-  }
-
   .side {
-    align-items: stretch;
-    padding-inline: 0;
-  }
-
-  .topicNode {
-    width: 100%;
-    max-width: none;
+    display: contents;
   }
 
   .branch {
-    width: 100%;
     min-height: var(--sc-control-touch);
-    padding-inline: 0.75rem;
   }
 
   .branchName {
     max-width: none;
-  }
-
-  .detail {
-    padding: 1rem;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .connectors path {
     stroke-dasharray: 1;
-    animation: mindmap-line 420ms var(--ease-out) backwards;
-  }
-
-  .detail {
-    animation: var(--sc-anim-fade-in) 150ms var(--ease-out);
+    animation: mindmap-line 220ms var(--ease-out) backwards;
   }
 }
 
@@ -459,7 +425,6 @@
   }
   to {
     stroke-dashoffset: 0;
-    opacity: 0.7;
   }
 }
 
@@ -474,6 +439,11 @@
 @media (forced-colors: active) {
   .connectors path {
     stroke: GrayText;
+    opacity: 1;
+  }
+
+  .connectors path[data-selected] {
+    stroke: Highlight;
     opacity: 1;
   }
 

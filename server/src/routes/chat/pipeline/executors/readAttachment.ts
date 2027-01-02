@@ -73,15 +73,36 @@ export const executeReadAttachment: ToolExecutor = async (
       offset: Number(args.offset) || 0,
       limit: Number(args.limit) || 0,
       question: typeof args.question === 'string' ? args.question : undefined,
-      targetPdfPage: attachedPdfPage(requestMessages(req.body), fileId),
+      targetPdfPage: await attachedPdfPage(requestMessages(req.body), fileId, req.userId),
     });
     const output = formatAttachmentReadOutput(page);
-    result = { status: 'completed', output, retryable: false };
+    // A missing PDF body is not a successful read. Keep the parser-owned
+    // explanation in the model's failure feedback, not a fabricated excerpt.
+    // Partial text, a search with no hits, and metadata-only media retain
+    // their existing semantics.
+    const unavailable = page.pdfReadFailure;
+    const status = unavailable ? 'failed' : 'completed';
+    const source = !unavailable && page.pdfPage !== undefined && page.verifiedPdfRevision
+      ? ctx.publicRuntime?.registerReadPdfSource(
+          req.userId, page.fileId, page.verifiedPdfRevision, page.name, page.pdfPage,
+        )
+      : undefined;
+    const failure = unavailable
+      ? { error: unavailable, errorCode: unavailable }
+      : {};
+    result = {
+      status,
+      ...failure,
+      output: source ? `[Verified PDF page ${source.page}: ${source.id}]\n${output}` : output,
+      ...(unavailable && { detail: page.note }),
+      retryable: false,
+    };
     emitter.event('tool_result', {
       id: call.id,
-      ok: true,
-      status: 'completed',
-      output,
+      ok: !unavailable,
+      status,
+      ...failure,
+      output: unavailable ? '' : output,
       fileId: page.fileId,
       fileName: page.name,
       mimeType: page.mimeType,
@@ -91,9 +112,13 @@ export const executeReadAttachment: ToolExecutor = async (
       hasMore: page.hasMore,
       ...(page.search ? { searchQuery: page.search.query, searchHits: page.search.hitCount } : {}),
       retryable: false,
-      userMessage: page.pdfTextUnavailable
-        ? '未能提取所请求的 PDF 文本'
-        : '已读取附件 ' + page.name,
+      userMessage: unavailable === 'pdf_page_out_of_range'
+        ? '该 PDF 中不存在所请求的页面'
+        : unavailable === 'pdf_page_not_parsed'
+          ? '所请求的 PDF 页面超出本次读取范围'
+          : unavailable
+            ? '未能提取所请求的 PDF 文本'
+            : '已读取附件 ' + page.name,
     });
   } catch (err) {
     if (err instanceof AttachmentReadError) {
