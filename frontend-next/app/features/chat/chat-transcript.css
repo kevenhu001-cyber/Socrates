@@ -56,8 +56,8 @@
 
 @keyframes find-in {
   from {
-    translate: 0 -4px;
     opacity: 0;
+    translate: 0 -4px;
   }
 }
 
@@ -77,7 +77,7 @@
   background: transparent;
   color: var(--foreground);
   font: inherit;
-  font-size: 1rem;
+  font-size: 1.0625rem;
 }
 
 .findInput::placeholder {
@@ -92,7 +92,7 @@
   text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -113,6 +113,56 @@
   min-width: 0;
   isolation: isolate;
 }
+/* A live turn rises in once (LiveTurnContext decides which rows are live;
+   loaded history never carries the attribute). The user turn only fades: the
+   send anchor measures that row's box to hold the scroll, so it must not
+   travel while the reply streams. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .message[data-turn-enter] {
+    animation: var(--sc-anim-fade-in) var(--sc-motion-base) var(--ease-out-fluid) backwards;
+  }
+  .message[data-turn-enter][data-author='assistant'] {
+    animation-name: turn-enter;
+  }
+}
+@keyframes turn-enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--sc-enter-rise);
+  }
+}
+
+/* Turn authorship labels: visually hidden on screen, announced to screen
+   readers as turn headings, and printed like the reference's transcript. */
+.roleLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media print {
+  .roleLabel {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 1rem 0 0.25rem;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+    white-space: normal;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.3125rem;
+  }
+}
 
 .message[data-author='user'] {
   align-self: stretch;
@@ -124,7 +174,7 @@
 .assistantMessage {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 1rem;
+  font-size: 1.0625rem;
 }
 
 .userMessage {
@@ -136,7 +186,7 @@
   border-radius: 22px;
   background: var(--default);
   color: var(--default-foreground);
-  font-size: 1rem;
+  font-size: 1.0625rem;
   white-space: pre-wrap;
 }
 
@@ -162,7 +212,7 @@
   width: 100%;
   padding-block: 1rem;
   text-align: center;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 20px;
   color: var(--muted);
 }
@@ -196,7 +246,7 @@
 }
 
 .assistantMessage .markdown:not([data-rich-text]) {
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.625;
 }
 
@@ -207,7 +257,7 @@
 
 /* Prose around legacy scaffold cards reads at the transcript size. */
 .scaffoldProse {
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.625;
 }
 
@@ -224,20 +274,21 @@
   border-radius: var(--field-radius);
   background: var(--surface-secondary);
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.375;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 .markdown .citationLink[data-slot='citation-trigger'] {
   --pill-height: 1.125rem;
+  block-size: var(--pill-height);
   min-block-size: var(--pill-height);
   margin-inline: 0.25rem;
   max-inline-size: min(13rem, calc(100% - 0.5rem));
   padding: 0;
   vertical-align: middle;
   background: transparent;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1;
 }
@@ -266,10 +317,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.markdown .citationLink[data-slot='citation-trigger']:focus-visible {
+.markdown .citationLink[data-slot='citation-trigger']:is(:focus-visible, [data-focus-visible='true']) {
   outline: none;
+  box-shadow: none;
 }
-.markdown .citationLink:focus-visible [data-citation-pill] {
+.markdown .citationLink:is(:focus-visible, [data-focus-visible='true']) [data-citation-pill] {
   outline: 2px solid currentColor;
   outline-offset: 1px;
 }
@@ -359,26 +411,26 @@
 }
 .markdown h1 {
   margin-block-end: 0.5rem;
-  font-size: 1.5rem;
-  line-height: 2rem;
+  font-size: 1.5625rem;
+  line-height: 2.0625rem;
 }
 .markdown h2 {
   margin-block-end: 0.25rem;
-  font-size: 1.25rem;
-  line-height: 1.75rem;
+  font-size: 1.3125rem;
+  line-height: 1.8125rem;
 }
 .markdown h3 {
   margin-block-end: 0.25rem;
-  font-size: 1.125rem;
-  line-height: 1.75rem;
+  font-size: 1.1875rem;
+  line-height: 1.8125rem;
 }
 .markdown h4 {
-  font-size: 1rem;
-  line-height: 1.5rem;
+  font-size: 1.0625rem;
+  line-height: 1.5625rem;
 }
 .markdown :where(h5, h6) {
   margin-block: 0;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 22px;
 }
 /* list-style is inherited, and host layouts (the work rail, composer lists)
@@ -477,7 +529,7 @@
   padding: 0.5rem 0 0.5rem 1.5rem;
   border: 0;
   color: inherit;
-  line-height: 1.5rem;
+  line-height: 1.5625rem;
 }
 .markdown blockquote::before {
   content: '';
@@ -514,72 +566,38 @@
 .markdown > :last-child {
   margin-block-end: 0;
 }
-/* Animate a block when it enters, not the characters React appends to it.
-   Only the trailing block animates: re-parsing restructures settled nodes
-   (paragraph -> list, fence closing), and re-running the fade on text the
-   reader already has reads as flicker. */
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .message[data-author='assistant']
-    .markdown[aria-busy='true']
-    > :where(p, h1, h2, h3, h4, h5, h6, blockquote, pre, table, div):last-child,
-  .message[data-author='assistant']
-    .markdown[aria-busy='true']
-    > :where(ol, ul):last-child
-    > li:last-child {
-    animation: stream-block-in 220ms var(--ease-out-fluid);
-  }
-  /* The streaming caret breathes on the activity pulse cadence, so a
-     provider pause still reads as alive instead of stalled. */
-  .message[data-author='assistant']
-    .markdown[aria-busy='true']
-    > :is(p, h1, h2, h3):last-child::after {
-    animation: stream-caret-pulse 1.35s var(--ease-in-out) infinite;
-  }
-}
-@keyframes stream-caret-pulse {
-  0%,
-  100% {
-    opacity: 0.72;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.3;
-    transform: scale(0.85);
-  }
-}
-
-@keyframes stream-block-in {
-  from {
-    opacity: 0.72;
-    translate: 0 2px;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
-.message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after {
-  content: '';
-  display: inline-block;
-  vertical-align: middle;
-  width: 0.42em;
-  height: 0.42em;
-  margin-inline-start: 0.28em;
-  margin-block-start: -0.12em;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0;
-  transform-origin: center;
-}
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after {
-    transition: opacity 150ms var(--ease-out-quart);
-  }
-}
+/* The typing caret is a text-high bar, not a status dot: it sits on the
+   baseline right where the next character lands while streamPaint meters
+   the reveal. Prose blocks stay at full opacity with no entry animation. */
 .message[data-author='assistant']
   .markdown[aria-busy='true']
   > :is(p, h1, h2, h3):last-child::after {
-  opacity: 0.6;
+  content: '';
+  display: inline-block;
+  vertical-align: -0.12em;
+  width: 2px;
+  height: 0.95em;
+  margin-inline: 0.12em calc(-2px - 0.12em);
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.8;
+}
+/* Each block settles once as it opens: the paragraph being written, a list
+   or a fence as it starts. @starting-style runs only at an element's first
+   style, so a block keeps still while it fills and a plugin that drops a
+   trailing block never replays the entrance on the one before it. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .markdown[aria-busy='true'] > * {
+    transition:
+      opacity var(--sc-motion-base) var(--ease-out-fluid),
+      translate var(--sc-motion-base) var(--ease-out-fluid);
+  }
+  @starting-style {
+    .markdown[aria-busy='true'] > * {
+      opacity: 0;
+      translate: 0 3px;
+    }
+  }
 }
 .markdown :is(pre, .tableScroll, :global(.katex-display)) {
   max-width: 100%;
@@ -623,7 +641,7 @@
   background: var(--surface-secondary);
   color: var(--foreground);
   font-family: var(--font-mono);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.6;
 }
 .markdown :not(pre) > code {
@@ -635,7 +653,7 @@
   color: inherit;
   font-family: var(--font-mono);
   font-size: 0.92em;
-  line-height: 1.625rem;
+  line-height: 1.6875rem;
   font-weight: 400;
   overflow-wrap: anywhere;
   box-decoration-break: clone;
@@ -654,6 +672,7 @@
 }
 .markdown .tableContainer:hover .tableActionsPill {
   opacity: 1;
+  translate: 0 0;
   pointer-events: auto;
 }
 .tableActions {
@@ -682,8 +701,11 @@
     0 0 0 1px var(--table-action-ring),
     0 1px 2px -1px rgb(0 0 0 / 8%);
   opacity: 0;
+  translate: 0 2px;
   pointer-events: none;
-  transition: opacity 150ms var(--ease-out);
+  transition:
+    opacity var(--sc-motion-fast) var(--ease-out-fluid),
+    translate var(--sc-motion-spring) var(--sc-spring-soft);
 }
 :global([data-theme='dark']) .tableActionsPill {
   --table-action-ring: rgb(255 255 255 / 15%);
@@ -692,6 +714,7 @@
 .tableActionsPill:has([aria-expanded='true']),
 .tableContainer:focus-within .tableActionsPill {
   opacity: 1;
+  translate: 0 0;
   pointer-events: auto;
 }
 @media (forced-colors: active) {
@@ -789,9 +812,9 @@
   min-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
-  line-height: 1.625rem;
+  line-height: 1.6875rem;
 }
 .markdown [data-col-size='sm'] {
   min-width: calc(var(--sc-content-width) * 4 / 24);
@@ -836,15 +859,26 @@
 }
 .markdown th {
   padding-block: 0.5rem;
-  border-block-end: 1px solid var(--focus);
-  font-weight: 600;
-  line-height: 1rem;
+  border-block-end: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.0625rem;
 }
 .markdown td {
   padding-block: 0.625rem;
 }
 .markdown tbody tr:not(:last-child) td {
   border-block-end: 1px solid var(--separator);
+}
+@media (hover: hover) {
+  .markdown tbody tr {
+    transition: background-color 120ms var(--ease-out);
+  }
+  .markdown tbody tr:hover {
+    background: color-mix(in srgb, var(--foreground) 3%, transparent);
+  }
 }
 .markdown tbody tr:last-child td {
   border-block-end: 0;
@@ -875,14 +909,22 @@
   color: var(--foreground);
   text-rendering: auto;
 }
+.markdown :not(:global(.katex-display)) > :global(.katex) {
+  font-size: 1.125em;
+}
 .markdown :global(.katex-display) {
   display: flow-root;
   max-width: 100%;
   margin-block: 0;
   padding-block: 1rem;
   overflow: auto hidden;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.625;
+}
+/* Center short equations, but keep the start of wide ones in scroll range. */
+.markdown :global(.katex-display) > :global(.katex) {
+  inline-size: max-content;
+  min-inline-size: 100%;
 }
 .markdown :global(.katex-error) {
   color: var(--danger);
@@ -893,6 +935,11 @@
   color: var(--muted);
 }
 
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .edit {
+    animation: var(--sc-anim-enter) var(--sc-motion-base) var(--ease-out-fluid);
+  }
+}
 .edit {
   display: grid;
   gap: 12px;
@@ -926,21 +973,15 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.625;
 }
 
 .edit button {
   min-height: 36px;
   padding-inline: 13px;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .edit {
-    animation: greeting-in var(--sc-composer-morph-duration) var(--sc-composer-morph-ease);
-  }
-}
-
 @supports selector(details::details-content) {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     .surfaceAccordionItem::details-content {
@@ -950,7 +991,7 @@
       interpolate-size: allow-keywords;
       transition:
         block-size 240ms var(--ease-out-fluid),
-        opacity 160ms var(--ease-out),
+        opacity 200ms var(--ease-out-fluid),
         content-visibility 240ms allow-discrete;
     }
     .surfaceAccordionItem[open]::details-content {
@@ -960,15 +1001,6 @@
   }
 }
 
-@keyframes breathe {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.65;
-  }
-}
 .toolMark {
   flex: none;
   border-radius: var(--radius-md);
@@ -987,13 +1019,19 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .sourceList > li {
-    animation: rich-content-in 240ms var(--ease-out-quart, ease-out) backwards;
+    animation: source-row-in var(--sc-motion-base) var(--ease-out-fluid) backwards;
   }
   .sourceList > li:nth-child(2) {
     animation-delay: 40ms;
   }
   .sourceList > li:nth-child(n + 3) {
     animation-delay: 80ms;
+  }
+}
+@keyframes source-row-in {
+  from {
+    opacity: 0.01;
+    translate: 0 4px;
   }
 }
 .siteMark {
@@ -1007,7 +1045,7 @@
   border: 0;
   border-radius: 50%;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 .siteMark img {
@@ -1026,7 +1064,7 @@
 .sourcesPopoverTitle {
   padding: 0.375rem 0.5rem 0.5rem;
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.375;
 }
@@ -1043,6 +1081,20 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--focus) transparent;
+}
+.sourceScroll[data-source-drawer] {
+  max-block-size: min(24rem, 48dvh);
+}
+.sourceSection + .sourceSection {
+  border-block-start: 1px solid var(--separator);
+  margin-block-start: 0.375rem;
+  padding-block-start: 0.375rem;
+}
+.sourceSectionTitle {
+  padding: 0.375rem 0.5rem 0.125rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 .sourceScroll::-webkit-scrollbar {
   width: 8px;
@@ -1072,11 +1124,11 @@
   gap: 0.5rem;
   max-width: 100%;
   min-height: var(--sc-control-touch);
-  padding: 0.375rem 0.5rem;
+  padding: 0.25rem 0.5rem;
   border-radius: var(--field-radius);
   color: var(--foreground);
   text-decoration: none;
-  transition: background-color 150ms var(--ease-out);
+  transition: background-color var(--sc-motion-fast) var(--ease-out-fluid);
 }
 .sourceCopy {
   display: flex;
@@ -1098,13 +1150,25 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 500;
 }
-.sourceHost {
+.sourceHost,
+.sourceSnippet {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
+}
+.sourceSnippet {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.5;
+}
+.sourceLink:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .earlierButton {
   align-self: center;
@@ -1118,13 +1182,39 @@
   }
 }
 /* A quiet shape reserves the geometry of a lazily rendered card without
-   drawing skeleton lines or a sweeping highlight. */
+   drawing skeleton lines. Its surface carries the same slow sweep as the
+   figure placeholder, so a card still arriving never reads as a failed
+   render. The sweep lives on the pseudo-element: the reserved box itself has
+   no animation, which is what the typesetting settle checks read. */
 .toolPending {
+  position: relative;
+  overflow: hidden;
   display: block;
   min-block-size: 24px;
   min-width: 0;
   border-radius: var(--radius-xl);
   background: var(--default);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .toolPending::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      transparent 28%,
+      color-mix(in srgb, var(--foreground) 7%, transparent) 50%,
+      transparent 72%
+    );
+    transform: translateX(-100%);
+    animation: tool-pending-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    pointer-events: none;
+  }
+}
+@keyframes tool-pending-sweep {
+  to {
+    transform: translateX(100%);
+  }
 }
 .toolPending[data-compact] {
   min-block-size: 16px;
@@ -1153,13 +1243,12 @@
   opacity: 0;
   transform: scale(0.75);
 }
-
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .waiting {
-    animation: response-pulse 1.35s var(--ease-in-out) infinite;
+    animation: response-pulse 1.4s var(--ease-in-out) infinite;
   }
   .waiting::after {
-    animation: response-halo 1.35s var(--ease-out-quart, ease-out) infinite;
+    animation: response-halo 1.4s var(--ease-out-quart, ease-out) infinite;
   }
 }
 @keyframes response-pulse {
@@ -1183,7 +1272,6 @@
     opacity: 0;
   }
 }
-
 .turnRecovery {
   display: flex;
   align-items: center;
@@ -1191,7 +1279,7 @@
   gap: 0.375rem 0.75rem;
   margin-block: 0.625rem 0.125rem;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -1205,24 +1293,25 @@
 /* Reserve an action row while generating so its arrival does not shift the scrollport. */
 .bottom {
   --turn-action-size: 2rem;
-  --turn-action-glyph: 20px;
-  --turn-action-gap: 0;
+  --turn-action-glyph: 1rem;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--turn-action-gap);
   padding-block: 0;
   color: var(--muted);
-  font-size: 1rem;
-  line-height: 1.5;
-  opacity: 1;
-  transition: opacity 150ms var(--ease-out);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .message .bottom {
+    transition:
+      opacity var(--sc-motion-base) var(--ease-out-fluid),
+      translate var(--sc-motion-spring) var(--sc-spring-soft);
+  }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .bottom {
+    /* Compact touch rows: 36px discs keep targets clear without turning the
+       action row into a wide toolbar. */
     --turn-action-size: 2.25rem;
-    --turn-action-glyph: 1.125rem;
-    --turn-action-gap: 0;
   }
 }
 .bottom button svg {
@@ -1236,8 +1325,7 @@
   position: relative;
   /* Seat the first glyph, not its circle, on the prose edge. */
   margin-inline-start: calc(-1 * (var(--turn-action-size) - var(--turn-action-glyph)) / 2);
-  margin-block-start: 0.75rem;
-  gap: var(--turn-action-gap);
+  margin-block-start: 0.5rem;
   min-block-size: var(--turn-action-size);
 }
 .bottom > output {
@@ -1255,15 +1343,6 @@
 .turnMenu.turnMenu:not([data-conversation-menu]) {
   --sc-action-menu-row: 2.25rem;
 }
-.turnMenu[data-reply-menu] {
-  min-inline-size: min(12.5rem, calc(100dvw - 2 * var(--sc-view-gutter)));
-}
-.turnMenu .replyMenuTime {
-  padding: 0.5rem 0.625rem 0.25rem;
-  color: var(--muted);
-  font-size: 1rem;
-  line-height: 1.375;
-}
 .bottom button[data-slot='button']:not(.responseSourcesTrigger) {
   display: inline-flex;
   flex: none;
@@ -1275,7 +1354,7 @@
   min-block-size: 0;
   padding: 0;
   border-radius: 50%;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.5;
   --button-fg: var(--sc-text-tertiary);
   /* A tap leaves no lingering disc on touch; hover returns for fine pointers. */
@@ -1290,26 +1369,33 @@
 .bottom .moreAction {
   --button-fg: var(--muted);
 }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .bottom button[data-slot='button']:not(.responseSourcesTrigger) {
+    transition:
+      transform var(--sc-motion-fast) var(--ease-out-fluid),
+      background-color var(--sc-motion-fast) var(--ease-out),
+      color var(--sc-motion-fast) var(--ease-out);
+  }
+  .bottom button[data-slot='button']:not(.responseSourcesTrigger):active {
+    transform: scale(0.92);
+  }
+}
 .bottom button[aria-expanded='true'],
 .bottom button[aria-pressed='true'] {
   --button-fg: var(--foreground);
   --button-bg-hover: var(--default-hover);
 }
-.bottom .moreAction svg {
-  width: 16px;
-  height: 16px;
-}
-
-/* Keep evidence in the action row. A numeric label saves room on narrow phones. */
+/* Keep evidence at hand without repeating its label in the action bar. */
 .bottom .responseSourcesTrigger,
 .responseSourcesTrigger {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  min-width: 0;
+  gap: 0.25rem;
+  justify-content: center;
+  min-inline-size: var(--turn-action-size, 2rem);
+  block-size: var(--turn-action-size, 2rem);
   min-block-size: var(--turn-action-size, 2rem);
-  margin-inline-start: 0.25rem;
-  padding-inline: 0.5rem;
+  padding-inline: 0.25rem;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -1321,29 +1407,25 @@
   line-height: 1.375;
   cursor: pointer;
 }
-.bottom:has(> button[aria-haspopup='menu'][aria-expanded='true']) .responseSourcesTrigger {
-  visibility: hidden;
-}
-.responseSourcesTrigger .sourceNumber {
-  display: none;
-}
-.responseSourcesTrigger > span > svg {
-  width: 1rem;
-  height: 1rem;
-}
 @media (max-width: 47.999em), (pointer: coarse) {
+  .bottom .responseSourcesTrigger {
+    min-block-size: var(--turn-action-size, 2.25rem);
+    min-inline-size: var(--turn-action-size, 2.25rem);
+  }
   .responseSourcesTrigger {
     min-block-size: var(--sc-control-touch);
+    min-inline-size: var(--sc-control-touch);
   }
 }
-@media (max-width: 24em) {
-  .responseSourcesTrigger > [data-compact],
-  .bottom .responseSourcesTrigger > span > span:not(:first-child) {
-    display: none;
-  }
-  .responseSourcesTrigger .sourceNumber {
-    display: inline;
-  }
+.sourceFaviconStack {
+  display: inline-flex;
+  align-items: center;
+}
+.sourceFaviconStack > * {
+  box-shadow: 0 0 0 1.5px var(--background);
+}
+.sourceFaviconStack > * + * {
+  margin-inline-start: -7px;
 }
 .responseSourcesTrigger:is(:hover, [aria-expanded='true']) {
   color: var(--foreground);
@@ -1361,7 +1443,7 @@
   min-inline-size: 0;
   border-radius: 999px;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 .versionGroup > span {
@@ -1373,7 +1455,7 @@
   flex: 1 0 100%;
   padding: 2px 8px;
   color: var(--danger-soft-foreground);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .message[data-author='user'] .bottom {
@@ -1386,6 +1468,7 @@
 @media (hover: hover) and (pointer: fine) {
   .message .bottom {
     opacity: 0;
+    translate: 0 2px;
   }
   .message:hover .bottom,
   .message:focus-within .bottom,
@@ -1395,10 +1478,16 @@
   .transcript > .message:last-child .bottom,
   .virtualRow[data-last] .message .bottom {
     opacity: 1;
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .message .bottom,
+  .tableActionsPill {
+    translate: none;
   }
 }
 
 .message .bottom[data-pending] {
   opacity: 0;
-  transition: none;
 }

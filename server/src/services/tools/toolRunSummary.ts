@@ -16,7 +16,8 @@
  */
 
 import { callChatCompletion } from '../core/llm/complete.js';
-import { normalizeSummary } from '../turnSummary.js';
+import { getToolResultCaptionPrompt } from '../../lib/prompts.js';
+import { normalizeToolCaption } from './toolActivityCaption.js';
 
 /** Structural subset of the decrypted provider (kept local so this module
  *  needs no route-layer imports — same seam pdfOcr uses). */
@@ -50,18 +51,6 @@ export interface ToolRunSummaryDeps {
   /** test seam — bypasses the provider request. */
   complete?: (prompt: string) => Promise<string>;
 }
-
-const PROMPT = [
-  'You write the one-line caption for a finished tool call inside a chat transcript.',
-  'Rules:',
-  '- One clause, plain text, past tense. No markdown, no bullets, no quotes, no trailing period.',
-  '- 10 words maximum. Use the same language as the user message.',
-  '- Say what was DONE or FOUND and name the concrete subject when present:',
-  '  the file or page title, the search query, the row count, the scheduled time.',
-  '- Good: "Searched SiliconFlow for free OCR models", "读取了 report.pdf 并命中 3 处",',
-  '  "Ran pandas analysis on sales.csv"',
-  '- Never address the user, never name the tool itself.',
-].join('\n');
 
 function clip(value: string, max: number) {
   return value.length <= max ? value : `${value.slice(0, max)}…`;
@@ -104,7 +93,7 @@ export async function summarizeToolRun(
   input: ToolRunSummaryInput,
   deps: ToolRunSummaryDeps,
 ): Promise<string | null> {
-  if (process.env.CHAT_TOOL_SUMMARY !== '1') return null;
+  if (process.env.CHAT_TOOL_SUMMARY !== '1' || input.result.status !== 'completed') return null;
   const prompt = buildPrompt(input);
   const signal = deps.signal
     ? AbortSignal.any([deps.signal, AbortSignal.timeout(8_000)])
@@ -115,12 +104,14 @@ export async function summarizeToolRun(
       : await (async () => {
           const provider = deps.provider;
           if (!provider?.url || !provider.keyPlaintext || !provider.model) return '';
+          const systemPrompt = await getToolResultCaptionPrompt();
+          if (!systemPrompt || signal.aborted) return '';
           const { content } = await callChatCompletion({
             apiBase: provider.url,
             apiKey: provider.keyPlaintext,
             model: process.env.CHAT_TOOL_SUMMARY_MODEL || provider.model,
             messages: [
-              { role: 'system', content: PROMPT },
+              { role: 'system', content: systemPrompt },
               { role: 'user', content: prompt },
             ],
             maxTokens: 48,
@@ -131,14 +122,9 @@ export async function summarizeToolRun(
           });
           return content ?? '';
         })();
-    if (typeof raw !== 'string') return null;
-    /* 80 chars — the row clips harder, but a model that overshoots a little
-       still produces something readable. */
-    return normalizeSummary(raw, 80);
-  } catch (err) {
-    if ((err as Error).name !== 'AbortError') {
-      console.warn('[tool-summary] generation failed:', (err as Error).message);
-    }
+    return normalizeToolCaption(raw);
+  } catch {
+    // Provider errors can include request text. This optional caption needs no diagnostic in chat logs.
     return null;
   }
 }

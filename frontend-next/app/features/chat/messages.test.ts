@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildProviderHistory, toThreadMessage } from './messages';
+import { buildProviderHistory, canRegenerateReply, toThreadMessage } from './messages';
 
 it('filters historical DSML from assistant prose and follow-ups, preserving user examples', () => {
   const markup =
@@ -301,6 +301,50 @@ it('recovers terminal history without mistaking a completed chart or old reply f
   });
 });
 
+it('does not publish citation metadata for an unmatched quote', () => {
+  const reply = toThreadMessage({
+    id: 'citation-answer', role: 'assistant', rawText: 'A supported sentence. The rest is context.',
+    turnRuntime: {
+      sources: [{ id: 's', url: 'https://example.org/', title: 'Example', snippet: '' }],
+      citations: [{ id: 'c', sourceId: 's' }],
+      claims: [
+        { id: 'matched', start: 0, end: 21, quote: 'A supported sentence.', citationIds: ['c'] },
+        { id: 'stale', start: 22, end: 25, quote: 'Bad', citationIds: ['c'] },
+      ],
+    },
+  });
+  expect(reply.metadata?.custom?.citationParts).toMatchObject([
+    { ranges: [{ quote: 'A supported sentence.' }] },
+  ]);
+});
+
+it('keeps an explicitly empty search distinct from failure and legacy results', () => {
+  const message = { id: 'answer', role: 'assistant', rawText: '' };
+  const search = { id: 'search', name: 'web_search', output: 'No search results found.' };
+  expect(toThreadMessage({
+    ...message, toolCalls: [{ ...search, status: 'completed', results: [] }],
+  }).content).toMatchObject([{ result: [], isError: false }]);
+  expect(toThreadMessage({
+    ...message, toolCalls: [{ ...search, status: 'failed', results: [], userMessage: 'Try later.' }],
+  }).content).toMatchObject([{ result: 'Try later.', isError: true }]);
+  expect(toThreadMessage({
+    ...message, toolCalls: [{ ...search, status: 'completed' }],
+  }).content).toMatchObject([{ result: search.output, isError: false }]);
+});
+
+it('blocks regenerating a settled reply if an uncertain tool action could have side effects', () => {
+  const reply = { id: 'answer', role: 'assistant', rawText: 'A partial result.' };
+  const read = { id: 'search', name: 'web_search', status: 'failed' };
+  const write = { id: 'write', name: 'save_memory', status: 'completed' };
+  expect(canRegenerateReply({ ...reply, toolCalls: [read] })).toBe(true);
+  for (const toolCalls of [[read, write], [{ ...write, status: 'failed' }], [{ ...write, status: 'running' }]]) {
+    const message = { ...reply, toolCalls };
+    expect(canRegenerateReply(message)).toBe(false);
+    expect(toThreadMessage(message).metadata?.custom?.retryUnsafe).toBe(true);
+  }
+  expect(canRegenerateReply({ ...reply, toolCalls: [write] })).toBe(true);
+});
+
 describe('inline intelligent UI fences (ADR 0031)', () => {
   const fence = '```sui\n<panel title="RLC">\n<text>hi</text>\n</panel>\n```\n';
   const prose = 'Before the panel.\n\n' + fence + '\nAfter the panel.';
@@ -311,7 +355,7 @@ describe('inline intelligent UI fences (ADR 0031)', () => {
     textOffset: fenceStart,
     origin: 'inline',
     phase,
-    nodes: [{ id: 'jsx_0', type: 'panel' }],
+    nodes: [{ id: 'jsx_0', type: 'panel', title: 'RLC' }],
     ...extra,
   });
 
@@ -330,7 +374,21 @@ describe('inline intelligent UI fences (ADR 0031)', () => {
     expect(texts.join('')).toContain('After the panel.');
   });
 
-  it('keeps the fence source as fallback when the surface aborted', () => {
+  it('omits a blank committed widget while preserving the surrounding prose', () => {
+    const message = toThreadMessage({
+      id: 'inline-empty',
+      role: 'assistant',
+      rawText: prose,
+      turnRuntime: { uiSurfaces: [surface('committed', { nodes: [{ id: 'empty', type: 'panel' }] })] },
+    });
+    expect(message.content).toMatchObject([
+      { type: 'text', text: expect.stringContaining('Before the panel.') },
+      { type: 'text', text: expect.stringContaining('After the panel.') },
+    ]);
+    expect(JSON.stringify(message.content)).not.toContain('<panel');
+  });
+
+  it('omits definitively rejected source but retains legacy JSON fallback', () => {
     const message = toThreadMessage({
       id: 'inline-aborted',
       role: 'assistant',
@@ -340,7 +398,34 @@ describe('inline intelligent UI fences (ADR 0031)', () => {
     const texts = (Array.isArray(message.content) ? message.content : [])
       .filter((part) => part.type === 'text')
       .map((part) => part.text);
-    expect(texts.join('')).toContain('<panel');
+    expect(texts.join('')).not.toContain('<panel');
+    expect(texts.join('')).toContain('Before the panel.');
+    expect(texts.join('')).toContain('After the panel.');
+    const oldBlank = toThreadMessage({
+      id: 'old-aborted',
+      role: 'assistant',
+      rawText: fence,
+      turnRuntime: { uiSurfaces: [surface('aborted', { textOffset: 0, nodes: [] })] },
+    });
+    expect(oldBlank.content).toMatchObject([{ type: 'text', text: fence }]);
+    const open = 'Intro.\n\n```sui\n<panel><slider bind={missing} min={1} max={10}/></panel>';
+    const openMessage = {
+      id: 'open-aborted',
+      role: 'assistant' as const,
+      rawText: open,
+      turnRuntime: { uiSurfaces: [surface('aborted', { textOffset: open.indexOf('```sui'), nodes: [] })] },
+    };
+    expect(toThreadMessage({ ...openMessage, state: 'working' }).content).toMatchObject([{ type: 'text', text: open }]);
+    expect(toThreadMessage({ ...openMessage, state: 'failed' }).content).toMatchObject([{ type: 'text', text: 'Intro.\n\n' }]);
+
+    const legacy = '```sui\n{"id":"legacy","type":"text","text":"Result"}\n```\n';
+    const fallback = toThreadMessage({
+      id: 'legacy-aborted',
+      role: 'assistant',
+      rawText: legacy,
+      turnRuntime: { uiSurfaces: [surface('aborted', { textOffset: 0, nodes: [] })] },
+    });
+    expect(fallback.content).toMatchObject([{ type: 'text', text: legacy }]);
   });
 
   it('hides an unclosed streaming fence to the end of the text', () => {

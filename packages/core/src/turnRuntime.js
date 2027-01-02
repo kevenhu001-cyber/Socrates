@@ -49,6 +49,58 @@ function activityOf(value) {
   };
 }
 
+/** A committed layout can still be empty. Check its document, not the fact
+ * that the render tool returned successfully. Only exclude known empty
+ * structure; dynamic expressions may acquire values in the client. */
+export function hasUiContent(nodes, includeUnavailablePhotos = false) {
+  if (!Array.isArray(nodes)) return false;
+  const children = new Map();
+  const ids = new Set();
+  for (const node of nodes) {
+    if (!record(node) || typeof node.id !== 'string' || typeof node.type !== 'string' || ids.has(node.id))
+      continue;
+    ids.add(node.id);
+    const siblings = children.get(node.parent) ?? [];
+    siblings.push(node);
+    children.set(node.parent, siblings);
+  }
+  const hasHeading = (value) =>
+    value != null && (typeof value !== 'string' || Boolean(value.replace(/[\u200B\u2060\uFEFF]/g, '').trim()));
+  const content = (parent) =>
+    (children.get(parent) ?? []).some((node) => {
+      // A literally hidden parent hides its whole subtree. Leave state/tool
+      // expressions to the renderer rather than guessing their values here.
+      if (node.when === false || node.when === 0 || node.when === '' || node.when === null)
+        return false;
+      if (node.type === 'divider') return false;
+      // These leaf renderers return no content without a literal source,
+      // a readable label, or at least one item. Keep dynamic expressions
+      // for the renderer, rather than evaluating model state here.
+      if (node.type === 'image') return hasHeading(node.src ?? node.url);
+      if (node.type === 'text') return hasHeading(node.text ?? node.value);
+      if (node.type === 'badge') return hasHeading(node.label ?? node.text);
+      if (node.type === 'steps' || node.type === 'accordion')
+        return Array.isArray(node.items) && node.items.some(record);
+
+      // A settled photo search with no returned image is not an answer by
+      // itself. Keep pending searches and useful siblings in the document.
+      if (
+        !includeUnavailablePhotos &&
+        node.type === 'image-gallery' &&
+        node.photoQuery &&
+        node.photoDone === true &&
+        (!Array.isArray(node.images) || node.images.length === 0)
+      )
+        return false;
+      if (node.type === 'panel' && (hasHeading(node.title) || hasHeading(node.description)))
+        return true;
+      if (node.type === 'panel' || node.type === 'stack' || node.type === 'grid')
+        return content(node.id);
+      return true;
+    });
+  return content();
+}
+
 export function createTurnRuntime(turnId) {
   return {
     version: 1,

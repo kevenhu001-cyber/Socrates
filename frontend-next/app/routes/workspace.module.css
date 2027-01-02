@@ -131,7 +131,7 @@ html[data-show-grid='true'] .main {
 }
 
 .rail {
-  --fill-hover: var(--sc-row-fill);
+  --fill-hover: var(--sc-row-fill-hover);
   --default-hover: var(--sc-row-fill);
   box-sizing: border-box;
   background: var(--background);
@@ -156,7 +156,7 @@ html[data-show-grid='true'] .main {
     transition: grid-template-columns 240ms var(--ease-out-fluid);
   }
   .rail .navScroll {
-    transition: opacity 160ms var(--ease-out-quart);
+    transition: opacity 200ms var(--ease-out-fluid);
     @starting-style {
       opacity: 0;
     }
@@ -170,7 +170,7 @@ html[data-show-grid='true'] .main {
 /* A single opaque phone drawer. Only the navigation and history scroll;
    thumb actions stay visible and clear of the system home indicator. */
 .drawer {
-  --fill-hover: var(--sc-row-fill);
+  --fill-hover: var(--sc-row-fill-hover);
   --default-hover: var(--sc-row-fill);
   display: flex;
   height: 100dvh;
@@ -237,8 +237,8 @@ html[data-show-grid='true'] .main {
   border-radius: var(--radius);
   color: var(--foreground);
   text-decoration: none;
-  font-size: 1.125rem;
-  line-height: 1.5rem;
+  font-size: 1.1875rem;
+  line-height: 1.5625rem;
   font-weight: 600;
 }
 
@@ -350,8 +350,8 @@ html[data-show-grid='true'] .main {
   text-decoration: none;
   text-align: start;
   font: inherit;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.3125rem;
   font-weight: 400;
   cursor: pointer;
   transition:
@@ -376,7 +376,31 @@ html[data-show-grid='true'] .main {
   flex: none;
   stroke-width: 1.6;
   color: currentColor;
-  transition: color 150ms var(--ease-out);
+  transition:
+    color 150ms var(--ease-out),
+    transform 200ms var(--ease-out-fluid);
+}
+@media (hover: hover) {
+  .navLink:hover > svg,
+  .newChat:hover > svg {
+    transform: translateY(-1px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .navLink[aria-current='page'] > svg,
+  .newChat[aria-current='page'] > svg {
+    animation: nav-icon-lit 320ms var(--ease-out-fluid) both;
+  }
+}
+@keyframes nav-icon-lit {
+  from {
+    opacity: 0.4;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .navLink:is(:hover, :focus-visible, [aria-current='page'], [data-active], [aria-expanded='true']),
@@ -488,7 +512,7 @@ html[data-show-grid='true'] .main {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   cursor: pointer;
   transition:
     background-color 150ms var(--ease-out, ease-out),
@@ -535,7 +559,7 @@ html[data-show-grid='true'] .main {
 .sectionEmpty {
   padding: 8px 10px;
   color: var(--sc-text-tertiary);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 20px;
   opacity: 0.5;
 }
@@ -605,9 +629,9 @@ html[data-show-grid='true'] .main {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-  line-height: 1.25rem;
+  line-height: 1.3125rem;
   color: var(--muted);
 }
 .recentGroup + .recentGroup {
@@ -626,8 +650,8 @@ html[data-show-grid='true'] .main {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.3125rem;
   font-weight: 500;
   cursor: default;
 }
@@ -638,6 +662,22 @@ html[data-show-grid='true'] .main {
   flex-direction: column;
   gap: 1px;
   min-width: 0;
+  border-radius: var(--radius-lg);
+}
+
+/* Dropping a dragged chat on a project folder: a soft fill makes the target
+   unambiguous without moving the row. */
+.projectGroup[data-drop-target] {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .projectGroup {
+    transition:
+      background-color var(--sc-motion-fast) var(--ease-out),
+      box-shadow var(--sc-motion-spring) var(--sc-spring-soft);
+  }
 }
 
 .projectChats {
@@ -657,8 +697,8 @@ html[data-show-grid='true'] .main {
   border-radius: var(--radius);
   color: var(--muted);
   text-decoration: none;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.3125rem;
   transition:
     background-color 150ms var(--ease-out, ease-out),
     color 150ms var(--ease-out, ease-out);
@@ -707,8 +747,8 @@ html[data-show-grid='true'] .main {
   border-radius: var(--radius);
   color: color-mix(in srgb, var(--foreground) 80%, transparent);
   text-decoration: none;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.3125rem;
   transition:
     background-color 150ms var(--ease-out, ease-out),
     color 150ms var(--ease-out, ease-out);
@@ -746,7 +786,7 @@ html[data-show-grid='true'] .main {
   background: var(--surface);
   color: var(--foreground);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   outline: none;
 }
 
@@ -786,7 +826,7 @@ html[data-show-grid='true'] .main {
   color: inherit;
   text-align: start;
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.25;
   font-weight: 400;
   transition: background-color 150ms var(--ease-out);
@@ -815,7 +855,7 @@ html[data-show-grid='true'] .main {
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.375;
   text-transform: capitalize;
 }
@@ -840,7 +880,7 @@ html[data-show-grid='true'] .main {
 }
 .accountMenuDetails > strong {
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 500;
 }
 .accountMenuValue {
@@ -850,7 +890,7 @@ html[data-show-grid='true'] .main {
 .accountMenuDetails > span,
 .accountMenuValue {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .accountChevron {
@@ -978,7 +1018,7 @@ html[data-show-grid='true'] .main {
   color: var(--foreground);
   text-align: start;
   font: inherit;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.5;
   cursor: pointer;
   transition: background-color 150ms var(--ease-out);
@@ -1072,7 +1112,7 @@ html[data-show-grid='true'] .main {
   .projectChat {
     padding-inline-start: 44px;
     min-height: var(--sc-control-touch);
-    font-size: 1rem;
+    font-size: 1.0625rem;
   }
   /* The 4px transparent border fattens the hit area past the painted row;
      the ring stays glued to the painted padding-box with the row's own
@@ -1156,9 +1196,9 @@ html[data-show-grid='true'] .main {
     padding-inline: 8px;
     border-radius: 6px;
     color: var(--foreground);
-    font-size: 1.125rem;
+    font-size: 1.1875rem;
     font-weight: 600;
-    line-height: 1.625rem;
+    line-height: 1.6875rem;
     letter-spacing: normal;
   }
   .drawer .brand > svg {
@@ -1179,6 +1219,17 @@ html[data-show-grid='true'] .main {
     border-radius: 9999px;
     color: inherit;
     --button-fg: var(--foreground);
+  }
+  /* Preserve the 36px visual control and its header footprint while giving
+     the navigation morph's close action a real 44px touch area. */
+  .drawer .navHeaderActions .chromeButton[data-rail-toggle] {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    margin: -4px;
+    padding: 4px;
+    background-clip: content-box;
   }
   .drawer .navHeaderActions svg {
     width: 20px;
@@ -1207,13 +1258,13 @@ html[data-show-grid='true'] .main {
   }
   .nav .phoneDirectory :is(.navLink, .newChat) {
     gap: 10px;
-    min-height: 40px;
+    min-height: var(--sc-control-touch);
     height: auto;
     margin-block-end: 0;
     padding: 8px 10px;
     border-radius: 12px;
     color: var(--foreground);
-    font-size: 0.9375rem;
+    font-size: 1rem;
     line-height: 20px;
     font-weight: 400;
   }
@@ -1251,7 +1302,7 @@ html[data-show-grid='true'] .main {
     text-decoration: none;
     color: var(--sc-text-tertiary);
     font-weight: 500;
-    font-size: 14px;
+    font-size: 0.9375rem;
     line-height: 18px;
   }
   .drawer .sectionHead .sectionLabel > svg {
@@ -1297,7 +1348,7 @@ html[data-show-grid='true'] .main {
   .drawer .projectChat {
     min-height: 2.1875rem;
     padding-inline-start: 36px;
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
   }
   .drawer .projectChat:not([aria-current]):not(.projectToggle) {
     color: var(--foreground);
@@ -1385,7 +1436,7 @@ html[data-show-grid='true'] .main {
     border-radius: 0;
     background-color: transparent;
     color: var(--foreground);
-    font-size: 14px;
+    font-size: 0.9375rem;
     line-height: 22px;
   }
   /* The shared hover/active rules would paint a second, text-width bar
@@ -1404,7 +1455,7 @@ html[data-show-grid='true'] .main {
   }
   .recentRename input {
     height: 40px;
-    font-size: 1rem;
+    font-size: 1.0625rem;
   }
   .recents > .recentLink {
     flex: none;
@@ -1416,7 +1467,7 @@ html[data-show-grid='true'] .main {
     border-radius: 999px;
     min-height: var(--sc-control-touch);
     color: var(--foreground);
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
     font-weight: 400;
     align-self: flex-start;
   }
@@ -1448,19 +1499,19 @@ html[data-show-grid='true'] .main {
     padding-inline: 8px;
     gap: 8px;
     border-radius: 12px;
-    font-size: 16px;
+    font-size: 1.0625rem;
     line-height: 20px;
     font-weight: 500;
     color: var(--foreground);
   }
   .drawer .accountIdentity > strong {
     color: var(--foreground);
-    font-size: 1rem;
+    font-size: 1.0625rem;
     font-weight: 500;
   }
   .drawer .accountPlan {
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     line-height: 16px;
     font-weight: 500;
   }
@@ -1513,6 +1564,14 @@ html[data-show-grid='true'] .main {
     --sc-topbar-height: 52px;
     --surface: var(--background);
     --surface-secondary: transparent;
+  }
+  /* The flattening exists for bare chrome glyphs in the header and rail. It
+     must not cascade into page content: prose code fences, citations, file
+     tiles and tool cards inside main were designed with the theme's real
+     secondary fill, so main restores it. The literals mirror the tokens in
+     heroui.css, the same pattern executionCode uses. */
+  .shell:is([data-phone-chat], [data-quiet-chrome], [data-flat-chrome]) .main {
+    --surface-secondary: light-dark(#f3f3f3, #2f2f2f);
   }
   .shell[data-quiet-chrome] .main {
     border-radius: 0;
@@ -1719,7 +1778,7 @@ html[data-show-grid='true'] .main {
   background: var(--default-hover);
   color: var(--foreground);
   font-family: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.375;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
@@ -1762,7 +1821,7 @@ html[data-show-grid='true'] .main {
   border-radius: var(--radius);
   background: var(--default-hover);
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 .activeStudio span {
   flex: 1;
@@ -1842,8 +1901,8 @@ html[data-show-grid='true'] .main {
     padding-inline: 8px;
     border-radius: 6px;
     color: var(--foreground);
-    font-size: 1.125rem;
-    line-height: 1.625rem;
+    font-size: 1.1875rem;
+    line-height: 1.6875rem;
     font-weight: 600;
     letter-spacing: normal;
   }
@@ -2106,7 +2165,7 @@ html[data-show-grid='true'] .main {
     gap: 8px;
     padding-inline: 8px;
     border-radius: var(--radius-xl);
-    font-size: 1rem;
+    font-size: 1.0625rem;
     line-height: 16px;
     font-weight: 500;
   }
@@ -2114,14 +2173,14 @@ html[data-show-grid='true'] .main {
     gap: 1px;
   }
   .rail .accountIdentity > strong {
-    font-size: 0.875rem;
-    line-height: 1.25rem;
+    font-size: 0.9375rem;
+    line-height: 1.3125rem;
     font-weight: 500;
   }
   .rail .accountPlan {
     color: var(--muted);
-    font-size: 0.75rem;
-    line-height: 1rem;
+    font-size: 0.8125rem;
+    line-height: 1.0625rem;
     font-weight: 400;
   }
   .rail .nav:not([data-collapsed]) .accountChevron {

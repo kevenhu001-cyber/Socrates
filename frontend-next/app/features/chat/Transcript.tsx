@@ -4,7 +4,6 @@ import {
   type ButtonRootProps as ButtonProps,
 } from '@heroui/react/button';
 import { Dropdown } from '@heroui/react/dropdown';
-import { Header } from '@heroui/react/header';
 import { Label } from '@heroui/react/label';
 import { Separator } from '@heroui/react/separator';
 import { Link as HeroLink } from '@heroui/react/link';
@@ -19,7 +18,6 @@ import {
   useAuiState,
   useThreadViewport,
   useThreadViewportStore,
-  type ThreadMessage,
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -40,9 +38,6 @@ import {
 } from 'react';
 import type { Components } from 'react-markdown';
 
-import { Drawer } from '../../ui/Drawer';
-import { Menu } from '../../ui/Menu';
-import { Popover } from '../../ui/Popover';
 import { Modal } from '../../ui/Modal';
 
 import { ActionHint } from '../../ui/ActionHint';
@@ -52,7 +47,6 @@ import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
   AlertIcon,
-  ArrowUpRightIcon,
   BranchIcon,
   BulbIcon,
   CheckIcon,
@@ -97,6 +91,8 @@ import { useLanguage, usePreferences } from '../../lib/language';
 import { useMotionSuppressed } from '../../lib/motionPreference';
 import { toolMark, toolMarkIsMono } from '../plugins/connectorMarks';
 import { PendingFigure } from './PendingFigure';
+import { RunningToolIcon } from '../../ui/MotionIcons';
+import { usePullToEdit } from './PullToEdit';
 import { prioritizeCitedSources, webSourceKey } from './citations';
 import { ResearchReportActions } from './ResearchExperience';
 import { useChatOptions } from './models';
@@ -115,6 +111,15 @@ import {
 import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './surface/toolSurface';
 import type { PreviewConversationFile } from './conversationFiles';
 import { MessageFiles, TranscriptFilesProvider, TurnFilesProvider, useViewedImages } from './ExecutionArtifacts';
+import {
+  ResponseSources,
+  SiteMark,
+  SourceBrowser,
+  faviconOutcome,
+  useFaviconVersion,
+  type LinkedSource,
+  type SourcesOrigin,
+} from './Sources';
 import { AnswerOutline } from './AnswerOutline';
 import { FindInConversation } from './FindInConversation';
 import { visualizationRendererKind } from './viz/rendererKind';
@@ -248,7 +253,6 @@ function visualizationOf(input: Record<string, unknown> | undefined) {
   };
 }
 
-type LinkedSource = SourceCardView & { url: string };
 
 function sourcePageKey(url: string) {
   return webSourceKey(url) || url.split('#', 1)[0]!;
@@ -315,212 +319,6 @@ function readSources(
   if (record?.url) return searchSources([record]);
   const urls = Array.isArray(input?.urls) ? input.urls : [input?.url];
   return searchSources(urls.map((url) => ({ url })));
-}
-
-/* Share icon outcomes across messages so failed marks can be dropped
-   from the compact stack without retrying them on every render. */
-const faviconOutcomes = new Map<string, 'ok' | 'failed'>();
-const faviconListeners = new Set<() => void>();
-
-function noteFaviconOutcome(url: string, outcome: 'ok' | 'failed') {
-  if (faviconOutcomes.get(url) === outcome) return;
-  faviconOutcomes.set(url, outcome);
-  faviconListeners.forEach((listener) => listener());
-}
-
-function useFaviconVersion() {
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    const listener = () => setVersion((v) => v + 1);
-    faviconListeners.add(listener);
-    return () => {
-      faviconListeners.delete(listener);
-    };
-  }, []);
-  return version;
-}
-
-function faviconOutcome(url: string | null): 'ok' | 'failed' | 'pending' {
-  if (!url) return 'failed';
-  return faviconOutcomes.get(url) ?? 'pending';
-}
-
-function SiteMark({ source }: Readonly<{ source: SourceCardView }>) {
-  useFaviconVersion();
-  const outcome = faviconOutcome(source.favicon);
-  return (
-    <span className={styles.siteMark} aria-hidden data-loaded={outcome === 'ok' || undefined}>
-      {outcome === 'failed' || !source.favicon ? (
-        <GlobeIcon size={14} data-no-autosize />
-      ) : (
-        <img
-          src={source.favicon}
-          loading="lazy"
-          decoding="async"
-          alt=""
-          onLoad={() => noteFaviconOutcome(source.favicon!, 'ok')}
-          onError={() => noteFaviconOutcome(source.favicon!, 'failed')}
-        />
-      )}
-    </span>
-  );
-}
-
-function SourceList({ sources }: Readonly<{ sources: LinkedSource[] }>) {
-  return (
-    <ul className={styles.sourceList}>
-      {sources.map((source) => {
-        const fullLabel = `${source.title} — ${source.host}`;
-        return (
-          <li key={source.url}>
-            <a
-              href={source.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.sourceLink}
-              title={fullLabel}
-              aria-label={fullLabel}
-            >
-              <SiteMark source={source} />
-              <span className={styles.sourceCopy}>
-                <span className={styles.sourceTitle}>{source.title}</span>
-                <span className={styles.sourceHost}>{source.host}</span>
-              </span>
-              <ArrowUpRightIcon size={16} aria-hidden />
-            </a>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function SourceBrowser({ pages }: Readonly<{ pages: LinkedSource[] }>) {
-  return (
-    <div className={styles.sourceScroll} data-source-scroll>
-      <SourceList sources={pages} />
-    </div>
-  );
-}
-
-type SourcesOrigin = 'trigger' | null;
-
-function ResponseSources({
-  pages,
-  origin,
-  setOrigin,
-  compact = false,
-}: Readonly<{
-  pages: LinkedSource[];
-  origin: SourcesOrigin;
-  setOrigin: (origin: SourcesOrigin) => void;
-  /** On narrow phones the action row can only fit a numeric label. */
-  compact?: boolean;
-}>) {
-  const t = useLanguage();
-  const phone = useMediaQuery('(max-width: 47.999em)');
-  const panelMode = phone && pages.length > 4;
-  const trigger = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (origin !== 'trigger' || panelMode) return;
-    // React Aria handles portaled tab order in document capture. Link the
-    // first source back to the opener before it skips to the previous action.
-    function directSourceKeys(event: KeyboardEvent) {
-      if (event.isComposing || event.defaultPrevented) return;
-      const onTrigger = event.target === trigger.current;
-      if (onTrigger && event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        setOrigin(null);
-        return;
-      }
-      if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
-      const firstLink = panel.current?.querySelector<HTMLAnchorElement>('a[href]');
-      if (!firstLink || (event.shiftKey ? event.target !== firstLink : !onTrigger)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.shiftKey) trigger.current?.focus({ preventScroll: true });
-      else firstLink.focus();
-    }
-    window.addEventListener('keydown', directSourceKeys, true);
-    return () => window.removeEventListener('keydown', directSourceKeys, true);
-  }, [origin, panelMode, setOrigin]);
-
-  const sites = new Map<string, LinkedSource>();
-  for (const page of pages) {
-    if (!sites.has(page.host)) sites.set(page.host, page);
-    if (sites.size === 3) break;
-  }
-  useFaviconVersion();
-  const marks = [...sites.values()].filter((site) => faviconOutcome(site.favicon) !== 'failed');
-  const count =
-    pages.length === 1
-      ? t({ en: '1 source', zh: '1 个来源' })
-      : t({ en: `${pages.length} sources`, zh: `${pages.length} 个来源` });
-  const sourceButton = (
-    <HeroButton
-      ref={trigger}
-      variant="ghost"
-      size="sm"
-      className={styles.responseSourcesTrigger}
-      aria-label={count}
-      onPress={panelMode ? () => setOrigin('trigger') : undefined}
-      aria-expanded={origin !== null}
-    >
-      <span className={activityStyles.sites} aria-hidden>
-        {marks.length ? (
-          marks.map((site) => <SiteMark source={site} key={site.host} />)
-        ) : (
-          <GlobeIcon size={16} />
-        )}
-      </span>
-      <span data-compact={compact || undefined} aria-hidden>
-        {count}
-      </span>
-      {compact && (
-        <span className={styles.sourceNumber} aria-hidden>
-          {pages.length}
-        </span>
-      )}
-    </HeroButton>
-  );
-  if (panelMode)
-    return (
-      <>
-        {sourceButton}
-        <Drawer
-          opened={origin !== null}
-          onClose={() => setOrigin(null)}
-          title={count}
-          position="bottom"
-          size="min(72dvh, 32rem)"
-          closeButtonProps={{ 'aria-label': t({ en: 'Close sources', zh: '关闭来源' }) }}
-        >
-          <SourceBrowser pages={pages} />
-        </Drawer>
-      </>
-    );
-  return (
-    <Popover
-      position="top-end"
-      opened={origin !== null}
-      onChange={(opened) => setOrigin(opened ? 'trigger' : null)}
-      width={320}
-      offset={8}
-    >
-      <Popover.Target>{sourceButton}</Popover.Target>
-      <Popover.Dropdown
-        ref={panel}
-        className={styles.sourcesPopover}
-        aria-label={count}
-      >
-        <div className={styles.sourcesPopoverTitle}>{count}</div>
-        <SourceBrowser pages={pages} />
-      </Popover.Dropdown>
-    </Popover>
-  );
 }
 
 function ToolCardSkeleton({
@@ -747,9 +545,9 @@ type WorkRow = {
   title: string;
   detail?: string;
   caption?: string;
+  progress?: string;
   thinking?: string;
   execution?: CodeExecution;
-  liveCommand?: string;
   result?: Parameters<typeof workRawToolOutput>[0];
   fileId?: unknown;
   filePath?: string;
@@ -767,12 +565,21 @@ function recordText(record: Record<string, JsonValue> | undefined, ...keys: stri
   return '';
 }
 
+function pdfReadLimitationTitle(name: string, code: string, t: Translate) {
+  if (name !== 'read_attachment') return '';
+  if (code === 'pdf_page_out_of_range') return t({ en: 'Page not in PDF', zh: 'PDF 中不存在此页' });
+  if (code === 'pdf_page_not_parsed') return t({ en: 'PDF page beyond reading limit', zh: 'PDF 页面超出读取范围' });
+  if (code === 'pdf_text_unavailable') return t({ en: 'PDF text unavailable', zh: '未能读取 PDF 文本' });
+  return '';
+}
+
 function completedWorkTitle({
   name,
   input,
   target,
   caption,
   state,
+  failureCode,
   t,
 }: Readonly<{
   name: string;
@@ -780,11 +587,14 @@ function completedWorkTitle({
   target: string;
   caption: string;
   state: ActivityState;
+  failureCode: string;
   t: Translate;
 }>) {
   if (state === 'stopped') return t({ en: 'Execution stopped', zh: '执行已停止' });
   if (state === 'unreturned') return t({ en: 'No result returned', zh: '未返回结果' });
   if (state === 'error') {
+    const limitation = pdfReadLimitationTitle(name, failureCode, t);
+    if (limitation) return limitation;
     if (webActivityKind(name)) return t({ en: 'Lookup failed', zh: '检索失败' });
     if (isCodeExecutionTool(name)) return t({ en: 'Code failed', zh: '代码运行失败' });
     return t({ en: 'Tool failed', zh: '工具执行失败' });
@@ -924,6 +734,7 @@ function useTurnWorkModel() {
       }
       const record = recordsById.get(part.toolCallId);
       const caption = activityCaption(record);
+      const failureCode = recordText(record, 'errorCode');
       const web = webActivityKind(name);
       const visual =
         name === 'render_intelligent_ui' ||
@@ -943,24 +754,19 @@ function useTurnWorkModel() {
       const durationMs =
         typeof record?.durationMs === 'number' ? record.durationMs : timing?.durationMs;
       const nodes = surfaces.get(key) ?? (Array.isArray(input?.nodes) ? input.nodes : []);
+      const stage = state === 'running' ? toolProgressTitle(name, record?.phase, t) : undefined;
       const title =
         state === 'running'
-          ? caption ||
-            liveActivityTitle({
-              tool: part,
-              name,
-              input,
-              nodeTypes: nodes.map((node) => inputOf(node)?.type),
-              records,
-              t,
-            })
-          : completedWorkTitle({ name, input, target, caption, state, t });
+          ? caption || stage ||
+            liveActivityTitle({ name, input, nodeTypes: nodes.map((node) => inputOf(node)?.type), t })
+          : completedWorkTitle({ name, input, target, caption, state, failureCode, t });
       const execution =
         isCodeExecutionTool(name) && (state === 'done' || state === 'error')
           ? codeExecution(name, input, part.result)
           : undefined;
       // Expose public failure messages, never diagnostics or rejected URLs.
-      let detail = state === 'error' && !execution ? recordText(record, 'userMessage') : '';
+      let detail = state === 'error' && !execution && !pdfReadLimitationTitle(name, failureCode, t)
+        ? recordText(record, 'userMessage') : '';
       if (web && (state === 'done' || state === 'running')) {
         detail = target;
         if (web === 'search' && Array.isArray(input?.queries)) {
@@ -975,18 +781,9 @@ function useTurnWorkModel() {
         title,
         detail,
         caption,
+        progress: caption ? stage : undefined,
         durationMs,
         execution,
-        // Only submitted shell commands distinguish concurrent runs. Draft
-        // arguments and in-progress interpreter code stay out of the UI.
-        liveCommand:
-          state === 'running' &&
-          record &&
-          !record.draft &&
-          isCodeExecutionTool(name) &&
-          name !== 'code_interpreter'
-            ? recordText(input, 'command', 'cmd')
-            : undefined,
         visual,
         web: Boolean(web),
         sources: pages,
@@ -1043,8 +840,6 @@ function useTurnWorkModel() {
   }, [content, id, inlineUiCalls, previews, records, runtime, status, steps, surfaces, t]);
 }
 
-type MessageContent = ThreadMessage['content'];
-type ToolCallPart = Extract<MessageContent[number], { type: 'tool-call' }>;
 
 function intelligentUiTitle(
   input: Record<string, JsonValue> | undefined,
@@ -1084,49 +879,42 @@ function visualizationTitle(
   return undefined;
 }
 
-function codeProgressTitle(
-  progress: Record<string, JsonValue> | undefined,
-  t: Translate,
-): string | undefined {
-  if (progress?.phase === 'queued') {
-    return t({ en: 'Preparing to run code', zh: '正在准备运行环境' });
+function toolProgressTitle(name: string, phase: unknown, t: Translate): string | undefined {
+  if (name === 'web_search' && phase === 'retrying') {
+    return t({ en: 'Retrying web search', zh: '正在重试网页搜索' });
   }
-  if (progress?.phase === 'completed') {
-    return t({ en: 'Collecting results', zh: '正在整理计算结果' });
+  // Stages the backend publishes for any tool, not only the interpreter.
+  if (phase === 'retrying') return t({ en: 'Retrying', zh: '正在重试' });
+  if (phase === 'timeout_warning') {
+    return t({ en: 'Taking longer than usual', zh: '耗时较长，仍在执行' });
   }
+  if (name !== 'code_interpreter') return undefined;
+  if (phase === 'queued') return t({ en: 'Preparing to run code', zh: '正在准备运行环境' });
+  if (phase === 'ready') return t({ en: 'Running code', zh: '正在运行代码' });
+  if (phase === 'completed') return t({ en: 'Collecting results', zh: '正在整理计算结果' });
   return undefined;
 }
 
 function liveActivityTitle({
-  tool,
   name,
   input,
   nodeTypes,
-  records,
   t,
 }: Readonly<{
-  tool: ToolCallPart | undefined;
   name: string;
   input: Record<string, JsonValue> | undefined;
   nodeTypes: unknown[];
-  records: unknown[] | undefined;
   t: Translate;
 }>): string {
   const label = Object.hasOwn(RUNNING_TITLES, name)
     ? RUNNING_TITLES[name as keyof typeof RUNNING_TITLES]
     : undefined;
-  let title: string;
-  if (!tool) title = t({ en: 'Thinking', zh: '正在思考' });
-  else if (label) title = t(label);
-  else title = t({ en: 'Working', zh: '正在处理' });
+  let title = label ? t(label) : t({ en: 'Working', zh: '正在处理' });
   if (name === 'render_intelligent_ui') {
     title = intelligentUiTitle(input, nodeTypes, t) ?? title;
   } else if (name === 'render_visualization') {
     title = visualizationTitle(input, t) ?? title;
-  } else if (name === 'code_interpreter') {
-    const progress = inputOf(records?.find((record) => toolId(record) === tool?.toolCallId));
-    title = codeProgressTitle(progress, t) ?? title;
-  } else if (isCodeExecutionTool(name)) {
+  } else if (name !== 'code_interpreter' && isCodeExecutionTool(name)) {
     title = t({ en: 'Running a command', zh: '正在执行命令' });
   } else if (name === 'web_fetch') {
     const count = Array.isArray(input?.urls) ? input.urls.length : 1;
@@ -1398,7 +1186,10 @@ function WorkIcon({ row }: Readonly<{ row: WorkRow }>) {
       />
     );
   const { Glyph } = glyphForTool(row.name, Boolean(row.web), Boolean(row.visual));
-  return <Glyph size={16} />;
+  return row.state === 'running' ? (
+    <RunningToolIcon tool={row.name} web={Boolean(row.web)} visual={Boolean(row.visual)}
+      code={isCodeExecutionTool(row.name)} fallback={Glyph} />
+  ) : <Glyph size={16} />;
 }
 
 function ThinkingBody({ text, live }: Readonly<{ text: string; live: boolean }>) {
@@ -1425,6 +1216,21 @@ function ThinkingBody({ text, live }: Readonly<{ text: string; live: boolean }>)
       else if (box.scrollTop < lastTop) follow.current = false;
       lastTop = box.scrollTop;
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        !live || event.target !== box || event.defaultPrevented ||
+        (event.key !== 'Home' && event.key !== 'End') ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        box.scrollHeight <= box.clientHeight
+      ) return;
+      // During a native animated Home/End scroll, streamed height changes can
+      // interrupt the jump or leave it short. Set the reader's intent first.
+      event.preventDefault();
+      follow.current = event.key === 'End';
+      box.scrollTo({ top: follow.current ? box.scrollHeight : 0, behavior: 'instant' });
+      lastTop = box.scrollTop;
+      measure();
+    };
     // Markdown, math and line wrapping can change height after the text arrives.
     const observer = new ResizeObserver(() => {
       if (live && follow.current && box.scrollTop >= lastTop) {
@@ -1436,9 +1242,11 @@ function ThinkingBody({ text, live }: Readonly<{ text: string; live: boolean }>)
     observer.observe(box);
     observer.observe(content.current);
     box.addEventListener('scroll', onScroll);
+    box.addEventListener('keydown', onKeyDown);
     return () => {
       observer.disconnect();
       box.removeEventListener('scroll', onScroll);
+      box.removeEventListener('keydown', onKeyDown);
     };
   }, [live]);
 
@@ -1475,7 +1283,7 @@ function workPanel(row: WorkRow, viewed?: ReturnType<typeof useViewedImages>[num
 function batchHeading(tools: WorkRow[], t: Translate) {
   if (
     tools.length < 2 ||
-    tools.some((row) => row.state === 'stopped' || row.state === 'unreturned')
+    tools.some((row) => row.state !== 'done' && row.state !== 'running')
   )
     return;
   const count = tools.length;
@@ -1484,7 +1292,7 @@ function batchHeading(tools: WorkRow[], t: Translate) {
     return {
       Icon: ActivitySearchIcon,
       title: live
-        ? t({ en: `Searching the web (${count})`, zh: `正在搜索网页（第 ${count} 次）` })
+        ? t({ en: `${count} web searches`, zh: `${count} 次网页搜索` })
         : t({ en: `Searched the web ${count} times`, zh: `已搜索网页 ${count} 次` }),
     };
   }
@@ -1498,8 +1306,10 @@ function batchHeading(tools: WorkRow[], t: Translate) {
   }
   const files = new Set<string>();
   let commands = 0;
+  let codeRuns = 0;
   for (const row of tools) {
-    if (isCodeExecutionTool(row.name)) commands++;
+    if (row.name === 'code_interpreter') codeRuns++;
+    else if (isCodeExecutionTool(row.name)) commands++;
     else if (row.filePath && row.state === 'done') files.add(row.filePath);
     else return;
   }
@@ -1510,42 +1320,38 @@ function batchHeading(tools: WorkRow[], t: Translate) {
       })
     : '';
   const unit = commands === 1 ? 'command' : 'commands';
-  const runs = live
-    ? t({ en: `Running ${commands} ${unit}`, zh: `正在执行 ${commands} 条命令` })
+  const shell = live
+    ? t({ en: `${commands} ${unit}`, zh: `${commands} 条命令` })
     : t({ en: `Ran ${commands} ${unit}`, zh: `已运行 ${commands} 条命令` });
+  const runs = live
+    ? t({ en: `${codeRuns} code ${codeRuns === 1 ? 'run' : 'runs'}`, zh: `${codeRuns} 次代码运行` })
+    : t({ en: `Ran code ${codeRuns} ${codeRuns === 1 ? 'time' : 'times'}`, zh: `已运行代码 ${codeRuns} 次` });
   return {
     Icon: edits ? PencilIcon : ActivityTerminalIcon,
-    title: [edits, commands ? runs : ''].filter(Boolean).join(t({ en: ' · ', zh: '，' })),
+    title: [edits, commands ? shell : '', codeRuns ? runs : '']
+      .filter(Boolean)
+      .join(t({ en: ' · ', zh: '，' })),
   };
 }
 
-function WorkActivityRow({ row, preview }: Readonly<{ row: WorkRow; preview: boolean }>) {
-  const t = useLanguage();
+function WorkActivityRow({ row }: Readonly<{ row: WorkRow }>) {
   const [viewed] = useViewedImages([row.fileId]);
   const panel = workPanel(row, viewed);
-  const command =
-    preview &&
-    !row.caption &&
-    (row.liveCommand ?? row.execution?.code)?.trim().split(/\r?\n/, 1)[0];
-  const time = formatDurationMs(row.durationMs);
-  const action =
-    row.state === 'running'
-      ? t({ en: 'Running', zh: '正在执行' })
-      : row.state === 'error'
-        ? t({ en: 'Command failed', zh: '命令执行失败' })
-        : time
-          ? t({ en: `Ran in ${time}`, zh: `已在 ${time} 内运行` })
-          : t({ en: 'Ran', zh: '已运行' });
-  const title = command ? (
-    <span className={activityStyles.commandPreview}>
-      {action} <bdi dir="ltr">{command.slice(0, 240)}</bdi>
-    </span>
-  ) : (
+  const title = (
     <span className={activityStyles.runStepTitle}>
       <bdi>{row.title}</bdi>
+      {/* The target scans inline with its action, as in the reference, instead
+          of dropping to a second line beneath the row. */}
+      {row.detail && (
+        <span className={activityStyles.runStepTarget} dir="auto">
+          {row.detail}
+        </span>
+      )}
       {row.state === 'done' && !!row.sources?.length && <SiteStack sources={row.sources} />}
-      {!!row.durationMs && (
-        <span className={activityStyles.runStepMeta}>{formatDurationMs(row.durationMs)}</span>
+      {(row.progress || !!row.durationMs) && (
+        <span className={activityStyles.runStepMeta}>
+          {row.progress || formatDurationMs(row.durationMs)}
+        </span>
       )}
     </span>
   );
@@ -1561,11 +1367,6 @@ function WorkActivityRow({ row, preview }: Readonly<{ row: WorkRow; preview: boo
           </WorkDisclosure>
         ) : (
           title
-        )}
-        {row.detail && (
-          <div className={activityStyles.runStepTarget} dir="auto">
-            {row.detail}
-          </div>
         )}
       </div>
     </li>
@@ -1616,11 +1417,13 @@ function TurnWork({
       })
     : '';
   const thoughtOnly = tools.length === 0;
-  const failed = tools.length > 0 && tools.every((row) => row.state === 'error');
-  const caption = tools.find((row) => row.state === 'done' && row.caption)?.caption;
+  const failures = tools.filter((row) => row.state === 'error').length;
+  const stopped = tools.filter((row) => row.state === 'stopped').length;
+  const unreturned = tools.filter((row) => row.state === 'unreturned').length;
+  const issues = failures + stopped + unreturned;
   const batch = batchHeading(tools, t);
   let title: string;
-  if (batch && !failed && active?.kind !== 'thought') title = batch.title;
+  if (batch && active?.kind !== 'thought') title = batch.title;
   else if (active) title = active.title;
   else if (gallery)
     title = t({
@@ -1628,23 +1431,29 @@ function TurnWork({
       zh: `已查看 ${images.length} 张图像`,
     });
   else if (thoughtOnly) title = lead.title;
-  else if (failed) title = tools[0]!.title;
   else if (single) title = single.title;
-  else if (caption) title = caption;
+  else if (issues) title = t({ en: `${tools.length} tool steps`, zh: `${tools.length} 项工具操作` });
   else if (thoughts.length) title = t({ en: 'Finished analysis', zh: '已完成分析' });
   else title = t({ en: `Used ${tools.length} tools`, zh: `使用了 ${tools.length} 个工具` });
 
-  const failures = tools.filter((row) => row.state === 'error').length;
-  const detail =
-    active || thoughtOnly
-      ? ''
-      : failures && !failed
-        ? t({ en: `${failures} failed`, zh: `${failures} 次失败` })
-        : batch || gallery
-          ? ''
-          : [siteCount, time].filter(Boolean).join(' · ');
+  const progress = active?.kind === 'tool' && tools.length > 1
+    ? t({
+        en: `${settled.length} of ${tools.length} finished`,
+        zh: `已结束 ${settled.length}/${tools.length} 项`,
+      })
+    : active?.progress || (active?.caption ? t({ en: 'In progress', zh: '进行中' }) : '');
+  const outcomes = [
+    failures ? t({ en: `${failures} failed`, zh: `${failures} 项失败` }) : '',
+    stopped ? t({ en: `${stopped} stopped`, zh: `${stopped} 项已停止` }) : '',
+    unreturned ? t({ en: `${unreturned} without a result`, zh: `${unreturned} 项未返回结果` }) : '',
+  ];
+  const detail = (issues && !single
+    ? [progress, ...outcomes]
+    : active || thoughtOnly || batch || gallery
+      ? [progress]
+      : [siteCount, time]).filter(Boolean).join(' · ');
   const visible = rows.filter((row) => row.kind === 'tool' || row.thinking || row.state !== 'done');
-  const mixed = tools.length > 1 && !active && !caption;
+  const mixed = tools.length > 1 && !active;
   const panel = single && workPanel(single, viewed);
   const thinkingText = thoughts
     .map((row) => row.thinking)
@@ -1674,7 +1483,7 @@ function TurnWork({
   ) : visible.length > 1 ? (
     <ol className={activityStyles.runContent}>
       {visible.map((row) => (
-        <WorkActivityRow key={row.key} row={row} preview={!!batch} />
+        <WorkActivityRow key={row.key} row={row} />
       ))}
     </ol>
   ) : null;
@@ -1684,19 +1493,26 @@ function TurnWork({
       detail={detail}
       liveId={active?.key}
       thought={thoughtOnly}
+      hasIssues={issues > 0}
       defaultOpen={Boolean(
         gallery || liveThinking || (!running && !hasProse && single?.execution),
       )}
       icon={
         thoughtOnly ? (
-          <span className={activityStyles.runIcon} aria-hidden>
+          <span className={activityStyles.runIcon} aria-hidden data-state={active ? 'running' : undefined}>
             <BulbIcon size={16} />
           </span>
         ) : (
-          <span className={activityStyles.runIcon} aria-hidden>
-            {gallery ? (
+          <span
+            className={activityStyles.runIcon}
+            aria-hidden
+            data-state={active ? 'running' : undefined}
+          >
+            {active?.kind === 'tool' ? (
+              <WorkIcon row={active} />
+            ) : gallery ? (
               <PhotosIcon size={16} />
-            ) : batch && !failed ? (
+            ) : batch ? (
               <batch.Icon size={16} />
             ) : mixed ? (
               <StackIcon size={16} />
@@ -2125,13 +1941,16 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
     state.message.status?.type === 'incomplete' ? state.message.status.reason : null,
   );
   const failure = useAuiState((state) => state.message.metadata.custom?.failure);
+  const recoveryPending = useAuiState((state) => state.message.metadata.custom?.recoveryPending === true);
+  const id = useAuiState((state) => state.message.id);
+  const reconnect = useContext(MessageActionsContext)?.reconnect;
   const retryUnsafe = useAuiState((state) => state.message.metadata.custom?.retryUnsafe === true);
   if (reason !== 'error' && reason !== 'cancelled') return null;
   const failed = reason === 'error';
   let notice = t({ en: 'Stopped generating', zh: '已停止生成' });
   if (failed) {
     notice =
-      !retryUnsafe && typeof failure === 'string' && failure
+      (!retryUnsafe || recoveryPending) && typeof failure === 'string' && failure
         ? failure
         : t({ en: 'The response did not finish.', zh: '未能完成回复。' });
   }
@@ -2140,7 +1959,12 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
       <Marker tone={failed ? 'error' : 'status'}>
         <MarkerContent>{notice}</MarkerContent>
       </Marker>
-      {!readOnly && retryUnsafe && (
+      {!readOnly && recoveryPending && reconnect && (
+        <HeroButton variant="secondary" size="sm" className={styles.turnRetry} onPress={() => reconnect(id)}>
+          {t({ en: 'Reconnect', zh: '重新连接' })}
+        </HeroButton>
+      )}
+      {!readOnly && retryUnsafe && !recoveryPending && (
         <Typography.Paragraph size="sm" color="muted">
           {t({
             en: 'An action may have completed. Check the result before trying again.',
@@ -2151,7 +1975,7 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
       {!readOnly && !retryUnsafe && (
         <ActionBarPrimitive.Reload asChild>
           <HeroButton variant="secondary" size="sm" className={styles.turnRetry}>
-            {t({ en: 'Try again', zh: '重试' })}
+            {t({ en: 'Try again', zh: '重试回复' })}
           </HeroButton>
         </ActionBarPrimitive.Reload>
       )}
@@ -2159,10 +1983,8 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
   );
 }
 
-const FreshMessagesContext = createContext<ReadonlySet<string>>(new Set());
-
 // The edit composer replaces the whole message, including its focus target.
-type EditOrigin = { id: string; top: number; fromMenu: boolean };
+type EditOrigin = { id: string; top: number };
 const EditOriginContext = createContext<{
   origin: RefObject<EditOrigin | null>;
   viewport?: RefObject<HTMLDivElement | null>;
@@ -2171,32 +1993,34 @@ const EditOriginContext = createContext<{
 function MessageMoreMenu({
   id,
   assistant,
-  timeLabel,
-  date,
   canRegenerate,
   retry,
   actions,
   reExplainLabel,
   branchLabel,
   deleteLabel,
-  hasResponseSources,
-  hasRevisionActions,
+  rating,
+  reading,
+  speechLabel,
+  onReadAloud,
   onOpen,
+  directActions,
   t,
 }: Readonly<{
   id: string;
   assistant: boolean;
-  timeLabel: string;
-  date: Date | undefined;
   canRegenerate: boolean;
   retry: string;
   actions: MessageActionHandlers | null | undefined;
   reExplainLabel: string;
   branchLabel: string;
   deleteLabel: string;
-  hasResponseSources: boolean;
-  hasRevisionActions: boolean;
+  rating?: ReturnType<typeof useMessageRating>;
+  reading: boolean;
+  speechLabel: string;
+  onReadAloud: () => void;
   onOpen: () => void;
+  directActions: boolean;
   t: Translate;
 }>) {
   const more = t({ en: 'More actions', zh: '更多操作' });
@@ -2205,7 +2029,7 @@ function MessageMoreMenu({
     (s) => s.thread.isRunning || s.thread.isDisabled || s.thread.voice !== undefined || !s.thread.capabilities.reload,
   );
   const items = [
-    canRegenerate && (
+    canRegenerate && !directActions && (
       <Dropdown.Item key="regenerate" id="regenerate" isDisabled={reloadDisabled}
         onAction={() => aui.message.reload()} data-menu-item>
         <ReloadIcon size={16} />
@@ -2218,14 +2042,39 @@ function MessageMoreMenu({
         <Label>{reExplainLabel}</Label>
       </Dropdown.Item>
     ),
-    !assistant && hasRevisionActions && actions?.branch && <Separator key="branch-separator" />,
-    actions?.branch && (
+    reading && (
+      <Dropdown.Item key="read-aloud" id="read-aloud" onAction={onReadAloud} data-menu-item>
+        <ReadAloudIcon size={16} />
+        <Label>{speechLabel}</Label>
+      </Dropdown.Item>
+    ),
+    assistant && actions?.branch && (
       <Dropdown.Item key="branch" id="branch" onAction={() => actions.branch?.(id)} data-menu-item>
         <BranchIcon size={16} />
         <Label>{branchLabel}</Label>
       </Dropdown.Item>
     ),
-    actions?.remove && (hasRevisionActions || actions.branch || hasResponseSources) && <Separator key="delete-separator" />,
+    rating && !directActions && <Separator key="feedback-separator" />,
+    rating && !directActions && (
+      <Dropdown.Section
+        key="feedback"
+        aria-label={t({ en: 'Feedback', zh: '反馈' })}
+        selectionMode="single"
+        selectedKeys={rating.accepted === 'none' ? [] : [rating.accepted]}
+      >
+        <Dropdown.Item id="up" isDisabled={rating.pending} shouldCloseOnSelect onAction={() => void rating.vote('up')} data-menu-item>
+          <ThumbsUpIcon size={16} />
+          <Label>{rating.accepted === 'up' ? t({ en: 'Remove positive feedback', zh: '撤回有用评价' }) : t({ en: 'Helpful', zh: '有用' })}</Label>
+          <Dropdown.ItemIndicator />
+        </Dropdown.Item>
+        <Dropdown.Item id="down" isDisabled={rating.pending} shouldCloseOnSelect onAction={() => void rating.vote('down')} data-menu-item>
+          <ThumbsDownIcon size={16} />
+          <Label>{rating.accepted === 'down' ? t({ en: 'Remove negative feedback', zh: '撤回负面评价' }) : t({ en: 'Not helpful', zh: '没帮助' })}</Label>
+          <Dropdown.ItemIndicator />
+        </Dropdown.Item>
+      </Dropdown.Section>
+    ),
+    actions?.remove && <Separator key="delete-separator" />,
     actions?.remove && (
       <Dropdown.Item key="delete" id="delete" variant={assistant ? undefined : 'danger'}
         className={assistant ? 'text-danger' : undefined} onAction={() => actions.remove?.(id)} data-menu-item>
@@ -2243,66 +2092,10 @@ function MessageMoreMenu({
         placement={assistant ? 'bottom start' : 'bottom end'}
         className={`${styles.messageActionMenu} ${styles.turnMenu}`}
         data-conversation-menu={assistant || undefined}
-        data-reply-menu={assistant || undefined}
       >
-        <Dropdown.Menu aria-label={more}>
-          {timeLabel ? (
-            <Dropdown.Section>
-              <Header className={assistant ? styles.replyMenuTime : undefined}>
-                <time dateTime={date?.toISOString()}>{timeLabel}</time>
-              </Header>
-              {items}
-            </Dropdown.Section>
-          ) : items}
-        </Dropdown.Menu>
+        <Dropdown.Menu aria-label={more}>{items}</Dropdown.Menu>
       </Dropdown.Popover>
     </Dropdown>
-  );
-}
-
-function MessageFeedbackMenu({
-  rating,
-  feedback,
-  up,
-  down,
-}: Readonly<{
-  rating: ReturnType<typeof useMessageRating>;
-  feedback: string;
-  up: string;
-  down: string;
-}>) {
-  return (
-    <Menu position="bottom-start">
-      <Menu.Target>
-        <IconButton label={feedback} tooltip={feedback} compact aria-pressed={rating.accepted !== 'none'}>
-          {rating.accepted === 'down' ? (
-            <ThumbsDownIcon size={18} data-no-autosize />
-          ) : (
-            <ThumbsUpIcon size={18} data-no-autosize />
-          )}
-        </IconButton>
-      </Menu.Target>
-      <Menu.Dropdown className={`${styles.messageActionMenu} ${styles.turnMenu}`}>
-        <Menu.CheckboxItem
-          leftSection={<ThumbsUpIcon size={16} />}
-          aria-disabled={rating.pending || undefined}
-          checked={rating.accepted === 'up'}
-          closeMenuOnClick
-          onChange={() => void rating.vote('up')}
-        >
-          {up}
-        </Menu.CheckboxItem>
-        <Menu.CheckboxItem
-          leftSection={<ThumbsDownIcon size={16} />}
-          aria-disabled={rating.pending || undefined}
-          checked={rating.accepted === 'down'}
-          closeMenuOnClick
-          onChange={() => void rating.vote('down')}
-        >
-          {down}
-        </Menu.CheckboxItem>
-      </Menu.Dropdown>
-    </Menu>
   );
 }
 
@@ -2342,52 +2135,83 @@ function MessageActions({
       s.message.status?.type === 'incomplete' &&
       (s.message.status.reason === 'error' || s.message.status.reason === 'cancelled'),
   );
-  const createdAtMs = useAuiState((s) => {
-    if (s.message.role !== 'assistant') return s.message.createdAt?.getTime() ?? null;
-    const storedTime = s.message.metadata.custom?.authoredAt;
-    return typeof storedTime === 'number' ? storedTime : null;
-  });
-  const date = createdAtMs != null ? new Date(createdAtMs) : undefined;
-  const todayPrefix = assistant ? t({ en: 'Today, ', zh: '今天，' }) : '';
-  const timeLabel = formatMessageTime(date, t({ en: 'en', zh: 'zh' }), todayPrefix);
+  const retryUnsafe = useAuiState((s) => s.message.metadata.custom?.retryUnsafe === true);
   const [sourcesOrigin, setSourcesOrigin] = useState<SourcesOrigin>(null);
   const hasResponseSources = assistant && responsePages.length > 0;
   const speech = useReadAloud(text);
   const incognito = useIncognito((state) => state.on);
   const rating = useMessageRating(id, actions?.saveFeedback);
   const { copy, status } = useCopyFeedback();
+  const touchActions = useMediaQuery('(max-width: 47.999em), (pointer: coarse)', undefined, {
+    getInitialValueInEffect: false,
+  });
+  const aui = useAui();
+  const reloadDisabled = useAuiState(
+    (s) =>
+      s.thread.isRunning ||
+      s.thread.isDisabled ||
+      s.thread.voice !== undefined ||
+      !s.thread.capabilities.reload,
+  );
   const copyLabel = copyStatusLabel(status, t);
   const copyGlyph = copyStatusGlyph(status);
   const reading = assistant && speech.available;
-  const hasMenu = assistant
-    ? !recovery || Boolean(actions?.branch || actions?.reExplain || actions?.remove)
-    : false;
+  const canReadFromMenu = reading && !speech.playing;
+  const showRating = assistant && !incognito && Boolean(actions?.saveFeedback);
   const editOrigin = useContext(EditOriginContext);
-  const rememberEdit = (fromMenu: boolean) => {
+  const rememberEdit = () => {
     const viewport = editOrigin?.viewport?.current;
-    if (editOrigin && viewport)
-      editOrigin.origin.current = { id, top: viewport.scrollTop, fromMenu };
+    if (editOrigin && viewport) editOrigin.origin.current = { id, top: viewport.scrollTop };
   };
   const edit = t({ en: 'Edit message', zh: '编辑消息' });
+  const canPullEdit = useAuiState((state) => {
+    if (
+      state.message.role !== 'user' ||
+      state.thread.isRunning ||
+      state.thread.isDisabled ||
+      state.thread.voice !== undefined ||
+      state.thread.capabilities.edit === false ||
+      state.composer.isEditing ||
+      state.message.submission !== undefined
+    ) return false;
+    for (let i = state.thread.messages.length - 1; i >= 0; i--) {
+      const row = state.thread.messages[i];
+      if (row?.role === 'user') return row.id === state.message.id;
+    }
+    return false;
+  }) && Boolean(text.trim());
+  const pullEdit = usePullToEdit({
+    enabled: canPullEdit,
+    text,
+    onEdit: () => {
+      rememberEdit();
+      aui.composer.beginEdit();
+    },
+  });
   const lastInThread = useAuiState((s) => s.thread.messages.at(-1)?.id === s.message.id);
-  const canRegenerate = assistant && !recovery && (!incognito || lastInThread);
-  const hasRevisionActions = !assistant || canRegenerate || Boolean(actions?.reExplain);
+  const canRegenerate = assistant && !recovery && !retryUnsafe && (!incognito || lastInThread);
+  const hasMenu = assistant
+    ? Boolean(
+        (!touchActions && canRegenerate) ||
+          actions?.branch ||
+          actions?.reExplain ||
+          actions?.remove ||
+          (!touchActions && showRating) ||
+          canReadFromMenu,
+      )
+    : Boolean(actions?.remove);
   const retry = lastInThread
     ? t({ en: 'Regenerate', zh: '重新生成' })
     : t({ en: 'Regenerate in new chat', zh: '在新对话中重新生成' });
-  const up = t(
-    rating.accepted === 'up'
-      ? { en: 'Remove positive feedback', zh: '撤回有用评价' }
-      : { en: 'Good response', zh: '回答有用' },
-  );
-  const down = t(
-    rating.accepted === 'down'
-      ? { en: 'Remove negative feedback', zh: '撤回负面评价' }
-      : { en: 'Poor response', zh: '回答欠佳' },
-  );
+  const helpful = rating.accepted === 'up'
+    ? t({ en: 'Remove positive feedback', zh: '撤回有用评价' })
+    : t({ en: 'Helpful', zh: '有用' });
+  const notHelpful = rating.accepted === 'down'
+    ? t({ en: 'Remove negative feedback', zh: '撤回负面评价' })
+    : t({ en: 'Not helpful', zh: '没帮助' });
+
   const previous = t({ en: 'Previous version', zh: '上一个版本' });
   const next = t({ en: 'Next version', zh: '下一个版本' });
-  const feedback = t({ en: 'Feedback', zh: '反馈' });
   const share = assistant
     ? t({ en: 'Share conversation', zh: '分享对话' })
     : t({ en: 'Share prompt', zh: '分享提示词' });
@@ -2404,26 +2228,25 @@ function MessageActions({
     <MessageMoreMenu
       id={id}
       assistant={assistant}
-      timeLabel={timeLabel}
-      date={date}
       canRegenerate={canRegenerate}
       retry={retry}
       actions={actions}
       reExplainLabel={reExplainLabel}
       branchLabel={branchLabel}
       deleteLabel={deleteLabel}
-      hasResponseSources={hasResponseSources}
-      hasRevisionActions={hasRevisionActions}
+      rating={showRating ? rating : undefined}
+      reading={canReadFromMenu}
+      speechLabel={speech.label}
+      onReadAloud={speech.toggle}
       onOpen={() => setSourcesOrigin(null)}
+      directActions={touchActions}
       t={t}
     />
-  );
-  const feedbackMenu = assistant && !incognito && actions?.saveFeedback && (
-    <MessageFeedbackMenu feedback={feedback} rating={rating} up={up} down={down} />
   );
   return (
     <ActionBarPrimitive.Root
       {...bar}
+      {...pullEdit.handlers}
       data-speaking={speech.playing || undefined}
       data-feedback-error={rating.failed || undefined}
     >
@@ -2447,38 +2270,47 @@ function MessageActions({
           </TurnActionButton>
         </fieldset>
       )}
-      {text && (
-        <TurnActionButton aria-label={copyLabel} onClick={() => void copy(text)}>
+      {(!assistant || text) && (
+        <TurnActionButton
+          aria-label={copyLabel}
+          isDisabled={!text}
+          onClick={() => void copy(text)}
+        >
           {copyGlyph}
         </TurnActionButton>
       )}
-      {text && (
+      {(!assistant || text) && (
         <output>
           <span className="sr-only">{status === 'idle' ? '' : copyLabel}</span>
         </output>
       )}
-      {feedbackMenu}
-      {reading && (
+      {assistant && touchActions && showRating && (
+        <>
+          <TurnActionButton
+            aria-label={helpful}
+            aria-pressed={rating.accepted === 'up'}
+            isDisabled={rating.pending}
+            onClick={() => void rating.vote('up')}
+          >
+            <ThumbsUpIcon size={16} data-no-autosize />
+          </TurnActionButton>
+          <TurnActionButton
+            aria-label={notHelpful}
+            aria-pressed={rating.accepted === 'down'}
+            isDisabled={rating.pending}
+            onClick={() => void rating.vote('down')}
+          >
+            <ThumbsDownIcon size={16} data-no-autosize />
+          </TurnActionButton>
+        </>
+      )}
+      {assistant && touchActions && canRegenerate && (
         <TurnActionButton
-          aria-label={speech.label}
-          aria-pressed={speech.playing || undefined}
-          onClick={speech.toggle}
+          aria-label={retry}
+          isDisabled={reloadDisabled}
+          onClick={() => aui.message.reload()}
         >
-          {speech.playing ? (
-            <StopReadingIcon size={18} data-no-autosize />
-          ) : (
-            <ReadAloudIcon size={18} data-no-autosize />
-          )}
-        </TurnActionButton>
-      )}
-      {assistant && showShare && (
-        <TurnActionButton aria-label={share} onClick={showShare}>
-          <ShareIcon size={18} data-no-autosize />
-        </TurnActionButton>
-      )}
-      {!assistant && showShare && (
-        <TurnActionButton aria-label={share} onClick={showShare}>
-          <ShareIcon size={18} data-no-autosize />
+          <ReloadIcon size={16} data-no-autosize />
         </TurnActionButton>
       )}
       {!assistant && (
@@ -2486,15 +2318,35 @@ function MessageActions({
           <TurnActionButton
             aria-label={edit}
             data-edit-trigger
+            data-pull-edit-handle={canPullEdit || undefined}
+            className={canPullEdit ? pullEdit.handleClassName : undefined}
+            aria-description={canPullEdit ? t({ en: 'Drag to the input to edit', zh: '拖到输入框以编辑' }) : undefined}
             render={(attributes) => (
-              <button {...attributes} onClickCapture={() => rememberEdit(false)} />
+              <button
+                {...attributes}
+                onClickCapture={rememberEdit}
+                onKeyDownCapture={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') rememberEdit();
+                }}
+              />
             )}
           >
             <PencilIcon size={18} data-no-autosize />
           </TurnActionButton>
         </ActionBarPrimitive.Edit>
       )}
-      {assistant && moreMenu}
+      {showShare && (
+        <TurnActionButton aria-label={share} onClick={showShare}>
+          <ShareIcon size={18} data-no-autosize />
+        </TurnActionButton>
+      )}
+      {/* While a reading is playing its stop control stays reachable in the
+          persistent row; other secondary actions live in the overflow menu. */}
+      {reading && speech.playing && (
+        <TurnActionButton aria-label={speech.label} onClick={speech.toggle}>
+          <StopReadingIcon size={18} data-no-autosize />
+        </TurnActionButton>
+      )}
       {hasResponseSources && (
         <ResponseSources
           pages={responsePages}
@@ -2503,6 +2355,8 @@ function MessageActions({
           compact
         />
       )}
+      {moreMenu}
+      {pullEdit.overlay}
       {rating.failed && (
         <span role="alert" className={styles.feedbackError}>
           {t({ en: 'Feedback not saved. Try again.', zh: '反馈未保存，请重试。' })}
@@ -2526,9 +2380,7 @@ function EditMessage() {
       const message = viewport.querySelector<HTMLElement>(
         `[data-message-id="${CSS.escape(saved.id)}"]`,
       );
-      const target = message?.querySelector<HTMLElement>(
-        saved.fromMenu ? '[data-slot="message-content"]' : '[data-edit-trigger]',
-      );
+      const target = message?.querySelector<HTMLElement>('[data-edit-trigger]');
       target?.focus({ preventScroll: true });
       viewport.scrollTop = saved.top;
     });
@@ -2580,21 +2432,6 @@ function EditMessage() {
       </div>
     </ComposerPrimitive.Root>
   );
-}
-
-function formatMessageTime(value: Date | undefined, locale: string, todayPrefix: string): string {
-  if (!value || Number.isNaN(value.getTime())) return '';
-  const now = new Date();
-  const sameDay = value.toDateString() === now.toDateString();
-  return sameDay
-    ? todayPrefix +
-        new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(value)
-    : new Intl.DateTimeFormat(locale, {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }).format(value);
 }
 
 interface LinkPreviewResult {
@@ -2771,8 +2608,8 @@ function executionNotice({
     });
   }
   return t({
-    en: 'Tool execution incomplete. Check the result before retrying.',
-    zh: '工具执行未完成，请先检查结果再重试。',
+    en: 'Some tool steps could not finish.',
+    zh: '有工具步骤未能完成。',
   });
 }
 
@@ -2786,10 +2623,15 @@ function ExecutionHistory() {
   const last = useAuiState((state) => state.thread.messages.at(-1)?.id === state.message.id);
   const surfaces = useContext(SurfaceIndexContext);
   const previews = useContext(StreamingSurfaceContext);
-  if (status?.type === 'running') return null;
+  // An interrupted reply already has a turn-level recovery row. Keep only
+  // one recovery action while its individual tool outcomes stay inspectable.
+  if (status?.type !== 'complete') return null;
   const byId = new Map(records.map((record) => [toolId(record), inputOf(record)]));
+  const hasAnswer = content.some((part) => part.type === 'text' && part.text.trim());
   const history = content.flatMap<{
     outcome: ActivityState | 'empty' | 'partial';
+    retryable: boolean;
+    readKey?: string;
     web: ReturnType<typeof webActivityKind>;
   }>((part) => {
     if (part.type !== 'tool-call') return [];
@@ -2808,6 +2650,11 @@ function ExecutionHistory() {
     const result = part.result;
     const web = webActivityKind(name);
     const record = byId.get(part.toolCallId);
+    // A deterministically unavailable PDF page already has its own inline
+    // status and the assistant's explanation. Retrying the same page cannot
+    // fix absence; do not add a duplicate generic notice below the answer.
+    if (hasAnswer && state === 'error' &&
+        pdfReadLimitationTitle(name, recordText(record, 'errorCode'), t)) return [];
     const pages = record?.pages ?? record?.results;
     const urls = inputOf(part.args)?.urls;
     const expected = Array.isArray(urls) ? new Set(urls).size : 0;
@@ -2818,36 +2665,54 @@ function ExecutionHistory() {
       web === 'read' && Array.isArray(pages) && received < Math.max(expected, pages.length);
     const empty = web === 'search' && state === 'done' && Array.isArray(result) && !result.length;
     const outcome = executionOutcome(state, Boolean(misses), received, Boolean(empty));
-    return [{ outcome, web }];
+    const retryable =
+      (outcome === 'error' || outcome === 'unreturned' || outcome === 'stopped') &&
+      record?.retryable !== false;
+    // Only an identical read can resolve this warning. A result from a
+    // different query or page has not verified the missing evidence.
+    const readKey = web && part.argsText ? `${name}:${part.argsText}` : undefined;
+    return [{ outcome, retryable, readKey, web }];
   });
-  if (!history.length) return null;
-  const issues = history.filter((item) => item.outcome !== 'done' && item.outcome !== 'running');
+  const recoveredReads = new Set<string>();
+  const issues = history.slice().reverse().filter((item) => {
+    if (item.outcome === 'done') {
+      if (item.readKey) recoveredReads.add(item.readKey);
+      return false;
+    }
+    return item.outcome !== 'running' && !(item.readKey && recoveredReads.has(item.readKey));
+  });
   if (!issues.length) return null;
   const hasResults = history.some((item) => item.outcome === 'done' || item.outcome === 'partial');
   const webOnly = history.every((item) => item.web);
-  const retry =
-    webOnly &&
-    last &&
-    !readOnly &&
-    status?.type === 'complete' &&
-    !metadata?.custom?.retryUnsafe &&
-    content.every((part) => part.type !== 'tool-call' || webActivityKind(part.toolName));
+  const retryUnsafe = metadata?.custom?.retryUnsafe === true;
+  const retry = last && !readOnly && !retryUnsafe && issues.some((item) => item.retryable);
   const notice = executionNotice({ issues, hasResults, webOnly, t });
+  const hint = readOnly ? '' : retryUnsafe
+    ? t({
+        en: 'An action may have completed. Verify the result before trying again.',
+        zh: '外部操作可能已生效，请确认实际结果后再试。',
+      })
+    : !retry && issues.some((item) => item.outcome === 'error' && !item.retryable)
+      ? t({ en: 'Try a different source or check the tool settings.', zh: '可以换个来源，或检查工具设置。' })
+      : '';
   return (
     <div className={activityStyles.history}>
-      <output className={activityStyles.notice}>
-        <AlertIcon size={16} aria-hidden className={activityStyles.noticeIcon} />
-        <Typography.Paragraph size="sm" className={activityStyles.noticeText}>
-          {notice}
-        </Typography.Paragraph>
+      <div className={activityStyles.notice}>
+        <div className={activityStyles.noticeSummary} role="status">
+          <AlertIcon size={16} aria-hidden className={activityStyles.noticeIcon} />
+          <Typography.Paragraph size="sm" className={activityStyles.noticeText}>
+            {notice}
+            {hint && <span className={activityStyles.noticeHint}>{hint}</span>}
+          </Typography.Paragraph>
+        </div>
         {retry && (
           <ActionBarPrimitive.Reload asChild>
             <HeroButton variant="secondary" size="sm" className={activityStyles.noticeRetry}>
-              {t({ en: 'Retry reply', zh: '重新生成回答' })}
+              {t({ en: 'Retry reply', zh: '重试回复' })}
             </HeroButton>
           </ActionBarPrimitive.Reload>
         )}
-      </output>
+      </div>
     </div>
   );
 }
@@ -2925,7 +2790,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
     (state) => !state.message.content.some((part) => part.type !== 'text' || part.text.trim()),
   );
   const id = useAuiState((state) => state.message.id);
-  const fresh = useContext(FreshMessagesContext).has(id);
+  const entering = useTurnEntrance();
   const variant = useContext(VariantContext).info.get(id);
   const onSwitchVariant = useContext(VariantContext).onSwitch;
   const text = useAuiState((state) =>
@@ -2958,8 +2823,8 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
         data-align={role === 'user' ? 'end' : 'start'}
         data-author={role}
         data-message-id={id}
+        data-turn-enter={entering || undefined}
         data-running={running || undefined}
-        data-fresh={fresh || undefined}
       >
         {divider && (
           <div className={styles.dayDivider}>
@@ -2977,6 +2842,21 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
               })()}
             </time>
           </div>
+        )}
+        {/* Screen-reader and print turn labels, after the reference: heading
+            navigation jumps turn to turn and printed output names each author.
+            A span with the heading role keeps markdown h2 selectors unpolluted. */}
+        {(role === 'user' || role === 'assistant') && (
+          <span
+            role="heading"
+            aria-level={2}
+            className={styles.roleLabel}
+            data-conversation-role={role}
+          >
+            {role === 'user'
+              ? t({ en: 'You said:', zh: '你说：' })
+              : t({ en: 'Socrates said:', zh: 'Socrates 说：' })}
+          </span>
         )}
         {role === 'user' && <MessageFiles id={id} />}
         {(role !== 'user' || !pending) && (
@@ -3061,6 +2941,41 @@ const SurfaceIndexContext = createContext<Map<string, unknown[]>>(new Map());
 const StreamingSurfaceContext = createContext<ReadonlySet<string>>(new Set());
 const TurnRuntimeContext = createContext<Map<string, TurnRuntimeView | null>>(new Map());
 
+/** The turn the conversation already held when it opened. Rows after that
+ *  tail — sent, retried, branched — are live and rise in once; loaded history
+ *  never animates. A fresh conversation has no tail, so every row is live.
+ *  `claimed` remembers which live rows already played, so a virtualized row
+ *  re-mounting on scroll does not replay. Null (shared read-only views) never
+ *  animates. */
+export const LiveTurnContext = createContext<{ tailId: string | null; claimed: Set<string> } | null>(
+  null,
+);
+
+/** Whether this message is a live turn that has not played its entrance yet.
+ *  The selector reads only ids, so the row re-renders when a position changes,
+ *  not on every streamed chunk. The claim happens in a layout effect so the
+ *  first paint already carries the entrance and StrictMode's double render
+ *  cannot consume it. */
+function useTurnEntrance() {
+  const gate = useContext(LiveTurnContext);
+  const id = useAuiState((state) => state.message.id);
+  const live = useAuiState((state) => {
+    if (!gate) return false;
+    const rows = state.thread.messages;
+    const at = rows.findIndex((row) => row.id === state.message.id);
+    if (at < 0) return false;
+    if (gate.tailId === null) return true;
+    return at > rows.findIndex((row) => row.id === gate.tailId);
+  });
+  const [entered, setEntered] = useState(false);
+  useLayoutEffect(() => {
+    if (entered || !live || !gate || gate.claimed.has(id)) return;
+    gate.claimed.add(id);
+    setEntered(true);
+  }, [entered, gate, id, live]);
+  return entered;
+}
+
 /** In-session reply variants (legacy-authored sessions): the visible
  *  reply's position inside its sibling group plus the switch callback. */
 const VariantContext = createContext<{
@@ -3091,7 +3006,6 @@ export function Transcript({
   viewport,
   sessionId,
   storedMessages,
-  freshIds,
   findOpen = false,
   onFindClose,
   hasEarlier = false,
@@ -3105,7 +3019,6 @@ export function Transcript({
   viewport?: RefObject<HTMLDivElement | null>;
   sessionId?: string;
   storedMessages?: StoredMessage[];
-  freshIds?: ReadonlySet<string>;
   findOpen?: boolean;
   onFindClose?: () => void;
   hasEarlier?: boolean;
@@ -3134,7 +3047,6 @@ export function Transcript({
     }),
     [variantInfo, onSwitchVariant],
   );
-  const freshMessages = useMemo(() => freshIds ?? new Set<string>(), [freshIds]);
   const messageComponents = readOnly ? sharedMessages : messages;
   useEffect(() => {
     if (!findOpen) setFindQuery('');
@@ -3145,13 +3057,12 @@ export function Transcript({
         <TranscriptReadOnlyContext.Provider value={Boolean(readOnly)}>
           <VariantContext.Provider value={variantContext}>
             <EditOriginContext.Provider value={editOrigin}>
-              <FreshMessagesContext.Provider value={freshMessages}>
-                <ToolTraceContext.Provider value={steps}>
-                  <SurfaceIndexContext.Provider value={surfaces}>
-                    <StreamingSurfaceContext.Provider value={streamingSurfaces}>
-                      <MessageToolRecordsContext.Provider value={toolRecords}>
-                        <TurnRuntimeContext.Provider value={turnRuntimes}>
-                          <TranscriptFilesProvider messages={storedMessages} onPreview={onPreview}>
+              <ToolTraceContext.Provider value={steps}>
+                <SurfaceIndexContext.Provider value={surfaces}>
+                  <StreamingSurfaceContext.Provider value={streamingSurfaces}>
+                    <MessageToolRecordsContext.Provider value={toolRecords}>
+                      <TurnRuntimeContext.Provider value={turnRuntimes}>
+                        <TranscriptFilesProvider messages={storedMessages} onPreview={onPreview}>
                           <div className={styles.transcript} data-chat-transcript ref={rootRef}>
                             {findOpen && onFindClose && (
                               <FindInConversation
@@ -3182,13 +3093,12 @@ export function Transcript({
                               <ThreadPrimitive.Messages components={messageComponents} />
                             )}
                           </div>
-                          </TranscriptFilesProvider>
-                        </TurnRuntimeContext.Provider>
-                      </MessageToolRecordsContext.Provider>
-                    </StreamingSurfaceContext.Provider>
-                  </SurfaceIndexContext.Provider>
-                </ToolTraceContext.Provider>
-              </FreshMessagesContext.Provider>
+                        </TranscriptFilesProvider>
+                      </TurnRuntimeContext.Provider>
+                    </MessageToolRecordsContext.Provider>
+                  </StreamingSurfaceContext.Provider>
+                </SurfaceIndexContext.Provider>
+              </ToolTraceContext.Provider>
             </EditOriginContext.Provider>
           </VariantContext.Provider>
         </TranscriptReadOnlyContext.Provider>

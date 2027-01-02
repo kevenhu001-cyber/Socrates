@@ -15,7 +15,7 @@ import { chatLimiter } from '../../middleware/rateLimit.js';
 import { sanitizeExtraBody } from '../../lib/sanitize.js';
 import { openSseStream } from '../../lib/sse.js';
 import { getBeagleSystemPrompt, getTeacherModePrompt } from '../../lib/prompts.js';
-import { inferAutoReasoningEffort, resolvePromptReasoningEffort } from '../chat/prepare/autoEffort.js';
+import { resolvePromptReasoningEffort } from '../chat/prepare/autoEffort.js';
 import { composeChatTurnPrompt, resolveAssistantInstructions } from '../chat/prepare/prompts.js';
 import { resolveMemoryContext } from '../chat/prepare/context.js';
 import { enforceServerSystemBoundary } from '../chat/prepare/clientSystem.js';
@@ -103,8 +103,8 @@ router.post('/v1/chat/completions', requireAuth, chatLimiter, async (req, res, n
       reasoning_effort === 'none' || reasoning_effort === 'low' ||
       reasoning_effort === 'medium' || reasoning_effort === 'high'
         ? reasoning_effort : undefined;
-    const effectiveEffort =
-      explicitEffort ?? inferAutoReasoningEffort({ messages: context.conversation, mode });
+    /* Auto resolves to one stable, moderate level; explicit choices win. */
+    const effectiveEffort = explicitEffort ?? 'medium';
 
     /* the built-in provider identity
      * (prompts/beagle.md) must NOT be frozen into the shared session

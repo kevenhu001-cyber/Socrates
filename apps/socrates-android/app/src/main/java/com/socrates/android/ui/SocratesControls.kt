@@ -93,8 +93,20 @@ object SocratesDesign {
     var FloatSurface = Color.White; private set
     var CardSurface = Color.White; private set
     var ComposerSurface = Color.White; private set
+    // Only the chat editor uses this material; existing non-composer controls
+    // elsewhere still use their established ComposerSurface token.
+    var ComposerGlassSurface = Color(0xFFF7F7F7); private set
+    var ComposerControlSurface = Color(0xFFEDEDED); private set
+    private var ComposerHighlight = Color(0x22FFFFFF)
+    private var ComposerShade = Color(0x08000000)
+    var ComposerPlaceholder = Color(0xFF6B6B6B); private set
     var ComposerBorder = Color(0x10000000); private set
     var ComposerBorderFocus = Color(0x24000000); private set
+
+    /** Localized glass-like lighting over an opaque composer base; no backdrop capture or
+     * RenderEffect needed, including on Android 26. Text always sits on a neutral surface. */
+    val ComposerMaterial: Brush
+        get() = Brush.verticalGradient(0f to ComposerHighlight, .56f to Color.Transparent, 1f to ComposerShade)
     val CodeSurface: Color get() = Color(NativeReadingColors.codeSurface)
     var UserBubble = Color(0xFFF3F3F3); private set
     var OnUserBubble = Color(0xFF0D0D0D); private set
@@ -118,6 +130,10 @@ object SocratesDesign {
     val DialogRadius = 20.dp
     val MenuRadius = 12.dp
     val ComposerRadius = 24.dp
+    val ComposerCompactRadius = 28.dp
+    val ComposerRowInset = 3.dp
+    val ComposerCompactTextPadding = 4.dp
+    val ComposerActionVisual = 36.dp
     val FigureRadius = 20.dp
 
     internal fun applyPalette(dark: Boolean) {
@@ -132,7 +148,12 @@ object SocratesDesign {
             Focus = Color(0xFF0285FF); InputFocus = Color(0x80FFFFFF); Disabled = Color(0xFF5D5D5D); Placeholder = Color(0xFFBEBEBE)
             ChatMuted = Color(0xFFBEBEBE)
             Avatar = Color(0xFFAFAFAF); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
-            CardSurface = Color(0xFF212121); ComposerSurface = Color(0xFF303030); ComposerBorder = Color(0x00000000); ComposerBorderFocus = Color(0x00000000)
+            CardSurface = Color(0xFF212121); ComposerSurface = Color(0xFF303030)
+            ComposerGlassSurface = Color(0xFF252525)
+            ComposerControlSurface = Color(0xFF383838)
+            ComposerHighlight = Color(0x0FFFFFFF); ComposerShade = Color(0x0C000000)
+            ComposerPlaceholder = Color(0xFFA3A3A3)
+            ComposerBorder = Color(0x10FFFFFF); ComposerBorderFocus = Color(0x1AFFFFFF)
             // Socrates uses neutral user bubbles that sit with the quiet composer surface.
             UserBubble = Color(0xFF303030); OnUserBubble = Color.White
             SidebarSurface = Color(0xFF212121); PhoneBackdrop = Color(0xFF111110)
@@ -152,7 +173,12 @@ object SocratesDesign {
             Focus = Color(0xFF0169CC); InputFocus = Color(0x800D0D0D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF767676)
             ChatMuted = Color(0xFF5D5D5D)
             Avatar = Color(0xFF5D5D5D); Surface = Color.White; FloatSurface = Color.White
-            CardSurface = Color(0xFFF3F3F3); ComposerSurface = Color.White; ComposerBorder = Color(0x10000000); ComposerBorderFocus = Color(0x24000000)
+            CardSurface = Color(0xFFF3F3F3); ComposerSurface = Color.White
+            ComposerGlassSurface = Color(0xFFF7F7F7)
+            ComposerControlSurface = Color(0xFFEDEDED)
+            ComposerHighlight = Color(0x22FFFFFF); ComposerShade = Color(0x05000000)
+            ComposerPlaceholder = Color(0xFF737373)
+            ComposerBorder = Color(0x10000000); ComposerBorderFocus = Color(0x1A000000)
             UserBubble = Color(0xFFF3F3F3); OnUserBubble = Color(0xFF0D0D0D)
             SidebarSurface = Color.White; PhoneBackdrop = Color.White
             PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF0D0D0D); PhoneEdge = Color(0x240D0D0D)
@@ -410,8 +436,7 @@ fun SocratesMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modi
             exit = fadeOut(SocratesMotion.exit()) + scaleOut(targetScale = .985f, animationSpec = SocratesMotion.exit())) {
             Box(if (expanded) Modifier else Modifier.clearAndSetSemantics {}) {
                 Column(modifier.widthIn(min = 220.dp, max = 300.dp).heightIn(max = 520.dp)
-                    .shadow(4.dp, shape).clip(shape).background(containerColor)
-                    .border(Dp.Hairline, SocratesDesign.LineSubtle, shape)
+                    .shadow(4.dp, shape, clip = false).nativeGlassSurface(containerColor, shape)
                     .verticalScroll(rememberScrollState()).padding(vertical = 6.dp), content = content)
                 if (!expanded) Box(Modifier.matchParentSize().blockPointerFallthrough())
             }
@@ -454,32 +479,37 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
     containerColor: Color = SocratesDesign.FloatSurface, sheetState: SheetState? = null,
     floating: Boolean = false, cornerRadius: Dp = SocratesDesign.DialogRadius,
     floatingOffset: Dp = (-36).dp, floatingBottomPadding: Dp = 0.dp, dimBehind: Boolean = true,
+    compactComposerMenu: Boolean = false,
     content: @Composable ColumnScope.() -> Unit) {
     // SheetState is accepted for source compatibility. Dismissal remains owned by each caller,
     // including its busy guard. No stock Material sheet, shape or drag handle is rendered.
     Dialog(onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        SyncDialogSystemBars(clearDim = !dimBehind)
+        SyncDialogSystemBars(clearDim = !dimBehind, animateWindow = !compactComposerMenu)
         // Sheets own their IME avoidance once. Without this, opening a picker while the
         // composer keyboard is visible leaves the bottom sheet underneath the keyboard.
         Box(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets).imePadding(), contentAlignment = Alignment.BottomCenter) {
             Box(Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() },
                 indication = null, onClickLabel = "关闭面板", onClick = onDismissRequest))
             // Attached dialog windows can under-report the bottom gesture zone.
-            Box(Modifier.align(Alignment.BottomCenter)
-                .then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp) else Modifier)
+            Box(Modifier.align(if (compactComposerMenu) Alignment.BottomStart else Alignment.BottomCenter)
+                .then(if (floating) Modifier.padding(horizontal = if (compactComposerMenu) 16.dp else 14.dp) else Modifier)
                 .offset(y = if (floating) floatingOffset else 0.dp)) {
                 Column {
-                    NativeSurfaceEntrance(distance = 0.dp, initialAlpha = .72f) {
+                    // An undimmed composer sheet must never fade the dialog surface
+                    // over the transcript: even brief translucency produces ghost text.
+                    // Retain its anchored translation and the glass material itself.
+                    NativeSurfaceEntrance(distance = if (floating) 8.dp else 12.dp,
+                        initialAlpha = if (floating && !dimBehind) 1f else .72f) {
                         val shape = if (floating) RoundedCornerShape(cornerRadius)
                             else RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
                         Column(modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = 720.dp)
                             .then(if (floating) Modifier.shadow(10.dp, shape, clip = false,
                                 ambientColor = Color.Black.copy(alpha = .12f), spotColor = Color.Black.copy(alpha = .18f)) else Modifier)
-                            .clip(shape)
-                            .background(containerColor)
-                            .then(if (floating) Modifier.border(Dp.Hairline, SocratesDesign.LineSubtle, shape) else Modifier)
+                            .then(if (floating) Modifier.nativeGlassSurface(containerColor, shape, opaqueBackdrop = compactComposerMenu)
+                                else Modifier.clip(shape).background(containerColor))
                             .blockPointerFallthrough()
-                            .padding(top = if (floating) 8.dp else 16.dp, bottom = if (floating) 20.dp else 0.dp)) {
+                            .padding(top = if (floating) 8.dp else 16.dp,
+                                bottom = if (compactComposerMenu) 8.dp else if (floating) 20.dp else 0.dp)) {
                             content()
                         }
                     }
@@ -530,11 +560,11 @@ fun SocratesRadio(selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier 
 fun SocratesSpinner(modifier: Modifier = Modifier, color: Color = SocratesDesign.Muted, strokeWidth: Dp = 2.dp) {
     val angle = if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
         val transition = rememberInfiniteTransition(label = "loading")
-        transition.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "spin").value
-    } else 0f
+        transition.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "spin")
+    } else null
     Canvas(modifier.size(24.dp).semantics { contentDescription = "正在加载"; progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }) {
         drawArc(color.copy(alpha = .15f), 0f, 360f, false, style = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round))
-        drawArc(color, angle, 90f, false, style = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round))
+        drawArc(color, angle?.value ?: 0f, 90f, false, style = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round))
     }
 }
 

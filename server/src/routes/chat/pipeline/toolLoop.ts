@@ -239,6 +239,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     const runToolCall = createToolRunner({
       publicRuntime: {
         registerSources: turnEvents.registerSources,
+        registerReadPdfSource: turnEvents.registerReadPdfSource,
         patchUi: turnEvents.patchUi,
         citeSources: (args) => turnEvents.citeSources(args, fullText),
       },
@@ -766,11 +767,20 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           ]);
           continue;
         }
+        // Closed inline photos have their own bounded commit deadline. Settle
+        // them before counting visible results: their hidden fence source is
+        // not prose, and an unfinished lookup might still produce an image.
+        if (pendingInlineCommits.size && !abortController.signal.aborted) {
+          await Promise.allSettled([...pendingInlineCommits]);
+        }
         /* Nothing was written and nothing visible was produced, so there is
          * no answer to persist yet. Ask once more, with tools withdrawn so the
          * model has to write prose, before the turn is allowed to fail. */
         if (
           emptyAnswerRepairs < MAX_EMPTY_ANSWER_REPAIRS &&
+          // A prose repair would still be inside the unclosed Markdown fence.
+          // Finalization will settle or reject that draft instead.
+          !inlineScanner?.insideUiFence &&
           !abortController.signal.aborted &&
           !hasVisibleAnswer({ fullText, turnRuntime: state.turnRuntime, executedToolCalls })
         ) {
@@ -941,6 +951,9 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
             ? imageSearchResultsForRecord(execution?.results)
             : [];
         const persistedResults = sourcePages.length ? sourcePages : imageResults;
+        const emptySearch = prepCall.toolName === TOOL_NAMES.webSearch &&
+          execution?.status === 'completed' && Array.isArray(execution.results) &&
+          execution.results.length === 0;
         executedToolCalls.push({
           id: prepCall.call.id,
           name: prepCall.toolName,
@@ -953,10 +966,11 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           ...(toolSummaries.has(prepCall.call.id)
             ? { summary: toolSummaries.get(prepCall.call.id) }
             : {}),
-          ...(persistedResults.length ? { results: persistedResults } : {}),
+          ...(persistedResults.length || emptySearch ? { results: persistedResults } : {}),
           output: displayOutputs.get(prepCall.call.id) ?? (toolMsg?.content || null),
           status: execution?.status,
           errorCode: execution?.errorCode,
+          ...(typeof execution?.retryable === 'boolean' ? { retryable: execution.retryable } : {}),
           isError: execution
             ? execution.status !== 'completed'
             : !prepCall.registryEntry || prepCall.rejection != null,

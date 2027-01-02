@@ -34,6 +34,8 @@ export const VISUALIZATION_ITEM_LIMITS = {
   process: [2, 12],
   number_line: [2, 12],
   comparison: [2, 8],
+  exercises: [1, 20],
+  typography: [1, 12],
 };
 
 const NODE_ID_RE = /^[A-Za-z0-9_]{1,80}$/;
@@ -1285,7 +1287,15 @@ export function normalizeVisualizationSpec(input, bindings) {
       normalizeCategoryPayload(template, payload, warnings);
     else if (GRAPH_TEMPLATES.includes(template)) normalizeGraphPayload(payload, warnings);
     if (
-      ['timeline', 'comparison', 'process', 'number_line', 'whiteboard'].includes(template) ||
+      [
+        'timeline',
+        'comparison',
+        'process',
+        'number_line',
+        'whiteboard',
+        'exercises',
+        'typography',
+      ].includes(template) ||
       Array.isArray(payload.items)
     )
       normalizeItems(template, payload, warnings);

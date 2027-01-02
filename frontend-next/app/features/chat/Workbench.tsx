@@ -49,6 +49,7 @@ import LiveBrowser from './LiveBrowser';
 import { PreviewAnnotation, type AnnotationSource } from './PreviewAnnotation';
 import { useIncognito } from './incognito';
 import styles from './workbench.module.css';
+import type { MessageActionHandlers } from './sessionContext';
 
 interface Props {
   close: (restoreFocus?: boolean) => void;
@@ -59,6 +60,7 @@ interface Props {
   toggle: (app: ComposeConnector) => void;
   attach: (file: LibraryEntry) => Promise<boolean>;
   cite: (text: string, image?: File) => Promise<void>;
+  quotePdf?: MessageActionHandlers['quotePdf'];
 }
 
 type Page =
@@ -86,6 +88,7 @@ export default function Workbench({
   toggle,
   attach,
   cite,
+  quotePdf,
 }: Props) {
   const t = useLanguage();
   const incognito = useIncognito((state) => state.on);
@@ -370,6 +373,9 @@ export default function Workbench({
                       contained={mobile}
                       generated={preview.generated}
                       onAnnotate={annotate}
+                      onQuote={quotePdf ? (page, text) => {
+                        if (quotePdf(entry.name, page, text)) returnToChat();
+                      } : undefined}
                       onClose={() => update({ index: tab.index - 1 })}
                     />
                   )}

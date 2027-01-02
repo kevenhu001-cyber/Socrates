@@ -7,7 +7,9 @@ import { withTimeBudget } from '../../../lib/timeBudget.js';
 import { isUuid } from '../../../lib/validate.js';
 import { estimateContextTokens } from '../../../services/core/usageTracker.js';
 import {
-  pdfTextUnavailableNote,
+  ownedAttachmentNames,
+  pdfReadLimitation,
+  pdfPartialPageNote,
   readAttachedTextForUser,
   requestedPdfPage,
   searchExtractedText,
@@ -54,10 +56,46 @@ function attachedTextRequest(
   return ids.size ? { ids, question: question.trim().slice(0, 500) } : null;
 }
 
-/** Inherit the user's page only for a single explicit attachment in the latest turn. */
-export function attachedPdfPage(messages: readonly Record<string, unknown>[], fileId: string) {
+type AttachmentRequest = NonNullable<ReturnType<typeof attachedTextRequest>>;
+type PageSelection = { page: number; fileId?: string };
+
+function mentionsFileName(question: string, name: string) {
+  const text = question.normalize('NFC').toLowerCase();
+  const filename = name.normalize('NFC').toLowerCase();
+  // Do not match Alpha.pdf as the suffix of BetaAlpha.pdf or as part of
+  // Alpha.pdf.bak. CJK text may surround a file name without whitespace.
+  let position = text.indexOf(filename);
+  while (position !== -1) {
+    const before = text[position - 1] || '';
+    const after = text.slice(position + filename.length);
+    if (!/[a-z0-9_.-]/.test(before) && !/^(?:[a-z0-9_-]|\.[a-z0-9])/.test(after)) return true;
+    position = text.indexOf(filename, position + filename.length);
+  }
+  return false;
+}
+
+/** A physical page is not a file selector. Resolve only a uniquely named
+ * attachment; defer a multi-file request to the model's explicit fileId calls. */
+async function selectAttachmentPage(request: AttachmentRequest, userId: string): Promise<PageSelection | undefined> {
+  const page = requestedPdfPage(request.question);
+  if (page === undefined) return;
+  if (request.ids.size === 1) return { page, fileId: [...request.ids][0] };
+  const candidates = await ownedAttachmentNames([...request.ids], userId);
+  if (candidates.length !== request.ids.size) return { page };
+  if (!candidates.some(({ mimeType }) => mimeType.toLowerCase() === 'application/pdf')) return;
+  const named = candidates.filter(({ name }) => mentionsFileName(request.question, name));
+  const plural = /\b(?:both|each|all|other attachment)\b|两份|两篇|两个文件|每份|各自|分别|另一个文件|另一份/i.test(request.question);
+  return named.length === 1 && !plural ? { page, fileId: named[0].id } : { page };
+}
+
+/** Only inherit an explicit page for the chosen file, including a named
+ * attachment among several. Never inherit another document's page number. */
+export async function attachedPdfPage(messages: readonly Record<string, unknown>[], fileId: string, userId: string) {
   const request = attachedTextRequest(messages);
-  if (request?.ids.size === 1 && request.ids.has(fileId)) return requestedPdfPage(request.question);
+  if (!request?.ids.has(fileId)) return;
+  const selected = await withTimeBudget(() => selectAttachmentPage(request, userId),
+    { timeoutMs: 3000 }, () => undefined).catch(() => undefined);
+  return selected?.fileId === fileId ? selected.page : undefined;
 }
 
 export async function resolveAttachedText(
@@ -68,16 +106,26 @@ export async function resolveAttachedText(
   if (!userId) return null;
   const request = attachedTextRequest(messages);
   if (!request) return null;
+  const started = Date.now();
+  const page = requestedPdfPage(request.question);
+  const pageSelection = page === undefined ? undefined : await withTimeBudget<PageSelection | undefined>(
+    () => selectAttachmentPage(request, userId),
+    { timeoutMs: 3000, signal },
+    () => ({ page }),
+  ).catch(() => ({ page } as PageSelection));
+  if (signal?.aborted) return null;
+  if (pageSelection && !pageSelection.fileId) return { question: request.question, sources: [], pageSelection };
+  const ids = pageSelection?.fileId ? [pageSelection.fileId] : [...request.ids];
   const sources = await Promise.all(
-    [...request.ids].map((id) =>
+    ids.map((id) =>
       withTimeBudget(
-        (s) => readAttachedTextForUser(id, userId, s),
-        { timeoutMs: 3000, signal },
+        (s) => readAttachedTextForUser(id, userId, s, pageSelection?.page),
+        { timeoutMs: Math.max(0, 3000 - (Date.now() - started)), signal },
         () => null,
       ).catch(() => null),
     ),
   );
-  return { question: request.question, sources: sources.filter((s) => s != null) };
+  return { question: request.question, sources: sources.filter((s) => s != null), pageSelection };
 }
 
 // A common word in the question (e.g. "current") isn't a sheet selection.
@@ -158,25 +206,26 @@ function excerpt(source: Source, question: string, tokens: number) {
   const { text, meta } = source.extracted;
   const isPdf = source.mimeType === 'application/pdf';
   const requested = isPdf ? requestedPdfPage(question) : undefined;
-  const unavailable = isPdf && pdfTextUnavailableNote(source.extracted, requested);
+  const unavailable = isPdf && pdfReadLimitation(source.extracted, requested);
   if (unavailable) {
     return {
       block:
         '[Attachment: ' + JSON.stringify(source.name) + ', fileId: ' + source.id + ', availability only]\n' +
-        unavailable +
-        ' Do not guess or cite missing text. If OCR is unavailable, ask for a searchable PDF or an image of the relevant page with a vision-capable model.',
+        unavailable.note + ' Do not guess or cite missing text.',
       pages: [],
-      availabilityOnly: true,
+      keepPointer: unavailable.code !== 'pdf_page_out_of_range',
     };
   }
   let start = 0;
   let end = text.length;
   let label = '';
+  let partialPageNote: string | undefined;
   if (requested !== undefined) {
     const page = source.extracted.pdfPages?.find(({ page }) => page === requested);
     if (!page) return;
     ({ start, end } = page);
     label = '[Page ' + page.page + ']';
+    if (page.partial) partialPageNote = pdfPartialPageNote(page.page);
   } else if (question && text.length <= MAX_SEARCH_CHARS && estimateContextTokens(text) > tokens) {
     const passage = passageStart(source, question, tokens);
     start = passage.start;
@@ -220,24 +269,25 @@ function excerpt(source: Source, question: string, tokens: number) {
     start > 0 ||
     chunk.length < text.length ||
     source.extracted.truncated ||
+    partialPageNote ||
     meta.pagesWithoutText ||
     meta.omittedPages ||
     meta.scanned;
   const scope = partial ? 'partial extract' : 'complete extract';
   const block = [
     `[Attachment: ${JSON.stringify(source.name)}, fileId: ${source.id}, ${scope}, ` +
-      `chars ${start}–${start + chunk.length} of ${text.length}]`,
-    source.extracted.note,
+      `${requested !== undefined && meta.requestedPage === requested ? 'page-local ' : ''}chars ${start}–${start + chunk.length} of ${text.length}]`,
+    partialPageNote || source.extracted.note,
     label,
     chunk,
   ]
     .filter(Boolean)
     .join('\n');
-  const pages = (source.extracted.pdfPages ?? []).filter(({ start: from, end: to, ocr }) =>
-    !ocr && Math.max(start, from) < Math.min(start + chunk.length, to) &&
+  const pages = (source.extracted.pdfPages ?? []).filter(({ start: from, end: to, ocr, partial }) =>
+    !ocr && !partial && Math.max(start, from) < Math.min(start + chunk.length, to) &&
     text.slice(Math.max(start, from), Math.min(start + chunk.length, to)).trim(),
   ).map(({ page }) => page);
-  return { block, pages, firstRecord: firstCsvRecord(source, start) };
+  return { block, pages, keepPointer: Boolean(partialPageNote), firstRecord: firstCsvRecord(source, start) };
 }
 
 /** Budget the whole addition (including metadata) against available space.
@@ -248,7 +298,15 @@ export function addAttachedText(
   remaining: number,
   citations?: { owner: string; sources: PdfPageTurnSource[] },
 ): ProviderMessage[] {
-  if (!context?.sources.length) return messages;
+  if (!context) return messages;
+  if (context.pageSelection && !context.pageSelection.fileId) {
+    if (remaining < 128) return messages;
+    return appendTurnContext(messages, [], null,
+      '[Attachment scope: more than one attachment; physical page ' + context.pageSelection.page +
+      ' does not identify a file. Use the user\'s wording to choose the exact fileId(s) and call read_attachment for each requested page. ' +
+      'If the intended file is unclear, clarify which one before answering. Do not assume that every attachment has the requested page.]');
+  }
+  if (!context.sources.length) return messages;
   const budget = Math.min(MAX_TOKENS, remaining) - 32;
   const perFile = Math.floor(budget / context.sources.length);
   if (perFile < 128) return messages;
@@ -284,7 +342,7 @@ export function addAttachedText(
       }
     }
     blocks.push(block);
-    if (part.availabilityOnly) continue;
+    if (part.keepPointer) continue;
     const suffix = ` — fileId: ${source.id}`;
     const clean = (text: string) => {
       const pointer = suffix + POINTER_HINT + ']';

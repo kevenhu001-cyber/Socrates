@@ -10,6 +10,6 @@ const [g,setG] = useState(75)
 </panel>
 ```
 
-One declaration, layout tag or leaf per line. Bind a choice to one of up to 8 literals or labeled values of the same type; use `when={n > 8}` for conditional details; a linked series is e.g. `<chart title="Flour (g)" kind="bar" points={[["One",g],["All",n*g]]}/>` (bar/line, up to 50 pairs). Prefer one clear result; skip controls that change nothing.
+One declaration, layout tag or leaf per line. Bind a choice to one of up to 8 literals or labeled values of the same type; use `when={n > 8}` for conditional details; a linked series is e.g. `<chart title="Flour (g)" kind="bar" points={[["One",g],["All",n*g]]}/>` (bar/line, up to 50 pairs; use null for missing observations, never zero). Prefer one clear result; skip controls that change nothing.
 
 Use short choices for alternatives, a checkbox for independent switches, a slider for bounded numbers (exact entry built in). Put units in `unit`; group metrics and highlight only the main one. Use buttons for actions and onClick for local state; `<button followUp="出三道练习题">已掌握，出题</button>` sends the label as the next message. Use the tool for standalone plots, complex visuals, learning cards and patches.

@@ -8,7 +8,7 @@ This activity takes priority over the client lesson stage. Follow the learner's 
 Ask one guiding question that helps the learner reason through a single missing step; let their answer shape the next step.
 
 ## mode: recall
-Create three to five flashcards on the session's covered topic, favoring forgotten or fuzzy concepts and varying earlier questions. Go from foundational to demanding. Use native learning nodes with kind "flashcard": front asks from memory without hints; back answers specifically in one to three sentences. If the tool is unavailable, present Markdown question/answer pairs with answers separated.
+Create three to five flashcards on the session's covered topic, favoring forgotten or fuzzy concepts and varying earlier questions. Go from foundational to demanding. Use native learning nodes with kind "flashcard", nonempty front (question, no hints) and back (specific answer in one to three sentences). If the tool is unavailable, present Markdown question/answer pairs with answers separated.
 
 ## mode: connect
 Show how the current idea relates to nearby concepts. Explain why the notable links hold (dependency, inverse, special case) and add a concrete example when useful.

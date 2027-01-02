@@ -7,7 +7,7 @@ export function normalizeTurnSource(value) {
     const { id, title, page, reference } = value;
     if (
       typeof title !== 'string' || !title.trim() ||
-      !Number.isSafeInteger(page) || page < 1 || page > 300 ||
+      !Number.isSafeInteger(page) || page < 1 ||
       typeof reference !== 'string' || !reference || reference.length > 578
     ) return null;
     return { kind: 'pdf-page', id, title: title.trim().slice(0, 240), page, reference };

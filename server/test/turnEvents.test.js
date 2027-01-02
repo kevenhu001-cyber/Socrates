@@ -4,6 +4,8 @@ import { createIntelligentUiNodeStream } from '../src/services/intelligentUiStre
 import { createTurnEventController } from '../src/services/turnEvents.js';
 import { INTELLIGENT_UI_TOOL } from '../src/services/intelligentUi.js';
 import { repairToolArguments } from '../src/services/tools/toolCallSafety.js';
+import { executePatchIntelligentUi } from '../src/routes/chat/pipeline/executors/turnRuntime.js';
+import { createToolTurnPolicy } from '../src/services/tools/toolTurnPolicy.js';
 import { reduceTurnEvent } from '../../packages/core/src/turnRuntime.js';
 const root = {
   id: 'root',
@@ -286,6 +288,42 @@ test('model-authored UI transactions validate revisions, remove subtrees and rol
   f.ctl.done('stopped');
   assert.equal(edit(2, [{ op: 'patch', nodeId: 'root', props: { title: 'Late' } }]).ok, false);
   assert.deepEqual(f.ctl.registerSources([{ url: 'https://example.test/late' }]), []);
+});
+
+
+test('patch feedback only invites correctable transactions while a retry remains', async () => {
+  const f = fixture();
+  f.ctl.toolResult('ui', true, { version: 1, nodes: [root, child] });
+  const before = f.runtime();
+  const policy = createToolTurnPolicy({ perToolFailureLimit: 2 });
+  const abort = new AbortController();
+  const events = [];
+  const ctx = {
+    publicRuntime: f.ctl,
+    abortSignal: abort.signal,
+    toolPolicy: policy,
+    emitter: { event: (_name, data) => events.push(data) },
+  };
+  const bad = { surfaceId: 'ui', revision: 0, operations: [{ op: 'remove', nodeId: 'missing' }] };
+  const run = async (args, override = {}) => {
+    const { result } = await executePatchIntelligentUi(args, { id: 'patch' }, { ...ctx, ...override });
+    assert.equal(events.at(-1).retryable, result.retryable);
+    return result;
+  };
+  const first = await run(bad);
+  assert.equal(first.retryable, true);
+  assert.match(first.correction, /Unknown node/);
+  assert.deepEqual(f.runtime(), before);
+  // The dispatcher records this attempt before the next hop.
+  policy.recordResult('patch_intelligent_ui', false, first.errorCode);
+  assert.equal((await run(bad)).retryable, false, 'the last slot cannot advertise a further retry');
+  const available = { toolPolicy: createToolTurnPolicy({ perToolFailureLimit: 2 }) };
+  assert.equal((await run({ ...bad, surfaceId: 'missing' }, available)).retryable, false);
+  assert.equal((await run(bad, { ...available, publicRuntime: undefined })).retryable, false);
+  f.ctl.done('stopped');
+  assert.equal((await run(bad, available)).retryable, false);
+  abort.abort();
+  assert.equal((await run(bad, available)).retryable, false);
 });
 
 

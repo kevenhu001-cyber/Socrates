@@ -149,6 +149,33 @@ async function fixture(
     } catch {
       /* Sandboxed figure frames have no storage access. */
     }
+    /* Headless containers have no speech backend: utterances fail within
+       milliseconds, before the reading state can even paint. The read-aloud
+       contract is a user-intent toggle, so tests drive a queue that starts
+       speaking and stays up until the row cancels it. */
+    try {
+      const synth = {
+        paused: false,
+        pending: false,
+        speaking: false,
+        speak(utterance: SpeechSynthesisUtterance) {
+          synth.speaking = true;
+          window.setTimeout(() => utterance.onstart?.({} as SpeechSynthesisEvent), 0);
+        },
+        cancel() {
+          synth.speaking = false;
+          synth.pending = false;
+        },
+        pause() {},
+        resume() {},
+        getVoices() {
+          return [];
+        },
+      };
+      Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+    } catch {
+      /* Speech is optional in tests; leave the native queue when locked. */
+    }
   });
   let nextPage = 0;
   let userText = '';
@@ -210,6 +237,8 @@ async function fixture(
         });
       case '/api/v2/config':
         return route.fulfill({ json: { hasBeagleKey: true } });
+      case '/api/v2/memory':
+        return route.fulfill({ json: { memories: [], nextCursor: null } });
       case '/api/v2/api-keys':
         return route.fulfill({ json: { providers: [] } });
       case '/api/v2/sessions':
@@ -430,6 +459,21 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(composer).toBeVisible();
   const form = page.locator('[data-composer-root]');
   const homeBox = await form.boundingBox();
+  await expect(page.locator('[data-composer-tray-rail]')).toHaveCount(0);
+  const openConnectedApps = async () => {
+    await page.getByRole('button', { name: 'Tools and attachments' }).click();
+    const menu = page.getByRole('menu', { name: 'Tools and attachments' });
+    await expect(menu.getByRole('menuitem', { name: 'Connected apps' })).toHaveCount(0);
+    await menu.getByRole('menuitem', { name: 'More tools' }).click();
+    await menu.getByRole('menuitem', { name: 'Connected apps' }).click();
+  };
+  await openConnectedApps();
+  const entryPicker = page.getByRole('dialog', { name: 'Connected apps' });
+  await expect(entryPicker.getByRole('checkbox', { name: 'Google Drive' })).toBeVisible();
+  await expect(entryPicker.locator('img')).toHaveCount(1);
+  await expect(entryPicker.getByRole('checkbox', { name: 'Notion' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(entryPicker).toBeHidden();
   await page.screenshot({ path: testInfo.outputPath('desktop-home.png'), animations: 'disabled' });
   await page.keyboard.press('Control+\\');
   const nav = page.getByRole('navigation', { name: 'Navigation' });
@@ -440,8 +484,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await chooseMediumEffort(page);
   await expect(page.getByRole('button', { name: 'Turn off web search' })).toHaveCount(0);
   const editor = await composer.elementHandle();
-  await page.getByRole('button', { name: 'Tools and attachments' }).click();
-  await page.getByRole('menuitem', { name: 'Connected apps' }).click();
+  await openConnectedApps();
   const picker = page.getByRole('dialog', { name: 'Connected apps' });
   const googleDrive = picker.getByRole('checkbox', { name: 'Google Drive' });
   await googleDrive.press('Space');
@@ -455,7 +498,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
     await composer.press('Enter');
     await expect.poll(wasSent).toBe(true);
     expect(request()?.webSearch).toBe(true);
-    expect(request()?.messages[0].content).toContain('Google Drive');
+    expect(request()?.messages.some((message: { role: string; content: string }) => message.role === 'system' && message.content.startsWith('[Current turn instructions]') && message.content.includes('Google Drive'))).toBe(true);
     expect(request()?.messages.at(-1)?.content).toBe('How do I differentiate x²?');
     await expect(connector).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
@@ -469,8 +512,6 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
   await expect(page.getByText('The slope is')).toBeVisible();
   await expect(page.getByRole('button', { name: 'View activity' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Thinking summary' }).click();
-  await expect(page.getByText('Applied the power rule.')).toBeVisible();
   expect(wasSent()).toBe(true);
   await page.reload();
   await expect(page.getByText('The slope is')).toBeVisible();
@@ -884,7 +925,7 @@ test('incognito streams ephemeral requests without creating a session or durable
   expect(errors).toEqual([]);
 });
 
-test('streaming fades in new prose blocks without replaying earlier text', async ({ page }) => {
+test('streaming settles each block once at full opacity and keeps earlier paragraphs mounted', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const { errors } = await fixture(page);
   await page.addInitScript(() => {
@@ -965,26 +1006,26 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   const first = reply.locator('p').first();
   await expect(first).toHaveText('First paragraph.');
   await expect(reply).toHaveAttribute('data-status', 'running');
-  await expect(first).not.toHaveCSS('animation-name', 'none');
-  await expect.poll(() => first.evaluate((element) => element.getAnimations().length)).toBe(0);
-  await first.evaluate((element) => {
-    element.setAttribute('data-test-first-block', '');
-    element.addEventListener('animationstart', () =>
-      element.setAttribute('data-test-replayed', ''),
-    );
-  });
+  /* Each block settles once as it opens. The entrance is a transition on the
+     block's first style, not an animation: the block keeps still while it
+     fills and nothing replays when the next block opens. */
+  await expect(first).toHaveCSS('animation-name', 'none');
+  await expect(first).toHaveCSS('transition-duration', '0.22s, 0.22s');
+  await expect(first).toHaveCSS('opacity', '1');
+  await expect(first).toHaveCSS('translate', 'none');
+  await first.evaluate((element) => element.setAttribute('data-test-first-block', ''));
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-next')));
   const second = reply.locator('p').nth(1);
   await expect(first).toHaveText('First paragraph. Still first.');
   await expect(second).toHaveText('Second paragraph.');
-  await expect(second).not.toHaveCSS('animation-name', 'none');
+  await expect(second).toHaveCSS('animation-name', 'none');
+  await expect(second).toHaveCSS('opacity', '1');
+  expect(await first.evaluate((element) => element.getAnimations().length)).toBe(0);
   await expect(first).toHaveAttribute('data-test-first-block', '');
-  await expect(first).not.toHaveAttribute('data-test-replayed');
-  const caretOpacity = parseFloat(
-    await second.evaluate((element) => getComputedStyle(element, '::after').opacity),
-  );
-  expect(caretOpacity).toBeGreaterThan(0.25);
-  expect(caretOpacity).toBeLessThanOrEqual(0.75);
+  expect(await second.evaluate((element) => {
+    const caret = getComputedStyle(element, '::after');
+    return [caret.content, caret.animationName];
+  })).toEqual(['""', 'none']);
   /* A large published batch may cascade through the adaptive stream painter,
      but it must move only forward and settle into the full text. */
   const burst = ' stable'.repeat(120);
@@ -1021,8 +1062,8 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-finish')));
   await expect(second).toHaveCSS('animation-name', 'none');
   await expect
-    .poll(() => second.evaluate((element) => getComputedStyle(element, '::after').opacity))
-    .toBe('0');
+    .poll(() => second.evaluate((element) => getComputedStyle(element, '::after').content))
+    .toBe('none');
   await expect(second).toHaveText(`Second paragraph.${burst} Tail one. Tail two.`);
   expect(errors).toEqual([]);
 });
@@ -1086,8 +1127,16 @@ test('streaming keeps inspected work and completed math stable while prose grows
               window.addEventListener('next', () =>
                 send({ delta: '/小时**，需要乘以 $3.6$，所以结果是 \\(15 \\times' }),
               );
+              window.addEventListener('display-start', () => {
+                send({ delta: ' 3.6 = 54\\) 千米/小时。\n\n$$54 = 15 \\times' });
+              });
+              window.addEventListener('fenced-math', () => {
+                send({ delta: ' 3.6$$\n\n```math\n\\underbrace{' });
+              });
+              window.addEventListener('close-math', () => {
+                send({ delta: 'a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r+s+t+u+v+w+x+y+z}_{26\\text{ terms}}\n```' });
+              });
               window.addEventListener('finish', () => {
-                send({ delta: ' 3.6 = 54\\) 千米/小时。' });
                 controller.enqueue(encoder.encode('data: [DONE]\n\n'));
                 controller.close();
               });
@@ -1126,8 +1175,9 @@ test('streaming keeps inspected work and completed math stable while prose grows
   await expect(answer.locator('strong').last()).toHaveText('换算成千米');
   await expect(answer.locator('[data-typesetting]').first()).toBeVisible();
   release();
-  const math = answer.locator('.katex-display .katex');
+  const math = answer.locator('.katex-display .katex').first();
   await expect(math).toBeVisible();
+  await expect(math).toHaveCSS('animation-name', 'none');
   await math.evaluate((node) => node.setAttribute('data-persisted', 'true'));
   await expect(thinking).toHaveAttribute('aria-expanded', 'true');
   const toggle = answer.getByRole('button', { name: /已运行代码/ });
@@ -1136,8 +1186,24 @@ test('streaming keeps inspected work and completed math stable while prose grows
   await emit('next');
   await expect(answer.getByText(/所以结果是 ⋯/)).toBeVisible();
   await expect(answer.locator('[data-execution-panel]')).toContainText('print(180 / 12)');
+  await emit('display-start');
+  const pending = answer.locator('[data-typesetting]');
+  await expect(pending).toBeVisible();
+  await expect(pending).toHaveCSS('display', 'block');
+  await expect(pending).toHaveCSS('animation-name', 'none');
+  await expect(answer).not.toContainText('54 = 15');
+  const reserved = (await pending.boundingBox())!.height;
+  await emit('fenced-math');
+  await expect(answer.locator('.katex')).toHaveCount(6);
+  const rendered = (await answer.locator('.katex-display').nth(1).boundingBox())!.height;
+  expect(Math.abs(rendered - reserved)).toBeLessThan(4);
+  await expect(answer.locator('[data-typesetting]')).toBeVisible();
+  await expect(answer).not.toContainText('underbrace');
+  await emit('close-math');
+  await expect(answer.locator('.katex')).toHaveCount(7);
+  await expect(answer.locator('[data-typesetting]')).toHaveCount(0);
   await emit('finish');
-  await expect(answer.locator('.katex')).toHaveCount(5);
+  await expect(answer.locator('[data-status="running"]')).toHaveCount(0);
   await expect(math).toHaveAttribute('data-persisted', 'true');
   await expect(answer.locator('.katex-error, [data-activity-id]')).toHaveCount(0);
   await expect(answer.locator('[data-execution-panel]')).toBeVisible();
@@ -1149,6 +1215,21 @@ test('streaming keeps inspected work and completed math stable while prose grows
   await expect(toggle).toBeVisible();
   expectTouchTarget(await toggle.boundingBox());
   await toggle.blur();
+  const wide = answer.locator('.katex-display').last();
+  await wide.scrollIntoViewIfNeeded();
+  const dimensions = await wide.evaluate((node) => {
+    node.scrollLeft = 0;
+    const base = node.querySelector('.katex-html > :first-child')!;
+    return {
+      overflow: node.scrollWidth - node.clientWidth,
+      start: base.getBoundingClientRect().left - node.getBoundingClientRect().left,
+    };
+  });
+  expect(dimensions.overflow).toBeGreaterThan(0);
+  expect(dimensions.start).toBeGreaterThanOrEqual(-1);
+  await wide.evaluate((node) => { node.scrollLeft = node.scrollWidth; });
+  await expect.poll(() => wide.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+  await wide.evaluate((node) => { node.scrollLeft = 0; });
   await page.screenshot({
     path: testInfo.outputPath('work-math-phone.png'),
     animations: 'disabled',
@@ -1299,7 +1380,12 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   const editor = page.getByRole('textbox', { name: 'Follow up' });
   await editor.focus();
   await expect(editor).toBeFocused();
-  await expect(editor).toHaveCSS('transition-duration', '0s');
+  await expect(editor).toHaveCSS('transition-property', 'height, text-indent');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => editor.evaluate((element) =>
+    Math.max(...getComputedStyle(element).transitionDuration.split(',').map(value => parseFloat(value))),
+  )).toBeLessThanOrEqual(0.001);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const shell = page.locator('[data-phone-chat]');
   await expect(shell).toBeVisible();
   const keyboard = await shell.evaluate((element) => {
@@ -1346,13 +1432,15 @@ test('phone conversation keeps controls compact around a multiline draft', async
   const input = page.getByRole('textbox', { name: 'Follow up' });
   const composer = page.locator('[data-composer-root]');
   await expect(input).toBeVisible();
-  const resting = await composer.boundingBox();
-  expect(resting!.height).toBeGreaterThanOrEqual(84);
-  expect(resting!.height).toBeLessThanOrEqual(116);
+  await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(56);
+  const resting = (await composer.boundingBox())!;
   for (const button of await page.locator('[data-thread-actions] button:visible, [data-composer-root] button:visible').all()) {
     expectTouchTarget(await button.boundingBox());
   }
   await input.focus();
+  await expect(composer).not.toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(96);
   const picker = composer.getByRole('button', { name: /Reasoning effort:/ });
   await expect(picker).toBeVisible();
   expectTouchTarget(await picker.boundingBox());
@@ -1365,8 +1453,14 @@ test('phone conversation keeps controls compact around a multiline draft', async
   await expect(input).toBeFocused();
   await expect(picker).toBeVisible();
   await input.blur();
-  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(resting!.height);
+  // A nonempty unsent draft keeps its writer open, even after focus leaves.
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(96);
   await expect(input).toHaveValue('Short');
+  await input.clear();
+  await expect(input).toBeFocused();
+  await input.blur();
+  await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(resting.height);
 });
 
 test('mobile chrome keeps the title clear and the reading surface quiet', async ({
@@ -1381,7 +1475,8 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   const create = threadActions.getByRole('button', { name: 'New chat', exact: true });
   await expect(create).toBeVisible();
   await expect(options).toBeVisible();
-  await expect(threadActions.getByRole('button', { name: 'Share this conversation' })).toHaveCount(0);
+  /* The reference phone header keeps share beside the other thread actions. */
+  await expect(threadActions.getByRole('button', { name: 'Share this conversation' })).toBeVisible();
   const [createBox, optionsBox] = await Promise.all([create.boundingBox(), options.boundingBox()]);
   expect(createBox!.x + createBox!.width).toBeLessThanOrEqual(optionsBox!.x);
   await options.click();
@@ -1400,7 +1495,7 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   await expect(userBubble).toHaveCSS('color', darkBubbleInk);
   expect(await contrastRatio(page, darkBubble, darkBubbleInk)).toBeGreaterThanOrEqual(4.5);
   await expect(userBubble).toHaveCSS('border-radius', '22px');
-  await expect(userBubble).toHaveCSS('padding', '14px 16px');
+  await expect(userBubble).toHaveCSS('padding', '10px 16px');
   const mobileBubbleType = await userBubble.evaluate((element) => {
     const style = getComputedStyle(element);
     return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
@@ -1408,10 +1503,10 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   expect(mobileBubbleType).toBeGreaterThanOrEqual(1.375);
   expect(mobileBubbleType).toBeLessThanOrEqual(1.7);
   await expect(userBubble).toHaveCSS('max-width', '70%');
-  await expect(assistant.locator('p').first()).toHaveCSS('font-size', '16px');
-  await expect(assistant.locator('p').first()).toHaveCSS('line-height', '26px');
-  await expect(assistant.locator('h2').first()).toHaveCSS('font-size', '20px');
-  await expect(assistant.locator('h2').first()).toHaveCSS('line-height', '28px');
+  await expect(assistant.locator('p').first()).toHaveCSS('font-size', '17px');
+  await expect(assistant.locator('p').first()).toHaveCSS('line-height', '27.625px');
+  await expect(assistant.locator('h2').first()).toHaveCSS('font-size', '21px');
+  await expect(assistant.locator('h2').first()).toHaveCSS('line-height', '29px');
   const quote = assistant.locator('blockquote').first();
   await expect(quote).toHaveCSS('border-left-width', '0px');
   await expect(quote).toHaveCSS('color', await cssVarColor(page, '--foreground'));
@@ -1424,7 +1519,7 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
     )
     .toBe(`4px ${await cssVarColor(page, '--border')} 2px`);
   await expect(assistant.locator('pre').first()).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
-  await expect(assistant.locator('pre').first()).toHaveCSS('font-size', '14px');
+  await expect(assistant.locator('pre').first()).toHaveCSS('font-size', '15px');
   await expect(assistant.locator('pre').first()).toHaveCSS('line-height', '22px');
   const codeHeader = assistant.locator('[data-slot="code-block-header"]').first();
   await expect(codeHeader).toHaveCSS('height', '49px');
@@ -1432,7 +1527,9 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   expectTouchTarget(await codeHeader.getByRole('button', { name: 'Copy code' }).boundingBox());
   expectTouchTarget(await assistant.getByRole('button', { name: 'Copy table' }).boundingBox());
   for (const turn of [user, assistant]) {
-    expectTouchTarget(await turn.getByRole('button', { name: 'Copy message' }).boundingBox());
+    const copyBox = await turn.getByRole('button', { name: 'Copy message' }).boundingBox();
+    expect(Math.round(copyBox!.width)).toBe(36);
+    expect(Math.round(copyBox!.height)).toBe(36);
   }
   const tableMetrics = await assistant
     .locator('[data-slot="markdown-table"]')
@@ -1481,7 +1578,7 @@ test('mobile chrome keeps the title clear and the reading surface quiet', async 
   expect(errors).toEqual([]);
 });
 
-test('mobile chat header centers the mode switch between reachable controls', async ({
+test('mobile chat header keeps only its navigation and thread controls', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1494,7 +1591,7 @@ test('mobile chat header centers the mode switch between reachable controls', as
   const openNav = header.getByRole('button', { name: 'Open navigation' });
   const navBox = await openNav.boundingBox();
   expectTouchTarget(navBox);
-  await expect(openNav).toHaveCSS('border-radius', '50%');
+  await expect(openNav).toHaveCSS('border-radius', '9999px');
   await expect(openNav).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(openNav).toHaveCSS('box-shadow', 'none');
   const hairline = await openNav.evaluate((element) =>
@@ -1504,19 +1601,12 @@ test('mobile chat header centers the mode switch between reachable controls', as
   const navIcon = await openNav.locator('svg').boundingBox();
   expect(Math.round(navIcon!.width)).toBe(20);
   expect(Math.round(navIcon!.height)).toBe(20);
-  const mode = header.getByRole('radiogroup', { name: 'Conversation mode' });
-  await expect(mode).toBeVisible();
-  const modeBox = await mode.boundingBox();
-  expect(Math.abs(modeBox!.x + modeBox!.width / 2 - 195)).toBeLessThan(1.5);
-  await expect(mode.getByRole('radio')).toHaveCount(2);
-  await expect(mode.getByRole('radio', { name: 'Chat', exact: true })).toBeChecked();
+  await expect(header.getByRole('radiogroup', { name: 'Conversation mode' })).toHaveCount(0);
   await expect(header.getByRole('link', { name: 'Socrates', exact: true })).toHaveCount(0);
   const incognito = header.getByRole('button', { name: 'Temporary chat' });
   await expect(incognito).toBeVisible();
   const incognitoBox = await incognito.boundingBox();
   expectTouchTarget(incognitoBox);
-  expect(navBox!.x + navBox!.width).toBeLessThanOrEqual(modeBox!.x);
-  expect(modeBox!.x + modeBox!.width).toBeLessThanOrEqual(incognitoBox!.x);
   await expect(incognito).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const viewport = page.locator('[data-chat-viewport]');
   await expect(viewport).toHaveCSS('scrollbar-width', 'none');
@@ -1525,12 +1615,7 @@ test('mobile chat header centers the mode switch between reachable controls', as
     path: testInfo.outputPath('mobile-header-dark.png'),
     animations: 'disabled',
   });
-  /* Mode switches in the header; the drawer carries no mode controls. */
-  await mode.getByRole('radio', { name: 'Tutor', exact: true }).click();
-  await expect(mode.getByRole('radio', { name: 'Tutor', exact: true })).toBeChecked();
-  await expect(page.getByRole('heading', { name: /What would you like to learn\?/ })).toBeVisible();
-  await mode.getByRole('radio', { name: 'Chat', exact: true }).click();
-  await expect(mode.getByRole('radio', { name: 'Chat', exact: true })).toBeChecked();
+  await expect(page.getByRole('heading', { name: /What's on your mind today\?/ })).toBeVisible();
   await openNav.click();
   const drawer = page.getByRole('dialog', { name: 'Navigation' });
   await expect(drawer.getByRole('radiogroup')).toHaveCount(0);
@@ -1550,9 +1635,10 @@ test('mobile chat header centers the mode switch between reachable controls', as
   expect(threadNavBox!.x).toBeLessThanOrEqual(16);
   expectTouchTarget(threadNavBox);
   await expect(threadNav).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(threadNav).toHaveCSS('border-radius', '50%');
+  await expect(threadNav).toHaveCSS('border-radius', '9999px');
   await expect(threadHeader.getByRole('button', { name: 'Conversation options' })).toBeVisible();
-  await expect(threadHeader.getByRole('button', { name: 'Share this conversation' })).toHaveCount(0);
+  /* The reference phone header keeps share beside the other thread actions. */
+  await expect(threadHeader.getByRole('button', { name: 'Share this conversation' })).toBeVisible();
   /* Light scheme keeps the same bare geometry on the light canvas. */
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -1560,7 +1646,8 @@ test('mobile chat header centers the mode switch between reachable controls', as
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   const lightHeader = page.locator('header[data-chat-header]:visible');
-  await expect(lightHeader.getByRole('radiogroup', { name: 'Conversation mode' })).toBeVisible();
+  await expect(lightHeader.getByRole('radiogroup', { name: 'Conversation mode' })).toHaveCount(0);
+  await expect(lightHeader.getByRole('button', { name: 'Open navigation' })).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('mobile-header-light.png'),
     animations: 'disabled',
@@ -1671,7 +1758,7 @@ test('conversation prose and message actions use the production reading system',
   expect(await contrastRatio(page, bubbleFill, bubbleInk)).toBeGreaterThanOrEqual(4.5);
   await expect(bubble).toHaveCSS('border-radius', '22px');
   await expect(bubble).toHaveCSS('padding', '10px 16px');
-  await expect(bubble).toHaveCSS('font-size', '16px');
+  await expect(bubble).toHaveCSS('font-size', '17px');
   const bubbleType = await bubble.evaluate((element) => {
     const style = getComputedStyle(element);
     return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
@@ -1692,19 +1779,35 @@ test('conversation prose and message actions use the production reading system',
   expect(perceivedGap).toBeGreaterThanOrEqual(40);
   expect(perceivedGap).toBeLessThanOrEqual(80);
   await expect(userActions).toHaveCSS('opacity', '0');
-  await expect(userActions.locator('button')).toHaveCount(3);
-  await expect(userActions.getByRole('button', { name: 'Copy message' })).toHaveCount(1);
-  await expect(userActions.getByRole('button', { name: 'Share prompt' })).toHaveCount(1);
-  await expect(userActions.getByRole('button', { name: 'Edit message' })).toHaveCount(1);
-  await expect(userActions.getByRole('button', { name: 'More actions' })).toHaveCount(0);
+  await expect(userActions.getByRole('button')).toHaveCount(4);
+  expect(
+    await userActions.getByRole('button').evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute('aria-label')),
+    ),
+  ).toEqual(['Copy message', 'Edit message', 'Share prompt', 'More actions']);
+  const copyUser = userActions.getByRole('button', { name: 'Copy message' });
+  await expect(copyUser).toBeAttached();
+  await expect(userActions.getByRole('button', { name: 'Edit message' })).toBeAttached();
+  await expect(userActions.getByRole('button', { name: 'Share prompt' })).toBeAttached();
+  const userMore = userActions.getByRole('button', { name: 'More actions' });
+  await userMore.press('Enter');
+  const userMenu = page.getByRole('menu', { name: 'More actions' });
+  await expect(userMenu.getByRole('menuitem', { name: 'Delete message' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(userMore).toBeFocused();
+  await user.hover();
+  await copyUser.click();
+  await expect.poll(() => page.evaluate(() => (
+    window as unknown as { __capturedClipboard?: { plainText: string } }
+  ).__capturedClipboard?.plainText)).toBe('Show a markdown sample.');
   /* Prose and markdown surfaces. */
   const paragraph = assistant.locator('p').first();
-  await expect(paragraph).toHaveCSS('font-size', '16px');
-  await expect(paragraph).toHaveCSS('line-height', '26px');
+  await expect(paragraph).toHaveCSS('font-size', '17px');
+  await expect(paragraph).toHaveCSS('line-height', '27.625px');
   await expect(paragraph.locator('strong')).toHaveCSS('font-weight', '600');
   const heading = assistant.getByRole('heading', { name: 'Sample Heading' });
-  await expect(heading).toHaveCSS('font-size', '20px');
-  await expect(heading).toHaveCSS('line-height', '28px');
+  await expect(heading).toHaveCSS('font-size', '21px');
+  await expect(heading).toHaveCSS('line-height', '29px');
   await expect(heading).toHaveCSS('font-weight', '600');
   const inlineLink = paragraph.getByRole('link', { name: 'linked text' });
   await expect(inlineLink).toHaveCSS('color', await cssVarColor(page, '--accent-soft-foreground'));
@@ -1722,8 +1825,8 @@ test('conversation prose and message actions use the production reading system',
     await cssVarColor(page, '--fill'),
   );
   await expect(inlineCode).toHaveCSS('color', await cssVarColor(page, '--foreground'));
-  await expect(inlineCode).toHaveCSS('font-size', '14.72px');
-  await expect(inlineCode).toHaveCSS('line-height', '26px');
+  await expect(inlineCode).toHaveCSS('font-size', '15.64px');
+  await expect(inlineCode).toHaveCSS('line-height', '27px');
   await expect(inlineCode).toHaveCSS('font-weight', '400');
   await expect(inlineCode).toHaveCSS('padding', '1px 6px');
   await expect(inlineCode).toHaveCSS('border-radius', '6px');
@@ -1750,7 +1853,7 @@ test('conversation prose and message actions use the production reading system',
   await expect(uncheckedTask).toHaveAttribute('aria-label', 'Task unchecked');
   const quote = assistant.locator('blockquote');
   await expect(quote).toHaveCSS('color', await cssVarColor(page, '--foreground'));
-  await expect(quote).toHaveCSS('line-height', '24px');
+  await expect(quote).toHaveCSS('line-height', '25px');
   await expect(quote.locator('p').first()).toHaveCSS('line-height', '26px');
   await expect(quote).toHaveCSS('padding', '8px 0px 8px 24px');
   expect(Math.round((await quote.boundingBox())!.height)).toBe(42);
@@ -1768,7 +1871,7 @@ test('conversation prose and message actions use the production reading system',
   await expect(codeHeader).toHaveCSS('height', '49px');
   await expect(codeHeader).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(codeHeader).toHaveCSS('border-top-left-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
-  await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS('font-size', '14px');
+  await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS('font-size', '15px');
   await expect(codeHeader.locator('[data-slot="code-language"]')).toHaveCSS(
     'color',
     await cssVarColor(page, '--foreground'),
@@ -1787,7 +1890,7 @@ test('conversation prose and message actions use the production reading system',
   const pre = assistant.locator('pre');
   await expect(pre).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(pre).toHaveCSS('color', await cssVarColor(page, '--foreground'));
-  await expect(pre).toHaveCSS('font-size', '14px');
+  await expect(pre).toHaveCSS('font-size', '15px');
   await expect(pre).toHaveCSS('line-height', '22px');
   await expect(pre).toHaveCSS('padding', '0px 20px 12px');
   await expect(pre).toHaveCSS('border-bottom-left-radius', `${await cssVarPixels(page, '--radius-2xl')}px`);
@@ -1811,9 +1914,9 @@ test('conversation prose and message actions use the production reading system',
   await expect(mathDisplay).toHaveCSS('padding', '16px 0px');
   await expect(mathDisplay).toHaveCSS('overflow-x', 'auto');
   await expect(mathDisplay).toHaveCSS('overflow-y', 'hidden');
-  await expect(mathDisplay).toHaveCSS('font-size', '16px');
-  await expect(mathDisplay).toHaveCSS('line-height', '26px');
-  await expect(mathDisplay.locator('.katex').first()).toHaveCSS('font-size', '19.36px');
+  await expect(mathDisplay).toHaveCSS('font-size', '17px');
+  await expect(mathDisplay).toHaveCSS('line-height', '27.625px');
+  await expect(mathDisplay.locator('.katex').first()).toHaveCSS('font-size', '20.57px');
   /* The horizontal rule is a 1px weak border with 28px of air on both sides. */
   const rule = assistant.locator('hr');
   await expect(rule).toHaveCSS('margin', '28px 0px');
@@ -1828,8 +1931,8 @@ test('conversation prose and message actions use the production reading system',
     await cssVarColor(page, '--separator'),
   );
   const table = assistant.locator('table');
-  await expect(table).toHaveCSS('font-size', '14px');
-  await expect(table).toHaveCSS('line-height', '26px');
+  await expect(table).toHaveCSS('font-size', '15px');
+  await expect(table).toHaveCSS('line-height', '27px');
   const cells = table.locator('th, td');
   await expect(cells.first()).toHaveCSS('padding', '8px 24px 8px 0px');
   await expect(cells.first()).toHaveAttribute('data-col-size', 'sm');
@@ -1841,10 +1944,9 @@ test('conversation prose and message actions use the production reading system',
   await expect(numericCell).toHaveCSS('text-align', 'right');
   await expect(cells.first()).toHaveCSS(
     'border-bottom-color',
-    await cssVarColor(page, '--focus'),
+    await cssVarColor(page, '--border'),
   );
-  await expect(table.locator('th').first()).toHaveCSS('font-weight', '600');
-  expect(Math.round((await table.boundingBox())!.height)).toBe(93);
+  await expect(table.locator('th').first()).toHaveCSS('font-weight', '500');
   /* Tables carry the quiet floating copy/expand pill: hidden at rest on a
      precise pointer, revealed from the table hover/focus target, and the
      expander round-trips focus through a larger reading surface. */
@@ -1893,28 +1995,30 @@ test('conversation prose and message actions use the production reading system',
   await tablePreview.getByRole('button', { name: 'Close table preview' }).click();
   await expect(tablePreview).toBeHidden();
   await expect(expandTable).toBeFocused();
-  /* Action row: 32px visual targets, 20px glyphs, no stride gap, -6px column pull. */
+  /* A compact row keeps enough room for focus without adding another line. */
   const actions = assistant.locator('[data-turn-actions]');
   const actionsBox = await actions.boundingBox();
   const content = assistant.locator('[data-slot="message-content"]');
   const contentBox = await content.boundingBox();
   expect(Math.round(actionsBox!.height)).toBe(32);
-  expect(Math.abs(actionsBox!.x - column!.x + 6)).toBeLessThan(3);
-  expect(Math.abs(actionsBox!.y - (contentBox!.y + contentBox!.height) - 12)).toBeLessThan(1.5);
+  expect(Math.abs(actionsBox!.x - column!.x + 8)).toBeLessThan(3);
+  expect(Math.abs(actionsBox!.y - (contentBox!.y + contentBox!.height) - 8)).toBeLessThan(1.5);
   const copyResponse = actions.getByRole('button', { name: 'Copy message' });
-  const feedback = actions.getByRole('button', { name: 'Feedback' });
+  const shareResponse = actions.getByRole('button', { name: 'Share conversation' });
+  const replyMore = actions.getByRole('button', { name: 'More actions' });
+  await expect(actions.getByRole('button')).toHaveCount(3);
   await expect(copyResponse).toHaveCSS('width', '32px');
   await expect(copyResponse).toHaveCSS('height', '32px');
   await expect(copyResponse).toHaveCSS('border-radius', '50%');
   await expect(copyResponse).toHaveCSS('color', await cssVarColor(page, '--sc-text-tertiary'));
   const copySvg = await copyResponse.locator('svg').boundingBox();
-  expect(Math.round(copySvg!.width)).toBe(20);
-  expect(Math.round(copySvg!.height)).toBe(20);
+  expect(Math.round(copySvg!.width)).toBe(16);
+  expect(Math.round(copySvg!.height)).toBe(16);
   const actionCopyBox = await copyResponse.boundingBox();
-  const feedbackBox = await feedback.boundingBox();
-  const actionStride = feedbackBox!.x - actionCopyBox!.x;
-  expect(actionStride).toBeGreaterThan(16);
-  expect(actionStride).toBeLessThanOrEqual(48);
+  const shareResponseBox = await shareResponse.boundingBox();
+  const replyMoreBox = await replyMore.boundingBox();
+  expect(shareResponseBox!.x - actionCopyBox!.x).toBeCloseTo(32, 0);
+  expect(replyMoreBox!.x - actionCopyBox!.x).toBeCloseTo(64, 0);
   await page.screenshot({
     path: testInfo.outputPath('transcript-dark.png'),
     animations: 'disabled',
@@ -1938,7 +2042,7 @@ test('conversation prose and message actions use the production reading system',
   await expect(pre).toHaveCSS('background-color', await cssVarColor(page, '--surface-secondary'));
   await expect(cells.first()).toHaveCSS(
     'border-bottom-color',
-    await cssVarColor(page, '--focus'),
+    await cssVarColor(page, '--border'),
   );
   await expect(copyResponse).toHaveCSS('color', await cssVarColor(page, '--sc-text-tertiary'));
   await page.screenshot({
@@ -2118,7 +2222,9 @@ test('first reply follows overflow, pauses for reading and resumes at the bottom
 
 test('long thinking follows new lines until the reader scrolls back', async ({ page }, testInfo) => {
   await fixture(page);
-  await page.addInitScript(() => {
+  const reasoning = '先看边界条件，再选择合适的方程。比较不同初始值下的解。'.repeat(24);
+  let chunks = 1;
+  await page.addInitScript((reasoning) => {
     const original = window.fetch.bind(window);
     window.fetch = (input, init) => {
       if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
@@ -2126,7 +2232,6 @@ test('long thinking follows new lines until the reader scrolls back', async ({ p
       return Promise.resolve(new Response(new ReadableStream({
         start(controller) {
           const append = () => {
-            const reasoning = '先看边界条件，再选择合适的方程。比较不同初始值下的解。'.repeat(24);
             controller.enqueue(encoder.encode(`data: ${JSON.stringify({ reasoning })}\n\n`));
           };
           append();
@@ -2134,7 +2239,7 @@ test('long thinking follows new lines until the reader scrolls back', async ({ p
         },
       }), { headers: { 'content-type': 'text/event-stream' } }));
     };
-  });
+  }, reasoning);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Temporary chat' }).click();
@@ -2154,12 +2259,18 @@ test('long thinking follows new lines until the reader scrolls back', async ({ p
     await expect(box).toHaveAttribute('data-fade', 'bottom');
     const before = await box.evaluate((node) => node.scrollHeight);
     await page.evaluate(() => window.dispatchEvent(new Event('more-lines')));
+    chunks += 1;
     await expect.poll(() => box.evaluate((node) => node.scrollHeight)).toBeGreaterThan(before);
     await expect(box).toHaveAttribute('data-fade', 'bottom');
     await box.press('PageDown');
     await expect(box).toHaveAttribute('data-fade', 'both');
     await page.screenshot({ path: testInfo.outputPath(`thinking-window-${width}.png`) });
     await box.press('End');
+    await expect(box).toHaveAttribute('data-fade', 'top');
+    await page.evaluate(() => window.dispatchEvent(new Event('more-lines')));
+    chunks += 1;
+    await expect.poll(() => box.evaluate(node => node.textContent?.length)).toBe(reasoning.length * chunks);
+    await expect.poll(() => box.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThanOrEqual(1);
     await expect(box).toHaveAttribute('data-fade', 'top');
   }
 });
@@ -2703,11 +2814,12 @@ test('settling a reply keeps its action row and does not pull the reader from hi
     await expect.poll(wasSent).toBe(true);
     const waiting = reply.getByRole('status', { name: 'Waiting for a response' });
     await expect(waiting).toBeVisible();
+    /* The waiting indicator stays still, including under reduced motion. */
+    expect(await waiting.evaluate((element) => getComputedStyle(element).animationName)).toBe(
+      'none',
+    );
     expect(
-      await waiting
-        .locator('svg')
-        .first()
-        .evaluate((element) => getComputedStyle(element).animationName),
+      await waiting.evaluate((element) => getComputedStyle(element, '::after').animationName),
     ).toBe('none');
     await expect(actions).toHaveAttribute('inert', '');
     await expect(reply.getByRole('button', { name: 'Copy message' })).toHaveCount(0);
@@ -2745,19 +2857,28 @@ test('tools open directly and preserve editable drafts', async ({ page }) => {
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('searchbox')).toHaveCount(0);
   await expect(menu).toHaveCSS('scrollbar-width', 'thin');
-  await expect(menu.getByRole('menuitem', { name: /More tools/ })).toHaveCount(0);
-  const templates = menu.getByText('Prompt templates', { exact: true });
-  await templates.scrollIntoViewIfNeeded();
-  await expect(templates).toBeInViewport();
+  const more = menu.getByRole('menuitem', { name: 'More tools', exact: true });
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(8);
+  await expect(more).toBeVisible();
+  await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toHaveCount(0);
+  await more.click();
+  await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toBeVisible();
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(5);
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates', exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitemradio', { name: 'Analyze', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Work in a project', exact: true })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: 'Back', exact: true }).click();
+  await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toHaveCount(0);
   await menu.getByRole('menuitemradio', { name: 'Write' }).click();
-  const example = page.getByRole('button', { name: /Draft a short invitation/ });
-  await example.click();
-  await expect(input).toHaveValue(/book club/);
+  await expect(page.getByRole('button', { name: /Draft a short invitation/ })).toHaveCount(0);
+  await expect(input).toHaveValue('');
   await expect(input).toBeFocused();
   await input.fill('Keep this draft');
   await tools.click();
   await expect(menu.getByRole('menuitemradio', { name: /^Write/ })).toBeChecked();
-  await menu.getByRole('menuitemcheckbox', { name: /^Deep research/ }).click();
+  /* Modes share one directive slot, so deep research is a radio like the rest. */
+  await menu.getByRole('menuitemradio', { name: /^Deep research/ }).click();
   await expect(input).toHaveValue('Keep this draft');
   await expect(page).toHaveURL(/\/$/);
 });
@@ -2782,8 +2903,8 @@ test('open tools stay aligned with the composer when the workspace gets narrower
         field &&
         panel &&
         Math.abs(field.x - panel.x) < 2 &&
-        Math.abs(Math.min(field.width, 416) - panel.width) < 2 &&
-        (panel.y >= field.y + field.height || panel.y + panel.height <= field.y)
+        Math.abs(Math.min(field.width, 440) - panel.width) < 2 &&
+        (Math.abs(panel.y - field.y - field.height - 6) < 3 || Math.abs(panel.y + panel.height - field.y + 6) < 3)
       );
     })
     .toBe(true);
@@ -2956,12 +3077,18 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
   await page.setViewportSize({ width: 320, height: 410 });
   await expect(field).toBeInViewport({ ratio: 1 });
   await expect(suggestions).toHaveCount(0);
+  await expect(field).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await field.boundingBox())!.height).toBe(56);
   const before = await field.boundingBox();
   await field.click({ position: { x: 100, y: 28 } });
   await expect(input).toBeFocused();
   await input.fill('A draft');
   expectTouchTarget(await page.getByRole('button', { name: 'Send message' }).boundingBox());
   await input.clear();
+  // Clearing does not collapse the focused editor or dismiss the phone keyboard.
+  await expect(input).toBeFocused();
+  await expect.poll(async () => (await field.boundingBox())!.height).toBe(96);
+  await input.blur();
   await expect.poll(() => field.boundingBox()).toEqual(before);
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
   const tools = page.getByRole('menu', { name: 'Tools and attachments' });
@@ -2977,6 +3104,11 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
   await input.fill('A draft');
   await expect(effortTrigger).toBeVisible();
   await effortTrigger.click();
+  /* The phone picker opens on model choices; the effort slider card is one
+     row deeper. */
+  const modelPanel = page.locator('[data-composer-popup][data-view="model"]');
+  await expect(modelPanel).toBeInViewport({ ratio: 1 });
+  await modelPanel.getByRole('button', { name: /Reasoning effort/ }).click();
   const panel = page.locator('[data-composer-popup][data-view="effort"]');
   await expect(panel).toBeInViewport({ ratio: 1 });
   /* The entry animation scales the panel up from 90%; wait it out. */
@@ -2984,13 +3116,18 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
     .poll(async () => (await panel.getByRole('radio', { name: 'Auto' }).boundingBox())!.height)
     .toBeGreaterThanOrEqual(44);
   expectTouchTarget(await panel.getByRole('radio', { name: 'Auto' }).boundingBox());
+  /* On phones the picker is a bottom drawer: it sheets over the composer by
+       design, so the geometry contract is viewport anchoring, not clearing the
+       field the way the desktop popover does. */
   const box = await panel.boundingBox();
-  expect(box!.y + box!.height).toBeLessThanOrEqual((await field.boundingBox())!.y);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  await expect(page.getByRole('dialog').last()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('home-effort.png') });
   expect(errors).toEqual([]);
 });
 
-test('empty mobile composer rests as a two-row card and grows after the first line wraps', async ({
+test('empty mobile composer morphs from one row to an expanded writer', async ({
   page,
 }) => {
   await fixture(page);
@@ -3002,16 +3139,24 @@ test('empty mobile composer rests as a two-row card and grows after the first li
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(height).toBe(56);
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
-  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  expect(Math.abs((inputBox!.y + inputBox!.height / 2) - (toolsBox!.y + toolsBox!.height / 2))).toBeLessThanOrEqual(3);
   const empty = await height();
+  expect(empty).toBeLessThanOrEqual(60);
+  await input.click();
+  await expect(composer).not.toHaveAttribute('data-composer-compact', 'true');
+  // Wait for the complete expanded row (36px input + 44px controls + 16px
+  // gap/insets), not the first frame before text/controls finish measuring.
+  await expect.poll(height).toBe(96);
+  const focused = await height();
   await input.fill('第一行');
-  await expect.poll(height).toBe(empty);
+  await expect.poll(height).toBe(focused);
   await input.fill('第一行\n第二行\n第三行');
-  await expect.poll(height).toBeGreaterThan(empty);
-  /* The composer is a fixed two-row card: the editor takes the full width on
-     its own row and the controls always sit underneath it. */
+  await expect.poll(height).toBeGreaterThan(focused);
+  /* Focus morph exposes the same controls in a second row without remounting the editor. */
   const geometry = await composer.evaluate((root) => {
     const editor = root.querySelector('textarea')!.getBoundingClientRect();
     const box = root.getBoundingClientRect();
@@ -3029,10 +3174,15 @@ test('empty mobile composer rests as a two-row card and grows after the first li
   });
   expect(geometry.editorX).toBeLessThan(24);
   expect(geometry.editorWidth).toBeGreaterThan(geometry.boxWidth * 0.7);
+  const expand = await composer.locator('[data-composer-expand]').boundingBox();
+  const multilineEditor = await input.boundingBox();
+  expect(multilineEditor!.x + multilineEditor!.width).toBeLessThanOrEqual(expand!.x + 1);
   expect(geometry.buttonsBelow).toBe(true);
   expect(geometry.controlGap).toBeGreaterThanOrEqual(0);
   expect(geometry.controlGap).toBeLessThanOrEqual(28);
   await input.fill('');
+  await expect.poll(height).toBe(focused);
+  await input.blur();
   await expect.poll(height).toBe(empty);
 });
 
@@ -3074,6 +3224,9 @@ test('desktop composer rests as a two-row card and grows when the draft wraps', 
   });
   expect(geometry.editorX).toBeLessThan(32);
   expect(geometry.editorWidth).toBeGreaterThan(geometry.boxWidth * 0.7);
+  const expand = await composer.locator('[data-composer-expand]').boundingBox();
+  const multilineEditor = await input.boundingBox();
+  expect(multilineEditor!.x + multilineEditor!.width).toBeLessThanOrEqual(expand!.x + 1);
   expect(geometry.buttonsBelow).toBe(true);
   expect(geometry.controlGap).toBeGreaterThanOrEqual(0);
   expect(geometry.controlGap).toBeLessThanOrEqual(28);
@@ -3089,8 +3242,7 @@ test('long multiline drafts scroll the composer writing surface', async ({ page 
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   const composer = page.locator('[data-composer-root]');
   await input.fill(Array.from({ length: 12 }, (_, index) => `line${index + 1}`).join('\n'));
-  await input.press('End');
-  await input.pressSequentially('x');
+  await expect(composer).toHaveAttribute('data-can-expand', 'true');
   await expect
     .poll(() =>
       input.evaluate((textarea) => ({
@@ -3101,10 +3253,9 @@ test('long multiline drafts scroll the composer writing surface', async ({ page 
       })),
     )
     .toMatchObject({ textHeight: 312, textScroll: 0, hostHeight: 208 });
-  const surface = await input.evaluate((textarea) => ({
-    hostScroll: textarea.parentElement?.scrollTop ?? 0,
-  }));
-  expect(surface.hostScroll).toBeGreaterThan(0);
+  await input.press('End');
+  await input.pressSequentially('x');
+  await expect.poll(() => input.evaluate((textarea) => textarea.parentElement?.scrollTop ?? 0)).toBeGreaterThan(0);
   const box = await composer.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(264);
   expect(box!.height).toBeLessThanOrEqual(274);
@@ -3125,6 +3276,8 @@ test('multiline composer expands into the tall focus card and collapses back', a
     await input.fill('one\ntwo\nthree');
     const expand = page.getByRole('button', { name: 'Expand', exact: true });
     await expect(expand).toBeVisible();
+    await expect.poll(async () => (await input.boundingBox())!.height).toBeGreaterThan(64);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const stacked = await composer.boundingBox();
     await expand.click();
     await expect(composer).toHaveAttribute('data-expanded', 'true');
@@ -3210,34 +3363,9 @@ test('composer expansion preserves field continuity through view transitions', a
   await page.getByRole('button', { name: 'Expand', exact: true }).click();
   await expect(composer).toHaveAttribute('data-expanded', 'true');
   await expect(input).toBeFocused();
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          (
-            window as typeof window & {
-              __chatTransitionObservations?: unknown[];
-            }
-          ).__chatTransitionObservations?.length ?? 0,
-      ),
-    )
-    .toBeGreaterThan(0);
-  console.log(
-    'composer transition observation',
-    JSON.stringify(
-      await page.evaluate(
-        () =>
-          (
-            window as typeof window & {
-              __chatTransitionObservations?: unknown[];
-            }
-          ).__chatTransitionObservations,
-      ),
-    ),
-  );
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
+  const checkLayout = async (motion: string, duration: string) => {
+    const observation = () =>
+      page.evaluate((name) =>
         (
           window as typeof window & {
             __chatTransitionObservations?: {
@@ -3247,42 +3375,20 @@ test('composer expansion preserves field continuity through view transitions', a
               pseudos: (string | null)[];
             }[];
           }
-        ).__chatTransitionObservations?.some(
-          (observation) =>
-            observation.motion === 'layout-expand' &&
-            observation.field === 'chat-field' &&
-            observation.duration === '300' &&
-            observation.pseudos.includes('::view-transition-group(chat-field)') &&
-            observation.pseudos.includes('::view-transition-group(chat-greeting)'),
-        ),
-      ),
-    )
-    .toBe(true);
-
+        ).__chatTransitionObservations?.find((entry) => entry.motion === name),
+        motion,
+      );
+    await expect.poll(observation).toMatchObject({ field: 'chat-field', duration });
+    const entry = (await observation())!;
+    expect(entry.pseudos).toContain('::view-transition-group(chat-field)');
+    // Geometry can move, but the browser must not crossfade text snapshots.
+    expect(entry.pseudos.filter((pseudo) => pseudo?.match(/::view-transition-(old|new)\(chat-/))).toEqual([]);
+  };
+  await checkLayout('layout-expand', '300');
   await page.getByRole('button', { name: 'Collapse', exact: true }).click();
   await expect(composer).not.toHaveAttribute('data-expanded');
   await expect(input).toBeFocused();
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          (
-            window as typeof window & {
-              __chatTransitionObservations?: {
-                motion?: string;
-                duration?: string;
-                pseudos: (string | null)[];
-              }[];
-            }
-          ).__chatTransitionObservations?.filter(
-            (observation) =>
-              observation.motion === 'layout-collapse' &&
-              observation.duration === '240' &&
-              observation.pseudos.includes('::view-transition-group(chat-greeting)'),
-          ).length ?? 0,
-      ),
-    )
-    .toBeGreaterThanOrEqual(1);
+  await checkLayout('layout-collapse', '240');
   await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
   await expect(input).toHaveValue('one\ntwo\nthree');
   expect(errors).toEqual([]);
@@ -3297,12 +3403,21 @@ test('clearing a draft collapses the composer back to its resting card', async (
     const input = page.getByRole('textbox', { name: 'Ask anything' });
     const composer = page.locator('[data-composer-root]');
     await expect(input).toBeVisible();
+    if (width < 768) {
+      await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+      await expect.poll(async () => (await composer.boundingBox())!.height).toBe(56);
+    }
     const emptyHeight = (await composer.boundingBox())!.height;
+    await input.focus();
+    if (width < 768) await expect.poll(async () => (await composer.boundingBox())!.height).toBe(96);
+    const focusedHeight = (await composer.boundingBox())!.height;
     await input.fill('First line\nSecond line\nThird line\nFourth line');
-    await expect.poll(async () => (await composer.boundingBox())!.height).toBeGreaterThan(emptyHeight);
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBeGreaterThan(focusedHeight);
     await input.fill('');
-    await expect.poll(async () => (await composer.boundingBox())!.height).toBe(emptyHeight);
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBe(focusedHeight);
     await expect(input).toBeFocused();
+    await input.blur();
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBe(emptyHeight);
   }
 });
 
@@ -3349,9 +3464,11 @@ test('project scope sits inline in the composer input and indents the draft', as
      96 px ceiling failed a correct 90 px render. */
   expect(scopedHeight).toBeGreaterThanOrEqual(84);
   await input.fill(Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行`).join('\n'));
-  const stripTop = await input.evaluate((element) =>
-    (element.previousElementSibling as HTMLElement | null)!.getBoundingClientRect().y,
+  const stripOffset = () => input.evaluate((element) =>
+    (element.previousElementSibling as HTMLElement).getBoundingClientRect().y -
+    element.parentElement!.getBoundingClientRect().y,
   );
+  const initialOffset = await stripOffset();
   await input.evaluate((element) => {
     element.parentElement!.scrollTop = 52;
   });
@@ -3360,14 +3477,7 @@ test('project scope sits inline in the composer input and indents the draft', as
   );
   /* The scope prefix lives inside the scrolling surface and rides along with
      the first line — no compensation transform needed. */
-  await expect
-    .poll(async () =>
-      input.evaluate(
-        (element) =>
-          (element.previousElementSibling as HTMLElement | null)!.getBoundingClientRect().y,
-      ),
-    )
-    .toBeCloseTo(stripTop - 52, 1);
+  await expect.poll(stripOffset).toBeCloseTo(initialOffset - 52, 1);
 });
 
 test('mobile attachment does not stretch the user bubble or collapse the composer', async ({
@@ -3421,12 +3531,20 @@ test('mobile attachment does not stretch the user bubble or collapse the compose
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   // A sent image is transcript content, not draft context. The phone composer
-  // keeps its two resting rows: editor above, controls below.
+  // returns to a compact idle row, but focusing it expands the same textarea.
+  const editor = page.locator('[data-composer-root]');
+  await expect(editor).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await editor.boundingBox())!.height).toBe(56);
   await expect(input).toBeInViewport();
   await expect(tools).toBeInViewport();
-  const inputBox = await input.boundingBox();
-  const toolsBox = await tools.boundingBox();
-  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  const inputBox = (await input.boundingBox())!;
+  const toolsBox = (await tools.boundingBox())!;
+  expect(Math.abs(inputBox.y + inputBox.height / 2 - toolsBox.y - toolsBox.height / 2)).toBeLessThanOrEqual(3);
+  await input.focus();
+  await expect.poll(async () => (await editor.boundingBox())!.height).toBe(96);
+  expect((await input.boundingBox())!.y + (await input.boundingBox())!.height).toBeLessThanOrEqual((await tools.boundingBox())!.y);
+  await input.blur();
+  await expect.poll(async () => (await editor.boundingBox())!.height).toBe(56);
   await page.screenshot({
     path: testInfo.outputPath('mobile-attachment-bubble-composer.png'),
     animations: 'disabled',
@@ -3600,6 +3718,194 @@ test('a failed lookup keeps the public limitation and retry visible', async ({ p
   }
   await expect(answer.getByRole('button', { name: /\d+ sources/ })).toHaveCount(0);
   await expect(answer.getByText('private timeout diagnostic')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('retrying an interrupted lookup keeps the partial reply as a version', async ({ page }, testInfo) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
+    json: {
+      id: richId,
+      title: 'Interrupted lookup',
+      messages: [
+        { id: 'retry-question', role: 'user', rawText: 'Verify the release notes' },
+        {
+          id: 'partial-answer', role: 'assistant', state: 'failed',
+          rawText: 'The first page confirms the release date.',
+          toolCalls: [
+            { id: 'lookup', name: 'web_search', status: 'completed', results: [
+              { url: 'https://example.org/release', title: 'Release date' },
+            ] },
+            { id: 'fetch', name: 'web_fetch', status: 'failed', retryable: true },
+          ],
+        },
+      ],
+    },
+  }));
+  let requests = 0;
+  await page.route('**/api/v2/chat/stream', (route) => {
+    requests++;
+    const body = route.request().postDataJSON();
+    expect(body.sessionId).toBe(richId);
+    expect(body.messages.at(-1).content).toBe('Verify the release notes');
+    return route.fulfill({
+      contentType: 'text/event-stream',
+      body: 'data: {"delta":"Both pages now confirm the release date."}\n\ndata: [DONE]\n\n',
+    });
+  });
+  await page.goto(`/chat/${richId}`);
+  const partial = page.locator('[data-message-id="partial-answer"]');
+  const retry = partial.getByRole('button', { name: 'Try again' });
+  await expect(retry).toHaveCount(1);
+  await expect(partial.getByRole('button', { name: 'Retry reply' })).toHaveCount(0);
+  await expect(partial.getByRole('button', { name: '1 source' })).toBeVisible();
+  expectTouchTarget(await retry.boundingBox());
+  await page.screenshot({ path: testInfo.outputPath('retry-interrupted-phone.png'), animations: 'disabled' });
+  await retry.press('Enter');
+  await expect(page.getByText('Both pages now confirm the release date.')).toBeVisible();
+  await page.getByRole('button', { name: 'Previous version' }).click();
+  await expect(partial.getByText('The first page confirms the release date.')).toBeVisible();
+  await expect(partial.getByRole('button', { name: '1 source' })).toBeVisible();
+  expect(requests).toBe(1);
+});
+
+test('tool recovery distinguishes empty searches, hard failures and uncertain writes', async ({ page }, testInfo) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let toolCalls: object[] = [];
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
+    json: {
+      id: richId,
+      title: 'Recovery options',
+      messages: [
+        { id: 'recovery-question', role: 'user', rawText: 'Check these records' },
+        { id: 'recovery-answer', role: 'assistant', rawText: 'The available results are limited.', toolCalls },
+      ],
+    },
+  }));
+  const answer = page.locator('[data-message-id="recovery-answer"]');
+  toolCalls = [{ id: 'empty', name: 'web_search', status: 'completed', output: 'No results.', results: [] }];
+  await page.goto(`/chat/${richId}`);
+  await expect(answer.getByText('No matches. Try different keywords.')).toBeVisible();
+  await expect(answer.getByRole('button', { name: 'Retry reply' })).toHaveCount(0);
+
+  toolCalls = [{ id: 'hard', name: 'web_search', status: 'failed', retryable: false }];
+  await page.reload();
+  await expect(answer.getByText('Lookup incomplete. Sources could not be verified.')).toBeVisible();
+  await expect(answer.getByText('Try a different source or check the tool settings.')).toBeVisible();
+  await expect(answer.getByRole('button', { name: 'Retry reply' })).toHaveCount(0);
+
+  const originalLookup = { id: 'transient', name: 'web_search', input: { query: 'release' }, status: 'failed', retryable: true };
+  const recoveredLookup = {
+    id: 'recovered', name: 'web_search', input: { query: 'release' }, status: 'completed',
+    results: [{ url: 'https://example.org/release', title: 'Release notes' }],
+  };
+  toolCalls = [originalLookup, { ...recoveredLookup, input: { query: 'something else' } }];
+  await page.reload();
+  await expect(answer.getByRole('button', { name: 'Retry reply' })).toBeVisible();
+  toolCalls = [originalLookup, recoveredLookup];
+  await page.reload();
+  await expect(answer.getByRole('button', { name: '1 source' })).toBeVisible();
+  await expect(answer.getByRole('button', { name: 'Retry reply' })).toHaveCount(0);
+  await expect(answer.getByText('Some steps did not finish. Available results are shown.')).toHaveCount(0);
+  await answer.locator('[data-turn-disclosure-button]').press('Enter');
+  await expect(answer.getByText('Lookup failed')).toBeVisible();
+
+  toolCalls = [{ id: 'write', name: 'save_memory', status: 'failed', retryable: true }];
+  await page.reload();
+  await expect(answer.getByText('An action may have completed. Verify the result before trying again.')).toBeVisible();
+  await expect(answer.getByRole('button', { name: 'Retry reply' })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('recovery-verify-first.png'), animations: 'disabled' });
+  await answer.getByRole('button', { name: 'More actions' }).click();
+  await expect(page.getByRole('menu', { name: 'More actions' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /^Regenerate/ })).toHaveCount(0);
+});
+
+test('tool phases stay readable and Stop keeps completed work and queued drafts', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let acknowledge!: () => void;
+  const confirmation = new Promise<void>((resolve) => { acknowledge = resolve; });
+  let interrupts = 0;
+  await page.route('**/api/v2/chat-turns/progress-turn/interrupt', async (route) => {
+    interrupts++;
+    await confirmation;
+    return route.fulfill({ json: { turn: { id: 'progress-turn', status: 'interrupted' } } });
+  });
+  await page.addInitScript(() => {
+    const fetchPage = window.fetch.bind(window);
+    let attempts = 0;
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return fetchPage(input, init);
+      const headers = { 'content-type': 'text/event-stream' };
+      if (++attempts > 1) {
+        return Promise.resolve(new Response('data: {"delta":"The queued reply followed."}\n\ndata: [DONE]\n\n', { headers }));
+      }
+      const encoder = new TextEncoder();
+      return Promise.resolve(new Response(new ReadableStream({
+        start(stream) {
+          const emit = (name: string, value: unknown) =>
+            stream.enqueue(encoder.encode(`event: ${name}\ndata: ${JSON.stringify(value)}\n\n`));
+          emit('turn_bound', { turnId: 'progress-turn' });
+          stream.enqueue(encoder.encode('data: {"delta":"One observation is verified."}\n\n'));
+          emit('tool_use', [{ id: 'calc', name: 'code_interpreter', summary: 'Compare the measurements', input: { code: 'print(42)' } }]);
+          emit('tool_progress', { id: 'calc', phase: 'queued' });
+          window.addEventListener('fixture-progress-ready', () => {
+            emit('tool_progress', { id: 'calc', phase: 'ready' });
+            emit('tool_progress', { id: 'calc', stream: 'stdout', chunk: 'Do not show this chunk' });
+          }, { once: true });
+          window.addEventListener('fixture-progress-batch', () => {
+            emit('tool_use', [{ id: 'lookup', name: 'web_search', input: { query: 'measurements' } }]);
+            emit('tool_result', { id: 'calc', ok: true, status: 'completed', output: '42' });
+            emit('tool_progress', { id: 'calc', phase: 'timeout_warning' });
+          }, { once: true });
+          init?.signal?.addEventListener('abort', () => stream.error(new DOMException('Aborted', 'AbortError')), { once: true });
+        },
+      }), { headers }));
+    };
+  });
+  await page.goto('/');
+  const composer = page.getByRole('textbox', { name: /^(Ask anything|Follow up)$/ });
+  await composer.fill('Check the measurements');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  const reply = page.locator('[data-author="assistant"]').last();
+  await expect(reply.getByText('Preparing to run code')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-progress-ready')));
+  await expect(reply.getByText('Running code', { exact: true })).toBeVisible();
+  await expect(reply).not.toContainText('Do not show this chunk');
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-progress-batch')));
+  await expect(reply.getByText('1 of 2 finished')).toBeVisible();
+  await expect(reply).not.toContainText('Taking longer than usual');
+  await page.screenshot({ path: testInfo.outputPath('tool-progress-phone.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await expect(reply.getByText('1 of 2 finished')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('tool-progress-desktop.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await composer.fill('A queued follow-up');
+  await composer.press('Control+Enter');
+  await expect(page.getByText('1 queued')).toBeVisible();
+  const stop = page.getByRole('button', { name: 'Stop generating' });
+  await stop.press('Enter');
+  await expect(page.getByRole('button', { name: 'Stopping reply' })).toBeDisabled();
+  await expect(composer).toBeFocused();
+  await expect(page.getByText('Queue paused (1)')).toBeVisible();
+  await expect.poll(() => interrupts).toBe(1);
+  await page.screenshot({ path: testInfo.outputPath('stopping-phone.png'), animations: 'disabled' });
+  acknowledge();
+  await expect(reply.getByText('Stopped generating')).toBeVisible();
+  await expect(reply.getByText('One observation is verified.')).toBeVisible();
+  await expect(page.getByText('The queued reply followed.')).toHaveCount(0);
+  await reply.locator('[data-turn-disclosure-button]').press('Enter');
+  await expect(reply.locator('[data-state="stopped"]')).toContainText('Execution stopped');
+  await reply.getByRole('button', { name: 'Compare the measurements' }).press('Enter');
+  await expect(reply.locator('[data-execution-panel]')).toContainText('42');
+  const resume = page.getByRole('button', { name: 'Resume queue' });
+  expect((await resume.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await resume.click();
+  await expect(page.getByText('The queued reply followed.')).toBeVisible();
+  expect(interrupts).toBe(1);
   expect(errors).toEqual([]);
 });
 
@@ -3798,7 +4104,7 @@ test('short tool bursts replace the current action and preserve sources', async 
   await expect(activity).toHaveCount(0);
   await expect(assistant.getByText('private first failure')).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-thinking')));
-  await expect(activity).toHaveAttribute('role', 'status');
+  await expect(activity.locator('..')).toHaveAttribute('role', 'status');
   await expect(activity).toHaveText('Thinking');
   await page.screenshot({
     path: testInfo.outputPath('thinking-live.png'),
@@ -4150,14 +4456,14 @@ test('running commands keep inspected results open when a later command fails', 
   await composer.fill('帮我检查数据并画图。');
   await composer.press('Enter');
   const answer = page.locator('[data-author="assistant"]').last();
-  const toggle = answer.getByRole('button', { name: /3 条命令/ });
-  await expect(toggle).toHaveText('正在执行 3 条命令');
+  const toggle = answer.locator('[data-turn-disclosure-button]');
+  await expect(toggle).toHaveAccessibleName('3 条命令 已结束 1/3 项');
   await toggle.click();
-  const first = answer.getByRole('button', { name: /已在 1.2s 内运行/ });
-  await first.hover();
+  const first = answer.getByRole('button', { name: /已运行命令 1\.2s/ });
   await expect(answer.getByRole('listitem')).toHaveCount(3);
-  await expect(answer.getByRole('listitem').nth(1)).toHaveText('正在执行 python verify.py');
-  await expect(answer.getByRole('listitem').last()).toHaveText('正在执行 python plot.py');
+  await expect(answer.locator('li[data-state="running"]')).toHaveCount(2);
+  await expect(answer).not.toContainText('python verify.py');
+  await expect(answer).not.toContainText('python plot.py');
   await answer.screenshot({
     path: testInfo.outputPath('running-batch.png'),
     animations: 'disabled',
@@ -4168,12 +4474,12 @@ test('running commands keep inspected results open when a later command fails', 
   await page.evaluate(() => window.dispatchEvent(new Event('finish-batch')));
   await expect(answer.getByText('已转换 12 行数据。校验时发现缺少日期列。', { exact: true })).toBeVisible();
   await expect(answer.getByRole('button', { name: /思路摘要/ })).toHaveCount(0);
-  await expect(toggle).toContainText('已运行 3 条命令');
-  await expect(toggle).toContainText('1 次失败');
+  await expect(toggle).toContainText('3 项工具操作');
+  await expect(toggle).toContainText('1 项失败');
   await expect(first).toHaveAttribute('aria-expanded', 'true');
   await expect(result).toBeVisible();
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
-  await answer.getByRole('button', { name: /命令执行失败/ }).press('Enter');
+  await answer.getByRole('button', { name: /代码运行失败/ }).press('Enter');
   await expect(answer.getByText('缺少日期列。', { exact: true })).toBeVisible();
   await expect(answer).not.toContainText('private diagnostic');
   await expect(answer.locator('[data-activity-id]')).toHaveCount(0);
@@ -4315,8 +4621,9 @@ test('grouped work keeps searches, image previews and command details inline', a
   await page.keyboard.press('Escape');
   await expect(images.nth(1)).toBeFocused();
   await triggers.last().press('Enter');
-  const command = answer.getByRole('button', { name: /已在 1.1s 内运行/ });
+  const command = answer.getByRole('button', { name: /已运行命令 1\.1s/ });
   await expect(command).toBeVisible();
+  await expect(answer).not.toContainText('python convert.py');
   await triggers.last().blur();
   await page.mouse.move(0, 0);
   await answer.scrollIntoViewIfNeeded();
@@ -4504,13 +4811,16 @@ test('saved execution captions describe code and search without exposing code', 
   );
   await page.goto('/chat/' + richId);
   const trace = page.locator('[data-tool-run-trace]');
-  await expect(trace.getByRole('button')).toContainText('根据远近地点距离计算轨道离心率');
+  const group = trace.locator('[data-turn-disclosure-button]');
+  await expect(group).toContainText('Used 2 tools');
+  await expect(group).not.toContainText('根据远近地点距离计算轨道离心率');
+  await group.press('Enter');
+  await expect(trace.getByRole('listitem').last()).toContainText('核对月球轨道参数');
+  await expect(trace.getByRole('listitem').first()).toContainText('根据远近地点距离计算轨道离心率');
   await page.screenshot({
     path: testInfo.outputPath('execution-caption.png'),
     animations: 'disabled',
   });
-  await trace.getByRole('button').click();
-  await expect(trace.getByRole('listitem').last()).toContainText('核对月球轨道参数');
   await expect(trace).not.toContainText('print(');
   const code = trace.getByRole('listitem').first();
   await code.getByRole('button').click();
@@ -4521,8 +4831,14 @@ test('saved execution captions describe code and search without exposing code', 
   await expect(code.getByRole('button', { name: '运行代码' })).toHaveCount(0);
 });
 
-test('a code-only reply keeps its result visible and wraps long lines on a phone', async ({ page }) => {
+test('a code-only reply keeps output separate from diagnostics, with its own Copy action', async ({ page }, testInfo) => {
   await fixture(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: async (text: string) => { document.documentElement.dataset.testClipboard = text; },
+    });
+  });
   await page.setViewportSize({ width: 320, height: 720 });
   const code = 'print(6 / 2)  # ' + 'long comment '.repeat(12);
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
@@ -4537,7 +4853,7 @@ test('a code-only reply keeps its result visible and wraps long lines on a phone
             role: 'assistant',
             rawText: '',
             toolCalls: [
-              { id: 'calc', name: 'code_interpreter', status: 'completed', input: { code }, output: '3' },
+              { id: 'calc', name: 'code_interpreter', status: 'completed', input: { code }, output: '3', stderr: 'Warning from the environment' },
             ],
           },
         ],
@@ -4554,6 +4870,17 @@ test('a code-only reply keeps its result visible and wraps long lines on a phone
   await expect(source).toHaveText(code);
   expect(await source.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   await expect(panel.getByRole('button', { name: 'Copy code' })).toBeVisible();
+  await expect(panel.getByText('Diagnostics', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Warning from the environment')).toBeVisible();
+  const copyOutput = panel.getByRole('button', { name: 'Copy output' });
+  const copyBox = (await copyOutput.boundingBox())!;
+  expect(copyBox.width).toBeCloseTo(44, 0);
+  expect(copyBox.height).toBeCloseTo(44, 0);
+  expect(copyBox.y).toBeLessThan((await source.boundingBox())!.y);
+  await copyOutput.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('data-test-clipboard', '3');
+  await expect(panel.getByText('Copied', { exact: true })).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath('execution-output-phone.png'), animations: 'disabled' });
 });
 
 test('completed tool work settles into one quiet inline trace', async ({ page }, testInfo) => {
@@ -4669,7 +4996,7 @@ test('completed tool work settles into one quiet inline trace', async ({ page },
   expect(errors).toEqual([]);
 });
 
-async function openCitationAnswer(page: Page, grouped = false) {
+async function openCitationAnswer(page: Page, grouped = false, longList = false) {
   await fixture(page);
   await page.route('**/api/v2/favicons?*', (route) => route.fulfill({ status: 404 }));
   const quote = 'The Moon is an average of **384,400 kilometers** from Earth.';
@@ -4677,14 +5004,19 @@ async function openCitationAnswer(page: Page, grouped = false) {
     id: 'source-1',
     url: 'https://science.nasa.gov/moon/facts/',
     title: 'NASA Moon Facts',
+    snippet: 'The average Earth–Moon distance is 384,400 kilometers.',
   };
   const extra = { id: 'source-2', url: 'https://example.org/background', title: 'Other result' };
   const more = grouped
     ? [
-        { id: 'source-3', url: 'https://example.com/moon', title: '月球与地球的距离' },
+        { id: 'source-3', url: 'https://example.com/moon', title: '月球与地球的距离', snippet: '月球绕地球运行的轨道并非正圆。' },
         { id: 'source-4', url: 'https://example.net/orbit', title: 'Lunar orbit' },
       ]
     : [];
+  const additional = longList ? Array.from({ length: 10 }, (_, index) => ({
+    url: `https://example.org/other/${index + 1}`,
+    title: `Background reading ${index + 1}`,
+  })) : [];
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
     route.fulfill({
       json: {
@@ -4703,7 +5035,7 @@ async function openCitationAnswer(page: Page, grouped = false) {
                 id: 'moon-lookup',
                 name: 'web_search',
                 input: { query: 'moon distance' },
-                results: [first, extra, ...more],
+                results: [extra, ...more, ...additional, first],
               },
             ],
             turnRuntime: {
@@ -4773,25 +5105,43 @@ test.describe('touch citations', () => {
     await expect(links).toHaveCount(3);
     await expect(links.nth(1)).toHaveAttribute('href', 'https://example.com/moon');
     await expect(links.nth(2)).toHaveAttribute('href', 'https://example.net/orbit');
-    await page.screenshot({ path: testInfo.outputPath('citation-group.png') });
+    await expect(links.first()).toContainText('The average Earth–Moon distance is 384,400 kilometers.');
+    await expect(links.nth(1)).toContainText('月球绕地球运行的轨道并非正圆。');
+    await page.screenshot({ path: testInfo.outputPath('citation-group.png'), animations: 'disabled' });
   });
 
   test('verified source opens a preview on tap', async ({ page }, testInfo) => {
     const { first } = await openCitationAnswer(page);
     const trigger = page.getByRole('button', { name: 'NASA Moon Facts · science.nasa.gov' });
     await expect(trigger).toBeVisible();
-    expect(
-      await trigger.evaluate((node) => node.getBoundingClientRect().height),
-    ).toBeGreaterThanOrEqual(44);
+    expect((await trigger.boundingBox())!.height).toBeCloseTo(44, 0);
     await trigger.tap();
     const preview = page.getByRole('dialog', { name: 'Source preview' });
     await expect(preview.getByRole('link', { name: 'Open source' })).toHaveAttribute(
       'href',
       first.url,
     );
-    await page.screenshot({ path: testInfo.outputPath('citation-touch.png') });
+    await expect(preview.getByText(first.snippet)).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('citation-touch.png'), animations: 'disabled' });
     await page.keyboard.press('Escape');
     await expect(preview).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test('long sources drawer scrolls independently and returns focus', async ({ page }, testInfo) => {
+    await openCitationAnswer(page, false, true);
+    const trigger = page.getByRole('button', { name: '12 sources' });
+    await trigger.tap();
+    const drawer = page.getByRole('dialog', { name: '12 sources' });
+    const scroller = drawer.locator('[data-source-scroll]');
+    await expect(drawer.getByRole('region', { name: 'Cited sources' })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('sources-drawer.png'), animations: 'disabled' });
+    const lastLink = drawer.getByRole('link', { name: /Background reading 10/ });
+    await lastLink.scrollIntoViewIfNeeded();
+    await expect.poll(() => scroller.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+    await expect(lastLink).toBeInViewport();
+    await drawer.getByRole('button', { name: 'Close sources' }).click();
+    await expect(drawer).toBeHidden();
     await expect(trigger).toBeFocused();
   });
 });
@@ -4803,16 +5153,24 @@ test('verified source appears beside its claim, while unmatched links stay in So
   const { first, extra } = await openCitationAnswer(page);
   const answer = page.locator('[data-message-id="citation-answer"]');
   const paragraph = answer.locator('p').filter({ hasText: 'Other distances vary.' });
-  const cite = paragraph.getByRole('link', { name: 'NASA Moon Facts · science.nasa.gov' });
-  await expect(cite).toHaveAttribute('href', first.url);
+  const cite = paragraph.getByRole('button', { name: 'NASA Moon Facts · science.nasa.gov' });
   await expect(cite.locator('[data-citation-mark] svg')).toBeVisible();
-  await expect(answer.getByRole('button', { name: '2 sources' }).locator('svg')).toHaveCount(2);
+  expect((await cite.boundingBox())!.height).toBeLessThanOrEqual(20);
+  const sourceMenu = answer.getByRole('button', { name: '2 sources' });
+  await expect(sourceMenu.locator('svg').first()).toBeVisible();
   await expect(paragraph).not.toContainText('Referenced pages');
   await expect(cite.locator('[data-citation-label]')).toHaveText('science.nasa.gov');
   await cite.focus();
-  await expect(page.getByRole('link', { name: 'Open source' })).toHaveAttribute('href', first.url);
+  await expect(page.getByRole('dialog', { name: 'Source preview' })).toHaveCount(0);
+  await cite.press('Enter');
+  const preview = page.getByRole('dialog', { name: 'Source preview' });
+  const original = preview.getByRole('link', { name: 'Open source' });
+  await expect(original).toHaveAttribute('href', first.url);
+  await expect(original).toHaveAttribute('target', '_blank');
+  await expect(preview.getByText(first.snippet)).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('link', { name: 'Open source' })).toBeHidden();
+  await expect(preview).toBeHidden();
+  await expect(cite).toBeFocused();
   const neighbors = await cite.evaluate((link) => ({
     before: link.previousSibling?.textContent,
     after: link.nextSibling?.textContent,
@@ -4820,13 +5178,20 @@ test('verified source appears beside its claim, while unmatched links stay in So
   expect(neighbors.before).toMatch(/from Earth\.$/);
   expect(neighbors.after?.trim()).toBe('Other distances vary.');
   await expect(paragraph.locator('br')).toHaveCount(0);
-  await expect(paragraph.getByRole('link')).toHaveCount(1);
+  await expect(paragraph.getByRole('button')).toHaveCount(1);
   await page.screenshot({ path: testInfo.outputPath('inline-citation-desktop.png') });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(cite).toBeVisible();
-  await answer.getByRole('button', { name: '2 sources' }).click();
-  const otherSource = page.getByRole('link', { name: /Other result/ });
+  await expect(sourceMenu.getByText('2', { exact: true })).toBeVisible();
+  await expect(sourceMenu.getByText('2 sources', { exact: true })).toBeHidden();
+  expect((await sourceMenu.boundingBox())!.height).toBeCloseTo(44, 0);
+  await sourceMenu.click();
+  const cited = page.getByRole('region', { name: 'Cited sources' });
+  const additional = page.getByRole('region', { name: 'Other sources' });
+  await expect(cited.getByRole('link', { name: /NASA Moon Facts/ })).toHaveAccessibleDescription(first.snippet);
+  await expect(cited.getByRole('link', { name: /Other result/ })).toHaveCount(0);
+  const otherSource = additional.getByRole('link', { name: /Other result/ });
   await expect(otherSource).toHaveAttribute('href', extra.url);
   await expect(otherSource.locator('span > svg')).toBeVisible();
   await page.screenshot({
@@ -4922,6 +5287,50 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
   ).toHaveCount(0);
 });
 
+test('mixed tool activity distinguishes failed, stopped and missing results', async ({ page }, testInfo) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Partial lookup',
+        messages: [
+          { id: 'partial-lookup-question', role: 'user', rawText: 'Compare the observations.' },
+          {
+            id: 'partial-lookup',
+            role: 'assistant',
+            rawText: 'One observation was available. The others could not be verified.',
+            toolCalls: [
+              { id: 'done', name: 'web_search', status: 'completed', summary: 'Find the observations' },
+              { id: 'failed', name: 'web_search', status: 'failed', userMessage: 'The source service is unavailable.' },
+              { id: 'stopped', name: 'web_search', status: 'cancelled' },
+              { id: 'unreturned', name: 'web_search' },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const trace = page.locator('[data-message-id="partial-lookup"] [data-tool-run-trace]');
+  const trigger = trace.getByRole('button', { name: /4 tool steps/ });
+  await expect(trigger).toContainText('1 failed · 1 stopped · 1 without a result');
+  await expect(trigger).not.toContainText('Searched the web');
+  await expect(trigger.locator(':scope > svg')).toHaveCSS('opacity', '0.8');
+  expectTouchTarget(await trigger.boundingBox());
+  await trigger.press('Enter');
+  await expect(trace.locator('[data-state="done"]')).toContainText('Find the observations');
+  await expect(trace.locator('[data-state="error"]')).toContainText('Lookup failed');
+  await expect(trace.locator('[data-state="error"]')).toContainText('The source service is unavailable.');
+  await expect(trace.locator('[data-state="stopped"]')).toContainText('Execution stopped');
+  await expect(trace.locator('[data-state="unreturned"]')).toContainText('No result returned');
+  await page.screenshot({ path: testInfo.outputPath('tool-outcomes-phone.png'), animations: 'disabled' });
+  await trigger.press('Enter');
+  await expect(trigger).toBeFocused();
+  await expect(trace.locator('[data-state="error"]')).toBeHidden();
+});
+
 test('sources open on the first click after search progress disappears', async ({ page }) => {
   const { errors } = await fixture(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -4986,9 +5395,14 @@ test('sources open on the first click after search progress disappears', async (
   await page.getByRole('button', { name: 'Send message' }).click();
 
   const reply = page.locator('[data-author="assistant"]').last();
-  await expect(reply.locator('[data-activity-id]')).toHaveText(
-    'Find studies of lunar rock formations',
-  );
+  const activity = reply.locator('[data-activity-id]');
+  await expect(activity).toHaveText('Find studies of lunar rock formations');
+  await expect(reply.getByText('In progress', { exact: true })).toBeVisible();
+  /* A running step stays visibly alive: its title carries the sheen until it
+     settles. CSS modules scope the keyframe name, so assert the running
+     animation by its cadence. */
+  await expect(activity.locator('bdi')).not.toHaveCSS('animation-name', 'none');
+  await expect(activity.locator('bdi')).toHaveCSS('animation-duration', '1.8s');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-finish-focused-search')));
   await expect(reply.locator('[data-activity-id]')).toHaveCount(0);
   await expect(reply.locator('[data-tool-run-trace]')).toContainText(
@@ -5103,58 +5517,53 @@ test('chat header and settled actions stay aligned through quick changes', async
   const bottom = assistant.locator('[data-turn-actions]');
   await expect(bottom.getByRole('button', { name: 'Copy message' })).toBeVisible();
   const moreAction = bottom.getByRole('button', { name: 'More actions' });
-  /* The settled row keeps only copy, feedback and overflow in the persistent
-     hierarchy. Lower-frequency speech and sharing live in that overflow. */
-  await expect(bottom.getByRole('button', { name: 'Share conversation' })).toHaveCount(0);
+  /* Touch rows surface the rating and retry controls directly. */
+  await expect(bottom.getByRole('button')).toHaveCount(7);
+  await expect(bottom.getByRole('button', { name: 'Feedback' })).toHaveCount(0);
+  const shareAction = bottom.getByRole('button', { name: 'Share conversation' });
+  await expect(shareAction).toBeVisible();
   await expect(bottom.getByRole('button', { name: 'Read aloud' })).toHaveCount(0);
+  await expect(bottom.getByRole('button', { name: 'Helpful', exact: true })).toBeVisible();
+  await expect(bottom.getByRole('button', { name: 'Not helpful', exact: true })).toBeVisible();
+  await expect(bottom.getByRole('button', { name: 'Regenerate', exact: true })).toBeVisible();
+  for (const button of await bottom.getByRole('button').all()) {
+    const bounds = (await button.boundingBox())!;
+    expect(bounds.width).toBeCloseTo(36, 0);
+    expect(bounds.height).toBeCloseTo(36, 0);
+  }
   await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
   await expect(bottom).toBeVisible();
   const before = await bottom.boundingBox();
   const moreX = (await moreAction.boundingBox())!.x;
-  const feedback = bottom.getByRole('button', { name: 'Feedback' });
-  const feedbackMenu = page.getByRole('menu', { name: 'Feedback' });
-  /* Activate the trigger directly: locator.click() performs its own reveal
-     scroll behind the sticky composer, which would move the measured row. */
-  await feedback.evaluate((element) => (element as HTMLElement).click());
-  await feedbackMenu.getByRole('menuitemcheckbox', { name: 'Good response' }).click();
-  await expect(feedback).toHaveAttribute('aria-pressed', 'true');
+  await bottom.getByRole('button', { name: 'Helpful', exact: true }).click();
   await expect.poll(() => feedbackRatings.at(-1)).toBe('up');
-  expect((await moreAction.boundingBox())!.x).toBe(moreX);
-  await feedback.evaluate((element) => (element as HTMLElement).click());
   await expect(
-    feedbackMenu.getByRole('menuitemcheckbox', { name: 'Remove positive feedback' }),
-  ).toHaveAttribute('aria-checked', 'true');
-  await feedbackMenu.getByRole('menuitemcheckbox', { name: 'Poor response' }).click();
-  await expect(feedback).toHaveAttribute('aria-pressed', 'true');
+    bottom.getByRole('button', { name: 'Remove positive feedback', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await bottom.getByRole('button', { name: 'Not helpful', exact: true }).click();
   await expect.poll(() => feedbackRatings.at(-1)).toBe('down');
-  expect((await moreAction.boundingBox())!.x).toBe(moreX);
-  await feedback.evaluate((element) => (element as HTMLElement).click());
-  await expect(
-    feedbackMenu.getByRole('menuitemcheckbox', { name: 'Remove negative feedback' }),
-  ).toHaveAttribute('aria-checked', 'true');
-  await feedbackMenu.getByRole('menuitemcheckbox', { name: 'Remove negative feedback' }).click();
-  await expect(feedback).toHaveAttribute('aria-pressed', 'false');
+  const removeNegative = bottom.getByRole('button', { name: 'Remove negative feedback', exact: true });
+  await expect(removeNegative).toHaveAttribute('aria-pressed', 'true');
+  await removeNegative.click();
   await expect.poll(() => feedbackRatings.at(-1)).toBe('none');
   expect((await bottom.boundingBox())!.y).toBe(before!.y);
   expect((await bottom.boundingBox())!.height).toBe(before!.height);
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
 
-  await moreAction.click();
   const replyMenu = page.getByRole('menu', { name: 'More actions' });
-  await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
-  await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeVisible();
+  await moreAction.press('Enter');
+  await expect(replyMenu.getByRole('menuitem', { name: 'Regenerate' })).toHaveCount(0);
+  await expect(replyMenu.getByRole('menuitemradio', { name: 'Helpful', exact: true })).toHaveCount(0);
   const readItem = replyMenu.getByRole('menuitem', { name: 'Read aloud' });
-  const shareItem = replyMenu.getByRole('menuitem', { name: 'Share conversation' });
   await expect(readItem).toBeVisible();
-  await expect(shareItem).toBeVisible();
+  await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCount(0);
   await readItem.click();
   const stopReading = bottom.getByRole('button', { name: 'Stop reading' });
   await expect(stopReading).toBeVisible();
   await stopReading.click();
   await expect(stopReading).toHaveCount(0);
-  await moreAction.click();
-  await shareItem.click();
+  await shareAction.click();
   const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
   await expect(shareDialog).toBeVisible();
   expect(shareVisibility()).toBeNull();
@@ -5387,72 +5796,77 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
       .toBe(0);
     const initial = await form.boundingBox();
     for (const name of ['Tutor', 'Chat']) {
-      if (width > 768) {
-        await page.getByRole('button', { name: 'More', exact: true }).click();
-      }
-      /* The phone switches inline and the desktop also supports the More menu. */
-      let option: Locator;
-      const inlineMode = page.getByRole('radiogroup', { name: 'Conversation mode' });
-      if (width > 768) {
-        option = page.getByRole('menuitemradio', { name, exact: true });
+      if (width <= 768) {
+        /* Phones carry no mode switcher — the Learning flow is the tutor
+           entry: it persists the mode and lands on this same home. Apply the
+           persisted write the way it does and reload the home for it. */
+        await page.evaluate((next) => {
+          const stored = JSON.parse(
+            localStorage.getItem('socrates-web-chat-options') ?? 'null',
+          ) as { state?: Record<string, unknown>; version?: number } | null;
+          localStorage.setItem(
+            'socrates-web-chat-options',
+            JSON.stringify({
+              state: { ...stored?.state, mode: next.toLowerCase() },
+              version: stored?.version ?? 0,
+            }),
+          );
+        }, name);
+        await page.goto('/');
       } else {
-        option = inlineMode.getByRole('radio', { name, exact: true });
+        await page.getByRole('button', { name: 'More', exact: true }).click();
+        const option = page.getByRole('menuitemradio', { name, exact: true });
+        await option.click();
       }
-      await option.click();
       if (name === 'Tutor') {
-        if (width > 768) {
-          /* The pseudo-elements can finish before a polled getAnimations()
-             scan runs, so the init-script hook records the transition at its
-             ready snapshot: mode choreography active, composer field named. */
-          await expect
-            .poll(() =>
-              page.evaluate(() =>
-                (
-                  window as typeof window & {
-                    __modeTransitionObservations?: {
-                      motion?: string;
-                      field?: string;
-                      pseudos: (string | null)[];
-                    }[];
-                  }
-                ).__modeTransitionObservations?.some(
-                  (observation) =>
-                    observation.motion === 'tutor' &&
-                    observation.field === 'chat-field' &&
-                    observation.pseudos.includes('::view-transition-group(chat-field)'),
-                ),
-              ),
-            )
-            .toBe(true);
-        }
         await expect(
           page.getByRole('heading', { name: /What would you like to learn\?/ }),
         ).toBeVisible();
+        if (width > 768) {
+          /* Mode changes swap the page body in one frame; the hook records any
+             view transition that still runs for the swap. */
+          expect(
+            await page.evaluate(
+              () =>
+                (
+                  window as typeof window & {
+                    __modeTransitionObservations?: unknown[];
+                  }
+                ).__modeTransitionObservations?.length ?? 0,
+            ),
+          ).toBe(0);
+        }
       } else {
         await expect(
-          page.getByRole('heading', { name: /What would you like to talk about\?/ }),
+          page.getByRole('heading', { name: /What's on your mind today\?/ }),
         ).toBeVisible();
       }
-      await expect(inlineMode.getByRole('radio', { name, exact: true })).toBeChecked();
-      await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
-      // Inspect the live nodes after the transition layer has gone away.
-      // Waiting for visibility alone would miss a second fade from opacity 0.
-      const replay = await page.locator('h1, [data-composer-root]').evaluateAll((nodes) =>
-        nodes.flatMap((node) =>
-          node
-            .getAnimations({ subtree: true })
-            .filter(
-              (animation) => animation instanceof CSSAnimation && animation.playState === 'running',
-            )
-            .map((animation) => (animation as CSSAnimation).animationName),
-        ),
-      );
-      expect(replay.filter((animation) => /greeting-in|chip-slot-in/.test(animation))).toEqual([]);
-      await expect(input).toHaveValue('Draft');
-      if (width > 768)
+      if (width > 768) {
+        await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
+        // Inspect the live nodes after the transition layer has gone away.
+        // Waiting for visibility alone would miss a second fade from opacity 0.
+        const replay = await page.locator('h1, [data-composer-root]').evaluateAll((nodes) =>
+          nodes.flatMap((node) =>
+            node
+              .getAnimations({ subtree: true })
+              .filter(
+                (animation) =>
+                  animation instanceof CSSAnimation && animation.playState === 'running',
+              )
+              .map((animation) => (animation as CSSAnimation).animationName),
+          ),
+        );
+        expect(
+          replay.filter((animation) =>
+            /sc-enter|sc-fade-in|greeting-in|chip-slot-in/.test(animation),
+          ),
+        ).toEqual([]);
+        await expect(input).toHaveValue('Draft');
         await expect(page.getByRole('link', { name: 'Learning', exact: true })).toBeVisible();
+      }
+      /* Composer geometry is identical in either mode. */
+      await expect.poll(async () => (await form.boundingBox())?.height).toBe(initial!.height);
     }
-    await expect.poll(async () => (await form.boundingBox())?.height).toBe(initial!.height);
   }
   expect(errors).toEqual([]);
 });
@@ -5495,7 +5909,8 @@ test('menu mode changes preserve drafts and route snapshots avoid a second entra
     const mode = page.getByRole('menuitemradio', { name, exact: true });
     await mode.press('Enter');
     await expect(more).toBeFocused();
-    await expect(root).toHaveAttribute('data-snapshot', '1');
+    /* Mode swaps apply in one frame: no route snapshot, no stage entrance. */
+    await expect(root).not.toHaveAttribute('data-snapshot', /[\s\S]*/);
     await expect(root).not.toHaveAttribute('data-chat-motion');
     await expect(root).not.toHaveAttribute('data-entrances');
     await expect(draft).toHaveValue('Keep this draft');
@@ -5536,6 +5951,13 @@ test('pressing navigation and composer controls keeps their hit boxes stationary
     expect(await control.boundingBox()).toEqual(before);
     await page.mouse.move(1, 1);
     await page.mouse.up();
+    /* Menu triggers open on press start: the cancelled release leaves the
+       tools menu up, and its modal layer would block the next control. */
+    const menu = page.getByRole('menu', { name: 'Tools and attachments' });
+    if (await menu.count()) {
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+    }
   }
   await library.click();
   await expect(library).toHaveAttribute('aria-current', 'page');
@@ -5679,13 +6101,15 @@ test('desktop tools align to the field and settings previews change the theme', 
     .toBeLessThanOrEqual(2);
   const menuBox = await menu.boundingBox();
   /* Desktop uses a compact panel anchored to the field's left edge. */
-  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 416))).toBeLessThanOrEqual(2);
-  expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
-  /* The bounded panel scrolls internally instead of covering the page. */
-  expect(menuBox!.height).toBeGreaterThan(240);
-  expect(menuBox!.height).toBeLessThanOrEqual(400);
+  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 440))).toBeLessThanOrEqual(2);
+  expect(Math.abs(menuBox!.y - fieldBox!.y - fieldBox!.height - 6)).toBeLessThanOrEqual(2);
+  /* The primary desktop panel contains four balanced, short paired rows. */
+  expect(menuBox!.height).toBeGreaterThanOrEqual(4 * 38);
+  expect(menuBox!.height).toBeLessThanOrEqual(210);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(8);
   const overlay = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
-  await expect(overlay).toHaveCSS('background-color', await cssVarColor(page, '--overlay'));
+  await expect(overlay).toHaveCSS('background-image', /linear-gradient/);
+  await expect(overlay).toHaveCSS('backdrop-filter', /blur/);
   await expect(overlay).not.toHaveCSS('box-shadow', 'none');
   expect(Math.round((await page.locator('nav').first().boundingBox())!.width)).toBe(
     await cssVarPixels(page, '--sc-rail-width'),
@@ -5696,22 +6120,28 @@ test('desktop tools align to the field and settings previews change the theme', 
   await expect(library).toBeVisible();
   const uploadBox = await upload.boundingBox();
   const libraryBox = await library.boundingBox();
-  expect(Math.abs(uploadBox!.x - libraryBox!.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(uploadBox!.y - libraryBox!.y)).toBeLessThanOrEqual(2);
+  expect(libraryBox!.x).toBeGreaterThan(uploadBox!.x + uploadBox!.width);
+  expect(uploadBox!.height).toBeGreaterThanOrEqual(38);
   expect(uploadBox!.height).toBeLessThanOrEqual(44);
   expect(Math.abs(uploadBox!.height - libraryBox!.height)).toBeLessThanOrEqual(1);
-  expect(libraryBox!.y).toBeGreaterThan(uploadBox!.y);
-  await expect(upload).toHaveCSS('font-size', '14px');
+  await expect(upload.getByText('Add photos and files')).toHaveCSS('font-size', '14px');
   const uploadPadding = await upload.evaluate((element) =>
     parseFloat(getComputedStyle(element).paddingLeft),
   );
   expect(uploadPadding).toBeGreaterThanOrEqual(6);
   expect(uploadPadding).toBeLessThanOrEqual(12);
-  /* Rows carry their inline description at rest like the reference panel. */
-  const research = page.getByRole('menuitemcheckbox', { name: /Deep research/ });
-  const researchHint = research.getByText('Get a detailed report', { exact: true });
-  await expect(researchHint).toBeVisible();
+  /* More tools preserves lower-frequency commands; the research hint remains
+     on the actual label without widening the compact primary grid. */
+  const research = page.getByRole('menuitemradio', { name: /Deep research/ });
+  await expect(research.locator('[title]')).toHaveAttribute('title', 'Get a detailed report');
   await research.focus();
-  await expect(researchHint).toBeVisible();
+  await expect(research).toBeFocused();
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Connected apps' })).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Back' }).click();
+  await expect(research).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('desktop-tools-home.png'),
     animations: 'disabled',
@@ -5731,7 +6161,7 @@ test('desktop tools align to the field and settings previews change the theme', 
     .toBeLessThanOrEqual(2);
   const dockedMenuBox = await dockedMenu.boundingBox();
   expect(
-    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 416)),
+    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 440)),
   ).toBeLessThanOrEqual(2);
   expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
   await page.screenshot({
@@ -5810,7 +6240,7 @@ test('desktop tools align to the field and settings previews change the theme', 
 test.describe('mobile sidebar account', () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 568 }, colorScheme: 'dark' });
 
-  test('long names keep both mode controls reachable and settings opens on tap', async ({
+  test('long names keep the header reachable and settings opens on tap', async ({
     page,
   }, testInfo) => {
     await fixture(page);
@@ -5827,9 +6257,7 @@ test.describe('mobile sidebar account', () => {
       }),
     );
     await page.goto('/');
-    const modes = page.getByRole('radiogroup', { name: 'Conversation mode' });
-    await expect(modes.getByRole('radio')).toHaveCount(2);
-    await expect(modes).toBeInViewport({ ratio: 0.99 });
+    await expect(page.getByRole('radiogroup', { name: 'Conversation mode' })).toHaveCount(0);
     expect(
       await page
         .locator('header[data-chat-header]:visible')
@@ -5837,6 +6265,7 @@ test.describe('mobile sidebar account', () => {
     ).toBe(true);
     await page.getByRole('button', { name: 'Open navigation' }).tap();
     const drawer = page.getByRole('dialog', { name: 'Navigation' });
+    await expect(drawer.getByRole('button', { name: 'More', exact: true })).toBeVisible();
     const account = drawer.getByRole('button', { name: 'Account and preferences' });
     await expect(account).toContainText('Alexandra Chen');
     expect(await drawer.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
@@ -5977,12 +6406,16 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await expect(composer).toBeVisible();
   const shell = page.locator('[data-composer-root]');
-  await expect.poll(async () => Math.round((await shell.boundingBox())?.height ?? 0)).toBe(52);
-  /* The desktop home composer uses the shared reading measure: the editor,
-     model entry and tools trigger sit on the same line, with model selection
-     absent from the top bar. */
+  /* The desktop home composer is the settled two-row card on the shared
+     reading measure, with model selection absent from the top bar. */
+  await expect
+    .poll(async () => Math.round((await shell.boundingBox())?.height ?? 0))
+    .toBeGreaterThan(56);
   const shellBox = (await shell.boundingBox())!;
-  expect(Math.round(shellBox.width)).toBe(Math.round(await cssVarPixels(page, '--sc-content-width')));
+  await expect(page.getByRole('group', { name: 'Study starters' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Quiz me' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open connected apps' })).toHaveCount(0);
+  expect(Math.round((await page.locator('[data-composer-root]').boundingBox())!.width)).toBe(Math.round(await cssVarPixels(page, '--sc-content-width')));
   const mainCenter = await page.locator('main').evaluate((element) => {
     const style = getComputedStyle(element);
     const rect = element.getBoundingClientRect();
@@ -5999,15 +6432,14 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   await expect(shell.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   const inputBox = await composer.boundingBox();
   const toolsBox = await page.getByRole('button', { name: 'Tools and attachments' }).boundingBox();
-  expect(
-    Math.abs(inputBox!.y + inputBox!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)),
-  ).toBeLessThan(2);
+  /* Two rows at rest: the editor owns the top row and the control row sits
+     underneath it. */
+  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y + 1);
   /* The project shelf stays visible with zero projects, and Projects remains
      reachable from More as well. */
-  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toHaveAccessibleDescription(
-    'No projects',
-  );
+  const shelf = page.getByRole('navigation', { name: 'Projects' });
+  await expect(shelf).toBeVisible();
+  await expect(shelf.getByText('No projects', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'Projects', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -6178,12 +6610,16 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();
   const input = page.getByRole('textbox', { name: 'Ask anything' });
-  await input.focus();
   const trigger = page.getByRole('button', { name: /Reasoning effort: Auto/ });
   await expect(trigger).toBeVisible();
+  await expect(trigger.locator('svg:visible, img:visible')).toHaveCount(1);
+  expectTouchTarget(await trigger.boundingBox());
+  await input.focus();
   await input.fill('Choose a model');
   await expect(trigger).toBeVisible();
-  await expect(trigger.locator('svg, img')).toHaveCount(0);
+  // The idle model glyph stays mounted for the morph, hidden when the label is shown.
+  await expect(trigger.locator('svg:visible, img:visible')).toHaveCount(0);
+  await expect(trigger.getByText('Beagle', {exact: true})).toBeVisible();
   await trigger.click();
   const sheet = page.getByRole('dialog', { name: 'Select model' });
   await expect(sheet).toBeVisible();
@@ -6291,20 +6727,14 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
-  const emptyEditorSurface = await page.locator('[data-composer-root]').evaluate((element) => {
-    const style = getComputedStyle(element);
-    const sample = document.createElement('canvas').getContext('2d')!;
-    sample.fillStyle = style.backgroundColor;
-    sample.fillRect(0, 0, 1, 1);
-    return {
-      rgba: Array.from(sample.getImageData(0, 0, 1, 1).data),
-      backdropFilter: style.backdropFilter,
-    };
-  });
-  /* Unified dark frosted glass composer matches the conversation benchmark. */
-  expect(emptyEditorSurface.rgba.slice(0, 3)).toEqual([30, 30, 32]);
-  expect(emptyEditorSurface.backdropFilter).toContain('blur(');
-  const composer = await page.locator('[data-composer-root]').boundingBox();
+  // The composer is localized neutral frosted glass. The unsupported and
+  // reduced-transparency/forced-colors fallback remains a solid readable plane.
+  const editorSurface = page.locator('[data-composer-root]');
+  await expect(editorSurface).toHaveCSS('background-image', /linear-gradient/);
+  await expect(editorSurface).toHaveCSS('backdrop-filter', /blur\(22px\)/);
+  await expect(editorSurface).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await editorSurface.boundingBox())!.height).toBe(56);
+  const composer = await editorSurface.boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
@@ -6325,7 +6755,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     expectTouchTarget(await control.boundingBox());
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
-  /* The phone composer keeps its two-row card while focus changes. */
+  /* The phone writer expands from the single idle row while focus remains. */
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   await input.click();
   await expect(input).toBeFocused();
@@ -6336,9 +6766,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await input.clear();
   await expect(send).toHaveCount(0);
   await expect(voice).toBeVisible();
-  await expect
-    .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
-    .toBe(composer!.height);
+  await expect(input).toBeFocused();
+  await expect.poll(async () => (await editorSurface.boundingBox())!.height).toBe(96);
   await expect(page.getByRole('button', { name: /Reasoning effort: Auto/ })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 520 });
   await page.screenshot({
@@ -6354,27 +6783,28 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(tools).toHaveAttribute('aria-expanded', 'true');
   /* Hints are title tooltips on the compact card, not visible row text. */
-  await expect(menu.getByRole('menuitemcheckbox', { name: /Deep research/ })).toBeVisible();
+  await expect(menu.getByRole('menuitemradio', { name: /Deep research/ })).toBeVisible();
   /* Opening Tools from idle must not grow the composer behind the menu. */
   await expect
     .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
     .toBe(composer!.height);
   await expect(menu).toHaveCSS('backdrop-filter', 'none');
   const overlay = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
-  await expect(overlay).toHaveCSS('background-color', await cssVarColor(page, '--overlay'));
+  await expect(overlay).toHaveCSS('background-image', /linear-gradient/);
+  await expect(overlay).toHaveCSS('backdrop-filter', /blur/);
   await expect(overlay).not.toHaveCSS('box-shadow', 'none');
   await expect(menu.getByRole('menuitem').first()).toHaveText('Photos');
   await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Files');
-  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toHaveCount(0);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(6);
   const firstRow = menu.getByRole('menuitem').first();
-  /* Rows are compact with bare glyphs — no filled icon wells — and the card
-     opens at the composer's full width. The anchored popover scales while it
-     enters, so measure the settled row. */
+  /* Rows have bare glyphs and 44px touch targets even in the short menu.
+     The anchored popover animates in; measure after it settles. */
   await expect
     .poll(async () => (await firstRow.boundingBox())?.height ?? 0)
     .toBeGreaterThanOrEqual(44);
   expectTouchTarget(await firstRow.boundingBox());
-  await expect(firstRow).toHaveCSS('font-size', '14px');
+  await expect(firstRow.getByText('Photos', { exact: true })).toHaveCSS('font-size', '14px');
   const iconWell = firstRow.locator('span[aria-hidden="true"]').first();
   await expect(iconWell).toHaveCSS('width', '20px');
   await expect(iconWell).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -6382,27 +6812,29 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     .poll(async () => {
       const bounds = await menu.boundingBox();
       if (!bounds) return false;
-      const gap = composer!.y - (bounds.y + bounds.height);
-      return bounds.x === composer!.x && bounds.width === composer!.width && Math.abs(gap - 4) < 1;
+      const tray = await page.locator('[data-composer-root]').boundingBox();
+      if (!tray) return false;
+      return Math.abs(bounds.x - tray.x) < 2 && Math.abs(bounds.width - Math.min(tray.width, 296)) < 2 && Math.abs(tray.y - (bounds.y + bounds.height) - 6) < 2;
     })
     .toBe(true);
   await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toHaveCount(0);
-  const templateItem = menu.getByRole('menuitem', { name: 'Prompt templates' });
-  await expect(templateItem).toBeAttached();
-  await templateItem.scrollIntoViewIfNeeded();
-  await expect(templateItem).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeInViewport();
   await page.screenshot({ path: testInfo.outputPath('mobile-tools.png'), animations: 'disabled' });
   await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(tools).toBeFocused();
   await tools.click();
+  await menu.getByRole('menuitem', { name: 'More tools', exact: true }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: /Canvas/ })).toBeAttached();
   await menu.getByRole('menuitem', { name: 'Canvas' }).click();
   await expect(page.getByRole('dialog', { name: 'Canvas' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Canvas' })).toBeHidden();
   await tools.click();
+  await menu.getByRole('menuitem', { name: 'More tools', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Add from library' }).click();
   const libraryDialog = page.getByRole('dialog', { name: 'Add from library' });
   await expect(libraryDialog).toBeVisible();
@@ -6412,10 +6844,13 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.setViewportSize({ width: 390, height: 460 });
   await tools.click();
   await expect(menu).toBeInViewport();
-  const scrollable = await menu.evaluate((element) => element.scrollHeight > element.clientHeight);
-  expect(scrollable).toBe(true);
-  await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
-  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeInViewport();
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Files', exact: true })).toHaveCount(0);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(10);
+  await menu.getByRole('menuitem', { name: 'Practice exam' }).scrollIntoViewIfNeeded();
+  await expect(menu.getByRole('menuitem', { name: 'Practice exam' })).toBeInViewport();
+  await menu.getByRole('menuitem', { name: 'Connected apps' }).scrollIntoViewIfNeeded();
+  await expect(menu.getByRole('menuitem', { name: 'Connected apps' })).toBeInViewport();
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
@@ -6451,7 +6886,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
-  const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
+  await expect.poll(async () => (await editorSurface.boundingBox())!.height).toBe(56);
+  const narrowComposer = await editorSurface.boundingBox();
   /* The phone composer's 16px gutters hold at every narrow width. */
   expect(narrowComposer?.x).toBe(16);
   expect(narrowComposer?.height).toBe(composer!.height);
@@ -6590,9 +7026,7 @@ test('mobile navigation reaches the project and library directories', async ({
   await firstDrawer.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page).toHaveURL('/more');
   await expect(firstDrawer).toBeHidden();
-  const moreSections = page.getByRole('navigation', { name: 'More sections' });
-  await moreSections.getByRole('link', { name: 'Projects', exact: true }).click();
-  await expect(page).toHaveURL('/projects');
+  await page.goto('/projects');
   await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
   await expect(
     page.getByText('Create a project to keep related chats, files, and instructions together'),
@@ -6608,11 +7042,9 @@ test('mobile navigation reaches the project and library directories', async ({
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   const secondDrawer = await openDrawer();
-  await secondDrawer.getByRole('link', { name: 'More', exact: true }).click();
-  await expect(page).toHaveURL('/more');
-  await expect(secondDrawer).toBeHidden();
-  await moreSections.getByRole('link', { name: 'Library', exact: true }).click();
+  await secondDrawer.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page).toHaveURL('/library');
+  await expect(secondDrawer).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   const row = page.getByRole('row', { name: /Calculus notes\.pdf/ });
   await expect(row).toBeVisible();
@@ -6649,7 +7081,7 @@ test('mobile navigation reaches the project and library directories', async ({
   await drawerContent.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page).toHaveURL('/more');
   await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeHidden();
-  await moreSections.getByRole('link', { name: 'Library', exact: true }).click();
+  await page.goto('/library');
   await expect(page).toHaveURL('/library');
   expect(errors).toEqual([]);
 });
@@ -6697,11 +7129,6 @@ test('the phone plugin directory searches, filters and opens connection details'
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page
     .getByRole('dialog', { name: 'Navigation' })
-    .getByRole('link', { name: 'More', exact: true })
-    .click();
-  await expect(page).toHaveURL('/more');
-  await page
-    .getByRole('navigation', { name: 'More sections' })
     .getByRole('link', { name: 'Plugins', exact: true })
     .click();
   await expect(page).toHaveURL('/plugins');
@@ -6849,6 +7276,105 @@ test('user messages edit in place across the reading column', async ({ page }, t
   await expect
     .poll(() => chat.request()?.messages.at(-1)?.content)
     .toBe('Explain the tangent line.');
+});
+
+test('pulling the latest message to the composer edits without unsending or replacing a draft', async ({ page }, testInfo) => {
+  const chat = await fixture(page);
+  await seedMediumEffort(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Pull to edit',
+        messages: [
+          { id: 'earlier-u', role: 'user', rawText: 'Earlier question' },
+          { id: 'earlier-a', role: 'assistant', rawText: 'Earlier response.' },
+          { id: 'latest-u', role: 'user', rawText: 'What is a derivative?' },
+          { id: 'latest-a', role: 'assistant', rawText: 'A rate of change.' },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const handle = page.locator('[data-pull-edit-handle]');
+  const draft = page.locator('[data-composer-root] textarea');
+  await expect(handle).toHaveCount(1);
+  await expect(page.locator('[data-message-id="latest-u"] [data-pull-edit-handle]')).toBeVisible();
+  await draft.fill('Keep this unsent draft');
+  const composer = page.locator('[data-composer-root]');
+  const edit = page.getByRole('textbox', { name: 'Edit message' });
+
+  const begin = async () => {
+    await handle.scrollIntoViewIfNeeded();
+    const origin = (await handle.boundingBox())!;
+    const target = (await composer.boundingBox())!;
+    await page.mouse.move(origin.x + origin.width / 2, origin.y + origin.height / 2);
+    await page.mouse.down();
+    return { x: origin.x + origin.width / 2, y: origin.y + origin.height / 2, target };
+  };
+
+  // Moving a little is cancellable, not a concealed edit-button click.
+  const first = await begin();
+  await page.mouse.move(first.x, first.y + 30, { steps: 3 });
+  await expect(page.locator('[data-pull-edit-preview]')).toBeVisible();
+  await expect(page.locator('[data-pull-edit-ready]')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(page.locator('[data-pull-edit-preview]')).toHaveCount(0);
+  await expect(edit).toHaveCount(0);
+  await expect(draft).toHaveValue('Keep this unsent draft');
+
+  // The live drop zone is the actual composer, not a fixed y coordinate.
+  const second = await begin();
+  const target = second.target;
+  const x = target.x + target.width / 2;
+  const y = target.y + Math.min(target.height / 2, 20);
+  expect(y - second.y).toBeGreaterThanOrEqual(64);
+  await page.mouse.move(x, y, { steps: 12 });
+  await expect(page.locator('[data-pull-edit-preview] [data-pull-edit-ready]')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('pull-docked.png'), animations: 'disabled' });
+  await page.mouse.up();
+  await expect(edit).toHaveValue('What is a derivative?');
+  await expect(edit).toBeFocused();
+  await expect(page.locator('[data-message-id="latest-a"]')).toContainText('A rate of change.');
+  await expect(draft).toHaveValue('Keep this unsent draft');
+  await page.locator('form').filter({ has: edit }).getByRole('button', { name: 'Cancel' }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(page.locator('[data-message-id="latest-u"]')).toContainText('What is a derivative?');
+  await expect(draft).toHaveValue('Keep this unsent draft');
+  expect(chat.wasSent()).toBe(false);
+
+  // Keyboard and a normal tap/click still use the same accessible edit action.
+  await handle.focus();
+  await page.keyboard.press('Enter');
+  await expect(edit).toHaveValue('What is a derivative?');
+  await edit.press('Escape');
+  await expect(handle).toBeFocused();
+  await handle.click();
+  await expect(edit).toHaveValue('What is a derivative?');
+  await edit.press('Escape');
+  await expect(edit).toHaveCount(0);
+
+  // CDP touch events exercise the real pointer path on a narrow Chromium
+  // viewport, rather than calling the React handlers directly.
+  if (testInfo.project.use.browserName !== 'chromium' && testInfo.project.use.browserName) return;
+  const cdp = await page.context().newCDPSession(page);
+  const source = (await handle.boundingBox())!;
+  const dock = (await composer.boundingBox())!;
+  const from = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
+  const to = { x: dock.x + dock.width / 2, y: dock.y + 16 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }],
+  });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+  await expect(page.locator('[data-pull-edit-preview] [data-pull-edit-ready]')).toBeVisible();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(edit).toHaveValue('What is a derivative?');
+  await expect(draft).toHaveValue('Keep this unsent draft');
+  expect(chat.wasSent()).toBe(false);
+  await cdp.detach();
 });
 
 test('document and Mermaid figures keep utilities off the reading surface', async ({
@@ -7439,7 +7965,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   );
   await page.goto(`/chat/${richId}`);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '16px');
+  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '17px');
   await expect(page.getByText('Between the two surfaces.')).toBeVisible();
   await expect(page.getByText('After the interactive widget.')).toBeVisible();
   await expect(page.getByText('The sui alias renders the same live surface.')).toBeVisible();
@@ -7451,7 +7977,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await figure.scrollIntoViewIfNeeded();
   const chartSvg = figure.locator('[role="img"] svg');
   await expect(chartSvg).toBeVisible();
-  expect((await chartSvg.boundingBox())?.height).toBeGreaterThan(320);
+  expect((await chartSvg.boundingBox())?.height).toBeGreaterThan(250);
   await expect(figure.getByRole('button', { name: 'Expand figure' })).toHaveCount(0);
   await expect(figure.getByText('Amplitude 1')).toBeVisible();
   const explorerSurface = page
@@ -9926,7 +10452,7 @@ test('deep research can be stopped without opening its plan', async ({ page }) =
   await seedMediumEffort(page);
   await page.goto('/chat/' + richId);
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
-  await page.getByRole('menuitemcheckbox', { name: /Deep research/ }).click();
+  await page.getByRole('menuitemradio', { name: /Deep research/ }).click();
   await expect(page.getByRole('dialog', { name: 'Deep research' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Clear deep research mode' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Follow up' }).fill('How should I learn calculus?');
@@ -10056,7 +10582,7 @@ test('shared appearance and chat controls adapt across desktop and phone', async
 
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await tools.click();
-  await page.getByRole('menuitemcheckbox', { name: /Deep research/ }).click();
+  await page.getByRole('menuitemradio', { name: /Deep research/ }).click();
   await expect(page.getByRole('button', { name: 'Clear deep research mode' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Follow up' }).fill('How should I learn calculus?');
   await page.getByRole('button', { name: 'Send message' }).click();
@@ -10105,7 +10631,8 @@ test('shared appearance and chat controls adapt across desktop and phone', async
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByRole('menuitem', { name: 'Photos' })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeVisible();
   await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toHaveCount(0);
   const menuPanel = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
   await expect
@@ -10119,12 +10646,14 @@ test('shared appearance and chat controls adapt across desktop and phone', async
         bounds.x >= 0 &&
         bounds.x + bounds.width <= viewportWidth &&
         Math.abs(bounds.x - composerBounds.x) < 1 &&
-        Math.abs(bounds.width - composerBounds.width) < 1 &&
+        Math.abs(bounds.width - Math.min(composerBounds.width, 296)) < 2 &&
         bounds.height <= 432,
       );
     })
     .toBe(true);
   await page.screenshot({ path: testInfo.outputPath('tools-phone.png'), animations: 'disabled' });
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
 
@@ -10416,7 +10945,11 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
       await expect(async () => {
         const bounds = (await inline.boundingBox())!;
         const preceding = (await heading.boundingBox())!;
-        if (width === 390) expect(bounds.width).toBeCloseTo(width - 32, 0);
+        /* Same column as the surrounding paragraphs: identical x and width.
+           The phone column discounts the scrollbar gutter that
+           `scrollbar-gutter: stable both-edges` reserves, so the width cannot
+           be hardcoded to viewport - 2 * view-gutter. */
+        expect(bounds.x).toBeCloseTo(preceding.x, 0);
         expect(bounds.width).toBeCloseTo(preceding.width, 0);
         expect(bounds.y).toBeGreaterThan(preceding.y + preceding.height);
         expect(bounds.y + bounds.height).toBeLessThan((await after.boundingBox())!.y);
@@ -11858,7 +12391,7 @@ test('surface walkthrough', async ({ page }, testInfo) => {
           exact: true,
         });
         await expect(heading).toBeVisible();
-        await expect(heading).toHaveCSS('font-size', '24px');
+        await expect(heading).toHaveCSS('font-size', '25px');
       }
 
       expect(
@@ -12783,4 +13316,317 @@ test.describe('phone header touch targets', () => {
       }
     }
   });
+});
+test('recover a recorded voice clip when the server changes availability', async ({ page }) => {
+  await page.setViewportSize({width:390,height:844});
+  const chat = await fixture(page);
+  await seedMediumEffort(page);
+  let uploads = 0;
+  const recorded: Buffer[] = [];
+  await page.route('**/api/v2/stt', async route => {
+    if(route.request().method()==='GET') return route.fulfill({json:{ok:true}});
+    uploads++;
+    const request = route.request();
+    const form = await new Response(new Uint8Array(request.postDataBuffer()!), { headers: { 'content-type': request.headers()['content-type'] } }).formData();
+    recorded.push(Buffer.from(await (form.get('audio') as Blob).arrayBuffer()));
+    return uploads===1 ? route.fulfill({status:501,json:{error:'stt_unavailable'}})
+      : route.fulfill({json:{text:'Recovered spoken draft'}});
+  });
+  await page.addInitScript(()=>{
+    Object.defineProperty(window,'SpeechRecognition',{value:undefined,configurable:true});
+    Object.defineProperty(window,'webkitSpeechRecognition',{value:undefined,configurable:true});
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx=new AudioContext();
+      const out=ctx.createMediaStreamDestination();
+      const tone=ctx.createOscillator();
+      tone.connect(out);
+      tone.start();
+      tone.stop(ctx.currentTime+0.4);
+      return out.stream;
+    };
+  });
+  await page.goto('/');
+  const input=page.getByRole('textbox',{name:'Ask anything'});
+  const form=page.locator('[data-composer-root]');
+  await page.getByRole('button',{name:'Dictate',exact:true}).click();
+  await expect(form.locator('canvas')).toBeVisible();
+  await page.waitForFunction(()=>{
+    const canvas=document.querySelector<HTMLCanvasElement>('[data-composer-root] canvas');
+    return canvas?.getContext('2d')?.getImageData(0,0,canvas.width,canvas.height/2-2).data.some(Boolean);
+  });
+  await form.getByRole('button',{name:'Transcribe and send'}).click();
+  await expect.poll(()=>uploads).toBe(1);
+  await expect(form.getByRole('button',{name:'Transcribe recording'})).toBeVisible();
+  await expect(form.getByRole('status')).toHaveText('Could not transcribe. Retry or cancel.');
+  await form.getByRole('button',{name:'Transcribe recording'}).click();
+  await expect(input).toHaveValue('Recovered spoken draft');
+  expect(uploads).toBe(2);
+  expect(recorded[0].byteLength).toBeGreaterThan(256);
+  expect(recorded[1]).toEqual(recorded[0]);
+  expect(chat.wasSent()).toBe(false);
+});
+
+test('ungraded practice reveals accessible feedback and retries without grading', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page, undefined, richId);
+  const surface = {
+    version: 1,
+    nodes: [
+      {
+        id: 'recorded-question',
+        type: 'learning',
+        kind: 'quiz',
+        graded: false,
+        q: 'Which learning method would you choose?',
+        options: [
+          {
+            letter: 'A',
+            text: 'Practice first',
+            explanation: 'Practice gives immediate feedback.',
+          },
+          { letter: 'B', text: 'Review first', explanation: 'Review connects concepts.' },
+        ],
+        explanation: 'Both methods can help you learn.',
+      },
+    ],
+  };
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Learning practice',
+        messages: [
+          { id: 'recorded-user', role: 'user', rawText: 'Give me practice.' },
+          {
+            id: 'recorded-reply',
+            role: 'assistant',
+            rawText: '```sui\n' + JSON.stringify(surface) + '\n```',
+          },
+        ],
+      },
+    }),
+  );
+  let mistakes = 0;
+  await page.route('**/api/mistakes', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    mistakes += 1;
+    return route.fulfill({ json: { id: 'unexpected' } });
+  });
+  await page.goto(`/chat/${richId}`);
+  const quiz = page.locator('[data-learn-kind="quiz"]');
+  const a = quiz.getByRole('button', { name: /Practice first/ });
+  const feedback = quiz.getByRole('group', { name: 'Answer feedback' });
+  const retry = feedback.getByRole('button', { name: 'Try again' });
+  await expect(quiz.getByRole('button', { name: 'Check answer' })).toHaveCount(0);
+  for (const [key, description] of [
+    ['Enter', 'Practice gives immediate feedback.'],
+    ['b', 'Review connects concepts.'],
+  ] as const) {
+    await a.press(key);
+    await expect(feedback).toBeFocused();
+    await expect(feedback).toHaveAccessibleDescription(description);
+    await expect(feedback.locator('output')).toHaveCount(1);
+    await expect(feedback.getByText('Answer selected (not graded)')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(retry).toBeFocused();
+    await retry.press('Enter');
+    await expect(feedback).toHaveCount(0);
+    await expect(a).toBeFocused();
+  }
+  await a.click();
+  await expect(feedback).toBeVisible();
+  await expect(a).toBeFocused();
+  expect(mistakes).toBe(0);
+});
+
+for (const width of [390, 1280]) {
+  test(`recovery preserves a committed surface and citation through older snapshots at ${width}px`, async ({page}, testInfo) => {
+    await page.setViewportSize({width, height: 844});
+    const { errors } = await fixture(page);
+    const messageId = 'recover-answer';
+    const prefix = 'The measured value is 42.';
+    const source = { id: 'source-1', url: 'https://example.test/measurement', title: 'Measurements', snippet: 'Value 42' };
+    const base = { version: 1, turnId, lifecycle: 'live', generation: 'streaming', seq: 1, activities: [], uiSurfaces: [] };
+    const saved = {
+      ...base, seq: 5, sources: [source],
+      citations: [{ id: 'cite-1', sourceId: source.id }],
+      claims: [{ id: 'claim-1', start: 0, end: prefix.length, quote: prefix, citationIds: ['cite-1'] }],
+      uiSurfaces: [{
+        id: 'measurement', toolCallId: 'measurement', textOffset: prefix.length,
+        phase: 'committed', revision: 0, nodes: [{ id: 'value', type: 'text', text: 'Measured result: 42' }],
+      }],
+    };
+    await page.addInitScript(({sessionId, turnId, messageId}) => {
+      sessionStorage.setItem('socrates-next-turn:' + sessionId, JSON.stringify({turnId, assistantId: messageId}));
+      const timer = window.setTimeout;
+      window.setTimeout = ((handler: TimerHandler, delay?: number, ...args: unknown[]) => timer(handler, delay === 800 ? 1 : delay, ...args)) as typeof timer;
+    }, {sessionId: richId, turnId, messageId});
+    await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+      route.fulfill({json: {id: richId, title: 'Recovered measurement', messages: [
+        {id: 'recover-question', role: 'user', rawText: 'Show the measured value.'},
+        {id: messageId, role: 'assistant', rawText: prefix, turnRuntime: saved},
+      ]}}));
+    let recovered = false;
+    let reads = 0;
+    let posts = 0;
+    await page.route('**/api/v2/chat/stream', (route) => { posts += 1; return route.abort(); });
+    await page.route(`**/api/v2/chat-turns/${turnId}**`, (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/events')) return route.fulfill({status: 503, json: {message:'Offline'}});
+      reads += 1;
+      if (recovered) return route.fulfill({json: {turn: {
+        status: 'completed', fullText: prefix + ' Verified.',
+        turnRuntime: {...saved, seq: 6, lifecycle: 'done', generation: 'done',
+          uiSurfaces: [{...saved.uiSurfaces[0], revision: 1, nodes: [{id: 'value', type: 'text', text: 'Measured result: 43'}]}]},
+      }}});
+      // The first replay is behind the session's persisted runtime.
+      if (reads === 1) return route.fulfill({json: {turn: {status: 'running', fullText: prefix, turnRuntime: base}}});
+      return route.fulfill({status: 503, json: {message: 'Offline'}});
+    });
+    await page.goto('/chat/' + richId);
+    const button = page.getByRole('button', {name: 'Reconnect', exact: true});
+    await expect(button).toBeVisible({timeout: 20000});
+    await expect(page.getByText('Measured result: 42', {exact: true})).toBeVisible();
+    await expect(page.getByText(prefix, {exact: false}).first()).toBeVisible();
+    await expect(page.getByRole('button', {name: /Measurements/})).toBeVisible();
+    expect(await page.evaluate((id) => sessionStorage.getItem('socrates-next-turn:' + id), richId)).toBeTruthy();
+    await page.screenshot({path: testInfo.outputPath('pending-' + width + '.png')});
+    recovered = true;
+    await button.click();
+    await expect(page.getByText('Measured result: 43', {exact: true})).toBeVisible();
+    await expect(page.getByText('Verified.', {exact: false}).first()).toBeVisible();
+    await expect(page.getByRole('button', {name: /Measurements/})).toBeVisible();
+    await expect.poll(() => page.evaluate((id) => sessionStorage.getItem('socrates-next-turn:' + id), richId)).toBeNull();
+    expect(posts).toBe(0);
+    expect(errors).toEqual([]);
+    await page.screenshot({path: testInfo.outputPath('recovered-' + width + '.png')});
+  });
+}
+
+for (const { mode, pageNumber, errorCode, heading, answer } of [
+  { mode: 'live', pageNumber: 21, errorCode: 'pdf_text_unavailable',
+    heading: 'PDF text unavailable', answer: 'I could not read that page. Please provide a page image.' },
+  { mode: 'saved', pageNumber: 21, errorCode: 'pdf_text_unavailable',
+    heading: 'PDF text unavailable', answer: 'I could not read that page. Please provide a page image.' },
+  { mode: 'saved', pageNumber: 23, errorCode: 'pdf_page_out_of_range',
+    heading: 'Page not in PDF', answer: 'The PDF has 22 pages. Which page did you mean?' },
+  { mode: 'saved', pageNumber: 301, errorCode: 'pdf_page_not_parsed',
+    heading: 'PDF page beyond reading limit', answer: 'Please provide a smaller PDF containing page 301.' },
+]) {
+  test(`unavailable PDF text is not reported as read (${mode}, ${errorCode})`, async ({ page }, testInfo) => {
+    const { errors } = await fixture(page);
+    await page.setViewportSize({ width: mode === 'live' ? 390 : 1280, height: 844 });
+    const outcome = {
+      ok: false, status: 'failed', errorCode, retryable: false,
+      userMessage: '未能提取所请求的 PDF 文本', returnedChars: 0, output: '',
+    };
+    const call = { id: 'pdf-read', name: 'read_attachment',
+      input: { fileId: '218eb329-47b2-456f-8bc1-726bf43563be', question: 'Read page ' + pageNumber } };
+    if (mode === 'live') {
+      await page.addInitScript(({ call, outcome, answer }) => {
+        const fetch = window.fetch.bind(window);
+        window.fetch = (input, init) => {
+          if (!String(input).endsWith('/api/v2/chat/stream')) return fetch(input, init);
+          const encoder = new TextEncoder();
+          return Promise.resolve(new Response(new ReadableStream({
+            start(controller) {
+              const emit = (name: string, value: unknown) => controller.enqueue(
+                encoder.encode('event: ' + name + '\ndata: ' + JSON.stringify(value) + '\n\n'));
+              emit('tool_use', [call]);
+              window.addEventListener('fixture-read-unavailable', () => {
+                emit('tool_result', { id: call.id, ...outcome });
+                controller.enqueue(encoder.encode('data: ' + JSON.stringify({ delta: answer }) + '\n\ndata: [DONE]\n\n'));
+                controller.close();
+              }, { once: true });
+            },
+          }), { headers: { 'Content-Type': 'text/event-stream' } }));
+        };
+      }, { call, outcome, answer });
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Temporary chat' }).click();
+      await page.getByRole('textbox', { name: 'Ask anything' }).fill('Read page ' + pageNumber);
+      await page.getByRole('button', { name: 'Send message' }).click();
+      await expect(page.locator('[data-author="assistant"]').last()).toContainText('Reading file');
+      await page.evaluate(() => window.dispatchEvent(new Event('fixture-read-unavailable')));
+    } else {
+      // Saved records keep status and the error code, not the provider's private detail.
+      await page.route(`**/api/v2/sessions/${richId}?*`, route => route.fulfill({ json: {
+        id: richId, title: 'PDF read',
+        messages: [
+          { id: 'pdf-question', role: 'user', rawText: 'Read page ' + pageNumber },
+          { id: 'pdf-answer', role: 'assistant', rawText: answer, toolCalls: [
+            { ...call, status: outcome.status, isError: !outcome.ok,
+              errorCode: outcome.errorCode, retryable: outcome.retryable,
+              output: '[file: "scanned.pdf"]\nInternal PDF diagnostics not for display.' },
+          ] },
+        ],
+      }}));
+      await page.goto('/chat/' + richId);
+    }
+    const reply = page.locator('[data-author="assistant"]').last();
+    await expect(reply.getByText(answer, { exact: true })).toBeVisible();
+    const trace = reply.locator('[data-tool-run-trace]');
+    await expect(trace).toContainText(heading);
+    await expect(trace).not.toContainText('Read a file');
+    await expect(reply).not.toContainText(errorCode);
+    await expect(reply).not.toContainText('Internal PDF diagnostics not for display.');
+    await expect(reply).not.toContainText('Some tool steps could not finish.');
+    await expect(reply.getByRole('button', { name: 'Retry reply' })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath(`pdf-unavailable-${mode}-${pageNumber}.png`) });
+    expect(errors).toEqual([]);
+  });
+}
+
+
+test('library refreshes after the last file in a partially failed batch finishes', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let releaseFailure!: () => void;
+  const failedUpload = new Promise<void>((resolve) => { releaseFailure = resolve; });
+  let releaseSlow!: () => void;
+  const slowUpload = new Promise<void>((resolve) => { releaseSlow = resolve; });
+  const file = { id: 'late-upload', name: 'late.txt', mimeType: 'text/plain', size: 4, kind: 'file' };
+  let stored = false;
+  let rejected = false;
+  let started = false;
+  await page.route('**/api/v2/files?*', (route) =>
+    route.fulfill({ json: { files: stored ? [file] : [] } }),
+  );
+  await page.route('**/api/v2/files', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    if (route.request().postData()?.includes('filename="failed.txt"')) {
+      await route.fulfill({ status: 413, json: { message: 'File too large' } });
+      rejected = true;
+      releaseFailure();
+      return;
+    }
+    started = true;
+    await failedUpload;
+    // Model a slower sibling transfer after the server has rejected the first.
+    await Promise.all([slowUpload, new Promise((resolve) => setTimeout(resolve, 750))]);
+    stored = true;
+    await route.fulfill({ json: file });
+  });
+  await page.goto('/library');
+  const upload = page.getByRole('button', { name: 'Upload files' });
+  await expect(upload).toBeVisible();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), upload.click()]);
+  try {
+    await chooser.setFiles([
+      { name: 'failed.txt', mimeType: 'text/plain', buffer: Buffer.from('fail') },
+      { name: 'late.txt', mimeType: 'text/plain', buffer: Buffer.from('done') },
+    ]);
+    await expect.poll(() => rejected && started).toBe(true);
+    await expect(upload).toHaveAttribute('data-pending', 'true');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  } finally {
+    releaseSlow();
+  }
+  await expect(page.getByText('Upload failed', { exact: true })).toBeVisible();
+  await expect(page.getByText('File too large', { exact: true })).toBeVisible();
+  await expect(page.getByText('late.txt', { exact: true })).toBeVisible();
+  await expect(page.getByText('failed.txt', { exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   canRetryCorrectedCodeExecution,
+  canRetryIdenticalToolCall,
+  isTransientPageFetchFailure,
   normalizeToolResultRetryability,
 } from '../src/routes/chat/pipeline/toolResultPolicy.js';
 
@@ -51,10 +53,25 @@ test('unrecoverable sandbox, authorization and timeout errors never prompt same-
   assert.equal(canRetryCorrectedCodeExecution({ status: 'cancelled' }, 2), false);
 });
 
-test('successful tool results are never marked retryable in the provider policy', () => {
-  assert.equal(normalizeToolResultRetryability({ status: 'completed' }).retryable, false);
-  assert.equal(
-    normalizeToolResultRetryability({ status: 'completed', retryable: true }).retryable,
-    false,
-  );
+test('only failed calls can carry an explicit retry flag', () => {
+  for (const status of ['completed', 'cancelled', 'running', undefined]) {
+    assert.equal(normalizeToolResultRetryability({ status, retryable: true }).retryable, false);
+  }
+  assert.equal(normalizeToolResultRetryability({ status: 'failed' }).retryable, false);
+  assert.equal(normalizeToolResultRetryability({ status: 'failed', retryable: true }).retryable, true);
+});
+
+test('an identical page read is only retried for a transient failure', () => {
+  for (const reason of ['HTTP 408', 'HTTP 429', 'HTTP 502']) {
+    assert.equal(isTransientPageFetchFailure('http_status', reason), true);
+  }
+  assert.equal(isTransientPageFetchFailure('dns_failure'), true);
+  for (const reason of ['HTTP 401', 'HTTP 403', 'HTTP 404', 'HTTP 410', undefined]) {
+    assert.equal(isTransientPageFetchFailure('http_status', reason), false);
+  }
+  for (const code of ['invalid_url', 'invalid_scheme', 'pdf_parse_failed', 'unsupported_content_type']) {
+    assert.equal(isTransientPageFetchFailure(code), false);
+  }
+  assert.equal(canRetryIdenticalToolCall({ status: 'failed', errorCode: 'invalid_query', retryable: true }, true), false);
+  assert.equal(canRetryIdenticalToolCall({ status: 'failed', errorCode: 'http_status', retryable: true }, false), false);
 });

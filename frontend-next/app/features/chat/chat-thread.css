@@ -35,8 +35,8 @@
   justify-self: start;
   min-width: 0;
   margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.25rem;
+  font-size: 1rem;
+  line-height: 1.3125rem;
   font-weight: 510;
 }
 .threadTitleButton {
@@ -62,6 +62,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* Shared-element target: a sidebar chat title morphs into this heading. */
+  view-transition-name: session-title;
 }
 /* The title remains the page heading and is visible inside the menu. */
 .mobileThreadTitle {
@@ -102,9 +104,9 @@
   border-radius: 8px;
   background: transparent;
   color: var(--foreground);
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 510;
-  line-height: 1.25rem;
+  line-height: 1.3125rem;
   cursor: pointer;
 }
 .mobileThreadTitleText {
@@ -112,6 +114,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  view-transition-name: session-title;
 }
 .mobileThreadTitleButton:is(:hover, :focus-visible, [aria-expanded='true']) {
   background: var(--surface-secondary);
@@ -170,7 +173,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   margin: 0;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   font-weight: 600;
   line-height: 1.375;
   letter-spacing: 0;
@@ -253,14 +256,7 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .homeTitle:not([data-mode-entrance]) {
-    animation: var(--sc-anim-fade-in) 200ms var(--ease-out);
-  }
-}
-
-@keyframes greeting-in {
-  from {
-    opacity: 0;
-    translate: 0 var(--sc-enter-rise);
+    animation: var(--sc-anim-fade-in) var(--sc-motion-base) var(--ease-out);
   }
 }
 
@@ -269,7 +265,7 @@
   max-width: 100%;
   margin: 0;
   text-align: center;
-  font-size: 1.5rem;
+  font-size: 1.5625rem;
   line-height: 1.2;
   letter-spacing: normal;
   font-family: var(--font-sans);
@@ -278,17 +274,36 @@
   text-wrap: balance;
 }
 
-.headerModePicker {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-block-start: 8px;
-  padding-block-start: 12px;
-  border-block-start: 1px solid var(--border);
-  color: var(--sc-text-secondary);
-  font-size: 12px;
-  line-height: 16px;
+/* Memory transparency: a quiet composer chip that reports the enabled memory
+   count and opens the editor. */
+.memoryChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-block-size: 2rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  text-decoration: none;
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
 }
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .memoryChip {
+    transition:
+      translate var(--sc-motion-spring) var(--sc-spring-soft),
+      background-color var(--sc-motion-fast) var(--ease-out),
+      color var(--sc-motion-fast) var(--ease-out);
+  }
+}
+
+.memoryChip:is(:hover, :focus-visible) {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+
 .headerModelTrigger {
   gap: 4px;
   min-width: 0;
@@ -299,39 +314,12 @@
   background: transparent;
   box-shadow: none;
   color: var(--foreground);
-  font-size: 18px;
+  font-size: 1.1875rem;
   font-weight: 500;
   line-height: 20px;
 }
 .headerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) {
   background: var(--surface-secondary);
-}
-.headerModeOptions {
-  width: 100%;
-  gap: 0;
-  padding: 2px;
-  border-radius: 999px;
-  background: var(--surface-secondary);
-  box-shadow: none;
-}
-
-/* Mode is navigation state, not a committed accent action. Keep its menu
-   controls on neutral HeroUI fills. */
-[data-chat-mode-switch] button {
-  --toggle-button-bg: transparent;
-  --toggle-button-bg-hover: color-mix(in srgb, var(--foreground) 6%, transparent);
-  --toggle-button-bg-pressed: color-mix(in srgb, var(--foreground) 8%, transparent);
-  --toggle-button-bg-selected: color-mix(in srgb, var(--foreground) 10%, transparent);
-  --toggle-button-bg-selected-hover: color-mix(in srgb, var(--foreground) 13%, transparent);
-  --toggle-button-bg-selected-pressed: color-mix(in srgb, var(--foreground) 13%, transparent);
-  --toggle-button-fg: var(--muted);
-  --toggle-button-fg-selected: var(--foreground);
-}
-@media (forced-colors: active) {
-  [data-chat-mode-switch] button[data-selected='true'] {
-    text-decoration: underline 2px;
-    text-underline-offset: 0.25em;
-  }
 }
 
 .composeArea {

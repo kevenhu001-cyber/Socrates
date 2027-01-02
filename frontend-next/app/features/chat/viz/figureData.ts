@@ -5,9 +5,16 @@ export type FigureData = { headings: string[]; rows: string[][] };
 
 function cell(value: unknown): string {
   if (typeof value === 'number')
-    return Number.isFinite(value) ? String(Number(value.toPrecision(10))) : '';
+    return Number.isFinite(value) ? String(value) : '';
   if (typeof value === 'string') return value;
   return Array.isArray(value) ? value.map(cell).join(', ') : '';
+}
+
+// Computed uniform samples are approximate, unlike the supplied measurements.
+function sampledCell(value: unknown): string {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? String(Number(value.toPrecision(10)))
+    : cell(value);
 }
 
 function shapeCoordinates(shape: {
@@ -42,8 +49,8 @@ export function figureData(
            renderer's adaptive gap/break artifacts. */
         return sampled.measurements.map(([x, y]) => [
           entry.label || entry.expression,
-          cell(x),
-          cell(y),
+          sampledCell(x),
+          sampledCell(y),
         ]);
       } catch {
         return [];

@@ -15,7 +15,8 @@ import { flushSync } from 'react-dom';
 import { shouldReduceMotion } from '../../lib/motionPreference';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { CheckIcon } from '../../ui/icons';
+import { CheckIcon, ModelIcon } from '../../ui/icons';
+import { ProviderMark } from '../../ui/ProviderMark';
 import styles from './chat.module.css';
 import menuStyles from './composerMenus.module.css';
 import composerUi from './composerUi.module.css';
@@ -44,7 +45,7 @@ const effortOptions = [
   {
     id: 'auto',
     label: { en: 'Auto', zh: '自动' },
-    hint: { en: 'Use the model default', zh: '跟随模型默认设置' },
+    hint: { en: 'Balanced depth by default', zh: '默认均衡深度' },
   },
   {
     id: 'fast',
@@ -91,10 +92,9 @@ function applyEffortOption(
 /* Elevated picker surface with the dialog radius rather than a compact menu box. */
 const pickerStyles = {
   dropdown: {
-    backgroundColor: 'var(--overlay)',
     border: 'none',
     borderColor: 'transparent',
-    borderRadius: 'var(--radius-xl)',
+    borderRadius: 'var(--radius-2xl)',
     boxShadow: 'var(--overlay-shadow)',
   },
 };
@@ -173,21 +173,21 @@ function ModelChoices({
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
       )}
-      <fieldset
+      <div
+        role="group"
+        data-picker-scroll
         className={menuStyles.modelChoices}
         aria-label={t({ en: 'Model selection', zh: '模型选择' })}
       >
         {visible.map((item) => {
           const name = modelName(item);
           const active = item.id === model?.id;
-          const duplicate = models.some(
-            (other) => other.id !== item.id && modelName(other) === name,
-          );
           const detail = [item.providerName ?? item.providerId, item.model]
             .filter((part) => part && part !== name)
             .join(' · ');
-          const showDetail =
-            detail && (duplicate || (needle && !name.toLowerCase().includes(needle)));
+          // Real provider/model metadata helps distinguish configured models;
+          // built-in models without metadata retain a single compact line.
+          const showDetail = Boolean(detail);
           return (
             <HeroButton
               variant="ghost"
@@ -203,6 +203,9 @@ function ModelChoices({
                 className={menuStyles.modelIdentity}
                 title={detail ? name + ' · ' + detail : name}
               >
+                <span className={menuStyles.modelMark} aria-hidden="true">
+                  <ProviderMark providerId={item.providerId} size={18} />
+                </span>
                 <span className={menuStyles.menuColumn}>
                   <span className={menuStyles.menuColumnTitle}>{name}</span>
                   {showDetail && <span className={menuStyles.menuColumnSub}>{detail}</span>}
@@ -222,7 +225,7 @@ function ModelChoices({
             {emptyMessage}
           </Typography.Paragraph>
         )}
-      </fieldset>
+      </div>
       {loadFailure && (
         <div className={styles.configureModel}>
           <ModelLookupNotice action={loadFailure} />
@@ -305,6 +308,18 @@ export const useChatOptions = create<{
     { name: 'socrates-web-chat-options', skipHydration: true },
   ),
 );
+
+export type ChatEffortPreference = EffortOptionId;
+
+export function isChatEffortPreference(value: unknown): value is ChatEffortPreference {
+  return effortOptions.some((option) => option.id === value);
+}
+
+/** Apply the account's saved default effort to the composer store. */
+export function applyChatEffortPreference(id: ChatEffortPreference) {
+  const state = useChatOptions.getState();
+  applyEffortOption(id, state.setReasoning, state.setSpeed);
+}
 
 export function useModels() {
   const selected = useChatOptions((state) => state.modelId);
@@ -395,63 +410,16 @@ export function transitionChatView(
   void transition.finished.then(finish, finish);
 }
 
-export function changeMode(next: 'chat' | 'tutor', source: 'menu' | 'inline') {
-  transitionChatView(
-    () => useChatOptions.getState().setMode(next),
-    source === 'inline' ? null : next,
-  );
-}
-
-export function ChatModeSwitch({
-  className,
-  onSelect,
-}: Readonly<{
-  className: string;
-  onSelect?: () => void;
-}>) {
-  const t = useLanguage();
-  const mode = useChatOptions((state) => state.mode);
-  function selectMode(next: 'chat' | 'tutor') {
-    if (next === mode) return;
-    changeMode(next, 'inline');
-    onSelect?.();
-  }
-  function handleModeKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    const next = mode === 'chat' ? 'tutor' : 'chat';
-    event.preventDefault();
-    event.stopPropagation();
-    selectMode(next);
-    event.currentTarget
-      .querySelector<HTMLButtonElement>(`[data-chat-mode-option="${next}"]`)
-      ?.focus();
-  }
-  return (
-    <ToggleButtonGroup
-      size="md"
-      fullWidth
-      isDetached
-      data-pill-segments
-      className={className}
-      data-chat-mode-switch
-      selectionMode="single"
-      disallowEmptySelection
-      selectedKeys={[mode]}
-      render={(attributes) => <div {...attributes} onKeyDownCapture={handleModeKey} />}
-      onSelectionChange={(keys) => {
-        const next = keys.values().next().value;
-        if (next === 'chat' || next === 'tutor') selectMode(next);
-      }}
-      aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
-    >
-      <ToggleButton id="chat" data-chat-mode-option="chat">
-        {t({ en: 'Chat', zh: '聊天' })}
-      </ToggleButton>
-      <ToggleButton id="tutor" data-chat-mode-option="tutor">
-        {t({ en: 'Tutor', zh: '辅导' })}
-      </ToggleButton>
-    </ToggleButtonGroup>
-  );
+export function changeMode(next: 'chat' | 'tutor') {
+  /* A mode change swaps the page body; the old cross-fade and translate
+     view-transition read as a flicker rather than a transition. Swap state
+     directly so the new home appears in one frame. The marker tells the
+     remounting home pieces to keep their entrance animations suppressed. */
+  const root = document.documentElement;
+  delete root.dataset.chatMotion;
+  root.dataset.modeSwap = 'true';
+  useChatOptions.getState().setMode(next);
+  requestAnimationFrame(() => delete root.dataset.modeSwap);
 }
 
 type PickerView = 'model' | 'effort';
@@ -482,6 +450,9 @@ function ModelPicker({
   const above = mobile && !header || (composer && docked);
   const initialView: PickerView = composer && !mobile ? 'effort' : 'model';
   const [view, setView] = useState<PickerView>(initialView);
+  /* Set only while moving between the pages of an open popover: the first
+     page arrives with the popover itself and does not slide. */
+  const [slide, setSlide] = useState<'forward' | 'back' | null>(null);
   const [opened, setOpened] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -510,7 +481,10 @@ function ModelPicker({
   const modelTitle = model ? modelName(model) : t({ en: 'Choose a model', zh: '选择模型' });
 
   function toggle(next: boolean) {
-    if (next) setView(initialView);
+    if (next) {
+      setView(initialView);
+      setSlide(null);
+    }
     if (next && !mobile) {
       // Clear the entire field, including a multiline draft above the trigger.
       const element = trigger.current;
@@ -530,7 +504,7 @@ function ModelPicker({
         const top = centerY - height / 2;
         const bottom = centerY + height / 2;
         setOffset({
-          mainAxis: above ? top - field.top + 8 : field.bottom - bottom,
+          mainAxis: above ? top - field.top + 6 : field.bottom - bottom + 6,
           crossAxis: Math.min(Math.max(right - PICKER_WIDTH, field.left), field.right - PICKER_WIDTH) - left,
         });
       }
@@ -545,8 +519,12 @@ function ModelPicker({
 
   function show(next: PickerView) {
     /* flushSync commits the next view before focus moves, so a fast keypress
-       can never land in the gap where the removed row still owned focus. */
-    flushSync(() => setView(next));
+       can never land in the gap where the removed row still owned focus. The
+       effort page is one level deeper than the model list. */
+    flushSync(() => {
+      setView(next);
+      setSlide(next === 'effort' ? 'forward' : 'back');
+    });
     const target =
       panel.current?.querySelector<HTMLElement>('[data-autofocus]') ??
       panel.current?.querySelector<HTMLElement>('input, button');
@@ -651,7 +629,6 @@ function ModelPicker({
       }}
       onShowEffort={() => show('effort')}
       onClose={() => toggle(false)}
-      showMode={header}
     />
   ) : (
     <EffortViewPanel
@@ -665,6 +642,12 @@ function ModelPicker({
       onEffortSelect={(next) => applyEffortOption(next, setReasoning, setSpeed)}
       onKeyDownCapture={handleEffortKey}
     />
+  );
+  // Keyed by page so a page reached while open plays its entrance once.
+  const pages = (
+    <div key={view} className={composerUi.pickerView} data-slide={slide ?? undefined}>
+      {choices}
+    </div>
   );
 
   if (mobile) {
@@ -690,7 +673,7 @@ function ModelPicker({
             data-mobile
             onKeyDownCapture={handlePanelKey}
           >
-            {choices}
+            {pages}
           </div>
           <HeroButton fullWidth variant="primary" onPress={closeToTrigger}>
             {t({ en: 'Done', zh: '完成' })}
@@ -723,7 +706,7 @@ function ModelPicker({
         data-view={view}
         data-mobile={mobile || undefined}
       >
-        {choices}
+        {pages}
       </Popover.Dropdown>
     </Popover>
   );
@@ -779,6 +762,7 @@ function ModelTrigger({
         data-selected-model={model?.id === selectedModelId || undefined}
         render={(attributes) => <button {...attributes} title={triggerTitle} />}
       >
+        <span className={styles.compactModelGlyph} aria-hidden="true"><ModelIcon size={18} /></span>
         <span className={styles.composerModelText}>
           <span className={styles.composerModelName}>{modelTitle}</span>
           <span className={styles.composerModelMode}>{triggerEffort}</span>
@@ -811,7 +795,6 @@ function ModelViewPanel({
   onSelect,
   onShowEffort,
   onClose,
-  showMode,
 }: Readonly<{
   mobile: boolean;
   models: Model[];
@@ -824,7 +807,6 @@ function ModelViewPanel({
   onSelect: (id: string) => void;
   onShowEffort: () => void;
   onClose: () => void;
-  showMode: boolean;
 }>) {
   const t = useLanguage();
   return (
@@ -860,12 +842,6 @@ function ModelViewPanel({
       >
         {t({ en: 'Manage models', zh: '管理模型' })}
       </HeroLink>
-      {showMode && (
-        <div className={styles.headerModePicker}>
-          <span>{t({ en: 'Conversation mode', zh: '对话模式' })}</span>
-          <ChatModeSwitch className={styles.headerModeOptions} />
-        </div>
-      )}
     </>
   );
 }

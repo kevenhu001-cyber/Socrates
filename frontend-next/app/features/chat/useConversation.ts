@@ -1,3 +1,4 @@
+import { isRecord } from '@socrates/core/chatTransportErrors';
 import { openingSubject, refineTitle } from './sessionTitle';
 import { isWritingDirective, isWritingReply, writingInstruction } from './writing';
 import { drawingPreview } from './drawingPreview';
@@ -16,7 +17,7 @@ import { useAccount } from '../auth/session';
 import type { ComposeConnector } from './ComposerConnectors';
 import {
   buildProviderHistory,
-  canRetryIncompleteTurn,
+  canRegenerateReply,
   createAttachmentAdapter,
   isVisibleMessage,
   messageId,
@@ -131,19 +132,43 @@ function patchMessages(rows: StoredMessage[], id: string, change: Partial<Stored
   return rows.map((message) => (messageId(message) === id ? { ...message, ...change } : message));
 }
 
+function keepRecoveredPrefix(text: string, previous: string) {
+  return previous.startsWith(text) ? previous : text;
+}
+
+/** A recovery poll can replay only part of the tool log. Keep the stored
+ * records by stable call ID, not by tool name. */
+function mergeRecoveredCalls(previous: unknown[], replay: unknown[]): unknown[] {
+  const calls = [...previous];
+  for (const call of replay) {
+    const id = isRecord(call) && typeof call.id === 'string' ? call.id : null;
+    const at = id ? calls.findIndex((old) => isRecord(old) && old.id === id) : -1;
+    if (at < 0) calls.push(call);
+    else calls[at] = { ...calls[at] as Record<string, unknown>, ...call as Record<string, unknown> };
+  }
+  return calls;
+}
+
 function resultPatch(
   result: ChatStreamResult,
   t: ReturnType<typeof useLanguage>,
+  prior?: StoredMessage,
 ): Partial<StoredMessage> {
+  // Replay starts at sequence zero. If it stops before reaching the stored
+  // prefix, keep that prefix rather than replacing it with truncated data.
+  const pending = result.recoveryPending === true;
   return {
-    rawText: result.text,
+    rawText: pending && prior ? keepRecoveredPrefix(result.text, textOf(prior)) : result.text,
     reasoningActive: false,
-    reasoningContent: result.reasoning,
-    summary: result.summary,
+    reasoningContent: pending && prior
+      ? keepRecoveredPrefix(result.reasoning, prior.reasoningContent ?? '') : result.reasoning,
+    summary: result.summary ?? (pending ? prior?.summary : undefined),
     /* An HTML-only answer must survive the round trip: the transport counts
        it as an answer, so dropping it here rendered a blank bubble. */
     ...(result.html ? { html: result.html } : {}),
-    toolCalls: result.toolCalls,
+    toolCalls: pending && prior?.toolCalls
+      ? mergeRecoveredCalls(prior.toolCalls, result.toolCalls) : result.toolCalls,
+    recoveryPending: pending,
     ...(result.turnRuntime ? { turnRuntime: result.turnRuntime } : {}),
     state: result.status === 'completed' ? undefined : result.status,
     failure: result.status === 'failed' && result.error ? humanError(result.error, t) : undefined,
@@ -170,8 +195,8 @@ function humanError(
       });
     case 'RESUME_TIMEOUT':
       return t({
-        en: 'Could not recover the interrupted response. Please send again.',
-        zh: '无法恢复中断的回复，请重新发送。',
+        en: 'Connection interrupted. Reconnect to continue this response.',
+        zh: '连接中断，重新连接后继续此回复。',
       });
     case 'TURN_CONFLICT':
       return t({
@@ -218,21 +243,41 @@ export function useConversation({
   redoMistakeId?: string;
 }) {
   const t = useLanguage();
-  const customInstructions = useAccount().data?.customInstructions;
+  const account = useAccount();
+  const customInstructions = account.data?.customInstructions;
+  const temperaturePreference = account.data?.preferences?.chatTemperature;
+  const maxTokensPreference = account.data?.preferences?.maxOutputTokens;
+  const temperature =
+    typeof temperaturePreference === 'number' &&
+    Number.isFinite(temperaturePreference) &&
+    temperaturePreference >= 0 &&
+    temperaturePreference <= 2
+      ? temperaturePreference
+      : undefined;
+  const maxTokens =
+    typeof maxTokensPreference === 'number' &&
+    Number.isInteger(maxTokensPreference) &&
+    maxTokensPreference > 0 &&
+    maxTokensPreference <= 32000
+      ? maxTokensPreference
+      : undefined;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [messages, setMessages] = useState(() => session?.messages.filter(isVisibleMessage) ?? []);
   const messagesRef = useRef(messages);
-  const freshIdsRef = useRef(new Set<string>());
-  const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(() => new Set());
   const [cursor, setCursor] = useState(session?.messagesPage?.cursor ?? null);
   const cursorRef = useRef(cursor);
   const earlierPageRequest = useRef<Promise<boolean> | null>(null);
   const [activeSessionId, setActiveSessionId] = useState(session?.id);
   const [running, setRunning] = useState(false);
+  const [recoveryPending, setRecoveryPending] = useState(false);
+  const [recoveryAttempt, setRecoveryAttempt] = useState(0);
+  const [stopping, setStopping] = useState(false);
+  const [stopUnconfirmed, setStopUnconfirmed] = useState(false);
   const [error, setError] = useState('');
   const [queued, setQueued] = useState<QueuedPrompt[]>([]);
   const queuedRef = useRef<QueuedPrompt[]>([]);
+  const [queuePaused, setQueuePaused] = useState(false);
   const [learningMode, setLearningMode] = useState<string | null>(null);
   const [selectedConnectors, setSelectedConnectors] = useState<readonly ComposeConnector[]>([]);
   const toggleConnector = (connector: ComposeConnector) =>
@@ -241,10 +286,17 @@ export function useConversation({
         ? items.filter((item) => item.id !== connector.id)
         : [...items, connector],
     );
+  const replaceConnector = (previous: ComposeConnector, next: ComposeConnector) =>
+    setSelectedConnectors((items) =>
+      items.some((item) => item.id === next.id)
+        ? items
+        : items.map((item) => item.id === previous.id ? next : item),
+    );
+  const removeConnector = (connector: ComposeConnector) =>
+    setSelectedConnectors((items) => items.filter((item) => item.id !== connector.id));
   const [retryNotice, setRetryNotice] = useState<{ attempt: number; maxAttempts: number } | null>(
     null,
   );
-  const [approvalWaiting, setApprovalWaiting] = useState(false);
   const [variantSelection, setVariantSelection] = useState<Record<string, string>>({});
   const [speedFallback, setSpeedFallback] = useState(false);
   const [offline, setOffline] = useState(
@@ -262,6 +314,7 @@ export function useConversation({
     abort: AbortController;
     pending: Pending;
     paint: ReturnType<typeof createStreamPaint>;
+    stopping?: Promise<boolean>;
   } | null>(null);
   const busy = useRef(false);
   const mounted = useRef(false);
@@ -289,17 +342,6 @@ export function useConversation({
     setMessages((previous) => patchMessages(previous, id, change));
   }, []);
 
-  const markFresh = useCallback((ids: readonly string[]) => {
-    let changed = false;
-    for (const id of ids) {
-      if (!freshIdsRef.current.has(id)) {
-        freshIdsRef.current.add(id);
-        changed = true;
-      }
-    }
-    if (changed) setFreshIds(new Set(freshIdsRef.current));
-  }, []);
-
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
@@ -315,10 +357,13 @@ export function useConversation({
   }, []);
 
   const streamHandlers = useCallback(
-    (id: string) => {
+    (id: string, prior?: StoredMessage) => {
       let offset = 0;
       let reasoningActive = false;
       const tools = new Map<string, Record<string, unknown>>();
+      for (const call of prior?.toolCalls ?? []) {
+        if (isRecord(call) && typeof call.id === 'string') tools.set(call.id, call);
+      }
       /* Calls without any stable id used to merge by tool name, collapsing
        two same-name calls into one row. Mint one ordinal per unnamed
        tool_use and reuse it for that name's progress/result events. */
@@ -377,7 +422,7 @@ export function useConversation({
         onDelta: (_delta, rawText) => {
           offset = rawText.length;
           if (rawText.trim()) finishReasoning();
-          paint.queue('rawText', rawText);
+          paint.queue('rawText', prior ? keepRecoveredPrefix(rawText, textOf(prior)) : rawText);
         },
         // The reasoning text streams into the thinking panel through the same
         // smoothed paint channel as the answer; the transport accumulates it.
@@ -386,7 +431,8 @@ export function useConversation({
             reasoningActive = true;
             publish(id, { reasoningActive });
           }
-          if (fullReasoning) paint.queue('reasoningContent', fullReasoning);
+          if (fullReasoning) paint.queue('reasoningContent', prior
+            ? keepRecoveredPrefix(fullReasoning, prior.reasoningContent ?? '') : fullReasoning);
         },
         onTurnSummary: ({ summary }) => publish(id, { summary }),
         onTurnRuntime: (turnRuntime) => publish(id, { turnRuntime }),
@@ -432,7 +478,18 @@ export function useConversation({
           publish(id, { toolCalls: [...tools.values()] });
         },
         onToolUse: tool(true),
-        onToolProgress: tool(false),
+        onToolProgress: (value) => {
+          if (!value || typeof value !== 'object') return;
+          const { id: key, phase } = value as { id?: unknown; phase?: unknown };
+          if (typeof key !== 'string' || typeof phase !== 'string' || !phase) return;
+          const previous = tools.get(key);
+          if (!previous || previous.ok !== undefined || previous.phase === phase) return;
+          if (previous.status && !['queued', 'running', 'pending'].includes(String(previous.status))) return;
+          // Publish stages, not stdout/stderr chunks or timer ticks. Progress
+          // must never reopen a settled call or force a prose paint.
+          tools.set(key, { ...previous, phase });
+          publish(id, { toolCalls: [...tools.values()] });
+        },
         onToolResult: (value) => {
           if (hasScheduleTaskResult(value))
             void queryClient.invalidateQueries({ queryKey: ['tasks'] });
@@ -442,7 +499,6 @@ export function useConversation({
           paint.flush();
           setRetryNotice({ attempt: notice.attempt, maxAttempts: notice.maxAttempts });
         },
-        onToolApproval: () => setApprovalWaiting(true),
         onPreferenceFallback: (payload) => {
           if (!payload || typeof payload !== 'object') return;
           const detail = payload as {
@@ -466,7 +522,7 @@ export function useConversation({
 
   useEffect(() => {
     mounted.current = true;
-    const id = session?.id;
+    const id = session?.id ?? sessionId.current;
     if (id) {
       sessionId.current = id;
       setActiveSessionId(id);
@@ -474,39 +530,53 @@ export function useConversation({
     const pending = id ? pendingTurn(id) : null;
     if (id && pending) {
       const abort = new AbortController();
-      const { handlers, paint } = streamHandlers(pending.assistantId);
+      const prior = messagesRef.current.find((message) => messageId(message) === pending.assistantId);
+      const { handlers, paint } = streamHandlers(pending.assistantId, prior);
       recovery.current = { abort, pending, paint };
       busy.current = true;
       setRunning(true);
       setMessages((previous) =>
         previous.some((message) => messageId(message) === pending.assistantId)
-          ? previous
+          ? patchMessages(previous, pending.assistantId, { state: 'working', recoveryPending: false })
           : [...previous, makeAssistant(pending.assistantId)],
       );
       void resumeChatTurn(pending.turnId, {
         ...handlers,
+        currentRuntime: prior?.turnRuntime,
         signal: abort.signal,
         fetch: apiResponse,
       })
         .then((result) => {
           paint.dispose();
           if (abort.signal.aborted) return;
-          publish(pending.assistantId, resultPatch(result, t));
-          savePendingTurn(id);
+          publish(pending.assistantId, resultPatch(result, t, prior));
+          setRecoveryPending(result.recoveryPending === true);
+          if (!result.recoveryPending) savePendingTurn(id);
         })
         .catch((err: unknown) => {
           if (!abort.signal.aborted) {
             paint.flush();
             publish(pending.assistantId, {
               state: 'failed',
-              failure: err instanceof Error ? err.message : String(err),
+              failure: humanError({ code: 'RESUME_TIMEOUT', message: String(err) }, t),
+              recoveryPending: true,
             });
-            savePendingTurn(id);
+            setRecoveryPending(true);
           }
         })
-        .finally(() => {
+        .finally(async () => {
           paint.dispose();
           if (recovery.current?.abort !== abort) return;
+          const confirmation = recovery.current.stopping;
+          if (confirmation) {
+            const confirmed = await confirmation;
+            if (recovery.current?.abort !== abort) return;
+            if (confirmed) savePendingTurn(id);
+            setRecoveryPending(false);
+            publish(pending.assistantId, { state: 'cancelled', recoveryPending: false });
+            setStopUnconfirmed(!confirmed);
+            setStopping(false);
+          }
           recovery.current = null;
           busy.current = false;
           setRunning(false);
@@ -522,7 +592,7 @@ export function useConversation({
       previousRecovery?.paint.dispose();
       previousRecovery?.abort.abort();
     };
-  }, [session?.id, publish, streamHandlers, t]);
+  }, [session?.id, publish, streamHandlers, t, recoveryAttempt]);
 
   const fetchEarlierPage = useCallback(async () => {
     const pageCursor = cursorRef.current;
@@ -595,12 +665,13 @@ export function useConversation({
         onAccepted?: () => void;
       } = {},
     ) => {
-      if (!model || busy.current || !history.length) return;
+      if (!model || busy.current || recoveryPending || !history.length) return;
       busy.current = true;
       setRunning(true);
+      if (!queuedRef.current.length) setQueuePaused(false);
+      setStopUnconfirmed(false);
       setError('');
       setRetryNotice(null);
-      setApprovalWaiting(false);
       setSpeedFallback(false);
       const turnDirective = options.directive === undefined ? directive : options.directive;
       const assistantId =
@@ -647,7 +718,6 @@ export function useConversation({
         messagesRef.current = next;
         setMessages(next);
         hasAssistant = true;
-        if (!options.assistantId) markFresh([assistantId]);
       };
       const rollbackOpening = () => {
         if (!optimisticTranscript) return;
@@ -744,6 +814,8 @@ export function useConversation({
             webSearch: true,
             pdfPageCitations: true,
             ...(incognito ? { ephemeral: true } : {}),
+            ...(temperature !== undefined ? { temperature } : {}),
+            ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}),
             response_speed: speed,
             sessionId: incognito ? undefined : currentId,
             ragSessionId: incognito ? undefined : currentId,
@@ -775,7 +847,11 @@ export function useConversation({
          error or a cancel; a queued frame must not paint over it. */
         stream.paint.dispose();
         if (!mounted.current || active.current !== controller) return;
-        if (!result.error?.retryable) savePendingTurn(currentId);
+        if (result.recoveryPending && result.turnId) {
+          savePendingTurn(currentId, { turnId: result.turnId, assistantId });
+          setRecoveryPending(true);
+        } else if (result.stopConfirmed !== false) savePendingTurn(currentId);
+        setStopUnconfirmed(result.stopConfirmed === false);
         const completionPatch = resultPatch(result, t);
         publish(assistantId, completionPatch);
         setRetryNotice(null);
@@ -851,19 +927,25 @@ export function useConversation({
         busy.current = false;
         if (preparing.current === preparation) preparing.current = null;
         if (active.current === controller) active.current = null;
-        if (mounted.current) setRunning(false);
+        if (mounted.current) {
+          setRunning(false);
+          setStopping(false);
+        }
       }
     },
     [
       customInstructions,
+      recoveryPending,
       directive,
       incognito,
       learningMode,
+      maxTokens,
       mode,
       model,
       navigate,
       reasoning,
       speed,
+      temperature,
       projectId,
       publish,
       queryClient,
@@ -874,7 +956,6 @@ export function useConversation({
       t,
       userId,
       conversationKey,
-      markFresh,
     ],
   );
 
@@ -976,7 +1057,6 @@ export function useConversation({
         return;
       }
       const id = crypto.randomUUID();
-      markFresh([id]);
       await start(
         [
           ...history,
@@ -998,7 +1078,7 @@ export function useConversation({
         },
       );
     },
-    [visibleMessages, running, start, selectedConnectors, markFresh, directive],
+    [visibleMessages, running, start, selectedConnectors, directive],
   );
 
   const removeQueued = useCallback((id: string) => {
@@ -1024,13 +1104,12 @@ export function useConversation({
    * `messages`, so each follow-up is sent against the completed transcript
    * rather than the stale closure of the turn that just finished. */
   useEffect(() => {
-    if (running || busy.current) return;
+    if (running || busy.current || queuePaused || recoveryPending) return;
     const next = queuedRef.current[0];
     if (!next) return;
     queuedRef.current = queuedRef.current.slice(1);
     setQueued(queuedRef.current);
     const id = crypto.randomUUID();
-    markFresh([id]);
     void start(
       [
         ...visibleMessages,
@@ -1045,7 +1124,7 @@ export function useConversation({
       ],
       { connectors: next.connectors, directive: next.directive, keepTranscript: true },
     );
-  }, [running, visibleMessages, start, markFresh]);
+  }, [running, visibleMessages, start, queuePaused, recoveryPending]);
 
   const reload = useCallback(
     async (parentId: string | null) => {
@@ -1057,8 +1136,10 @@ export function useConversation({
       const latestReply = next?.role === 'assistant' && next === visibleMessages.at(-1);
       const state = next && messageState(next);
       const incomplete = state === 'failed' || state === 'cancelled';
-      if (incomplete && next && !canRetryIncompleteTurn(next)) return;
-      const continueFailed = latestReply && incomplete;
+      if (next?.role === 'assistant' && !canRegenerateReply(next)) return;
+      // Keep an existing partial answer as a version instead of clearing it
+      // just because another attempt was started.
+      const continueFailed = latestReply && incomplete && next && !textOf(next).trim();
       await start(visibleMessages.slice(0, index + 1), {
         fork: !latestReply && Boolean(sessionId.current),
         keepTranscript: latestReply,
@@ -1162,28 +1243,39 @@ export function useConversation({
   );
 
   const cancel = useCallback(async () => {
-    if (active.current) active.current.stop();
-    else preparing.current?.abort();
+    const controller = active.current;
     const current = recovery.current;
-    if (current && session?.id) {
+    if (controller || current) {
+      setQueuePaused(true);
+      setStopping(true);
+      setRetryNotice(null);
+    }
+    if (controller) {
+      controller.stop();
+      await controller.result;
+    } else if (current && !current.stopping) {
       current.paint.flush();
       current.paint.dispose();
+      current.stopping = interruptChatTurn(current.pending.turnId, { fetch: apiResponse })
+        .then(() => true, () => false);
       current.abort.abort();
-      savePendingTurn(session.id);
-      publish(current.pending.assistantId, { state: 'cancelled' });
-      try {
-        await interruptChatTurn(current.pending.turnId, { fetch: apiResponse });
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
-      }
+      await current.stopping;
+    } else if (!current) {
+      preparing.current?.abort();
     }
-  }, [publish, session?.id]);
+  }, []);
+
+  const reconnect = useCallback((assistantId: string) => {
+    const id = sessionId.current;
+    if (!id || busy.current || pendingTurn(id)?.assistantId !== assistantId) return;
+    setRecoveryAttempt((attempt) => attempt + 1);
+  }, []);
 
   const runtime = useExternalStoreRuntime({
     messages: visibleMessages,
     convertMessage: toThreadMessage,
     isRunning: running,
-    isSendDisabled: !model || offline,
+    isSendDisabled: !model || offline || recoveryPending,
     hasEarlier: Boolean(cursor),
     onLoadEarlier: loadEarlier,
     onNew: (message) => append(message, false),
@@ -1238,12 +1330,17 @@ export function useConversation({
     runtime,
     visibleMessages,
     running,
+    stopping,
+    stopUnconfirmed,
+    reconnect,
     mode,
     learningMode,
     setLearningMode,
     error,
     addLibraryFile,
     queued,
+    queuePaused,
+    resumeQueued: () => setQueuePaused(false),
     removeQueued,
     clearQueued,
     mergeConnectors,
@@ -1251,15 +1348,15 @@ export function useConversation({
     hasEarlier: Boolean(cursor),
     loadAllEarlier,
     activeSessionId,
-    freshIds,
     retryNotice,
-    approvalWaiting,
     speedFallback,
     offline,
     variantInfo,
     switchVariant,
     selectedConnectors,
     toggleConnector,
+    replaceConnector,
+    removeConnector,
     branchAt,
     deleteMessage,
     saveFeedback,
@@ -1298,9 +1395,6 @@ function applyTurnInstructions(
   const directives = [
     modeDirective?.trim() || undefined,
     instructions?.trim(),
-    connectors?.length
-      ? `Use my connected app context when relevant to this request: ${connectors.map(({ name }) => name).join(', ')}.`
-      : undefined,
     tone ? TONE_VOICE[tone] : undefined,
     language === 'zh' ? 'Respond in Chinese.' : language === 'en' ? 'Respond in English.' : null,
   ].filter(Boolean);
@@ -1308,6 +1402,12 @@ function applyTurnInstructions(
   return [
     ...(directives.length
       ? [{ role: 'system', content: `[User custom instructions]\n${directives.join('\n')}` }]
+      : []),
+    // The server freezes initialization for an existing conversation. Put the
+    // app preference in the supported ephemeral turn suffix so switching or
+    // removing an app affects exactly one request, including queued turns.
+    ...(connectors?.length
+      ? [{ role: 'system', content: `[Current turn instructions]\nUse my connected app context when relevant to this request: ${connectors.map(({ name }) => name).join(', ')}.` }]
       : []),
     ...(widgetContext ? [{ role: 'system', content: widgetContext }] : []),
     ...messages.slice(-99),

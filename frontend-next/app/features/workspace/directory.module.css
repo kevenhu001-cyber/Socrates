@@ -15,6 +15,13 @@
   min-height: var(--sc-command-height);
   margin-block-end: calc(var(--spacing) * 5);
 }
+@media (min-width: 48em) {
+  .header {
+    margin-block-end: calc(var(--spacing) * 4);
+    padding-block-end: 0.875rem;
+    border-block-end: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  }
+}
 .header > :last-child:not(:first-child) {
   flex-shrink: 0;
 }
@@ -22,8 +29,8 @@
   margin: 0;
   min-width: 0;
   font-size: var(--text-2xl);
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.1667;
   overflow-wrap: anywhere;
 }
@@ -72,6 +79,15 @@
   width: 15rem;
   max-width: 100%;
 }
+/* Let the directory search give up width before the trailing controls wrap
+   onto an orphaned second row. */
+@media (max-width: 60em) {
+  .headerSearch {
+    flex: 1 1 8rem;
+    width: auto;
+    min-width: 0;
+  }
+}
 .toolbar > .search {
   flex: 1 1 10rem;
 }
@@ -109,7 +125,7 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   cursor: pointer;
   transition:
     color 150ms var(--ease-out),
@@ -140,9 +156,9 @@
 }
 .starterGroup {
   overflow: hidden;
-  border: 0;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
   border-radius: var(--radius-xl);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface-secondary) 46%, var(--background));
 }
 .starter {
   width: 100%;
@@ -160,7 +176,7 @@
   cursor: pointer;
 }
 .starter + .starter {
-  border-block-start: 0;
+  border-block-start: 1px solid color-mix(in srgb, var(--border) 46%, transparent);
 }
 .starterIcon {
   display: inline-flex;
@@ -237,7 +253,7 @@
     padding: 1rem var(--sc-view-gutter) 12px;
   }
   .page[data-phone-directory] .title {
-    font-size: 1.5rem;
+    font-size: 1.5625rem;
     font-weight: 500;
   }
   .page[data-phone-directory] .phoneSheet {
@@ -257,8 +273,9 @@
   .page[data-phone-directory] [data-slot='empty-media'] {
     width: 48px;
     height: 48px;
-    border-radius: 50%;
-    background: var(--surface-secondary);
+  }
+  .page[data-phone-directory] [data-slot='empty-media']::before {
+    inset: -0.2rem;
   }
   /* Empty index keeps the create affordance floating above the sheet tail. */
   .page[data-phone-empty] {
@@ -280,7 +297,7 @@
     min-block-size: var(--sc-control-touch);
   }
   .search input {
-    font-size: 1rem;
+    font-size: 1.0625rem;
   }
   .headerSearch {
     width: 100%;

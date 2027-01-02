@@ -29,10 +29,10 @@ internal fun AttachmentStrip(
     }
     if (attachments.isEmpty()) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("待发送附件 ${attachments.size}/${AttachmentDraft.MAX_COUNT}", style = MaterialTheme.typography.labelMedium, color = SocratesDesign.Muted)
+        Text("待发送附件 ${attachments.size}/${AttachmentDraft.MAX_COUNT}", style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted)
         LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(attachments, key = { _, item -> item.key }) { index, attachment ->
-                Column(Modifier.width(264.dp).background(SocratesDesign.Page, RoundedCornerShape(16.dp)).padding(8.dp)
+                Column(Modifier.width(248.dp).background(SocratesDesign.CardSurface, RoundedCornerShape(SocratesDesign.RowRadius)).padding(4.dp)
                     .semantics {
                         customActions = if (!enabled) emptyList() else buildList {
                             if (index > 0) add(CustomAccessibilityAction("前移附件") { onMove(attachment.key, -1); true })
@@ -40,9 +40,10 @@ internal fun AttachmentStrip(
                         }
                     }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        ReferenceIcon(ReferenceGlyph.Paperclip, null, Modifier.size(18.dp))
+                        val glyph = if (AttachmentDraft.canEdit(attachment)) ReferenceGlyph.Document else ReferenceGlyph.Image
+                        ReferenceIcon(glyph, null, Modifier.size(20.dp), tint = SocratesDesign.Muted)
                         Text(attachment.name, Modifier.weight(1f).padding(horizontal = 8.dp), maxLines = 2,
-                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                         SocratesIconButton(onClick = { onRemove(attachment.key) }, enabled = enabled) {
                             ReferenceIcon(ReferenceGlyph.Close, "移除附件：${attachment.name}", Modifier.size(18.dp))
                         }
@@ -66,7 +67,10 @@ internal fun AttachmentStrip(
                 }
             }
         }
-        Text("可逐个添加、横滑查看；箭头调整发送顺序，笔形按钮编辑本次文字。移除或编辑不删除、不修改资料库原件。图片预览合计上限 400 万字符。",
+        // Describe the meaningful persistence boundary, not how every visible
+        // icon works. The preview budget matters only when previews are attached.
+        val previewLimit = if (attachments.any { it.imageDataUrl != null }) " 图片预览合计上限 400 万字符。" else ""
+        Text("移除或编辑不删除、不修改资料库原件。$previewLimit",
             style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted)
     }
     if (enabled) attachments.firstOrNull { it.key == editingKey && AttachmentDraft.canEdit(it) }?.let { attachment ->

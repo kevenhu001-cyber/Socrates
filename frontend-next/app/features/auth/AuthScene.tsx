@@ -246,6 +246,14 @@ function useParticles(
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return undefined;
+    // Particles use the scheme's ink so the scene reads on the paper canvas too.
+    // Canvas gradients need comma-separated channels, not CSS Color 4 spaces.
+    const ink =
+      getComputedStyle(canvas)
+        .getPropertyValue('--sc-scene-ink')
+        .trim()
+        .split(/\s+/)
+        .join(',') || '236,238,242';
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const particles = buildScene(window.innerWidth < 1024 ? 0.55 : 1);
@@ -318,8 +326,8 @@ function useParticles(
         const px = left + x * scale;
         const py = top + y * scale;
         const g = ctx.createRadialGradient(px, py, 0, px, py, r * scale);
-        g.addColorStop(0, `rgba(255,255,255,${a})`);
-        g.addColorStop(1, 'rgba(255,255,255,0)');
+        g.addColorStop(0, `rgba(${ink},${a})`);
+        g.addColorStop(1, `rgba(${ink},0)`);
         ctx.fillStyle = g;
         ctx.fillRect(px - r * scale, py - r * scale, r * scale * 2, r * scale * 2);
       };
@@ -422,7 +430,7 @@ function useParticles(
       for (let i = 0; i < LEVELS; i += 1) {
         const b = buckets[i];
         if (!b.length) continue;
-        ctx.fillStyle = `rgba(236,238,242,${(i + 1) / LEVELS})`;
+        ctx.fillStyle = `rgba(${ink},${(i + 1) / LEVELS})`;
         ctx.beginPath();
         for (let j = 0; j < b.length; j += 3) {
           ctx.moveTo(b[j] + b[j + 2], b[j + 1]);

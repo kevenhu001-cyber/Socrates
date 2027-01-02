@@ -35,6 +35,7 @@ import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import { warmRoute } from '../../lib/routeWarmup';
 import { useCreateIntent } from '../../lib/useCreateIntent';
 import { IconButton } from '../../ui/IconButton';
+import { EmptyState } from '../../ui/EmptyState';
 import {
   AlertIcon,
   CheckIcon,
@@ -44,6 +45,7 @@ import {
   FilePresentationIcon,
   FileSpreadsheetIcon,
   FileTextIcon,
+  LibraryIcon,
   ListIcon,
   ListFilterIcon,
   MoreAppsIcon,
@@ -241,25 +243,24 @@ function LibraryFirstUse({
   onFiles: (files: File[]) => void;
 }>) {
   return (
-    <section className={styles.firstUse} aria-labelledby="library-first-use-title">
-      <h2 id="library-first-use-title" className={styles.firstUseTitle}>
-        {t({ en: 'Your library is ready', zh: '你的资料空间已就绪' })}
-      </h2>
-      <p className={styles.firstUseDesc}>
-        {t({
-          en: 'Upload files, or add attachments in a conversation.',
-          zh: '上传文件，或在对话中添加附件。',
-        })}
-      </p>
-      <FilePicker multiple onChange={onFiles}>
-        {(props) => (
-          <Button {...props} className={styles.firstUseUpload} size="lg" isPending={pending}>
-            {pending ? <HeroSpinner size="sm" color="current" /> : null}
-            {t({ en: 'Upload files', zh: '上传文件' })}
-          </Button>
-        )}
-      </FilePicker>
-    </section>
+    <EmptyState
+      icon={<LibraryIcon size={24} />}
+      title={t({ en: 'Your library is ready', zh: '你的资料空间已就绪' })}
+      description={t({
+        en: 'Upload files, or add attachments in a conversation.',
+        zh: '上传文件，或在对话中添加附件。',
+      })}
+      action={
+        <FilePicker multiple onChange={onFiles}>
+          {(props) => (
+            <Button {...props} size="lg" isPending={pending}>
+              {pending ? <HeroSpinner size="sm" color="current" /> : null}
+              {t({ en: 'Upload files', zh: '上传文件' })}
+            </Button>
+          )}
+        </FilePicker>
+      }
+    />
   );
 }
 
@@ -1860,7 +1861,15 @@ function LibraryScreen() {
   }
 
   const uploadMutation = useMutation({
-    mutationFn: (files: File[]) => Promise.all(files.map((file) => uploadFile(file))),
+    mutationFn: async (files: File[]) => {
+      // Refresh only after every transfer settles, even if a sibling failed
+      // early. Otherwise a late successful upload is absent from the list.
+      const results = await Promise.allSettled(files.map((file) => uploadFile(file)));
+      return results.map((result) => {
+        if (result.status === 'rejected') throw result.reason;
+        return result.value;
+      });
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY });
     },

@@ -18,7 +18,7 @@
   background: var(--surface);
   color: var(--foreground);
   font-family: var(--font-mono, monospace);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.55;
   white-space: pre;
 }

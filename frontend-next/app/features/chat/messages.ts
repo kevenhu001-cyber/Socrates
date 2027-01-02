@@ -1,5 +1,11 @@
 import type { ExamData } from '@socrates/contracts';
-import { createToolMarkupFilter } from '@socrates/core/turnRuntimeText';
+import { hasUiContent } from '@socrates/core/turnRuntime';
+import {
+  createToolMarkupFilter,
+  hasVisibleAnswerText,
+  inlineUiFenceSpan,
+  unrenderableAbortedInlineSpan,
+} from '@socrates/core/turnRuntimeText';
 import type { AttachmentAdapter, CompleteAttachment, ThreadMessageLike } from '@assistant-ui/react';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
@@ -8,6 +14,7 @@ import remarkMath from 'remark-math';
 import { api, ApiError } from '../../lib/api';
 import type { Localized } from '../../lib/language';
 import { executionResultOf, isCodeExecutionTool } from './executionResult';
+import { prepareImageForUpload } from './imageAttachment';
 import type { ChatRequestMessage } from './transport';
 import { verifiedCitationRanges, type CitationPart, type TurnEvidenceView } from './citations';
 
@@ -74,6 +81,7 @@ export interface StoredMessage {
   createdAt?: string;
   state?: 'working' | 'failed' | 'cancelled';
   failure?: string;
+  recoveryPending?: boolean;
   feedback?: 'up' | 'down' | null;
 }
 
@@ -136,7 +144,7 @@ const retrySafeTools = new Set([
   'cite_sources',
 ]);
 
-export function canRetryIncompleteTurn(message: StoredMessage) {
+function canReplayReplyTools(message: StoredMessage) {
   return (
     (message.toolCalls ?? []).every((call) => {
       const { name, tool, toolName } = record(call);
@@ -147,6 +155,27 @@ export function canRetryIncompleteTurn(message: StoredMessage) {
       (entry) => entry.kind !== 'tool' || retrySafeTools.has(entry.toolName ?? ''),
     )
   );
+}
+
+/** Guard both the recovery button and the ordinary Regenerate action. A
+ * finished answer can still contain an uncertain tool outcome. */
+export function canRegenerateReply(message: StoredMessage) {
+  if (message.recoveryPending) return false;
+  const state = messageState(message);
+  const calls = message.toolCalls ?? [];
+  const incomplete = state === 'failed' || state === 'cancelled';
+  const toolIssue = calls.some((entry) => {
+    const call = record(entry);
+    if (call.isError === true || call.ok === false) return true;
+    if (['failed', 'cancelled', 'stopped', 'running', 'timeout'].includes(String(call.status))) {
+      return true;
+    }
+    return call.status !== 'completed' && call.ok !== true &&
+      call.output == null && call.result == null && !Array.isArray(call.results);
+  }) || (message.turnRuntime?.activities ?? []).some(
+    (entry) => entry.kind === 'tool' && (entry.phase === 'failed' || entry.phase === 'stopped'),
+  );
+  return !(incomplete || toolIssue) || canReplayReplyTools(message);
 }
 
 export function isVisibleMessage(message: StoredMessage) {
@@ -205,9 +234,10 @@ export function createAttachmentAdapter(
       upload: Promise<CompleteAttachment>;
     }
   >();
-  const upload = (pending: { id: string; file: File }, signal?: AbortSignal) => {
+  const upload = async (pending: { id: string; file: File }, signal?: AbortSignal) => {
+    const file = await prepareImageForUpload(pending.file);
     const form = new FormData();
-    form.append('file', pending.file);
+    form.append('file', file);
     if (sessionId) form.append('sessionId', sessionId);
     return api<{ id: string; name: string; kind: string; mimeType: string; size: number }>(
       '/api/v2/files',
@@ -486,20 +516,7 @@ function inlineFenceSpan(
     )
       return;
   }
-  const start = surface?.textOffset ?? tool.textOffset;
-  if (
-    typeof start !== 'number' ||
-    !Number.isInteger(start) ||
-    start < 0 ||
-    (start > 0 && text[start - 1] !== '\n')
-  )
-    return;
-  const opening = /```(?:sui|socrates-ui)[ \t]*\r?\n/y;
-  opening.lastIndex = start;
-  if (!opening.test(text)) return;
-  const closing = /^ {0,3}`{3,}[ \t]*\r?(?:\n|$)/gm;
-  closing.lastIndex = opening.lastIndex;
-  return { start, end: closing.test(text) ? closing.lastIndex : text.length };
+  return inlineUiFenceSpan(text, surface?.textOffset ?? tool.textOffset);
 }
 
 export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
@@ -522,17 +539,49 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const verified = verifiedCitationRanges(message.turnRuntime);
   const citationParts: CitationPart[] = [];
   const filter = /dsml/i.test(text) ? createToolMarkupFilter() : undefined;
-  const appendText = (start: number, end: number) => {
+  const appendTextSlice = (start: number, end: number) => {
     const raw = text.slice(start, end);
     const part = filter ? filter.push(raw) + (end === text.length ? filter.finish() : '') : raw;
     if (!part.trim()) return;
     content.push({ type: 'text', text: part });
     if (verified.length && raw === part) {
       const ranges = verified
-        .filter((claim) => claim.start >= start && claim.end <= end)
+        .filter((claim) =>
+          claim.start >= start && claim.end <= end && text.slice(claim.start, claim.end) === claim.quote,
+        )
         .map((claim) => ({ ...claim, start: claim.start - start, end: claim.end - start }));
       if (ranges.length) citationParts.push({ text: part, ranges });
     }
+  };
+  // A definitively rejected program has no renderable fallback.
+  // Keep its source in rawText, but do not flash an obsolete failure card
+  // while the model supplies a readable alternative. Leave legacy JSON alone.
+  const rejected = (message.turnRuntime?.uiSurfaces ?? [])
+    .flatMap((surface) => {
+      const span = unrenderableAbortedInlineSpan(text, surface, messageStatus !== 'working');
+      return span ? [span] : [];
+    })
+    .sort((a, b) => a.start - b.start);
+  // Historical turns may have been saved as completed before the server
+  // learned to reject the empty answer. Keep their limitation visible rather
+  // than making a formerly failed card into a completely blank reply.
+  const hideRejected = rejected.length > 0 && (
+    messageStatus === 'working' ||
+    messageStatus === 'failed' ||
+    messageStatus === 'cancelled' ||
+    hasVisibleAnswerText(text, message.turnRuntime) ||
+    message.turnRuntime?.uiSurfaces?.some(
+      (surface) => surface.phase === 'committed' && hasUiContent(surface.nodes),
+    ));
+  const appendText = (start: number, end: number) => {
+    if (!hideRejected || !rejected.length) return appendTextSlice(start, end);
+    let cursor = start;
+    for (const span of rejected) {
+      if (span.end <= cursor || span.start >= end) continue;
+      if (cursor < span.start) appendTextSlice(cursor, span.start);
+      cursor = Math.max(cursor, span.end);
+    }
+    if (cursor < end) appendTextSlice(cursor, end);
   };
   // This tool annotates the prose itself. Do not print its arguments or
   // duplicate its output as an execution row.
@@ -598,6 +647,12 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     const item = calls[index];
     const tool = record(item);
     const callId = callIds[index]!;
+    const surface = surfaces.get(callId);
+    // Keep anchor/fence offsets, but do not insert a zero-content tool block
+    // into a recovered answer (or restore one after reconnect).
+    // Show a material image limitation beside any useful prose, but do not
+    // let that status count as a completed answer in transport.
+    if (surface?.phase === 'committed' && !hasUiContent(surface.nodes, true)) continue;
     let input = tool.draft
       ? { drawing: tool.drawing, exercise: tool.exercise }
       : (tool.input ?? tool.args);
@@ -629,7 +684,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
       if (Array.isArray(tool.results) && tool.results.length) result = { results: tool.results };
       else if (isError)
         result = tool.userMessage || tool.errorText || tool.detail || tool.error || result;
-      else if (result == null && (tool.ok === true || tool.status === 'completed')) result = [];
+      else if (tool.ok === true || tool.status === 'completed') result = [];
     }
     if (result === undefined && (tool.ok === true || tool.status === 'completed')) result = null;
     content.push({
@@ -664,11 +719,8 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   /* reasoningContent renders in the collapsible thinking block; it is never
      replayed — buildProviderHistory only sends the visible text. */
   if (messageStatus === 'failed' && message.failure) custom.failure = message.failure;
-  if (
-    (messageStatus === 'failed' || messageStatus === 'cancelled') &&
-    !canRetryIncompleteTurn(message)
-  )
-    custom.retryUnsafe = true;
+  if (!canRegenerateReply(message)) custom.retryUnsafe = true;
+  if (message.recoveryPending) custom.recoveryPending = true;
   if (filter?.detected) {
     custom.filteredToolMarkup = !content.some(
       (entry) => entry.type === 'text' && entry.text.trim(),

@@ -1,6 +1,5 @@
 import { Typography } from '@heroui/react/typography';
 
-import { TextInput } from '../../../ui/Fields';
 import { useEffect, useMemo, useState } from 'react';
 import type { EChartsType } from 'echarts';
 import { useLanguage } from '../../../lib/language';
@@ -144,30 +143,34 @@ export function FunctionReadout({
         />
       ))}
       <div className={figureStyles.functionReadout}>
-        <TextInput
-          className={figureStyles.functionReadoutInput}
-          leftSection={<span className={figureStyles.functionReadoutEquals}>x =</span>}
-          aria-label={t({ en: 'Evaluate at x', zh: '输入 x 求值' })}
-          value={raw}
-          inputMode="decimal"
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(event) => setRaw(event.currentTarget.value)}
-          aria-invalid={trimmed !== '' && !valid}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              event.stopPropagation();
-              setRaw('');
-            }
-            /* Enter is a no-op here — stop it reaching a wrapping composer. */
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              event.stopPropagation();
-            }
-          }}
-        />
+        <label className={figureStyles.functionReadoutField}>
+          <span aria-hidden className={figureStyles.functionReadoutEquals}>
+            x =
+          </span>
+          <input
+            className={figureStyles.functionReadoutEntry}
+            aria-label={t({ en: 'Evaluate at x', zh: '输入 x 求值' })}
+            value={raw}
+            inputMode="decimal"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => setRaw(event.currentTarget.value)}
+            aria-invalid={trimmed !== '' && !valid}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                setRaw('');
+              }
+              /* Enter is a no-op here — stop it reaching a wrapping composer. */
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                event.stopPropagation();
+              }
+            }}
+          />
+        </label>
         <div className={figureStyles.functionReadoutValues} aria-live="polite">
           {trimmed === '' && (
             <Typography.Paragraph size="xs" color="muted">

@@ -40,7 +40,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--doc-muted);
-  font-size: 13px;
+  font-size: 0.875rem;
   font-weight: 400;
   line-height: 20px;
   text-overflow: ellipsis;
@@ -70,7 +70,7 @@
 
 .docBody [data-rich-text] {
   color: inherit;
-  font-size: 15px;
+  font-size: 1rem;
   line-height: 1.6;
 }
 
@@ -85,7 +85,7 @@
 .docBody :is(h1, h2, h3, h4, h5, h6) {
   margin: 22px 0 10px;
   color: inherit;
-  font-size: 17px;
+  font-size: 1.125rem;
   line-height: 1.45;
   font-weight: 600;
 }
@@ -145,7 +145,7 @@
   background: transparent;
   color: var(--doc-chip);
   font: inherit;
-  font-size: 15px;
+  font-size: 1rem;
   line-height: 22px;
   text-align: start;
   white-space: nowrap;
@@ -174,7 +174,7 @@
 .expandedBody {
   min-width: 0;
   color: var(--foreground);
-  font-size: 15px;
+  font-size: 1rem;
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
@@ -190,7 +190,7 @@
 
 .expandedBody :is(h1, h2, h3, h4, h5, h6) {
   margin: 22px 0 10px;
-  font-size: 18px;
+  font-size: 1.1875rem;
   line-height: 1.4;
   font-weight: 600;
 }
@@ -234,6 +234,6 @@
     border-radius: 0 0 18px 18px;
   }
   .suggestion {
-    font-size: 14px;
+    font-size: 0.9375rem;
   }
 }

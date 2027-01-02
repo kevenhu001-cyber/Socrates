@@ -478,7 +478,9 @@ export function createUiCompiler() {
         const [key, expression] = entry.elements;
         if (entry.elements.length !== 2 || key?.type !== 'StringLiteral' || !expression) invalid();
         label = key.value.trim();
-        item = value(expression);
+        // Missing observations are data gaps, not a numeric zero. Only a
+        // chart pair may use a literal null; the value grammar is unchanged.
+        item = !choice && expression.type === 'NullLiteral' ? null : value(expression);
       } else {
         if (!choice) invalid();
         item = value(entry);

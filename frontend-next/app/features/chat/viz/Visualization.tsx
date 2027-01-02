@@ -153,7 +153,11 @@ function Chart({
   onFailure,
 }: Readonly<{ spec: VizSpec; height?: number; live?: boolean; onFailure?: () => void }>) {
   const t = useLanguage();
-  if (!hasChartData(spec)) {
+  if (
+    !hasChartData(spec) ||
+    (['line', 'bar'].includes(spec.template) &&
+      !spec.payload.series?.some((series) => Array.isArray(series?.data) && series.data.some(Number.isFinite)))
+  ) {
     return (
       <Typography.Paragraph size="sm" color="muted">
         {t({ en: 'This chart has no data to plot.', zh: '该图表没有可绘制的数据。' })}
@@ -642,10 +646,31 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
     : '';
   /* Content-sized frame: report the document height so the parent can size
      the iframe to the widget instead of a fixed tall stage. The SVG case
-     centers in a fixed stage and does not report. */
+     reports its own aspect ratio — the drawing then stands at its natural
+     proportions rather than letterboxing inside a fixed-height stage. */
   const sizer =
     template === 'svg_illustration'
-      ? ''
+      ? `<script>(function(){
+      function aspect() {
+        var svg = document.querySelector("svg");
+        if (!svg) return 0;
+        var box = svg.viewBox && svg.viewBox.baseVal;
+        function units(name) {
+          var raw = svg.getAttribute(name) || "";
+          return /%$/.test(raw) ? 0 : parseFloat(raw) || 0;
+        }
+        var w = (box && box.width) || units("width");
+        var h = (box && box.height) || units("height");
+        return w > 0 && h > 0 ? h / w : 0;
+      }
+      function report() {
+        var ratio = aspect();
+        if (ratio > 0)
+          parent.postMessage({type:"socrates-viz-size",height:Math.max(1,Math.round(window.innerWidth*ratio))},"*");
+      }
+      addEventListener("load", report);
+      if (window.ResizeObserver) new ResizeObserver(report).observe(document.documentElement);
+    })()</script>`
       : `<script>(function(){
       function report(type) {
         var height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
@@ -793,7 +818,7 @@ function SandboxedArt({ spec }: Readonly<{ spec: VizSpec }>) {
           data-render-pending={pending || undefined}
           aria-hidden={pending || undefined}
           tabIndex={pending ? -1 : undefined}
-          style={height && !isSvg ? { height } : undefined}
+          style={height ? { height } : undefined}
         />
         {pending && !error && (
           <FigureStatus className={styles.chartStageStatus}>
@@ -884,6 +909,7 @@ function renderGeometryShape(
     const center = pointOf(shape.center);
     const radius = Number(shape.radius);
     if (!center || !Number.isFinite(radius) || radius <= 0) return null;
+    label(center[0], center[1] + radius + labelOffset * 1.1, shape.label, 'middle');
     return (
       <circle
         key={key}
@@ -898,7 +924,22 @@ function renderGeometryShape(
     const from = pointOf(shape.from);
     const to = pointOf(shape.to);
     if (!from || !to) return null;
-    label((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, shape.label, 'middle');
+    const dx = to[0] - from[0];
+    const dy = to[1] - from[1];
+    const length = Math.hypot(dx, dy) || 1;
+    let nx = -dy / length;
+    let ny = dx / length;
+    /* Prefer the side above the segment so its label never sits on the line. */
+    if (ny < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    label(
+      (from[0] + to[0]) / 2 + nx * labelOffset * 1.3,
+      (from[1] + to[1]) / 2 + ny * labelOffset * 1.3,
+      shape.label,
+      'middle',
+    );
     return (
       <line
         key={key}
@@ -915,6 +956,11 @@ function renderGeometryShape(
       .map(pointOf)
       .filter((point): point is GeometryPoint => Boolean(point));
     if (list.length < 3) return null;
+    if (shape.label) {
+      const cx = list.reduce((sum, point) => sum + point[0], 0) / list.length;
+      const cy = list.reduce((sum, point) => sum + point[1], 0) / list.length;
+      label(cx, cy, shape.label, 'middle');
+    }
     return (
       <polygon
         key={key}
@@ -969,7 +1015,7 @@ function Geometry({ spec }: Readonly<{ spec: VizSpec }>) {
   const viewBox = `${minX - pad} ${-(maxY + pad)} ${width} ${height}`;
   /* SVG text sizes are user units, so scale them to the drawing instead of
     pinning a px value that would dwarf a small plot. */
-  const fontSize = Math.min(width, height) * 0.05;
+  const fontSize = Math.min(width, height) * 0.045;
   const dotRadius = fontSize * 0.22;
   const labelOffset = fontSize * 0.5;
   const labels: GeometryLabel[] = [];

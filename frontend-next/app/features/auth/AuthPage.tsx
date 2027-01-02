@@ -295,7 +295,7 @@ export default function AuthPage() {
 
   if (androidCallback) {
     return (
-      <div className={styles.page}>
+      <div className={styles.page} data-auth-page="">
         <header className={styles.header}>
           <span className={styles.brand}>
             <BrandMark size={28} />
@@ -392,7 +392,7 @@ export default function AuthPage() {
   const errorMessage = action.error?.message ?? oauthError;
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-auth-page="">
       <header className={styles.header}>
         <Link
           className={styles.brand}
@@ -486,7 +486,7 @@ function NativeHandoffCard({
 }>) {
   const t = useLanguage();
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-auth-page="">
       <header className={styles.header}>
         <span className={styles.brand}>
           <BrandMark size={28} />
