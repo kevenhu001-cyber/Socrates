@@ -45,6 +45,7 @@ import {
   resolveRagContext,
 } from './context.js';
 import { addAttachedText, resolveAttachedText } from './attachments.js';
+import { addNativeImages } from './nativeImages.js';
 import { enforceServerSystemBoundary } from './clientSystem.js';
 import {
   ChatPayloadSchema,
@@ -396,6 +397,11 @@ export async function prepareChatRequest(
     pdfSources.length = 0;
     console.warn('[chat] context window compression skipped:', (err as Error).message);
   }
+
+  /* A vision-capable model reads attached images itself. The client only
+     sends a fileId pointer, so inline the owned upload as an image part
+     here. Text-only providers keep the pointer/read_attachment path. */
+  finalMessages = await addNativeImages(finalMessages, provider, req.userId ?? undefined);
 
   /* frontend upload validation is the fast path,
      but the server must close the trust gap for stale clients, direct API

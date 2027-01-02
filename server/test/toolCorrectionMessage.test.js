@@ -49,11 +49,13 @@ test('the citation contract is owned once by cite_sources, not duplicated across
   assert.doesNotMatch(description, /cite material claims inline/i);
   /* The search-result footer keeps only the data-adjacent anti-patterns and
      the Markdown fallback the cite_sources contract does not cover. */
+  assert.match(WEB_SEARCH_CITATION_GUIDANCE, /retrieval order only, never a citation format/i);
+  assert.match(WEB_SEARCH_CITATION_GUIDANCE, /never invent IDs/i);
+  assert.match(WEB_SEARCH_CITATION_GUIDANCE, /never invent IDs or append a separate bibliography/i);
   assert.match(
     WEB_SEARCH_CITATION_GUIDANCE,
-    /Never invent IDs or write numerical reference markers/,
+    /verified evidence has no Source ID, link its supplied HTTP\(S\) URL as inline Markdown/i,
   );
-  assert.match(WEB_SEARCH_CITATION_GUIDANCE, /Link results without a Source ID as Markdown/);
 });
 
 test('web search routing prefers fresh evidence without browsing stable answers redundantly', () => {

@@ -181,10 +181,10 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .pickerView[data-slide='forward'] {
-    animation: picker-view-forward var(--sc-motion-fast) var(--ease-out-fluid);
+    animation: picker-view-forward var(--sc-motion-spring) var(--sc-spring-soft);
   }
   .pickerView[data-slide='back'] {
-    animation: picker-view-back var(--sc-motion-fast) var(--ease-out-fluid);
+    animation: picker-view-back var(--sc-motion-spring) var(--sc-spring-soft);
   }
 }
 @keyframes picker-view-forward {

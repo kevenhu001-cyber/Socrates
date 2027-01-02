@@ -2195,7 +2195,9 @@ test('first reply follows overflow, pauses for reading and resumes at the bottom
 
 test('long thinking follows new lines until the reader scrolls back', async ({ page }, testInfo) => {
   await fixture(page);
-  await page.addInitScript(() => {
+  const reasoning = '先看边界条件，再选择合适的方程。比较不同初始值下的解。'.repeat(24);
+  let chunks = 1;
+  await page.addInitScript((reasoning) => {
     const original = window.fetch.bind(window);
     window.fetch = (input, init) => {
       if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
@@ -2203,7 +2205,6 @@ test('long thinking follows new lines until the reader scrolls back', async ({ p
       return Promise.resolve(new Response(new ReadableStream({
         start(controller) {
           const append = () => {
-            const reasoning = '先看边界条件，再选择合适的方程。比较不同初始值下的解。'.repeat(24);
             controller.enqueue(encoder.encode(`data: ${JSON.stringify({ reasoning })}\n\n`));
           };
           append();
@@ -2211,7 +2212,7 @@ test('long thinking follows new lines until the reader scrolls back', async ({ p
         },
       }), { headers: { 'content-type': 'text/event-stream' } }));
     };
-  });
+  }, reasoning);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Temporary chat' }).click();
@@ -2231,12 +2232,18 @@ test('long thinking follows new lines until the reader scrolls back', async ({ p
     await expect(box).toHaveAttribute('data-fade', 'bottom');
     const before = await box.evaluate((node) => node.scrollHeight);
     await page.evaluate(() => window.dispatchEvent(new Event('more-lines')));
+    chunks += 1;
     await expect.poll(() => box.evaluate((node) => node.scrollHeight)).toBeGreaterThan(before);
     await expect(box).toHaveAttribute('data-fade', 'bottom');
     await box.press('PageDown');
     await expect(box).toHaveAttribute('data-fade', 'both');
     await page.screenshot({ path: testInfo.outputPath(`thinking-window-${width}.png`) });
     await box.press('End');
+    await expect(box).toHaveAttribute('data-fade', 'top');
+    await page.evaluate(() => window.dispatchEvent(new Event('more-lines')));
+    chunks += 1;
+    await expect.poll(() => box.evaluate(node => node.textContent?.length)).toBe(reasoning.length * chunks);
+    await expect.poll(() => box.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThanOrEqual(1);
     await expect(box).toHaveAttribute('data-fade', 'top');
   }
 });
@@ -13124,3 +13131,115 @@ test.describe('phone header touch targets', () => {
     }
   });
 });
+test('recover a recorded voice clip when the server changes availability', async ({ page }) => {
+  await page.setViewportSize({width:390,height:844});
+  const chat = await fixture(page);
+  await seedMediumEffort(page);
+  let uploads = 0;
+  const recorded: Buffer[] = [];
+  await page.route('**/api/v2/stt', async route => {
+    if(route.request().method()==='GET') return route.fulfill({json:{ok:true}});
+    uploads++;
+    const request = route.request();
+    const form = await new Response(new Uint8Array(request.postDataBuffer()!), { headers: { 'content-type': request.headers()['content-type'] } }).formData();
+    recorded.push(Buffer.from(await (form.get('audio') as Blob).arrayBuffer()));
+    return uploads===1 ? route.fulfill({status:501,json:{error:'stt_unavailable'}})
+      : route.fulfill({json:{text:'Recovered spoken draft'}});
+  });
+  await page.addInitScript(()=>{
+    Object.defineProperty(window,'SpeechRecognition',{value:undefined,configurable:true});
+    Object.defineProperty(window,'webkitSpeechRecognition',{value:undefined,configurable:true});
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx=new AudioContext();
+      const out=ctx.createMediaStreamDestination();
+      const tone=ctx.createOscillator();
+      tone.connect(out);
+      tone.start();
+      tone.stop(ctx.currentTime+0.4);
+      return out.stream;
+    };
+  });
+  await page.goto('/');
+  const input=page.getByRole('textbox',{name:'Ask anything'});
+  const form=page.locator('[data-composer-root]');
+  await page.getByRole('button',{name:'Dictate',exact:true}).click();
+  await expect(form.locator('canvas')).toBeVisible();
+  await page.waitForFunction(()=>{
+    const canvas=document.querySelector<HTMLCanvasElement>('[data-composer-root] canvas');
+    return canvas?.getContext('2d')?.getImageData(0,0,canvas.width,canvas.height/2-2).data.some(Boolean);
+  });
+  await form.getByRole('button',{name:'Transcribe and send'}).click();
+  await expect.poll(()=>uploads).toBe(1);
+  await expect(form.getByRole('button',{name:'Transcribe recording'})).toBeVisible();
+  await expect(form.getByRole('status')).toHaveText('Could not transcribe. Retry or cancel.');
+  await form.getByRole('button',{name:'Transcribe recording'}).click();
+  await expect(input).toHaveValue('Recovered spoken draft');
+  expect(uploads).toBe(2);
+  expect(recorded[0].byteLength).toBeGreaterThan(256);
+  expect(recorded[1]).toEqual(recorded[0]);
+  expect(chat.wasSent()).toBe(false);
+});
+
+for (const width of [390, 1280]) {
+  test(`recovery preserves a committed surface and citation through older snapshots at ${width}px`, async ({page}, testInfo) => {
+    await page.setViewportSize({width, height: 844});
+    const { errors } = await fixture(page);
+    const messageId = 'recover-answer';
+    const prefix = 'The measured value is 42.';
+    const source = { id: 'source-1', url: 'https://example.test/measurement', title: 'Measurements', snippet: 'Value 42' };
+    const base = { version: 1, turnId, lifecycle: 'live', generation: 'streaming', seq: 1, activities: [], uiSurfaces: [] };
+    const saved = {
+      ...base, seq: 5, sources: [source],
+      citations: [{ id: 'cite-1', sourceId: source.id }],
+      claims: [{ id: 'claim-1', start: 0, end: prefix.length, quote: prefix, citationIds: ['cite-1'] }],
+      uiSurfaces: [{
+        id: 'measurement', toolCallId: 'measurement', textOffset: prefix.length,
+        phase: 'committed', revision: 0, nodes: [{ id: 'value', type: 'text', text: 'Measured result: 42' }],
+      }],
+    };
+    await page.addInitScript(({sessionId, turnId, messageId}) => {
+      sessionStorage.setItem('socrates-next-turn:' + sessionId, JSON.stringify({turnId, assistantId: messageId}));
+      const timer = window.setTimeout;
+      window.setTimeout = ((handler: TimerHandler, delay?: number, ...args: unknown[]) => timer(handler, delay === 800 ? 1 : delay, ...args)) as typeof timer;
+    }, {sessionId: richId, turnId, messageId});
+    await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+      route.fulfill({json: {id: richId, title: 'Recovered measurement', messages: [
+        {id: 'recover-question', role: 'user', rawText: 'Show the measured value.'},
+        {id: messageId, role: 'assistant', rawText: prefix, turnRuntime: saved},
+      ]}}));
+    let recovered = false;
+    let reads = 0;
+    let posts = 0;
+    await page.route('**/api/v2/chat/stream', (route) => { posts += 1; return route.abort(); });
+    await page.route(`**/api/v2/chat-turns/${turnId}**`, (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/events')) return route.fulfill({status: 503, json: {message:'Offline'}});
+      reads += 1;
+      if (recovered) return route.fulfill({json: {turn: {
+        status: 'completed', fullText: prefix + ' Verified.',
+        turnRuntime: {...saved, seq: 6, lifecycle: 'done', generation: 'done',
+          uiSurfaces: [{...saved.uiSurfaces[0], revision: 1, nodes: [{id: 'value', type: 'text', text: 'Measured result: 43'}]}]},
+      }}});
+      // The first replay is behind the session's persisted runtime.
+      if (reads === 1) return route.fulfill({json: {turn: {status: 'running', fullText: prefix, turnRuntime: base}}});
+      return route.fulfill({status: 503, json: {message: 'Offline'}});
+    });
+    await page.goto('/chat/' + richId);
+    const button = page.getByRole('button', {name: 'Reconnect', exact: true});
+    await expect(button).toBeVisible({timeout: 20000});
+    await expect(page.getByText('Measured result: 42', {exact: true})).toBeVisible();
+    await expect(page.getByText(prefix, {exact: false}).first()).toBeVisible();
+    await expect(page.getByRole('button', {name: /Measurements/})).toBeVisible();
+    expect(await page.evaluate((id) => sessionStorage.getItem('socrates-next-turn:' + id), richId)).toBeTruthy();
+    await page.screenshot({path: testInfo.outputPath('pending-' + width + '.png')});
+    recovered = true;
+    await button.click();
+    await expect(page.getByText('Measured result: 43', {exact: true})).toBeVisible();
+    await expect(page.getByText('Verified.', {exact: false}).first()).toBeVisible();
+    await expect(page.getByRole('button', {name: /Measurements/})).toBeVisible();
+    await expect.poll(() => page.evaluate((id) => sessionStorage.getItem('socrates-next-turn:' + id), richId)).toBeNull();
+    expect(posts).toBe(0);
+    expect(errors).toEqual([]);
+    await page.screenshot({path: testInfo.outputPath('recovered-' + width + '.png')});
+  });
+}

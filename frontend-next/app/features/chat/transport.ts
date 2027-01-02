@@ -179,6 +179,8 @@ export interface ChatResumeOptions extends ChatConnectionOptions, ChatStreamHand
   currentText?: string;
   /** Reasoning already rendered; replay avoids duplicating this prefix. */
   currentReasoning?: string;
+  /** Saved runtime for this turn; old replay frames must not erase it. */
+  currentRuntime?: unknown;
   maxPolls?: number;
   pollDelayMs?: number;
 }
@@ -372,6 +374,8 @@ export async function resumeChatTurn(
   const state = createStreamState(options, turnId);
   if (typeof options.currentText === 'string') state.full = options.currentText;
   if (typeof options.currentReasoning === 'string') state.reasoning = options.currentReasoning;
+  const savedRuntime = normalizeTurnRuntime(options.currentRuntime);
+  if (savedRuntime?.turnId === turnId) state.turnRuntime = savedRuntime;
 
   const after = Math.max(0, options.after ?? 0);
   state.lastSequence = after;

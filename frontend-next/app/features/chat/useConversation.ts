@@ -289,7 +289,6 @@ export function useConversation({
   const [retryNotice, setRetryNotice] = useState<{ attempt: number; maxAttempts: number } | null>(
     null,
   );
-  const [approvalWaiting, setApprovalWaiting] = useState(false);
   const [variantSelection, setVariantSelection] = useState<Record<string, string>>({});
   const [speedFallback, setSpeedFallback] = useState(false);
   const [offline, setOffline] = useState(
@@ -492,7 +491,6 @@ export function useConversation({
           paint.flush();
           setRetryNotice({ attempt: notice.attempt, maxAttempts: notice.maxAttempts });
         },
-        onToolApproval: () => setApprovalWaiting(true),
         onPreferenceFallback: (payload) => {
           if (!payload || typeof payload !== 'object') return;
           const detail = payload as {
@@ -536,6 +534,7 @@ export function useConversation({
       );
       void resumeChatTurn(pending.turnId, {
         ...handlers,
+        currentRuntime: prior?.turnRuntime,
         signal: abort.signal,
         fetch: apiResponse,
       })
@@ -665,7 +664,6 @@ export function useConversation({
       setStopUnconfirmed(false);
       setError('');
       setRetryNotice(null);
-      setApprovalWaiting(false);
       setSpeedFallback(false);
       const turnDirective = options.directive === undefined ? directive : options.directive;
       const assistantId =
@@ -1243,7 +1241,6 @@ export function useConversation({
       setQueuePaused(true);
       setStopping(true);
       setRetryNotice(null);
-      setApprovalWaiting(false);
     }
     if (controller) {
       controller.stop();
@@ -1344,7 +1341,6 @@ export function useConversation({
     loadAllEarlier,
     activeSessionId,
     retryNotice,
-    approvalWaiting,
     speedFallback,
     offline,
     variantInfo,

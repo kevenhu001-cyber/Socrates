@@ -15,12 +15,10 @@ import {
   useThreadViewportStore,
 } from '@assistant-ui/react';
 
-import { Drawer } from '../../ui/Drawer';
 import { Menu } from '../../ui/Menu';
 import { Alert } from '../../ui/Alert';
 import { ButtonLink } from '../../ui/Button';
 import { Radio } from '../../ui/ChoiceControls';
-import { Textarea } from '../../ui/Fields';
 import { Modal } from '../../ui/Modal';
 
 import { Disclosure } from '@heroui/react/disclosure';
@@ -90,6 +88,10 @@ import { DraftAttachmentRecovery } from './DraftAttachmentRecovery';
 import { ConversationFileDock, ConversationOutputsMenu } from './ConversationFileDock';
 import { conversationOutputs, type ConversationFile } from './conversationFiles';
 import { DictationButton, setComposerText } from './Dictation';
+import { VoiceModeButton } from './VoiceModeButton';
+import { StarterChips } from './StarterChips';
+import { MemoryContextChip } from './MemoryContextChip';
+import { CanvasPanel } from './CanvasPanel';
 import { composerPromptInsertion } from './composerPrompt';
 import { TemplatesManager, useSlashTemplates } from './composerTools';
 import { ResearchTimeline } from './ResearchExperience';
@@ -426,7 +428,9 @@ function ThreadHeader({
                 className={styles.mobileThreadTitleButton}
                 aria-label={titleOptionsLabel}
               >
-                <span className={styles.mobileThreadTitleText}>{title}</span>
+                <span className={styles.mobileThreadTitleText} data-thread-title>
+                  {title}
+                </span>
                 <ChevronDownIcon size={12} aria-hidden />
               </button>
             </Menu.Target>
@@ -507,7 +511,7 @@ function ThreadHeader({
                   className={styles.threadTitleButton}
                   aria-label={titleOptionsLabel}
                 >
-                  <span className={styles.threadTitleText}>
+                  <span className={styles.threadTitleText} data-thread-title>
                     <Suspense
                       fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}
                     >
@@ -1051,6 +1055,14 @@ function ConversationBody({
                 home && (
                   <div className={styles.home}>
                     <HomeTitle signedIn />
+                    <StarterChips
+                      hidden={false}
+                      onPick={(prompt) => {
+                        const root = dock.current?.querySelector('[data-composer-root]') ?? null;
+                        setComposerText(root, prompt);
+                        root?.querySelector('textarea')?.focus({ preventScroll: true });
+                      }}
+                    />
                   </div>
                 )
               ) : (
@@ -1144,98 +1156,6 @@ function ConversationBody({
         />
         {shareId && <ShareConversation id={shareId} open={shareOpen} close={closeShare} />}
       </ShareConversationContext.Provider>
-    </div>
-  );
-}
-
-function CanvasPanel({
-  opened,
-  onClose,
-  text,
-  onChange,
-  saved,
-  saving,
-  saveError,
-  incognito,
-  onAsk,
-  onSave,
-}: Readonly<{
-  opened: boolean;
-  onClose: () => void;
-  text: string;
-  onChange: (value: string) => void;
-  saved: boolean;
-  saving: boolean;
-  saveError: Error | null;
-  incognito: boolean;
-  onAsk: () => void;
-  onSave: () => void;
-}>) {
-  const t = useLanguage();
-  const mobile = useMediaQuery('(max-width: 47.999em)');
-  const body = (
-    <div
-      className={['flex flex-col', styles.canvasStack].filter(Boolean).join(' ')}
-      style={{ gap: '1rem' }}
-    >
-      <Textarea
-        variant="unstyled"
-        aria-label={t({ en: 'Draft', zh: '草稿' })}
-        autosize
-        minRows={10}
-        maxRows={30}
-        value={text}
-        placeholder={t({ en: 'Write or paste a draft here…', zh: '在这里写作或粘贴草稿…' })}
-        onChange={(e) => onChange(e.currentTarget.value)}
-      />
-      {saveError && <Alert color="red">{saveError.message}</Alert>}
-      {saved && (
-        <output className="text-sm text-success">
-          {t({ en: 'Saved to your library.', zh: '已存入资料空间。' })}
-        </output>
-      )}
-      <div className="flex items-center flex-wrap" style={{ gap: '0.5rem', justifyContent: 'end' }}>
-        <HeroButton variant="ghost" size="sm" isDisabled={!text.trim()} onPress={onAsk}>
-          {t({ en: 'Ask AI about this', zh: '向 AI 提问' })}
-        </HeroButton>
-        <HeroButton
-          size="sm"
-          isDisabled={!text.trim() || incognito}
-          isPending={saving}
-          onPress={onSave}
-        >
-          {saving ? <HeroSpinner size="sm" color="current" /> : null}
-          {t({ en: 'Save to library', zh: '存入资料空间' })}
-        </HeroButton>
-      </div>
-    </div>
-  );
-  if (mobile) {
-    return (
-      <Drawer
-        opened={opened}
-        onClose={onClose}
-        position="right"
-        size="lg"
-        title={t({ en: 'Canvas', zh: '画布' })}
-      >
-        {body}
-      </Drawer>
-    );
-  }
-  return (
-    <div className={styles.canvasTrack} inert={!opened} aria-hidden={!opened || undefined}>
-      <aside className={styles.canvasPanel} aria-label={t({ en: 'Canvas', zh: '画布' })}>
-        <header className={styles.canvasHeader}>
-          <Typography.Paragraph size="sm" style={{ fontWeight: 600 }}>
-            {t({ en: 'Canvas', zh: '画布' })}
-          </Typography.Paragraph>
-          <IconButton compact onClick={onClose} label={t({ en: 'Close canvas', zh: '关闭画布' })}>
-            <XmarkIcon size={16} />
-          </IconButton>
-        </header>
-        <div className={styles.canvasBody}>{body}</div>
-      </aside>
     </div>
   );
 }
@@ -1353,14 +1273,6 @@ function TurnNotices({
           {t({
             en: `Connection hiccup — retrying (${conversation.retryNotice.attempt}/${conversation.retryNotice.maxAttempts})…`,
             zh: `连接波动，正在重试（${conversation.retryNotice.attempt}/${conversation.retryNotice.maxAttempts}）…`,
-          })}
-        </Alert>
-      )}
-      {conversation.approvalWaiting && (
-        <Alert color="yellow" role="alert" mb="sm">
-          {t({
-            en: 'A tool is waiting for approval before it can run.',
-            zh: '有一个工具正在等待批准后才能运行。',
           })}
         </Alert>
       )}
@@ -2186,6 +2098,7 @@ function ConversationComposer({
             />
           </div>
           <div className={styles.composerContext}>
+            <MemoryContextChip />
             {selectedConnectors.map((connector) => (
               <HeroButton
                 variant="ghost"
@@ -2216,6 +2129,21 @@ function ConversationComposer({
                         aui.composer.send();
                     }
               }
+            />
+            <VoiceModeButton
+              disabled={disabled || sendBlocked || rejectedAttachments || preparingSend}
+              running={conversation.running}
+              lastAssistantText={() => {
+                const last = [...conversation.visibleMessages]
+                  .reverse()
+                  .find((message) => message.role === 'assistant');
+                return last ? textOf(last) : '';
+              }}
+              onSend={(text) => {
+                aui.composer.setText(text);
+                if (aui.composer.getState().canSend && !aui.thread.getState().isSendDisabled)
+                  aui.composer.send();
+              }}
             />
           </div>
           <ComposerSendControls

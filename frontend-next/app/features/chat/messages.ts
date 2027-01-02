@@ -8,6 +8,7 @@ import remarkMath from 'remark-math';
 import { api, ApiError } from '../../lib/api';
 import type { Localized } from '../../lib/language';
 import { executionResultOf, isCodeExecutionTool } from './executionResult';
+import { prepareImageForUpload } from './imageAttachment';
 import type { ChatRequestMessage } from './transport';
 import { verifiedCitationRanges, type CitationPart, type TurnEvidenceView } from './citations';
 
@@ -227,9 +228,10 @@ export function createAttachmentAdapter(
       upload: Promise<CompleteAttachment>;
     }
   >();
-  const upload = (pending: { id: string; file: File }, signal?: AbortSignal) => {
+  const upload = async (pending: { id: string; file: File }, signal?: AbortSignal) => {
+    const file = await prepareImageForUpload(pending.file);
     const form = new FormData();
-    form.append('file', pending.file);
+    form.append('file', file);
     if (sessionId) form.append('sessionId', sessionId);
     return api<{ id: string; name: string; kind: string; mimeType: string; size: number }>(
       '/api/v2/files',
