@@ -28,7 +28,7 @@ export interface ToolExecutorContext {
   toolResultArchive?: import('../../../../services/tools/toolResultBudget.js').ToolResultArchive;
   publicRuntime?: Pick<
     ReturnType<typeof import('../../../../services/turnEvents.js').createTurnEventController>,
-    'registerSources' | 'patchUi'
+    'registerSources' | 'registerReadPdfSource' | 'patchUi'
   > & {
     citeSources: (args: Record<string, unknown>) => {
       ok: boolean;

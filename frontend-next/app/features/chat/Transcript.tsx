@@ -565,12 +565,21 @@ function recordText(record: Record<string, JsonValue> | undefined, ...keys: stri
   return '';
 }
 
+function pdfReadLimitationTitle(name: string, code: string, t: Translate) {
+  if (name !== 'read_attachment') return '';
+  if (code === 'pdf_page_out_of_range') return t({ en: 'Page not in PDF', zh: 'PDF 中不存在此页' });
+  if (code === 'pdf_page_not_parsed') return t({ en: 'PDF page beyond reading limit', zh: 'PDF 页面超出读取范围' });
+  if (code === 'pdf_text_unavailable') return t({ en: 'PDF text unavailable', zh: '未能读取 PDF 文本' });
+  return '';
+}
+
 function completedWorkTitle({
   name,
   input,
   target,
   caption,
   state,
+  failureCode,
   t,
 }: Readonly<{
   name: string;
@@ -578,11 +587,14 @@ function completedWorkTitle({
   target: string;
   caption: string;
   state: ActivityState;
+  failureCode: string;
   t: Translate;
 }>) {
   if (state === 'stopped') return t({ en: 'Execution stopped', zh: '执行已停止' });
   if (state === 'unreturned') return t({ en: 'No result returned', zh: '未返回结果' });
   if (state === 'error') {
+    const limitation = pdfReadLimitationTitle(name, failureCode, t);
+    if (limitation) return limitation;
     if (webActivityKind(name)) return t({ en: 'Lookup failed', zh: '检索失败' });
     if (isCodeExecutionTool(name)) return t({ en: 'Code failed', zh: '代码运行失败' });
     return t({ en: 'Tool failed', zh: '工具执行失败' });
@@ -722,6 +734,7 @@ function useTurnWorkModel() {
       }
       const record = recordsById.get(part.toolCallId);
       const caption = activityCaption(record);
+      const failureCode = recordText(record, 'errorCode');
       const web = webActivityKind(name);
       const visual =
         name === 'render_intelligent_ui' ||
@@ -746,13 +759,14 @@ function useTurnWorkModel() {
         state === 'running'
           ? caption || stage ||
             liveActivityTitle({ name, input, nodeTypes: nodes.map((node) => inputOf(node)?.type), t })
-          : completedWorkTitle({ name, input, target, caption, state, t });
+          : completedWorkTitle({ name, input, target, caption, state, failureCode, t });
       const execution =
         isCodeExecutionTool(name) && (state === 'done' || state === 'error')
           ? codeExecution(name, input, part.result)
           : undefined;
       // Expose public failure messages, never diagnostics or rejected URLs.
-      let detail = state === 'error' && !execution ? recordText(record, 'userMessage') : '';
+      let detail = state === 'error' && !execution && !pdfReadLimitationTitle(name, failureCode, t)
+        ? recordText(record, 'userMessage') : '';
       if (web && (state === 'done' || state === 'running')) {
         detail = target;
         if (web === 'search' && Array.isArray(input?.queries)) {
@@ -2613,6 +2627,7 @@ function ExecutionHistory() {
   // one recovery action while its individual tool outcomes stay inspectable.
   if (status?.type !== 'complete') return null;
   const byId = new Map(records.map((record) => [toolId(record), inputOf(record)]));
+  const hasAnswer = content.some((part) => part.type === 'text' && part.text.trim());
   const history = content.flatMap<{
     outcome: ActivityState | 'empty' | 'partial';
     retryable: boolean;
@@ -2635,6 +2650,11 @@ function ExecutionHistory() {
     const result = part.result;
     const web = webActivityKind(name);
     const record = byId.get(part.toolCallId);
+    // A deterministically unavailable PDF page already has its own inline
+    // status and the assistant's explanation. Retrying the same page cannot
+    // fix absence; do not add a duplicate generic notice below the answer.
+    if (hasAnswer && state === 'error' &&
+        pdfReadLimitationTitle(name, recordText(record, 'errorCode'), t)) return [];
     const pages = record?.pages ?? record?.results;
     const urls = inputOf(part.args)?.urls;
     const expected = Array.isArray(urls) ? new Set(urls).size : 0;

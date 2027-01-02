@@ -20,7 +20,7 @@ export function openPdfPageProof(value: unknown, owner: string, requestedPage: u
     const [who, fileId, sha256, page] = payload;
     return who === owner && isUuid(fileId) &&
       typeof sha256 === 'string' && /^[a-f0-9]{64}$/.test(sha256) &&
-      Number.isSafeInteger(page) && page >= 1 && page <= 300 && String(page) === requestedPage
+      Number.isSafeInteger(page) && page >= 1 && String(page) === requestedPage
       ? { fileId, sha256 } : null;
   } catch {
     return null;
