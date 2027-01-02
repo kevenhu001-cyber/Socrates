@@ -75,19 +75,20 @@ internal fun FirstRunScreen(onLogin: () -> Unit, onSkip: () -> Unit) {
 
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val availableHeight = maxHeight
+                val compact = availableHeight < 430.dp
                 key(step) {
                     Column(
                         Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                            .heightIn(min = availableHeight).padding(vertical = 12.dp),
+                            .heightIn(min = availableHeight).padding(vertical = if (compact) 8.dp else 12.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         when (step) {
-                            0 -> WelcomePreview()
-                            1 -> ConversationPreview()
-                            else -> LearningPreview()
+                            0 -> WelcomePreview(compact)
+                            1 -> ConversationPreview(compact)
+                            else -> LearningPreview(compact)
                         }
-                        Spacer(Modifier.height(28.dp))
+                        Spacer(Modifier.height(if (compact) 18.dp else 28.dp))
                         NativeSurfaceEntrance(distance = 6.dp, delayMillis = 50) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
@@ -97,18 +98,18 @@ internal fun FirstRunScreen(onLogin: () -> Unit, onSkip: () -> Unit) {
                                         else -> "不仅是答案，更是理解"
                                     },
                                     Modifier.semantics { heading() },
-                                    style = MaterialTheme.typography.headlineLarge,
+                                    style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
                                     color = SocratesDesign.ChatInk,
                                     textAlign = TextAlign.Center,
                                 )
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
                                 Text(
                                     when (step) {
                                         0 -> "跟随你的好奇心，探索、学习与思考。"
                                         1 -> "通过对话、资料与图解，把复杂的问题拆开。"
                                         else -> "用练习检验理解，让知识在每次学习中累积。"
                                     },
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                                     color = SocratesDesign.ChatMuted,
                                     textAlign = TextAlign.Center,
                                 )
@@ -149,22 +150,22 @@ internal fun FirstRunScreen(onLogin: () -> Unit, onSkip: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WelcomePreview() {
+private fun WelcomePreview(compact: Boolean) {
     NativeSurfaceEntrance(distance = 8.dp, initialScale = .97f) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // Own brand geometry and the existing opaque glass lighting, not Loop's characters.
             Box(
-                Modifier.size(212.dp).clip(RoundedCornerShape(54.dp))
+                Modifier.size(if (compact) 180.dp else 212.dp).clip(RoundedCornerShape(if (compact) 46.dp else 54.dp))
                     .background(SocratesDesign.ComposerGlassSurface)
                     .background(SocratesDesign.ComposerMaterial),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
-                    Modifier.size(148.dp).clip(RoundedCornerShape(42.dp))
+                    Modifier.size(if (compact) 126.dp else 148.dp).clip(RoundedCornerShape(if (compact) 36.dp else 42.dp))
                         .background(SocratesDesign.ComposerControlSurface),
                     contentAlignment = Alignment.Center,
                 ) {
-                    BrandMark(Modifier.size(94.dp), tint = SocratesDesign.ChatInk)
+                    BrandMark(Modifier.size(if (compact) 80.dp else 94.dp), tint = SocratesDesign.ChatInk)
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -181,25 +182,26 @@ private fun WelcomePreview() {
 }
 
 @Composable
-private fun ConversationPreview() {
+private fun ConversationPreview(compact: Boolean) {
+    val previewText = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge
     Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
         Text("对话示例", style = MaterialTheme.typography.bodySmall, color = SocratesDesign.ChatMuted)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
         NativeSurfaceEntrance(Modifier.align(Alignment.End), distance = 6.dp) {
             Text(
                 "为什么月亮会有阴晴圆缺？",
-                Modifier.background(SocratesDesign.UserBubble, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
-                style = MaterialTheme.typography.bodyLarge, color = SocratesDesign.OnUserBubble,
+                Modifier.background(SocratesDesign.UserBubble, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = if (compact) 10.dp else 12.dp),
+                style = previewText, color = SocratesDesign.OnUserBubble,
             )
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (compact) 12.dp else 20.dp))
         NativeSurfaceEntrance(distance = 8.dp, delayMillis = 100) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                 BrandMark(Modifier.padding(top = 2.dp).size(22.dp), tint = SocratesDesign.ChatInk)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
                     Text(
                         "月球本身不发光。月球绕地球运行时，我们看到的受阳光照亮的部分会改变，因此形成不同的月相。",
-                        style = MaterialTheme.typography.bodyLarge, color = SocratesDesign.ChatInk,
+                        style = previewText, color = SocratesDesign.ChatInk,
                     )
                     Text("想象一下：如果观察位置改变，看到的月相会怎样？",
                         style = MaterialTheme.typography.bodyMedium, color = SocratesDesign.ChatMuted)
@@ -210,15 +212,15 @@ private fun ConversationPreview() {
 }
 
 @Composable
-private fun LearningPreview() {
+private fun LearningPreview(compact: Boolean) {
     var selected by rememberSaveable { mutableIntStateOf(-1) }
     NativeSurfaceEntrance(distance = 8.dp) {
         Column(Modifier.fillMaxWidth()) {
             Text("互动练习示例 · 可以试着选择", style = MaterialTheme.typography.bodySmall, color = SocratesDesign.ChatMuted)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
             Text("在真空中，不同频率的光传播速度相同吗？",
-                style = MaterialTheme.typography.titleMedium, color = SocratesDesign.ChatInk)
-            Spacer(Modifier.height(16.dp))
+                style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, color = SocratesDesign.ChatInk)
+            Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                     .background(SocratesDesign.PhoneControl).padding(6.dp).selectableGroup(),
@@ -241,7 +243,7 @@ private fun LearningPreview() {
                 }
             }
             // The miniature is a real local exercise, never a fabricated AI response.
-            Box(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(top = 10.dp)
+            Box(Modifier.fillMaxWidth().heightIn(min = if (compact) 42.dp else 54.dp).padding(top = if (compact) 8.dp else 10.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite }) {
                 if (selected >= 0) {
                     Text(

@@ -45,6 +45,7 @@ copy, pricing, or exact layout is copied.
 | Dialogue | 20dp radius user bubble, 14 × 12dp inset; 10dp assistant mark gap |
 | Learning sample | 20dp outer radius, 6dp inset, 2dp gaps, 48dp min choice height, 16dp row radius |
 | Sign-in | 40dp brand mark; max form width 420dp; 52dp min fields and provider buttons; 56dp minimum method selector; 19dp original provider icons |
+| Compact height | under 430dp available body space: 24sp/28sp title, 14sp/20sp copy, 180dp outer brand art, narrower vertical spacing; 48dp+ controls unchanged |
 | Motion | existing native 220ms decelerating entrance, 6–8dp travel, dialogue stagger 100ms; no automatic page advance, reduced-motion obeyed |
 
 Implementation: `FirstRunScreen.kt`, `SocratesApp.kt`, `LoginScreen.kt`.

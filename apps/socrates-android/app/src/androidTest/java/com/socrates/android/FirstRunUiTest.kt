@@ -24,10 +24,12 @@ class FirstRunUiTest {
             capture("welcome")
             compose.onNodeWithTag("first-run-primary").performClick()
             compose.onNodeWithText("让问题走得更远").assertIsDisplayed()
+            compose.onNodeWithText("通过对话、资料与图解，把复杂的问题拆开。").assertIsDisplayed()
             capture("conversation")
             compose.onNodeWithTag("first-run-primary").performClick()
             compose.onNodeWithTag("first-run-choice-0").performClick()
             compose.onNodeWithText("答对了！真空中的光速与频率无关。").assertIsDisplayed()
+            compose.onNodeWithText("用练习检验理解，让知识在每次学习中累积。").assertIsDisplayed()
             capture("learning")
             compose.onNodeWithTag("first-run-primary").performClick()
             compose.onNodeWithTag("native-login-email").assertIsDisplayed()
@@ -56,6 +58,12 @@ class FirstRunUiTest {
     private fun capture(name: String) {
         compose.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        // Wait for the rendered surface rather than racing a Compose semantics update.
+        // The frame capture on the displayed node forces PixelCopy after layout.
+        compose.onNodeWithTag(if (name == "login") "auth-flow-viewport" else "first-run-screen")
+            .captureToImage()
+        android.os.SystemClock.sleep(500)
+        instrumentation.waitForIdleSync()
         val context = instrumentation.targetContext
         val dark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val folder = File(context.filesDir, "ui-evidence").apply { mkdirs() }
