@@ -13578,3 +13578,55 @@ for (const { mode, pageNumber, errorCode, heading, answer } of [
     expect(errors).toEqual([]);
   });
 }
+
+
+test('library refreshes after the last file in a partially failed batch finishes', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let releaseFailure!: () => void;
+  const failedUpload = new Promise<void>((resolve) => { releaseFailure = resolve; });
+  let releaseSlow!: () => void;
+  const slowUpload = new Promise<void>((resolve) => { releaseSlow = resolve; });
+  const file = { id: 'late-upload', name: 'late.txt', mimeType: 'text/plain', size: 4, kind: 'file' };
+  let stored = false;
+  let rejected = false;
+  let started = false;
+  await page.route('**/api/v2/files?*', (route) =>
+    route.fulfill({ json: { files: stored ? [file] : [] } }),
+  );
+  await page.route('**/api/v2/files', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    if (route.request().postData()?.includes('filename="failed.txt"')) {
+      await route.fulfill({ status: 413, json: { message: 'File too large' } });
+      rejected = true;
+      releaseFailure();
+      return;
+    }
+    started = true;
+    await failedUpload;
+    // Model a slower sibling transfer after the server has rejected the first.
+    await Promise.all([slowUpload, new Promise((resolve) => setTimeout(resolve, 750))]);
+    stored = true;
+    await route.fulfill({ json: file });
+  });
+  await page.goto('/library');
+  const upload = page.getByRole('button', { name: 'Upload files' });
+  await expect(upload).toBeVisible();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), upload.click()]);
+  try {
+    await chooser.setFiles([
+      { name: 'failed.txt', mimeType: 'text/plain', buffer: Buffer.from('fail') },
+      { name: 'late.txt', mimeType: 'text/plain', buffer: Buffer.from('done') },
+    ]);
+    await expect.poll(() => rejected && started).toBe(true);
+    await expect(upload).toHaveAttribute('data-pending', 'true');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  } finally {
+    releaseSlow();
+  }
+  await expect(page.getByText('Upload failed', { exact: true })).toBeVisible();
+  await expect(page.getByText('File too large', { exact: true })).toBeVisible();
+  await expect(page.getByText('late.txt', { exact: true })).toBeVisible();
+  await expect(page.getByText('failed.txt', { exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
