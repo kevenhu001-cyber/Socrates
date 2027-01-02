@@ -14,7 +14,7 @@ No proprietary artwork, logo, or font is reused.
 
 A single centered, scrollable native column with max width 320dp and at least
 24dp screen margins. Use Socrates' existing white/black canvas, small original
-brand mark (38dp, 28dp when IME constrains height), 20sp/500 heading, 14sp
+brand mark (38dp; omitted when the keyboard constrains the available height), 20sp/500 heading, 14sp
 action and input text, 12sp labels. The compact optical action face is 40dp,
 10dp radius, with full 48dp minimum clickable region and spacing. Keep
 native accessibility font scaling; fields remain 48dp high, with keyboard

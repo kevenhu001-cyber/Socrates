@@ -227,6 +227,9 @@ class NativeUiTest {
             ViewCompat.getRootWindowInsets(compose.activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
         }
         compose.onNodeWithTag("native-login-continue-email").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        val title = compose.onNodeWithText("登录 Socrates").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val viewport = compose.onNodeWithTag("native-login-surface").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue("Login heading must not scroll under the header while entering an email", title.top >= viewport.top - 1f)
         capture("auth-$theme-ime")
         compose.onNodeWithTag("native-login-continue-email").performClick()
         compose.onNodeWithText("使用邮箱登录").assertExists()

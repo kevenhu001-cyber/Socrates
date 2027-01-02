@@ -193,12 +193,14 @@ private fun NativeLoginSurface(
         ) {
             Column(
                 Modifier.padding(horizontal = 24.dp).widthIn(max = 320.dp).fillMaxWidth()
-                    .heightIn(min = viewportHeight).padding(vertical = 16.dp),
+                    .heightIn(min = viewportHeight).padding(vertical = if (compact) 8.dp else 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                BrandMark(Modifier.size(if (compact) 28.dp else 38.dp).testTag("auth-brand"), animated = busy)
-                Spacer(Modifier.height(if (compact) 12.dp else 20.dp))
+                if (!compact) {
+                    BrandMark(Modifier.size(38.dp).testTag("auth-brand"), animated = busy)
+                    Spacer(Modifier.height(20.dp))
+                }
                 Text(
                     when {
                         mfaRequired -> "两步验证"
@@ -223,20 +225,20 @@ private fun NativeLoginSurface(
                         textAlign = TextAlign.Center,
                     )
                 }
-                Spacer(Modifier.height(if (compact) 16.dp else 24.dp))
+                Spacer(Modifier.height(if (compact) 8.dp else 24.dp))
 
                 if (entryMode) {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         OAuthButton("继续使用 Google", "google", busy, onOAuth, Modifier.testTag("native-login-google"))
                         OAuthButton("继续使用 GitHub", "github", busy, onOAuth, Modifier.testTag("native-login-github"))
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f).height(1.dp).background(SocratesDesign.LineSubtle))
                         Text("或", Modifier.padding(horizontal = 12.dp), style = authText(12), color = SocratesDesign.Muted)
                         Box(Modifier.weight(1f).height(1.dp).background(SocratesDesign.LineSubtle))
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(if (compact) 6.dp else 14.dp))
                     SocratesField(
                         value = email,
                         onValueChange = { email = it },
@@ -250,7 +252,7 @@ private fun NativeLoginSurface(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { if (validEmail && !busy) onStageChange(LoginStage.Password) }),
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
                     AuthAction("继续使用邮箱", { onStageChange(LoginStage.Password) },
                         enabled = validEmail && !busy, primary = true, modifier = Modifier.testTag("native-login-continue-email"))
                     Spacer(Modifier.height(4.dp))
