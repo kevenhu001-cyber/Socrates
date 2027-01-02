@@ -346,16 +346,16 @@ export function createTurnEventController(
       };
     },
     patchUi(args: Record<string, unknown>) {
-      const fail = (error: string) => ({ ok: false as const, error });
+      const fail = (error: string, retryable = false) => ({ ok: false as const, error, retryable });
       const surface = runtime?.uiSurfaces.find((entry) => entry.id === args.surfaceId);
       if (finished || !surface || surface.phase !== 'committed')
         return fail('Unknown or uncommitted surface in this turn');
       if (!Number.isSafeInteger(args.revision) || args.revision !== (surface.revision || 0))
-        return fail(`Stale revision; current revision is ${surface.revision || 0}`);
+        return fail(`Stale revision; current revision is ${surface.revision || 0}`, true);
       const result = applyIntelligentUiPatch(surface.nodes, args.operations);
-      if (!result.ok) return fail(result.error);
+      if (!result.ok) return fail(result.error, true);
       const validation = validateIntelligentUi({ version: 1, nodes: result.nodes });
-      if (!validation.ok) return fail(validation.error);
+      if (!validation.ok) return fail(validation.error, true);
       if (
         !publish({
           type: 'ui.edit',
