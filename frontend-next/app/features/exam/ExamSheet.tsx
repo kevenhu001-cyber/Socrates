@@ -17,6 +17,7 @@ import type { ExamData } from '@socrates/contracts';
 import { Card } from '@heroui/react/card';
 import { Badge, Progress } from '../../ui/Status';
 import { Alert } from '../../ui/Alert';
+import { AnswerChoicePanel } from '../../ui/AnswerChoicePanel';
 import { Radio } from '../../ui/ChoiceControls';
 import { Textarea } from '../../ui/Fields';
 import { useEffect, useRef, useState } from 'react';
@@ -137,6 +138,7 @@ export function ExamSheet({
         {questions.map((question, index) => {
           const row = result?.questions[index];
           const answer = answers[question.index];
+          const selection = examAnswerValue(question, answer);
           const heading = t({ en: `Question ${index + 1}`, zh: `第 ${index + 1} 题` });
           return (
             <Card
@@ -162,19 +164,31 @@ export function ExamSheet({
                 {question.type === 'multiple-choice' ? (
                   <Radio.Group
                     aria-label={heading}
-                    value={String(examAnswerValue(question, answer) ?? '')}
+                    value={String(selection ?? '')}
                     onChange={(selected) => put(question.index, Number(selected))}
                   >
-                    <div className="flex flex-col" style={{ gap: '0.75rem' }}>
+                    <AnswerChoicePanel
+                      selectedKey={selection === undefined || submitted ? undefined : String(selection)}
+                    >
                       {question.options.map((option, i) => (
                         <Radio
                           key={option.letter}
                           value={String(i)}
+                          data-study-choice={String(i)}
+                          data-study-selected={!submitted && selection === i ? 'true' : undefined}
+                          data-mark={
+                            row && row.isCorrect !== null && row.options[i]?.isCorrect
+                              ? 'correct'
+                              : row?.isCorrect === false && selection === i
+                                ? 'incorrect'
+                                : undefined
+                          }
+                          className={styles.choice}
                           disabled={readOnly || saving}
                           label={<ExamText text={`${option.letter}. ${option.text}`} />}
                         />
                       ))}
-                    </div>
+                    </AnswerChoicePanel>
                   </Radio.Group>
                 ) : (
                   <Textarea
@@ -183,7 +197,9 @@ export function ExamSheet({
                     disabled={readOnly || saving}
                     onChange={(event) => put(question.index, event.currentTarget.value)}
                     autosize
-                    minRows={2}
+                    minRows={question.type === 'fill-blank' ? 1 : 2}
+                    className={styles.answerField}
+                    placeholder={readOnly ? undefined : t({ en: 'Enter your answer', zh: '输入答案' })}
                   />
                 )}
                 {row && (

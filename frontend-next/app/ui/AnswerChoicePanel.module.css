@@ -1,0 +1,97 @@
+.panel {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  inline-size: min(100%, 30rem);
+  min-inline-size: 0;
+  border-radius: 20px;
+  background: var(--surface-secondary);
+}
+
+.indicator {
+  position: absolute;
+  inset-inline: 6px;
+  inset-block-start: 0;
+  border-radius: var(--radius-2xl);
+  background: var(--surface-tertiary);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--sc-motion-base) var(--ease-out-fluid),
+    height var(--sc-motion-base) var(--ease-out-fluid),
+    opacity var(--sc-motion-fast) ease;
+}
+
+.panel[data-moving='true'] > .indicator {
+  opacity: 1;
+}
+
+.panel > :not(.indicator) {
+  z-index: 1;
+  min-inline-size: 0;
+}
+
+.panel [data-study-choice] {
+  inline-size: 100%;
+  min-block-size: max(48px, var(--sc-control-touch));
+  border: 0;
+  border-radius: var(--radius-2xl);
+  padding: 8px 12px;
+  font-size: 1rem;
+  line-height: 1.55;
+  background: transparent;
+  box-shadow: none;
+}
+
+.panel [data-study-choice][data-study-selected='true'] {
+  background: var(--surface-tertiary);
+}
+
+.panel[data-moving='true'] [data-study-choice][data-study-selected='true'] {
+  background: transparent;
+}
+
+/* HeroUI's radio-content is the actual interactive label, not its wrapper. */
+.panel :global(.radio)[data-study-choice] {
+  margin: 0;
+  padding: 0;
+}
+.panel [data-study-choice] :global(.radio__content) {
+  inline-size: 100%;
+  min-block-size: max(48px, var(--sc-control-touch));
+  padding: 8px 12px;
+  gap: 10px;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.panel [data-study-choice]:is([data-mark='correct'], [data-mark='missed']) {
+  background: color-mix(in srgb, var(--success) 12%, var(--surface-secondary));
+}
+.panel [data-study-choice][data-mark='incorrect'] {
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface-secondary));
+}
+
+@media (hover: hover) {
+  .panel [data-study-choice]:not([data-study-selected='true']):not([data-disabled='true']):not([data-mark='correct']):not([data-mark='incorrect']):not([data-mark='missed']):hover {
+    background: color-mix(in srgb, var(--surface-tertiary) 45%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indicator {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .indicator {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+  .panel[data-moving='true'] [data-study-choice][data-study-selected='true'] {
+    color: HighlightText;
+  }
+}

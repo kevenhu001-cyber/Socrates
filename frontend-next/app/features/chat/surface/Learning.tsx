@@ -1,3 +1,4 @@
+import { AnswerChoicePanel } from '../../../ui/AnswerChoicePanel';
 import { SurfaceAction } from './SurfaceControls';
 import { Button as HeroButton } from '@heroui/react/button';
 import { Typography } from '@heroui/react/typography';
@@ -245,47 +246,51 @@ function Quiz({ card }: Readonly<{ card: LearningUiNode }>) {
         className={styles.surfaceLearnOptions}
         aria-label={t({ en: 'Answer choices', zh: '选项' })}
       >
-        {options.map((option) => {
-          const mark = quizOptionMark(option.letter, state, key);
-          const explanation =
-            answered &&
-            option.explanation &&
-            (state.selected.includes(option.letter) || key.includes(option.letter))
-              ? option.explanation
-              : null;
-          return (
-            <div key={option.letter} className={styles.surfaceLearnOptionItem}>
-              <HeroButton
-                variant="ghost"
-                type="button"
-                className={styles.surfaceLearnOption}
-                data-mark={mark}
-                data-letter={option.letter}
-                aria-pressed={state.selected.includes(option.letter)}
-                aria-keyshortcuts={option.letter}
-                onPress={(event) =>
-                  pick(
-                    option.letter,
-                    event.pointerType === 'keyboard' || event.pointerType === 'virtual',
-                  )
-                }
-              >
-                <span className={styles.surfaceLearnLetter}>{option.letter}</span>
-                <span className={styles.surfaceLearnOptionText}>
-                  <RichText text={option.text} inline />
-                </span>
-              </HeroButton>
-              {explanation && (
-                <div
-                  id={`${explanationId}-${option.letter}`}
-                  className={styles.surfaceLearnOptionExplanation}
+        <AnswerChoicePanel selectedKey={!answered && !multi ? state.selected[0] : undefined}>
+          {options.map((option) => {
+            const mark = quizOptionMark(option.letter, state, key);
+            const explanation =
+              answered &&
+              option.explanation &&
+              (state.selected.includes(option.letter) || key.includes(option.letter))
+                ? option.explanation
+                : null;
+            return (
+              <div key={option.letter} className={styles.surfaceLearnOptionItem}>
+                <HeroButton
+                  variant="ghost"
+                  type="button"
+                  className={styles.surfaceLearnOption}
+                  data-mark={mark}
+                  data-letter={option.letter}
+                  data-study-choice={option.letter}
+                  data-study-selected={mark === 'selected' ? 'true' : undefined}
+                  aria-pressed={state.selected.includes(option.letter)}
+                  aria-keyshortcuts={option.letter}
+                  onPress={(event) =>
+                    pick(
+                      option.letter,
+                      event.pointerType === 'keyboard' || event.pointerType === 'virtual',
+                    )
+                  }
                 >
-                  <RichText text={explanation} components={explanationComponents} />
-                </div>
-              )}
-            </div>
-          );
-        })}
+                  <span className={styles.surfaceLearnLetter}>{option.letter}</span>
+                  <span className={styles.surfaceLearnOptionText}>
+                    <RichText text={option.text} inline />
+                  </span>
+                </HeroButton>
+                {explanation && (
+                  <div
+                    id={`${explanationId}-${option.letter}`}
+                    className={styles.surfaceLearnOptionExplanation}
+                  >
+                    <RichText text={explanation} components={explanationComponents} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </AnswerChoicePanel>
       </fieldset>
       {!answered && (key.length > 0 || multi) && (
         <div className={styles.surfaceLearnActions}>
