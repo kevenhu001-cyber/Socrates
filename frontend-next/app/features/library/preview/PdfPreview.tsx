@@ -8,6 +8,8 @@ import { accountQuery } from '../../auth/session';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  CollapseIcon,
+  ExpandArrowsIcon,
   MinusIcon,
   PencilIcon,
   PlusIcon,
@@ -57,7 +59,15 @@ function loadFailure(cause: unknown, citation: boolean): PdfFailure {
     return 'source-temporary';
   return 'load';
 }
-type ReadingPlace = { page: number; zoomIndex: number; x: number; y: number; atStartY?: boolean };
+type FitMode = 'width' | 'page';
+type ReadingPlace = {
+  page: number;
+  zoomIndex: number;
+  fitMode?: FitMode;
+  x: number;
+  y: number;
+  atStartY?: boolean;
+};
 
 // Keep the visible paper's centre, not pixels from a canvas that changes size on zoom.
 function centre(frame: HTMLDivElement, canvas: HTMLCanvasElement) {
@@ -197,6 +207,8 @@ function PdfToolbar({
   zoom,
   zoomIndex,
   setZoomIndex,
+  fitMode,
+  setFitMode,
   pageRangeId,
   busy,
   sheet,
@@ -215,6 +227,8 @@ function PdfToolbar({
   zoom: number;
   zoomIndex: number;
   setZoomIndex: (index: number) => void;
+  fitMode: FitMode;
+  setFitMode: (mode: FitMode) => void;
   pageRangeId: string;
   busy: boolean;
   sheet: RefObject<HTMLDivElement | null>;
@@ -227,6 +241,10 @@ function PdfToolbar({
   const zoomOut = t({ en: 'Zoom out', zh: '缩小' });
   const zoomIn = t({ en: 'Zoom in', zh: '放大' });
   const annotate = t({ en: 'Annotate page', zh: '标注页面' });
+  const fitLabel =
+    fitMode === 'page'
+      ? t({ en: 'Fit width', zh: '适应宽度' })
+      : t({ en: 'Fit page', zh: '适应页面' });
   return (
     <>
       <fieldset
@@ -303,6 +321,7 @@ function PdfToolbar({
             <ChevronRightIcon size={18} />
           </Button>
         </div>
+        <span className={styles.divider} aria-hidden="true" />
         <div className={styles.group}>
           <Button
             variant="ghost"
@@ -329,6 +348,18 @@ function PdfToolbar({
           >
             <PlusIcon size={18} />
           </Button>
+          <IconButton
+            label={fitLabel}
+            tooltip={fitLabel}
+            isDisabled={!pages}
+            onPress={() => setFitMode(fitMode === 'page' ? 'width' : 'page')}
+          >
+            {fitMode === 'page' ? (
+              <CollapseIcon size={18} />
+            ) : (
+              <ExpandArrowsIcon size={18} />
+            )}
+          </IconButton>
           {onAnnotate && (
             <IconButton
               label={annotate}
@@ -363,6 +394,8 @@ function PdfPageFrame({
   sheetRef,
   placeRef,
   page,
+  pages,
+  onPage,
   accessiblePage,
 }: Readonly<{
   t: Translate;
@@ -371,6 +404,8 @@ function PdfPageFrame({
   sheetRef: RefObject<HTMLDivElement | null>;
   placeRef: RefObject<ReadingPlace | null>;
   page: number;
+  pages: number;
+  onPage: (page: number) => void;
   accessiblePage: { page: number; text: string };
 }>) {
   return (
@@ -382,6 +417,29 @@ function PdfPageFrame({
       )}
       <div
         ref={frameRef}
+        onKeyDown={(event) => {
+          // Page turning with the arrow keys when there is nothing to scroll
+          // horizontally and the reader is not extending a text selection.
+          if (
+            event.defaultPrevented ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey
+          )
+            return;
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          const selection = document.getSelection();
+          if (selection && !selection.isCollapsed) return;
+          if (event.currentTarget.scrollWidth > event.currentTarget.clientWidth + 1) return;
+          if (event.key === 'ArrowLeft' && page > 1) {
+            event.preventDefault();
+            onPage(page - 1);
+          } else if (event.key === 'ArrowRight' && page < pages) {
+            event.preventDefault();
+            onPage(page + 1);
+          }
+        }}
         onScroll={({ currentTarget }) => {
           const canvas = sheetRef.current?.querySelector('canvas');
           if (!busy && canvas && placeRef.current) {
@@ -434,15 +492,18 @@ function PdfReader({
   const sheet = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<PdfFailure | null>(null);
-  const [width, setWidth] = useState(0);
+  const [surface, setSurface] = useState({ width: 0, height: 0 });
   const [page, setPage] = useState(1);
   const [pageDraft, setPageDraft] = useState<string | null>(null);
   const [pageInvalid, setPageInvalid] = useState(false);
   const pageRangeId = useId();
   const [zoomIndex, setZoomIndex] = useState(2);
+  const [fitMode, setFitMode] = useState<FitMode>('width');
   const [paintedPage, setPaintedPage] = useState(0);
   const [accessiblePage, setAccessiblePage] = useState({ page: 0, text: '' });
   const zoom = zoomSteps[zoomIndex];
+  // Height only participates in layout while the whole page is fitted.
+  const fittedHeight = fitMode === 'page' ? surface.height : 0;
   const activeTextLayer = useRef<HTMLDivElement | null>(null);
   const [selection, setSelection] = useState<{ layer: HTMLElement; page: number; text: string } | null>(null);
 
@@ -505,6 +566,7 @@ function PdfReader({
           place.current = saved;
           setPage(saved.page);
           setZoomIndex(saved.zoomIndex);
+          if (saved.fitMode) setFitMode(saved.fitMode);
         }
       }
       const requested = Number(target);
@@ -526,7 +588,9 @@ function PdfReader({
   useEffect(() => {
     const el = frame.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
+    const observer = new ResizeObserver(() =>
+      setSurface({ width: el.clientWidth, height: el.clientHeight }),
+    );
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
@@ -536,7 +600,8 @@ function PdfReader({
   useEffect(() => {
     const host = sheet.current;
     const viewport = frame.current;
-    if (!doc || !host || !viewport || width <= 24) return;
+    if (!doc || !host || !viewport || surface.width <= 24) return;
+    if (fitMode === 'page' && fittedHeight <= 24) return;
     activeTextLayer.current = null;
     setSelection(null);
     let disposed = false;
@@ -548,7 +613,16 @@ function PdfReader({
       // Extract text in parallel with the bitmap, but never block the paint.
       const textContent = pdfPage.getTextContent().catch(() => null);
       const natural = pdfPage.getViewport({ scale: 1 });
-      const scale = (Math.min(width - 24, 960) / natural.width) * zoom;
+      // Width-fit keeps a comfortable reading measure on wide screens. Page-fit
+      // shows the whole sheet, matching the browser's PDF viewer.
+      const fitScale =
+        fitMode === 'page'
+          ? Math.min(
+              (surface.width - 24) / natural.width,
+              (fittedHeight - 24) / natural.height,
+            )
+          : Math.min(surface.width - 24, 960) / natural.width;
+      const scale = fitScale * zoom;
       const box = pdfPage.getViewport({ scale });
       // Match up to 3× screens at fit-to-page, without allocating an
       // unbounded bitmap as the user zooms or opens an oversized page.
@@ -590,7 +664,7 @@ function PdfReader({
       } else {
         viewport.scrollTo(0, 0);
       }
-      place.current = { page, zoomIndex, ...centre(viewport, canvas) };
+      place.current = { page, zoomIndex, fitMode, ...centre(viewport, canvas) };
       setPaintedPage(page);
 
       // The bitmap is already visible. PDF.js lays out the real text at the
@@ -634,7 +708,7 @@ function PdfReader({
       render?.cancel();
       textRender?.cancel();
     };
-  }, [doc, page, width, zoom, zoomIndex]);
+  }, [doc, page, surface.width, fittedHeight, zoom, zoomIndex, fitMode]);
 
   if (error) {
     return (
@@ -653,6 +727,36 @@ function PdfReader({
 
   return (
     <section className={styles.reader}>
+      <div className={styles.stage}>
+        <PdfPageFrame
+          t={t}
+          busy={busy}
+          frameRef={frame}
+          sheetRef={sheet}
+          placeRef={place}
+          page={page}
+          pages={pages}
+          onPage={setPage}
+          accessiblePage={accessiblePage}
+        />
+        {onQuote && !busy && selection?.page === page && (
+          <div className={styles.quoteAction}>
+            <HeroButton
+              variant="secondary"
+              size="md"
+              onPointerDown={(event) => {
+                // Keep the browser's selection until the command is activated.
+                if (event.pointerType === 'mouse') event.preventDefault();
+              }}
+              onPress={() => {
+                if (activeTextLayer.current === selection.layer) onQuote(page, selection.text);
+              }}
+            >
+              {t({ en: 'Ask about selection', zh: '追问选中文本' })}
+            </HeroButton>
+          </div>
+        )}
+      </div>
       <PdfToolbar
         t={t}
         pages={pages}
@@ -666,38 +770,14 @@ function PdfReader({
         zoom={zoom}
         zoomIndex={zoomIndex}
         setZoomIndex={setZoomIndex}
+        fitMode={fitMode}
+        setFitMode={setFitMode}
         pageRangeId={pageRangeId}
         busy={busy}
         sheet={sheet}
         paintedPage={paintedPage}
         onAnnotate={onAnnotate}
       />
-      <PdfPageFrame
-        t={t}
-        busy={busy}
-        frameRef={frame}
-        sheetRef={sheet}
-        placeRef={place}
-        page={page}
-        accessiblePage={accessiblePage}
-      />
-      {onQuote && !busy && selection?.page === page && (
-        <div className={styles.quoteAction}>
-          <HeroButton
-            variant="secondary"
-            size="md"
-            onPointerDown={(event) => {
-              // Keep the browser's selection until the command is activated.
-              if (event.pointerType === 'mouse') event.preventDefault();
-            }}
-            onPress={() => {
-              if (activeTextLayer.current === selection.layer) onQuote(page, selection.text);
-            }}
-          >
-            {t({ en: 'Ask about selection', zh: '追问选中文本' })}
-          </HeroButton>
-        </div>
-      )}
     </section>
   );
 }
