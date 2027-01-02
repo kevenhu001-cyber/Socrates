@@ -29,8 +29,11 @@ class LoginLayoutContractTest {
         listOf(
             "native-login-surface",
             "native-login-email",
+            "native-login-continue-email",
             "native-login-password",
-            "native-login-method-selector",
+            "native-login-method-code",
+            "native-login-method-password",
+            "native-login-send-code",
             "native-login-github",
             "native-login-google",
         ).forEach { assertTrue("Missing native login contract: $it", login.contains(it)) }
@@ -123,11 +126,11 @@ class LoginLayoutContractTest {
             "LiveRegionMode.Assertive",
             "semantics { heading() }",
             "windowInsetsPadding(WindowInsets.safeDrawing)",
-            "verticalScroll(rememberScrollState())",
+            "verticalScroll(scroll)",
             "RoundedCornerShape(12.dp)",
             "ReferenceGlyph.Back",
         ).forEach { assertTrue("Missing login surface contract: $it", login.contains(it)) }
-        assertTrue(login.contains("BackHandler(enabled = !busy) { close() }"))
+        assertTrue(login.contains("BackHandler(enabled = !busy) { back() }"))
         assertFalse(login.contains("BrandLoading("))
         assertFalse(login.contains("Dialog("))
     }
