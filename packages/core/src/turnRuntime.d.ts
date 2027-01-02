@@ -11,3 +11,5 @@ export function settleTurnRuntime(
   at?: number,
 ): TurnRuntime | null | undefined;
 export function normalizeTurnRuntime(value: unknown): TurnRuntime | null;
+
+export function hasUiContent(nodes: unknown, includeUnavailablePhotos?: boolean): boolean;

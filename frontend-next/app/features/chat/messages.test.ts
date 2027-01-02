@@ -355,7 +355,7 @@ describe('inline intelligent UI fences (ADR 0031)', () => {
     textOffset: fenceStart,
     origin: 'inline',
     phase,
-    nodes: [{ id: 'jsx_0', type: 'panel' }],
+    nodes: [{ id: 'jsx_0', type: 'panel', title: 'RLC' }],
     ...extra,
   });
 
@@ -374,7 +374,21 @@ describe('inline intelligent UI fences (ADR 0031)', () => {
     expect(texts.join('')).toContain('After the panel.');
   });
 
-  it('keeps the fence source as fallback when the surface aborted', () => {
+  it('omits a blank committed widget while preserving the surrounding prose', () => {
+    const message = toThreadMessage({
+      id: 'inline-empty',
+      role: 'assistant',
+      rawText: prose,
+      turnRuntime: { uiSurfaces: [surface('committed', { nodes: [{ id: 'empty', type: 'panel' }] })] },
+    });
+    expect(message.content).toMatchObject([
+      { type: 'text', text: expect.stringContaining('Before the panel.') },
+      { type: 'text', text: expect.stringContaining('After the panel.') },
+    ]);
+    expect(JSON.stringify(message.content)).not.toContain('<panel');
+  });
+
+  it('omits definitively rejected source but retains legacy JSON fallback', () => {
     const message = toThreadMessage({
       id: 'inline-aborted',
       role: 'assistant',
@@ -384,7 +398,34 @@ describe('inline intelligent UI fences (ADR 0031)', () => {
     const texts = (Array.isArray(message.content) ? message.content : [])
       .filter((part) => part.type === 'text')
       .map((part) => part.text);
-    expect(texts.join('')).toContain('<panel');
+    expect(texts.join('')).not.toContain('<panel');
+    expect(texts.join('')).toContain('Before the panel.');
+    expect(texts.join('')).toContain('After the panel.');
+    const oldBlank = toThreadMessage({
+      id: 'old-aborted',
+      role: 'assistant',
+      rawText: fence,
+      turnRuntime: { uiSurfaces: [surface('aborted', { textOffset: 0, nodes: [] })] },
+    });
+    expect(oldBlank.content).toMatchObject([{ type: 'text', text: fence }]);
+    const open = 'Intro.\n\n```sui\n<panel><slider bind={missing} min={1} max={10}/></panel>';
+    const openMessage = {
+      id: 'open-aborted',
+      role: 'assistant' as const,
+      rawText: open,
+      turnRuntime: { uiSurfaces: [surface('aborted', { textOffset: open.indexOf('```sui'), nodes: [] })] },
+    };
+    expect(toThreadMessage({ ...openMessage, state: 'working' }).content).toMatchObject([{ type: 'text', text: open }]);
+    expect(toThreadMessage({ ...openMessage, state: 'failed' }).content).toMatchObject([{ type: 'text', text: 'Intro.\n\n' }]);
+
+    const legacy = '```sui\n{"id":"legacy","type":"text","text":"Result"}\n```\n';
+    const fallback = toThreadMessage({
+      id: 'legacy-aborted',
+      role: 'assistant',
+      rawText: legacy,
+      turnRuntime: { uiSurfaces: [surface('aborted', { textOffset: 0, nodes: [] })] },
+    });
+    expect(fallback.content).toMatchObject([{ type: 'text', text: legacy }]);
   });
 
   it('hides an unclosed streaming fence to the end of the text', () => {

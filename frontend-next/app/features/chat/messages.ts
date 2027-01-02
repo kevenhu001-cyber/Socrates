@@ -1,5 +1,11 @@
 import type { ExamData } from '@socrates/contracts';
-import { createToolMarkupFilter } from '@socrates/core/turnRuntimeText';
+import { hasUiContent } from '@socrates/core/turnRuntime';
+import {
+  createToolMarkupFilter,
+  hasVisibleAnswerText,
+  inlineUiFenceSpan,
+  unrenderableAbortedInlineSpan,
+} from '@socrates/core/turnRuntimeText';
 import type { AttachmentAdapter, CompleteAttachment, ThreadMessageLike } from '@assistant-ui/react';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
@@ -508,20 +514,7 @@ function inlineFenceSpan(
     )
       return;
   }
-  const start = surface?.textOffset ?? tool.textOffset;
-  if (
-    typeof start !== 'number' ||
-    !Number.isInteger(start) ||
-    start < 0 ||
-    (start > 0 && text[start - 1] !== '\n')
-  )
-    return;
-  const opening = /```(?:sui|socrates-ui)[ \t]*\r?\n/y;
-  opening.lastIndex = start;
-  if (!opening.test(text)) return;
-  const closing = /^ {0,3}`{3,}[ \t]*\r?(?:\n|$)/gm;
-  closing.lastIndex = opening.lastIndex;
-  return { start, end: closing.test(text) ? closing.lastIndex : text.length };
+  return inlineUiFenceSpan(text, surface?.textOffset ?? tool.textOffset);
 }
 
 export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
@@ -544,7 +537,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const verified = verifiedCitationRanges(message.turnRuntime);
   const citationParts: CitationPart[] = [];
   const filter = /dsml/i.test(text) ? createToolMarkupFilter() : undefined;
-  const appendText = (start: number, end: number) => {
+  const appendTextSlice = (start: number, end: number) => {
     const raw = text.slice(start, end);
     const part = filter ? filter.push(raw) + (end === text.length ? filter.finish() : '') : raw;
     if (!part.trim()) return;
@@ -557,6 +550,36 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
         .map((claim) => ({ ...claim, start: claim.start - start, end: claim.end - start }));
       if (ranges.length) citationParts.push({ text: part, ranges });
     }
+  };
+  // A definitively rejected program has no renderable fallback.
+  // Keep its source in rawText, but do not flash an obsolete failure card
+  // while the model supplies a readable alternative. Leave legacy JSON alone.
+  const rejected = (message.turnRuntime?.uiSurfaces ?? [])
+    .flatMap((surface) => {
+      const span = unrenderableAbortedInlineSpan(text, surface, messageStatus !== 'working');
+      return span ? [span] : [];
+    })
+    .sort((a, b) => a.start - b.start);
+  // Historical turns may have been saved as completed before the server
+  // learned to reject the empty answer. Keep their limitation visible rather
+  // than making a formerly failed card into a completely blank reply.
+  const hideRejected = rejected.length > 0 && (
+    messageStatus === 'working' ||
+    messageStatus === 'failed' ||
+    messageStatus === 'cancelled' ||
+    hasVisibleAnswerText(text, message.turnRuntime) ||
+    message.turnRuntime?.uiSurfaces?.some(
+      (surface) => surface.phase === 'committed' && hasUiContent(surface.nodes),
+    ));
+  const appendText = (start: number, end: number) => {
+    if (!hideRejected || !rejected.length) return appendTextSlice(start, end);
+    let cursor = start;
+    for (const span of rejected) {
+      if (span.end <= cursor || span.start >= end) continue;
+      if (cursor < span.start) appendTextSlice(cursor, span.start);
+      cursor = Math.max(cursor, span.end);
+    }
+    if (cursor < end) appendTextSlice(cursor, end);
   };
   // This tool annotates the prose itself. Do not print its arguments or
   // duplicate its output as an execution row.
@@ -622,6 +645,12 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     const item = calls[index];
     const tool = record(item);
     const callId = callIds[index]!;
+    const surface = surfaces.get(callId);
+    // Keep anchor/fence offsets, but do not insert a zero-content tool block
+    // into a recovered answer (or restore one after reconnect).
+    // Show a material image limitation beside any useful prose, but do not
+    // let that status count as a completed answer in transport.
+    if (surface?.phase === 'committed' && !hasUiContent(surface.nodes, true)) continue;
     let input = tool.draft
       ? { drawing: tool.drawing, exercise: tool.exercise }
       : (tool.input ?? tool.args);
