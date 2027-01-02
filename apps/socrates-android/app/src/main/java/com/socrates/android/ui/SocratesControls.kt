@@ -116,6 +116,11 @@ object SocratesDesign {
     var PhoneNew = Color(0xFF0D0D0D); private set
     var PhoneEdge = Color(0x240D0D0D); private set
     var OnAccent = Color.White; private set
+    // Native sign-in maps the Apps SDK primary soft/solid roles without changing
+    // the existing chat, menu or composer surfaces.
+    var AuthActionSurface = Color(0xFFEDEDED); private set
+    var AuthPrimarySurface = Color(0xFF181818); private set
+    var AuthPrimaryInk = Color.White; private set
 
     val UserBubbleRadius = 24.dp
     val Touch = 48.dp
@@ -158,6 +163,7 @@ object SocratesDesign {
             UserBubble = Color(0xFF303030); OnUserBubble = Color.White
             SidebarSurface = Color(0xFF212121); PhoneBackdrop = Color(0xFF111110)
             PhoneControl = Color(0xFF303030); PhoneNew = Color.White; PhoneEdge = Color(0x24FFFFFF)
+            AuthActionSurface = Color(0xFF303030); AuthPrimarySurface = Color(0xFFF3F3F3); AuthPrimaryInk = Color(0xFF0D0D0D)
             NativeReadingColors.apply(
                 0xFFFFFFFF.toInt(), 0xFFAFAFAF.toInt(), 0xFF8F8F8F.toInt(),
                 0x0FFFFFFF, 0x1FFFFFFF, 0x33FFFFFF, 0xFF212121.toInt(),
@@ -182,6 +188,7 @@ object SocratesDesign {
             UserBubble = Color(0xFFF3F3F3); OnUserBubble = Color(0xFF0D0D0D)
             SidebarSurface = Color.White; PhoneBackdrop = Color.White
             PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF0D0D0D); PhoneEdge = Color(0x240D0D0D)
+            AuthActionSurface = Color(0xFFEDEDED); AuthPrimarySurface = Color(0xFF181818); AuthPrimaryInk = Color.White
             NativeReadingColors.apply(
                 0xFF0D0D0D.toInt(), 0xFF5D5D5D.toInt(), 0xFF8F8F8F.toInt(),
                 0x0D0D0D0D, 0x1A0D0D0D, 0x260D0D0D, 0xFFF3F3F3.toInt(),
@@ -349,16 +356,16 @@ fun SocratesField(value: String, onValueChange: (String) -> Unit, modifier: Modi
                     if (label != null) {
                         CompositionLocalProvider(LocalContentColor provides SocratesDesign.Muted) { ProvideTextStyle(MaterialTheme.typography.bodySmall) { Box(Modifier.padding(start = 4.dp, bottom = 7.dp)) { label() } } }
                     }
-                    val fieldFill = if (quiet) SocratesDesign.PhoneControl else if (filled) SocratesDesign.ComposerSurface else Color.Transparent
+                    val fieldFill = if (quiet) SocratesDesign.CardSurface else if (filled) SocratesDesign.ComposerSurface else Color.Transparent
                     val fieldBorder = if (quiet && !focused && !isError) Modifier else Modifier.border(
                         1.dp, if (isError) SocratesDesign.Danger else if (focused) SocratesDesign.InputFocus else SocratesDesign.Line, shape,
                     )
                     Row(Modifier.fillMaxWidth().then(if (quiet) Modifier.heightIn(min = 48.dp) else Modifier)
                         .clip(shape).background(fieldFill).then(fieldBorder)
-                        .padding(horizontal = 12.dp, vertical = if (quiet) 0.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        .padding(horizontal = if (quiet) 16.dp else 12.dp, vertical = if (quiet) 0.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (leadingIcon != null) { CompositionLocalProvider(LocalContentColor provides SocratesDesign.Muted) { leadingIcon() }; Spacer(Modifier.width(12.dp)) }
                         Box(Modifier.weight(1f)) {
-                            if (value.isEmpty() && placeholder != null) CompositionLocalProvider(LocalContentColor provides SocratesDesign.Placeholder) { placeholder() }
+                            if (value.isEmpty() && placeholder != null) CompositionLocalProvider(LocalContentColor provides if (quiet) SocratesDesign.Muted else SocratesDesign.Placeholder) { placeholder() }
                             inner()
                         }
                         if (trailingIcon != null) { Spacer(Modifier.width(8.dp)); trailingIcon() }

@@ -118,7 +118,7 @@ private fun AuthHeader(onBack: () -> Unit, busy: Boolean, isEntry: Boolean) {
     }
 }
 
-private val AuthControlShape = RoundedCornerShape(10.dp)
+private val AuthControlShape = CircleShape
 
 @Composable
 private fun authText(size: Int = 14, weight: FontWeight = FontWeight.Normal): TextStyle =
@@ -395,10 +395,10 @@ private fun AuthAction(
     busy: Boolean = false,
     icon: (@Composable () -> Unit)? = null,
 ) {
-    val background = if (!enabled) SocratesDesign.Selected else if (primary) SocratesDesign.Ink else SocratesDesign.PhoneControl
-    val foreground = if (!enabled) SocratesDesign.Disabled else if (primary) SocratesDesign.Page else SocratesDesign.Ink
+    val background = if (!enabled) SocratesDesign.Selected else if (primary) SocratesDesign.AuthPrimarySurface else SocratesDesign.AuthActionSurface
+    val foreground = if (!enabled) SocratesDesign.Muted else if (primary) SocratesDesign.AuthPrimaryInk else SocratesDesign.Ink
     var focused by remember { mutableStateOf(false) }
-    // The optical 40dp face matches Claude; the 48dp outer region is the actual touch target.
+    // The 40dp pill face stays compact; the 48dp outer region is the touch target.
     Box(
         modifier.fillMaxWidth().heightIn(min = 48.dp).clip(AuthControlShape)
             .onFocusChanged { focused = it.isFocused }

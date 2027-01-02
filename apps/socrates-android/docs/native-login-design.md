@@ -16,9 +16,23 @@ A single centered, scrollable native column with max width 320dp and at least
 24dp screen margins. Use Socrates' existing white/black canvas, small original
 brand mark (38dp; omitted when the keyboard constrains the available height), 20sp/500 heading, 14sp
 action and input text, 12sp labels. The compact optical action face is 40dp,
-10dp radius, with full 48dp minimum clickable region and spacing. Keep
+full pill radius, with full 48dp minimum clickable region and spacing. Keep
 native accessibility font scaling; fields remain 48dp high, with keyboard
-focus visible and 48dp password visibility control.
+focus visible and 48dp password visibility control. Inputs use the same pill
+shape and a 16dp text inset; the underlying 48dp field and 40dp button face are
+unchanged, so the IME layout and touch targets remain intact.
+
+## OpenAI neutral palette refinement (2027-01-02)
+
+Use the public [Apps SDK UI tokens](https://github.com/openai/apps-sdk-ui/blob/0f00143/src/styles/variables-semantic.css)
+for native sign-in action roles, not a new global theme. Primary soft uses
+`#EDEDED` / `#303030`, and primary solid uses `#181818` / `#F3F3F3` with
+inverse text `#FFFFFF` / `#0D0D0D` (light / dark). The existing card surface
+(`gray-75` light / `gray-200` dark) supplies the quieter field fill; secondary
+text supplies the placeholder and disabled action label for readability.
+The pure white/black Socrates canvas and provider logos are unchanged.
+The OpenAI Button full-radius token maps to Compose CircleShape. Focus remains
+visible and status hues are reserved for actual success/error feedback.
 
 - Entry: actual Google and GitHub brand marks, two neutral actions, subtle
   separator, one email field and inverted continue action. Password and code
@@ -40,3 +54,7 @@ Validation targets: offline native callbacks, actual guest-entry light and
 dark screenshots, opening an actual IME and reaching continue, returning to
 entry with retained email, 200% font scaling, and measured nonoverlapping
 touch targets. No real production account or network authentication is used.
+
+For sign-in visual refinements, include `[android-runtime-smoke]` in the PR
+body before triggering the Android workflow. The build-only lane does not
+capture the light/dark sign-in and keyboard states.
