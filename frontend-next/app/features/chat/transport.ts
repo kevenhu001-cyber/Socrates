@@ -180,6 +180,8 @@ export interface ChatResumeOptions extends ChatConnectionOptions, ChatStreamHand
   currentText?: string;
   /** Reasoning already rendered; replay avoids duplicating this prefix. */
   currentReasoning?: string;
+  /** Saved runtime for this turn; old replay frames must not erase it. */
+  currentRuntime?: unknown;
   maxPolls?: number;
   pollDelayMs?: number;
 }
@@ -188,6 +190,8 @@ export interface ChatStreamResult {
   status: ChatStreamStatus;
   /** Present after an explicit Stop. False means only the local stream was stopped. */
   stopConfirmed?: boolean;
+  /** Local reattachment ended without observing a terminal server state. */
+  recoveryPending?: boolean;
   text: string;
   reasoning: string;
   html: string | null;
@@ -254,7 +258,7 @@ type AttemptOutcome =
   | { kind: 'success'; result: ChatStreamResult; state: StreamState }
   | { kind: 'cancelled'; result: ChatStreamResult; state: StreamState }
   | { kind: 'retry'; error: ChatTransportError; state: StreamState }
-  | { kind: 'failure'; error: ChatTransportError; state: StreamState };
+  | { kind: 'failure'; error: ChatTransportError; state: StreamState; result?: ChatStreamResult };
 
 interface StreamState {
   full: string;
@@ -371,6 +375,8 @@ export async function resumeChatTurn(
   const state = createStreamState(options, turnId);
   if (typeof options.currentText === 'string') state.full = options.currentText;
   if (typeof options.currentReasoning === 'string') state.reasoning = options.currentReasoning;
+  const savedRuntime = normalizeTurnRuntime(options.currentRuntime);
+  if (savedRuntime?.turnId === turnId) state.turnRuntime = savedRuntime;
 
   const after = Math.max(0, options.after ?? 0);
   state.lastSequence = after;
@@ -489,7 +495,7 @@ async function executeAttempts(context: StreamContext): Promise<ChatStreamResult
 
     last = outcome;
     if (outcome.kind === 'failure') {
-      return failureResult(outcome.state, context.turn.current, outcome.error);
+      return outcome.result ?? failureResult(outcome.state, context.turn.current, outcome.error);
     }
 
     if (
@@ -752,7 +758,9 @@ async function claimConflictOutcome(
   if (!context.turn.current && errorTurnId) context.turn.current = errorTurnId;
 
   const recovered = await tryResume(context, state);
-  if (recovered && recovered.status !== 'failed') return outcomeFromResult(recovered, state);
+  if (recovered && (recovered.status !== 'failed' || recovered.recoveryPending)) {
+    return outcomeFromResult(recovered, state);
+  }
   return failureOutcome(state, turnConflictError(error));
 }
 
@@ -804,6 +812,7 @@ function outcomeFromResult(result: ChatStreamResult, state: StreamState): Attemp
     kind: 'failure',
     error: result.error ?? new ChatTransportError('Turn failed', { code: 'TURN_FAILED' }),
     state,
+    result,
   };
 }
 
@@ -884,7 +893,6 @@ async function recoverTurn(
   state: StreamState,
 ): Promise<ChatStreamResult> {
   state.turnId = turnId;
-  let lastError: ChatTransportError | null = null;
 
   for (let poll = 0; poll < config.maxPolls; poll += 1) {
     if (config.signal?.aborted) return cancelledResult(state, turnId);
@@ -895,7 +903,6 @@ async function recoverTurn(
     } catch (error) {
       const failure = normalizeError(error, config.signal);
       if (isCancellation(failure, config.signal)) return cancelledResult(state, turnId);
-      lastError = failure;
       if (!isRetryable(failure, false, config.signal)) {
         return failureResult(state, turnId, failure);
       }
@@ -907,7 +914,6 @@ async function recoverTurn(
     } catch (error) {
       const failure = normalizeError(error, config.signal);
       if (isCancellation(failure, config.signal)) return cancelledResult(state, turnId);
-      lastError = failure;
       if (!isRetryable(failure, false, config.signal)) {
         return failureResult(state, turnId, failure);
       }
@@ -923,15 +929,17 @@ async function recoverTurn(
     }
   }
 
-  return failureResult(
-    state,
-    turnId,
-    state.streamError ??
-      lastError ??
+  return {
+    ...failureResult(
+      state,
+      turnId,
       new ChatTransportError('Turn recovery timed out before the server finished.', {
         code: 'RESUME_TIMEOUT',
+        retryable: true,
       }),
-  );
+    ),
+    recoveryPending: true,
+  };
 }
 
 async function getTurnSnapshot(

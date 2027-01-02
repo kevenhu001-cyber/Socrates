@@ -543,6 +543,92 @@ describe('chat transport', () => {
     ]);
   });
 
+  it('marks only exhausted local recovery as pending and does not restart a bound turn', async () => {
+    const fetch = vi.fn<ChatFetch>(async (url) => url.endsWith('/chat/stream')
+      ? sseResponse([sseEvent('turn_bound', { turnId: 'saved' }), sseData({ delta: 'Partial' })])
+      : jsonResponse({ retryable: true, message: 'Network unavailable' }, 503));
+    const result = await streamChat(BASE_REQUEST, {
+      fetch, maxResumePolls: 1, sleep: async () => {},
+    });
+    expect(result).toMatchObject({
+      status: 'failed', recoveryPending: true, text: 'Partial', turnId: 'saved',
+      error: { code: 'RESUME_TIMEOUT', retryable: true },
+    });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v2/chat/stream', '/api/v2/chat-turns/saved', '/api/v2/chat-turns/saved/events?after=0',
+    ]);
+
+    const resume = (response: () => Response) => resumeChatTurn('saved', {
+      fetch: async () => response(), maxPolls: 1, sleep: async () => {},
+    });
+    expect(await resume(() => jsonResponse({ turn: { status: 'running' } }))).toMatchObject({
+      status: 'failed', recoveryPending: true,
+    });
+    for (const status of [401, 404]) {
+      const unavailable = await resume(() => jsonResponse({ message: 'Unavailable', retryable: true }, status));
+      expect(unavailable.status).toBe('failed');
+      expect(unavailable.recoveryPending).toBeUndefined();
+    }
+    const failed = await resume(() => jsonResponse({ turn: { status: 'failed', fullText: 'Partial' },
+      events: [{ sequence: 1, event: 'turn_failed', data: { error: 'Model failed', retryable: true } }],
+    }));
+    expect(failed).toMatchObject({ status: 'failed', text: 'Partial', error: { retryable: true } });
+    expect(failed.recoveryPending).toBeUndefined();
+    expect(await resume(() => jsonResponse({ turn: { status: 'interrupted' } }))).toMatchObject({ status: 'cancelled' });
+  });
+
+  it('keeps saved runtime evidence when durable replay is older, and accepts a newer snapshot', async () => {
+    const base = {
+      version: 1, turnId: 'saved', seq: 1, lifecycle: 'live', generation: 'streaming',
+      activities: [], uiSurfaces: [],
+    };
+    const saved = {
+      ...base, seq: 5,
+      sources: [{ id: 's', url: 'https://example.test/', title: 'Evidence' }],
+      uiSurfaces: [{ id: 'panel', toolCallId: 'panel', textOffset: 0, phase: 'committed',
+        revision: 0, nodes: [{ id: 'label', type: 'text', text: 'Existing result' }] }],
+    };
+    const callbacks: unknown[] = [];
+    const pending = await resumeChatTurn('saved', {
+      currentRuntime: saved, maxPolls: 1, sleep: async () => {},
+      fetch: async (url) => url.includes('/events?')
+        ? jsonResponse({ message: 'Offline' }, 503)
+        : jsonResponse({ turn: { status: 'running', turnRuntime: base } }),
+      onTurnRuntime: (runtime) => callbacks.push(runtime),
+    });
+    expect(pending).toMatchObject({ recoveryPending: true, turnRuntime: {
+      seq: 5, sources: saved.sources, uiSurfaces: saved.uiSurfaces,
+    } });
+    expect(callbacks).toEqual([]);
+
+    const newer = { ...saved, seq: 6, lifecycle: 'done', generation: 'done',
+      uiSurfaces: [{ ...saved.uiSurfaces[0], revision: 1,
+        nodes: [{ id: 'label', type: 'text', text: 'Updated result' }] }],
+    };
+    const completed = await resumeChatTurn('saved', {
+      currentRuntime: saved,
+      fetch: async () => jsonResponse({ turn: {
+        status: 'completed', fullText: 'Complete.', turnRuntime: newer,
+      } }),
+      onTurnRuntime: (runtime) => callbacks.push(runtime),
+    });
+    expect(completed).toMatchObject({ status: 'completed', turnRuntime: {
+      seq: 6, uiSurfaces: newer.uiSurfaces,
+    } });
+    expect(callbacks).toHaveLength(1);
+
+    // An unrelated or invalid saved runtime cannot suppress the real turn.
+    for (const currentRuntime of [{ ...saved, turnId: 'other' }, { ...saved, version: 0 }]) {
+      const result = await resumeChatTurn('saved', {
+        currentRuntime, maxPolls: 1, sleep: async () => {},
+        fetch: async (url) => url.includes('/events?')
+          ? jsonResponse({ message: 'Offline' }, 503)
+          : jsonResponse({ turn: { status: 'running', turnRuntime: base } }),
+      });
+      expect(result.turnRuntime).toMatchObject({ turnId: 'saved', seq: 1, uiSurfaces: [] });
+    }
+  });
+
   it('stops locally and requests the bound interruption once', async () => {
     const calls: string[] = [];
     let release!: () => void;

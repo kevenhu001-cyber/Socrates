@@ -896,7 +896,7 @@ function ConversationBody({
     });
     return true;
   }, [t]);
-  const { deleteMessage, branchAt, saveFeedback } = conversation;
+  const { deleteMessage, branchAt, saveFeedback, reconnect } = conversation;
   const messageActions = useMemo<MessageActionHandlers>(
     () => ({
       remove: (id) => void deleteMessage(id),
@@ -905,11 +905,12 @@ function ConversationBody({
         : {
             saveFeedback,
             quotePdf,
+            reconnect,
             branch: (id) => void branchAt(id),
             reExplain: (id) => void branchAt(id, { reExplain: true }),
           }),
     }),
-    [deleteMessage, branchAt, incognito, saveFeedback, quotePdf],
+    [deleteMessage, branchAt, incognito, saveFeedback, quotePdf, reconnect],
   );
   /* Canvas: a per-conversation scratch document beside the chat. On desktop
      it docks as a side panel that pushes the transcript; on phones it stays

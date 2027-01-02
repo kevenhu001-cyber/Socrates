@@ -81,6 +81,7 @@ export interface StoredMessage {
   createdAt?: string;
   state?: 'working' | 'failed' | 'cancelled';
   failure?: string;
+  recoveryPending?: boolean;
   feedback?: 'up' | 'down' | null;
 }
 
@@ -159,6 +160,7 @@ function canReplayReplyTools(message: StoredMessage) {
 /** Guard both the recovery button and the ordinary Regenerate action. A
  * finished answer can still contain an uncertain tool outcome. */
 export function canRegenerateReply(message: StoredMessage) {
+  if (message.recoveryPending) return false;
   const state = messageState(message);
   const calls = message.toolCalls ?? [];
   const incomplete = state === 'failed' || state === 'cancelled';
@@ -718,6 +720,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
      replayed — buildProviderHistory only sends the visible text. */
   if (messageStatus === 'failed' && message.failure) custom.failure = message.failure;
   if (!canRegenerateReply(message)) custom.retryUnsafe = true;
+  if (message.recoveryPending) custom.recoveryPending = true;
   if (filter?.detected) {
     custom.filteredToolMarkup = !content.some(
       (entry) => entry.type === 'text' && entry.text.trim(),

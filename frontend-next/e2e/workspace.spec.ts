@@ -13440,3 +13440,67 @@ test('ungraded practice reveals accessible feedback and retries without grading'
   await expect(a).toBeFocused();
   expect(mistakes).toBe(0);
 });
+
+for (const width of [390, 1280]) {
+  test(`recovery preserves a committed surface and citation through older snapshots at ${width}px`, async ({page}, testInfo) => {
+    await page.setViewportSize({width, height: 844});
+    const { errors } = await fixture(page);
+    const messageId = 'recover-answer';
+    const prefix = 'The measured value is 42.';
+    const source = { id: 'source-1', url: 'https://example.test/measurement', title: 'Measurements', snippet: 'Value 42' };
+    const base = { version: 1, turnId, lifecycle: 'live', generation: 'streaming', seq: 1, activities: [], uiSurfaces: [] };
+    const saved = {
+      ...base, seq: 5, sources: [source],
+      citations: [{ id: 'cite-1', sourceId: source.id }],
+      claims: [{ id: 'claim-1', start: 0, end: prefix.length, quote: prefix, citationIds: ['cite-1'] }],
+      uiSurfaces: [{
+        id: 'measurement', toolCallId: 'measurement', textOffset: prefix.length,
+        phase: 'committed', revision: 0, nodes: [{ id: 'value', type: 'text', text: 'Measured result: 42' }],
+      }],
+    };
+    await page.addInitScript(({sessionId, turnId, messageId}) => {
+      sessionStorage.setItem('socrates-next-turn:' + sessionId, JSON.stringify({turnId, assistantId: messageId}));
+      const timer = window.setTimeout;
+      window.setTimeout = ((handler: TimerHandler, delay?: number, ...args: unknown[]) => timer(handler, delay === 800 ? 1 : delay, ...args)) as typeof timer;
+    }, {sessionId: richId, turnId, messageId});
+    await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+      route.fulfill({json: {id: richId, title: 'Recovered measurement', messages: [
+        {id: 'recover-question', role: 'user', rawText: 'Show the measured value.'},
+        {id: messageId, role: 'assistant', rawText: prefix, turnRuntime: saved},
+      ]}}));
+    let recovered = false;
+    let reads = 0;
+    let posts = 0;
+    await page.route('**/api/v2/chat/stream', (route) => { posts += 1; return route.abort(); });
+    await page.route(`**/api/v2/chat-turns/${turnId}**`, (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/events')) return route.fulfill({status: 503, json: {message:'Offline'}});
+      reads += 1;
+      if (recovered) return route.fulfill({json: {turn: {
+        status: 'completed', fullText: prefix + ' Verified.',
+        turnRuntime: {...saved, seq: 6, lifecycle: 'done', generation: 'done',
+          uiSurfaces: [{...saved.uiSurfaces[0], revision: 1, nodes: [{id: 'value', type: 'text', text: 'Measured result: 43'}]}]},
+      }}});
+      // The first replay is behind the session's persisted runtime.
+      if (reads === 1) return route.fulfill({json: {turn: {status: 'running', fullText: prefix, turnRuntime: base}}});
+      return route.fulfill({status: 503, json: {message: 'Offline'}});
+    });
+    await page.goto('/chat/' + richId);
+    const button = page.getByRole('button', {name: 'Reconnect', exact: true});
+    await expect(button).toBeVisible({timeout: 20000});
+    await expect(page.getByText('Measured result: 42', {exact: true})).toBeVisible();
+    await expect(page.getByText(prefix, {exact: false}).first()).toBeVisible();
+    await expect(page.getByRole('button', {name: /Measurements/})).toBeVisible();
+    expect(await page.evaluate((id) => sessionStorage.getItem('socrates-next-turn:' + id), richId)).toBeTruthy();
+    await page.screenshot({path: testInfo.outputPath('pending-' + width + '.png')});
+    recovered = true;
+    await button.click();
+    await expect(page.getByText('Measured result: 43', {exact: true})).toBeVisible();
+    await expect(page.getByText('Verified.', {exact: false}).first()).toBeVisible();
+    await expect(page.getByRole('button', {name: /Measurements/})).toBeVisible();
+    await expect.poll(() => page.evaluate((id) => sessionStorage.getItem('socrates-next-turn:' + id), richId)).toBeNull();
+    expect(posts).toBe(0);
+    expect(errors).toEqual([]);
+    await page.screenshot({path: testInfo.outputPath('recovered-' + width + '.png')});
+  });
+}
