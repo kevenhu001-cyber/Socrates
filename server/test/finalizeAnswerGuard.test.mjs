@@ -9,10 +9,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { OPEN_CONNECTOR_CHAT_TOOLS } from '../src/services/integrations/openConnectorChatToolCatalog.js';
-import { hasVisibleAnswer, backgroundActionReceipt } from '../src/routes/chat/pipeline/turnState.js';
+import { hasVisibleAnswer } from '../src/routes/chat/pipeline/turnState.js';
 
-const surface = (phase) => ({ id: 's1', nodes: [], phase });
+const surface = (phase, nodes = [{ id: 'text', type: 'text', text: 'Result' }]) => ({ id: 's1', nodes, phase });
 
 test('prose is an answer', () => {
   assert.equal(
@@ -81,57 +80,63 @@ test('only a successful artifact tool answers without prose', () => {
   );
 });
 
-test('tool evidence and durable actions cannot make earlier progress prose count as a synthesis', () => {
-  const progress = 'Looking up your request.';
-  for (const name of ['gitee_list_repos', 'oomol_gmail_search_threads', OPEN_CONNECTOR_CHAT_TOOLS[0].tool, 'create_document', 'schedule_task', 'start_deep_research']) {
-    const executedToolCalls = [{ name, status: 'completed', textOffset: progress.length }];
-    assert.equal(hasVisibleAnswer({ fullText: progress, turnRuntime: null, executedToolCalls }), false);
-    assert.equal(hasVisibleAnswer({ fullText: progress + ' Found a match.', turnRuntime: null, executedToolCalls }), true);
-    assert.equal(hasVisibleAnswer({ fullText: progress, turnRuntime: { uiSurfaces: [surface('committed')] }, executedToolCalls }), true);
+
+test('a successful native render or patch cannot hide a blank committed surface', () => {
+  for (const nodes of [
+    [],
+    [{ id: 'panel', type: 'panel' }],
+    [{ id: 'stack', type: 'stack' }, { id: 'line', type: 'divider', parent: 'stack' }],
+    [{ id: 'panel', type: 'panel', when: false }, { id: 'text', type: 'text', text: 'Hidden', parent: 'panel' }],
+  ]) {
+    for (const name of ['render_intelligent_ui', 'patch_intelligent_ui']) {
+      assert.equal(hasVisibleAnswer({
+        fullText: '',
+        turnRuntime: { uiSurfaces: [surface('committed', nodes)] },
+        executedToolCalls: [{ name, status: 'completed' }],
+      }), false);
+    }
   }
   assert.equal(hasVisibleAnswer({
-    fullText: 'The answer is 4.',
-    turnRuntime: null,
-    executedToolCalls: [{ name: 'cite_sources', status: 'completed', textOffset: 16 }],
-  }), true);
+    fullText: '',
+    turnRuntime: { uiSurfaces: [] },
+    executedToolCalls: [{ name: 'render_intelligent_ui', status: 'completed' }],
+  }), false);
+  assert.equal(hasVisibleAnswer({
+    fullText: '',
+    turnRuntime: { uiSurfaces: [surface('aborted')] },
+    executedToolCalls: [{ name: 'render_intelligent_ui', status: 'completed' }],
+  }), false);
 });
 
-test('photo-only replies count only when they carry an actual renderable result', () => {
-  const progress = 'I will find the photos.';
-  const reply = (name, result, isError = false) => hasVisibleAnswer({
-    fullText: progress, turnRuntime: null,
-    executedToolCalls: [{ name, status: isError ? 'failed' : 'completed', isError, textOffset: progress.length, ...result }],
+test('a meaningful committed surface still counts without prose', () => {
+  for (const nodes of [
+    [{ id: 'panel', type: 'panel', title: 'Result' }],
+    [{ id: 'grid', type: 'grid' }, { id: 'text', type: 'text', text: 'Result', parent: 'grid' }],
+    [{ id: 'card', type: 'learning', kind: 'flashcard', front: 'Question', back: 'Answer' }],
+  ]) {
+    assert.equal(hasVisibleAnswer({
+      fullText: '', turnRuntime: { uiSurfaces: [surface('committed', nodes)] }, executedToolCalls: [],
+    }), true);
+  }
+});
+
+test('committed and rejected canonical inline source is excluded while preserving evidence offsets', () => {
+  const fence = '```sui\r\n<panel/>\r\n```\r\n';
+  const prefix = 'Checking.\n';
+  const empty = { ...surface('committed', [{ id: 'panel', type: 'panel' }]), origin: 'inline', textOffset: prefix.length };
+  const check = (fullText, current = empty, offset = prefix.length) => hasVisibleAnswer({
+    fullText,
+    turnRuntime: { uiSurfaces: [current] },
+    executedToolCalls: [{ name: 'web_search', textOffset: offset }],
   });
-  const gallery = [{ url: '/api/v2/intelligent-ui/image?url=fixture', title: 'Photo' }];
-  const generated = [{ id: 'fixture-image', name: 'photo.png', mimeType: 'image/png' }];
-  assert.equal(reply('image_search', { results: gallery }), true);
-  assert.equal(reply('image_search', { results: [] }), false);
-  assert.equal(reply('image_search', { results: [{ url: 'https://example.org/unproxied', title: 'Photo' }] }), false);
-  assert.equal(reply('image_search', { results: gallery }, true), false);
-  assert.equal(reply('generate_image', { artifacts: generated }), true);
-  assert.equal(reply('generate_image', { artifacts: [] }), false);
-  assert.equal(reply('generate_image', { artifacts: [{ ...generated[0], id: '../bad' }] }), false);
-  assert.equal(reply('generate_image', { artifacts: generated }, true), false);
-  assert.equal(reply('code_interpreter', { artifacts: generated }), false);
-});
-
-
-test('a silent turn can acknowledge only one confirmed durable background action', () => {
-  const id = '92ce2b16-e5ef-4bac-8821-3920ad741df5';
-  const schedule = {
-    name: 'schedule_task', status: 'completed',
-    output: JSON.stringify({ id, status: 'active', frequency: 'daily', nextRunAt: '2027-01-02T08:00:00+08:00' }),
-  };
-  const research = {
-    name: 'start_deep_research', status: 'completed',
-    output: JSON.stringify({ id, status: 'queued' }),
-  };
-  assert.equal(backgroundActionReceipt([schedule], 'zh'), '定时任务已保存。频率：每天；下次运行：2027-01-02 00:00 UTC。');
-  assert.equal(backgroundActionReceipt([research], 'en'), 'Research request submitted. The report is not ready yet.');
-  for (const calls of [
-    [schedule, research], [schedule, { name: 'web_search', status: 'completed' }],
-    [{ ...schedule, status: 'failed' }], [{ ...schedule, isError: true }],
-    [{ ...schedule, output: '{}' }], [{ ...research, output: 'untrusted model text' }],
-    [{ ...research, output: JSON.stringify({ id, status: 'failed' }) }],
-  ]) assert.equal(backgroundActionReceipt(calls, 'en'), null);
+  assert.equal(check(prefix + fence), false);
+  assert.equal(check(prefix + fence, empty, prefix.length + 10), false);
+  assert.equal(check(prefix + fence + 'Real answer.'), true);
+  assert.equal(check(prefix + fence, { ...empty, phase: 'aborted' }), false);
+  const jsonl = '```sui\n{"id":"t","type":"text","text":"Result"}\n```\n';
+  assert.equal(check(prefix + jsonl, { ...empty, phase: 'aborted' }), true, 'legacy JSONL still has a renderer');
+  assert.equal(check(prefix + fence, { ...empty, origin: 'tool' }), true);
+  assert.equal(check(prefix + fence, { ...empty, nodes: [{ id: 'panel', type: 'panel', title: 'RLC' }] }), true);
+  const example = prefix + '````markdown\n' + fence + '````\n';
+  assert.equal(check(example), true, 'an unrelated code example has no matching committed offset');
 });

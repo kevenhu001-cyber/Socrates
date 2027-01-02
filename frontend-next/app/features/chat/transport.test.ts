@@ -125,6 +125,75 @@ describe('chat transport', () => {
     expect((await resume({ status: 'interrupted' })).status).toBe('cancelled');
   });
 
+  it('does not accept a blank modern surface as completion from replay or SSE', async () => {
+    const chart = { id: 'v', name: 'render_intelligent_ui', status: 'completed' };
+    const nodes = [{ id: 'empty', type: 'panel' }];
+    const turnRuntime = {
+      version: 1, turnId: 'saved', seq: 2, lifecycle: 'done', generation: 'done', activities: [],
+      uiSurfaces: [{ id: 'v', toolCallId: 'v', textOffset: 0, phase: 'committed', nodes }],
+    };
+    const resume = (runtime: object) => resumeChatTurn('saved', {
+      fetch: async () => jsonResponse({ turn: { status: 'completed', fullText: '', toolCalls: [chart], turnRuntime: runtime } }),
+    });
+    expect(await resume(turnRuntime)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await resume({
+      ...turnRuntime,
+      uiSurfaces: [{ ...turnRuntime.uiSurfaces[0], nodes: [{ id: 'title', type: 'panel', title: 'Result' }] }],
+    })).status).toBe('completed');
+    const event = (payload: object, seq: number) => sseEvent('turn_event', {version:1,turnId:'saved',seq,at:1,...payload});
+    const live = await streamChat(BASE_REQUEST, {fetch:async()=>sseResponse([
+      sseEvent('tool_use',[chart]),
+      event({type:'ui.begin',surfaceId:'v',toolCallId:'v',textOffset:0},1),
+      event({type:'ui.commit',surfaceId:'v',nodes},2),
+      sseEvent('tool_result',{id:'v',name:chart.name,ok:true,status:'completed'}),
+      'data: [DONE]\n\n',
+    ])});
+    expect(live).toMatchObject({status:'failed',error:{code:'NO_ANSWER'}});
+  });
+
+  it('counts committed inline contents rather than the hidden fence source on SSE and replay', async () => {
+    const raw = '```sui\n<panel/>\n```\n';
+    const nodes = [{ id: 'empty', type: 'panel' }];
+    const surface = { id: 'inline-1', toolCallId: 'inline-1', origin: 'inline', textOffset: 0, phase: 'committed', nodes };
+    const runtime = { version: 1, turnId: 'saved', seq: 2, lifecycle: 'done', generation: 'done', activities: [], uiSurfaces: [surface] };
+    const resume = (fullText: string, turnRuntime: object = runtime) => resumeChatTurn('saved', {
+      fetch: async () => jsonResponse({ turn: { status: 'completed', fullText, turnRuntime } }),
+    });
+    expect(await resume(raw)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await resume(raw + 'Real answer.')).status).toBe('completed');
+    const aborted = { ...runtime, uiSurfaces: [{ ...surface, phase: 'aborted', nodes: [] }] };
+    expect(await resume(raw, aborted)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await resume(raw + 'Real answer.', aborted)).status).toBe('completed');
+    const open = '```sui\n<panel><slider bind={missing} min={1} max={10}/></panel>';
+    expect(await resume(open, aborted)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await resume('```sui\n{"id":"legacy","type":"text","text":"Result"}', aborted)).status).toBe('completed');
+
+    expect((await resume('```sui\n{"id":"legacy","type":"text","text":"Result"}\n```\n', aborted)).status).toBe('completed');
+    const event = (payload: object, seq: number) => sseEvent('turn_event', { version: 1, turnId: 'saved', seq, at: 1, ...payload });
+    const live = (tail: string, document: Array<Record<string, unknown>> = nodes) => streamChat(BASE_REQUEST, { fetch: async () => sseResponse([
+      'data: ' + JSON.stringify({ delta: raw }) + '\n\n',
+      event({ type: 'ui.begin', surfaceId: 'inline-1', toolCallId: 'inline-1', textOffset: 0, origin: 'inline' }, 1),
+      event({ type: 'ui.commit', surfaceId: 'inline-1', nodes: document }, 2),
+      'data: ' + JSON.stringify({ delta: tail }) + '\n\n',
+      'data: [DONE]\n\n',
+    ]) });
+    expect(await live('')).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await live('Real answer.')).status).toBe('completed');
+    expect((await live('', [{ id: 'title', type: 'panel', title: 'RLC' }])).status).toBe('completed');
+    const failedLive = (tail: string, source = raw) => streamChat(BASE_REQUEST, { fetch: async () => sseResponse([
+      'data: ' + JSON.stringify({ delta: source }) + '\n\n',
+      event({ type: 'ui.begin', surfaceId: 'inline-1', toolCallId: 'inline-1', textOffset: 0, origin: 'inline' }, 1),
+      event({ type: 'ui.abort', surfaceId: 'inline-1' }, 2),
+      'data: ' + JSON.stringify({ delta: tail }) + '\n\n',
+      'data: [DONE]\n\n',
+    ]) });
+    expect(await failedLive('')).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect(await failedLive('', open)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await failedLive('Real answer.')).status).toBe('completed');
+    expect((await resume(raw, { ...runtime, uiSurfaces: [] })).status).toBe('completed');
+
+  });
+
   it('reassembles interleaved tool suffixes and recovers from a missing offset at final', async () => {
     const snapshots: string[] = [];
     const frame = (data: object) => sseEvent('tool_call_delta', data);
@@ -474,8 +543,97 @@ describe('chat transport', () => {
     ]);
   });
 
-  it('stops locally and interrupts the bound server turn', async () => {
+  it('marks only exhausted local recovery as pending and does not restart a bound turn', async () => {
+    const fetch = vi.fn<ChatFetch>(async (url) => url.endsWith('/chat/stream')
+      ? sseResponse([sseEvent('turn_bound', { turnId: 'saved' }), sseData({ delta: 'Partial' })])
+      : jsonResponse({ retryable: true, message: 'Network unavailable' }, 503));
+    const result = await streamChat(BASE_REQUEST, {
+      fetch, maxResumePolls: 1, sleep: async () => {},
+    });
+    expect(result).toMatchObject({
+      status: 'failed', recoveryPending: true, text: 'Partial', turnId: 'saved',
+      error: { code: 'RESUME_TIMEOUT', retryable: true },
+    });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v2/chat/stream', '/api/v2/chat-turns/saved', '/api/v2/chat-turns/saved/events?after=0',
+    ]);
+
+    const resume = (response: () => Response) => resumeChatTurn('saved', {
+      fetch: async () => response(), maxPolls: 1, sleep: async () => {},
+    });
+    expect(await resume(() => jsonResponse({ turn: { status: 'running' } }))).toMatchObject({
+      status: 'failed', recoveryPending: true,
+    });
+    for (const status of [401, 404]) {
+      const unavailable = await resume(() => jsonResponse({ message: 'Unavailable', retryable: true }, status));
+      expect(unavailable.status).toBe('failed');
+      expect(unavailable.recoveryPending).toBeUndefined();
+    }
+    const failed = await resume(() => jsonResponse({ turn: { status: 'failed', fullText: 'Partial' },
+      events: [{ sequence: 1, event: 'turn_failed', data: { error: 'Model failed', retryable: true } }],
+    }));
+    expect(failed).toMatchObject({ status: 'failed', text: 'Partial', error: { retryable: true } });
+    expect(failed.recoveryPending).toBeUndefined();
+    expect(await resume(() => jsonResponse({ turn: { status: 'interrupted' } }))).toMatchObject({ status: 'cancelled' });
+  });
+
+  it('keeps saved runtime evidence when durable replay is older, and accepts a newer snapshot', async () => {
+    const base = {
+      version: 1, turnId: 'saved', seq: 1, lifecycle: 'live', generation: 'streaming',
+      activities: [], uiSurfaces: [],
+    };
+    const saved = {
+      ...base, seq: 5,
+      sources: [{ id: 's', url: 'https://example.test/', title: 'Evidence' }],
+      uiSurfaces: [{ id: 'panel', toolCallId: 'panel', textOffset: 0, phase: 'committed',
+        revision: 0, nodes: [{ id: 'label', type: 'text', text: 'Existing result' }] }],
+    };
+    const callbacks: unknown[] = [];
+    const pending = await resumeChatTurn('saved', {
+      currentRuntime: saved, maxPolls: 1, sleep: async () => {},
+      fetch: async (url) => url.includes('/events?')
+        ? jsonResponse({ message: 'Offline' }, 503)
+        : jsonResponse({ turn: { status: 'running', turnRuntime: base } }),
+      onTurnRuntime: (runtime) => callbacks.push(runtime),
+    });
+    expect(pending).toMatchObject({ recoveryPending: true, turnRuntime: {
+      seq: 5, sources: saved.sources, uiSurfaces: saved.uiSurfaces,
+    } });
+    expect(callbacks).toEqual([]);
+
+    const newer = { ...saved, seq: 6, lifecycle: 'done', generation: 'done',
+      uiSurfaces: [{ ...saved.uiSurfaces[0], revision: 1,
+        nodes: [{ id: 'label', type: 'text', text: 'Updated result' }] }],
+    };
+    const completed = await resumeChatTurn('saved', {
+      currentRuntime: saved,
+      fetch: async () => jsonResponse({ turn: {
+        status: 'completed', fullText: 'Complete.', turnRuntime: newer,
+      } }),
+      onTurnRuntime: (runtime) => callbacks.push(runtime),
+    });
+    expect(completed).toMatchObject({ status: 'completed', turnRuntime: {
+      seq: 6, uiSurfaces: newer.uiSurfaces,
+    } });
+    expect(callbacks).toHaveLength(1);
+
+    // An unrelated or invalid saved runtime cannot suppress the real turn.
+    for (const currentRuntime of [{ ...saved, turnId: 'other' }, { ...saved, version: 0 }]) {
+      const result = await resumeChatTurn('saved', {
+        currentRuntime, maxPolls: 1, sleep: async () => {},
+        fetch: async (url) => url.includes('/events?')
+          ? jsonResponse({ message: 'Offline' }, 503)
+          : jsonResponse({ turn: { status: 'running', turnRuntime: base } }),
+      });
+      expect(result.turnRuntime).toMatchObject({ turnId: 'saved', seq: 1, uiSurfaces: [] });
+    }
+  });
+
+  it('stops locally and requests the bound interruption once', async () => {
     const calls: string[] = [];
+    let release!: () => void;
+    const confirmation = new Promise<void>((resolve) => { release = resolve; });
+    const interruptRequested = vi.fn();
     const fetchMock: ChatFetch = async (url, init) => {
       calls.push(url);
 
@@ -498,6 +656,9 @@ describe('chat transport', () => {
       }
 
       if (url === '/api/v2/chat-turns/turn-9/interrupt') {
+        interruptRequested();
+        expect(init?.signal?.aborted).toBe(false);
+        await confirmation;
         return jsonResponse({ turn: { id: 'turn-9' }, idempotent: false });
       }
       throw new Error(`unexpected request: ${url}`);
@@ -510,13 +671,38 @@ describe('chat transport', () => {
       onTurnBound: (turnId) => {
         boundTurnId = turnId;
         controller.stop();
+        controller.stop();
       },
     });
 
+    const settled = vi.fn();
+    void controller.result.then(settled);
+    await vi.waitFor(() => expect(interruptRequested).toHaveBeenCalledTimes(1));
+    expect(settled).not.toHaveBeenCalled();
+    release();
     const result = await controller.result;
     expect(boundTurnId).toBe('turn-9');
     expect(result.status).toBe('cancelled');
-    expect(calls).toContain('/api/v2/chat-turns/turn-9/interrupt');
+    expect(result.stopConfirmed).toBe(true);
+    expect(calls).toEqual(['/api/v2/chat/stream', '/api/v2/chat-turns/turn-9/interrupt']);
+  });
+
+  it('does not claim the server stopped when interruption fails', async () => {
+    const fetchMock: ChatFetch = async (url, init) => {
+      if (url.endsWith('/interrupt')) return new Response(null, { status: 503 });
+      return new Response(new ReadableStream<Uint8Array>({
+        start(stream) {
+          stream.enqueue(new TextEncoder().encode(sseEvent('turn_bound', { turnId: 'uncertain' })));
+          init?.signal?.addEventListener('abort', () => stream.error(init.signal?.reason), { once: true });
+        },
+      }), { headers: { 'content-type': 'text/event-stream' } });
+    };
+    const controller = createChatStream(BASE_REQUEST, {
+      fetch: fetchMock,
+      maxRetries: 0,
+      onTurnBound: () => controller.stop(),
+    });
+    await expect(controller.result).resolves.toMatchObject({ status: 'cancelled', stopConfirmed: false });
   });
 
   it('honours the server retry-after delay over the local backoff', async () => {

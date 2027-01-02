@@ -1,0 +1,17 @@
+<!-- Native composer mark: original paths copied from frontend-next/app/features/plugins/connectorMarks.ts. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="300" android:viewportHeight="300">
+    <group android:translateX="50" android:translateY="0">
+        <path android:fillColor="#FF0ACF83" android:fillType="nonZero"
+            android:pathData="M50 300c27.6 0 50-22.4 50-50v-50H50c-27.6 0-50 22.4-50 50s22.4 50 50 50z" />
+        <path android:fillColor="#FFA259FF" android:fillType="nonZero"
+            android:pathData="M0 150c0-27.6 22.4-50 50-50h50v100H50c-27.6 0-50-22.4-50-50z" />
+        <path android:fillColor="#FFF24E1E" android:fillType="nonZero"
+            android:pathData="M0 50C0 22.4 22.4 0 50 0h50v100H50C22.4 100 0 77.6 0 50z" />
+        <path android:fillColor="#FFFF7262" android:fillType="nonZero"
+            android:pathData="M100 0h50c27.6 0 50 22.4 50 50s-22.4 50-50 50h-50V0z" />
+        <path android:fillColor="#FF1ABCFE" android:fillType="nonZero"
+            android:pathData="M200 150c0 27.6-22.4 50-50 50s-50-22.4-50-50 22.4-50 50-50 50 22.4 50 50z" />
+    </group>
+</vector>

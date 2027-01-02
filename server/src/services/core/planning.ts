@@ -152,7 +152,7 @@ export const DOCUMENT_TOOL = {
   function: {
     name: TOOL_NAMES.createDocument,
     description:
-      'Prepare a structured plan or specification. Use kind:plan for ordered actions and kind:spec for requirements and acceptance criteria. Arguments are {kind, content}. Present the prepared content in your final reply in the user’s language. Do not call for a single-step answer.',
+      'Create a structured plan or specification card. Use kind:plan for ordered actions and kind:spec for requirements and acceptance criteria. Arguments are {kind, content}; content follows the selected schema. Use the user’s language and refer briefly to the resulting card without repeating it. Do not call for a single-step answer.',
     parameters: {
       type: 'object',
       additionalProperties: false,

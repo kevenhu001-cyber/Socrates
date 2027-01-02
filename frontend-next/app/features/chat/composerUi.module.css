@@ -136,6 +136,12 @@
   padding-inline-end: 11px;
 }
 
+@media (max-width: 47.999em), (pointer: coarse) {
+  .queueResume {
+    min-block-size: var(--sc-control-touch);
+  }
+}
+
 @media (pointer: coarse) {
   .queueTrigger,
   .queueItem {
@@ -154,6 +160,44 @@
 
 .picker [data-picker-choice]:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+
+/* The model list and the effort panel are two pages of one popover. Only a
+   page reached while open slides in — the first page arrives with the popover
+   itself, and the direction tells "deeper" from "back". The page passes the
+   panel's flex rules through to its rows, so the drawer's model list still
+   scrolls inside a bounded sheet. */
+.pickerView {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+/* The choices list is the page's scroll region; every other row keeps its
+   height so only the list yields when the sheet is bounded. */
+.pickerView > :not([data-picker-scroll]) {
+  flex: none;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .pickerView[data-slide='forward'] {
+    animation: picker-view-forward var(--sc-motion-base) var(--ease-out-fluid);
+  }
+  .pickerView[data-slide='back'] {
+    animation: picker-view-back var(--sc-motion-base) var(--ease-out-fluid);
+  }
+}
+@keyframes picker-view-forward {
+  from {
+    opacity: 0;
+    translate: 6px 0;
+  }
+}
+@keyframes picker-view-back {
+  from {
+    opacity: 0;
+    translate: -6px 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -75,6 +75,14 @@ function arrowhead(
   );
 }
 
+function arrowBetween(from: Pair, to: Pair, size: number, color?: SceneColor): ScenePrimitive[] {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const distance = Math.hypot(dx, dy);
+  if (distance <= 1e-9) return [];
+  return [stroke([from, to], color), arrowhead(to, dx / distance, dy / distance, size, color)];
+}
+
 function pointAlongPolyline(points: Pair[], fraction = 0.5): Pair {
   if (points.length === 1) return points[0];
   const lengths: number[] = [];
@@ -261,6 +269,419 @@ function expandEndpoint(shape: EndpointShape, extent: number): ScenePrimitive[] 
         );
       }
       return finish(primitives, radius + labelSize * 1.05);
+    }
+
+    case 'battery': {
+      const span = Math.min(len * 0.34, extent * 0.15);
+      const halfWidth = Math.min(len * 0.22, extent * 0.1);
+      const gap = span / 4;
+      const start = len / 2 - span / 2;
+      const plates: ScenePrimitive[] = [];
+      for (let index = 0; index < 4; index += 1) {
+        const long = index % 2 === 0;
+        const half = long ? halfWidth : halfWidth * 0.55;
+        const at = start + gap * index;
+        plates.push(stroke([frame.at(at, -half), frame.at(at, half)], color));
+      }
+      return finish(
+        [
+          stroke([shape.from, frame.at(start)], color),
+          ...plates,
+          stroke([frame.at(start + gap * 3), shape.to], color),
+        ],
+        halfWidth + labelSize * 1.05,
+      );
+    }
+
+    case 'diode':
+    case 'led':
+    case 'photodiode':
+    case 'zenerDiode': {
+      const bodyLength = Math.min(len * 0.42, extent * 0.17);
+      const halfWidth = Math.min(len * 0.15, extent * 0.065);
+      const start = (len - bodyLength) / 2;
+      const end = len - start;
+      const triangle: Pair[] = [
+        frame.at(start, -halfWidth),
+        frame.at(start, halfWidth),
+        frame.at(end),
+      ];
+      const primitives: ScenePrimitive[] = [
+        stroke([shape.from, frame.at(start)], color),
+        stroke(triangle, color, { closed: true, fill: true }),
+        stroke([frame.at(end), shape.to], color),
+      ];
+      if (shape.kind === 'zenerDiode') {
+        const hook = halfWidth * 0.5;
+        primitives.push(
+          stroke([frame.at(end, -halfWidth), frame.at(end, halfWidth)], color),
+          stroke([frame.at(end, -halfWidth), frame.at(end + hook, -halfWidth - hook)], color),
+          stroke([frame.at(end, halfWidth), frame.at(end - hook, halfWidth + hook)], color),
+        );
+      } else {
+        primitives.push(stroke([frame.at(end, -halfWidth), frame.at(end, halfWidth)], color));
+      }
+      if (shape.kind === 'led' || shape.kind === 'photodiode') {
+        const direction = shape.kind === 'led' ? 1 : -1;
+        for (const offset of [-0.35, 0.35]) {
+          const from = frame.at(
+            end + bodyLength * 0.28 + offset * bodyLength * 0.2,
+            -halfWidth * 1.4,
+          );
+          const to = frame.at(
+            end + bodyLength * 0.28 + offset * bodyLength * 0.2 + direction * bodyLength * 0.28,
+            -halfWidth * (direction > 0 ? 2.2 : 1.1),
+          );
+          primitives.push(
+            ...(direction > 0
+              ? arrowBetween(from, to, Math.min(bodyLength * 0.16, 6), color)
+              : arrowBetween(to, from, Math.min(bodyLength * 0.16, 6), color)),
+          );
+        }
+      }
+      return finish(primitives, halfWidth + labelSize * 1.1);
+    }
+
+    case 'switch': {
+      const gap = Math.min(len * 0.22, extent * 0.09);
+      const a = (len - gap) / 2;
+      const b = len - a;
+      return finish(
+        [
+          stroke([shape.from, frame.at(a)], color),
+          stroke([frame.at(a), frame.at(b, -gap * 0.9)], color),
+          stroke([frame.at(b), shape.to], color),
+        ],
+        gap + labelSize * 0.9,
+      );
+    }
+
+    case 'fuse': {
+      const bodyLength = Math.min(len * 0.46, extent * 0.2);
+      const halfWidth = Math.min(len * 0.13, extent * 0.055);
+      const start = (len - bodyLength) / 2;
+      const end = len - start;
+      return finish(
+        [
+          stroke([shape.from, frame.at(start)], color),
+          stroke(
+            [
+              frame.at(start, -halfWidth),
+              frame.at(end, -halfWidth),
+              frame.at(end, halfWidth),
+              frame.at(start, halfWidth),
+            ],
+            color,
+            { closed: true },
+          ),
+          stroke([frame.at(start), frame.at(end)], color),
+          stroke([frame.at(end), shape.to], color),
+        ],
+        halfWidth + labelSize * 1.1,
+      );
+    }
+
+    case 'lamp': {
+      const radius = Math.min(len * 0.24, extent * 0.09);
+      const center = len / 2;
+      const a = frame.at(center - radius);
+      const b = frame.at(center + radius);
+      return finish(
+        [
+          stroke([shape.from, a], color),
+          { kind: 'circle', at: frame.at(center), radius, fill: 'none', color },
+          stroke(
+            [
+              frame.at(center - radius * 0.5, -radius * 0.5),
+              frame.at(center + radius * 0.5, radius * 0.5),
+            ],
+            color,
+          ),
+          stroke(
+            [
+              frame.at(center - radius * 0.5, radius * 0.5),
+              frame.at(center + radius * 0.5, -radius * 0.5),
+            ],
+            color,
+          ),
+          stroke([b, shape.to], color),
+        ],
+        radius + labelSize * 1.05,
+      );
+    }
+
+    case 'ammeter':
+    case 'voltmeter': {
+      const radius = Math.min(len * 0.26, extent * 0.09);
+      const center = len / 2;
+      const letter = shape.kind === 'ammeter' ? 'A' : 'V';
+      return finish(
+        [
+          stroke([shape.from, frame.at(center - radius)], color),
+          { kind: 'circle', at: frame.at(center), radius, fill: 'none', color },
+          text(frame.at(center), letter, radius * 1.15, color),
+          stroke([frame.at(center + radius), shape.to], color),
+        ],
+        radius + labelSize * 1.05,
+      );
+    }
+
+    case 'potentiometer':
+    case 'variableResistor': {
+      const bodyLength = Math.min(len * 0.5, extent * 0.3);
+      const halfWidth = Math.min(len * 0.13, extent * 0.065);
+      const start = (len - bodyLength) / 2;
+      const end = len - start;
+      const primitives: ScenePrimitive[] = [
+        stroke([shape.from, frame.at(start)], color),
+        stroke(
+          [
+            frame.at(start, -halfWidth),
+            frame.at(end, -halfWidth),
+            frame.at(end, halfWidth),
+            frame.at(start, halfWidth),
+          ],
+          color,
+          { closed: true },
+        ),
+        stroke([frame.at(end), shape.to], color),
+      ];
+      if (shape.kind === 'potentiometer') {
+        const center = (start + end) / 2;
+        const arrowStart = frame.at(center, -halfWidth * 3.2);
+        const arrowEnd = frame.at(center, -halfWidth * 1.15);
+        primitives.push(...arrowBetween(arrowStart, arrowEnd, Math.max(4, halfWidth * 0.8), color));
+      } else {
+        const diagonalStart = frame.at(start + bodyLength * 0.15, -halfWidth * 2.2);
+        const diagonalEnd = frame.at(end - bodyLength * 0.15, halfWidth * 2.2);
+        primitives.push(
+          ...arrowBetween(diagonalStart, diagonalEnd, Math.max(4, halfWidth * 0.8), color),
+        );
+      }
+      return finish(primitives, halfWidth * 2.4 + labelSize * 1.05);
+    }
+
+    case 'variableCapacitor': {
+      const gap = Math.min(len * 0.14, extent * 0.055);
+      const plateHalf = Math.min(len * 0.22, extent * 0.1);
+      const left = (len - gap) / 2;
+      const right = len - left;
+      return finish(
+        [
+          stroke([shape.from, frame.at(left)], color),
+          stroke([frame.at(left, -plateHalf), frame.at(left, plateHalf)], color),
+          stroke([frame.at(right, -plateHalf), frame.at(right, plateHalf)], color),
+          stroke([frame.at(right), shape.to], color),
+          ...arrowBetween(
+            frame.at(left - gap * 1.4, -plateHalf * 1.2),
+            frame.at(right + gap * 1.1, plateHalf * 1.2),
+            Math.max(4, plateHalf * 0.55),
+            color,
+          ),
+        ],
+        plateHalf + labelSize * 1.1,
+      );
+    }
+
+    case 'transformer': {
+      const coreHalf = Math.min(len * 0.06, extent * 0.035);
+      const coilSpan = Math.min(len * 0.62, extent * 0.42);
+      const start = (len - coilSpan) / 2;
+      const separator = Math.min(len * 0.12, extent * 0.06);
+      const primitives: ScenePrimitive[] = [];
+      for (const side of [-1, 1]) {
+        const normal = side * separator;
+        const loopRadius = Math.min(coilSpan / 8, extent * 0.055);
+        const points: Pair[] = [];
+        for (let loop = 0; loop < 4; loop += 1) {
+          for (let step = 0; step <= 8; step += 1) {
+            const theta = (Math.PI * step) / 8;
+            points.push(
+              frame.at(
+                start + loop * loopRadius * 2 + (theta / Math.PI) * loopRadius * 2,
+                normal + Math.sin(theta) * loopRadius * 0.9,
+              ),
+            );
+          }
+        }
+        primitives.push(stroke(points, color));
+        primitives.push(
+          stroke(
+            [frame.at(start, normal - loopRadius), frame.at(start + coilSpan, normal - loopRadius)],
+            color,
+          ),
+        );
+      }
+      primitives.push(
+        stroke([frame.at(len / 2, -coreHalf), frame.at(len / 2, coreHalf)], color),
+        stroke(
+          [
+            frame.at(len / 2 - separator * 0.15, -coreHalf),
+            frame.at(len / 2 - separator * 0.15, coreHalf),
+          ],
+          color,
+        ),
+      );
+      return finish(
+        [
+          stroke([shape.from, frame.at(start)], color),
+          ...primitives,
+          stroke([frame.at(start + coilSpan), shape.to], color),
+        ],
+        separator * 2 + labelSize * 1.05,
+      );
+    }
+
+    case 'amplifier': {
+      const bodyLength = Math.min(len * 0.5, extent * 0.32);
+      const halfWidth = Math.min(len * 0.24, extent * 0.15);
+      const start = (len - bodyLength) / 2;
+      const end = len - start;
+      const triangle: Pair[] = [
+        frame.at(start, -halfWidth),
+        frame.at(start, halfWidth),
+        frame.at(end),
+      ];
+      return finish(
+        [
+          stroke([shape.from, frame.at(start)], color),
+          stroke(triangle, color, { closed: true, fill: true }),
+          text(frame.at(start + bodyLength * 0.16, -halfWidth * 0.55), '+', labelSize * 0.9, color),
+          text(frame.at(start + bodyLength * 0.16, halfWidth * 0.55), '−', labelSize * 0.9, color),
+          stroke([frame.at(end), shape.to], color),
+        ],
+        halfWidth + labelSize * 1.05,
+      );
+    }
+
+    case 'wall':
+    case 'mirror':
+    case 'curvedMirror': {
+      const hatch = Math.min(len * 0.12, extent * 0.045);
+      const step = len / 8;
+      const primitives: ScenePrimitive[] = [];
+      if (shape.kind === 'curvedMirror') {
+        const bulge = Math.min(len * 0.12, extent * 0.06);
+        const points: Pair[] = [];
+        for (let index = 0; index <= 16; index += 1) {
+          const t = index / 16;
+          points.push(frame.at(len * t, Math.sin(Math.PI * t) * bulge));
+        }
+        primitives.push(stroke(points, color));
+      } else {
+        primitives.push(stroke([shape.from, shape.to], color));
+      }
+      for (let index = 1; index < 8; index += 1) {
+        const at = step * index;
+        const curve =
+          shape.kind === 'curvedMirror'
+            ? Math.sin(Math.PI * (at / len)) * Math.min(len * 0.12, extent * 0.06)
+            : 0;
+        primitives.push(
+          stroke([frame.at(at, curve), frame.at(at + hatch * 0.45, curve + hatch)], color),
+        );
+      }
+      return finish(primitives, hatch + labelSize * 1.05);
+    }
+
+    case 'damper': {
+      const bodyLength = Math.min(len * 0.48, extent * 0.28);
+      const halfWidth = Math.min(len * 0.15, extent * 0.07);
+      const start = (len - bodyLength) / 2;
+      const end = len - start;
+      return finish(
+        [
+          stroke([shape.from, frame.at(start)], color),
+          stroke(
+            [
+              frame.at(start, -halfWidth),
+              frame.at(end, -halfWidth),
+              frame.at(end, halfWidth),
+              frame.at(start, halfWidth),
+            ],
+            color,
+            { closed: true },
+          ),
+          stroke([frame.at(start), frame.at(end - bodyLength * 0.28)], color),
+          stroke(
+            [
+              frame.at(end - bodyLength * 0.28, -halfWidth),
+              frame.at(end - bodyLength * 0.28, halfWidth),
+            ],
+            color,
+          ),
+          stroke([frame.at(end), shape.to], color),
+        ],
+        halfWidth + labelSize * 1.1,
+      );
+    }
+
+    case 'pulley': {
+      const radius = Math.min(len * 0.26, extent * 0.11);
+      const center = len / 2;
+      return finish(
+        [
+          stroke([shape.from, frame.at(center - radius)], color),
+          { kind: 'circle', at: frame.at(center), radius, fill: 'none', color },
+          {
+            kind: 'circle',
+            at: frame.at(center),
+            radius: Math.max(radius * 0.14, 0.5),
+            fill: 'solid',
+            color,
+          },
+          stroke([frame.at(center + radius), shape.to], color),
+        ],
+        radius + labelSize * 1.05,
+      );
+    }
+
+    case 'convexLens':
+    case 'concaveLens': {
+      const halfThickness = Math.min(len * 0.14, extent * 0.055);
+      const left: Pair[] = [];
+      const right: Pair[] = [];
+      for (let index = 0; index <= 14; index += 1) {
+        const t = index / 14;
+        const taper = Math.sin(Math.PI * t);
+        const offset =
+          shape.kind === 'convexLens' ? halfThickness * taper : halfThickness * (1 - 0.7 * taper);
+        left.push(frame.at(len * t, -offset));
+        right.push(frame.at(len * t, offset));
+      }
+      return finish(
+        [stroke([...left, ...right.reverse()], color, { closed: true })],
+        halfThickness + labelSize * 1.05,
+      );
+    }
+
+    case 'prism': {
+      const height = Math.min(len * 0.72, extent * 0.17);
+      return finish(
+        [stroke([shape.from, shape.to, frame.at(len / 2, height)], color, { closed: true })],
+        labelSize * 1.1,
+      );
+    }
+
+    case 'dativeBond':
+      return finish(
+        [
+          stroke([shape.from, shape.to], color),
+          arrowhead(shape.to, frame.ux, frame.uy, Math.min(len * 0.22, extent * 0.07), color),
+        ],
+        labelSize * 1.15,
+      );
+
+    case 'resonanceArrow': {
+      const head = Math.min(len / 5, extent * 0.07);
+      return finish(
+        [
+          stroke([shape.from, shape.to], color),
+          arrowhead(shape.to, frame.ux, frame.uy, head, color),
+          arrowhead(shape.from, -frame.ux, -frame.uy, head, color),
+        ],
+        labelSize * 1.15,
+      );
     }
 
     case 'dimension': {

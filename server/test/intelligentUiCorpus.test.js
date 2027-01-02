@@ -298,6 +298,14 @@ test('compact choices and conditional detail respect declared state', async () =
   assert.equal(resolveIntelligentUiValue(nodes[2].when, { state: { s: 'B' } }), true);
 });
 
+test('inline chart pairs support an explicit missing observation without widening choice syntax', () => {
+  const nodes = compileUiSource(
+    'const [n,setN] = useState(12)\n<panel>\n<chart kind="line" points={[["08:00",n],["09:00",null],["10:00",0]]}/>\n</panel>',
+  );
+  assert.equal(nodes[1].points[1].value, null);
+  assert.equal(nodes[1].points[2].value, 0);
+  assert.throws(() => compileUiSource('const [n,setN] = useState(1)\n<choice bind={n} options={[["Missing",null],["One",1]]}/>'));
+});
 test('choice and chart arrays cannot escape the declarative value grammar', () => {
   for (const leaf of [
     '<choice bind={n} options={[2,3]}/>',

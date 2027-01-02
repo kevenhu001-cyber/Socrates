@@ -1,5 +1,6 @@
 package com.socrates.android
 
+import android.content.res.Configuration
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -20,18 +21,21 @@ class NativeUiTest {
         capture("home")
     }
 
-    @Test fun attachmentMenuActivatesWritingModeWithExample() {
+    @Test fun attachmentMenuActivatesWritingModeWithoutPresetDraft() {
         waitHome()
         compose.onNodeWithContentDescription("聊天工具").performClick()
-        compose.onNodeWithText("写作").performClick()
+        val dark = (compose.activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        capture(if (dark) "glass-tools-menu-dark" else "glass-tools-menu")
+        clickAttachmentAction("写作")
         compose.waitUntil(2_000) { compose.onAllNodesWithText("写作模式", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("写作模式", substring = true).assertExists()
-        compose.onNodeWithText("写作模式", substring = true).performClick()
-        compose.onNodeWithContentDescription("消息输入框")
-            .assertTextContains("写一封邀请同事参加读书会的简短邮件")
+        compose.onAllNodesWithText("写一封邀请同事参加读书会的简短邮件").assertCountEquals(0)
+        compose.onNodeWithText("描述想写的内容").assertExists()
+        compose.onNodeWithContentDescription("消息输入框").performTextInput("自己的内容")
         capture("home-writing-mode")
         compose.onNodeWithContentDescription("关闭写作模式").performClick()
         compose.onNodeWithText("写作模式", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("消息输入框").assertTextContains("自己的内容")
     }
 
     @Test fun attachmentMenuActivatesResearchMode() {
@@ -52,8 +56,9 @@ class NativeUiTest {
         compose.onNodeWithText("隐秘聊天").performClick()
         compose.onNodeWithText("隐秘聊天，不会被保存").assertExists()
         compose.onNodeWithContentDescription("聊天工具").performClick()
-        org.junit.Assert.assertTrue(compose.onAllNodes(hasText("拍照", substring = true) and isNotEnabled()).fetchSemanticsNodes().isNotEmpty())
         org.junit.Assert.assertTrue(compose.onAllNodes(hasText("深度调研", substring = true) and isNotEnabled()).fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithText("更多功能").performClick()
+        org.junit.Assert.assertTrue(compose.onAllNodes(hasText("拍照", substring = true) and isNotEnabled()).fetchSemanticsNodes().isNotEmpty())
         org.junit.Assert.assertTrue(compose.onAllNodes(hasText("写作", substring = true) and isEnabled()).fetchSemanticsNodes().isNotEmpty())
         revealAttachmentAction("退出隐秘聊天")
         compose.onNodeWithText("退出隐秘聊天").performClick()
@@ -80,6 +85,7 @@ class NativeUiTest {
             org.junit.Assert.assertTrue(tools.right <= action.left + 1f)
         }
         compactRow()
+        capture("compact-composer")
         compose.onNodeWithContentDescription("消息输入框").performClick()
         compose.waitUntil(1_000) {
             val config = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().config
@@ -88,10 +94,15 @@ class NativeUiTest {
         }
         compose.waitForIdle()
         stackedRows("语音输入")
+        capture("focused-composer")
+        val voiceSlot = compose.onNodeWithContentDescription("语音输入").fetchSemanticsNode().boundsInRoot
         compose.onNodeWithContentDescription("消息输入框").performTextInput("验收胶囊输入框")
         compose.waitForIdle()
         compose.onNodeWithContentDescription("语音输入").assertDoesNotExist()
         stackedRows("发送消息")
+        val sendSlot = compose.onNodeWithContentDescription("发送消息").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertEquals(voiceSlot.right, sendSlot.right, 1f)
+        org.junit.Assert.assertEquals(voiceSlot.width, sendSlot.width, 1f)
         compose.onNodeWithContentDescription("消息输入框").performTextInput("\n第二行")
         compose.waitForIdle()
         stackedRows("发送消息")
@@ -100,15 +111,11 @@ class NativeUiTest {
     }
 
 
-    @Test fun tappingTranscriptKeepsTheEmptyComposerGeometryStable() {
+    @Test fun tappingTranscriptReturnsSingleLineDraftToCompactComposer() {
         waitHome()
         val input = compose.onNodeWithContentDescription("消息输入框")
         input.performClick()
-        compose.waitUntil(1_000) {
-            val config = input.fetchSemanticsNode().config
-            config.contains(androidx.compose.ui.semantics.SemanticsProperties.Focused) &&
-                config[androidx.compose.ui.semantics.SemanticsProperties.Focused]
-        }
+        input.performTextInput("保留草稿")
         compose.waitForIdle()
         val editor = input.fetchSemanticsNode().boundsInRoot
         val tools = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
@@ -116,15 +123,20 @@ class NativeUiTest {
         compose.onNodeWithTag("chat-transcript").performTouchInput {
             click(androidx.compose.ui.geometry.Offset(8f, 8f))
         }
-        compose.waitForIdle()
-        val stableEditor = input.fetchSemanticsNode().boundsInRoot
-        val stableTools = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
-        org.junit.Assert.assertEquals(editor.width, stableEditor.width, .1f)
-        org.junit.Assert.assertEquals(editor.height, stableEditor.height, .1f)
-        org.junit.Assert.assertEquals(tools.width, stableTools.width, .1f)
-        org.junit.Assert.assertEquals(tools.height, stableTools.height, .1f)
-        org.junit.Assert.assertTrue(stableEditor.bottom <= stableTools.top + 1f)
+        compose.waitUntil(3_000) {
+            val bounds = input.fetchSemanticsNode().boundsInRoot
+            val plus = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
+            kotlin.math.abs(bounds.center.y - plus.center.y) <= 1f
+        }
+        input.assertTextContains("保留草稿")
+        val compact = input.fetchSemanticsNode().boundsInRoot
+        val plus = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
+        val send = compose.onNodeWithContentDescription("发送消息").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(plus.right <= compact.left + 1f)
+        org.junit.Assert.assertTrue(compact.right <= send.left + 1f)
+        capture("retained-dark-draft")
     }
+
 
     @Test fun drawerShowsNativeNavigation() {
         waitHome()
@@ -190,10 +202,32 @@ class NativeUiTest {
         compose.onNodeWithContentDescription("发送消息").assertIsDisplayed()
         capture("composer-editing")
     }
+    @Test fun compactComposerConnectedAppsUsesTheExistingAccountGate() {
+        waitHome()
+        compose.onAllNodesWithTag("composer-connector-context").assertCountEquals(0)
+        compose.onNodeWithContentDescription("聊天工具").performClick()
+        revealAttachmentAction("已连接的应用")
+        compose.onNodeWithText("已连接的应用").performClick()
+        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
+        compose.onNodeWithContentDescription("关闭登录").performClick()
+        compose.onAllNodesWithTag("composer-connector-context").assertCountEquals(0)
+        compose.onNodeWithContentDescription("消息输入框").assertExists()
+    }
+
+    @Test fun compactComposerCanOpenModelManagementWithoutKeyboard() {
+        waitHome()
+        compose.onNodeWithContentDescription("聊天工具").performClick()
+        revealAttachmentAction("模型与服务商")
+        compose.onNodeWithText("模型与服务商").performClick()
+        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
+        compose.onNodeWithContentDescription("关闭登录").performClick()
+        compose.onNodeWithContentDescription("消息输入框").assertExists()
+    }
+
     @Test fun attachmentButtonUsesAuthGateBeforeOpeningPicker() {
         waitHome()
         compose.onNodeWithContentDescription("聊天工具").performClick()
-        compose.onNodeWithText("添加照片和文件").performClick()
+        compose.onNodeWithText("文件", substring = false).performClick()
         compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
         compose.onNodeWithTag("auth-flow-viewport").assertExists()
     }
@@ -263,6 +297,12 @@ class NativeUiTest {
     }
 
     private fun revealAttachmentAction(text: String) {
+        val secondary = setOf("拍照", "添加资料空间文件", "在项目中工作", "写作", "创建站点",
+            "分析", "探索", "插件", "模型与服务商", "已连接的应用", "隐秘聊天", "退出隐秘聊天", "推理强度")
+        if (text in secondary && compose.onAllNodesWithText("更多功能").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithText("更多功能").performClick()
+            compose.waitForIdle()
+        }
         repeat(5) {
             val sheet = compose.onNodeWithTag("attachment-sheet").fetchSemanticsNode().boundsInRoot
             val fullyVisible = compose.onAllNodesWithText(text).fetchSemanticsNodes().any { node ->

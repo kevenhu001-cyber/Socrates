@@ -219,7 +219,7 @@ export const INTELLIGENT_UI_TOOL = {
                 type: 'array',
                 maxItems: 50,
                 description:
-                  'Legacy chart shorthand: [{label,value}] becomes one bar or line series. Prefer template+payload whenever the chart needs a function, axis labels, a legend or more than 50 points.',
+                  'Legacy chart shorthand: [{label,value}] becomes one bar or line series; use null for missing values, not zero. Prefer template+payload whenever the chart needs a function, axis labels, a legend or more than 50 points.',
               },
               options: {
                 type: 'array',

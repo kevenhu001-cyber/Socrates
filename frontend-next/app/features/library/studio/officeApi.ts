@@ -20,7 +20,9 @@ export const isXlsxMime = (mime?: string) => mime === XLSX_MIME;
 export const isOfficeMime = (mime?: string) => isDocxMime(mime) || isPptxMime(mime) || isXlsxMime(mime);
 
 export interface OfficeEditorHandle {
-  /** Serialize the editor's current document to .docx/.pptx bytes. */
+  /** Commit an active cell editor before the host takes its save snapshot. */
+  commitPendingEdit?(): void;
+  /** Serialize the editor's current document. */
   save(): Promise<Uint8Array | null>;
   /** The vendor editor facade (docx `Editor` / pptx `PptxEditorInstance`). */
   getEditor(): unknown;
@@ -32,6 +34,7 @@ export interface OfficeSurfaceProps {
   colorMode: 'light' | 'dark';
   chinese: boolean;
   onChange: () => void;
+  onPendingChange?: (pending: boolean) => void;
   onTitleChange?: (title: string) => void;
   onRequestSave: () => void;
 }

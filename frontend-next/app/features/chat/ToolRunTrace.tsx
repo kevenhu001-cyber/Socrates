@@ -9,6 +9,9 @@ import {
 } from '../../ui/ai/Trace';
 import { lazy, memo, Suspense, useState, type ReactNode } from 'react';
 import { useLanguage } from '../../lib/language';
+import { useCopyFeedback } from '../../lib/clipboard';
+import { IconButton } from '../../ui/IconButton';
+import { CheckIcon, CopyIcon } from '../../ui/icons';
 import styles from './turnActivity.module.css';
 
 const CodeBlock = memo(lazy(() => import('../../ui/ai/CodeBlock')));
@@ -34,42 +37,42 @@ function executionOutput(execution: CodeExecution): CodeExecutionOutput[] {
   return items;
 }
 
+function ResultOutput({ label, copyLabel, text }: Readonly<{ label: string; copyLabel: string; text: string }>) {
+  const { copy, status } = useCopyFeedback();
+  const t = useLanguage();
+  return (
+    <div className={styles.executionOutput}>
+      <div className={styles.executionOutputHeader}>
+        <span className={styles.executionOutputLabel}>{label}</span>
+        <IconButton compact className={styles.executionCopy} label={copyLabel} tooltip={copyLabel} onPress={() => void copy(text)}>
+          {status === 'copied' ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+        </IconButton>
+      </div>
+      <pre className={styles.executionOutputText} dir="ltr" tabIndex={0}>{text}</pre>
+      <span className="sr-only" role="status">
+        {status === 'copied' ? t({ en: 'Copied', zh: '已复制' }) :
+          status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' }) : ''}
+      </span>
+    </div>
+  );
+}
+
 export function ExecutionPanel({ execution }: Readonly<{ execution: CodeExecution }>) {
   const t = useLanguage();
   const { language, code } = execution;
   const output = executionOutput(execution);
-  const streams = output.filter((item) => item.kind === 'stdout' || item.kind === 'stderr');
+  const stdout = output.filter((item) => item.kind === 'stdout').map((item) => item.text).join('');
+  const stderr = output.filter((item) => item.kind === 'stderr').map((item) => item.text).join('');
   const settled = output.filter((item) => item.kind === 'result' || item.kind === 'error');
   return (
     <div className={styles.executionStack} data-execution-panel>
-      {code && (
-        <div className={styles.executionCode}>
-          <Suspense
-            fallback={
-              <pre data-typesetting className={styles.consoleText}>
-                {code}
-              </pre>
-            }
-          >
-            <CodeBlock language={language} code={code} showRun={false} />
-          </Suspense>
-        </div>
-      )}
       {output.length > 0 && (
         <div className={styles.executionOutputs}>
-          {streams.length > 0 && (
+          {stdout && <ResultOutput label={t({ en: 'Output', zh: '输出' })} copyLabel={t({ en: 'Copy output', zh: '复制输出' })} text={stdout} />}
+          {stderr && (
             <div className={styles.executionOutput}>
-              <span className={styles.executionOutputLabel}>{t({ en: 'Output', zh: '输出' })}</span>
-              <pre className={styles.executionOutputText} dir="ltr" tabIndex={0}>
-                {streams.map((item, index) => (
-                  <span
-                    className={item.kind === 'stderr' ? styles.executionOutputError : undefined}
-                    key={`${item.kind}:${index}`}
-                  >
-                    {item.text}
-                  </span>
-                ))}
-              </pre>
+              <span className={styles.executionOutputLabel}>{t({ en: 'Diagnostics', zh: '诊断信息' })}</span>
+              <pre className={styles.executionOutputText} dir="ltr" tabIndex={0}>{stderr}</pre>
             </div>
           )}
           {settled.map((item, index) =>
@@ -83,16 +86,21 @@ export function ExecutionPanel({ execution }: Readonly<{ execution: CodeExecutio
                 </pre>
               </div>
             ) : (
-              <div className={styles.executionOutput} key={`result:${index}`}>
-                <span className={styles.executionOutputLabel}>
-                  {t({ en: 'Result', zh: '结果' })}
-                </span>
-                <pre className={styles.executionOutputText} dir="ltr" tabIndex={0}>
-                  {item.text}
-                </pre>
-              </div>
+              <ResultOutput
+                key={`result:${index}`}
+                label={t({ en: 'Result', zh: '结果' })}
+                copyLabel={t({ en: 'Copy result', zh: '复制结果' })}
+                text={item.text}
+              />
             ),
           )}
+        </div>
+      )}
+      {code && (
+        <div className={styles.executionCode}>
+          <Suspense fallback={<pre data-typesetting className={styles.consoleText}>{code}</pre>}>
+            <CodeBlock language={language} code={code} showRun={false} />
+          </Suspense>
         </div>
       )}
     </div>
@@ -115,6 +123,7 @@ export function WorkDisclosure({
   heading: ReactNode;
   children: ReactNode;
   'data-tool-run-trace'?: boolean;
+  'data-tool-issues'?: boolean;
   'data-turn-summary'?: boolean;
   'data-turn-work'?: boolean;
 }>) {
@@ -147,6 +156,7 @@ export function ToolRunTrace({
   icon,
   liveId,
   thought,
+  hasIssues = false,
   defaultOpen,
   children,
 }: Readonly<{
@@ -155,26 +165,22 @@ export function ToolRunTrace({
   icon?: ReactNode;
   liveId?: string;
   thought: boolean;
+  hasIssues?: boolean;
   defaultOpen?: boolean;
   children?: ReactNode;
 }>) {
   const line = (
-    <TraceLine className={styles.runHeader}>
+    <TraceLine className={styles.runHeader} role={liveId ? 'status' : undefined}>
       {icon}
-      <TraceTitle
-        className={styles.runTitle}
-        role={liveId ? 'status' : undefined}
-        data-activity-id={liveId}
-      >
-        <bdi className={liveId ? styles.runTitleText : undefined} title={title}>
-          {title}
-        </bdi>
+      <TraceTitle className={styles.runTitle} data-activity-id={liveId}>
+        <bdi>{title}</bdi>
       </TraceTitle>
       {detail && <TraceDescription className={styles.runDetail}>{detail}</TraceDescription>}
     </TraceLine>
   );
   const attributes = {
     'data-turn-work': true,
+    'data-tool-issues': hasIssues || undefined,
     'data-turn-summary': thought || undefined,
     'data-tool-run-trace': (!thought && !liveId) || undefined,
   };

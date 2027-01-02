@@ -480,6 +480,7 @@ describe('refreshServerPrompt', () => {
 
     assert.match(HIGH_EFFORT_OUTPUT_RULE, /stop once the result is stable/i);
     assert.match(HIGH_EFFORT_OUTPUT_RULE, /a clear result on a routine question is enough/i);
+    assert.match(HIGH_EFFORT_OUTPUT_RULE, /check assumptions/i);
 
     const none = refreshServerPrompt(high, { reasoningEffort: 'none' });
     assert.equal(none.includes(REASONING_EFFORT_MARKER), false);
@@ -507,7 +508,10 @@ describe('refreshServerPrompt', () => {
     const raised = refreshServerPrompt(low, { reasoningEffort: 'high' });
     assert.ok(raised.includes(HIGH_EFFORT_OUTPUT_RULE));
     assert.equal(raised.includes(LOW_EFFORT_OUTPUT_RULE), false);
-    assert.equal(raised.indexOf(REASONING_EFFORT_MARKER), raised.lastIndexOf(REASONING_EFFORT_MARKER));
+    assert.equal(
+      raised.indexOf(REASONING_EFFORT_MARKER),
+      raised.lastIndexOf(REASONING_EFFORT_MARKER),
+    );
   });
 });
 
@@ -547,8 +551,10 @@ describe('appendFinalOutputConstraints', () => {
 
   test('keeps raw tool errors out of the answer body while disclosing material limitations', () => {
     const out = appendFinalOutputConstraints([{ role: 'system', content: 'base' }]);
-    assert.match(out[0].content, /keep raw errors in the tool card/);
-    assert.match(out[0].content, /distinguish completed work from what remains uncertain/);
+    assert.match(out[0].content, /keep raw errors in the tool card/i);
+    assert.match(out[0].content, /say what remains unverified/i);
+    assert.match(out[0].content, /do not infer absence from a failed lookup/i);
+    assert.match(out[0].content, /if blocked, explain the impact and next useful step/i);
   });
 
   test('creates a system message when none exists', () => {
@@ -902,14 +908,16 @@ describe('transformMessagesForModel', () => {
 describe('appendNativeToolContract', () => {
   test('derives the available names and rejects legacy argument wrappers', () => {
     const out = appendNativeToolContract(
-      appendFinalOutputConstraints([{ role: 'system', content: 'base' }]),
+      appendFinalOutputConstraints([{ role: 'system', content: SERVER_SYSTEM_POLICY }]),
       ['web_search', 'render_intelligent_ui', 'web_search'],
     );
     assert.match(out[0].content, /exactly: `web_search`, `render_intelligent_ui`/);
-    assert.match(out[0].content, /one argument object matching the supplied schema exactly/);
-    assert.match(out[0].content, /types, arrays and nesting/);
-    assert.match(out[0].content, /Omit extra wrappers/);
-    assert.match(out[0].content, /Never emit a legacy text marker/);
+    assert.match(out[0].content, /one schema-valid argument object/i);
+    assert.match(out[0].content, /types, arrays, nesting and required fields/);
+    // The core policy owns the one-object/schema and extra-field restrictions.
+    assert.match(out[0].content, /ONE valid JSON object matching that tool's schema/);
+    assert.match(out[0].content, /omit fields the schema does not use/i);
+    assert.match(out[0].content, /Never emit legacy text markers/);
     assert.match(out[0].content, /Reassess outstanding deliverables after every tool result/);
     assert.match(out[0].content, /Treat tool errors as internal feedback/);
     assert.ok(
@@ -1040,19 +1048,7 @@ describe('appendToolRoutingHints', () => {
     assert.match(out[0].content, /Use `render_intelligent_ui` proactively/);
     assert.match(out[0].content, /Prefer native nodes:/);
     assert.match(out[0].content, /categories \+ series/);
-    assert.doesNotMatch(out[0].content, /"template":"bar"|Example structure only:/);
-    assert.match(out[0].content, /Honor text-only requests/);
-    assert.match(out[0].content, /whenever charts, curves, diagrams, illustrations, simulations or learning cards are requested/);
-    const chart = await appendToolRoutingHints(
-      [{ role: 'system', content: 'base' }],
-      ['render_intelligent_ui'],
-      'bar',
-    );
-    assert.match(
-      chart[0].content,
-      /Example structure only:\s*\{"nodes":\[\{"type":"visualization","template":"bar"/,
-    );
-    assert.doesNotMatch(chart[0].content, /## Additional visual formats|```sui/);
+    assert.doesNotMatch(out[0].content, /"template":"bar"/);
     assert.doesNotMatch(out[0].content, /declare \$step = 0|Table\(columns, rows, caption, true\)/);
     /* Advanced docs are no longer shipped on every ordinary visual call.
        The lookup tool is referenced only when it is available. */

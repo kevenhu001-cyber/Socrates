@@ -7,7 +7,7 @@ import { RichText } from '../RichText';
 import styles from '../chat.module.css';
 
 /* One pending treatment for every figure stage: document, native, diagram
-   and chart all breathe the same dot while their engine loads. */
+   and chart all show the same steady dot while their engine loads. */
 export function FigureStatus({
   children,
   pending = true,

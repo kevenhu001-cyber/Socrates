@@ -140,11 +140,13 @@ class FeatureScreensContractTest {
         assertTrue(source("TaskExecutionSheet.kt").contains("尚未获取到最近一次运行记录详情"))
         val actions = source("ChatActions.kt")
         assertTrue(actions.contains("heightIn(min = 48.dp)"))
-        assertTrue(actions.contains("listOf(ChatModePresets.image, ChatModePresets.research, ChatModePresets.write"))
+        assertTrue(actions.contains("listOf(ChatModePresets.image, ChatModePresets.research, ChatModePresets.study"))
+        assertTrue(actions.contains("listOf(ChatModePresets.write, ChatModePresets.site, ChatModePresets.analyze, ChatModePresets.explore)"))
+        assertTrue(actions.contains("Modifier.widthIn(max = 296.dp)"))
         assertFalse(actions.contains("chunked(2)"))
         assertTrue(actions.contains("floatingBottomPadding = bottomClearance"))
         assertTrue(actions.contains("desiredHeight.coerceAtMost(heightAboveComposer)"))
-        assertTrue(actions.contains("SocratesDesign.Ink.copy(alpha = .30f)"))
+        assertFalse(actions.contains("thumbFraction"))
         assertFalse(actions.contains("Color.White.copy(alpha = .28f)"))
         assertTrue(actions.contains("dimBehind = false"))
         assertTrue(source("AttachmentTextEditor.kt").contains("SocratesAlert("))
@@ -166,7 +168,10 @@ class FeatureScreensContractTest {
 
     @Test fun queuedDispatchCannotConsumeTheLiveComposerDraftOrAttachments() {
         val viewModel = source("ChatViewModel.kt")
-        assertTrue(viewModel.contains("sendInternal(next.text, consumeComposer = false)"))
+        assertTrue(viewModel.contains("sendInternal(next.text, consumeComposer = false, queuedConnectors = next.connectors"))
+        assertTrue(viewModel.contains("expectedDraftKey = ui.composerDraft.key"))
+        assertTrue(viewModel.contains("else -> queuedConnectors.toList()"))
+        assertTrue(viewModel.contains("ComposerConnectorContext.instruction(turnConnectors)?.let { put(\"_connectorContext\", it) }"))
         assertTrue(viewModel.contains("val composerAttachments = if (consumeComposer) snapshot.attachments else emptyList()"))
         assertTrue(viewModel.contains("if (replay == null && consumeComposer) removeComposerDraft(snapshot)"))
         assertTrue(viewModel.contains("attachments = if (replay == null && consumeComposer) emptyList() else snapshot.attachments"))
@@ -182,12 +187,14 @@ class FeatureScreensContractTest {
     @Test fun draftProtectionCoversQueuedFollowUps() {
         val app = source("SocratesApp.kt")
         assertTrue(app.contains("vm.state.value.queuedMessages.isNotEmpty()"))
-        assertTrue(app.contains("当前有未发送的文字、附件或排队追问"))
+        assertTrue(app.contains("vm.state.value.composerDraft.connectors.isNotEmpty()"))
+        assertTrue(app.contains("当前有未发送的文字、附件、应用上下文或排队追问"))
     }
 
     @Test fun leavingIncognitoConfirmsBeforeDiscardingItsDraft() {
         val app = source("SocratesApp.kt")
-        assertTrue(app.contains("\"incognito\" -> if (ui.incognito) protectDraft { vm.toggleIncognito() } else vm.toggleIncognito()"))
+        assertTrue(app.contains("\"incognito\" -> if (ui.incognito || ui.composerDraft.connectors.isNotEmpty()) protectDraft { vm.toggleIncognito() } else vm.toggleIncognito()"))
+        assertTrue(app.contains("onIncognito = { if (ui.incognito || ui.composerDraft.connectors.isNotEmpty()) protectDraft { vm.toggleIncognito() } else vm.toggleIncognito() }"))
         assertFalse(app.contains("\"incognito\" -> vm.toggleIncognito()"))
     }
 

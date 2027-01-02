@@ -396,6 +396,20 @@ test('feedback upserts on the owned message, rejects invalid ratings, and messag
   assert.deepEqual(await f.db.select().from(feedback).where(eq(feedback.messageId, m.id)), []);
 });
 
+test('feedback resolves UUID-shaped client ids within their session', async () => {
+  const s = await session();
+  const clientId = '4facdaae-25cf-42a6-a781-4e09e93866dc';
+  const m = await message(s, { clientId, role: 'assistant', rawText: 'answer', content: 'answer' });
+  const response = await f.request(`/api/messages/${clientId}/feedback?sessionId=${s.id}`, {
+    method: 'PUT',
+    body: { rating: 'up' },
+  });
+  assert.equal(response.status, 200);
+  const rows = await f.db.select().from(feedback).where(eq(feedback.messageId, m.id));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].rating, 'up');
+});
+
 test('session purge removes related content and bulk clear preserves archived and foreign sessions', async () => {
   const s = await session();
   const [a] = await f.db
@@ -663,7 +677,6 @@ test('session history preserves a tool-only failure, partial and stopped replies
     { key: 'partial', phase: 'failed', text: 'Checking the document.', tool: 'web_fetch' },
     { key: 'stopped', phase: 'stopped', text: 'A partial answer.', tool: 'web_search' },
     { key: 'chart', phase: 'done', text: '', tool: 'render_intelligent_ui' },
-    { key: 'receipt', phase: 'failed', text: 'Task saved. Next run: 2027-01-02 00:00 UTC.', tool: 'schedule_task' },
   ];
   for (const { key, phase, text, tool } of cases) {
     const [turn] = await f.db
@@ -707,8 +720,7 @@ test('session history preserves a tool-only failure, partial and stopped replies
       turnId: turn.id,
       sessionIdFromQuery: s.id,
       provider: /** @type {any} */ ({ model: 'test-model' }),
-      userPrompt: key === 'receipt' ? 'Remind me tomorrow and explain the topic.' : 'Check the documents',
-      receiptOnly: key === 'receipt',
+      userPrompt: 'Check the documents',
       fullText: text,
       fullReasoning: '',
       turnRuntime,
@@ -739,8 +751,5 @@ test('session history preserves a tool-only failure, partial and stopped replies
   assert.notEqual(rows.get('chart').turnRuntime.lifecycle, 'failed');
   assert.equal(rows.get('chart').turnRuntime.uiSurfaces[0].phase, 'committed');
   assert.equal(rows.get('old-session').turnRuntime, null);
-  assert.equal(rows.get('receipt').turnRuntime.lifecycle, 'failed');
-  assert.equal(rows.get('receipt').rawText, 'Task saved. Next run: 2027-01-02 00:00 UTC.');
-  assert.equal(rows.get('receipt').toolCalls[0].status, 'completed');
   assert.equal((await f.request(`/api/v2/sessions/${s.id}?tail=10`, { as: f.other })).status, 404);
 });

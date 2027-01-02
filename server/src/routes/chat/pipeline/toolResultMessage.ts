@@ -111,7 +111,7 @@ export function formatToolResultContent(toolName: string, result: ToolResult): s
   if (toolName === 'create_document') {
     const kind = result.plan ? 'plan' : 'spec';
     if (result.status === 'completed') {
-      return `[status: completed]\n[${kind} prepared]\n${result.output || ''}\nPresent the prepared ${kind} directly in your reply, including its substantive steps or requirements. Reply in the user's language; do not claim a separate card is visible.`;
+      return `[status: completed]\n[${kind} card rendered]\n${result.output || ''}\nThe ${kind} card is now shown in the conversation. Refer to it briefly in prose; do not paste the whole ${kind} again. Reply in the user's language.`;
     }
     return (
       (retryable ? result.correction : undefined) ||

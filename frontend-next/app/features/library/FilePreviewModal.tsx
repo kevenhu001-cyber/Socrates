@@ -6,7 +6,7 @@ import { SegmentedControl } from '../../ui/ChoiceControls';
 
 import { useQuery } from '@tanstack/react-query';
 import DOMPurify from 'dompurify';
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Components } from 'react-markdown';
 import { apiResponse } from '../../lib/api';
@@ -36,6 +36,7 @@ import {
   libraryEntryIcon,
   rawFileUrl,
 } from './utils';
+import { MessageActionsContext, TranscriptReadOnlyContext } from '../chat/sessionContext';
 import chatStyles from '../chat/chat.module.css';
 import type { AnnotationSource } from '../chat/PreviewAnnotation';
 import styles from './preview/viewer.module.css';
@@ -58,6 +59,7 @@ interface FilePreviewModalProps {
   /** Whether static markup is inside a focus-contained dialog rather than inline content. */
   contained?: boolean;
   onAnnotate?: (source: AnnotationSource, origin?: Element) => void;
+  onQuote?: (page: number, text: string) => void;
 }
 
 type FileProps = {
@@ -67,6 +69,7 @@ type FileProps = {
   localFile?: File;
   contained?: boolean;
   onAnnotate?: (source: AnnotationSource, origin?: Element) => void;
+  onQuote?: (page: number, text: string) => void;
 };
 
 function Loading({ t, media = false }: { t: Translate; media?: boolean }) {
@@ -505,7 +508,7 @@ function TextPreview({
 }
 
 function FileContents(props: FileProps & { localUrl?: string }) {
-  const { entry, generated, t, localFile, localUrl, onAnnotate } = props;
+  const { entry, generated, t, localFile, localUrl, onAnnotate, onQuote } = props;
   if (entry.source === 'artifact' && entry.kind === EXPERIMENT_ARTIFACT_TYPE)
     return <ExperimentPreview {...props} />;
   const kind = generated ? getExecutionPreviewKind(entry) : getPreviewKind(entry);
@@ -521,6 +524,7 @@ function FileContents(props: FileProps & { localUrl?: string }) {
           url={src}
           revision={entry.updatedAt ?? entry.uploadedAt}
           t={t}
+          onQuote={onQuote}
           onAnnotate={
             onAnnotate
               ? (canvas, page, origin) =>
@@ -575,6 +579,7 @@ export function FilePreviewModal({
   focusReturn,
   contained,
   onAnnotate,
+  onQuote,
 }: FilePreviewModalProps) {
   const localUrl = useDraftPreviewUrl(opened ? localFile : undefined);
   const includeContained = contained ?? !embedded;
@@ -589,6 +594,7 @@ export function FilePreviewModal({
           localUrl={localUrl}
           contained={includeContained}
           onAnnotate={onAnnotate}
+          onQuote={onQuote}
         />
       </div>
     ) : null;
@@ -618,6 +624,8 @@ export function PdfCitation({
   reference: string;
 }) {
   const t = useLanguage();
+  const quotePdf = useContext(MessageActionsContext)?.quotePdf;
+  const readOnly = useContext(TranscriptReadOnlyContext);
   const trigger = useRef<HTMLButtonElement>(null);
   const [opened, setOpened] = useState(false);
   const close = () => {
@@ -661,6 +669,9 @@ export function PdfCitation({
               url={`/api/v2/files/citation/pdf-bytes#page=${page}`}
               reference={reference}
               onReturnToAnswer={close}
+              onQuote={!readOnly && quotePdf ? (actualPage, text) => {
+                if (quotePdf(title, actualPage, text)) close();
+              } : undefined}
               t={t}
             />
           </span>

@@ -107,13 +107,17 @@ export function inferAutoReasoningEffort(input: {
 }
 
 /** Use the same effective effort in every chat transport's outbound prompt.
- *  When the user leaves Auto untouched, default to the fast posture instead
- *  of the provider's medium default so routine questions answer promptly. */
+ *
+ *  An explicit level carries its matching prompt rule. Auto (undefined) adds
+ *  no rule at all: the wire request already leaves reasoning_effort unset, so
+ *  the provider's own default governs. Injecting 'low' here made Auto quietly
+ *  ask the model to stop deliberating even while the provider was thinking at
+ *  medium, which is what made the thinking-strength control feel arbitrary. */
 export function resolvePromptReasoningEffort(
   model: string,
   effort?: 'none' | 'low' | 'medium' | 'high',
 ): 'low' | 'medium' | 'high' | undefined {
   if (resolveModelCapability(model).thinking === 'not_applicable' || effort === 'none')
     return undefined;
-  return effort ?? 'low';
+  return effort;
 }

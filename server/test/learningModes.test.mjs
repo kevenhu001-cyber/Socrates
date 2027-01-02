@@ -29,19 +29,23 @@ describe('RN-6 learning-mode prompts', () => {
   test('teacher mode owns the shared native learning-card contract once', async () => {
     const prompt = await getTeacherModePrompt();
     assert.ok(prompt, 'missing teacher-mode prompt');
-    assert.match(prompt, /native learning-node contract/);
+    assert.match(prompt, /type:"learning"/);
+    assert.match(prompt, /render_intelligent_ui/);
     assert.match(prompt, /preferring multiple choice unless free response is requested/);
-    assert.match(prompt, /answer key and explanations in the native card's fields/);
+    assert.match(prompt, /options \[\{letter,text,explanation\}\]/);
+    assert.match(prompt, /correct \(existing letters only\)/);
+    assert.match(prompt, /graded:false, omit correct/);
+    assert.match(prompt, /not the question or visible prose before submission/);
     assert.match(prompt, /withhold an unattempted answer unless requested/);
-    assert.match(prompt, /resolve_mistake.*exact mistakeId.*independently/);
-    assert.match(prompt, /Keep stored answers private before the attempt/);
+    assert.match(prompt, /resolve_mistake.*independently.*exact mistakeId/);
+    assert.match(prompt, /keep stored answers private until the attempt/i);
   });
 
   test('recall asks for 3-5 native flashcards with a tool-free fallback', async () => {
     const prompt = await getLearningModePrompt('recall');
     assert.match(prompt, /three to five flashcards/);
-    assert.match(prompt, /kind "flashcard" and nonempty front and back fields/);
-    assert.match(prompt, /If the tool is unavailable, present Markdown question\/answer pairs with answers separated/);
+    assert.match(prompt, /kind "flashcard", nonempty front.*back/);
+    assert.match(prompt, /tool is unavailable, present Markdown question\/answer pairs/);
   });
 
   test('section parser ignores the preamble and unknown headings', () => {

@@ -280,6 +280,7 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
   const target = await read({ question: '请读第二十二页' });
   assert.equal(target.readable, true);
   assert.equal(target.pdfPage, 22);
+  assert.equal(target.verifiedPdfRevision, undefined);
   assert.match(target.text, /Target page: resistance = 47 ohms/);
   assert.doesNotMatch(target.text, /Earlier scanned page/);
   assert.equal(images.length, 21);
@@ -422,6 +423,17 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
   assert.equal((await f.request(endpoint + '/citation/pdf-bytes', {headers})).status, 206);
   assert.equal((await f.request(endpoint + '/citation/pdf-bytes', {headers, as: f.other})).status, 404);
   assert.equal((await f.request(endpoint + '/citation/pdf-bytes', {headers: {...headers, 'X-Pdf-Page': '302'}})).status, 404);
+  // Page 301 is also citable when first discovered during a tool call.
+  const { createTurnEventController } = await import('../src/services/turnEvents.js');
+  const evidence = [];
+  const publicRuntime = createTurnEventController((event) => evidence.push(event));
+  const tool = await executeReadAttachment({fileId: longUpload.body.id, question},
+    {id: 'late-native-page', name: 'read_attachment'},
+    {req: {userId: f.owner.id, body: {messages: []}}, emitter: {event: () => {}}, publicRuntime});
+  assert.match(tool.result.output, /Verified PDF page 301: pdf-source-1/);
+  const toolSource = evidence.find((event) => event.type === 'source.upsert').source;
+  assert.equal(toolSource.page, 301);
+  assert.equal((await f.request(endpoint + '/citation/pdf-bytes', {headers: {...headers, 'X-Pdf-Reference': toolSource.reference}})).status, 206);
   const first = await lateRead({question, limit: 15});
   assert.equal(first.readable, true);
   assert.equal(first.pdfPage, 301);
@@ -436,6 +448,7 @@ test('an explicit late scanned PDF page is read without repeating unrelated OCR'
   noText = false;
   const lateOcr = await lateRead({question: 'Read page 302'});
   assert.equal(lateOcr.pdfPage, 302);
+  assert.equal(lateOcr.verifiedPdfRevision, undefined);
   assert.equal(lateOcr.text, '[Page 302]\nLATE SCAN 302 unique proof');
   assert.equal(images.length, 23);
   assert.equal(images[22], lateImage);
@@ -513,6 +526,43 @@ test('explicit PDF page evidence belongs to the named attachment, not every uplo
     {req: {userId: f.owner.id, body: {messages: turn('Compare page 2 of Alpha.pdf and Beta.pdf')}}, emitter: {event: () => {}}});
   assert.match(comparisonTool.result.output, /BETA DISTINCT page 2/);
   assert.doesNotMatch(comparisonTool.result.output, /BETA DISTINCT page 1/);
+
+  // Explicit tool reads can supply evidence that was not in the first prompt.
+  const { createTurnEventController } = await import('../src/services/turnEvents.js');
+  const { openPdfPageProof } = await import('../src/lib/pdfCitation.js');
+  const turnEvents = [];
+  const runtime = createTurnEventController((event) => turnEvents.push(event));
+  runtime.registerPdfSources(explicit.sources);
+  const read = (fileId, question, limit = 100, offset = 0, userId = f.owner.id) =>
+    executeReadAttachment({fileId, question, limit, offset},
+      {id: 'tool-read', name: 'read_attachment'},
+      {req: {userId, body: {messages: []}}, emitter: {event: () => {}},
+        publicRuntime: runtime});
+  // A page marker alone is not evidence, and neither is a missing page.
+  assert.equal((await read(beta.id, 'page 2', 3)).result.status, 'completed');
+  await read(beta.id, 'page 4');
+  await read(beta.id, 'page 2', 100, 99999);
+  await read(beta.id, 'page 2', 100, 0, f.other.id);
+  assert.equal(turnEvents.filter((event) => event.type === 'source.upsert').length, 1);
+
+  const next = await read(beta.id, 'page 2');
+  assert.equal(next.result.status, 'completed');
+  assert.match(next.result.output, /Verified PDF page 2: pdf-source-2/);
+  const registered = turnEvents.filter((event) => event.type === 'source.upsert').map((event) => event.source);
+  assert.deepEqual(registered.map(({title, page}) => [title, page]), [['Alpha.pdf', 2], ['Beta.pdf', 2]]);
+  const source = registered[1];
+  assert.deepEqual(openPdfPageProof(source.reference, f.owner.id, '2'),
+    {fileId: beta.id, sha256: beta.sha256});
+  assert.ok(!next.result.output.includes(source.reference));
+  const headers = {'X-Pdf-Reference': source.reference, 'X-Pdf-Page': '2', Range: 'bytes=0-31'};
+  assert.equal((await f.request(endpoint + '/citation/pdf-bytes', {headers})).status, 206);
+  assert.equal((await f.request(endpoint + '/citation/pdf-bytes', {headers, as: f.other})).status, 404);
+  assert.equal((await f.request(endpoint + '/citation/pdf-bytes', {headers: {...headers, 'X-Pdf-Page': '1'}})).status, 404);
+  const quote = 'Beta contains distinct content on page two.';
+  assert.equal(runtime.citeSources({claims: [{quote, sourceIds: [source.id]}]}, quote).ok, true);
+  assert.match((await read(beta.id, 'page 2')).result.output, /Verified PDF page 2: pdf-source-2/);
+  assert.match((await read(alpha.id, 'page 2')).result.output, /Verified PDF page 2: pdf-source-1/);
+  assert.equal(turnEvents.filter((event) => event.type === 'source.upsert').length, 2);
 
   // A client-provided pointer name must not override metadata in storage.
   const mismatched = await prepare(turn('Read page 2 of Alpha.pdf', [

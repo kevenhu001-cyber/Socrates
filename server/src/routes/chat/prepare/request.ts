@@ -33,7 +33,7 @@ import {
   renderInlineUiExamplesBlock,
   retrieveInlineUiExamples,
 } from '../../../services/intelligentUiInlineExamples.js';
-import { inferAutoReasoningEffort, resolvePromptReasoningEffort } from './autoEffort.js';
+import { resolvePromptReasoningEffort } from './autoEffort.js';
 import {
   buildLearningModeTurn,
   buildReplyLanguageTurn,
@@ -45,6 +45,7 @@ import {
   resolveRagContext,
 } from './context.js';
 import { addAttachedText, resolveAttachedText } from './attachments.js';
+import { addNativeImages } from './nativeImages.js';
 import { enforceServerSystemBoundary } from './clientSystem.js';
 import {
   ChatPayloadSchema,
@@ -137,11 +138,10 @@ export async function prepareChatRequest(
     throw new ApiError(400, 'INVALID_REQUEST', 'Invalid or conflicting sessionId');
   }
   const context = splitPromptContext(messages, mode);
-  /* Auto is a delegation, not a pass-through: infer the effort from the
-     turn's own signals. An explicit picker choice always wins; the
-     inference only fills the gap the user left open. */
-  const effectiveEffort =
-    reasoning_effort ?? inferAutoReasoningEffort({ messages: context.conversation, mode });
+  /* Auto resolves to one stable, moderate level instead of falling through to
+     whatever the provider happens to default to (often high/max) or letting
+     keyword heuristics flip it per turn. Explicit picker choices always win. */
+  const effectiveEffort = reasoning_effort ?? 'medium';
   const providerPromise = parsed.providerId
     ? getSelectedApiKey(req.userId, parsed.providerId)
     : getActiveApiKey(req.userId);
@@ -397,6 +397,11 @@ export async function prepareChatRequest(
     pdfSources.length = 0;
     console.warn('[chat] context window compression skipped:', (err as Error).message);
   }
+
+  /* A vision-capable model reads attached images itself. The client only
+     sends a fileId pointer, so inline the owned upload as an image part
+     here. Text-only providers keep the pointer/read_attachment path. */
+  finalMessages = await addNativeImages(finalMessages, provider, req.userId ?? undefined);
 
   /* frontend upload validation is the fast path,
      but the server must close the trust gap for stale clients, direct API

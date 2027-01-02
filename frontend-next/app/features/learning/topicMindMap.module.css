@@ -108,7 +108,7 @@
   background: color-mix(in srgb, var(--default) 35%, var(--background));
   color: var(--foreground);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 400;
   line-height: 1.375;
   text-align: start;
@@ -185,7 +185,7 @@
   min-width: 0;
   margin: 0;
   color: var(--foreground);
-  font-size: 1.125rem;
+  font-size: 1.1875rem;
   font-weight: 600;
   line-height: 1.375;
   overflow-wrap: anywhere;
@@ -196,7 +196,7 @@
   align-items: center;
   gap: calc(var(--spacing) * 1.5);
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.375;
   font-variant-numeric: tabular-nums;
 }
@@ -222,7 +222,7 @@
   padding-block-start: 0.5rem;
   border-block-start: 1px solid var(--separator);
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -277,7 +277,7 @@
 
 .relationHead {
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.375;
 }
@@ -289,13 +289,13 @@
 
 .relationWhy {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.375;
 }
 
 .history {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
@@ -342,7 +342,7 @@
   padding-inline: 0.5rem;
   border-radius: var(--radius);
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   text-decoration: none;
   transition:
     background-color 150ms var(--ease-out),

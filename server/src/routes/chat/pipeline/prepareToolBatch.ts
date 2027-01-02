@@ -12,7 +12,7 @@ import {
   validateToolArguments,
 } from '../../../services/tools/toolCallSafety.js';
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
-import { normalizeSummary } from '../../../services/turnSummary.js';
+import { normalizeToolCaption } from '../../../services/tools/toolActivityCaption.js';
 import type { JsonSchemaNode } from '../../../services/tools/toolCallSafety.js';
 import { toolArgumentPolicy } from '../../../services/tools/toolArgumentPolicy.js';
 import { hashToolArguments } from '../../../services/tools/toolTurnPolicy.js';
@@ -148,9 +148,7 @@ export function prepareToolBatch(
     const args = (repaired.ok ? repaired.value : {}) as Record<string, unknown>;
     const caption = captioned ? args.activitySummary : undefined;
     if (captioned) delete args.activitySummary;
-    const summary = typeof caption === 'string' && !/https?:\/\/|`|[<>]/i.test(caption)
-      ? normalizeSummary(caption, 80)
-      : null;
+    const summary = normalizeToolCaption(caption);
     /* Persist the repaired arguments back onto the call so the
      assistant-message echo below replays the same canonical JSON the
      executor consumed rather than the raw (possibly malformed)

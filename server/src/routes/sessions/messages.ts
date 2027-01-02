@@ -71,8 +71,14 @@ async function findOwnedMessage(
   let msg;
   if (isUuid(id)) {
     [msg] = await db.select().from(messages).where(eq(messages.id, id)).limit(1);
-  } else {
-    if (!isUuid(sessionId)) throw new BadRequest('Invalid message id');
+  }
+  /* Client-generated ids can also be UUID-shaped. When the id was not found
+     as a database row id, retry as a session-scoped clientId before giving up. */
+  if (!msg) {
+    if (!isUuid(sessionId)) {
+      if (isUuid(id)) throw new NotFound('Message not found');
+      throw new BadRequest('Invalid message id');
+    }
     [msg] = await db
       .select()
       .from(messages)

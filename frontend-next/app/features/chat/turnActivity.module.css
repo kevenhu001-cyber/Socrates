@@ -19,7 +19,7 @@
   max-inline-size: 100%;
   margin-block-end: 0.5rem;
   font-weight: 500;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.375;
   text-align: start;
   cursor: pointer;
@@ -39,7 +39,7 @@
 }
 .number {
   min-inline-size: 1rem;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
@@ -91,14 +91,13 @@
   padding-inline-start: 1rem;
   border-inline-start: 1px solid var(--border);
 }
-/* Raw model reasoning, rendered as markdown but visually subordinate to the
-   answer it produced. */
+/* Public work summary, visually subordinate to the answer. */
 .thinkingBody {
   max-block-size: min(6lh, 32dvh);
   overflow-y: auto;
   scrollbar-width: thin;
   color: color-mix(in srgb, var(--foreground) 78%, var(--background));
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.625;
   overflow-wrap: anywhere;
 }
@@ -138,7 +137,7 @@
   padding: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   overflow-wrap: anywhere;
   border: 0;
   border-radius: var(--radius-xl);
@@ -186,6 +185,62 @@
 .runTrace :is(.runTrigger, .stepTrigger)[aria-expanded='true'] > svg {
   rotate: 90deg;
 }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .runTrace :is(.runTrigger, .stepTrigger) > svg {
+    transition:
+      rotate 240ms var(--sc-spring-snappy),
+      opacity var(--sc-motion-fast) var(--ease-out);
+  }
+  .runStep {
+    animation: work-row-in var(--sc-motion-spring) var(--sc-spring-soft) both;
+  }
+  /* Live work stays visibly alive until it settles: the glyph pulses and the
+     title carries a slow sheen, so a running step never reads as a stalled
+     one. The title keeps its ink; only the passing band is dimmer. */
+  .runIcon[data-state='running'] > :is(svg, img):not([data-motion-glyph]),
+  .runStep[data-state='running'] .runStepIcon > :is(svg, img):not([data-motion-glyph]) {
+    animation: work-icon-pulse 1.4s var(--ease-in-out) infinite;
+  }
+  .runTitle[data-activity-id] > bdi,
+  .runStep[data-state='running'] .runStepTitle > bdi {
+    background: linear-gradient(
+      100deg,
+      currentColor 0%,
+      currentColor 44%,
+      color-mix(in srgb, currentColor 40%, transparent) 50%,
+      currentColor 56%,
+      currentColor 100%
+    );
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: work-title-sheen 1.8s linear infinite;
+  }
+}
+@keyframes work-row-in {
+  from {
+    opacity: 0;
+    translate: 0 3px;
+  }
+}
+@keyframes work-icon-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes work-title-sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
 .runTrace .runHeader {
   flex: 1;
   min-block-size: 2rem;
@@ -198,57 +253,31 @@
 .runTrace .runTitle {
   flex: 0 1 auto;
   min-inline-size: 0;
-  overflow: hidden;
   font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .runTrace .runHeader .runDetail,
 .runStepMeta {
   margin-inline-start: 0;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 400;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .runTrace .runHeader .runDetail {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-inline-size: 0;
   max-inline-size: 48%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+}
+.runTrace[data-tool-issues] .runDetail {
+  color: var(--foreground);
 }
 .runIcon {
   display: inline-flex;
   flex: none;
-}
-.runTitleText {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .runTrace .runTitleText {
-    background-image: linear-gradient(
-      105deg,
-      color-mix(in srgb, var(--foreground) 62%, transparent) 40%,
-      var(--foreground) 50%,
-      color-mix(in srgb, var(--foreground) 62%, transparent) 60%
-    );
-    background-size: 220% 100%;
-    background-clip: text;
-    color: transparent;
-    animation: run-title-shimmer 2s linear infinite;
-  }
-}
-@keyframes run-title-shimmer {
-  from {
-    background-position: 130% 0;
-  }
-  to {
-    background-position: -90% 0;
-  }
 }
 .runContent {
   display: grid;
@@ -293,7 +322,13 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
+}
+/* Inside the row title the target continues the action phrase on the same
+   line — the reference scans 'Searched the web for …' as one sentence. */
+.runStepTitle .runStepTarget {
+  display: inline;
+  white-space: normal;
 }
 .stepDisclosure {
   min-inline-size: 0;
@@ -302,23 +337,6 @@
   inline-size: 100%;
   justify-content: space-between;
   min-block-size: var(--step-height);
-}
-.commandPreview {
-  display: block;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.runStepText > .commandPreview {
-  line-height: var(--step-height);
-}
-@media (hover: hover) and (pointer: fine) {
-  .runTrace:not([data-turn-summary])
-    :is(.stepTrigger, .runTrigger)[aria-expanded='false']:not(:hover, :focus-visible)
-    > svg {
-    opacity: 0;
-  }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .runTrace .runTrigger,
@@ -345,7 +363,7 @@
   scrollbar-width: thin;
   min-inline-size: 0;
   color: color-mix(in srgb, var(--foreground) 82%, var(--background));
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.625;
   overflow-wrap: anywhere;
   outline: none;
@@ -367,7 +385,7 @@
 }
 .workCodeBody code {
   font-family: var(--font-mono, monospace);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 .workCodeBody:focus-visible {
@@ -396,7 +414,7 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.25;
   cursor: pointer;
   transition:
@@ -458,7 +476,7 @@
   align-items: start;
   min-block-size: 2rem;
   padding-block: 0.25rem;
-  line-height: 1.25rem;
+  line-height: 1.3125rem;
 }
 @container (min-width: 24rem) {
   .workResourceMetaRow {
@@ -502,9 +520,9 @@
 .workRawDialogTitle {
   padding-inline-end: 2rem;
   color: var(--foreground);
-  font-size: 1.25rem;
+  font-size: 1.3125rem;
   font-weight: 600;
-  line-height: 1.75rem;
+  line-height: 1.8125rem;
   overflow-wrap: anywhere;
 }
 .workRawDialog .workRawDialogBody {
@@ -576,11 +594,29 @@
 .executionOutput {
   min-inline-size: 0;
 }
+.executionOutputHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+.executionOutputHeader .executionCopy {
+  --copy-target: 2rem;
+  inline-size: var(--copy-target);
+  min-inline-size: var(--copy-target);
+  block-size: var(--copy-target);
+  min-block-size: var(--copy-target);
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .executionOutputHeader .executionCopy {
+    --copy-target: var(--sc-control-touch);
+  }
+}
 .executionOutputLabel {
   display: block;
   margin-block-end: 0.125rem;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 400;
   line-height: 1.25;
   user-select: none;
@@ -601,9 +637,6 @@
 }
 .executionOutputText:focus-visible {
   box-shadow: inset 0 0 0 2px var(--sc-work-focus-ring);
-}
-.executionOutputError {
-  color: var(--danger);
 }
 .executionTraceback {
   min-inline-size: 0;
@@ -648,7 +681,7 @@
   gap: 0.5rem;
   margin-block-start: 0.5rem;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 .notice {
   display: flex;
@@ -659,21 +692,33 @@
   max-inline-size: 100%;
   padding-block: 2px;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.375;
 }
+.noticeSummary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.625rem;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
 .noticeIcon {
-  flex: none;
+  margin-block-start: 0.125rem;
   color: var(--warning, var(--muted));
 }
 .noticeText.noticeText {
-  flex: 0 1 auto;
   min-width: 0;
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.375;
   text-wrap: pretty;
   overflow-wrap: anywhere;
+}
+.noticeHint {
+  display: block;
+  margin-block-start: 0.25rem;
+  color: var(--muted);
 }
 .noticeRetry {
   flex: none;
@@ -682,8 +727,8 @@
   .notice {
     width: 100%;
   }
-  .noticeText.noticeText {
-    flex: 1 1 12rem;
+  .noticeSummary {
+    flex: 1 1 13rem;
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {

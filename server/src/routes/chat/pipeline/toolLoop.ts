@@ -18,7 +18,6 @@ import {
 } from '../../../lib/prompts.js';
 import { createUiPhotos } from '../../../services/intelligentUiPhotos.js';
 import { createInlineUiFenceScanner } from '../../../services/intelligentUiFenceScanner.js';
-import { CONNECTOR_TOOL_NAMES } from '../../../services/integrations/connectorTools.js';
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import {
   estimateTokens,
@@ -48,7 +47,6 @@ import {
   renderTurnNote,
 } from '../prepare/prompts.js';
 import { SseEmitter } from './sseEmitter.js';
-import { resolveErrorLocale } from '../../../lib/errorMessages.js';
 import { createToolRunner } from './toolRunner.js';
 import { summarizeToolRun } from '../../../services/tools/toolRunSummary.js';
 import type { StreamToolContext } from './toolContext.js';
@@ -63,9 +61,7 @@ import type {
 } from './types.js';
 import {
   hasVisibleAnswer,
-  backgroundActionReceipt,
   imageSearchResultsForRecord,
-  executionArtifactsForRecord,
   type ExecutedToolCall,
   type ToolLoopState,
 } from './turnState.js';
@@ -80,7 +76,7 @@ export interface ToolLoopInput {
   sessionIdFromQuery: string | null;
   projectIdFromBody: string | null;
   provider: ChatStreamPipelineContext['prep']['payload']['provider'];
-  /* The user's message — used for localized tool captions and action receipts. */
+  /* The user's message — read only for the generated tool-row caption's language. */
   userPrompt?: string;
   finalMessages: StreamMessage[];
   safeExtraBody: Record<string, unknown> | undefined;
@@ -243,6 +239,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     const runToolCall = createToolRunner({
       publicRuntime: {
         registerSources: turnEvents.registerSources,
+        registerReadPdfSource: turnEvents.registerReadPdfSource,
         patchUi: turnEvents.patchUi,
         citeSources: (args) => turnEvents.citeSources(args, fullText),
       },
@@ -770,11 +767,20 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           ]);
           continue;
         }
+        // Closed inline photos have their own bounded commit deadline. Settle
+        // them before counting visible results: their hidden fence source is
+        // not prose, and an unfinished lookup might still produce an image.
+        if (pendingInlineCommits.size && !abortController.signal.aborted) {
+          await Promise.allSettled([...pendingInlineCommits]);
+        }
         /* Nothing was written and nothing visible was produced, so there is
          * no answer to persist yet. Ask once more, with tools withdrawn so the
          * model has to write prose, before the turn is allowed to fail. */
         if (
           emptyAnswerRepairs < MAX_EMPTY_ANSWER_REPAIRS &&
+          // A prose repair would still be inside the unclosed Markdown fence.
+          // Finalization will settle or reject that draft instead.
+          !inlineScanner?.insideUiFence &&
           !abortController.signal.aborted &&
           !hasVisibleAnswer({ fullText, turnRuntime: state.turnRuntime, executedToolCalls })
         ) {
@@ -927,8 +933,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         const execution = executionResults.get(prepCall.call.id);
         const sourcePages =
           (prepCall.toolName === TOOL_NAMES.webSearch ||
-            prepCall.toolName === TOOL_NAMES.webFetch ||
-            prepCall.toolName === CONNECTOR_TOOL_NAMES.ARXIV) &&
+            prepCall.toolName === TOOL_NAMES.webFetch) &&
           Array.isArray(execution?.results)
             ? execution.results.slice(0, 80).flatMap((item) => {
                 const source = normalizeTurnSource({
@@ -946,10 +951,9 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
             ? imageSearchResultsForRecord(execution?.results)
             : [];
         const persistedResults = sourcePages.length ? sourcePages : imageResults;
-        const artifacts =
-          prepCall.toolName === TOOL_NAMES.codeInterpreter || prepCall.toolName === TOOL_NAMES.imageGeneration
-            ? executionArtifactsForRecord(execution?.artifactFileIds)
-            : [];
+        const emptySearch = prepCall.toolName === TOOL_NAMES.webSearch &&
+          execution?.status === 'completed' && Array.isArray(execution.results) &&
+          execution.results.length === 0;
         executedToolCalls.push({
           id: prepCall.call.id,
           name: prepCall.toolName,
@@ -962,18 +966,11 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           ...(toolSummaries.has(prepCall.call.id)
             ? { summary: toolSummaries.get(prepCall.call.id) }
             : {}),
-          ...(persistedResults.length ? { results: persistedResults } : {}),
-          ...(artifacts.length ? { artifacts } : {}),
-          // Keep the executor JSON used by the site card and verified action receipts.
-          // The model-facing tool message keeps its untrusted-data envelope.
-          output:
-            (prepCall.toolName === TOOL_NAMES.createSite ||
-              prepCall.toolName === TOOL_NAMES.scheduleTask ||
-              prepCall.toolName === TOOL_NAMES.startDeepResearch) && execution?.status === 'completed'
-              ? execution.output ?? null
-              : displayOutputs.get(prepCall.call.id) ?? (toolMsg?.content || null),
+          ...(persistedResults.length || emptySearch ? { results: persistedResults } : {}),
+          output: displayOutputs.get(prepCall.call.id) ?? (toolMsg?.content || null),
           status: execution?.status,
           errorCode: execution?.errorCode,
+          ...(typeof execution?.retryable === 'boolean' ? { retryable: execution.retryable } : {}),
           isError: execution
             ? execution.status !== 'completed'
             : !prepCall.registryEntry || prepCall.rejection != null,
@@ -1000,24 +997,6 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
 
       // A hop whose calls all fail can still write the answer on the next
       // hop, so no terminal error is emitted here.
-    }
-    // Bounded model recovery can still end silently after an action was saved.
-    // A verified saved action deserves a receipt, but a single tool call is
-    // not proof that the user's whole request was action-only. Keep the
-    // incomplete synthesis state separate from the successful action.
-    if (!abortController.signal.aborted &&
-        !hasVisibleAnswer({ fullText, turnRuntime: state.turnRuntime, executedToolCalls })) {
-      const locale = /[\u3400-\u9fff]/.test(userPrompt ?? '') ? 'zh' : resolveErrorLocale(req.headers);
-      const receipt = backgroundActionReceipt(executedToolCalls, locale);
-      if (receipt) {
-        state.receiptOnly = true;
-        const chunk = (fullText.trim() ? '\n\n' : '') + receipt;
-        fullText += chunk;
-        state.fullText = fullText;
-        turnEvents.generation();
-        emitter.content(chunk);
-        reportTtfb('content');
-      }
     }
   } finally {
     /* End of the answer stream: an unclosed inline fence auto-closes so its

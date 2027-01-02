@@ -87,8 +87,9 @@ on phones. All rows share a full-width hit area and matching icon alignment.
   Code uses 14px text with 22px line height, with the toolbar on the same surface.
 - **Composer.** Treat the composer as one field with one visual owner. Keep
   attachment, model, dictation and send controls available as their state
-  permits. Stack the editor above its controls on phones and for multiline
-  drafts; this is a workflow layout, not a separate material. Pointer focus
+  permits. The editor rests on its own row above the control row at every
+  width; the card grows as the draft wraps rather than morphing between
+  layouts. This is a workflow layout, not a separate material. Pointer focus
   draws no ring or border — the caret carries it — while keyboard focus keeps
   a neutral outline; reserve space for controls as it expands.
 - **Navigation.** Use one neutral rail/drawer tone. Make the current destination
@@ -117,9 +118,21 @@ Keep decorative indicators pointer-transparent and include detail spacing inside
 the measured disclosure rather than animating separate margins. Route changes
 preserve the surrounding shell, keep readable content visible throughout, and
 settle in 200–240ms; side workbench transitions use the same easing family.
+Product-owned motion uses the shared cadence (`--sc-motion-fast`, `--sc-motion-base`,
+`--sc-motion-slow`) with HeroUI's decelerating curves. A live turn — one sent, retried or
+branched after the conversation opened — rises in once; loaded history and formulas appear
+at full opacity without entry or exit fades, and a virtualized row never replays its
+entrance. Streaming text arrives at display cadence with a steady caret, and each new block
+settles once as it opens without restarting while it fills. Figures, charts, sources and
+interactive results settle once when ready, and a shape reserved for a result still arriving
+carries the same slow sweep as the figure placeholder. Running tool activity stays visibly
+alive: its glyph pulses and its title carries a sheen until the step settles, while the
+trace itself stays collapsed. Hover action rows fade and rise into place rather than
+popping in. A picked mode settles onto the composer as the draft slides aside for it, and
+the tools trigger takes the mode's glyph.
 Composer expansion uses named view transitions so its field and controls keep
-their spatial continuity and the greeting fades with the layout change (300ms
-in, 240ms out). Honor reduced motion and forced colors and keep focus and drafts
+their spatial continuity while the greeting switches without fading (300ms
+expansion, 240ms collapse). Honor reduced motion and forced colors and keep focus and drafts
 intact.
 
 ## Accessibility and verification
@@ -138,3 +151,7 @@ The [architecture index](docs/architecture/README.md) identifies archived design
 material. `docs/design/` is historical evidence only; it is not a competing
 current contract. The [frontend QA checklist](frontend-next/design-qa.md) records
 the current review criteria.
+
+## Composer refinement (owner review 2027-01-02)
+Preserve the existing product-wide visual system. The approved refinement is limited to the glass composer, attachments, model/effort selector and short, progressive tool menu. No permanent connected-app rail or idle starter prompt chips. Connected applications and prompt templates are reachable from More tools. Other views retain the mainline implementation.
+The subsequent owner-approved mobile refinement adds compact idle/focus morphing, context-only real app swapping, and a reversible pull-to-edit shortcut (not message deletion). These changes are local to the composer and its associated edit action. See docs/design/design-system.md for parameters and docs/design/design-research.md for reference observations.

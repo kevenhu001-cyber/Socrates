@@ -60,13 +60,12 @@ test('visualization, plan and spec feedback covers success and correction paths'
     plan: { title: 'Plan' },
     output: 'plan body',
   });
-  assert.match(plan, /\[plan prepared\]/);
+  assert.match(plan, /\[plan card rendered\]/);
   const spec = formatToolResultContent('create_document', {
     status: 'completed',
     output: 'spec body',
   });
-  assert.match(spec, /\[spec prepared\]/);
-  assert.match(spec, /Present the prepared spec directly in your reply/);
+  assert.match(spec, /\[spec card rendered\]/);
 
   const correction = formatToolResultContent('create_document', {
     status: 'failed',
