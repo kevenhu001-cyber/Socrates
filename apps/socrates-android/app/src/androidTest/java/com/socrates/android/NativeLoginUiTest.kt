@@ -26,7 +26,8 @@ class NativeLoginUiTest {
 
         compose.onNodeWithTag("native-login-surface").assertIsDisplayed()
         compose.onNodeWithTag("native-login-email").assertIsDisplayed()
-        compose.onNodeWithTag("native-login-password").assertIsDisplayed()
+        compose.onNodeWithTag("native-login-password").assertDoesNotExist()
+        compose.onNodeWithTag("native-login-continue-email").assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithTag("embedded-login-webview").assertDoesNotExist()
         compose.onNodeWithText("浏览器 Cookie 不会进入应用", substring = true).assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, browserLaunches) }
@@ -44,6 +45,8 @@ class NativeLoginUiTest {
         }
 
         loginField("native-login-email").performTextInput("person@example.com")
+        compose.onNodeWithTag("native-login-continue-email").performScrollTo().performClick()
+        loginField("native-login-email").assertTextContains("person@example.com")
         loginField("native-login-password").performScrollTo().performTextInput("correct horse battery")
         compose.onNodeWithTag("native-login-primary").performScrollTo().performClick()
         compose.runOnIdle {
@@ -61,8 +64,10 @@ class NativeLoginUiTest {
             }
         }
 
-        compose.onNodeWithTag("native-login-method-code").performScrollTo().performClick()
         loginField("native-login-email").performTextInput("person@example.com")
+        compose.onNodeWithTag("native-login-continue-email").performScrollTo().performClick()
+        compose.onNodeWithTag("native-login-method-code").performScrollTo().performClick()
+        loginField("native-login-email").assertTextContains("person@example.com")
         compose.onNodeWithTag("native-login-primary").assertIsNotEnabled()
         compose.onNodeWithTag("native-login-send-code").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf("person@example.com"), sent) }
@@ -85,7 +90,7 @@ class NativeLoginUiTest {
 
         compose.onNodeWithTag("native-login-github").assertExists()
         compose.onNodeWithTag("native-login-toggle-register").performScrollTo().performClick()
-        compose.onNodeWithText("验证邮件会发到你的邮箱", substring = true).assertExists()
+        compose.onNodeWithText("验证邮件将发送到你的邮箱", substring = true).assertExists()
         compose.onNodeWithTag("native-login-github").assertDoesNotExist()
         loginField("native-login-email").performTextInput("new@example.com")
         loginField("native-login-password").performScrollTo().performTextInput("a-strong-password")

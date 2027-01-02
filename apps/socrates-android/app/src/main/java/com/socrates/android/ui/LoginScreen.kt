@@ -2,6 +2,7 @@ package com.socrates.android.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -19,8 +20,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,6 +41,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.socrates.android.R
+
+private enum class LoginStage { Entry, Password, Code, Register }
 
 /** Native mobile authentication. Password and email-code sign-in use the mobile
  * token endpoints directly; GitHub/Google use the server's custom-scheme OAuth
@@ -59,17 +63,30 @@ fun AuthFlowSheet(
     message: String? = null,
     mfaRequired: Boolean = false,
 ) {
+    var stage by rememberSaveable { mutableStateOf(LoginStage.Entry) }
+    val focus = LocalFocusManager.current
+    fun navigate(next: LoginStage) {
+        focus.clearFocus()
+        onReset()
+        stage = next
+    }
     fun close() {
+        focus.clearFocus()
         onReset()
         onDismiss()
     }
+    fun back() {
+        if (stage == LoginStage.Entry && !mfaRequired) close()
+        else navigate(LoginStage.Entry)
+    }
 
-    BackHandler(enabled = !busy) { close() }
+    BackHandler(enabled = !busy) { back() }
 
     Box(Modifier.fillMaxSize().background(SocratesDesign.ChatPage).testTag("auth-flow-viewport")) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            AuthHeader(onClose = ::close, busy = busy)
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
+            AuthHeader(onBack = ::back, busy = busy, isEntry = stage == LoginStage.Entry && !mfaRequired)
             NativeLoginSurface(
+                stage = stage, onStageChange = ::navigate,
                 busy = busy,
                 error = error,
                 message = message,
@@ -87,24 +104,34 @@ fun AuthFlowSheet(
 }
 
 @Composable
-private fun AuthHeader(onClose: () -> Unit, busy: Boolean) {
+private fun AuthHeader(onBack: () -> Unit, busy: Boolean, isEntry: Boolean) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp).testTag("auth-header"),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("auth-header"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SocratesHeaderButton(onClose, "关闭登录", Modifier.testTag("auth-close"), enabled = !busy) {
-            ReferenceIcon(ReferenceGlyph.Back, null, Modifier.size(22.dp), tint = SocratesDesign.Ink)
+        Box(
+            Modifier.size(48.dp).clip(CircleShape)
+                .clickable(enabled = !busy, role = Role.Button, onClick = onBack)
+                .semantics { contentDescription = if (isEntry) "关闭登录" else "返回登录方式" }
+                .testTag("auth-close"),
+            contentAlignment = Alignment.Center,
+        ) {
+            ReferenceIcon(ReferenceGlyph.Back, null, Modifier.size(20.dp), tint = SocratesDesign.Ink)
         }
-        Spacer(Modifier.width(8.dp))
-        BrandMark(Modifier.size(26.dp).testTag("auth-brand"), animated = busy)
-        Spacer(Modifier.width(8.dp))
-        Text("Socrates", style = MaterialTheme.typography.titleLarge, color = SocratesDesign.Ink)
     }
 }
+
+private val AuthControlShape = RoundedCornerShape(10.dp)
+
+@Composable
+private fun authText(size: Int = 14, weight: FontWeight = FontWeight.Normal): TextStyle =
+    MaterialTheme.typography.bodyMedium.copy(fontSize = size.sp, lineHeight = (size + 6).sp, fontWeight = weight)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NativeLoginSurface(
+    stage: LoginStage,
+    onStageChange: (LoginStage) -> Unit,
     busy: Boolean,
     error: String?,
     message: String?,
@@ -122,8 +149,9 @@ private fun NativeLoginSurface(
     var passwordVisible by remember { mutableStateOf(false) }
     var emailCode by remember { mutableStateOf("") }
     var mfaCode by remember { mutableStateOf("") }
-    var codeMode by rememberSaveable { mutableStateOf(false) }
-    var registerMode by rememberSaveable { mutableStateOf(false) }
+    val codeMode = stage == LoginStage.Code
+    val registerMode = stage == LoginStage.Register
+    val entryMode = stage == LoginStage.Entry && !mfaRequired
     val focus = LocalFocusManager.current
 
     val cleanEmail = email.trim()
@@ -150,217 +178,207 @@ private fun NativeLoginSurface(
         focus.clearFocus()
         onSendCode(cleanEmail)
     }
-    fun openCodeMode(code: Boolean) {
-        focus.clearFocus()
+    val scroll = rememberScrollState()
+    LaunchedEffect(stage) {
         password = ""
         passwordVisible = false
         emailCode = ""
-        codeMode = code
-        registerMode = false
+        mfaCode = ""
     }
-
-    val scroll = rememberScrollState()
-    LaunchedEffect(codeMode, registerMode, mfaRequired) { scroll.scrollTo(0) }
+    LaunchedEffect(stage, mfaRequired) { scroll.scrollTo(0) }
     BoxWithConstraints(modifier.fillMaxWidth().testTag("native-login-surface"), contentAlignment = Alignment.TopCenter) {
-        val compact = maxHeight < 650.dp
-        val gap = if (compact) 10.dp else 12.dp
+        val viewportHeight = maxHeight
+        val compact = viewportHeight < 420.dp
+        val gap = 12.dp
         Column(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth().verticalScroll(scroll)
-                .padding(horizontal = 24.dp, vertical = if (compact) 10.dp else 24.dp),
+            Modifier.fillMaxWidth().verticalScroll(scroll),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                when {
-                    mfaRequired -> "两步验证"
-                    registerMode -> "创建账户"
-                    codeMode -> "邮箱验证码登录"
-                    else -> "欢迎回来"
-                },
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium.copy(fontSize = if (compact) 26.sp else 30.sp),
-                fontWeight = FontWeight.SemiBold,
-                color = SocratesDesign.Ink,
-                textAlign = TextAlign.Center,
-            )
-            if (mfaRequired || registerMode || codeMode) {
-                Spacer(Modifier.height(6.dp))
+            Column(
+                Modifier.padding(horizontal = 24.dp).widthIn(max = 320.dp).fillMaxWidth()
+                    .heightIn(min = viewportHeight).padding(vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                BrandMark(Modifier.size(if (compact) 28.dp else 38.dp).testTag("auth-brand"), animated = busy)
+                Spacer(Modifier.height(if (compact) 12.dp else 20.dp))
                 Text(
-                    if (mfaRequired) "输入身份验证器验证码或一次性恢复码。"
-                    else if (registerMode) "验证邮件会发到你的邮箱，完成验证后即可登录。"
-                    else "输入邮箱，获取并验证登录验证码。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = SocratesDesign.Muted,
+                    when {
+                        mfaRequired -> "两步验证"
+                        registerMode -> "创建账户"
+                        codeMode -> "邮箱验证码登录"
+                        entryMode -> "登录 Socrates"
+                        else -> "使用邮箱登录"
+                    },
+                    Modifier.semantics { heading() },
+                    style = authText(20, FontWeight.Medium),
+                    color = SocratesDesign.Ink,
                     textAlign = TextAlign.Center,
                 )
-            }
-            Spacer(Modifier.height(if (compact) 14.dp else 22.dp))
-
-            if (!mfaRequired && !registerMode && !codeMode) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OAuthButton("使用 GitHub 登录", "github", busy, onOAuth, Modifier.testTag("native-login-github"))
-                    OAuthButton("使用 Google 登录", "google", busy, onOAuth, Modifier.testTag("native-login-google"))
+                if (mfaRequired || registerMode || codeMode) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (mfaRequired) "输入身份验证器验证码或一次性恢复码。"
+                        else if (registerMode) "验证邮件将发送到你的邮箱。"
+                        else "获取验证码并完成登录。",
+                        style = authText(13),
+                        color = SocratesDesign.Muted,
+                        textAlign = TextAlign.Center,
+                    )
                 }
-                Spacer(Modifier.height(gap))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).height(1.dp).background(SocratesDesign.LineSubtle))
-                    Text("或", Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted)
-                    Box(Modifier.weight(1f).height(1.dp).background(SocratesDesign.LineSubtle))
-                }
-                Spacer(Modifier.height(gap))
-            }
+                Spacer(Modifier.height(if (compact) 16.dp else 24.dp))
 
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
-                if (!mfaRequired) {
+                if (entryMode) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OAuthButton("继续使用 Google", "google", busy, onOAuth, Modifier.testTag("native-login-google"))
+                        OAuthButton("继续使用 GitHub", "github", busy, onOAuth, Modifier.testTag("native-login-github"))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).height(1.dp).background(SocratesDesign.LineSubtle))
+                        Text("或", Modifier.padding(horizontal = 12.dp), style = authText(12), color = SocratesDesign.Muted)
+                        Box(Modifier.weight(1f).height(1.dp).background(SocratesDesign.LineSubtle))
+                    }
+                    Spacer(Modifier.height(14.dp))
                     SocratesField(
                         value = email,
                         onValueChange = { email = it },
-                        modifier = Modifier.fillMaxWidth().testTag("native-login-email"),
+                        modifier = Modifier.fillMaxWidth().testTag("native-login-email").semantics { contentDescription = "邮箱" },
                         enabled = !busy,
-                        label = { Text("邮箱") },
-                        placeholder = { Text("name@example.com") },
+                        placeholder = { Text("输入邮箱地址", style = authText()) },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AuthControlShape,
                         quiet = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                        textStyle = authText(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { if (validEmail && !busy) onStageChange(LoginStage.Password) }),
                     )
-                    if (!codeMode || registerMode) {
-                        SocratesField(
-                            value = password,
-                            onValueChange = { password = it },
-                            modifier = Modifier.fillMaxWidth().testTag("native-login-password"),
-                            enabled = !busy,
-                            label = { Text("密码") },
-                            placeholder = { Text("输入密码") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            quiet = true,
-                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = { if (primaryEnabled) primaryAction() }),
-                            trailingIcon = {
-                                val description = if (passwordVisible) "隐藏密码" else "显示密码"
-                                Box(
-                                    Modifier.size(48.dp).clip(CircleShape)
-                                        .clickable(enabled = !busy, role = Role.Button) { passwordVisible = !passwordVisible }
-                                        .semantics { this.contentDescription = description }
-                                        .testTag("native-login-password-visibility"),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    ReferenceIcon(if (passwordVisible) ReferenceGlyph.EyeOff else ReferenceGlyph.Eye, null,
-                                        Modifier.size(20.dp), tint = SocratesDesign.Muted)
-                                }
-                            },
-                        )
-                    } else {
-                        val codeField: @Composable (Modifier) -> Unit = { fieldModifier ->
+                    Spacer(Modifier.height(8.dp))
+                    AuthAction("继续使用邮箱", { onStageChange(LoginStage.Password) },
+                        enabled = validEmail && !busy, primary = true, modifier = Modifier.testTag("native-login-continue-email"))
+                    Spacer(Modifier.height(4.dp))
+                    AuthStatus(error, message)
+                    SocratesTextButton(
+                        onClick = { onStageChange(LoginStage.Register) },
+                        modifier = Modifier.testTag("native-login-toggle-register"),
+                        enabled = !busy,
+                    ) { Text("没有账户？ 创建账户", style = authText(13)) }
+                } else {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                        if (!mfaRequired) {
                             SocratesField(
-                                value = emailCode,
-                                onValueChange = { emailCode = it.filter(Char::isLetterOrDigit).take(8) },
-                                modifier = fieldModifier.testTag("native-login-email-code"),
+                                value = email,
+                                onValueChange = { email = it },
+                                modifier = Modifier.fillMaxWidth().testTag("native-login-email"),
                                 enabled = !busy,
-                                label = { Text("邮箱验证码") },
-                                placeholder = { Text("8 位验证码") },
-                                singleLine = true, shape = RoundedCornerShape(14.dp), quiet = true,
+                                label = { Text("邮箱", style = authText(12)) },
+                                placeholder = { Text("name@example.com", style = authText()) },
+                                singleLine = true,
+                                shape = AuthControlShape,
+                                quiet = true,
+                                textStyle = authText(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                            )
+                            if (!codeMode || registerMode) {
+                                SocratesField(
+                                    value = password,
+                                    onValueChange = { password = it },
+                                    modifier = Modifier.fillMaxWidth().testTag("native-login-password"),
+                                    enabled = !busy,
+                                    label = { Text("密码", style = authText(12)) },
+                                    placeholder = { Text("输入密码", style = authText()) },
+                                    singleLine = true,
+                                    shape = AuthControlShape,
+                                    quiet = true,
+                                    textStyle = authText(),
+                                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { if (primaryEnabled) primaryAction() }),
+                                    trailingIcon = {
+                                        val description = if (passwordVisible) "隐藏密码" else "显示密码"
+                                        Box(
+                                            Modifier.size(48.dp).clip(CircleShape)
+                                                .clickable(enabled = !busy, role = Role.Button) { passwordVisible = !passwordVisible }
+                                                .semantics { this.contentDescription = description }
+                                                .testTag("native-login-password-visibility"),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            ReferenceIcon(if (passwordVisible) ReferenceGlyph.EyeOff else ReferenceGlyph.Eye, null,
+                                                Modifier.size(20.dp), tint = SocratesDesign.Muted)
+                                        }
+                                    },
+                                )
+                            } else {
+                                SocratesField(
+                                    value = emailCode,
+                                    onValueChange = { emailCode = it.filter(Char::isLetterOrDigit).take(8) },
+                                    modifier = Modifier.fillMaxWidth().testTag("native-login-email-code"),
+                                    enabled = !busy,
+                                    label = { Text("邮箱验证码", style = authText(12)) },
+                                    placeholder = { Text("8 位验证码", style = authText()) },
+                                    singleLine = true, shape = AuthControlShape, quiet = true, textStyle = authText(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { if (primaryEnabled) primaryAction() }),
+                                )
+                                AuthAction("发送验证码", sendCode, enabled = codeEnabled, modifier = Modifier.testTag("native-login-send-code"))
+                            }
+                        } else {
+                            SocratesField(
+                                value = mfaCode,
+                                onValueChange = {
+                                    mfaCode = it.filter { c -> c.isDigit() || c in 'a'..'f' || c in 'A'..'F' || c == '-' }
+                                        .take(11).uppercase()
+                                },
+                                modifier = Modifier.fillMaxWidth().testTag("native-login-mfa-code"),
+                                enabled = !busy, label = { Text("身份验证器验证码", style = authText(12)) },
+                                placeholder = { Text("6 位数字或恢复码", style = authText()) },
+                                singleLine = true, shape = AuthControlShape, quiet = true, textStyle = authText(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
                                 keyboardActions = KeyboardActions(onDone = { if (primaryEnabled) primaryAction() }),
                             )
                         }
-                        val sendButton: @Composable (Modifier) -> Unit = { buttonModifier ->
-                            SocratesButton(
-                                onClick = sendCode, enabled = codeEnabled,
-                                modifier = buttonModifier.heightIn(min = 48.dp).testTag("native-login-send-code"),
-                                containerColor = SocratesDesign.PhoneControl, contentColor = SocratesDesign.Ink,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                            ) { Text("发送验证码", style = MaterialTheme.typography.bodyMedium) }
-                        }
-                        BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            if (maxWidth >= 300.dp && LocalDensity.current.fontScale <= 1.3f) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-                                    codeField(Modifier.weight(1f))
-                                    sendButton(Modifier)
-                                }
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    codeField(Modifier.fillMaxWidth())
-                                    sendButton(Modifier.fillMaxWidth())
+                        AuthStatus(error, message)
+                        AuthAction(
+                            label = when {
+                                busy -> if (registerMode) "正在创建" else "正在验证"
+                                mfaRequired || codeMode -> "验证并登录"
+                                registerMode -> "创建账户"
+                                else -> "登录"
+                            },
+                            onClick = primaryAction,
+                            enabled = primaryEnabled,
+                            primary = true,
+                            busy = busy,
+                            modifier = Modifier.testTag("native-login-primary"),
+                        )
+                    }
+
+                    if (!mfaRequired) {
+                        Spacer(Modifier.height(4.dp))
+                        FlowRow(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            if (!registerMode) {
+                                SocratesTextButton(
+                                    onClick = { onStageChange(if (codeMode) LoginStage.Password else LoginStage.Code) },
+                                    modifier = Modifier.testTag(if (codeMode) "native-login-method-password" else "native-login-method-code"),
+                                    enabled = !busy,
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                                ) {
+                                    Text(if (codeMode) "返回密码登录" else "邮箱验证码登录", style = authText(13))
                                 }
                             }
+                            SocratesTextButton(
+                                onClick = { onStageChange(if (registerMode) LoginStage.Entry else LoginStage.Register) },
+                                modifier = Modifier.testTag("native-login-toggle-register"),
+                                enabled = !busy,
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                            ) {
+                                Text(if (registerMode) "已有账户？登录" else "创建账户", style = authText(13))
+                            }
                         }
-                    }
-                } else {
-                    SocratesField(
-                        value = mfaCode,
-                        onValueChange = {
-                            mfaCode = it.filter { c -> c.isDigit() || c in 'a'..'f' || c in 'A'..'F' || c == '-' }
-                                .take(11).uppercase()
-                        },
-                        modifier = Modifier.fillMaxWidth().testTag("native-login-mfa-code"),
-                        enabled = !busy, label = { Text("身份验证器验证码") },
-                        placeholder = { Text("6 位数字或恢复码") },
-                        singleLine = true, shape = RoundedCornerShape(14.dp), quiet = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { if (primaryEnabled) primaryAction() }),
-                    )
-                }
-                AuthStatus(error, message)
-                SocratesButton(
-                    onClick = primaryAction,
-                    enabled = primaryEnabled,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("native-login-primary"),
-                    shape = CircleShape,
-                    containerColor = SocratesDesign.Ink,
-                    contentColor = SocratesDesign.Page,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                ) {
-                    if (busy) {
-                        SocratesSpinner(Modifier.size(20.dp), color = SocratesDesign.Disabled)
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    Text(
-                        when {
-                            busy -> if (registerMode) "正在创建" else "正在验证"
-                            mfaRequired -> "验证并登录"
-                            registerMode -> "创建账户"
-                            codeMode -> "验证并登录"
-                            else -> "登录"
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-
-            if (!mfaRequired) {
-                Spacer(Modifier.height(4.dp))
-                FlowRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    if (!registerMode) {
-                        SocratesTextButton(
-                            onClick = { openCodeMode(!codeMode) },
-                            modifier = Modifier.testTag(if (codeMode) "native-login-method-password" else "native-login-method-code"),
-                            enabled = !busy,
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
-                        ) {
-                            Text(if (codeMode) "返回密码登录" else "邮箱验证码登录", style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                    SocratesTextButton(
-                        onClick = {
-                            focus.clearFocus()
-                            registerMode = !registerMode
-                            codeMode = false
-                            password = ""
-                            passwordVisible = false
-                            emailCode = ""
-                        },
-                        modifier = Modifier.testTag("native-login-toggle-register"),
-                        enabled = !busy,
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
-                    ) {
-                        Text(if (registerMode) "已有账户？登录" else "创建账户", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
@@ -369,23 +387,49 @@ private fun NativeLoginSurface(
 }
 
 @Composable
-private fun OAuthButton(label: String, provider: String, busy: Boolean, onOAuth: (String) -> Unit, modifier: Modifier = Modifier) {
-    SocratesButton(
-        onClick = { onOAuth(provider) },
-        enabled = !busy,
-        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
-        containerColor = SocratesDesign.PhoneControl,
-        contentColor = SocratesDesign.Ink,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+private fun AuthAction(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    primary: Boolean = false,
+    busy: Boolean = false,
+    icon: (@Composable () -> Unit)? = null,
+) {
+    val background = if (!enabled) SocratesDesign.Selected else if (primary) SocratesDesign.Ink else SocratesDesign.PhoneControl
+    val foreground = if (!enabled) SocratesDesign.Disabled else if (primary) SocratesDesign.Page else SocratesDesign.Ink
+    var focused by remember { mutableStateOf(false) }
+    // The optical 40dp face matches Claude; the 48dp outer region is the actual touch target.
+    Box(
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(AuthControlShape)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp),
+        contentAlignment = Alignment.Center,
     ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(AuthControlShape).background(background)
+                .then(if (focused) Modifier.border(2.dp, SocratesDesign.Focus, AuthControlShape) else Modifier)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (busy) SocratesSpinner(Modifier.size(16.dp), color = foreground)
+            icon?.invoke()
+            Text(label, style = authText(14, FontWeight.Medium), color = foreground, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun OAuthButton(label: String, provider: String, busy: Boolean, onOAuth: (String) -> Unit, modifier: Modifier = Modifier) {
+    AuthAction(label, { onOAuth(provider) }, modifier = modifier, enabled = !busy) {
         Icon(
             painterResource(if (provider == "github") R.drawable.connector_mark_github else R.drawable.auth_google_mark),
             contentDescription = null,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(17.dp),
             tint = if (provider == "github") SocratesDesign.Ink else Color.Unspecified,
         )
-        Spacer(Modifier.width(10.dp))
-        Text(label, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
     }
 }
 
@@ -408,7 +452,7 @@ private fun AuthStatus(error: String?, message: String?) {
     ) {
         ReferenceIcon(if (danger) ReferenceGlyph.Alert else ReferenceGlyph.Info, null, Modifier.size(18.dp),
             tint = if (danger) SocratesDesign.Danger else SocratesDesign.ToneSuccess)
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+        Text(text, Modifier.weight(1f), style = authText(13),
             color = if (danger) SocratesDesign.Danger else SocratesDesign.ToneSuccess)
     }
 }

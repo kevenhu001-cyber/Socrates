@@ -1,45 +1,42 @@
-# Native Android sign-in parity
+# Native Android sign-in: Claude-inspired email entry
 
-The authoritative layout reference is the current Socrates Web sign-in source
-(`frontend-next/app/features/auth/AuthPage.tsx`, `auth.module.css`). The live
-route timed out during research; no production screenshot is claimed. Its
-mobile composition hides the desktop scene, starts with a small header brand,
-places GitHub/Google before credentials, and offers email code as a distinct
-mode with a separate send action. The native design follows that information
-order without copying desktop decoration or adding an introductory flow.
-
-Design reading:
-- [Apple HIG — Managing accounts](https://developer.apple.com/design/human-interface-guidelines/managing-accounts):
-  short, purposeful account access.
-- [Apple HIG — Design principles](https://developer.apple.com/design/human-interface-guidelines/design-principles):
-  stable control placement, clarity, input accessibility.
-- [Google sign-in branding](https://developers.google.com/identity/branding-guidelines):
-  use the recognized multicolor mark with a clear labeled button and comparable provider prominence.
+The owner selected progressive login and subsequently specified Claude as the
+primary visual reference. Actual public pages inspected on 2027-01-02:
+[Linear](https://linear.app/login) (18px/500 title, 13px/500 actions, 288px
+column, 44px rounded actions) and [Claude](https://claude.ai/login) (in a
+1363×936px browser: 390px column, 40px controls, 10px radius, 15px/435 action
+text, 12px provider gap, gray tonal backgrounds, Google/Apple above a separate
+email entry and primary action). Claude's large marketing serif heading,
+artwork, commercial plans and web navigation are not needed for mobile sign-in.
+No proprietary artwork, logo, or font is reused.
 
 ## Layout and states
 
-A single flat, scrollable column; white/true-black chat canvas; 56dp header
-with back, 26dp actual Socrates mark and 20sp wordmark. No decorative hero,
-container card, onboarding, extra splash, or new login mechanism.
+A single centered, scrollable native column with max width 320dp and at least
+24dp screen margins. Use Socrates' existing white/black canvas, small original
+brand mark (38dp, 28dp when IME constrains height), 20sp/500 heading, 14sp
+action and input text, 12sp labels. The compact optical action face is 40dp,
+10dp radius, with full 48dp minimum clickable region and spacing. Keep
+native accessibility font scaling; fields remain 48dp high, with keyboard
+focus visible and 48dp password visibility control.
 
-- Password: compact 26sp (otherwise 30sp) heading, provider-first 48dp
-  gray tonal buttons (8dp gap, 20dp marks), divider, 14dp-radius neutral
-  email/password fields, 50dp inverted primary action, two text links.
-- Email code: independent mode with email plus 8-character code, separate
-  48dp send button, disabled verify until valid code/email. Inline send on
-  sufficient width; stack on narrow or large type. Reuse the real send/verify
-  callbacks. Existing register and MFA screens retain their existing fields
-  and calls; no native passkey/reset flow is claimed.
-- Field/interaction: 16sp body and input, 12sp label, 48dp min control
-  height, 24dp content inset, max column 420dp. Existing semantic dark/light
-  tones, no resting field border; keyboard focus/error keep clear border.
-  Password visibility keeps 48dp hit area. Short viewports and onscreen
-  keyboard scroll; no forced footer that hides fields.
-- Providers: reuse the current web Google vector and existing Android
-  GitHub vector. No new dependency or auto OAuth launch, no changed backend
-  or startup path. Auth errors and busy state are retained; sensitive values
-  remain non-saveable across process death.
+- Entry: actual Google and GitHub brand marks, two neutral actions, subtle
+  separator, one email field and inverted continue action. Password and code
+  are not displayed until the user continues with a valid email. Registration
+  is available from the entry. The continue step does not send credentials.
+- Password: existing native password endpoint with editable carried email
+  and a link to email-code sign-in. Code: separate send and verify callbacks,
+  stacked controls for narrow screens. Registration and MFA retain their
+  original operations and input validation.
+- Back returns to entry without discarding the typed email; password, email
+  code and recovery-code values remain non-saveable and reset on stage change.
+  Closing entry returns to the unchanged chat draft; browser-based OAuth is
+  launched only on a real provider tap. No new provider or auth protocol.
+- Respect system insets and scroll with IME and large type. Use tonal fills
+  without decorative borders or excessive shadows. No change to onboarding,
+  splash, app shell, or shared business logic.
 
-Validation: existing auth callbacks, credential flow, UI geometry, and
-actual guest-route tests, including captured light/dark password and code
-screens. No production account or network login used.
+Validation targets: offline native callbacks, actual guest-entry light and
+dark screenshots, opening an actual IME and reaching continue, returning to
+entry with retained email, 200% font scaling, and measured nonoverlapping
+touch targets. No real production account or network authentication is used.

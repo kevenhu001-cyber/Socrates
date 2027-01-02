@@ -2,6 +2,8 @@ package com.socrates.android
 
 import android.content.res.Configuration
 import androidx.compose.ui.test.*
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -183,10 +185,11 @@ class NativeUiTest {
         waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("测试消息")
         compose.onNodeWithContentDescription("发送消息").performClick()
-        compose.onNodeWithText("欢迎回来").assertIsDisplayed()
+        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
         compose.onNodeWithTag("auth-flow-viewport").assertExists()
         compose.onNodeWithTag("native-login-email").assertIsDisplayed()
-        compose.onNodeWithTag("native-login-password").assertIsDisplayed()
+        compose.onNodeWithTag("native-login-password").assertDoesNotExist()
+        compose.onNodeWithTag("native-login-continue-email").assertIsDisplayed()
     }
     @Test fun tappingEditorKeepsFocusAcrossExpansionAndAcceptsMoreText() {
         waitHome()
@@ -208,18 +211,44 @@ class NativeUiTest {
         compose.onNodeWithContentDescription("聊天工具").performClick()
         revealAttachmentAction("已连接的应用")
         compose.onNodeWithText("已连接的应用").performClick()
-        compose.onNodeWithText("欢迎回来").assertIsDisplayed()
+        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
         val theme = if ((compose.activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) "dark" else "light"
+        compose.onNodeWithTag("native-login-google").assertIsDisplayed()
+        compose.onNodeWithTag("native-login-github").assertIsDisplayed()
+        compose.onNodeWithTag("native-login-password").assertDoesNotExist()
+        compose.onNodeWithTag("native-login-continue-email").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithTag("auth-flow-viewport").captureToImage()
+        android.os.SystemClock.sleep(500)
+        capture("auth-$theme-entry")
+        val email = compose.onNode(hasSetTextAction() and (hasTestTag("native-login-email") or hasAnyAncestor(hasTestTag("native-login-email"))), useUnmergedTree = true)
+        email.performClick()
+        email.performTextInput("person@example.com")
+        compose.waitUntil(5_000) {
+            ViewCompat.getRootWindowInsets(compose.activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        compose.onNodeWithTag("native-login-continue-email").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        capture("auth-$theme-ime")
+        compose.onNodeWithTag("native-login-continue-email").performClick()
+        compose.onNodeWithText("使用邮箱登录").assertExists()
+        compose.waitUntil(5_000) {
+            ViewCompat.getRootWindowInsets(compose.activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) != true
+        }
+        email.assertTextContains("person@example.com")
+        compose.onNodeWithTag("native-login-password").assertIsDisplayed()
         compose.onNodeWithTag("auth-flow-viewport").captureToImage()
         android.os.SystemClock.sleep(500)
         capture("auth-$theme-password")
         compose.onNodeWithTag("native-login-method-code").performScrollTo().performClick()
         compose.onNodeWithTag("native-login-email-code").assertIsDisplayed()
+        email.assertTextContains("person@example.com")
         compose.onNodeWithTag("auth-flow-viewport").captureToImage()
         android.os.SystemClock.sleep(500)
         capture("auth-$theme-code")
         compose.onNodeWithTag("native-login-method-password").performScrollTo().performClick()
-        compose.onNodeWithText("欢迎回来").assertIsDisplayed()
+        compose.onNodeWithText("使用邮箱登录").assertIsDisplayed()
+        compose.onNodeWithContentDescription("返回登录方式").performClick()
+        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
+        email.assertTextContains("person@example.com")
         compose.onNodeWithContentDescription("关闭登录").performClick()
         compose.onAllNodesWithTag("composer-connector-context").assertCountEquals(0)
         compose.onNodeWithContentDescription("消息输入框").assertExists()
@@ -230,7 +259,7 @@ class NativeUiTest {
         compose.onNodeWithContentDescription("聊天工具").performClick()
         revealAttachmentAction("模型与服务商")
         compose.onNodeWithText("模型与服务商").performClick()
-        compose.onNodeWithText("欢迎回来").assertIsDisplayed()
+        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
         compose.onNodeWithContentDescription("关闭登录").performClick()
         compose.onNodeWithContentDescription("消息输入框").assertExists()
     }
@@ -239,17 +268,17 @@ class NativeUiTest {
         waitHome()
         compose.onNodeWithContentDescription("聊天工具").performClick()
         compose.onNodeWithText("文件", substring = false).performClick()
-        compose.onNodeWithText("欢迎回来").assertIsDisplayed()
+        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
         compose.onNodeWithTag("auth-flow-viewport").assertExists()
     }
     @Test fun nativeLoginShowsCredentialChoicesAndKeepsDraftOnDismiss() {
         waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("保留草稿")
         compose.onNodeWithContentDescription("发送消息").performClick()
-        compose.onNodeWithText("欢迎回来").assertIsDisplayed()
+        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
         compose.onNodeWithTag("auth-flow-viewport").assertExists()
-        compose.onNodeWithTag("native-login-password").assertExists()
-        compose.onNodeWithTag("native-login-method-code").assertExists()
+        compose.onNodeWithTag("native-login-password").assertDoesNotExist()
+        compose.onNodeWithTag("native-login-continue-email").assertIsDisplayed()
         compose.onNodeWithContentDescription("关闭登录").performClick()
         compose.onNodeWithContentDescription("消息输入框").assertTextContains("保留草稿")
     }

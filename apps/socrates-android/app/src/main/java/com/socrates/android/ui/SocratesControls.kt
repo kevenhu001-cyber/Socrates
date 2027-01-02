@@ -327,7 +327,8 @@ fun SocratesField(value: String, onValueChange: (String) -> Unit, modifier: Modi
     shape: Shape = if (singleLine) CircleShape else RoundedCornerShape(SocratesDesign.FieldRadius), minHeight: Dp = 44.dp, visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default, keyboardActions: KeyboardActions = KeyboardActions.Default,
     filled: Boolean = true,
-    isError: Boolean = false, quiet: Boolean = false, supportingText: (@Composable () -> Unit)? = null) {
+    isError: Boolean = false, quiet: Boolean = false, textStyle: TextStyle? = null,
+    supportingText: (@Composable () -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
     Column(modifier.alpha(if (enabled) 1f else .45f).semantics {
         if (isError) error("输入有误")
@@ -335,7 +336,7 @@ fun SocratesField(value: String, onValueChange: (String) -> Unit, modifier: Modi
     }) {
         BasicTextField(value, onValueChange, enabled = enabled, singleLine = singleLine, minLines = minLines,
             maxLines = maxLines, visualTransformation = visualTransformation, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = SocratesDesign.Ink), cursorBrush = SolidColor(SocratesDesign.Ink),
+            textStyle = (textStyle ?: MaterialTheme.typography.bodyLarge).copy(color = SocratesDesign.Ink), cursorBrush = SolidColor(SocratesDesign.Ink),
             modifier = Modifier.fillMaxWidth().heightIn(min = minHeight).onFocusChanged { focused = it.isFocused },
             decorationBox = { inner ->
                 /* The label stays inside the decoration box so BasicTextField's

@@ -29,6 +29,7 @@ class LoginLayoutContractTest {
         listOf(
             "native-login-surface",
             "native-login-email",
+            "native-login-continue-email",
             "native-login-password",
             "native-login-method-code",
             "native-login-method-password",
@@ -129,7 +130,7 @@ class LoginLayoutContractTest {
             "RoundedCornerShape(12.dp)",
             "ReferenceGlyph.Back",
         ).forEach { assertTrue("Missing login surface contract: $it", login.contains(it)) }
-        assertTrue(login.contains("BackHandler(enabled = !busy) { close() }"))
+        assertTrue(login.contains("BackHandler(enabled = !busy) { back() }"))
         assertFalse(login.contains("BrandLoading("))
         assertFalse(login.contains("Dialog("))
     }
