@@ -109,12 +109,9 @@ private fun AuthHeader(onBack: () -> Unit, busy: Boolean, isEntry: Boolean) {
         Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("auth-header"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(48.dp).clip(CircleShape)
-                .clickable(enabled = !busy, role = Role.Button, onClick = onBack)
-                .semantics { contentDescription = if (isEntry) "关闭登录" else "返回登录方式" }
-                .testTag("auth-close"),
-            contentAlignment = Alignment.Center,
+        SocratesHeaderButton(
+            onBack, if (isEntry) "关闭登录" else "返回登录方式",
+            Modifier.testTag("auth-close"), enabled = !busy, plain = true,
         ) {
             ReferenceIcon(ReferenceGlyph.Back, null, Modifier.size(20.dp), tint = SocratesDesign.Ink)
         }

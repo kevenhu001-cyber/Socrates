@@ -251,11 +251,15 @@ fun SocratesOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, e
 
 /** The quiet circular navigation action used by full-screen native pages. */
 @Composable
-fun SocratesHeaderButton(onClick: () -> Unit, description: String, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
+fun SocratesHeaderButton(onClick: () -> Unit, description: String, modifier: Modifier = Modifier, enabled: Boolean = true,
+    plain: Boolean = false, content: @Composable () -> Unit) {
     SocratesIconButton(onClick, modifier.semantics { contentDescription = description }, enabled) {
-        Box(Modifier.size(40.dp).alpha(if (enabled) 1f else .38f).background(SocratesDesign.PhoneControl, CircleShape)
-            .border(Dp.Hairline, SocratesDesign.PhoneEdge, CircleShape),
-            contentAlignment = Alignment.Center) { content() }
+        val face = Modifier.size(40.dp).alpha(if (enabled) 1f else .38f)
+        Box(
+            if (plain) face else face.background(SocratesDesign.PhoneControl, CircleShape)
+                .border(Dp.Hairline, SocratesDesign.PhoneEdge, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { content() }
     }
 }
 
