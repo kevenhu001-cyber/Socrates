@@ -1,20 +1,22 @@
 /* One field owns the editor and actions in both inline and stacked layouts. */
 
 .composer {
-  --text-base: 1rem;
+  --text-base: 1.0625rem;
   --text-sm: 0.875rem;
-  --composer-actions: auto minmax(0, 1fr) auto auto;
+  --composer-actions: auto minmax(0, 1fr) auto auto auto;
+  box-sizing: border-box;
   position: relative;
   display: grid;
   grid-template-columns: var(--composer-actions);
-  grid-template-areas: 'input input input input' 'add model options send';
+  grid-template-areas: 'add input model options send';
   align-items: center;
   gap: 0.375rem 0.25rem;
   width: 100%;
   min-width: 0;
   min-height: 52px;
-  padding: 0.5rem 0.625rem;
-  border: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--sc-composer-border);
+  font-family: var(--sc-work-font);
   border-radius: var(--sc-composer-radius);
   background: var(--sc-composer-bg);
   box-shadow: var(--sc-composer-edge);
@@ -58,24 +60,21 @@
 
 .composer:has(> [data-composer-attachments]) {
   grid-template-areas:
-    'files files files files'
-    'input input input input'
-    'add model options send';
+    'files files files files files'
+    'add input model options send';
 }
 
 .composer:has(.composerContext:not(:empty)) {
   grid-template-areas:
-    'context context context context'
-    'input input input input'
-    'add model options send';
+    'context context context context context'
+    'add input model options send';
 }
 
 .composer:has(> [data-composer-attachments]):has(.composerContext:not(:empty)) {
   grid-template-areas:
-    'files files files files'
-    'context context context context'
-    'input input input input'
-    'add model options send';
+    'files files files files files'
+    'context context context context context'
+    'add input model options send';
 }
 
 .composer[data-dragging] {
@@ -88,16 +87,17 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: center;
   min-width: 0;
-  min-height: 38px;
-  padding: 0.5rem 0.5rem 0;
+  min-height: 36px;
+  padding: 0 0.375rem;
   cursor: text;
 }
 
 .input textarea {
   display: block;
   width: 100%;
-  min-height: 1.625rem;
+  min-height: 1.5rem;
   max-height: clamp(2rem, calc(var(--sc-chat-screen, 100dvh) * 0.4), 13rem);
   padding: 0;
   overflow-x: hidden;
@@ -109,7 +109,7 @@
   color: var(--foreground);
   font: inherit;
   font-size: var(--text-base);
-  line-height: 1.625rem;
+  line-height: 1.5rem;
   text-indent: var(--composer-directive-indent, 0px);
   white-space: pre-wrap;
 }
@@ -196,11 +196,15 @@
 }
 
 .composer .sendButton {
-  inline-size: var(--sc-command-height);
-  block-size: var(--sc-command-height);
-  padding: 2px;
-  --button-bg: var(--foreground);
-  --button-fg: var(--background);
+  inline-size: 2rem;
+  block-size: 2rem;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
+  padding: 0;
+  --button-bg: var(--sc-send-accent);
+  --button-bg-hover: var(--sc-send-accent-hover);
+  --button-bg-pressed: var(--sc-send-accent-pressed);
+  --button-fg: var(--sc-send-accent-foreground);
   transition:
     background-color var(--sc-motion-fast) var(--ease-out),
     color var(--sc-motion-fast) var(--ease-out),
@@ -233,11 +237,41 @@
 }
 
 
-.composer[data-draft]:not([data-voice]) [data-dictation-trigger] {
+/* ChatGPT keeps dictation visible while typing and swaps the prominent
+   voice action for Send in the same trailing slot. */
+.composer[data-draft]:not([data-voice]) .voiceMode {
   display: none;
 }
 
+.composer[data-can-expand]:not([data-voice]):not([data-expanded]) {
+  grid-template-areas:
+    'input input input input input'
+    'add model model options send';
+}
+
+.composer[data-can-expand]:not([data-voice], [data-expanded]):has(> [data-composer-attachments]) {
+  grid-template-areas:
+    'files files files files files'
+    'input input input input input'
+    'add model model options send';
+}
+.composer[data-can-expand]:not([data-voice], [data-expanded]):has(.composerContext:not(:empty)) {
+  grid-template-areas:
+    'context context context context context'
+    'input input input input input'
+    'add model model options send';
+}
+.composer[data-can-expand]:not([data-voice], [data-expanded]):has(> [data-composer-attachments]):has(.composerContext:not(:empty)) {
+  grid-template-areas:
+    'files files files files files'
+    'context context context context context'
+    'input input input input input'
+    'add model model options send';
+}
+
 .composer[data-can-expand] .input {
+  align-content: start;
+  padding-block-start: 0.5rem;
   padding-inline-start: 0.625rem;
   padding-inline-end: 3rem;
   max-height: 13rem;
@@ -251,14 +285,33 @@
 
 .composer[data-expanded]:not([data-voice]) {
   height: min(48rem, calc(100dvh - 7.25rem));
+  grid-template-areas:
+    'input input input input input'
+    'add model model options send';
   grid-template-rows: minmax(0, 1fr) auto;
   align-items: stretch;
 }
 
-.composer[data-expanded]:is(:has(> [data-composer-attachments]), :has(.composerContext:not(:empty))) {
+.composer[data-expanded]:has(> [data-composer-attachments]):not([data-voice]) {
+  grid-template-areas:
+    'files files files files files'
+    'input input input input input'
+    'add model model options send';
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
-.composer[data-expanded]:has(> [data-composer-attachments]):has(.composerContext:not(:empty)) {
+.composer[data-expanded]:has(.composerContext:not(:empty)):not([data-voice]) {
+  grid-template-areas:
+    'context context context context context'
+    'input input input input input'
+    'add model model options send';
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.composer[data-expanded]:has(> [data-composer-attachments]):has(.composerContext:not(:empty)):not([data-voice]) {
+  grid-template-areas:
+    'files files files files files'
+    'context context context context context'
+    'input input input input input'
+    'add model model options send';
   grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
 
@@ -306,6 +359,14 @@
     padding: 0.5rem 0.375rem 0.25rem;
   }
 
+  /* Focused phone composition keeps the established writing row above the
+     control row; the compact idle state below remains one OpenAI-style row. */
+  .composer:not([data-voice], [data-composer-compact]) {
+    grid-template-areas:
+      'input input input input input'
+      'add model model options send';
+  }
+
   .composer:not([data-voice]) .input {
     align-self: stretch;
     align-items: start;
@@ -333,6 +394,12 @@
 
   .composer .composerModelTrigger {
     padding-inline: 0.25rem;
+  }
+
+  /* Voice conversation is a desktop mode; phones keep the composer limited
+     to dictation plus text entry. */
+  .composer .voiceMode {
+    display: none;
   }
 
 }
@@ -895,10 +962,16 @@
 }
 .voiceMode .voiceModeButton {
   flex: none;
-  inline-size: var(--sc-command-height);
-  block-size: var(--sc-command-height);
+  inline-size: 2rem;
+  block-size: 2rem;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
   padding: 0;
   border-radius: var(--sc-command-radius);
+  --button-bg: var(--sc-send-accent);
+  --button-bg-hover: var(--sc-send-accent-hover);
+  --button-bg-pressed: var(--sc-send-accent-pressed);
+  --button-fg: var(--sc-send-accent-foreground);
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .voiceMode .voiceModeButton {
@@ -955,7 +1028,6 @@
   block-size: 20px;
   transition: transform var(--sc-motion-base) var(--sc-composer-morph-ease);
 }
-.composerIconButton:not([data-active-mode]) .composerToolGlyph[data-open] { transform: rotate(45deg); }
 /* Existing attachments sit in an organized tray above writing. */
 .composer > [data-composer-attachments] {
   min-inline-size: 0;
@@ -967,10 +1039,13 @@
   .composerToolGlyph { transition: none; }
 }
 
-/* Known-inspired compact idle composition: a shared glass surface with a
-   tonal add action, not a second detached tray. The model remains discoverable
-   through the same accessible control, with an icon only in the idle row. */
+/* Model and effort stay visible as a quiet text affordance on desktop, like
+   ChatGPT's signed-in composer. The compact phone idle row collapses the same
+   control to its glyph without losing the accessible label. */
 .compactModelGlyph { display: none; }
+.composerModelTrigger {
+  min-block-size: 2rem;
+}
 @media (max-width: 47.999em) {
   .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) {
     grid-template-columns: 44px minmax(0, 1fr) 44px auto;
@@ -986,10 +1061,6 @@
     align-self: center;
     align-items: center;
     padding: 0 4px;
-  }
-  .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) .composerIconButton {
-    background-color: var(--default);
-    background-clip: padding-box;
   }
   .composer[data-composer-compact]:not([data-voice]):not(:has(.composerContext:not(:empty))) .composerModelTrigger {
     inline-size: 44px;

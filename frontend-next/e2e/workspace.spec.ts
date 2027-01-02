@@ -3174,9 +3174,6 @@ test('empty mobile composer morphs from one row to an expanded writer', async ({
   });
   expect(geometry.editorX).toBeLessThan(24);
   expect(geometry.editorWidth).toBeGreaterThan(geometry.boxWidth * 0.7);
-  const expand = await composer.locator('[data-composer-expand]').boundingBox();
-  const multilineEditor = await input.boundingBox();
-  expect(multilineEditor!.x + multilineEditor!.width).toBeLessThanOrEqual(expand!.x + 1);
   expect(geometry.buttonsBelow).toBe(true);
   expect(geometry.controlGap).toBeGreaterThanOrEqual(0);
   expect(geometry.controlGap).toBeLessThanOrEqual(28);
@@ -3186,7 +3183,7 @@ test('empty mobile composer morphs from one row to an expanded writer', async ({
   await expect.poll(height).toBe(empty);
 });
 
-test('desktop composer rests as a two-row card and grows when the draft wraps', async ({
+test('desktop composer rests as a single-row field and grows when the draft wraps', async ({
   page,
 }) => {
   await fixture(page);
@@ -3198,13 +3195,15 @@ test('desktop composer rests as a two-row card and grows when the draft wraps', 
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
   const empty = await height();
-  expect(empty).toBeGreaterThan(56);
+  expect(empty).toBe(52);
   const inputBox = await input.boundingBox();
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const toolsBox = await tools.boundingBox();
-  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
-  /* A long unbroken draft wraps in place: the editor already owns the full
-     width on its own row, so only the card height grows. */
+  expect(
+    Math.abs(inputBox!.y + inputBox!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)),
+  ).toBeLessThanOrEqual(2);
+  /* A long unbroken draft morphs into the reference two-row writing surface:
+     the editor owns the full width on its own row while controls dock below. */
   await input.fill('1'.repeat(330));
   await expect.poll(height).toBeGreaterThan(empty);
   const geometry = await composer.evaluate((root) => {
@@ -3252,7 +3251,7 @@ test('long multiline drafts scroll the composer writing surface', async ({ page 
         hostScroll: textarea.parentElement?.scrollTop ?? 0,
       })),
     )
-    .toMatchObject({ textHeight: 312, textScroll: 0, hostHeight: 208 });
+    .toMatchObject({ textHeight: 288, textScroll: 0, hostHeight: 208 });
   await input.press('End');
   await input.pressSequentially('x');
   await expect.poll(() => input.evaluate((textarea) => textarea.parentElement?.scrollTop ?? 0)).toBeGreaterThan(0);
@@ -3273,7 +3272,7 @@ test('multiline composer expands into the tall focus card and collapses back', a
     const input = page.getByRole('textbox', { name: 'Ask anything' });
     const composer = page.locator('[data-composer-root]');
     await expect(input).toBeVisible();
-    await input.fill('one\ntwo\nthree');
+    await input.fill('one\ntwo\nthree\nfour\nfive\nsix\nseven');
     const expand = page.getByRole('button', { name: 'Expand', exact: true });
     await expect(expand).toBeVisible();
     await expect.poll(async () => (await input.boundingBox())!.height).toBeGreaterThan(64);
@@ -3358,7 +3357,7 @@ test('composer expansion preserves field continuity through view transitions', a
   await page.goto('/');
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   const composer = page.locator('[data-composer-root]');
-  await input.fill('one\ntwo\nthree');
+  await input.fill('one\ntwo\nthree\nfour\nfive\nsix\nseven');
 
   await page.getByRole('button', { name: 'Expand', exact: true }).click();
   await expect(composer).toHaveAttribute('data-expanded', 'true');
@@ -3390,7 +3389,7 @@ test('composer expansion preserves field continuity through view transitions', a
   await expect(input).toBeFocused();
   await checkLayout('layout-collapse', '240');
   await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
-  await expect(input).toHaveValue('one\ntwo\nthree');
+  await expect(input).toHaveValue('one\ntwo\nthree\nfour\nfive\nsix\nseven');
   expect(errors).toEqual([]);
 });
 
@@ -6100,12 +6099,12 @@ test('desktop tools align to the field and settings previews change the theme', 
     .poll(async () => Math.abs((await menu.boundingBox())!.x - fieldBox!.x))
     .toBeLessThanOrEqual(2);
   const menuBox = await menu.boundingBox();
-  /* Desktop uses a compact panel anchored to the field's left edge. */
-  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 440))).toBeLessThanOrEqual(2);
+  /* Desktop uses a narrow single-column panel anchored to the field's left edge. */
+  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 276))).toBeLessThanOrEqual(2);
   expect(Math.abs(menuBox!.y - fieldBox!.y - fieldBox!.height - 6)).toBeLessThanOrEqual(2);
-  /* The primary desktop panel contains four balanced, short paired rows. */
-  expect(menuBox!.height).toBeGreaterThanOrEqual(4 * 38);
-  expect(menuBox!.height).toBeLessThanOrEqual(210);
+  /* The primary desktop panel contains eight short progressive rows. */
+  expect(menuBox!.height).toBeGreaterThanOrEqual(8 * 40);
+  expect(menuBox!.height).toBeLessThanOrEqual(370);
   await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(8);
   const overlay = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
   await expect(overlay).toHaveCSS('background-image', /linear-gradient/);
@@ -6120,8 +6119,8 @@ test('desktop tools align to the field and settings previews change the theme', 
   await expect(library).toBeVisible();
   const uploadBox = await upload.boundingBox();
   const libraryBox = await library.boundingBox();
-  expect(Math.abs(uploadBox!.y - libraryBox!.y)).toBeLessThanOrEqual(2);
-  expect(libraryBox!.x).toBeGreaterThan(uploadBox!.x + uploadBox!.width);
+  expect(libraryBox!.y).toBeGreaterThan(uploadBox!.y + uploadBox!.height - 2);
+  expect(Math.abs(uploadBox!.x - libraryBox!.x)).toBeLessThanOrEqual(1);
   expect(uploadBox!.height).toBeGreaterThanOrEqual(38);
   expect(uploadBox!.height).toBeLessThanOrEqual(44);
   expect(Math.abs(uploadBox!.height - libraryBox!.height)).toBeLessThanOrEqual(1);
@@ -6132,7 +6131,7 @@ test('desktop tools align to the field and settings previews change the theme', 
   expect(uploadPadding).toBeGreaterThanOrEqual(6);
   expect(uploadPadding).toBeLessThanOrEqual(12);
   /* More tools preserves lower-frequency commands; the research hint remains
-     on the actual label without widening the compact primary grid. */
+     on the actual label without widening the compact primary list. */
   const research = page.getByRole('menuitemradio', { name: /Deep research/ });
   await expect(research.locator('[title]')).toHaveAttribute('title', 'Get a detailed report');
   await research.focus();
@@ -6161,7 +6160,7 @@ test('desktop tools align to the field and settings previews change the theme', 
     .toBeLessThanOrEqual(2);
   const dockedMenuBox = await dockedMenu.boundingBox();
   expect(
-    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 440)),
+    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 276)),
   ).toBeLessThanOrEqual(2);
   expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
   await page.screenshot({

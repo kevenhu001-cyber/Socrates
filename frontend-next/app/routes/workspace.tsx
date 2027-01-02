@@ -856,7 +856,10 @@ function Navigation({
     <button
       type="button"
       className={styles.navLink}
-      onClick={onOpenSearch}
+      onClick={() => {
+        onNavigate();
+        onOpenSearch();
+      }}
       aria-label={search}
       aria-keyshortcuts="Control+K Meta+K"
       title={collapsed ? undefined : searchHint}
@@ -1024,22 +1027,6 @@ function Navigation({
         <span>Socrates</span>
       </NavLink>
       <div className={styles.navHeaderActions}>
-        {!collapsed && (
-          <ActionHint label={searchHint} side="bottom">
-            <SdkButton
-              variant="ghost"
-              isIconOnly
-              size="md"
-              className={styles.chromeButton}
-              onClick={onOpenSearch}
-              aria-label={search}
-              aria-keyshortcuts="Control+K Meta+K"
-              render={(attributes) => <button {...attributes} title={searchHint} />}
-            >
-              <SearchIcon size={20} />
-            </SdkButton>
-          </ActionHint>
-        )}
         <ActionHint label={railToggleHint} side="bottom">
           <SdkButton
             variant="ghost"
@@ -1073,6 +1060,7 @@ function Navigation({
                 <span>{newChat}</span>
               </span>
             </NavLink>
+            {searchRow}
             {primaryNavigation.map(({ path, title, Icon }) => (
               <NavLink
                 key={path}
@@ -1131,7 +1119,7 @@ function Navigation({
             </span>
           </NavLink>,
         )}
-        {collapsed && searchRow}
+        {searchRow}
         {!collapsed && directoryRows}
         {collapsed && account && (
           <Popover

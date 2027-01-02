@@ -1911,11 +1911,12 @@ function ConversationComposer({
     root.current?.querySelector('textarea')?.focus({ preventScroll: true });
   };
   const [multilineDraft, setMultilineDraft] = useState(false);
+  const [longDraft, setLongDraft] = useState(false);
   const [composerExpanded, setComposerExpanded] = useState(false);
   useEffect(() => {
-    if (!multilineDraft) setComposerExpanded(false);
-  }, [multilineDraft]);
-  const expandedComposer = composerExpanded && multilineDraft;
+    if (!longDraft) setComposerExpanded(false);
+  }, [longDraft]);
+  const expandedComposer = composerExpanded && longDraft;
   /* The footer owns the composer's bottom anchoring. Mirroring expansion onto
      it in a layout effect keeps the tall card anchored in the same commit;
      a :has() rule can invalidate a frame late and visibly shift the card. */
@@ -2027,10 +2028,9 @@ function ConversationComposer({
     observer.observe(node);
     return () => observer.disconnect();
   }, [directive, directiveLabel, project]);
-  /* A draft taller than one rendered line unlocks the expand affordance —
-     the composer itself stays in its fixed two-row card at every width. The
-     count is measured in a hidden probe at the live editor width, which stays
-     accurate even while the expanded card stretches the textarea. */
+  /* A draft taller than one rendered line morphs into the two-row writing
+     surface. The count is measured in a hidden probe at the live editor width,
+     which stays accurate even while the expanded card stretches the textarea. */
   const lineProbe = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const textarea = root.current?.querySelector('textarea');
@@ -2039,6 +2039,7 @@ function ConversationComposer({
     const width = textarea.clientWidth;
     if (!width) {
       if (multilineDraft) setMultilineDraft(false);
+      if (longDraft) setLongDraft(false);
       return;
     }
     const lineHeight = Number.parseFloat(getComputedStyle(textarea).lineHeight) || 26;
@@ -2046,9 +2047,15 @@ function ConversationComposer({
     probe.style.lineHeight = `${lineHeight}px`;
     probe.style.textIndent = `${directiveIndent}px`;
     probe.textContent = draft ? `${draft}\u200b` : '';
-    const next = Boolean(draft) && probe.getBoundingClientRect().height > lineHeight * 1.5;
+    /* Ordinary multiline drafts morph into ChatGPT's two-row composer but stay
+       visually quiet. The dedicated expansion affordance appears only once a
+       draft is long enough to benefit from a separate writing canvas. */
+    const measuredHeight = probe.getBoundingClientRect().height;
+    const next = Boolean(draft) && measuredHeight > lineHeight * 1.5;
+    const nextLong = Boolean(draft) && measuredHeight > lineHeight * 5.5;
     if (next !== multilineDraft) setMultilineDraft(next);
-  }, [directiveIndent, draft, multilineDraft]);
+    if (nextLong !== longDraft) setLongDraft(nextLong);
+  }, [directiveIndent, draft, longDraft, multilineDraft]);
 
   return (
     <div className={styles.composeArea}>
@@ -2172,7 +2179,7 @@ function ConversationComposer({
             />
             <div ref={lineProbe} aria-hidden className={styles.lineProbe} />
           </div>
-          {multilineDraft && (
+          {longDraft && (
             <ComposerExpandButton
               expanded={expandedComposer}
               onToggle={() => {
@@ -2411,9 +2418,9 @@ function AttachmentMenu({
     if (!trigger || !composer) return;
     const button = trigger.getBoundingClientRect();
     const field = composer.getBoundingClientRect();
-    // Compact command surface: desktop uses balanced paired rows, phone a
-    // short single list. Anchor just outside the writing/context surface.
-    const width = Math.min(field.width, mobile ? 296 : 440);
+    // Compact command surface: a narrow single-column list on every platform.
+    // Anchor just outside the writing/context surface.
+    const width = Math.min(field.width, mobile ? 296 : 276);
     const gap = 6;
     const spaceBelow = document.documentElement.clientHeight - field.bottom;
     const openBelow = !mobile && (spaceBelow >= 184 || spaceBelow >= field.top);

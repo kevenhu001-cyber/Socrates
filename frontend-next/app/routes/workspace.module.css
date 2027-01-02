@@ -1876,14 +1876,14 @@ html[data-show-grid='true'] .main {
 @media (min-width: 48em) {
   .rail {
     /* Keep directory and history rows on the same 36px pitch. */
-    --sc-side-row: 2.1875rem;
+    --sc-side-row: 2.25rem;
     --sc-side-font: 0.875rem;
     --sc-side-indent: calc(var(--sc-side-pad) + var(--sc-side-icon) + 0.5rem);
     --sc-side-gap: 1px;
     --sc-side-edge: 0.5rem;
     --sc-side-pad: 0.625rem;
     --sc-side-icon: 18px;
-    --sc-side-radius: 8px;
+    --sc-side-radius: 10px;
     --sc-recent-action: 2rem;
     color: var(--foreground);
   }
@@ -1901,9 +1901,10 @@ html[data-show-grid='true'] .main {
     padding-inline: 8px;
     border-radius: 6px;
     color: var(--foreground);
-    font-size: 1.1875rem;
-    line-height: 1.6875rem;
-    font-weight: 600;
+    font-family: var(--sc-work-font);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 650;
     letter-spacing: normal;
   }
   .rail .navHeaderActions {
@@ -1922,15 +1923,16 @@ html[data-show-grid='true'] .main {
   }
   .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
     gap: 8px;
-    height: 35px;
-    min-height: 35px;
-    padding: 6px 8px 6px 10px;
-    border-radius: 8px;
+    height: 36px;
+    min-height: 36px;
+    padding: 8px 10px;
+    border-radius: var(--sc-side-radius);
     font-size: var(--sc-side-font);
     line-height: 20px;
     font-weight: 400;
     letter-spacing: normal;
-    color: var(--sc-nav-ink);
+    color: var(--foreground);
+    font-family: var(--sc-work-font);
   }
   .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) :is(.navRowBody > svg, > svg) {
     width: 20px;
@@ -1947,7 +1949,7 @@ html[data-show-grid='true'] .main {
     color: var(--foreground);
   }
   .rail .nav:not([data-collapsed]) .navRows .newChat[aria-current='page'] {
-    background-color: var(--sc-row-fill);
+    background-color: transparent;
   }
   .rail .nav:not([data-collapsed]) .navRows .newChat:is(:hover, :focus-visible) {
     background-color: var(--sc-row-fill-hover);

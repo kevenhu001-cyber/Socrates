@@ -395,8 +395,8 @@
 .composerExpand {
   position: absolute;
   z-index: 3;
-  inset-block-start: 10px;
-  inset-inline-end: 10px;
+  inset-block-start: 9px;
+  inset-inline-end: 9px;
   width: 32px;
   height: 32px;
   min-width: 32px;
