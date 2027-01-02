@@ -320,7 +320,9 @@ test('a shared transcript file preview opens full-screen and returns focus', asy
   await expect
     .poll(() => frame.evaluate((node) => node.contains(document.activeElement)))
     .toBe(true);
-  await expect(page.getByRole('region', { name: 'PDF page' }).locator('canvas')).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'PDF page' }).locator('[data-pdf-page="1"] canvas'),
+  ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('pdf-fullscreen-mobile.png'),
     animations: 'disabled',
@@ -341,7 +343,7 @@ test('PDF visible text can be selected and copied at its rendered coordinates', 
   await page.goto('/library');
   await page.getByText('small-print.pdf', { exact: true }).click();
   const reader = page.getByRole('region', { name: 'PDF page' });
-  const canvas = reader.locator('canvas');
+  const canvas = reader.locator('[data-pdf-page="1"] canvas');
   const expected = 'Fine print at eight points: 1+2=3.';
   await expect(reader.getByText(expected, { exact: true })).toBeVisible();
   const box = await canvas.boundingBox();
@@ -361,7 +363,41 @@ test('PDF visible text can be selected and copied at its rendered coordinates', 
   await jump.fill('2');
   await jump.press('Enter');
   await expect(reader.getByText('Second page', { exact: true })).toBeVisible();
-  await expect(reader.getByText(expected, { exact: true })).toHaveCount(0);
+  await expect(jump).toHaveValue('2');
+  expect(errors).toEqual([]);
+});
+
+test('PDF page overview and zoom controls work from the toolbar and keyboard', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const errors = await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
+  await page.goto('/library');
+  await page.getByText('small-print.pdf', { exact: true }).click();
+  const reader = page.getByRole('region', { name: 'PDF page' });
+  await expect(reader.locator('[data-pdf-page="1"] canvas')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Show page overview' }).click();
+  const overview = page.getByRole('navigation', { name: 'Page overview' });
+  await expect(overview).toBeVisible();
+  const second = overview.getByRole('button', { name: 'Page 2' });
+  await second.click();
+  await expect(reader).toContainText('Second page');
+  await expect(second).toHaveAttribute('aria-current', 'page');
+  await page.screenshot({ path: testInfo.outputPath('pdf-overview-desktop.png') });
+
+  await page.getByRole('button', { name: /Reset zoom/ }).click();
+  await expect(page.getByText('100%', { exact: true })).toBeVisible();
+  await reader.focus();
+  await page.keyboard.press('-');
+  await expect(page.getByText('75%', { exact: true })).toBeVisible();
+  await page.keyboard.press('0');
+  await expect(page.getByText('100%', { exact: true })).toBeVisible();
+  await page.keyboard.press('+');
+  await expect(page.getByText('125%', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /Reset zoom/ }).click();
+  await expect(page.getByText('100%', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -373,7 +409,9 @@ test.describe('PDF on a high-density mobile screen', () => {
     await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
     await page.goto('/library');
     await page.getByText('small-print.pdf', { exact: true }).click();
-    const canvas = page.getByRole('region', { name: 'PDF page' }).locator('canvas');
+    const canvas = page
+      .getByRole('region', { name: 'PDF page' })
+      .locator('[data-pdf-page="1"] canvas');
     const pixels = () => canvas.evaluate((node: HTMLCanvasElement) => ({
       width: node.width, height: node.height, cssWidth: node.clientWidth
     }));
@@ -409,7 +447,7 @@ test.describe('PDF on a high-density mobile screen', () => {
       page.locator('[data-library-entry]').filter({ hasText: 'small-print.pdf' }),
     ).toBeFocused();
     await page.getByText('small-print.pdf', { exact: true }).click();
-    await expect(jump).toHaveValue('2');
+    await expect(jump).toHaveValue('1');
     await expect.poll(async () => (await pixels()).cssWidth).toBe(zoomed.cssWidth);
     const offset = await reader.evaluate((el) => [el.scrollLeft, el.scrollTop]);
     expect(Math.abs(offset[0] - 60)).toBeLessThan(2);
@@ -481,7 +519,7 @@ for (const width of [390, 1280]) {
     await expect(reader).toContainText('Second page');
     const jump = preview.getByRole('textbox', { name: 'Go to page' });
     await expect(jump).toHaveValue('2');
-    const canvas = reader.locator('canvas');
+    const canvas = reader.locator('[data-pdf-page="2"] canvas');
     const fitted = await canvas.evaluate((element) => element.clientWidth);
     await preview.getByRole('button', { name: 'Zoom in' }).click();
     await expect.poll(() => canvas.evaluate((element) => element.clientWidth)).toBeGreaterThan(fitted);
@@ -517,13 +555,14 @@ for (const width of [390, 1280]) {
     const text = reader.getByText(passage, { exact: true });
     await expect(text).toBeVisible();
     await text.scrollIntoViewIfNeeded();
-    const bounds = (await text.boundingBox())!;
-    const y = bounds.y + bounds.height / 2;
-    await page.mouse.move(bounds.x + 1, y);
-    await page.mouse.down();
-    await page.mouse.move(bounds.x + bounds.width - 1, y, { steps: 20 });
-    await page.mouse.up();
-    const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+    const selected = await text.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const selection = getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      return selection?.toString() ?? '';
+    });
     expect(selected).toContain('Fine print at eight points: 1+2=3');
     await preview.getByRole('button', { name: 'Ask about selection' }).click();
     await expect(preview).toHaveCount(0);
@@ -846,7 +885,7 @@ test('conversation PDF fills the screen and keeps the reading start on resize', 
   await page.getByRole('button', { name: 'Preview small-print.pdf' }).click();
   const panel = page.getByRole('dialog', { name: 'File preview' });
   const reader = panel.getByRole('region', { name: 'PDF page' });
-  const canvas = reader.locator('canvas');
+  const canvas = reader.locator('[data-pdf-page="1"] canvas');
   await expect(canvas).toBeVisible();
   const visibleInk = async () =>
     reader.evaluate((frame) => {

@@ -36,6 +36,7 @@ import {
   libraryEntryIcon,
   rawFileUrl,
 } from './utils';
+import { filePresentation } from '../chat/conversationFiles';
 import { MessageActionsContext, TranscriptReadOnlyContext } from '../chat/sessionContext';
 import chatStyles from '../chat/chat.module.css';
 import type { AnnotationSource } from '../chat/PreviewAnnotation';
@@ -737,6 +738,8 @@ function FullscreenPreviewFrame({
   const open = t({ en: 'Open original', zh: '打开原文件' });
   const download = t({ en: 'Download', zh: '下载' });
   const close = t({ en: 'Close preview', zh: '关闭预览' });
+  const presentation = entry ? filePresentation(entry, t) : null;
+  const KindIcon = presentation?.Icon;
   const trapFocus = useFullscreenDialog(opened, focusReturn, onClose);
   if (!opened || !title) return null;
   return createPortal(
@@ -757,9 +760,27 @@ function FullscreenPreviewFrame({
       }}
     >
       <header className={styles.header}>
-        <h2 className={styles.name} title={title}>
-          {title}
-        </h2>
+        {presentation && KindIcon ? (
+          <div className={styles.identity}>
+            <span
+              className={styles.kind}
+              style={{ color: presentation.color }}
+              aria-hidden="true"
+            >
+              <KindIcon size={18} />
+            </span>
+            <span className={styles.titles}>
+              <h2 className={styles.name} title={title}>
+                {title}
+              </h2>
+              <span className={styles.meta}>{presentation.metadata}</span>
+            </span>
+          </div>
+        ) : (
+          <h2 className={styles.name} title={title}>
+            {title}
+          </h2>
+        )}
         {entry && (
           <div className={styles.actions}>
             {!localFile && canOpenOriginal(entry) && (

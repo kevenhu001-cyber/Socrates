@@ -6,11 +6,19 @@
   min-width: 0;
   min-height: 0;
 }
+.workspace {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
 .stage {
   position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
 }
 .frame {
@@ -21,30 +29,82 @@
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   border-radius: var(--field-radius);
-  background: var(--surface-secondary);
+  background: var(--background);
   container-type: size;
 }
+/* One continuous column of pages, like the ChatGPT artifact viewer: 24px
+   gutters, 24px between sheets, pages sized by the reader rather than a
+   nested card around the document. */
 .sheet {
-  width: max-content;
-  min-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
   box-sizing: border-box;
-  padding: 0.875rem 0.75rem;
+  inline-size: max-content;
+  min-inline-size: 100%;
+  min-block-size: 100%;
+  padding: 1.5rem;
 }
 .paper {
   position: relative;
-  margin-inline: auto;
+  flex: none;
   overflow: hidden;
-  border-radius: 2px;
+  box-sizing: border-box;
   background: var(--sc-paper);
   box-shadow:
-    0 0 0 1px var(--sc-paper-edge),
-    0 1px 2px var(--sc-paper-edge),
-    0 16px 40px -20px rgb(0 0 0 / 0.4);
+    0 0 0 1px var(--border),
+    0 1px 2px var(--sc-paper-edge);
 }
-.sheet canvas {
+.paper canvas {
   display: block;
-  max-width: none;
-  margin-inline: auto;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.pageLoading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 11% 9%;
+  pointer-events: none;
+}
+.pageLoading i {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  inline-size: 94%;
+  block-size: 0.6rem;
+  margin-block-end: 0.7rem;
+  border-radius: 999px;
+  background: var(--sc-paper-grid);
+}
+.pageLoading i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--sc-paper-ink) 8%, transparent) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .pageLoading i::after {
+    animation: pdf-skeleton-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
+.pageLoading i:first-child {
+  inline-size: 48%;
+  block-size: 0.9rem;
+  margin-block-end: 1.6rem;
+}
+.pageLoading i:last-child {
+  inline-size: 70%;
 }
 
 /* Reader controls: page navigation and zoom sit in one quiet pill centred
@@ -87,6 +147,159 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.zoomReset {
+  min-inline-size: 3.25rem;
+  padding-inline: 0.375rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Page navigator, following the artifact viewer: a slim per-page indicator
+   rail on the left opens a floating thumbnail panel over the page, so the
+   document itself never reflows while scanning it. */
+.overviewRail {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.overviewRail > * {
+  pointer-events: auto;
+}
+.overviewTrigger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  box-sizing: border-box;
+  max-block-size: 55%;
+  inline-size: 1.5rem;
+  padding: 0.5rem 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.overviewTrigger:hover {
+  color: var(--foreground);
+}
+.overviewTrigger:focus-visible {
+  outline: 2px solid var(--focus);
+}
+.overviewBar {
+  flex: none;
+  inline-size: 0.75rem;
+  block-size: 0.125rem;
+  border-radius: 999px;
+  background: var(--separator);
+}
+.overviewBar[data-active] {
+  inline-size: 1rem;
+  background: currentColor;
+}
+.overview {
+  position: absolute;
+  inset-block: 0.5rem;
+  inset-inline-start: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  inline-size: min(10.5rem, 70vw);
+  min-height: 0;
+  padding: 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--overlay);
+  color: var(--foreground);
+  box-shadow: var(--overlay-shadow);
+}
+.overviewHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.125rem 0.125rem 0.375rem 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1;
+  color: var(--muted);
+}
+.overview ol {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  list-style: none;
+}
+.overview li {
+  inline-size: 100%;
+}
+.thumb {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+.thumb:hover {
+  background: var(--fill-hover);
+}
+.thumb:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.thumb[aria-current='page'] {
+  background: var(--surface-secondary);
+  color: var(--foreground);
+}
+.thumbNumber {
+  flex: none;
+  min-inline-size: 1.25rem;
+  padding-block-start: 0.125rem;
+  text-align: end;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.thumbSheet {
+  position: relative;
+  display: block;
+  flex: 1;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  aspect-ratio: 612 / 792;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--sc-paper);
+  box-shadow: 0 1px 2px var(--sc-paper-edge);
+}
+.thumbSheet canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
 }
 .pageNumber {
   display: inline-flex;
@@ -156,23 +369,22 @@
 /* The loading sheet matches the page surface so the paint lands in place. */
 .skeleton {
   position: absolute;
-  inset-block-start: 0.875rem;
+  inset-block-start: 1.5rem;
   inset-inline-start: 50%;
   transform: translateX(-50%);
   inline-size: min(
-    calc(100cqw - 1.5rem),
+    calc(100cqw - 3rem),
     960px,
-    calc(max(0px, 100cqh - 1.75rem) * 0.7727)
+    calc(max(0px, 100cqh - 3rem) * 0.7727)
   );
   aspect-ratio: 612 / 792;
   overflow: hidden;
   box-sizing: border-box;
   padding: 11% 9%;
-  border-radius: 2px;
   background: var(--sc-paper);
   box-shadow:
-    0 0 0 1px var(--sc-paper-edge),
-    0 16px 40px -20px rgb(0 0 0 / 0.4);
+    0 0 0 1px var(--border),
+    0 1px 2px var(--sc-paper-edge);
   pointer-events: none;
 }
 .skeleton i {
@@ -247,16 +459,29 @@
     box-shadow: none;
   }
   .paper,
-  .skeleton {
+  .skeleton,
+  .thumbSheet {
     outline: 1px solid CanvasText;
     box-shadow: none;
   }
   .skeleton i {
     background: GrayText;
   }
+  .overview {
+    background: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+  .thumb[aria-current='page'] {
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 
 @media (pointer: coarse) {
+  .overviewTrigger {
+    inline-size: var(--sc-control-touch);
+  }
   .group button,
   .pageNumber input {
     min-width: var(--sc-control-touch);

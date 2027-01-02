@@ -73,6 +73,8 @@ export function ConversationFileDock({
   const download = t({ en: 'Download file', zh: '下载文件' });
   const original = t({ en: 'Open original in a new tab', zh: '在新标签页打开原文件' });
   const trapFocus = useFullscreenDialog(true, undefined, onClose);
+  const presentation = filePresentation(file.entry, t);
+  const KindIcon = presentation.Icon;
 
   const preview = (
     <Suspense
@@ -117,8 +119,20 @@ export function ConversationFileDock({
       }}
     >
       <header className={styles.bar}>
-        <span className={styles.title} title={file.entry.name}>
-          {file.entry.name}
+        <span className={styles.identity}>
+          <span
+            className={styles.kind}
+            style={{ color: presentation.color }}
+            aria-hidden="true"
+          >
+            <KindIcon size={18} />
+          </span>
+          <span className={styles.titles}>
+            <span className={styles.title} title={file.entry.name}>
+              {file.entry.name}
+            </span>
+            <span className={styles.meta}>{presentation.metadata}</span>
+          </span>
         </span>
         <div className={styles.controls}>
           {canOpenOriginal(file.entry) && (
