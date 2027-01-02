@@ -240,6 +240,7 @@ test('workbench marks the current PDF page on a phone and returns to the draft',
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
+  await page.getByRole('menuitem', { name: 'More tools', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Files, web and plugins' }).click();
   const workspace = page.getByRole('dialog', { name: 'Files, web and plugins' });
   await expect(workspace).toBeVisible();

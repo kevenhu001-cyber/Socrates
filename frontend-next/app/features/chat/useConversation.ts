@@ -259,6 +259,14 @@ export function useConversation({
         ? items.filter((item) => item.id !== connector.id)
         : [...items, connector],
     );
+  const replaceConnector = (previous: ComposeConnector, next: ComposeConnector) =>
+    setSelectedConnectors((items) =>
+      items.some((item) => item.id === next.id)
+        ? items
+        : items.map((item) => item.id === previous.id ? next : item),
+    );
+  const removeConnector = (connector: ComposeConnector) =>
+    setSelectedConnectors((items) => items.filter((item) => item.id !== connector.id));
   const [retryNotice, setRetryNotice] = useState<{ attempt: number; maxAttempts: number } | null>(
     null,
   );
@@ -1300,6 +1308,8 @@ export function useConversation({
     switchVariant,
     selectedConnectors,
     toggleConnector,
+    replaceConnector,
+    removeConnector,
     branchAt,
     deleteMessage,
     saveFeedback,
@@ -1338,9 +1348,6 @@ function applyTurnInstructions(
   const directives = [
     modeDirective?.trim() || undefined,
     instructions?.trim(),
-    connectors?.length
-      ? `Use my connected app context when relevant to this request: ${connectors.map(({ name }) => name).join(', ')}.`
-      : undefined,
     tone ? TONE_VOICE[tone] : undefined,
     language === 'zh' ? 'Respond in Chinese.' : language === 'en' ? 'Respond in English.' : null,
   ].filter(Boolean);
@@ -1348,6 +1355,12 @@ function applyTurnInstructions(
   return [
     ...(directives.length
       ? [{ role: 'system', content: `[User custom instructions]\n${directives.join('\n')}` }]
+      : []),
+    // The server freezes initialization for an existing conversation. Put the
+    // app preference in the supported ephemeral turn suffix so switching or
+    // removing an app affects exactly one request, including queued turns.
+    ...(connectors?.length
+      ? [{ role: 'system', content: `[Current turn instructions]\nUse my connected app context when relevant to this request: ${connectors.map(({ name }) => name).join(', ')}.` }]
       : []),
     ...(widgetContext ? [{ role: 'system', content: widgetContext }] : []),
     ...messages.slice(-99),

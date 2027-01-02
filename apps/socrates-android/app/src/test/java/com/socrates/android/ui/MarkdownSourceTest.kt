@@ -34,6 +34,17 @@ class MarkdownSourceTest {
         assertTrue(!display.contains("\\tag") && !display.contains("\\nonumber"))
     }
 
+    @Test fun zeroArgumentMacrosPreservePrefixesAndSkippedCommands() {
+        assertEquals(
+            "x \\Re z + \\mathbb{R} + \\Rightarrow y + \\mathbb{R} + \\Rightarrow w",
+            MarkdownSource.repairMathBody("x \\Re z + \\R + \\Rightarrow y + \\R + \\Rightarrow w"),
+        )
+        assertEquals(
+            "x&=1\\\\R&=2\\\\\\mathbb{R}&=3",
+            MarkdownSource.repairMathBody("x&=1\\\\R&=2\\\\\\R&=3"),
+        )
+    }
+
     @Test fun macrosImmediatelyAfterTexRowBreaksAreStillCommands() {
         val argumentRow = "x&=1" + "\\".repeat(3) + "norm{y}&=2"
         assertTrue(MarkdownSource.repairMathBody(argumentRow).contains("\\left\\Vert y \\right\\Vert"))

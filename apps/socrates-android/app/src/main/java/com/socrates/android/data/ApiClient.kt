@@ -340,6 +340,10 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         context?.optString("_systemPrompt")?.takeIf { it.isNotBlank() }?.let {
             wireMessages.put(JSONObject().put("role", "system").put("content", it))
         }
+        // Separate current-turn preference from the frozen application/system prefix.
+        context?.optString("_connectorContext")?.takeIf { it.isNotBlank() }?.let {
+            wireMessages.put(JSONObject().put("role", "system").put("content", it))
+        }
         context?.optString("_widgetContext")?.takeIf { it.isNotBlank() }?.let {
             wireMessages.put(JSONObject().put("role", "system").put("content", it))
         }
