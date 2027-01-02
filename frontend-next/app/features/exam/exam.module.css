@@ -1,3 +1,8 @@
+.question {
+  background: transparent;
+  box-shadow: none;
+}
+
 .question h2 {
   font-size: 1.1875rem;
   line-height: 1.5;
@@ -138,4 +143,29 @@
 
 .modelHint {
   grid-column: 1 / -1;
+}
+
+.choice {
+  cursor: pointer;
+}
+.choice:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.answerField {
+  --field-border-width: 0px;
+  inline-size: min(100%, 30rem);
+  min-height: 48px;
+  resize: none;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--radius-2xl);
+  background: var(--surface-secondary);
+  box-shadow: none;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.answerField:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
