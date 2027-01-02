@@ -27,13 +27,14 @@ class LoginLayoutUiTest {
         val viewport = compose.onNodeWithTag("auth-flow-viewport").fetchSemanticsNode().boundsInRoot
         val surface = compose.onNodeWithTag("native-login-surface").fetchSemanticsNode().boundsInRoot
         val close = compose.onNodeWithContentDescription("关闭登录").fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("native-login-primary").performScrollTo()
         val retry = compose.onNodeWithTag("native-login-primary").fetchSemanticsNode().boundsInRoot
         assertTrue(surface.width <= viewport.width + 1f)
         assertTrue(surface.height <= viewport.height + 1f)
         assertTrue(close.right <= viewport.right + 1f)
         assertTrue(retry.width >= viewport.width * .7f)
         compose.onNodeWithTag("native-login-primary").assertIsDisplayed()
-        compose.onNodeWithTag("native-login-email").assertIsDisplayed()
+        compose.onNodeWithTag("native-login-email").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun largeTextErrorKeepsRetryReachable() {
@@ -52,8 +53,7 @@ class LoginLayoutUiTest {
         }
 
         compose.onNodeWithTag("native-login-error").assertExists()
-        compose.onNodeWithTag("native-login-surface").performTouchInput { swipeUp() }
-        compose.onNodeWithTag("native-login-error").assertIsDisplayed()
-        compose.onNodeWithTag("native-login-primary").assertIsDisplayed()
+        compose.onNodeWithTag("native-login-error").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("native-login-primary").performScrollTo().assertIsDisplayed()
     }
 }

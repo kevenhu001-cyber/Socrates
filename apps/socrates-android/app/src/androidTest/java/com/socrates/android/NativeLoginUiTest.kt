@@ -44,8 +44,8 @@ class NativeLoginUiTest {
         }
 
         loginField("native-login-email").performTextInput("person@example.com")
-        loginField("native-login-password").performTextInput("correct horse battery")
-        compose.onNodeWithTag("native-login-primary").performClick()
+        loginField("native-login-password").performScrollTo().performTextInput("correct horse battery")
+        compose.onNodeWithTag("native-login-primary").performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals("person@example.com", submittedEmail)
             assertEquals("correct horse battery", submittedPassword)
@@ -61,13 +61,14 @@ class NativeLoginUiTest {
             }
         }
 
-        compose.onNodeWithTag("native-login-method-code").performClick()
+        compose.onNodeWithTag("native-login-method-code").performScrollTo().performClick()
         loginField("native-login-email").performTextInput("person@example.com")
-        compose.onNodeWithTag("native-login-primary").performClick()
+        compose.onNodeWithTag("native-login-primary").assertIsNotEnabled()
+        compose.onNodeWithTag("native-login-send-code").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf("person@example.com"), sent) }
 
-        loginField("native-login-email-code").performTextInput("ABCD2345")
-        compose.onNodeWithTag("native-login-primary").performClick()
+        loginField("native-login-email-code").performScrollTo().performTextInput("ABCD2345")
+        compose.onNodeWithTag("native-login-primary").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf("person@example.com" to "ABCD2345"), submissions) }
     }
 
@@ -83,17 +84,17 @@ class NativeLoginUiTest {
         }
 
         compose.onNodeWithTag("native-login-github").assertExists()
-        compose.onNodeWithTag("native-login-toggle-register").performClick()
+        compose.onNodeWithTag("native-login-toggle-register").performScrollTo().performClick()
         compose.onNodeWithText("验证邮件会发到你的邮箱", substring = true).assertExists()
         compose.onNodeWithTag("native-login-github").assertDoesNotExist()
         loginField("native-login-email").performTextInput("new@example.com")
-        loginField("native-login-password").performTextInput("a-strong-password")
-        compose.onNodeWithTag("native-login-primary").performClick()
+        loginField("native-login-password").performScrollTo().performTextInput("a-strong-password")
+        compose.onNodeWithTag("native-login-primary").performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals("new@example.com", registeredEmail)
             assertEquals("a-strong-password", registeredPassword)
         }
-        compose.onNodeWithTag("native-login-toggle-register").performClick()
+        compose.onNodeWithTag("native-login-toggle-register").performScrollTo().performClick()
         compose.onNodeWithTag("native-login-github").assertExists()
     }
 

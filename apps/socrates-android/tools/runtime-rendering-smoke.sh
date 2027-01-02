@@ -10,6 +10,11 @@ adb install -r -t "$test_apk"
 adb shell getprop ro.build.version.sdk > native-runtime-results/android-api.txt
 pkg=com.socrates.android
 light=(
+  "$pkg.NativeLoginUiTest#passwordLoginSubmitsTheEnteredCredentials"
+  "$pkg.NativeLoginUiTest#emailCodeModeCanSendCodeThenSubmitIt"
+  "$pkg.NativeLoginUiTest#registerModeSubmitsCredentialsAndHidesOAuth"
+  "$pkg.NativeLoginUiTest#oauthButtonsInvokeTheirOwnProvidersOnlyWhenTapped"
+  "$pkg.LoginLayoutUiTest#largeTextErrorKeepsRetryReachable"
   "$pkg.MarkdownRenderingTest#normalizedInlineAndDisplayMathProduceLatexDrawableSpansNotTexText"
   "$pkg.MarkdownRenderingTest#webMacrosInsideRepairedEnvironmentFinishNativeDrawing"
   "$pkg.MarkdownRenderingTest#tableMathPipesRestoreOriginalTexAndFinishNativeDrawables"
@@ -25,6 +30,7 @@ light=(
   "$pkg.AgentActivityUiTest#completionReplacesRunningLabelWithoutResettingExpandedActivity"
 )
 dark=(
+  "$pkg.NativeUiTest#compactComposerConnectedAppsUsesTheExistingAccountGate"
   "$pkg.NativeReadingColorsUiTest#themeRolesSharePaletteAndNativeBodyListQuoteAndTableCellsUsePrimaryText"
   "$pkg.NativeReadingColorsUiTest#markdownSourcePreviewAndStreamingToFinalRevisionRemainStable"
   "$pkg.NativeUiTest#tappingTranscriptReturnsSingleLineDraftToCompactComposer"

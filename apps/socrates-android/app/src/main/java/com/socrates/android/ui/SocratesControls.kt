@@ -327,7 +327,7 @@ fun SocratesField(value: String, onValueChange: (String) -> Unit, modifier: Modi
     shape: Shape = if (singleLine) CircleShape else RoundedCornerShape(SocratesDesign.FieldRadius), minHeight: Dp = 44.dp, visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default, keyboardActions: KeyboardActions = KeyboardActions.Default,
     filled: Boolean = true,
-    isError: Boolean = false, supportingText: (@Composable () -> Unit)? = null) {
+    isError: Boolean = false, quiet: Boolean = false, supportingText: (@Composable () -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
     Column(modifier.alpha(if (enabled) 1f else .45f).semantics {
         if (isError) error("输入有误")
@@ -344,9 +344,13 @@ fun SocratesField(value: String, onValueChange: (String) -> Unit, modifier: Modi
                     if (label != null) {
                         CompositionLocalProvider(LocalContentColor provides SocratesDesign.Muted) { ProvideTextStyle(MaterialTheme.typography.bodySmall) { Box(Modifier.padding(start = 4.dp, bottom = 7.dp)) { label() } } }
                     }
-                    Row(Modifier.fillMaxWidth().clip(shape).background(if (filled) SocratesDesign.ComposerSurface else Color.Transparent)
-                        .border(1.dp, if (isError) SocratesDesign.Danger else if (focused) SocratesDesign.InputFocus else SocratesDesign.Line, shape)
-                        .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val fieldFill = if (quiet) SocratesDesign.PhoneControl else if (filled) SocratesDesign.ComposerSurface else Color.Transparent
+                    val fieldBorder = if (quiet && !focused && !isError) Modifier else Modifier.border(
+                        1.dp, if (isError) SocratesDesign.Danger else if (focused) SocratesDesign.InputFocus else SocratesDesign.Line, shape,
+                    )
+                    Row(Modifier.fillMaxWidth().then(if (quiet) Modifier.heightIn(min = 48.dp) else Modifier)
+                        .clip(shape).background(fieldFill).then(fieldBorder)
+                        .padding(horizontal = 12.dp, vertical = if (quiet) 0.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (leadingIcon != null) { CompositionLocalProvider(LocalContentColor provides SocratesDesign.Muted) { leadingIcon() }; Spacer(Modifier.width(12.dp)) }
                         Box(Modifier.weight(1f)) {
                             if (value.isEmpty() && placeholder != null) CompositionLocalProvider(LocalContentColor provides SocratesDesign.Placeholder) { placeholder() }
