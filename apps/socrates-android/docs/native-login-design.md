@@ -54,3 +54,7 @@ Validation targets: offline native callbacks, actual guest-entry light and
 dark screenshots, opening an actual IME and reaching continue, returning to
 entry with retained email, 200% font scaling, and measured nonoverlapping
 touch targets. No real production account or network authentication is used.
+
+For sign-in visual refinements, include `[android-runtime-smoke]` in the PR
+body before triggering the Android workflow. The build-only lane does not
+capture the light/dark sign-in and keyboard states.
