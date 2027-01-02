@@ -3,6 +3,7 @@ import { validateIntelligentUi as validateEnvelope } from '@socrates/core/intell
 import { normalizeTurnSource, citableTurnMatches } from '@socrates/core/turnEvidence';
 import { applyIntelligentUiPatch } from '@socrates/core/intelligentUiPatch';
 import { randomUUID } from 'node:crypto';
+import { openPdfPageProof, sealPdfPage } from '../lib/pdfCitation.js';
 import type {
   PublicTurnActivity,
   TurnActivityEntry,
@@ -237,6 +238,26 @@ export function createTurnEventController(
         const source = normalizeTurnSource(value);
         if (source?.kind === 'pdf-page') publish({ type: 'source.upsert', source });
       }
+    },
+    registerReadPdfSource(owner: string, fileId: string, sha256: string, title: string, page: number) {
+      if (finished) return undefined;
+      const pdfSources = (runtime?.sources || []).filter(
+        (source): source is PdfPageTurnSource => source.kind === 'pdf-page',
+      );
+      // Reuse preloaded evidence and repeated reads of the same physical
+      // page. Never deduplicate by filename (two uploads may share a name).
+      const existing = pdfSources.find((source) => {
+        if (source.page !== page) return false;
+        const proof = openPdfPageProof(source.reference, owner, String(page));
+        return proof?.fileId === fileId && proof.sha256 === sha256;
+      });
+      if (existing) return existing;
+      const source = normalizeTurnSource({
+        id: `pdf-source-${pdfSources.length + 1}`,
+        kind: 'pdf-page', title, page, reference: sealPdfPage(owner, fileId, sha256, page),
+      });
+      if (source?.kind === 'pdf-page' && publish({ type: 'source.upsert', source })) return source;
+      return undefined;
     },
     registerSources(
       values: Array<{ url?: unknown; title?: unknown; snippet?: unknown }>,

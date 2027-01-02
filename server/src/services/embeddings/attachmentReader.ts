@@ -301,6 +301,8 @@ export interface AttachmentPage {
   readable: boolean;
   /** A physical page scope, not a search across other pages. */
   pdfPage?: number;
+  /** Server-only revision for native body text actually returned from this physical page. */
+  verifiedPdfRevision?: string;
   pdfReadFailure?: PdfReadFailure;
   totalChars: number;
   offset: number;
@@ -941,6 +943,9 @@ export async function readAttachmentForUser(input: {
         ...base,
         readable: true,
         pdfPage: span.page,
+        ...(!span.ocr && !span.partial && file.sha256 &&
+          extracted.text.slice(Math.max(start, span.start), end).trim() && end > span.start
+          ? { verifiedPdfRevision: file.sha256 } : {}),
         totalChars: extracted.text.length,
         offset: start,
         returnedChars: end - start,

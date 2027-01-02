@@ -239,6 +239,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     const runToolCall = createToolRunner({
       publicRuntime: {
         registerSources: turnEvents.registerSources,
+        registerReadPdfSource: turnEvents.registerReadPdfSource,
         patchUi: turnEvents.patchUi,
         citeSources: (args) => turnEvents.citeSources(args, fullText),
       },

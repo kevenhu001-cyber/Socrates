@@ -82,13 +82,18 @@ export const executeReadAttachment: ToolExecutor = async (
     // their existing semantics.
     const unavailable = page.pdfReadFailure;
     const status = unavailable ? 'failed' : 'completed';
+    const source = !unavailable && page.pdfPage !== undefined && page.verifiedPdfRevision
+      ? ctx.publicRuntime?.registerReadPdfSource(
+          req.userId, page.fileId, page.verifiedPdfRevision, page.name, page.pdfPage,
+        )
+      : undefined;
     const failure = unavailable
       ? { error: unavailable, errorCode: unavailable }
       : {};
     result = {
       status,
       ...failure,
-      output,
+      output: source ? `[Verified PDF page ${source.page}: ${source.id}]\n${output}` : output,
       ...(unavailable && { detail: page.note }),
       retryable: false,
     };
