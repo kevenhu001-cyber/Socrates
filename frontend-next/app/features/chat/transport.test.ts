@@ -474,8 +474,11 @@ describe('chat transport', () => {
     ]);
   });
 
-  it('stops locally and interrupts the bound server turn', async () => {
+  it('stops locally and requests the bound interruption once', async () => {
     const calls: string[] = [];
+    let release!: () => void;
+    const confirmation = new Promise<void>((resolve) => { release = resolve; });
+    const interruptRequested = vi.fn();
     const fetchMock: ChatFetch = async (url, init) => {
       calls.push(url);
 
@@ -498,6 +501,9 @@ describe('chat transport', () => {
       }
 
       if (url === '/api/v2/chat-turns/turn-9/interrupt') {
+        interruptRequested();
+        expect(init?.signal?.aborted).toBe(false);
+        await confirmation;
         return jsonResponse({ turn: { id: 'turn-9' }, idempotent: false });
       }
       throw new Error(`unexpected request: ${url}`);
@@ -510,13 +516,38 @@ describe('chat transport', () => {
       onTurnBound: (turnId) => {
         boundTurnId = turnId;
         controller.stop();
+        controller.stop();
       },
     });
 
+    const settled = vi.fn();
+    void controller.result.then(settled);
+    await vi.waitFor(() => expect(interruptRequested).toHaveBeenCalledTimes(1));
+    expect(settled).not.toHaveBeenCalled();
+    release();
     const result = await controller.result;
     expect(boundTurnId).toBe('turn-9');
     expect(result.status).toBe('cancelled');
-    expect(calls).toContain('/api/v2/chat-turns/turn-9/interrupt');
+    expect(result.stopConfirmed).toBe(true);
+    expect(calls).toEqual(['/api/v2/chat/stream', '/api/v2/chat-turns/turn-9/interrupt']);
+  });
+
+  it('does not claim the server stopped when interruption fails', async () => {
+    const fetchMock: ChatFetch = async (url, init) => {
+      if (url.endsWith('/interrupt')) return new Response(null, { status: 503 });
+      return new Response(new ReadableStream<Uint8Array>({
+        start(stream) {
+          stream.enqueue(new TextEncoder().encode(sseEvent('turn_bound', { turnId: 'uncertain' })));
+          init?.signal?.addEventListener('abort', () => stream.error(init.signal?.reason), { once: true });
+        },
+      }), { headers: { 'content-type': 'text/event-stream' } });
+    };
+    const controller = createChatStream(BASE_REQUEST, {
+      fetch: fetchMock,
+      maxRetries: 0,
+      onTurnBound: () => controller.stop(),
+    });
+    await expect(controller.result).resolves.toMatchObject({ status: 'cancelled', stopConfirmed: false });
   });
 
   it('honours the server retry-after delay over the local backoff', async () => {

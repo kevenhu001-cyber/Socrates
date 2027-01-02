@@ -508,7 +508,10 @@ describe('refreshServerPrompt', () => {
     const raised = refreshServerPrompt(low, { reasoningEffort: 'high' });
     assert.ok(raised.includes(HIGH_EFFORT_OUTPUT_RULE));
     assert.equal(raised.includes(LOW_EFFORT_OUTPUT_RULE), false);
-    assert.equal(raised.indexOf(REASONING_EFFORT_MARKER), raised.lastIndexOf(REASONING_EFFORT_MARKER));
+    assert.equal(
+      raised.indexOf(REASONING_EFFORT_MARKER),
+      raised.lastIndexOf(REASONING_EFFORT_MARKER),
+    );
   });
 });
 
@@ -548,8 +551,10 @@ describe('appendFinalOutputConstraints', () => {
 
   test('keeps raw tool errors out of the answer body while disclosing material limitations', () => {
     const out = appendFinalOutputConstraints([{ role: 'system', content: 'base' }]);
-    assert.match(out[0].content, /keep raw errors in the tool card/);
-    assert.match(out[0].content, /distinguish completed work from what remains uncertain/);
+    assert.match(out[0].content, /keep raw errors in the tool card/i);
+    assert.match(out[0].content, /say what remains unverified/i);
+    assert.match(out[0].content, /do not infer absence from a failed lookup/i);
+    assert.match(out[0].content, /if blocked, explain the impact and next useful step/i);
   });
 
   test('creates a system message when none exists', () => {
@@ -903,14 +908,16 @@ describe('transformMessagesForModel', () => {
 describe('appendNativeToolContract', () => {
   test('derives the available names and rejects legacy argument wrappers', () => {
     const out = appendNativeToolContract(
-      appendFinalOutputConstraints([{ role: 'system', content: 'base' }]),
+      appendFinalOutputConstraints([{ role: 'system', content: SERVER_SYSTEM_POLICY }]),
       ['web_search', 'render_intelligent_ui', 'web_search'],
     );
     assert.match(out[0].content, /exactly: `web_search`, `render_intelligent_ui`/);
-    assert.match(out[0].content, /one argument object matching the supplied schema exactly/);
-    assert.match(out[0].content, /types, arrays and nesting/);
-    assert.match(out[0].content, /Omit extra wrappers/);
-    assert.match(out[0].content, /Never emit a legacy text marker/);
+    assert.match(out[0].content, /one schema-valid argument object/i);
+    assert.match(out[0].content, /types, arrays, nesting and required fields/);
+    // The core policy owns the one-object/schema and extra-field restrictions.
+    assert.match(out[0].content, /ONE valid JSON object matching that tool's schema/);
+    assert.match(out[0].content, /omit fields the schema does not use/i);
+    assert.match(out[0].content, /Never emit legacy text markers/);
     assert.match(out[0].content, /Reassess outstanding deliverables after every tool result/);
     assert.match(out[0].content, /Treat tool errors as internal feedback/);
     assert.ok(

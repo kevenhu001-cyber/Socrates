@@ -84,7 +84,7 @@
   --button-fg: var(--sc-text-secondary);
   --button-bg-hover: var(--fill-hover);
   transition:
-    opacity 150ms var(--ease-out),
+    opacity var(--sc-motion-fast) var(--ease-out),
     translate 180ms var(--ease-out-fluid),
     background-color 100ms var(--ease-out),
     box-shadow 100ms var(--ease-out);

@@ -45,6 +45,9 @@ export const VISUALIZATION_TEMPLATES = [
   'math_construction',
   'geometry_3d',
   'whiteboard',
+  'knowledge_graph',
+  'exercises',
+  'typography',
 ];
 
 export const CATEGORY_TEMPLATES = [
@@ -62,6 +65,7 @@ export const CATEGORY_TEMPLATES = [
   'paper_chart',
 ];
 export const GRAPH_TEMPLATES = [
+  'knowledge_graph',
   'flowchart',
   'sequence',
   'state',
@@ -86,6 +90,12 @@ const TEMPLATE_ALIASES = {
   numberline: 'number_line',
   'concept-map': 'concept_map',
   conceptmap: 'concept_map',
+  'knowledge-graph': 'knowledge_graph',
+  knowledgegraph: 'knowledge_graph',
+  'exercise-set': 'exercises',
+  exercise_set: 'exercises',
+  quiz_set: 'exercises',
+  editorial: 'typography',
   graph: 'function',
   function_graph: 'function',
 };

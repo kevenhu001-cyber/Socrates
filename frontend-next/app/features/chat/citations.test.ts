@@ -208,6 +208,21 @@ describe('prioritizeCitedSources', () => {
     expect(ordered[0]?.url).toBe('https://www.postgresql.org/docs/current/page.html');
   });
 
+  it('adds excerpts only to retrieved pages matched by verified citations', () => {
+    const pages = [{ url: 'https://example.com/retrieved' }, { url: 'https://example.org/cited' }];
+    const output = prioritizeCitedSources(pages, { citationParts: [{ text: 'answer', ranges: [{
+      start: 0, end: 6, quote: 'answer', links: [
+        { url: 'https://example.org/cited#part', title: 'Cited', host: 'example.org', snippet: 'Evidence excerpt.' },
+        { url: 'https://example.net/unretrieved', title: 'Not retrieved', host: 'example.net', snippet: 'Do not surface it.' },
+      ],
+    }] }] });
+    expect(output).toEqual([
+      { ...pages[1], cited: true, snippet: 'Evidence excerpt.' },
+      pages[0],
+    ]);
+    expect(prioritizeCitedSources(pages.slice(1), { citationParts: [] })).toEqual(pages.slice(1));
+  });
+
   it('leaves the order unchanged without usable citation metadata', () => {
     const pages = [{ url: 'https://a.example/1' }, { url: 'https://b.example/2' }];
     expect(prioritizeCitedSources(pages, undefined)).toEqual(pages);
@@ -249,6 +264,61 @@ describe('remarkRedundantSourceList', () => {
       '- SQLite, "How SQLite Works" — https://sqlite.org/howitworks.html',
     ].join('\n');
     expect(sourceListChildren(text, pages)).toHaveLength(1);
+  });
+
+  it('removes a trailing markdown link bibliography with a Citations heading', () => {
+    const text = [
+      'The recommendation is SQLite.',
+      '',
+      '### Citations',
+      '',
+      '- [About SQLite](https://sqlite.org/about.html)',
+      '- [How SQLite Works](https://sqlite.org/howitworks.html)',
+    ].join('\n');
+    expect(sourceListChildren(text, pages)).toHaveLength(1);
+  });
+
+  it('removes a bold Chinese reference label with a numbered source list', () => {
+    const text = [
+      '推荐使用 SQLite。',
+      '',
+      '**参考来源：**',
+      '',
+      '1. [About SQLite](https://sqlite.org/about.html)',
+      '2. [Architecture](https://postgresql.org/docs/current/tutorial-arch.html)',
+    ].join('\n');
+    expect(sourceListChildren(text, pages)).toHaveLength(1);
+  });
+
+  it('removes a label and a single verified link in a trailing list', () => {
+    const text = [
+      'The recommendation is SQLite.',
+      '',
+      'Sources:',
+      '',
+      '- [About SQLite](https://sqlite.org/about.html)',
+    ].join('\n');
+    expect(sourceListChildren(text, pages)).toHaveLength(1);
+  });
+
+  it('keeps a trailing link list when one destination was not retrieved', () => {
+    const text = [
+      'The recommendation is SQLite.',
+      '',
+      'Citations:',
+      '- [About SQLite](https://sqlite.org/about.html)',
+      '- [Unknown](https://unknown.example/page)',
+    ].join('\n');
+    expect(sourceListChildren(text, pages).length).toBeGreaterThan(1);
+  });
+
+  it('keeps a prose sentence that merely links a retrieved page', () => {
+    const text = [
+      'The recommendation is SQLite.',
+      '',
+      'For details read [this page](https://sqlite.org/about.html).',
+    ].join('\n');
+    expect(sourceListChildren(text, pages).length).toBeGreaterThan(1);
   });
 
   it('keeps a bibliography when any page was not retrieved', () => {

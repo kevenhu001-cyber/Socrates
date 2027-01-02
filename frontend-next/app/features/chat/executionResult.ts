@@ -67,8 +67,8 @@ export function normalizeExecutionOutputItems(value: unknown): ExecutionOutputIt
 
 /* Socrates stores shell streams separately, while the reference renderer
    consumes ordered output entries. Preserve explicit entries when a transport
-   supplies them; otherwise stdout/stderr become the shared stream card and a
-   distinct failure becomes the traceback entry. */
+   supplies them; otherwise stdout, stderr and the failure message stay
+   separate. Keep stdout exact so Copy output never includes diagnostics. */
 function executionOutputItems(
   tool: Record<string, unknown>,
   output: string,
@@ -81,13 +81,7 @@ function executionOutputItems(
   if (explicit.length) return explicit;
   const items: ExecutionOutputItem[] = [];
   const outputKind = tool.outputKind === 'result' ? 'result' : 'stdout';
-  const streamFollows = outputKind === 'stdout' && stderr && stderr !== output;
-  if (output) {
-    items.push({
-      kind: outputKind,
-      text: streamFollows && !output.endsWith('\n') ? `${output}\n` : output,
-    });
-  }
+  if (output) items.push({ kind: outputKind, text: output });
   if (stderr && stderr !== output) items.push({ kind: 'stderr', text: stderr });
   if (message && message !== output && message !== stderr)
     items.push({ kind: 'error', text: message });

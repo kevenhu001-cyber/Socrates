@@ -1,4 +1,8 @@
 import { escapeCurrencyDollars, normalizeMathDelimiters } from '@assistant-ui/react-markdown';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import remarkParse from 'remark-parse';
+import { unified } from 'unified';
 
 // Keep textbook shorthand compatible with the original tutor, without
 // redefining native commands such as \div. Never share mutable KaTeX macros.
@@ -167,7 +171,7 @@ function isEscaped(line: string, col: number) {
 /** Column ranges covered by backtick code spans, per line. Only
  * spans that actually close protect anything: an unclosed opener is literal
  * prose, and spans cannot cross a blank line. */
-function codeSpanRanges(lines: string[]) {
+function codeSpanRanges(lines: string[], nestedRows?: ReadonlySet<number>) {
   const ranges: Array<Array<readonly [number, number]> | undefined> = new Array(lines.length);
   const mark = (line: number, from: number, to: number) => {
     (ranges[line] ??= []).push([from, to]);
@@ -184,7 +188,7 @@ function codeSpanRanges(lines: string[]) {
     }
     // Indented code keeps its backticks literal, but an open span still
     // counts them: continuation lines are paragraph content.
-    if (open === 0 && /^(?: {4}|\t)/.test(line)) continue;
+    if (open === 0 && /^(?: {4}|\t)/.test(line) && !nestedRows?.has(index)) continue;
     for (const match of line.matchAll(/`+/g)) {
       const run = match[0];
       const col = match.index ?? 0;
@@ -256,11 +260,48 @@ function protectTableMathBars(line: string, ranges: Array<readonly [number, numb
   return result + line.slice(copied);
 }
 
+// A list's continuation indentation belongs to its container, not to an
+// indented code block. Ask the same Markdown parser used by the renderer
+// to distinguish the two only when a deeply indented delimiter is present.
+const nestedTableParser = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
+type MarkdownBranch = {
+  type: string;
+  position?: { start: { line: number }; end: { line: number } };
+  children?: MarkdownBranch[];
+};
+
+function nestedTableRows(lines: string[]) {
+  const deepDelimiter = (line: string) => {
+    if (!line.includes('|') || !line.includes('-')) return false;
+    const { content } = tableContainer(line);
+    return /^(?: {4}|\t)/.test(content) && isTableDelimiter(content.trimStart());
+  };
+  if (!lines.some(deepDelimiter)) return undefined;
+  // This is only a probe: a math pipe in the header would otherwise prevent
+  // the parser from recognizing a valid table. Never emit this trial text.
+  const probe = lines.map(line => line.includes('|') && line.includes('$')
+    ? protectTableMathBars(line, undefined) : line).join('\n');
+  const found = new Set<number>();
+  const pending: MarkdownBranch[] = [nestedTableParser.parse(probe)];
+  while (pending.length) {
+    const node = pending.pop()!;
+    if (node.type === 'table' && node.position) {
+      const start = node.position.start.line - 1;
+      const end = node.position.end.line - 1;
+      if (lines.slice(start, end + 1).some(deepDelimiter))
+        for (let row = start; row <= end; row++) found.add(row);
+    } else if (node.children) pending.push(...node.children);
+  }
+  return found;
+}
+
 /** Only wrap genuinely bare AMS environments. Bracket displays have already
  * been normalized; remark-math needs both fences on their own lines. */
 function prepareDisplayBlocks(prose: string, streaming: boolean) {
   const lines = prose.split('\n');
-  const codeRanges = codeSpanRanges(lines);
+  const nestedRows = nestedTableRows(lines);
+  const codeRanges = codeSpanRanges(lines, nestedRows);
+  const outputNestedRows = new Set<number>();
   const output: string[] = [];
   let display: { start: number; indent: string } | undefined;
   let table = false;
@@ -272,7 +313,10 @@ function prepareDisplayBlocks(prose: string, streaming: boolean) {
     let tableRow = false;
     if (!display) {
       const current = tableContainer(line);
-      if (spanStart || /^(?: {4}|\t)/.test(current.content)) {
+      if (nestedRows?.has(index)) {
+        tableRow = !spanStart;
+        table = false;
+      } else if (spanStart || /^(?: {4}|\t)/.test(current.content)) {
         table = false;
       } else {
         const hasPipe = current.content.includes('|');
@@ -325,7 +369,9 @@ function prepareDisplayBlocks(prose: string, streaming: boolean) {
         (match) => !isEscaped(line, match.index) && !inCodeSpan(codeRanges[index], match.index),
       );
       if (pending) {
-        output.push(line.slice(0, pending.index) + '⋯');
+        const prefix = line.slice(0, pending.index);
+        const block = pending[0] === '\\[' && /^ {0,3}(?:(?:[-+*]|\d{1,9}[.)]) {1,4})?$/.test(prefix);
+        output.push(prefix + (block ? '$$' : '⋯'));
         break;
       }
     }
@@ -345,16 +391,19 @@ function prepareDisplayBlocks(prose: string, streaming: boolean) {
       }
       if (closing === -1) continue;
       if (streaming && closing === lines.length) {
-        output.push('⋯');
+        output.push('$$');
         break;
       }
     }
     const tail = streaming && index === lines.length - 1;
     const ready = tail ? streamingTail(line, codeRanges[index]) : line;
+    if (nestedRows?.has(index)) outputNestedRows.add(output.length);
     output.push(tableRow ? protectTableMathBars(ready, codeRanges[index]) : ready);
   }
-  if (streaming && display) output.splice(display.start, output.length, display.indent + '⋯');
-  return output.join('\n');
+  // Keep the opening fence (including a list marker) for the pending block.
+  // The streaming remark plugin reserves its display height without parsing TeX.
+  if (streaming && display) output.length = display.start + 1;
+  return { prepared: output.join('\n'), nestedRows: outputNestedRows };
 }
 
 function repairMathCommands(source: string) {
@@ -380,11 +429,11 @@ function repairProseMath(source: string) {
 /** Normalize common model-authored LaTeX before KaTeX sees it. */
 export function repairMathEnvironments(source: string, streaming = false) {
   return outsideCodeFences(source, (prose, tail) => {
-    const prepared = prepareDisplayBlocks(prose, streaming && tail);
+    const { prepared, nestedRows } = prepareDisplayBlocks(prose, streaming && tail);
     // Recompute ranges after inserting display fences. A dollar inside a
     // literal code example must not pair with a dollar in the surrounding prose.
     const lines = prepared.split('\n');
-    const ranges = codeSpanRanges(lines);
+    const ranges = codeSpanRanges(lines, nestedRows);
     let offset = 0;
     let copied = 0;
     let result = '';
@@ -414,5 +463,23 @@ export function mathText(raw: string, streaming = false) {
     spaced === normalized
       ? escaped
       : escaped.replace(priceGap, (_, price: string, gap: string) => price + gap.slice(1));
+  // The currency pass escapes an unfinished $2x or $2\pi as a price.
+  // Only reconsider its final, newly escaped dollar with evidence of math.
+  // Leave actual prices, explicit escapes and code examples untouched.
+  if (streaming && escaped !== spaced) {
+    const start = normalized.lastIndexOf('$');
+    const tail = normalized.slice(start);
+    if (
+      /^\$\d+(?:\.\d+)?(?:\s*[=^_\\]|[a-zA-Z](?![a-zA-Z]))/.test(tail) &&
+      !/[\n`]/.test(tail) &&
+      !isEscaped(normalized, start) &&
+      prose.endsWith('\\' + tail)
+    ) {
+      const preview = outsideCodeFences(prose, (text, last) =>
+        last && text.endsWith('\\' + tail) ? text.slice(0, -tail.length - 1) + '⋯' : text,
+      );
+      return repairMathEnvironments(preview, true);
+    }
+  }
   return repairMathEnvironments(prose, streaming);
 }

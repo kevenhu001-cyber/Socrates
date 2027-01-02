@@ -44,7 +44,7 @@ describe('smart LaTeX normalization', () => {
   it('waits for the display closer and fences a bracketed derivation only once', () => {
     const body = '\\begin{aligned}\na &= b \\\\\nc &= d\n\\end{aligned}';
     const partial = '解：\n\\[\n' + body;
-    expect(mathText(partial, true)).toBe('解：\n⋯');
+    expect(mathText(partial, true)).toBe('解：\n$$');
     for (const streaming of [true, false]) {
       expect(mathText(partial + '\n\\]', streaming)).toBe('解：\n$$\n' + body + '\n$$');
     }
@@ -175,9 +175,27 @@ describe('smart LaTeX normalization', () => {
     expect(mathText('已知 $x$，代入 \\[f(x) =\nx^2', true)).toBe('已知 $x$，代入 ⋯');
     expect(mathText('`$abc` 和 $z+', true)).toBe('`$abc` 和 ⋯');
     expect(mathText('看 `$abc` 和 $z+', true)).toBe('看 `$abc` 和 ⋯');
-    expect(mathText('解法\n\\begin{aligned}\nx &= 1', true)).toBe('解法\n⋯');
+    expect(mathText('解法\n\\begin{aligned}\nx &= 1', true)).toBe('解法\n$$');
     expect(mathText('给定 $x$，计算 $$a^2', true)).toBe('给定 $x$，计算 ⋯');
     expect(mathText('例子 `\\[x`', true)).toBe('例子 `\\[x`');
+  });
+
+  it('holds the display slot and list marker until the closing delimiter arrives', () => {
+    for (const tail of ['$$', '$$x', '$$x$', '\\[', '\\[x', '\\[x\\']) {
+      expect(mathText('1. ' + tail, true)).toBe('1. $$');
+    }
+    expect(mathText('1. $$x$$', true)).toBe('1. $$\n   x\n   $$');
+  });
+
+  it('distinguishes numeric TeX tails from currency and literal examples', () => {
+    for (const tail of ['$2x+', '$2\\pi', '$3.6 =', '$2^']) {
+      expect(mathText('代入 $x$，得 ' + tail, true)).toBe('代入 $x$，得 ⋯');
+    }
+    expect(mathText('价格 $10 and $20', true)).toBe('价格 \\$10 and \\$20');
+    expect(mathText('\\$2x', true)).toBe('\\$2x');
+    expect(mathText('示例 `$2x`', true)).toBe('示例 `$2x`');
+    expect(mathText('$$x$$\n```tex\n$2x', true)).toBe('$$\nx\n$$\n```tex\n$2x');
+    expect(mathText('$2x+1$', true)).toBe('$2x+1$');
   });
 
   it('does not typeset a half-streamed formula', () => {
@@ -267,6 +285,45 @@ $P(A|B)$ outside the table`;
         expect(() => katex.renderToString(formula.value!, { throwOnError: true })).not.toThrow();
       }
     }
+  });
+
+  it('keeps deeply nested list tables intact without treating indented code as a table', () => {
+    const rows = [
+      '| Formula | Meaning |',
+      '| --- | --- |',
+      String.raw`| $P(A|B)$ | conditional probability |`,
+      String.raw`| $\left|x\right|$ | absolute value |`,
+      '| `$x\\tag{7}$` | literal code |',
+    ];
+    for (const [intro, prefix] of [
+      ['1. Topic\n   - Details\n\n', '     '],
+      ['123. Topic\n\n', '     '],
+      ['> 1. Topic\n>    - Details\n>\n', '>      '],
+    ]) {
+      const source = intro + rows.map(row => prefix + row).join('\n');
+      const table = collect(parseMarkdown(source), 'table')[0]!;
+      expect(table.children).toHaveLength(4);
+      for (const row of table.children!) expect(row.children).toHaveLength(2);
+      const formulas = collect(table, 'inlineMath');
+      expect(formulas).toHaveLength(2);
+      for (const formula of formulas) {
+        expect(() => katex.renderToString(formula.value!, { throwOnError: true })).not.toThrow();
+      }
+      expect(collect(table, 'inlineCode')[0]!.value).toBe(String.raw`$x\tag{7}$`);
+    }
+    const headerMath = '123. Topic\n\n' +
+      [String.raw`| $P(A|B)$ | Meaning |`, ...rows.slice(1, 3)].map(row => '     ' + row).join('\n');
+    const headerTable = collect(parseMarkdown(headerMath), 'table')[0]!;
+    expect(headerTable.children).toHaveLength(2);
+    expect(collect(headerTable, 'inlineMath')).toHaveLength(2);
+    // The exact same table-like text in an indented code block is not prose.
+    const literal = rows.slice(0, 4).map(row => '    ' + row).join('\n');
+    expect(mathText(literal)).toBe(literal);
+    expect(collect(parseMarkdown(literal), 'code')).toHaveLength(1);
+    const nestedCode = '1. Topic\n   - Code\n\n' +
+      rows.slice(0, 4).map(row => '         ' + row).join('\n');
+    expect(mathText(nestedCode)).toBe(nestedCode);
+    expect(collect(parseMarkdown(nestedCode), 'code')).toHaveLength(1);
   });
 
 });
