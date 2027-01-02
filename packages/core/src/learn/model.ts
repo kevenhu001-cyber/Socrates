@@ -619,7 +619,8 @@ export function quizReducer(state: QuizState, action: QuizAction): QuizState {
     case 'fail':
       return state.phase === 'pending' ? { ...state, phase: 'choosing' } : state;
     case 'retry':
-      return state.phase === 'answered' && state.verdict === 'incorrect'
+      return state.phase === 'answered' &&
+        (state.verdict === 'incorrect' || state.verdict === 'recorded')
         ? { ...state, phase: 'choosing', selected: [], verdict: null, feedback: '' }
         : state;
     default:

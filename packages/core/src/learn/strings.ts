@@ -28,6 +28,7 @@ export interface LearnStrings {
   quizAnswerIs: string;
   quizCorrect: string;
   quizIncorrect: string;
+  quizRecorded: string;
   readOnly: string;
   flashcardAria: string;
   flashcardFront: string;
@@ -77,6 +78,7 @@ export const defaultLearnStrings: LearnStrings = {
   quizAnswerIs: 'Answer: {answer}',
   quizCorrect: 'Correct!',
   quizIncorrect: 'Not quite',
+  quizRecorded: 'Answer selected (not graded)',
   readOnly: 'View only',
   flashcardAria: 'Flashcard — click to flip',
   flashcardFront: 'Question',
@@ -133,6 +135,7 @@ const LEARN_STRINGS_ZH: LearnStrings = {
   quizAnswerIs: '正确答案：{answer}',
   quizCorrect: '答对了！',
   quizIncorrect: '不太对',
+  quizRecorded: '已作答（不判分）',
   readOnly: '仅供查看',
   flashcardAria: '闪卡 — 点击翻转',
   flashcardFront: '问题',
