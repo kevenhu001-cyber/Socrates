@@ -3202,7 +3202,18 @@ test('desktop composer rests as a single-row field and grows when the draft wrap
   expect(
     Math.abs(inputBox!.y + inputBox!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)),
   ).toBeLessThanOrEqual(2);
-  /* A long unbroken draft morphs into the reference two-row writing surface:
+  /* A paragraph can wrap at the narrow resting width but not after the morph
+     widens the editor. The measurement must remain hysteresis-stable instead
+     of toggling the layout state every frame. */
+  await input.fill('Please write a detailed explanation of how transformers process');
+  await expect.poll(height).toBeGreaterThan(empty);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const wrappedHeight = await height();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await height()).toBe(wrappedHeight);
+  await input.fill('short');
+  await expect.poll(height).toBe(empty);
+  /* A longer unbroken draft keeps the reference two-row writing surface:
      the editor owns the full width on its own row while controls dock below. */
   await input.fill('1'.repeat(330));
   await expect.poll(height).toBeGreaterThan(empty);

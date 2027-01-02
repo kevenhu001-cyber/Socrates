@@ -2029,9 +2029,10 @@ function ConversationComposer({
     return () => observer.disconnect();
   }, [directive, directiveLabel, project]);
   /* A draft taller than one rendered line morphs into the two-row writing
-     surface. The count is measured in a hidden probe at the live editor width,
-     which stays accurate even while the expanded card stretches the textarea. */
+     surface. The count is measured in a hidden probe at the resting single-row
+     editor width, which keeps width-wrapped drafts stable across the morph. */
   const lineProbe = useRef<HTMLDivElement | null>(null);
+  const singleRowProbeWidth = useRef(0);
   useLayoutEffect(() => {
     const textarea = root.current?.querySelector('textarea');
     const probe = lineProbe.current;
@@ -2042,8 +2043,13 @@ function ConversationComposer({
       if (longDraft) setLongDraft(false);
       return;
     }
+    /* Measure wrapping at the resting single-row width even after the morph
+       widens the editor. Otherwise a width-wrapped paragraph can alternate
+       between narrow and wide measurements and toggle this state every frame. */
+    if (!multilineDraft) singleRowProbeWidth.current = width;
+    const probeWidth = singleRowProbeWidth.current || width;
     const lineHeight = Number.parseFloat(getComputedStyle(textarea).lineHeight) || 26;
-    probe.style.width = `${width}px`;
+    probe.style.width = `${probeWidth}px`;
     probe.style.lineHeight = `${lineHeight}px`;
     probe.style.textIndent = `${directiveIndent}px`;
     probe.textContent = draft ? `${draft}\u200b` : '';
