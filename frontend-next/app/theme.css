@@ -85,7 +85,7 @@
   --sc-composer-radius-card: 28px;
   --sc-composer-morph-duration: 320ms;
   --sc-composer-morph-ease: var(--ease-out-fluid);
-  --sc-composer-blur: blur(22px) saturate(140%);
+  --sc-composer-blur: blur(22px) saturate(115%);
 
   /* Shared keyframe names referenced from CSS modules (global() breaks lint). */
   --sc-anim-enter: sc-enter;
@@ -154,22 +154,22 @@
   --sc-scene-ink: 30 30 30;
   /* Unified frosted composer surface across home, thread, edit and studio. */
   --sc-composer-bg: var(--field-background);
-  --sc-composer-glass-bg: color-mix(in srgb, var(--field-background) 82%, transparent);
+  --sc-composer-glass-bg: color-mix(in srgb, var(--field-background) 88%, transparent);
   --sc-composer-sheen: linear-gradient(
     160deg,
-    rgb(255 255 255 / 62%),
+    rgb(255 255 255 / 48%),
     transparent 38%,
-    transparent 72%,
-    rgb(255 255 255 / 24%)
+    transparent 66%,
+    rgb(0 0 0 / 3%)
   );
   --sc-composer-edge:
-    inset 0 1px 0 rgb(255 255 255 / 72%),
-    inset 0 0 0 1px var(--border),
-    0 4px 20px rgb(0 0 0 / 6%);
+    inset 0 1px 0 rgb(255 255 255 / 64%),
+    inset 0 0 0 1px rgb(0 0 0 / 8%),
+    0 3px 14px rgb(0 0 0 / 5%);
   --sc-composer-edge-focus:
-    inset 0 1px 0 rgb(255 255 255 / 85%),
-    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent),
-    0 8px 28px rgb(0 0 0 / 9%);
+    inset 0 1px 0 rgb(255 255 255 / 70%),
+    inset 0 0 0 1px rgb(0 0 0 / 9%),
+    0 5px 18px rgb(0 0 0 / 7%);
 }
 
 :root[data-theme='dark'] {
@@ -181,7 +181,7 @@
   --sc-scene-ink: 236 238 242;
   /* Dark frosted glass benchmarked to the mobile conversation screenshot. */
   --sc-composer-bg: #1e1e20;
-  --sc-composer-glass-bg: rgb(30 30 32 / 74%);
+  --sc-composer-glass-bg: rgb(30 30 32 / 84%);
   --sc-composer-sheen: linear-gradient(
     160deg,
     rgb(255 255 255 / 9%),
@@ -190,13 +190,13 @@
     rgb(255 255 255 / 4%)
   );
   --sc-composer-edge:
-    inset 0 1px 0 rgb(255 255 255 / 16%),
-    inset 0 0 0 1px rgb(255 255 255 / 10%),
-    0 8px 30px rgb(0 0 0 / 32%);
+    inset 0 1px 0 rgb(255 255 255 / 10%),
+    inset 0 0 0 1px rgb(255 255 255 / 5%),
+    0 5px 20px rgb(0 0 0 / 25%);
   --sc-composer-edge-focus:
-    inset 0 1px 0 rgb(255 255 255 / 22%),
-    inset 0 0 0 1px rgb(255 255 255 / 16%),
-    0 12px 36px rgb(0 0 0 / 42%);
+    inset 0 1px 0 rgb(255 255 255 / 14%),
+    inset 0 0 0 1px rgb(255 255 255 / 8%),
+    0 7px 24px rgb(0 0 0 / 32%);
 }
 
 /* Data-viz series and syntax highlighting use scheme-specific colors. */

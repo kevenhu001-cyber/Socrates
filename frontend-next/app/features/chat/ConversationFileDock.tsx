@@ -10,6 +10,7 @@ import { canOpenOriginal, downloadLibraryEntry } from '../library/preview/downlo
 import { inlineFileUrl } from '../library/utils';
 import { filePresentation, type ConversationFile } from './conversationFiles';
 import styles from './conversationFiles.module.css';
+import type { MessageActionHandlers } from './sessionContext';
 
 const Preview = lazy(() =>
   import('../library/FilePreviewModal').then(({ FilePreviewModal }) => ({
@@ -61,9 +62,11 @@ export function ConversationOutputsMenu({
 export function ConversationFileDock({
   file,
   onClose,
+  quotePdf,
 }: {
   file: ConversationFile;
   onClose: () => void;
+  quotePdf?: MessageActionHandlers['quotePdf'];
 }) {
   const t = useLanguage();
   const close = t({ en: 'Close file preview', zh: '关闭文件预览' });
@@ -92,6 +95,9 @@ export function ConversationFileDock({
         embedded
         contained
         onClose={onClose}
+        onQuote={quotePdf ? (page, text) => {
+          if (quotePdf(file.entry.name, page, text)) onClose();
+        } : undefined}
       />
     </Suspense>
   );

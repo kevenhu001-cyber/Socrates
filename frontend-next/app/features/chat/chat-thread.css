@@ -274,55 +274,17 @@
   text-wrap: balance;
 }
 
-/* Empty-home study starters. They sit under the greeting as quiet pills and
-   only fill the composer; the spring lift makes the row feel tactile without
-   competing with the greeting/composer pair. */
-.homeStarters {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
-  max-inline-size: 36rem;
-  margin-block-start: 1rem;
-  padding-inline: 0.25rem;
-}
-
-.homeStarter {
-  border-radius: 999px;
-  padding-inline: 0.85rem;
-  gap: 0.4rem;
-  font-size: 0.875rem;
-  color: var(--muted);
-  background: color-mix(in srgb, var(--foreground) 5%, transparent);
-}
-
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .homeStarter {
-    transition:
-      translate var(--sc-motion-spring) var(--sc-spring-soft),
-      background-color var(--sc-motion-fast) var(--ease-out),
-      color var(--sc-motion-fast) var(--ease-out);
-  }
-  .homeStarter:is(:hover, :focus-visible) {
-    translate: 0 -1px;
-  }
-}
-
-.homeStarter:is(:hover, :focus-visible) {
-  color: var(--foreground);
-  background: color-mix(in srgb, var(--foreground) 9%, transparent);
-}
-
 /* Memory transparency: a quiet composer chip that reports the enabled memory
    count and opens the editor. */
 .memoryChip {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.2rem 0.55rem;
+  min-block-size: 2rem;
+  padding: 0.25rem 0.625rem;
   border-radius: 999px;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   line-height: 1.4;
   text-decoration: none;
   background: color-mix(in srgb, var(--foreground) 5%, transparent);
@@ -334,9 +296,6 @@
       translate var(--sc-motion-spring) var(--sc-spring-soft),
       background-color var(--sc-motion-fast) var(--ease-out),
       color var(--sc-motion-fast) var(--ease-out);
-  }
-  .memoryChip:is(:hover, :focus-visible) {
-    translate: 0 -1px;
   }
 }
 

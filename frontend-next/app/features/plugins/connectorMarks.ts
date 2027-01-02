@@ -48,6 +48,7 @@ const localMarks: Record<string, string> = {
 const markAliases: Record<string, string> = {
   feishuappbot: 'feishu',
   lark: 'feishu',
+  gdrive: 'googledrive',
   discordbot: 'discord',
   telegrambot: 'telegram',
   chatapiforwhatsapp: 'whatsapp',

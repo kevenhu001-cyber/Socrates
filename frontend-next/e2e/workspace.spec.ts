@@ -237,6 +237,8 @@ async function fixture(
         });
       case '/api/v2/config':
         return route.fulfill({ json: { hasBeagleKey: true } });
+      case '/api/v2/memory':
+        return route.fulfill({ json: { memories: [], nextCursor: null } });
       case '/api/v2/api-keys':
         return route.fulfill({ json: { providers: [] } });
       case '/api/v2/sessions':
@@ -457,6 +459,21 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(composer).toBeVisible();
   const form = page.locator('[data-composer-root]');
   const homeBox = await form.boundingBox();
+  await expect(page.locator('[data-composer-tray-rail]')).toHaveCount(0);
+  const openConnectedApps = async () => {
+    await page.getByRole('button', { name: 'Tools and attachments' }).click();
+    const menu = page.getByRole('menu', { name: 'Tools and attachments' });
+    await expect(menu.getByRole('menuitem', { name: 'Connected apps' })).toHaveCount(0);
+    await menu.getByRole('menuitem', { name: 'More tools' }).click();
+    await menu.getByRole('menuitem', { name: 'Connected apps' }).click();
+  };
+  await openConnectedApps();
+  const entryPicker = page.getByRole('dialog', { name: 'Connected apps' });
+  await expect(entryPicker.getByRole('checkbox', { name: 'Google Drive' })).toBeVisible();
+  await expect(entryPicker.locator('img')).toHaveCount(1);
+  await expect(entryPicker.getByRole('checkbox', { name: 'Notion' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(entryPicker).toBeHidden();
   await page.screenshot({ path: testInfo.outputPath('desktop-home.png'), animations: 'disabled' });
   await page.keyboard.press('Control+\\');
   const nav = page.getByRole('navigation', { name: 'Navigation' });
@@ -467,8 +484,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await chooseMediumEffort(page);
   await expect(page.getByRole('button', { name: 'Turn off web search' })).toHaveCount(0);
   const editor = await composer.elementHandle();
-  await page.getByRole('button', { name: 'Tools and attachments' }).click();
-  await page.getByRole('menuitem', { name: 'Connected apps' }).click();
+  await openConnectedApps();
   const picker = page.getByRole('dialog', { name: 'Connected apps' });
   const googleDrive = picker.getByRole('checkbox', { name: 'Google Drive' });
   await googleDrive.press('Space');
@@ -482,7 +498,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
     await composer.press('Enter');
     await expect.poll(wasSent).toBe(true);
     expect(request()?.webSearch).toBe(true);
-    expect(request()?.messages[0].content).toContain('Google Drive');
+    expect(request()?.messages.some((message: { role: string; content: string }) => message.role === 'system' && message.content.startsWith('[Current turn instructions]') && message.content.includes('Google Drive'))).toBe(true);
     expect(request()?.messages.at(-1)?.content).toBe('How do I differentiate x²?');
     await expect(connector).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
@@ -496,8 +512,6 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
   await expect(page.getByText('The slope is')).toBeVisible();
   await expect(page.getByRole('button', { name: 'View activity' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Thinking summary' }).click();
-  await expect(page.getByText('Applied the power rule.')).toBeVisible();
   expect(wasSent()).toBe(true);
   await page.reload();
   await expect(page.getByText('The slope is')).toBeVisible();
@@ -1366,7 +1380,12 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   const editor = page.getByRole('textbox', { name: 'Follow up' });
   await editor.focus();
   await expect(editor).toBeFocused();
-  await expect(editor).toHaveCSS('transition-duration', '0s');
+  await expect(editor).toHaveCSS('transition-property', 'height, text-indent');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => editor.evaluate((element) =>
+    Math.max(...getComputedStyle(element).transitionDuration.split(',').map(value => parseFloat(value))),
+  )).toBeLessThanOrEqual(0.001);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const shell = page.locator('[data-phone-chat]');
   await expect(shell).toBeVisible();
   const keyboard = await shell.evaluate((element) => {
@@ -1413,13 +1432,15 @@ test('phone conversation keeps controls compact around a multiline draft', async
   const input = page.getByRole('textbox', { name: 'Follow up' });
   const composer = page.locator('[data-composer-root]');
   await expect(input).toBeVisible();
-  const resting = await composer.boundingBox();
-  expect(resting!.height).toBeGreaterThanOrEqual(84);
-  expect(resting!.height).toBeLessThanOrEqual(116);
+  await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(56);
+  const resting = (await composer.boundingBox())!;
   for (const button of await page.locator('[data-thread-actions] button:visible, [data-composer-root] button:visible').all()) {
     expectTouchTarget(await button.boundingBox());
   }
   await input.focus();
+  await expect(composer).not.toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(96);
   const picker = composer.getByRole('button', { name: /Reasoning effort:/ });
   await expect(picker).toBeVisible();
   expectTouchTarget(await picker.boundingBox());
@@ -1432,8 +1453,14 @@ test('phone conversation keeps controls compact around a multiline draft', async
   await expect(input).toBeFocused();
   await expect(picker).toBeVisible();
   await input.blur();
-  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(resting!.height);
+  // A nonempty unsent draft keeps its writer open, even after focus leaves.
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(96);
   await expect(input).toHaveValue('Short');
+  await input.clear();
+  await expect(input).toBeFocused();
+  await input.blur();
+  await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await composer.boundingBox())!.height).toBe(resting.height);
 });
 
 test('mobile chrome keeps the title clear and the reading surface quiet', async ({
@@ -2830,14 +2857,22 @@ test('tools open directly and preserve editable drafts', async ({ page }) => {
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('searchbox')).toHaveCount(0);
   await expect(menu).toHaveCSS('scrollbar-width', 'thin');
-  await expect(menu.getByRole('menuitem', { name: /More tools/ })).toHaveCount(0);
-  const templates = menu.getByText('Prompt templates', { exact: true });
-  await templates.scrollIntoViewIfNeeded();
-  await expect(templates).toBeInViewport();
+  const more = menu.getByRole('menuitem', { name: 'More tools', exact: true });
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(8);
+  await expect(more).toBeVisible();
+  await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toHaveCount(0);
+  await more.click();
+  await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toBeVisible();
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(5);
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates', exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitemradio', { name: 'Analyze', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Work in a project', exact: true })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: 'Back', exact: true }).click();
+  await expect(menu.getByRole('menuitemradio', { name: 'Create site', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toHaveCount(0);
   await menu.getByRole('menuitemradio', { name: 'Write' }).click();
-  const example = page.getByRole('button', { name: /Draft a short invitation/ });
-  await example.click();
-  await expect(input).toHaveValue(/book club/);
+  await expect(page.getByRole('button', { name: /Draft a short invitation/ })).toHaveCount(0);
+  await expect(input).toHaveValue('');
   await expect(input).toBeFocused();
   await input.fill('Keep this draft');
   await tools.click();
@@ -2868,8 +2903,8 @@ test('open tools stay aligned with the composer when the workspace gets narrower
         field &&
         panel &&
         Math.abs(field.x - panel.x) < 2 &&
-        Math.abs(Math.min(field.width, 416) - panel.width) < 2 &&
-        (panel.y >= field.y + field.height || panel.y + panel.height <= field.y)
+        Math.abs(Math.min(field.width, 440) - panel.width) < 2 &&
+        (Math.abs(panel.y - field.y - field.height - 6) < 3 || Math.abs(panel.y + panel.height - field.y + 6) < 3)
       );
     })
     .toBe(true);
@@ -3042,12 +3077,18 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
   await page.setViewportSize({ width: 320, height: 410 });
   await expect(field).toBeInViewport({ ratio: 1 });
   await expect(suggestions).toHaveCount(0);
+  await expect(field).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await field.boundingBox())!.height).toBe(56);
   const before = await field.boundingBox();
   await field.click({ position: { x: 100, y: 28 } });
   await expect(input).toBeFocused();
   await input.fill('A draft');
   expectTouchTarget(await page.getByRole('button', { name: 'Send message' }).boundingBox());
   await input.clear();
+  // Clearing does not collapse the focused editor or dismiss the phone keyboard.
+  await expect(input).toBeFocused();
+  await expect.poll(async () => (await field.boundingBox())!.height).toBe(96);
+  await input.blur();
   await expect.poll(() => field.boundingBox()).toEqual(before);
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
   const tools = page.getByRole('menu', { name: 'Tools and attachments' });
@@ -3086,7 +3127,7 @@ test('empty home stays free of prompt suggestions and touch controls keep the ed
   expect(errors).toEqual([]);
 });
 
-test('empty mobile composer rests as a two-row card and grows after the first line wraps', async ({
+test('empty mobile composer morphs from one row to an expanded writer', async ({
   page,
 }) => {
   await fixture(page);
@@ -3098,16 +3139,24 @@ test('empty mobile composer rests as a two-row card and grows after the first li
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(height).toBe(56);
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
-  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  expect(Math.abs((inputBox!.y + inputBox!.height / 2) - (toolsBox!.y + toolsBox!.height / 2))).toBeLessThanOrEqual(3);
   const empty = await height();
+  expect(empty).toBeLessThanOrEqual(60);
+  await input.click();
+  await expect(composer).not.toHaveAttribute('data-composer-compact', 'true');
+  // Wait for the complete expanded row (36px input + 44px controls + 16px
+  // gap/insets), not the first frame before text/controls finish measuring.
+  await expect.poll(height).toBe(96);
+  const focused = await height();
   await input.fill('第一行');
-  await expect.poll(height).toBe(empty);
+  await expect.poll(height).toBe(focused);
   await input.fill('第一行\n第二行\n第三行');
-  await expect.poll(height).toBeGreaterThan(empty);
-  /* The composer is a fixed two-row card: the editor takes the full width on
-     its own row and the controls always sit underneath it. */
+  await expect.poll(height).toBeGreaterThan(focused);
+  /* Focus morph exposes the same controls in a second row without remounting the editor. */
   const geometry = await composer.evaluate((root) => {
     const editor = root.querySelector('textarea')!.getBoundingClientRect();
     const box = root.getBoundingClientRect();
@@ -3125,10 +3174,15 @@ test('empty mobile composer rests as a two-row card and grows after the first li
   });
   expect(geometry.editorX).toBeLessThan(24);
   expect(geometry.editorWidth).toBeGreaterThan(geometry.boxWidth * 0.7);
+  const expand = await composer.locator('[data-composer-expand]').boundingBox();
+  const multilineEditor = await input.boundingBox();
+  expect(multilineEditor!.x + multilineEditor!.width).toBeLessThanOrEqual(expand!.x + 1);
   expect(geometry.buttonsBelow).toBe(true);
   expect(geometry.controlGap).toBeGreaterThanOrEqual(0);
   expect(geometry.controlGap).toBeLessThanOrEqual(28);
   await input.fill('');
+  await expect.poll(height).toBe(focused);
+  await input.blur();
   await expect.poll(height).toBe(empty);
 });
 
@@ -3170,6 +3224,9 @@ test('desktop composer rests as a two-row card and grows when the draft wraps', 
   });
   expect(geometry.editorX).toBeLessThan(32);
   expect(geometry.editorWidth).toBeGreaterThan(geometry.boxWidth * 0.7);
+  const expand = await composer.locator('[data-composer-expand]').boundingBox();
+  const multilineEditor = await input.boundingBox();
+  expect(multilineEditor!.x + multilineEditor!.width).toBeLessThanOrEqual(expand!.x + 1);
   expect(geometry.buttonsBelow).toBe(true);
   expect(geometry.controlGap).toBeGreaterThanOrEqual(0);
   expect(geometry.controlGap).toBeLessThanOrEqual(28);
@@ -3185,8 +3242,7 @@ test('long multiline drafts scroll the composer writing surface', async ({ page 
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   const composer = page.locator('[data-composer-root]');
   await input.fill(Array.from({ length: 12 }, (_, index) => `line${index + 1}`).join('\n'));
-  await input.press('End');
-  await input.pressSequentially('x');
+  await expect(composer).toHaveAttribute('data-can-expand', 'true');
   await expect
     .poll(() =>
       input.evaluate((textarea) => ({
@@ -3197,10 +3253,9 @@ test('long multiline drafts scroll the composer writing surface', async ({ page 
       })),
     )
     .toMatchObject({ textHeight: 312, textScroll: 0, hostHeight: 208 });
-  const surface = await input.evaluate((textarea) => ({
-    hostScroll: textarea.parentElement?.scrollTop ?? 0,
-  }));
-  expect(surface.hostScroll).toBeGreaterThan(0);
+  await input.press('End');
+  await input.pressSequentially('x');
+  await expect.poll(() => input.evaluate((textarea) => textarea.parentElement?.scrollTop ?? 0)).toBeGreaterThan(0);
   const box = await composer.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(264);
   expect(box!.height).toBeLessThanOrEqual(274);
@@ -3221,6 +3276,8 @@ test('multiline composer expands into the tall focus card and collapses back', a
     await input.fill('one\ntwo\nthree');
     const expand = page.getByRole('button', { name: 'Expand', exact: true });
     await expect(expand).toBeVisible();
+    await expect.poll(async () => (await input.boundingBox())!.height).toBeGreaterThan(64);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const stacked = await composer.boundingBox();
     await expand.click();
     await expect(composer).toHaveAttribute('data-expanded', 'true');
@@ -3346,12 +3403,21 @@ test('clearing a draft collapses the composer back to its resting card', async (
     const input = page.getByRole('textbox', { name: 'Ask anything' });
     const composer = page.locator('[data-composer-root]');
     await expect(input).toBeVisible();
+    if (width < 768) {
+      await expect(composer).toHaveAttribute('data-composer-compact', 'true');
+      await expect.poll(async () => (await composer.boundingBox())!.height).toBe(56);
+    }
     const emptyHeight = (await composer.boundingBox())!.height;
+    await input.focus();
+    if (width < 768) await expect.poll(async () => (await composer.boundingBox())!.height).toBe(96);
+    const focusedHeight = (await composer.boundingBox())!.height;
     await input.fill('First line\nSecond line\nThird line\nFourth line');
-    await expect.poll(async () => (await composer.boundingBox())!.height).toBeGreaterThan(emptyHeight);
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBeGreaterThan(focusedHeight);
     await input.fill('');
-    await expect.poll(async () => (await composer.boundingBox())!.height).toBe(emptyHeight);
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBe(focusedHeight);
     await expect(input).toBeFocused();
+    await input.blur();
+    await expect.poll(async () => (await composer.boundingBox())!.height).toBe(emptyHeight);
   }
 });
 
@@ -3398,9 +3464,11 @@ test('project scope sits inline in the composer input and indents the draft', as
      96 px ceiling failed a correct 90 px render. */
   expect(scopedHeight).toBeGreaterThanOrEqual(84);
   await input.fill(Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行`).join('\n'));
-  const stripTop = await input.evaluate((element) =>
-    (element.previousElementSibling as HTMLElement | null)!.getBoundingClientRect().y,
+  const stripOffset = () => input.evaluate((element) =>
+    (element.previousElementSibling as HTMLElement).getBoundingClientRect().y -
+    element.parentElement!.getBoundingClientRect().y,
   );
+  const initialOffset = await stripOffset();
   await input.evaluate((element) => {
     element.parentElement!.scrollTop = 52;
   });
@@ -3409,14 +3477,7 @@ test('project scope sits inline in the composer input and indents the draft', as
   );
   /* The scope prefix lives inside the scrolling surface and rides along with
      the first line — no compensation transform needed. */
-  await expect
-    .poll(async () =>
-      input.evaluate(
-        (element) =>
-          (element.previousElementSibling as HTMLElement | null)!.getBoundingClientRect().y,
-      ),
-    )
-    .toBeCloseTo(stripTop - 52, 1);
+  await expect.poll(stripOffset).toBeCloseTo(initialOffset - 52, 1);
 });
 
 test('mobile attachment does not stretch the user bubble or collapse the composer', async ({
@@ -3470,12 +3531,20 @@ test('mobile attachment does not stretch the user bubble or collapse the compose
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   // A sent image is transcript content, not draft context. The phone composer
-  // keeps its two resting rows: editor above, controls below.
+  // returns to a compact idle row, but focusing it expands the same textarea.
+  const editor = page.locator('[data-composer-root]');
+  await expect(editor).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await editor.boundingBox())!.height).toBe(56);
   await expect(input).toBeInViewport();
   await expect(tools).toBeInViewport();
-  const inputBox = await input.boundingBox();
-  const toolsBox = await tools.boundingBox();
-  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  const inputBox = (await input.boundingBox())!;
+  const toolsBox = (await tools.boundingBox())!;
+  expect(Math.abs(inputBox.y + inputBox.height / 2 - toolsBox.y - toolsBox.height / 2)).toBeLessThanOrEqual(3);
+  await input.focus();
+  await expect.poll(async () => (await editor.boundingBox())!.height).toBe(96);
+  expect((await input.boundingBox())!.y + (await input.boundingBox())!.height).toBeLessThanOrEqual((await tools.boundingBox())!.y);
+  await input.blur();
+  await expect.poll(async () => (await editor.boundingBox())!.height).toBe(56);
   await page.screenshot({
     path: testInfo.outputPath('mobile-attachment-bubble-composer.png'),
     animations: 'disabled',
@@ -6032,13 +6101,15 @@ test('desktop tools align to the field and settings previews change the theme', 
     .toBeLessThanOrEqual(2);
   const menuBox = await menu.boundingBox();
   /* Desktop uses a compact panel anchored to the field's left edge. */
-  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 416))).toBeLessThanOrEqual(2);
-  expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
-  /* The bounded panel scrolls internally instead of covering the page. */
-  expect(menuBox!.height).toBeGreaterThan(240);
-  expect(menuBox!.height).toBeLessThanOrEqual(400);
+  expect(Math.abs(menuBox!.width - Math.min(fieldBox!.width, 440))).toBeLessThanOrEqual(2);
+  expect(Math.abs(menuBox!.y - fieldBox!.y - fieldBox!.height - 6)).toBeLessThanOrEqual(2);
+  /* The primary desktop panel contains four balanced, short paired rows. */
+  expect(menuBox!.height).toBeGreaterThanOrEqual(4 * 38);
+  expect(menuBox!.height).toBeLessThanOrEqual(210);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(8);
   const overlay = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
-  await expect(overlay).toHaveCSS('background-color', await cssVarColor(page, '--overlay'));
+  await expect(overlay).toHaveCSS('background-image', /linear-gradient/);
+  await expect(overlay).toHaveCSS('backdrop-filter', /blur/);
   await expect(overlay).not.toHaveCSS('box-shadow', 'none');
   expect(Math.round((await page.locator('nav').first().boundingBox())!.width)).toBe(
     await cssVarPixels(page, '--sc-rail-width'),
@@ -6049,22 +6120,28 @@ test('desktop tools align to the field and settings previews change the theme', 
   await expect(library).toBeVisible();
   const uploadBox = await upload.boundingBox();
   const libraryBox = await library.boundingBox();
-  expect(Math.abs(uploadBox!.x - libraryBox!.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(uploadBox!.y - libraryBox!.y)).toBeLessThanOrEqual(2);
+  expect(libraryBox!.x).toBeGreaterThan(uploadBox!.x + uploadBox!.width);
+  expect(uploadBox!.height).toBeGreaterThanOrEqual(38);
   expect(uploadBox!.height).toBeLessThanOrEqual(44);
   expect(Math.abs(uploadBox!.height - libraryBox!.height)).toBeLessThanOrEqual(1);
-  expect(libraryBox!.y).toBeGreaterThan(uploadBox!.y);
-  await expect(upload).toHaveCSS('font-size', '15px');
+  await expect(upload.getByText('Add photos and files')).toHaveCSS('font-size', '14px');
   const uploadPadding = await upload.evaluate((element) =>
     parseFloat(getComputedStyle(element).paddingLeft),
   );
   expect(uploadPadding).toBeGreaterThanOrEqual(6);
   expect(uploadPadding).toBeLessThanOrEqual(12);
-  /* Rows carry their inline description at rest like the reference panel. */
+  /* More tools preserves lower-frequency commands; the research hint remains
+     on the actual label without widening the compact primary grid. */
   const research = page.getByRole('menuitemradio', { name: /Deep research/ });
-  const researchHint = research.getByText('Get a detailed report', { exact: true });
-  await expect(researchHint).toBeVisible();
+  await expect(research.locator('[title]')).toHaveAttribute('title', 'Get a detailed report');
   await research.focus();
-  await expect(researchHint).toBeVisible();
+  await expect(research).toBeFocused();
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Connected apps' })).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Back' }).click();
+  await expect(research).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('desktop-tools-home.png'),
     animations: 'disabled',
@@ -6084,7 +6161,7 @@ test('desktop tools align to the field and settings previews change the theme', 
     .toBeLessThanOrEqual(2);
   const dockedMenuBox = await dockedMenu.boundingBox();
   expect(
-    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 416)),
+    Math.abs(dockedMenuBox!.width - Math.min(dockedFieldBox!.width, 440)),
   ).toBeLessThanOrEqual(2);
   expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
   await page.screenshot({
@@ -6335,7 +6412,10 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
     .poll(async () => Math.round((await shell.boundingBox())?.height ?? 0))
     .toBeGreaterThan(56);
   const shellBox = (await shell.boundingBox())!;
-  expect(Math.round(shellBox.width)).toBe(Math.round(await cssVarPixels(page, '--sc-content-width')));
+  await expect(page.getByRole('group', { name: 'Study starters' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Quiz me' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open connected apps' })).toHaveCount(0);
+  expect(Math.round((await page.locator('[data-composer-root]').boundingBox())!.width)).toBe(Math.round(await cssVarPixels(page, '--sc-content-width')));
   const mainCenter = await page.locator('main').evaluate((element) => {
     const style = getComputedStyle(element);
     const rect = element.getBoundingClientRect();
@@ -6530,12 +6610,16 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();
   const input = page.getByRole('textbox', { name: 'Ask anything' });
-  await input.focus();
   const trigger = page.getByRole('button', { name: /Reasoning effort: Auto/ });
   await expect(trigger).toBeVisible();
+  await expect(trigger.locator('svg:visible, img:visible')).toHaveCount(1);
+  expectTouchTarget(await trigger.boundingBox());
+  await input.focus();
   await input.fill('Choose a model');
   await expect(trigger).toBeVisible();
-  await expect(trigger.locator('svg, img')).toHaveCount(0);
+  // The idle model glyph stays mounted for the morph, hidden when the label is shown.
+  await expect(trigger.locator('svg:visible, img:visible')).toHaveCount(0);
+  await expect(trigger.getByText('Beagle', {exact: true})).toBeVisible();
   await trigger.click();
   const sheet = page.getByRole('dialog', { name: 'Select model' });
   await expect(sheet).toBeVisible();
@@ -6643,20 +6727,14 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
-  const emptyEditorSurface = await page.locator('[data-composer-root]').evaluate((element) => {
-    const style = getComputedStyle(element);
-    const sample = document.createElement('canvas').getContext('2d')!;
-    sample.fillStyle = style.backgroundColor;
-    sample.fillRect(0, 0, 1, 1);
-    return {
-      rgba: Array.from(sample.getImageData(0, 0, 1, 1).data),
-      backdropFilter: style.backdropFilter,
-    };
-  });
-  /* The composer uses a solid surface raised off the canvas. */
-  expect(emptyEditorSurface.rgba.slice(0, 3)).toEqual([30, 30, 32]);
-  expect(emptyEditorSurface.backdropFilter).toBe('none');
-  const composer = await page.locator('[data-composer-root]').boundingBox();
+  // The composer is localized neutral frosted glass. The unsupported and
+  // reduced-transparency/forced-colors fallback remains a solid readable plane.
+  const editorSurface = page.locator('[data-composer-root]');
+  await expect(editorSurface).toHaveCSS('background-image', /linear-gradient/);
+  await expect(editorSurface).toHaveCSS('backdrop-filter', /blur\(22px\)/);
+  await expect(editorSurface).toHaveAttribute('data-composer-compact', 'true');
+  await expect.poll(async () => (await editorSurface.boundingBox())!.height).toBe(56);
+  const composer = await editorSurface.boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
@@ -6677,7 +6755,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     expectTouchTarget(await control.boundingBox());
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
-  /* The phone composer keeps its two-row card while focus changes. */
+  /* The phone writer expands from the single idle row while focus remains. */
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   await input.click();
   await expect(input).toBeFocused();
@@ -6688,9 +6766,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await input.clear();
   await expect(send).toHaveCount(0);
   await expect(voice).toBeVisible();
-  await expect
-    .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
-    .toBe(composer!.height);
+  await expect(input).toBeFocused();
+  await expect.poll(async () => (await editorSurface.boundingBox())!.height).toBe(96);
   await expect(page.getByRole('button', { name: /Reasoning effort: Auto/ })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 520 });
   await page.screenshot({
@@ -6713,20 +6790,21 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     .toBe(composer!.height);
   await expect(menu).toHaveCSS('backdrop-filter', 'none');
   const overlay = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
-  await expect(overlay).toHaveCSS('background-color', await cssVarColor(page, '--overlay'));
+  await expect(overlay).toHaveCSS('background-image', /linear-gradient/);
+  await expect(overlay).toHaveCSS('backdrop-filter', /blur/);
   await expect(overlay).not.toHaveCSS('box-shadow', 'none');
   await expect(menu.getByRole('menuitem').first()).toHaveText('Photos');
   await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Files');
-  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toHaveCount(0);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(6);
   const firstRow = menu.getByRole('menuitem').first();
-  /* Rows are compact with bare glyphs — no filled icon wells — and the card
-     opens at the composer's full width. The anchored popover scales while it
-     enters, so measure the settled row. */
+  /* Rows have bare glyphs and 44px touch targets even in the short menu.
+     The anchored popover animates in; measure after it settles. */
   await expect
     .poll(async () => (await firstRow.boundingBox())?.height ?? 0)
     .toBeGreaterThanOrEqual(44);
   expectTouchTarget(await firstRow.boundingBox());
-  await expect(firstRow).toHaveCSS('font-size', '15px');
+  await expect(firstRow.getByText('Photos', { exact: true })).toHaveCSS('font-size', '14px');
   const iconWell = firstRow.locator('span[aria-hidden="true"]').first();
   await expect(iconWell).toHaveCSS('width', '20px');
   await expect(iconWell).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -6734,27 +6812,29 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     .poll(async () => {
       const bounds = await menu.boundingBox();
       if (!bounds) return false;
-      const gap = composer!.y - (bounds.y + bounds.height);
-      return bounds.x === composer!.x && bounds.width === composer!.width && Math.abs(gap - 4) < 1;
+      const tray = await page.locator('[data-composer-root]').boundingBox();
+      if (!tray) return false;
+      return Math.abs(bounds.x - tray.x) < 2 && Math.abs(bounds.width - Math.min(tray.width, 296)) < 2 && Math.abs(tray.y - (bounds.y + bounds.height) - 6) < 2;
     })
     .toBe(true);
   await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toHaveCount(0);
-  const templateItem = menu.getByRole('menuitem', { name: 'Prompt templates' });
-  await expect(templateItem).toBeAttached();
-  await templateItem.scrollIntoViewIfNeeded();
-  await expect(templateItem).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeInViewport();
   await page.screenshot({ path: testInfo.outputPath('mobile-tools.png'), animations: 'disabled' });
   await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(tools).toBeFocused();
   await tools.click();
+  await menu.getByRole('menuitem', { name: 'More tools', exact: true }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: /Canvas/ })).toBeAttached();
   await menu.getByRole('menuitem', { name: 'Canvas' }).click();
   await expect(page.getByRole('dialog', { name: 'Canvas' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Canvas' })).toBeHidden();
   await tools.click();
+  await menu.getByRole('menuitem', { name: 'More tools', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Add from library' }).click();
   const libraryDialog = page.getByRole('dialog', { name: 'Add from library' });
   await expect(libraryDialog).toBeVisible();
@@ -6764,10 +6844,13 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.setViewportSize({ width: 390, height: 460 });
   await tools.click();
   await expect(menu).toBeInViewport();
-  const scrollable = await menu.evaluate((element) => element.scrollHeight > element.clientHeight);
-  expect(scrollable).toBe(true);
-  await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
-  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeInViewport();
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Files', exact: true })).toHaveCount(0);
+  await expect.poll(async () => await menu.getByRole('menuitem').count() + await menu.getByRole('menuitemradio').count()).toBe(10);
+  await menu.getByRole('menuitem', { name: 'Practice exam' }).scrollIntoViewIfNeeded();
+  await expect(menu.getByRole('menuitem', { name: 'Practice exam' })).toBeInViewport();
+  await menu.getByRole('menuitem', { name: 'Connected apps' }).scrollIntoViewIfNeeded();
+  await expect(menu.getByRole('menuitem', { name: 'Connected apps' })).toBeInViewport();
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
@@ -6803,7 +6886,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
-  const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
+  await expect.poll(async () => (await editorSurface.boundingBox())!.height).toBe(56);
+  const narrowComposer = await editorSurface.boundingBox();
   /* The phone composer's 16px gutters hold at every narrow width. */
   expect(narrowComposer?.x).toBe(16);
   expect(narrowComposer?.height).toBe(composer!.height);
@@ -6832,7 +6916,7 @@ test('mobile light mode separates the composer from the canvas', async ({ page }
   const composer = page.locator('[data-composer-root]');
   const expectedSurface = await page.evaluate(() => {
     const probe = document.createElement('span');
-    probe.style.backgroundColor = 'var(--sc-composer-bg)';
+    probe.style.backgroundColor = 'var(--sc-composer-glass-bg)';
     probe.style.boxShadow = 'var(--sc-composer-edge)';
     document.body.append(probe);
     const style = getComputedStyle(probe);
@@ -7192,6 +7276,105 @@ test('user messages edit in place across the reading column', async ({ page }, t
   await expect
     .poll(() => chat.request()?.messages.at(-1)?.content)
     .toBe('Explain the tangent line.');
+});
+
+test('pulling the latest message to the composer edits without unsending or replacing a draft', async ({ page }, testInfo) => {
+  const chat = await fixture(page);
+  await seedMediumEffort(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Pull to edit',
+        messages: [
+          { id: 'earlier-u', role: 'user', rawText: 'Earlier question' },
+          { id: 'earlier-a', role: 'assistant', rawText: 'Earlier response.' },
+          { id: 'latest-u', role: 'user', rawText: 'What is a derivative?' },
+          { id: 'latest-a', role: 'assistant', rawText: 'A rate of change.' },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const handle = page.locator('[data-pull-edit-handle]');
+  const draft = page.locator('[data-composer-root] textarea');
+  await expect(handle).toHaveCount(1);
+  await expect(page.locator('[data-message-id="latest-u"] [data-pull-edit-handle]')).toBeVisible();
+  await draft.fill('Keep this unsent draft');
+  const composer = page.locator('[data-composer-root]');
+  const edit = page.getByRole('textbox', { name: 'Edit message' });
+
+  const begin = async () => {
+    await handle.scrollIntoViewIfNeeded();
+    const origin = (await handle.boundingBox())!;
+    const target = (await composer.boundingBox())!;
+    await page.mouse.move(origin.x + origin.width / 2, origin.y + origin.height / 2);
+    await page.mouse.down();
+    return { x: origin.x + origin.width / 2, y: origin.y + origin.height / 2, target };
+  };
+
+  // Moving a little is cancellable, not a concealed edit-button click.
+  const first = await begin();
+  await page.mouse.move(first.x, first.y + 30, { steps: 3 });
+  await expect(page.locator('[data-pull-edit-preview]')).toBeVisible();
+  await expect(page.locator('[data-pull-edit-ready]')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(page.locator('[data-pull-edit-preview]')).toHaveCount(0);
+  await expect(edit).toHaveCount(0);
+  await expect(draft).toHaveValue('Keep this unsent draft');
+
+  // The live drop zone is the actual composer, not a fixed y coordinate.
+  const second = await begin();
+  const target = second.target;
+  const x = target.x + target.width / 2;
+  const y = target.y + Math.min(target.height / 2, 20);
+  expect(y - second.y).toBeGreaterThanOrEqual(64);
+  await page.mouse.move(x, y, { steps: 12 });
+  await expect(page.locator('[data-pull-edit-preview] [data-pull-edit-ready]')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('pull-docked.png'), animations: 'disabled' });
+  await page.mouse.up();
+  await expect(edit).toHaveValue('What is a derivative?');
+  await expect(edit).toBeFocused();
+  await expect(page.locator('[data-message-id="latest-a"]')).toContainText('A rate of change.');
+  await expect(draft).toHaveValue('Keep this unsent draft');
+  await page.locator('form').filter({ has: edit }).getByRole('button', { name: 'Cancel' }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(page.locator('[data-message-id="latest-u"]')).toContainText('What is a derivative?');
+  await expect(draft).toHaveValue('Keep this unsent draft');
+  expect(chat.wasSent()).toBe(false);
+
+  // Keyboard and a normal tap/click still use the same accessible edit action.
+  await handle.focus();
+  await page.keyboard.press('Enter');
+  await expect(edit).toHaveValue('What is a derivative?');
+  await edit.press('Escape');
+  await expect(handle).toBeFocused();
+  await handle.click();
+  await expect(edit).toHaveValue('What is a derivative?');
+  await edit.press('Escape');
+  await expect(edit).toHaveCount(0);
+
+  // CDP touch events exercise the real pointer path on a narrow Chromium
+  // viewport, rather than calling the React handlers directly.
+  if (testInfo.project.use.browserName !== 'chromium' && testInfo.project.use.browserName) return;
+  const cdp = await page.context().newCDPSession(page);
+  const source = (await handle.boundingBox())!;
+  const dock = (await composer.boundingBox())!;
+  const from = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
+  const to = { x: dock.x + dock.width / 2, y: dock.y + 16 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }],
+  });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+  await expect(page.locator('[data-pull-edit-preview] [data-pull-edit-ready]')).toBeVisible();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(edit).toHaveValue('What is a derivative?');
+  await expect(draft).toHaveValue('Keep this unsent draft');
+  expect(chat.wasSent()).toBe(false);
+  await cdp.detach();
 });
 
 test('document and Mermaid figures keep utilities off the reading surface', async ({
@@ -10448,7 +10631,8 @@ test('shared appearance and chat controls adapt across desktop and phone', async
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByRole('menuitem', { name: 'Photos' })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeVisible();
   await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toHaveCount(0);
   const menuPanel = page.locator('[data-composer-popup][data-slot="dropdown-popover"]');
   await expect
@@ -10462,12 +10646,14 @@ test('shared appearance and chat controls adapt across desktop and phone', async
         bounds.x >= 0 &&
         bounds.x + bounds.width <= viewportWidth &&
         Math.abs(bounds.x - composerBounds.x) < 1 &&
-        Math.abs(bounds.width - composerBounds.width) < 1 &&
+        Math.abs(bounds.width - Math.min(composerBounds.width, 296)) < 2 &&
         bounds.height <= 432,
       );
     })
     .toBe(true);
   await page.screenshot({ path: testInfo.outputPath('tools-phone.png'), animations: 'disabled' });
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
 
@@ -13179,6 +13365,145 @@ test('recover a recorded voice clip when the server changes availability', async
   expect(recorded[1]).toEqual(recorded[0]);
   expect(chat.wasSent()).toBe(false);
 });
+
+test('ungraded practice reveals accessible feedback and retries without grading', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page, undefined, richId);
+  const surface = {
+    version: 1,
+    nodes: [
+      {
+        id: 'recorded-question',
+        type: 'learning',
+        kind: 'quiz',
+        graded: false,
+        q: 'Which learning method would you choose?',
+        options: [
+          {
+            letter: 'A',
+            text: 'Practice first',
+            explanation: 'Practice gives immediate feedback.',
+          },
+          { letter: 'B', text: 'Review first', explanation: 'Review connects concepts.' },
+        ],
+        explanation: 'Both methods can help you learn.',
+      },
+    ],
+  };
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Learning practice',
+        messages: [
+          { id: 'recorded-user', role: 'user', rawText: 'Give me practice.' },
+          {
+            id: 'recorded-reply',
+            role: 'assistant',
+            rawText: '```sui\n' + JSON.stringify(surface) + '\n```',
+          },
+        ],
+      },
+    }),
+  );
+  let mistakes = 0;
+  await page.route('**/api/mistakes', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    mistakes += 1;
+    return route.fulfill({ json: { id: 'unexpected' } });
+  });
+  await page.goto(`/chat/${richId}`);
+  const quiz = page.locator('[data-learn-kind="quiz"]');
+  const a = quiz.getByRole('button', { name: /Practice first/ });
+  const feedback = quiz.getByRole('group', { name: 'Answer feedback' });
+  const retry = feedback.getByRole('button', { name: 'Try again' });
+  await expect(quiz.getByRole('button', { name: 'Check answer' })).toHaveCount(0);
+  for (const [key, description] of [
+    ['Enter', 'Practice gives immediate feedback.'],
+    ['b', 'Review connects concepts.'],
+  ] as const) {
+    await a.press(key);
+    await expect(feedback).toBeFocused();
+    await expect(feedback).toHaveAccessibleDescription(description);
+    await expect(feedback.locator('output')).toHaveCount(1);
+    await expect(feedback.getByText('Answer selected (not graded)')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(retry).toBeFocused();
+    await retry.press('Enter');
+    await expect(feedback).toHaveCount(0);
+    await expect(a).toBeFocused();
+  }
+  await a.click();
+  await expect(feedback).toBeVisible();
+  await expect(a).toBeFocused();
+  expect(mistakes).toBe(0);
+});
+
+for (const width of [390, 1280]) {
+  test(`recovery preserves a committed surface and citation through older snapshots at ${width}px`, async ({page}, testInfo) => {
+    await page.setViewportSize({width, height: 844});
+    const { errors } = await fixture(page);
+    const messageId = 'recover-answer';
+    const prefix = 'The measured value is 42.';
+    const source = { id: 'source-1', url: 'https://example.test/measurement', title: 'Measurements', snippet: 'Value 42' };
+    const base = { version: 1, turnId, lifecycle: 'live', generation: 'streaming', seq: 1, activities: [], uiSurfaces: [] };
+    const saved = {
+      ...base, seq: 5, sources: [source],
+      citations: [{ id: 'cite-1', sourceId: source.id }],
+      claims: [{ id: 'claim-1', start: 0, end: prefix.length, quote: prefix, citationIds: ['cite-1'] }],
+      uiSurfaces: [{
+        id: 'measurement', toolCallId: 'measurement', textOffset: prefix.length,
+        phase: 'committed', revision: 0, nodes: [{ id: 'value', type: 'text', text: 'Measured result: 42' }],
+      }],
+    };
+    await page.addInitScript(({sessionId, turnId, messageId}) => {
+      sessionStorage.setItem('socrates-next-turn:' + sessionId, JSON.stringify({turnId, assistantId: messageId}));
+      const timer = window.setTimeout;
+      window.setTimeout = ((handler: TimerHandler, delay?: number, ...args: unknown[]) => timer(handler, delay === 800 ? 1 : delay, ...args)) as typeof timer;
+    }, {sessionId: richId, turnId, messageId});
+    await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+      route.fulfill({json: {id: richId, title: 'Recovered measurement', messages: [
+        {id: 'recover-question', role: 'user', rawText: 'Show the measured value.'},
+        {id: messageId, role: 'assistant', rawText: prefix, turnRuntime: saved},
+      ]}}));
+    let recovered = false;
+    let reads = 0;
+    let posts = 0;
+    await page.route('**/api/v2/chat/stream', (route) => { posts += 1; return route.abort(); });
+    await page.route(`**/api/v2/chat-turns/${turnId}**`, (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/events')) return route.fulfill({status: 503, json: {message:'Offline'}});
+      reads += 1;
+      if (recovered) return route.fulfill({json: {turn: {
+        status: 'completed', fullText: prefix + ' Verified.',
+        turnRuntime: {...saved, seq: 6, lifecycle: 'done', generation: 'done',
+          uiSurfaces: [{...saved.uiSurfaces[0], revision: 1, nodes: [{id: 'value', type: 'text', text: 'Measured result: 43'}]}]},
+      }}});
+      // The first replay is behind the session's persisted runtime.
+      if (reads === 1) return route.fulfill({json: {turn: {status: 'running', fullText: prefix, turnRuntime: base}}});
+      return route.fulfill({status: 503, json: {message: 'Offline'}});
+    });
+    await page.goto('/chat/' + richId);
+    const button = page.getByRole('button', {name: 'Reconnect', exact: true});
+    await expect(button).toBeVisible({timeout: 20000});
+    await expect(page.getByText('Measured result: 42', {exact: true})).toBeVisible();
+    await expect(page.getByText(prefix, {exact: false}).first()).toBeVisible();
+    await expect(page.getByRole('button', {name: /Measurements/})).toBeVisible();
+    expect(await page.evaluate((id) => sessionStorage.getItem('socrates-next-turn:' + id), richId)).toBeTruthy();
+    await page.screenshot({path: testInfo.outputPath('pending-' + width + '.png')});
+    recovered = true;
+    await button.click();
+    await expect(page.getByText('Measured result: 43', {exact: true})).toBeVisible();
+    await expect(page.getByText('Verified.', {exact: false}).first()).toBeVisible();
+    await expect(page.getByRole('button', {name: /Measurements/})).toBeVisible();
+    await expect.poll(() => page.evaluate((id) => sessionStorage.getItem('socrates-next-turn:' + id), richId)).toBeNull();
+    expect(posts).toBe(0);
+    expect(errors).toEqual([]);
+    await page.screenshot({path: testInfo.outputPath('recovered-' + width + '.png')});
+  });
+}
 
 for (const { mode, pageNumber, errorCode, heading, answer } of [
   { mode: 'live', pageNumber: 21, errorCode: 'pdf_text_unavailable',

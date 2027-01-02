@@ -30,6 +30,22 @@ class ChatMessageQueueTest {
         assertThrows(IllegalArgumentException::class.java) { ChatMessageQueue.replace(queue, "two", "  ") }
     }
 
+    @Test fun queuedFollowUpsRetainTheirOwnApplicationContextsWhenLaterSelectionsChange() {
+        val drive = ComposerConnector("drive", "Google Drive")
+        val github = ComposerConnector("github", "GitHub")
+        val selected = mutableListOf(drive)
+        val first = ChatMessageQueue.enqueue(emptyList(), "查找文档", selected)
+        selected.clear()
+        selected += github
+        val second = ChatMessageQueue.enqueue(first, "查找代码", selected)
+        selected.clear()
+        assertEquals(listOf(drive), second[0].connectors)
+        assertEquals(listOf(github), second[1].connectors)
+        val revised = ChatMessageQueue.replace(second, second[0].id, "查找新文档")
+        assertEquals(listOf(drive), revised[0].connectors)
+        assertEquals(listOf(github), ChatMessageQueue.nextDispatchable(ChatMessageQueue.remove(revised, revised[0].id), null)?.connectors)
+    }
+
     @Test fun anEditingHeadBlocksDispatchWithoutDiscardingLaterMessages() {
         val queue = listOf(QueuedChatMessage(id = "head", text = "先"), QueuedChatMessage(id = "next", text = "后"))
         assertNull(ChatMessageQueue.nextDispatchable(queue, "head"))
