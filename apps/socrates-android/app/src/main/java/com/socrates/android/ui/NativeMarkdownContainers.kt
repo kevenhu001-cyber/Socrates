@@ -82,12 +82,17 @@ internal fun NativeMarkdownBlocks(
                         streamingCaret = streamingCaret && index == caretBlock)
                 }
             }
-            if (animateEntrances && block is NativeMarkdownBlock.Table) {
+            if (block is NativeMarkdownBlock.Table) {
                 // Streaming Markdown is append-only: a block index is stable even when the tail
                 // changes shape. Like frontend-next, only rich blocks fade in; ordinary prose and
                 // list items must never replay motion while tokens arrive.
                 key(index) {
-                    NativeSurfaceEntrance(Modifier.fillMaxWidth(), distance = 0.dp, duration = SocratesMotion.MediumMillis, initialAlpha = .55f) { content() }
+                    // Keep the same AndroidView and its horizontal scroll position when the
+                    // response settles. Switching wrappers would recreate every table host.
+                    val enteredDuringStream = remember { animateEntrances }
+                    if (enteredDuringStream) {
+                        NativeSurfaceEntrance(Modifier.fillMaxWidth(), distance = 0.dp, duration = SocratesMotion.MediumMillis, initialAlpha = .55f) { content() }
+                    } else content()
                 }
             } else content()
         }

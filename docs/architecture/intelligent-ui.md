@@ -16,11 +16,16 @@ anchors the surface at the fence's UTF-16 offset (including zero) and forwards b
 fragments as soon as they cannot be a closing delimiter. The same incremental compiler
 consumes these fragments and decoded tool arguments, so
 `ui.begin`/`ui.add`/`ui.patch`/`ui.commit` events are identical in shape for both paths.
-An unclosed fence at end of stream auto-closes and commits whatever the partial program
-compiled to. An explicitly closed invalid program aborts and leaves the original fence
-available as a fallback. Backtick and tilde code blocks shield nested examples. The Web
-client skips the source at the matched inline tool slot in the original text coordinates.
-This keeps later citation anchors intact on replay, including tool-only shares.
+At end of stream, an unclosed fence commits the usable, validated program or preview
+if one exists. A rejected inline program is not a completed answer merely because
+its source remains in the Markdown; legacy JSON/JSONL fallback is retained. A closed
+rejected program with no useful result gets the existing bounded prose retry. An
+unfinished rejected program instead fails honestly if the turn has no other answer:
+appending prose inside the open fence would hide that prose too. Backtick and tilde
+code blocks shield nested examples. The Web client skips the source at matched
+inline slots and omits obsolete rejected-program placeholders in recovered or
+incomplete turns, using the original text coordinates. This keeps later citation
+anchors intact on replay, including tool-only shares.
 Disable the scanner with `INTELLIGENT_UI_INLINE=0` (the client-side fence renderer remains
 as the pre-existing fallback). Use `render_intelligent_ui` for visualization, learning,
 physics, demonstration and openui nodes, and surface patching.
@@ -46,7 +51,7 @@ Write one declaration, layout tag or complete leaf per line. State accepts numbe
 and string literals. Layouts include panel, box (stack), stack and grid. Leaves include
 text, button, slider, checkbox (toggle), choice, metric, chart, badge, progress and divider. Bind a slider
 to a number and a checkbox to a boolean. Use braces for interpolation, numeric arithmetic,
-comparisons, boolean conditions and ternaries. A button callback can call one declared
+comparisons, boolean conditions and ternaries. Numeric operations require finite numeric operands; a missing or undefined operand or non-finite result remains unavailable instead of turning into zero or an arithmetic identity. A button callback can call one declared
 setter. The compiler limits source to 16,000 characters, 24 state variables and 80 nodes.
 The shared document validator also applies its size, depth and control constraints.
 Module syntax (`import`, `export` and dynamic `import`) is rejected because the isolate has
@@ -54,7 +59,8 @@ no module loader.
 
 A choice binds to one of up to eight distinct literals of the same type as the initial
 value. Use a label/value pair for a more readable name. A small bar or line chart accepts
-up to 50 label/expression pairs. Both lower to native nodes, with no embedded JavaScript.
+up to 50 label/expression pairs; a literal `null` preserves a missing observation as a gap. Both lower to native nodes, with no embedded JavaScript.
+Data tables retain the represented numeric value, including scientific notation; compact readouts must never turn nonzero measurements into zero.
 Arrays are specific to these two properties. Use `when` for conditional visibility.
 
 ```jsx

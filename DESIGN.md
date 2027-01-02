@@ -151,3 +151,7 @@ The [architecture index](docs/architecture/README.md) identifies archived design
 material. `docs/design/` is historical evidence only; it is not a competing
 current contract. The [frontend QA checklist](frontend-next/design-qa.md) records
 the current review criteria.
+
+## Composer refinement (owner review 2027-01-02)
+Preserve the existing product-wide visual system. The approved refinement is limited to the glass composer, attachments, model/effort selector and short, progressive tool menu. No permanent connected-app rail or idle starter prompt chips. Connected applications and prompt templates are reachable from More tools. Other views retain the mainline implementation.
+The subsequent owner-approved mobile refinement adds compact idle/focus morphing, context-only real app swapping, and a reversible pull-to-edit shortcut (not message deletion). These changes are local to the composer and its associated edit action. See docs/design/design-system.md for parameters and docs/design/design-research.md for reference observations.

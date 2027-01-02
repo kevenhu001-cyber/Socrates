@@ -1,0 +1,84 @@
+.navigation {
+  display: block;
+  flex: none;
+  /* Thread chrome previously requested 24px for the static sidebar glyph.
+     Keep the new outline at one optical size without changing hit targets. */
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+.navigation[data-open='true'] .menuUpper {
+  d: path('M9.5 4.5 L4 10 L9.5 15.5');
+}
+
+.navigation[data-open='true'] .menuLower {
+  d: path('M4 10 L16.5 10');
+}
+
+.navigation:not([data-open]) .menuUpper {
+  d: path('M3.5 6.5 L10 6.5 L16.5 6.5');
+}
+
+.navigation:not([data-open]) .menuLower {
+  d: path('M3.5 13.5 L11.5 13.5');
+}
+
+.activity {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .navigation:not([data-static]) path {
+    transition: d 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* The drawer close button is newly mounted, so it wears the outgoing
+     menu shape for its first transition frame. The opener uses the same
+     path geometry and transitions back as the real drawer closes. */
+  @starting-style {
+    .navigation[data-open='true']:not([data-static]) .menuUpper {
+      d: path('M3.5 6.5 L10 6.5 L16.5 6.5');
+    }
+    .navigation[data-open='true']:not([data-static]) .menuLower {
+      d: path('M3.5 13.5 L11.5 13.5');
+    }
+  }
+
+  .meridian {
+    transform-origin: 10px 10px;
+    animation: live-meridian 1.6s ease-in-out infinite;
+  }
+  .page {
+    transform-origin: 10px 10px;
+    animation: live-page 1.65s ease-in-out infinite;
+  }
+  .scan {
+    animation: live-scan 1.65s ease-in-out infinite;
+  }
+  .caret {
+    animation: live-caret 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes live-meridian {
+  0%, 100% { transform: scaleX(1); }
+  50% { transform: scaleX(0.1); }
+}
+
+@keyframes live-page {
+  0%, 100% { transform: scaleX(1); opacity: 0.3; }
+  25%, 75% { opacity: 1; }
+  50% { transform: scaleX(-1); }
+}
+
+@keyframes live-scan {
+  0%, 100% { transform: translateX(0); opacity: 0.4; }
+  50% { transform: translateX(10px); opacity: 1; }
+}
+
+@keyframes live-caret {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}

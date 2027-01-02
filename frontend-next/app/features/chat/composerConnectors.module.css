@@ -1,0 +1,297 @@
+/* Flo-inspired, but these remain real composer context chips rather than
+   content-editable text tokens. Keep the visual face compact while hit targets
+   satisfy the existing composer touch contract. */
+.token {
+  display: inline-flex;
+  position: relative;
+  flex: 0 0 auto;
+  align-items: center;
+  min-width: 0;
+  max-width: min(100%, 12rem);
+  min-height: 28px;
+  isolation: isolate;
+}
+
+.token::before {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  background: var(--fill-hover);
+  content: '';
+  z-index: -1;
+  pointer-events: none;
+}
+
+.token .tokenTrigger,
+.token .tokenRemove {
+  min-width: 0;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: var(--radius-lg);
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--foreground);
+  background: transparent;
+}
+
+.token .tokenTrigger {
+  display: flex;
+  flex: 1 1 auto;
+  padding-inline-end: 3px;
+}
+
+.token .tokenTrigger > svg:last-child,
+.token .tokenRemove > svg {
+  color: var(--muted);
+  flex: none;
+}
+
+.tokenName {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.token .tokenRemove {
+  flex: 0 0 auto;
+  padding-inline: 5px;
+}
+
+.token .tokenTrigger:is(:hover, [aria-expanded='true']),
+.token .tokenRemove:hover {
+  background: var(--fill-hover);
+}
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .token {
+    min-height: var(--sc-control-touch);
+  }
+
+  .token::before {
+    inset-block: 8px;
+  }
+
+  .token .tokenTrigger,
+  .token .tokenRemove {
+    min-height: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+  }
+
+  .token .tokenRemove {
+    min-width: var(--sc-control-touch);
+  }
+
+  /* A focused/open touch target must not become a 44px filled slab. */
+  .token .tokenTrigger:is(:hover, [aria-expanded='true']),
+  .token .tokenRemove:hover {
+    background: transparent;
+  }
+  .token:has(.tokenTrigger[aria-expanded='true'])::before {
+    background: var(--surface-tertiary);
+  }
+}
+
+.swapPopover {
+  border: 0;
+  border-radius: var(--radius-2xl);
+  padding: 5px;
+  max-width: calc(100vw - 24px);
+  background: var(--overlay);
+  box-shadow: var(--overlay-shadow);
+}
+
+.swapPopover [data-slot='dropdown-menu'] {
+  padding: 0;
+  gap: 0;
+}
+
+.menuLabel {
+  padding: 7px 9px 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.swapPopover [data-menu-item] {
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px;
+  border-radius: var(--radius-lg);
+  font-size: 13px;
+}
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .swapPopover [data-menu-item] {
+    min-height: var(--sc-control-touch);
+  }
+}
+
+.picker {
+  border-radius: var(--radius-3xl);
+  max-width: calc(100vw - 24px);
+}
+
+.pickerBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.pickerHint,
+.permissionHint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.permissionHint {
+  font-size: 13px;
+}
+
+.appList,
+.attentionList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.appList {
+  max-height: min(40dvh, 300px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.appRow {
+  display: block;
+  min-width: 0;
+  min-height: 48px;
+  padding: 7px 10px;
+  border-radius: var(--radius-xl);
+}
+
+.appRow:is(:hover, [data-selected='true']) {
+  background: var(--fill-hover);
+}
+
+.appRow [data-slot='checkbox-content'] {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+  align-items: center;
+}
+
+.appIdentity {
+  flex: 1;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.appMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-lg);
+  background: var(--fill-hover);
+}
+
+.appText {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.appName,
+.appStatus {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appName {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.appStatus,
+.sectionLabel {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.sectionLabel {
+  margin: 2px 10px;
+}
+
+.attentionRow {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  gap: 10px;
+  padding: 8px 10px;
+}
+
+.manageLink {
+  flex: none;
+  font-size: 13px;
+  color: var(--muted);
+  min-height: var(--sc-command-height);
+  display: inline-flex;
+  align-items: center;
+}
+
+.manageLink:hover {
+  color: var(--foreground);
+}
+
+.emptyState {
+  padding: 18px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  background: var(--fill-hover);
+  border-radius: var(--radius-xl);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.emptyState strong {
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.pickerFooter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.pickerFooter .done {
+  min-height: var(--sc-control-touch);
+  min-width: 108px;
+  border-radius: var(--sc-command-radius);
+  font-size: 14px;
+}

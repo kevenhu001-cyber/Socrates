@@ -14,10 +14,13 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runToolLoop } from '../src/routes/chat/pipeline/toolLoop.js';
-import { createToolLoopState } from '../src/routes/chat/pipeline/turnState.js';
+import { createToolLoopState, hasVisibleAnswer } from '../src/routes/chat/pipeline/turnState.js';
 import { createToolTurnPolicy } from '../src/services/tools/toolTurnPolicy.js';
 import { WEB_SEARCH_TOOL } from '../src/services/webSearch.js';
 import { GET_UI_CONTRACT_TOOL } from '../src/services/uiContract.js';
+import { INTELLIGENT_UI_TOOL, INTELLIGENT_UI_PROVIDER_TOOL } from '../src/services/intelligentUi.js';
+import { createTurnEventController } from '../src/services/turnEvents.js';
+import { reduceTurnEvent } from '@socrates/core/turnRuntime';
 import { createChatTiming } from '../src/lib/chatTiming.js';
 import { createTurnWatchdog, turnWatchdogLimits } from '../src/lib/turnWatchdog.js';
 
@@ -54,7 +57,8 @@ function createEmitter() {
       content.push(chunk);
     },
     reasoning: () => {},
-    event: () => {},
+    /** @param {string} _name @param {any} _data */
+    event: (_name, _data) => {},
     toolCallDelta: () => {},
     /** @param {Error} error */
     fatal: (error) => {
@@ -67,7 +71,14 @@ function createEmitter() {
 
 /** @param {boolean | string} visual */
 function createToolContext(visual = false) {
-  const defs = visual === 'web' ? [WEB_SEARCH_TOOL] : visual ? [GET_UI_CONTRACT_TOOL] : [];
+  const defs =
+    visual === 'render'
+      ? [INTELLIGENT_UI_PROVIDER_TOOL]
+      : visual === 'web'
+        ? [WEB_SEARCH_TOOL]
+        : visual
+          ? [GET_UI_CONTRACT_TOOL]
+          : [];
   const names = defs.map((def) => def.function.name);
   return {
     toolPolicy: createToolTurnPolicy({ reasoningEffort: 'low' }),
@@ -76,7 +87,8 @@ function createToolContext(visual = false) {
     toolNames: names,
     initialToolNames: names,
     initialToolDefs: defs,
-    schemaForTool: () => defs[0]?.function.parameters ?? null,
+    schemaForTool: () =>
+      visual === 'render' ? INTELLIGENT_UI_TOOL.function.parameters : defs[0]?.function.parameters ?? null,
     toolExamples: {},
     connectorConnectionsByProvider: {},
     projectConnectorConnectionsByProvider: {},
@@ -108,6 +120,25 @@ async function runTurn(replies, visual = false, body = {}) {
   };
   const emitter = createEmitter();
   const state = createToolLoopState();
+  // Exercise the same event reducer and tool-result bridge as the HTTP pipeline
+  // for native render fixtures, not a fabricated committed runtime.
+  const renderEvents = createTurnEventController((value) => {
+    state.turnRuntime = reduceTurnEvent(state.turnRuntime, value);
+  });
+  if (visual === 'render') {
+    /** @type {Map<string, unknown>} */
+    const inputs = new Map();
+    emitter.event = (name, data) => {
+      if (name === 'tool_use') {
+        for (const call of data) {
+          if (call.name === 'render_intelligent_ui') inputs.set(call.id, call.input);
+        }
+      }
+      if (name === 'tool_result') {
+        renderEvents.toolResult(data.id, data.ok !== false, inputs.get(data.id), state.fullText.length);
+      }
+    };
+  }
   const outcome = await runToolLoop({
     req: /** @type {any} */ ({ userId: 'user-test', body }),
     emitter: /** @type {any} */ (emitter),
@@ -129,7 +160,7 @@ async function runTurn(replies, visual = false, body = {}) {
     reasoning_effort: 'low',
     responseSpeed: 'standard',
     toolCtxPromise: /** @type {any} */ (Promise.resolve(createToolContext(visual))),
-    turnEvents: /** @type {any} */ ({
+    turnEvents: /** @type {any} */ (visual === 'render' ? renderEvents : {
       generation: () => {},
       reasoning: () => {},
       toolArguments: () => {},
@@ -340,4 +371,93 @@ test('explicit search requests retain native tools after a tool_choice rejection
   assert.equal(bodies[1].tools[0].function.name, 'web_search');
   const ordinary = await runTurn([stopFrame('Hello.')], 'web', { webSearch: true });
   assert.equal(ordinary.bodies[0].tool_choice, 'auto');
+});
+
+/** @param {Array<Record<string, unknown>>} nodes @param {string} [id] */
+function renderFrame(nodes, id = 'render-1') {
+  const call = {
+    index: 0,
+    id,
+    type: 'function',
+    function: { name: 'render_intelligent_ui', arguments: JSON.stringify({ nodes }) },
+  };
+  return frame({ choices: [{ delta: { tool_calls: [call] }, finish_reason: 'tool_calls' }] }) + 'data: [DONE]\n\n';
+}
+
+test('an empty native layout cannot end a turn without a reader-facing answer', async () => {
+  const reply = 'Capacitance measures stored charge per volt.';
+  const {bodies, state, emitter} = await runTurn(
+    [renderFrame([{ type: 'panel' }]), stopFrame(''), stopFrame(reply)], 'render',
+  );
+  assert.equal(state.executedToolCalls[0].status, 'failed');
+  assert.equal(state.turnRuntime?.uiSurfaces[0]?.phase, 'aborted');
+  assert.equal(bodies.length, 3);
+  assert.equal(bodies[2].tool_choice, 'none');
+  assert.equal(state.fullText, reply);
+  assert.deepEqual(emitter.contentCalls, [reply]);
+  const silent = await runTurn([renderFrame([{ type: 'panel' }]), stopFrame(''), stopFrame('')], 'render');
+  assert.equal(silent.bodies.length, 3);
+  assert.equal(hasVisibleAnswer(silent.state), false, 'finalization must report no answer after one failed rescue');
+});
+
+test('native nodes without displayable content cannot complete an empty turn', async () => {
+  const answer = 'Capacitance measures stored charge per volt.';
+  for (const nodes of [
+    [{ type: 'image' }],
+    [{ type: 'steps', items: [] }],
+    [{ type: 'accordion', items: [] }],
+    [{ type: 'badge', label: ' ' }],
+    [{ type: 'text', text: '\u200b' }],
+  ]) {
+    const { bodies, state } = await runTurn(
+      [renderFrame(nodes), stopFrame(''), stopFrame(answer)], 'render',
+    );
+    assert.equal(state.executedToolCalls[0].status, 'failed', nodes[0].type);
+    assert.equal(bodies.length, 3);
+    assert.equal(state.fullText, answer);
+  }
+});
+
+test('meaningful native content does not trigger an extra answer hop', async () => {
+  for (const nodes of [
+    [{ type: 'panel', title: 'Stored charge' }],
+    [{ type: 'learning', kind: 'flashcard', front: 'Unit of capacitance?', back: 'Farad' }],
+    [{ type: 'text', text: '0' }],
+    [{ type: 'badge', label: 0 }],
+    [{ type: 'steps', items: [{ title: 'Find the charge' }] }],
+    [{ type: 'accordion', items: [{ title: 'Formula', text: 'Q = CV' }] }],
+    [{ type: 'image', src: 'https://example.com/diagram.png' }],
+    [{ type: 'panel', state: { amount: 0 } }, { type: 'text', text: { state: 'amount' } }],
+
+  ]) {
+    const {bodies,state}=await runTurn([renderFrame(nodes),stopFrame('')], 'render');
+    assert.equal(state.executedToolCalls[0].status, 'completed');
+    assert.equal(state.turnRuntime?.uiSurfaces[0]?.phase, 'committed');
+    assert.equal(bodies.length, 2);
+    assert.equal(state.fullText, '');
+  }
+});
+
+test('a complete empty layout gets corrective feedback before a successful native retry', async () => {
+  const { bodies, state } = await runTurn(
+    [
+      renderFrame([{ id: 'root', type: 'panel' }, { type: 'divider', parent: 'root' }]),
+      renderFrame(
+        [{ type: 'learning', kind: 'flashcard', front: 'Unit of capacitance?', back: 'Farad' }],
+        'render-2',
+      ),
+      stopFrame(''),
+    ],
+    'render',
+  );
+  assert.equal(bodies.length, 3);
+  assert.equal(state.executedToolCalls[0].status, 'failed');
+  const messages = /** @type {Array<{role: string, content?: string}>} */ (bodies[1].messages);
+  const correction = messages.findLast((m) => m.role === 'tool')?.content ?? '';
+  assert.match(correction, /layout alone is not a result/i);
+  assert.notEqual(bodies[1].tool_choice, 'none');
+  assert.equal(state.executedToolCalls[1].status, 'completed');
+  assert.deepEqual(state.turnRuntime?.uiSurfaces.map((s) => s.phase), ['aborted', 'committed']);
+  assert.equal(hasVisibleAnswer(state), true);
+  assert.equal(state.fullText, '');
 });

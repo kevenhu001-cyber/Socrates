@@ -125,6 +125,75 @@ describe('chat transport', () => {
     expect((await resume({ status: 'interrupted' })).status).toBe('cancelled');
   });
 
+  it('does not accept a blank modern surface as completion from replay or SSE', async () => {
+    const chart = { id: 'v', name: 'render_intelligent_ui', status: 'completed' };
+    const nodes = [{ id: 'empty', type: 'panel' }];
+    const turnRuntime = {
+      version: 1, turnId: 'saved', seq: 2, lifecycle: 'done', generation: 'done', activities: [],
+      uiSurfaces: [{ id: 'v', toolCallId: 'v', textOffset: 0, phase: 'committed', nodes }],
+    };
+    const resume = (runtime: object) => resumeChatTurn('saved', {
+      fetch: async () => jsonResponse({ turn: { status: 'completed', fullText: '', toolCalls: [chart], turnRuntime: runtime } }),
+    });
+    expect(await resume(turnRuntime)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await resume({
+      ...turnRuntime,
+      uiSurfaces: [{ ...turnRuntime.uiSurfaces[0], nodes: [{ id: 'title', type: 'panel', title: 'Result' }] }],
+    })).status).toBe('completed');
+    const event = (payload: object, seq: number) => sseEvent('turn_event', {version:1,turnId:'saved',seq,at:1,...payload});
+    const live = await streamChat(BASE_REQUEST, {fetch:async()=>sseResponse([
+      sseEvent('tool_use',[chart]),
+      event({type:'ui.begin',surfaceId:'v',toolCallId:'v',textOffset:0},1),
+      event({type:'ui.commit',surfaceId:'v',nodes},2),
+      sseEvent('tool_result',{id:'v',name:chart.name,ok:true,status:'completed'}),
+      'data: [DONE]\n\n',
+    ])});
+    expect(live).toMatchObject({status:'failed',error:{code:'NO_ANSWER'}});
+  });
+
+  it('counts committed inline contents rather than the hidden fence source on SSE and replay', async () => {
+    const raw = '```sui\n<panel/>\n```\n';
+    const nodes = [{ id: 'empty', type: 'panel' }];
+    const surface = { id: 'inline-1', toolCallId: 'inline-1', origin: 'inline', textOffset: 0, phase: 'committed', nodes };
+    const runtime = { version: 1, turnId: 'saved', seq: 2, lifecycle: 'done', generation: 'done', activities: [], uiSurfaces: [surface] };
+    const resume = (fullText: string, turnRuntime: object = runtime) => resumeChatTurn('saved', {
+      fetch: async () => jsonResponse({ turn: { status: 'completed', fullText, turnRuntime } }),
+    });
+    expect(await resume(raw)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await resume(raw + 'Real answer.')).status).toBe('completed');
+    const aborted = { ...runtime, uiSurfaces: [{ ...surface, phase: 'aborted', nodes: [] }] };
+    expect(await resume(raw, aborted)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await resume(raw + 'Real answer.', aborted)).status).toBe('completed');
+    const open = '```sui\n<panel><slider bind={missing} min={1} max={10}/></panel>';
+    expect(await resume(open, aborted)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await resume('```sui\n{"id":"legacy","type":"text","text":"Result"}', aborted)).status).toBe('completed');
+
+    expect((await resume('```sui\n{"id":"legacy","type":"text","text":"Result"}\n```\n', aborted)).status).toBe('completed');
+    const event = (payload: object, seq: number) => sseEvent('turn_event', { version: 1, turnId: 'saved', seq, at: 1, ...payload });
+    const live = (tail: string, document: Array<Record<string, unknown>> = nodes) => streamChat(BASE_REQUEST, { fetch: async () => sseResponse([
+      'data: ' + JSON.stringify({ delta: raw }) + '\n\n',
+      event({ type: 'ui.begin', surfaceId: 'inline-1', toolCallId: 'inline-1', textOffset: 0, origin: 'inline' }, 1),
+      event({ type: 'ui.commit', surfaceId: 'inline-1', nodes: document }, 2),
+      'data: ' + JSON.stringify({ delta: tail }) + '\n\n',
+      'data: [DONE]\n\n',
+    ]) });
+    expect(await live('')).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await live('Real answer.')).status).toBe('completed');
+    expect((await live('', [{ id: 'title', type: 'panel', title: 'RLC' }])).status).toBe('completed');
+    const failedLive = (tail: string, source = raw) => streamChat(BASE_REQUEST, { fetch: async () => sseResponse([
+      'data: ' + JSON.stringify({ delta: source }) + '\n\n',
+      event({ type: 'ui.begin', surfaceId: 'inline-1', toolCallId: 'inline-1', textOffset: 0, origin: 'inline' }, 1),
+      event({ type: 'ui.abort', surfaceId: 'inline-1' }, 2),
+      'data: ' + JSON.stringify({ delta: tail }) + '\n\n',
+      'data: [DONE]\n\n',
+    ]) });
+    expect(await failedLive('')).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect(await failedLive('', open)).toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect((await failedLive('Real answer.')).status).toBe('completed');
+    expect((await resume(raw, { ...runtime, uiSurfaces: [] })).status).toBe('completed');
+
+  });
+
   it('reassembles interleaved tool suffixes and recovers from a missing offset at final', async () => {
     const snapshots: string[] = [];
     const frame = (data: object) => sseEvent('tool_call_delta', data);
