@@ -330,6 +330,40 @@ test('a shared transcript file preview opens full-screen and returns focus', asy
   expect(errors).toEqual([]);
 });
 
+test('PDF visible text can be selected and copied at its rendered coordinates', async ({
+  page, context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const errors = await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
+  await page.goto('/library');
+  await page.getByText('small-print.pdf', { exact: true }).click();
+  const reader = page.getByRole('region', { name: 'PDF page' });
+  const canvas = reader.locator('canvas');
+  const expected = 'Fine print at eight points: 1+2=3.';
+  await expect(reader.getByText(expected, { exact: true })).toBeVisible();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('PDF page not visible');
+  // The native PDF fixture lays out this line at (40, 750) on a 612×792 page.
+  const scale = box.width / 612;
+  const y = box.y + 38 * scale;
+  await page.mouse.move(box.x + 40.5 * scale, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 180 * scale, y, { steps: 20 });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(expected);
+  await page.keyboard.press('Control+c');
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
+  await expect(reader.getByText(expected, { exact: true })).toHaveCount(1);
+  const jump = page.getByRole('textbox', { name: 'Go to page' });
+  await jump.fill('2');
+  await jump.press('Enter');
+  await expect(reader.getByText('Second page', { exact: true })).toBeVisible();
+  await expect(reader.getByText(expected, { exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test.describe('PDF on a high-density mobile screen', () => {
   test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 
@@ -466,6 +500,36 @@ for (const width of [390, 1280]) {
     await expect(preview).toHaveCount(0);
     await expect(citation).toBeFocused();
     expect(attempts).toEqual([404, 503, 200, 200]);
+
+    // Reuse the authenticated source but quote the physical page actually read.
+    const draft = page.getByRole('textbox', { name: 'Follow up' });
+    await draft.fill('My draft question');
+    let sends = 0;
+    await page.route('**/api/v2/chat/stream', (route) => {
+      sends += 1;
+      return route.fulfill({ status: 409, body: 'Unexpected send' });
+    });
+    await citation.click();
+    await expect(reader.getByText('Second page', { exact: true })).toBeVisible();
+    await preview.getByRole('button', { name: 'Previous page' }).click();
+    const passage = 'Fine print at eight points: 1+2=3.';
+    const text = reader.getByText(passage, { exact: true });
+    await expect(text).toBeVisible();
+    await text.scrollIntoViewIfNeeded();
+    const bounds = (await text.boundingBox())!;
+    const y = bounds.y + bounds.height / 2;
+    await page.mouse.move(bounds.x + 1, y);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width - 1, y, { steps: 20 });
+    await page.mouse.up();
+    const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+    expect(selected).toContain('Fine print at eight points: 1+2=3');
+    await preview.getByRole('button', { name: 'Ask about selection' }).click();
+    await expect(preview).toHaveCount(0);
+    await expect(draft).toHaveValue(`My draft question\n\nSelected passage from Evidence PDF · PDF page 1\n> ${selected}`);
+    await expect(draft).toBeFocused();
+    expect(await draft.inputValue()).not.toContain(reference);
+    expect(sends).toBe(0);
     expect(errors).toEqual([]);
   });
 }
